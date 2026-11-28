@@ -1990,7 +1990,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         mimeType: String,
         payload: JSONObject
     ) {
-        if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId) return
+        if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId &&
+            onlinePlayerSource == source
+        ) return
         closeOnlinePlayer(restoreWebVideo = true)
         val tab = tabManager.findByWebView(webView) ?: return
         val resumeKey = onlineResumeKey(source)
@@ -2391,6 +2393,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         const val GOOGLE_HOME_URL = "https://www.google.com/"
         const val HOME_SHORTCUTS_PREFS = "rain_home_shortcuts"
         const val VIDEO_DISPLAY_PREFS = "rain_video_display_preferences"
+        const val ONLINE_PLAYER_PREFS = "rain_online_player_resume"
         const val VIDEO_NOTIFICATION_PREFS = "rain_video_notification_preferences"
         const val VIDEO_NOTIFICATION_PERMISSION_ASKED = "permission_asked"
         const val VIDEO_DISPLAY_KEY = "video_fit_mode"
