@@ -10,8 +10,9 @@ while [ "$attempt" -le "$max_attempts" ]; do
     echo "Unit tests passed on attempt ${attempt}."
     echo "::endgroup::"
     exit 0
+  else
+    status=$?
   fi
-  status=$?
   echo "Unit tests failed on attempt ${attempt} (exit ${status})."
   echo "::endgroup::"
   if [ "$attempt" -eq "$max_attempts" ]; then
