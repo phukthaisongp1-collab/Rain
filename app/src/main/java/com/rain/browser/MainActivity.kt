@@ -1997,7 +1997,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         val tab = tabManager.findByWebView(webView) ?: return
         val resumeKey = onlineResumeKey(source)
         val resumePrefs = getSharedPreferences(ONLINE_PLAYER_PREFS, MODE_PRIVATE)
-        val resumePosition = resumePrefs.getLong(resumeKey, 0L)
+        val savedPosition = resumePrefs.getLong(resumeKey, 0L)
+        val pagePosition = (payload.optDouble("currentTime", 0.0) * 1000.0).toLong().coerceAtLeast(0L)
+        val resumePosition = if (savedPosition > 0L) savedPosition else pagePosition
         val player = RainPlayerView(
             host = this,
             source = source,
@@ -2425,6 +2427,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         type: type,
                         id: videoId(video),
                         src: source,
+                        currentTime: Number(video.currentTime) || 0,
                         videoIndex: Array.prototype.indexOf.call(document.querySelectorAll('video'), video),
                         rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
                     }));
