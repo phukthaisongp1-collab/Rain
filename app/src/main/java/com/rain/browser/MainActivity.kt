@@ -2051,7 +2051,10 @@ class MainActivity : Activity(), WebViewCallbacks {
             )
             AlertDialog.Builder(this)
                 .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-                .setMessage("RAIN ตรวจพบวิดีโอที่กำลังเล่น หากเลือกดาวน์โหลด ระบบจะตรวจสอบแหล่งวิดีโอและขอการยืนยันก่อนเริ่มดาวน์โหลด")
+                .setMessage(
+                    "แหล่งวิดีโอ: " + (Uri.parse(source).host.orEmpty() + Uri.parse(source).path.orEmpty()) +
+                        "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบแหล่งวิดีโอและขอการยืนยันก่อนเริ่มดาวน์โหลด"
+                )
                 .setPositiveButton("ดาวน์โหลด") { _, _ -> showVideoDownloadConfirmation(detected, webView) }
                 .setNegativeButton("ไม่ดาวน์โหลด", null)
                 .setOnCancelListener { }
@@ -2197,13 +2200,39 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun promptHlsDownloadForPlayback(view: WebView) {
-        val playlistUrl = hlsPlaylistRegistries[view]?.snapshot()
-            ?.lastOrNull { it.contains(".m3u8", ignoreCase = true) } ?: return
-        if (!promptedMediaUrls.add(playlistUrl)) return
+        val candidates = hlsPlaylistRegistries[view]?.snapshot()
+            ?.filter { it.contains(".m3u8", ignoreCase = true) }
+            ?.distinct()
+            ?.takeLast(10)
+            .orEmpty()
+        if (candidates.isEmpty()) return
         val pageTitle = tabManager.findByWebView(view)?.title.orEmpty().ifBlank { "วิดีโอออนไลน์" }
+        if (candidates.size == 1) {
+            showAutoHlsDownloadPrompt(candidates.single(), pageTitle)
+            return
+        }
+        val labels = candidates.mapIndexed { index, url ->
+            val uri = Uri.parse(url)
+            (index + 1).toString() + ". " + uri.host.orEmpty() + uri.path.orEmpty()
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("เลือกแหล่งวิดีโอ HLS")
+            .setItems(labels) { _, index ->
+                showAutoHlsDownloadPrompt(candidates[index], pageTitle)
+            }
+            .setNegativeButton("ยกเลิก", null)
+            .show()
+    }
+
+    private fun showAutoHlsDownloadPrompt(playlistUrl: String, pageTitle: String) {
+        if (!promptedMediaUrls.add(playlistUrl)) return
+        val uri = Uri.parse(playlistUrl)
         AlertDialog.Builder(this)
             .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-            .setMessage("RAIN ตรวจพบ HLS Playlist ที่วิดีโอกำลังเรียกใช้ หากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด")
+            .setMessage(
+                "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
+                    "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
+            )
             .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
             .setNegativeButton("ไม่ดาวน์โหลด", null)
             .show()
