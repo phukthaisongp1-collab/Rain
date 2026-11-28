@@ -2235,7 +2235,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     override fun onPause() {
         saveResumeSession()
         if (!isInPictureInPictureMode) {
-            resumeOnlinePlayerOnReturn = onlinePlayerView?.isPlaying() == true
+            resumeOnlinePlayerOnReturn = onlinePlayerView?.shouldResumePlayback() == true
             onlinePlayerView?.pausePlayback()
         }
         tabManager.tabs.forEach { it.webView.onPause() }
