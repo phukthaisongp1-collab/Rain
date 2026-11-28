@@ -1,9 +1,13 @@
 package com.rain.browser.player
 
 import android.app.Activity
+import android.app.PendingIntent
+import android.app.RemoteAction
 import android.app.PictureInPictureParams
 import android.os.Build
 import android.os.Bundle
+import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Environment
 import android.util.Rational
 import android.view.View
@@ -13,6 +17,7 @@ import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
 import java.io.File
+import java.util.concurrent.Executors
 
 /** Offline library host for the shared RAIN player component. */
 class VideoPlayerActivity : Activity() {
@@ -20,6 +25,7 @@ class VideoPlayerActivity : Activity() {
     private var videoId = ""
     private var repository: VideoRepository? = null
     private var resumeOnReturn = false
+    private val persistenceWorker = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,8 +59,12 @@ class VideoPlayerActivity : Activity() {
             title = title,
             startPositionMs = record?.playbackPositionMs ?: 0L,
             onClose = { finish() },
-            onPositionChanged = { repository?.updatePlaybackState(videoId, it) },
-            onCompleted = { repository?.markPlaybackCompleted(videoId) },
+            onPositionChanged = { position ->
+                persistenceWorker.execute { repository?.updatePlaybackState(videoId, position) }
+            },
+            onCompleted = {
+                persistenceWorker.execute { repository?.markPlaybackCompleted(videoId) }
+            },
             onPipRequested = { enterPlayerPip() },
             onPlaybackError = { reason ->
                 Toast.makeText(this, "เล่นวิดีโอไม่ได้: $reason", Toast.LENGTH_LONG).show()
@@ -84,8 +94,54 @@ class VideoPlayerActivity : Activity() {
             return
         }
         runCatching {
-            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .setActions(pipActions())
+                    .build()
+            )
         }.onFailure { Toast.makeText(this, "เปิดหน้าต่างลอยไม่ได้", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun pipActions(): List<RemoteAction> {
+        val playing = playerView?.isPlaying() == true
+        val action = if (playing) ACTION_PAUSE else ACTION_PLAY
+        val icon = if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        val intent = Intent(this, VideoPlayerActivity::class.java).apply {
+            this.action = action
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            this,
+            2201,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return listOf(
+            RemoteAction(
+                Icon.createWithResource(this, icon),
+                if (playing) "หยุดชั่วคราว" else "เล่น",
+                action,
+                pending
+            )
+        )
+    }
+
+    private fun updatePipActions() {
+        if (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode) {
+            setPictureInPictureParams(
+                PictureInPictureParams.Builder().setActions(pipActions()).build()
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        when (intent.action) {
+            ACTION_PLAY -> playerView?.setPlaybackFromPip(true)
+            ACTION_PAUSE -> playerView?.setPlaybackFromPip(false)
+        }
+        updatePipActions()
     }
 
     override fun onUserLeaveHint() {
@@ -96,6 +152,7 @@ class VideoPlayerActivity : Activity() {
     override fun onPictureInPictureModeChanged(inPip: Boolean, config: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(inPip, config)
         playerView?.setPictureInPicture(inPip)
+        updatePipActions()
     }
 
     override fun onResume() {
@@ -115,6 +172,7 @@ class VideoPlayerActivity : Activity() {
     override fun onDestroy() {
         playerView?.release()
         playerView = null
+        persistenceWorker.shutdown()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onDestroy()
     }
@@ -123,5 +181,7 @@ class VideoPlayerActivity : Activity() {
         const val EXTRA_PATH = "com.rain.browser.player.FILE_PATH"
         const val EXTRA_TITLE = "com.rain.browser.player.TITLE"
         const val EXTRA_VIDEO_ID = "com.rain.browser.player.VIDEO_ID"
+        private const val ACTION_PLAY = "com.rain.browser.player.PIP_PLAY"
+        private const val ACTION_PAUSE = "com.rain.browser.player.PIP_PAUSE"
     }
 }
