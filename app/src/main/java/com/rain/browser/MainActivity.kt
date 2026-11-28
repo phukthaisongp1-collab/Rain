@@ -696,6 +696,11 @@ class MainActivity : Activity(), WebViewCallbacks {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        when (intent.action) {
+            ACTION_PLAY_ONLINE_PLAYER -> onlinePlayerView?.setPlaybackFromPip(true)
+            ACTION_PAUSE_ONLINE_PLAYER -> onlinePlayerView?.setPlaybackFromPip(false)
+        }
+        updateOnlinePlayerPipActions()
         handleVideoNotificationIntent(intent)
     }
 
@@ -2188,15 +2193,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                 PictureInPictureParams.Builder().setActions(onlinePlayerPipActions()).build()
             )
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        when (intent.action) {
-            ACTION_PLAY_ONLINE_PLAYER -> onlinePlayerView?.setPlaybackFromPip(true)
-            ACTION_PAUSE_ONLINE_PLAYER -> onlinePlayerView?.setPlaybackFromPip(false)
-        }
-        updateOnlinePlayerPipActions()
     }
 
     private fun promptHlsDownloadForPlayback(view: WebView) {
