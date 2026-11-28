@@ -106,7 +106,7 @@ class VideoPlayerActivity : Activity() {
 
     override fun onPause() {
         if (!isInPictureInPictureMode) {
-            resumeOnReturn = playerView?.isPlaying() == true
+            resumeOnReturn = playerView?.shouldResumePlayback() == true
             playerView?.pausePlayback()
         }
         super.onPause()
