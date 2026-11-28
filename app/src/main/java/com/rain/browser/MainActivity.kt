@@ -1962,14 +1962,20 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun validateAndStartOnlinePlayer(view: WebView, payload: JSONObject) {
         val source = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
-        if (source.isBlank() || elementId.isBlank() ||
-            tabManager.activeTab?.webView !== view ||
-            onlinePlayerSource == source
+        if (elementId.isBlank() || tabManager.activeTab?.webView !== view ||
+            (source.isNotBlank() && onlinePlayerSource == source)
         ) return
+        if (source.isBlank() || !source.startsWith("http://", true) && !source.startsWith("https://", true)) {
+            runOnUiThread { promptHlsDownloadForPlayback(view) }
+            return
+        }
 
         playerValidationExecutor.execute {
             val validated = runCatching { VideoSourceValidator.validate(source) }.getOrNull()
-                ?: return@execute
+            if (validated == null) {
+                runOnUiThread { promptHlsDownloadForPlayback(view) }
+                return@execute
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed || tabManager.activeTab?.webView !== view) return@runOnUiThread
                 startOnlinePlayer(view, elementId, validated.finalUrl, validated.mimeType, payload)
@@ -2129,20 +2135,21 @@ class MainActivity : Activity(), WebViewCallbacks {
         }.onFailure { Toast.makeText(this, "เปิดหน้าต่างลอยไม่ได้", Toast.LENGTH_SHORT).show() }
     }
 
+    private fun promptHlsDownloadForPlayback(view: WebView) {
+        val playlistUrl = hlsPlaylistRegistries[view]?.snapshot()
+            ?.lastOrNull { it.contains(".m3u8", ignoreCase = true) } ?: return
+        if (!promptedMediaUrls.add(playlistUrl)) return
+        val pageTitle = tabManager.findByWebView(view)?.title.orEmpty().ifBlank { "วิดีโอออนไลน์" }
+        AlertDialog.Builder(this)
+            .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+            .setMessage("RAIN ตรวจพบ HLS Playlist ที่วิดีโอกำลังเรียกใช้ หากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด")
+            .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
+            .setNegativeButton("ไม่ดาวน์โหลด", null)
+            .show()
+    }
+
     override fun onHlsPlaylistCandidate(view: WebView, url: String) {
         hlsPlaylistRegistries[view]?.add(url)
-        if (url.contains(".m3u8", ignoreCase = true) && promptedMediaUrls.add(url)) {
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val pageTitle = tabManager.findByWebView(view)?.title.orEmpty().ifBlank { "วิดีโอออนไลน์" }
-                AlertDialog.Builder(this)
-                    .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-                    .setMessage("RAIN ตรวจพบ HLS Playlist ที่หน้าเว็บกำลังเรียกใช้ หากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด")
-                    .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(url, pageTitle) }
-                    .setNegativeButton("ไม่ดาวน์โหลด", null)
-                    .show()
-            }
-        }
     }
 
     override fun onPageStarted(view: WebView, url: String) {
