@@ -68,6 +68,7 @@ class RainPlayerView(
     private var speed = 1f
     private var restoreSpeed = 1f
     private var fill = false
+    private var fullscreen = false
     private var downX = 0f
     private var downY = 0f
     private var verticalGesture = false
@@ -120,7 +121,10 @@ class RainPlayerView(
             text = title; textSize = 14f; setTextColor(Color.WHITE); maxLines = 1
             layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
         })
-        top.addView(textButton("เต็มจอ") { onFullscreenChanged(true) }, LinearLayout.LayoutParams(dp(62), dp(42)))
+        top.addView(textButton("เต็มจอ") {
+            fullscreen = !fullscreen
+            onFullscreenChanged(fullscreen)
+        }, LinearLayout.LayoutParams(dp(62), dp(42)))
         controls.addView(top)
 
         val center = FrameLayout(host)
@@ -439,6 +443,14 @@ class RainPlayerView(
     }
 
     fun isPlaying(): Boolean = engine?.isPlaying() == true
+
+    fun resumePlayback() {
+        if (ready && !released) {
+            requestAudioFocus()
+            engine?.play()
+            updatePlayIcon(true)
+        }
+    }
 
     fun release() {
         if (released) return
