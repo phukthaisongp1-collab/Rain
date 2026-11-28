@@ -3,6 +3,9 @@ package com.rain.browser.player
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
 import android.media.AudioFocusRequest
@@ -10,6 +13,7 @@ import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.os.Handler
+import android.os.Build
 import android.os.Looper
 import android.util.AttributeSet
 import android.util.LruCache
@@ -76,6 +80,12 @@ class RainPlayerView(
     private var fill = false
     private var fullscreen = false
     private var volumeBeforeMute = -1
+    private var noisyReceiverRegistered = false
+    private val noisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) pausePlayback()
+        }
+    }
     private var downX = 0f
     private var downY = 0f
     private var verticalGesture = false
@@ -109,6 +119,14 @@ class RainPlayerView(
         buildUi(title)
         surface.holder.addCallback(this)
         requestAudioFocus()
+        val noisyFilter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        if (Build.VERSION.SDK_INT >= 33) {
+            host.registerReceiver(noisyReceiver, noisyFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            host.registerReceiver(noisyReceiver, noisyFilter)
+        }
+        noisyReceiverRegistered = true
         handler.post(ticker)
         handler.postDelayed(persistTask, 5_000L)
     }
@@ -476,6 +494,7 @@ class RainPlayerView(
     private fun requestAudioFocus() {
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
             if (change <= AudioManager.AUDIOFOCUS_LOSS) {
+                shouldPlayWhenReady = false
                 engine?.pause()
                 updatePlayIcon(false)
             }
@@ -530,6 +549,10 @@ class RainPlayerView(
     fun isPlaying(): Boolean = engine?.isPlaying() == true
     fun shouldResumePlayback(): Boolean = shouldPlayWhenReady
 
+    fun setPlaybackFromPip(playing: Boolean) {
+        if (playing) resumePlayback() else pausePlayback()
+    }
+
     fun resumePlayback() {
         if (!released) {
             shouldPlayWhenReady = true
@@ -552,6 +575,8 @@ class RainPlayerView(
         previewExecutor.shutdownNow()
         engine?.release()
         engine = null
+        if (noisyReceiverRegistered) runCatching { host.unregisterReceiver(noisyReceiver) }
+        noisyReceiverRegistered = false
         focusRequest?.let { audio.abandonAudioFocusRequest(it) }
         focusRequest = null
     }
