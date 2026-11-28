@@ -144,14 +144,18 @@ jobs:
           jq -n --arg versionName "$VERSION_NAME" --argjson versionCode "$VERSION_CODE" --arg apkAssetName "$APK_NAME" --arg sha256 "$APK_SHA256" --arg releaseNotes "RAIN $VERSION_NAME: verified signed app update." '{versionName:$versionName,versionCode:$versionCode,apkAssetName:$apkAssetName,sha256:$sha256,releaseNotes:$releaseNotes}' > rain-update.json
           echo "Prepared signed APK and update metadata for $GITHUB_REF_NAME"
 
-      - name: Publish GitHub Release
+      - name: Publish or update GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          gh release create "$GITHUB_REF_NAME" "rain-0.1.6.apk" "rain-0.1.6.apk.sha256" "rain-update.json" --title "RAIN 0.1.6" --notes "RAIN 0.1.6 signed release. The in-app updater verifies package identity, version, SHA-256 and signing certificate before opening Android Package Installer."
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "rain-0.1.6.apk" "rain-0.1.6.apk.sha256" "rain-update.json" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "rain-0.1.6.apk" "rain-0.1.6.apk.sha256" "rain-update.json" --title "RAIN 0.1.6" --notes "RAIN 0.1.6 signed release. The in-app updater verifies package identity, version, SHA-256 and signing certificate before opening Android Package Installer."
+          fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
