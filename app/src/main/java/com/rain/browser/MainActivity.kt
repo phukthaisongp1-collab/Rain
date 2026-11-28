@@ -2585,6 +2585,13 @@ class MainActivity : Activity(), WebViewCallbacks {
                     if (resume) video.play().catch(function () {});
                 };
 
+                document.querySelectorAll('video').forEach(function (video) {
+                    if (!video.paused) {
+                        activeVideo = video;
+                        send('play', video);
+                    }
+                });
+
                 window.setInterval(function () {
                     if (activeVideo && activeVideo.isConnected) send('geometry', activeVideo);
                     else activeVideo = null;
