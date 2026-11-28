@@ -1,0 +1,487 @@
+package com.rain.browser.player
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Color
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import android.util.AttributeSet
+import android.util.LruCache
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
+
+/** One reusable RAIN player UI for both website playback and offline library videos. */
+class RainPlayerView(
+    private val host: Activity,
+    private val source: String,
+    title: String,
+    private val startPositionMs: Long = 0L,
+    private val onClose: () -> Unit,
+    private val onPositionChanged: (Long) -> Unit = {},
+    private val onCompleted: () -> Unit = {},
+    private val onFullscreenChanged: (Boolean) -> Unit = {},
+    private val onPipRequested: () -> Unit = {},
+    private val onPlaybackError: (String) -> Unit = {}
+) : FrameLayout(host), SurfaceHolder.Callback {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val previewExecutor = Executors.newSingleThreadExecutor()
+    private val previewToken = AtomicInteger()
+    private val previewCache = object : LruCache<Long, android.graphics.Bitmap>(2 * 1024 * 1024) {
+        override fun sizeOf(key: Long, value: android.graphics.Bitmap) = value.byteCount
+    }
+    private val audio = host.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var focusRequest: AudioFocusRequest? = null
+    private var engine: PlayerEngine? = null
+    private lateinit var surface: SurfaceView
+    private lateinit var controls: LinearLayout
+    private lateinit var seek: SeekBar
+    private lateinit var elapsed: TextView
+    private lateinit var total: TextView
+    private lateinit var preview: ImageView
+    private lateinit var previewTime: TextView
+    private lateinit var message: TextView
+    private var ready = false
+    private var released = false
+    private var seeking = false
+    private var controlsVisible = true
+    private var holding = false
+    private var speed = 1f
+    private var restoreSpeed = 1f
+    private var fill = false
+    private var downX = 0f
+    private var downY = 0f
+    private var verticalGesture = false
+    private var leftLastTap = 0L
+    private var rightLastTap = 0L
+    private var leftDelta = 0L
+    private var rightDelta = 0L
+    private val hideTask = Runnable { showControls(false) }
+    private val messageTask = Runnable { message.visibility = View.GONE }
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!released && ready && !seeking) {
+                val duration = engine?.duration()?.coerceAtLeast(1L) ?: 1L
+                val position = engine?.position() ?: 0L
+                seek.progress = (position * 1000L / duration).toInt().coerceIn(0, 1000)
+                elapsed.text = timeText(position)
+                total.text = timeText(duration)
+            }
+            if (!released) handler.postDelayed(this, 500L)
+        }
+    }
+    private val persistTask = object : Runnable {
+        override fun run() {
+            if (!released && ready) onPositionChanged(engine?.position() ?: 0L)
+            if (!released) handler.postDelayed(this, 5_000L)
+        }
+    }
+
+    init {
+        setBackgroundColor(Color.BLACK)
+        buildUi(title)
+        surface.holder.addCallback(this)
+        requestAudioFocus()
+        handler.post(ticker)
+        handler.postDelayed(persistTask, 5_000L)
+    }
+
+    private fun buildUi(title: String) {
+        surface = SurfaceView(host)
+        addView(surface, LayoutParams(-1, -1))
+
+        controls = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(8))
+            setBackgroundColor(0x99000000.toInt())
+        }
+        val top = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(40), dp(42)))
+        top.addView(TextView(host).apply {
+            text = title; textSize = 14f; setTextColor(Color.WHITE); maxLines = 1
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+        })
+        top.addView(textButton("เต็มจอ") { onFullscreenChanged(true) }, LinearLayout.LayoutParams(dp(62), dp(42)))
+        controls.addView(top)
+
+        val center = FrameLayout(host)
+        val play = imageButton(android.R.drawable.ic_media_play, "เล่นหรือหยุด") { togglePlayback() }
+        play.tag = PLAY_TAG
+        center.addView(play, FrameLayout.LayoutParams(dp(62), dp(62), Gravity.CENTER))
+        controls.addView(center, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val timeline = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        elapsed = timeLabel("00:00")
+        total = timeLabel("00:00")
+        seek = SeekBar(host).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.RED)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.RED)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar?) {
+                    seeking = true
+                    preview.visibility = View.VISIBLE
+                    previewTime.visibility = View.VISIBLE
+                }
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser && ready) {
+                        val target = (engine?.duration() ?: 0L) * value / 1000L
+                        elapsed.text = timeText(target)
+                        previewTime.text = timeText(target)
+                        loadPreview(target)
+                    }
+                }
+                override fun onStopTrackingTouch(bar: SeekBar?) {
+                    val target = (engine?.duration() ?: 0L) * (bar?.progress ?: 0) / 1000L
+                    engine?.seekTo(target)
+                    onPositionChanged(target)
+                    seeking = false
+                    preview.visibility = View.GONE
+                    previewTime.visibility = View.GONE
+                }
+            })
+        }
+        timeline.addView(elapsed)
+        timeline.addView(seek)
+        timeline.addView(total)
+        controls.addView(timeline)
+
+        val actions = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val actionItems = listOf(
+            "−10" to { seekBy(-10_000L) },
+            "+10" to { seekBy(10_000L) },
+            "ความเร็ว" to { chooseSpeed() },
+            "แทร็ก" to { chooseTracks() },
+            "Fit" to { toggleFitFill() },
+            "ลอย" to { onPipRequested() }
+        )
+        actionItems.forEach { (label, action) ->
+            actions.addView(textButton(label, action), LinearLayout.LayoutParams(0, dp(42), 1f))
+        }
+        controls.addView(actions)
+        addView(controls, LayoutParams(-1, -1))
+
+        preview = ImageView(host).apply { visibility = View.GONE; scaleType = ImageView.ScaleType.CENTER_CROP }
+        previewTime = timeLabel("").apply {
+            visibility = View.GONE; gravity = Gravity.CENTER; setBackgroundColor(0xCC202020.toInt())
+        }
+        addView(preview, LayoutParams(dp(144), dp(82), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(110) })
+        addView(previewTime, LayoutParams(dp(144), dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(86) })
+        message = timeLabel("").apply {
+            visibility = View.GONE; textSize = 15f; gravity = Gravity.CENTER
+            setPadding(dp(16), dp(9), dp(16), dp(9)); setBackgroundColor(0xCC202020.toInt())
+        }
+        addView(message, LayoutParams(-2, -2, Gravity.CENTER))
+        attachGestures()
+        seek.isEnabled = false
+    }
+
+    private fun attachGestures() {
+        val detector = GestureDetector(host, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (!verticalGesture) showControls(!controlsVisible)
+                return true
+            }
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (!ready) return true
+                val now = System.currentTimeMillis()
+                val left = e.x < surface.width / 2f
+                val delta = if (left) {
+                    leftDelta = if (now - leftLastTap <= 700L) leftDelta + 10_000L else 10_000L
+                    leftLastTap = now
+                    leftDelta
+                } else {
+                    rightDelta = if (now - rightLastTap <= 700L) rightDelta + 10_000L else 10_000L
+                    rightLastTap = now
+                    rightDelta
+                }
+                seekBy(if (left) -delta else delta)
+                showMessage(if (left) "ย้อนกลับ ${delta / 1000}s" else "ไปข้างหน้า ${delta / 1000}s")
+                return true
+            }
+            override fun onLongPress(e: MotionEvent) {
+                if (ready && !holding) {
+                    holding = true
+                    restoreSpeed = speed
+                    runCatching { engine?.setSpeed(2f) }
+                    showMessage("⏩ 2x")
+                }
+            }
+        })
+        surface.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x; downY = event.y; verticalGesture = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = event.y - downY
+                    if (abs(dy) > dp(18) && abs(dy) > abs(event.x - downX)) {
+                        verticalGesture = true
+                        val change = (-dy / surface.height.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
+                        if (downX < surface.width / 2f) {
+                            val attrs = host.window.attributes
+                            val current = if (attrs.screenBrightness < 0f) 0.5f else attrs.screenBrightness
+                            attrs.screenBrightness = (current + change * 0.7f).coerceIn(0.05f, 1f)
+                            host.window.attributes = attrs
+                            showMessage("☀ ${(attrs.screenBrightness * 100).toInt()}%")
+                        } else {
+                            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            val value = (audio.getStreamVolume(AudioManager.STREAM_MUSIC) + (change * max).toInt()).coerceIn(0, max)
+                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
+                            showMessage("🔊 ${value * 100 / max}%")
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (holding) {
+                        holding = false
+                        runCatching { engine?.setSpeed(restoreSpeed) }
+                        showMessage("ความเร็ว ${restoreSpeed}x")
+                    }
+                    if (verticalGesture) handler.postDelayed({ verticalGesture = false }, 250L)
+                }
+            }
+            true
+        }
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        if (released || engine != null) return
+        runCatching {
+            engine = MediaPlayerEngine(
+                holder.surface, source,
+                onPrepared = {
+                    host.runOnUiThread {
+                        if (released) return@runOnUiThread
+                        ready = true
+                        seek.isEnabled = true
+                        val duration = engine?.duration() ?: 0L
+                        total.text = timeText(duration)
+                        if (startPositionMs in 1 until duration) engine?.seekTo(startPositionMs)
+                        applyScalingMode()
+                        engine?.play()
+                        updatePlayIcon(true)
+                        scheduleHide()
+                    }
+                },
+                onCompleted = {
+                    host.runOnUiThread {
+                        updatePlayIcon(false)
+                        onPositionChanged(0L)
+                        onCompleted()
+                        showMessage("เล่นจบแล้ว")
+                        showControls(true)
+                    }
+                },
+                onFailure = { reason -> host.runOnUiThread { if (!released) onPlaybackError(reason) } },
+                onBuffering = { buffering ->
+                    host.runOnUiThread { if (!released) showMessage(if (buffering) "กำลังโหลด..." else "พร้อมเล่น") }
+                }
+            )
+        }.onFailure { onPlaybackError(it.message ?: "ไม่สามารถเริ่มเครื่องเล่นได้") }
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+    override fun surfaceDestroyed(holder: SurfaceHolder) { engine?.pause() }
+
+    private fun togglePlayback() {
+        if (!ready) return
+        if (engine?.isPlaying() == true) {
+            engine?.pause(); updatePlayIcon(false)
+        } else {
+            requestAudioFocus(); engine?.play(); updatePlayIcon(true)
+        }
+        scheduleHide()
+    }
+
+    private fun seekBy(delta: Long) {
+        val position = engine?.position() ?: return
+        val duration = engine?.duration() ?: Long.MAX_VALUE
+        val target = (position + delta).coerceIn(0L, duration)
+        engine?.seekTo(target)
+        onPositionChanged(target)
+    }
+
+    private fun chooseSpeed() {
+        val labels = arrayOf("0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x")
+        val values = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+        AlertDialog.Builder(host).setTitle("ความเร็วในการเล่น")
+            .setItems(labels) { _, index ->
+                runCatching { engine?.setSpeed(values[index]) }
+                    .onSuccess { speed = values[index]; showMessage("ความเร็ว ${labels[index]}") }
+                    .onFailure { showMessage("อุปกรณ์ไม่รองรับความเร็วนี้") }
+            }.setNegativeButton("ยกเลิก", null).show()
+    }
+
+    private fun chooseTracks() {
+        val tracks = engine?.tracks().orEmpty()
+        if (tracks.isEmpty()) {
+            showMessage("แหล่งวิดีโอนี้ไม่มีแทร็กให้เลือก")
+            return
+        }
+        AlertDialog.Builder(host).setTitle("คุณภาพ เสียง และคำบรรยาย")
+            .setItems(tracks.map { it.label }.toTypedArray()) { _, index ->
+                runCatching { engine?.selectTrack(tracks[index].index) }
+                    .onFailure { showMessage("เปลี่ยนแทร็กไม่ได้") }
+            }.setNegativeButton("ปิด", null).show()
+    }
+
+    private fun toggleFitFill() {
+        if (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            fill = false
+            showMessage("แนวตั้งใช้ Fit เท่านั้น")
+            return
+        }
+        fill = !fill
+        applyScalingMode()
+        showMessage(if (fill) "Fill" else "Fit")
+    }
+
+    private fun applyScalingMode() {
+        if (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) fill = false
+        val mode = if (fill) MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+            else MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT
+        runCatching { engine?.setVideoScalingMode(mode) }
+    }
+
+    private fun loadPreview(position: Long) {
+        if (source.startsWith("http://", true) || source.startsWith("https://", true)) return
+        val key = position / 2_000L
+        previewCache.get(key)?.let { preview.setImageBitmap(it); return }
+        val token = previewToken.incrementAndGet()
+        previewExecutor.execute {
+            val bitmap = runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(source)
+                    retriever.getFrameAtTime(position * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } finally { retriever.release() }
+            }.getOrNull()
+            if (bitmap != null && token == previewToken.get() && !released) {
+                previewCache.put(key, bitmap)
+                host.runOnUiThread { if (token == previewToken.get() && seeking && !released) preview.setImageBitmap(bitmap) }
+            }
+        }
+    }
+
+    private fun requestAudioFocus() {
+        val listener = AudioManager.OnAudioFocusChangeListener { change ->
+            if (change <= AudioManager.AUDIOFOCUS_LOSS) {
+                engine?.pause()
+                updatePlayIcon(false)
+            }
+        }
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .setOnAudioFocusChangeListener(listener).build()
+        focusRequest = request
+        audio.requestAudioFocus(request)
+    }
+
+    private fun updatePlayIcon(playing: Boolean) {
+        findViewWithTag<View>(PLAY_TAG)?.let { (it as? ImageButton)?.setImageResource(
+            if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        ) }
+    }
+
+    private fun showControls(show: Boolean) {
+        controlsVisible = show
+        controls.visibility = if (show) View.VISIBLE else View.GONE
+        handler.removeCallbacks(hideTask)
+        if (show) scheduleHide()
+    }
+
+    private fun scheduleHide() {
+        handler.removeCallbacks(hideTask)
+        if (engine?.isPlaying() == true) handler.postDelayed(hideTask, 3_000L)
+    }
+
+    private fun showMessage(value: String) {
+        message.text = value
+        message.visibility = View.VISIBLE
+        handler.removeCallbacks(messageTask)
+        handler.postDelayed(messageTask, 900L)
+    }
+
+    fun setPictureInPicture(inPip: Boolean) {
+        controls.visibility = if (inPip) View.GONE else View.VISIBLE
+        if (!inPip) scheduleHide()
+    }
+
+    fun pausePlayback() {
+        onPositionChanged(engine?.position() ?: 0L)
+        engine?.pause()
+        updatePlayIcon(false)
+    }
+
+    fun isPlaying(): Boolean = engine?.isPlaying() == true
+
+    fun release() {
+        if (released) return
+        released = true
+        onPositionChanged(engine?.position() ?: 0L)
+        handler.removeCallbacksAndMessages(null)
+        previewToken.incrementAndGet()
+        previewExecutor.shutdownNow()
+        engine?.release()
+        engine = null
+        focusRequest?.let { audio.abandonAudioFocusRequest(it) }
+        focusRequest = null
+    }
+
+    private fun closePlayer() {
+        pausePlayback()
+        onClose()
+    }
+
+    private fun imageButton(icon: Int, description: String, action: () -> Unit) = ImageButton(host).apply {
+        setImageResource(icon); contentDescription = description; setBackgroundColor(Color.TRANSPARENT)
+        setColorFilter(Color.WHITE); setOnClickListener { action() }
+    }
+
+    private fun textButton(label: String, action: () -> Unit) = TextView(host).apply {
+        text = label; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE)
+        setOnClickListener { action() }
+    }
+
+    private fun timeLabel(value: String) = TextView(host).apply {
+        text = value; textSize = 11f; setTextColor(Color.WHITE)
+    }
+
+    private fun timeText(ms: Long): String {
+        val seconds = ms.coerceAtLeast(0L) / 1000L
+        val hours = seconds / 3600L
+        val minutes = seconds % 3600L / 60L
+        val remainder = seconds % 60L
+        return if (hours > 0) String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, remainder)
+            else String.format(Locale.ROOT, "%02d:%02d", minutes, remainder)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object { private const val PLAY_TAG = "rain_shared_player_play" }
+}
