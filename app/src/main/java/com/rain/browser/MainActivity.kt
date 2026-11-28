@@ -167,6 +167,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var videoFitMode = VideoFitMode.FIT
     private val playerValidationExecutor = Executors.newSingleThreadExecutor()
     private val promptedMediaUrls = ConcurrentHashMap.newKeySet<String>()
+    private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
@@ -1964,7 +1965,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val source = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
         if (elementId.isBlank() || tabManager.activeTab?.webView !== view ||
-            (source.isNotBlank() && onlinePlayerSource == source)
+            (source.isNotBlank() && (onlinePlayerSource == source || source in websiteFallbackMediaUrls))
         ) return
         if (source.isBlank() || !source.startsWith("http://", true) && !source.startsWith("https://", true)) {
             runOnUiThread { promptHlsDownloadForPlayback(view) }
@@ -2015,6 +2016,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
             onPipRequested = { enterOnlinePlayerPip() },
             onPlaybackError = { reason ->
+                websiteFallbackMediaUrls.add(source)
                 closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
                 Toast.makeText(this, "RAIN Player ใช้แหล่งนี้ไม่ได้ กลับไปใช้เครื่องเล่นเว็บไซต์", Toast.LENGTH_LONG).show()
             }
@@ -2160,6 +2162,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     override fun onPageStarted(view: WebView, url: String) {
         if (onlinePlayerWebView === view) closeOnlinePlayer(restoreWebVideo = false)
         hlsPlaylistRegistries[view]?.clear()
+        websiteFallbackMediaUrls.clear()
         runOnUiThread {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = true
