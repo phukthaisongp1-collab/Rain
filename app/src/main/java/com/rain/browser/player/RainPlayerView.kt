@@ -53,6 +53,9 @@ class RainPlayerView(
     private val audio = host.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
     private var engine: PlayerEngine? = null
+    private var engineGeneration = 0
+    private var pendingPositionMs = startPositionMs
+    private var shouldPlayWhenReady = true
     private lateinit var surface: SurfaceView
     private lateinit var controls: LinearLayout
     private lateinit var seek: SeekBar
@@ -286,25 +289,33 @@ class RainPlayerView(
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (released || engine != null) return
+        val generation = ++engineGeneration
         runCatching {
             engine = MediaPlayerEngine(
                 holder.surface, source,
                 onPrepared = {
                     host.runOnUiThread {
-                        if (released) return@runOnUiThread
+                        if (released || generation != engineGeneration) return@runOnUiThread
                         ready = true
                         seek.isEnabled = true
                         val duration = engine?.duration() ?: 0L
                         total.text = timeText(duration)
-                        if (startPositionMs in 1 until duration) engine?.seekTo(startPositionMs)
+                        if (pendingPositionMs in 1 until duration) engine?.seekTo(pendingPositionMs)
                         applyScalingMode()
-                        engine?.play()
-                        updatePlayIcon(true)
-                        scheduleHide()
+                        if (shouldPlayWhenReady) {
+                            engine?.play()
+                            updatePlayIcon(true)
+                            scheduleHide()
+                        } else {
+                            engine?.pause()
+                            updatePlayIcon(false)
+                        }
                     }
                 },
                 onCompleted = {
                     host.runOnUiThread {
+                        shouldPlayWhenReady = false
+                        pendingPositionMs = 0L
                         updatePlayIcon(false)
                         onPositionChanged(0L)
                         onCompleted()
@@ -312,22 +323,43 @@ class RainPlayerView(
                         showControls(true)
                     }
                 },
-                onFailure = { reason -> host.runOnUiThread { if (!released) onPlaybackError(reason) } },
+                onFailure = { reason ->
+                    host.runOnUiThread {
+                        if (!released && generation == engineGeneration) onPlaybackError(reason)
+                    }
+                },
                 onBuffering = { buffering ->
-                    host.runOnUiThread { if (!released) showMessage(if (buffering) "กำลังโหลด..." else "พร้อมเล่น") }
+                    host.runOnUiThread {
+                        if (!released && generation == engineGeneration) {
+                            showMessage(if (buffering) "กำลังโหลด..." else "พร้อมเล่น")
+                        }
+                    }
                 }
             )
         }.onFailure { onPlaybackError(it.message ?: "ไม่สามารถเริ่มเครื่องเล่นได้") }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-    override fun surfaceDestroyed(holder: SurfaceHolder) { engine?.pause() }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (ready) {
+            pendingPositionMs = engine?.position() ?: pendingPositionMs
+            shouldPlayWhenReady = engine?.isPlaying() == true
+        }
+        engineGeneration += 1
+        engine?.release()
+        engine = null
+        ready = false
+        if (!released) seek.isEnabled = false
+    }
 
     private fun togglePlayback() {
         if (!ready) return
         if (engine?.isPlaying() == true) {
+            shouldPlayWhenReady = false
             engine?.pause(); updatePlayIcon(false)
         } else {
+            shouldPlayWhenReady = true
             requestAudioFocus(); engine?.play(); updatePlayIcon(true)
         }
         scheduleHide()
@@ -488,7 +520,9 @@ class RainPlayerView(
     }
 
     fun pausePlayback() {
-        onPositionChanged(engine?.position() ?: 0L)
+        pendingPositionMs = engine?.position() ?: pendingPositionMs
+        shouldPlayWhenReady = false
+        onPositionChanged(pendingPositionMs)
         engine?.pause()
         updatePlayIcon(false)
     }
@@ -496,17 +530,22 @@ class RainPlayerView(
     fun isPlaying(): Boolean = engine?.isPlaying() == true
 
     fun resumePlayback() {
-        if (ready && !released) {
-            requestAudioFocus()
-            engine?.play()
-            updatePlayIcon(true)
+        if (!released) {
+            shouldPlayWhenReady = true
+            if (ready) {
+                requestAudioFocus()
+                engine?.play()
+                updatePlayIcon(true)
+            }
         }
     }
 
     fun release() {
         if (released) return
         released = true
-        onPositionChanged(engine?.position() ?: 0L)
+        pendingPositionMs = engine?.position() ?: pendingPositionMs
+        onPositionChanged(pendingPositionMs)
+        engineGeneration += 1
         handler.removeCallbacksAndMessages(null)
         previewToken.incrementAndGet()
         previewExecutor.shutdownNow()
