@@ -528,6 +528,7 @@ class RainPlayerView(
     }
 
     fun isPlaying(): Boolean = engine?.isPlaying() == true
+    fun shouldResumePlayback(): Boolean = shouldPlayWhenReady
 
     fun resumePlayback() {
         if (!released) {
