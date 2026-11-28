@@ -2321,6 +2321,14 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun handleSystemBack() {
+        if (onlinePlayerFullscreen) {
+            setOnlinePlayerFullscreen(false)
+            return
+        }
+        if (onlinePlayerView != null) {
+            closeOnlinePlayer(restoreWebVideo = true)
+            return
+        }
         if (fullscreenCustomView != null) {
             exitVideoFullscreen(notifyWebView = true)
             return
