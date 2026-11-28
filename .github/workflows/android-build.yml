@@ -54,7 +54,8 @@ jobs:
               echo "Google's Maven Central mirror failed; retrying the canonical Maven Central endpoint."
               curl --fail --location --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 180 "https://repo1.maven.org/maven2/$artifact_path" --output "$jar_file"
             fi
-          fi          test -s "$jar_file"
+          fi
+          test -s "$jar_file"
           jar tf "$jar_file" >/dev/null
           echo "Robolectric Android 16 runtime is ready in the CI cache directory."
       - name: Run lint and assemble debug APK
