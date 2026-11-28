@@ -76,16 +76,12 @@ jobs:
             adb shell am force-stop com.rain.browser
             adb logcat -c
             adb shell monkey -p com.rain.browser 1
-            for attempt in $(seq 1 10); do
-              if adb shell pidof com.rain.browser | tr -d '\r' | grep -q '[0-9]'; then
-                echo "RAIN process is running."
-                exit 0
-              fi
-              sleep 1
-            done
-            echo "::error::RAIN process did not remain alive after launch. Recent Android logs follow."
-            adb logcat -d -v threadtime -t 1200
-            exit 1
+            sleep 10
+            adb shell pidof com.rain.browser || {
+              echo "::error::RAIN process did not remain alive after launch. Recent Android logs follow."
+              adb logcat -d -v threadtime -t 1200
+              exit 1
+            }
       - name: Upload build and test reports
         if: always()
         uses: actions/upload-artifact@v4
