@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+diagnostic_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+logcat_file="${diagnostic_dir}/rain-android16-logcat.txt"
+devices_file="${diagnostic_dir}/rain-android16-adb-devices.txt"
+mkdir -p "$diagnostic_dir"
+
+capture_diagnostics() {
+  {
+    echo "=== UTC timestamp ==="
+    date -u
+    echo "=== adb devices -l ==="
+    adb devices -l 2>&1 || true
+    echo "=== adb get-state ==="
+    adb get-state 2>&1 || true
+    echo "=== boot completed ==="
+    adb shell getprop sys.boot_completed 2>&1 || true
+  } > "$devices_file"
+  adb logcat -d -v threadtime > "$logcat_file" 2>&1 || true
+  echo "ADB diagnostics: $devices_file"
+  echo "Logcat artifact: $logcat_file"
+}
+
+fail() {
+  local classification="$1"
+  local message="$2"
+  capture_diagnostics
+  echo "SMOKE_RESULT=$classification"
+  echo "::error::$message"
+  exit 1
+}
+
+trap 'status=$?; if [ "$status" -ne 0 ]; then capture_diagnostics; fi' EXIT
+
+echo "Waiting for Android emulator ADB connection."
+timeout 180 adb wait-for-device || fail "ADB_DEVICE_FAILURE" "ADB did not report a ready emulator within 180 seconds."
+
+boot_ready=false
+for attempt in $(seq 1 180); do
+  state="$(adb get-state 2>/dev/null || true)"
+  if [ "$state" = "device" ]; then
+    boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    if [ "$boot_completed" = "1" ]; then
+      boot_ready=true
+      break
+    fi
+  fi
+  sleep 2
+done
+
+if [ "$boot_ready" != "true" ]; then
+  devices_snapshot="$(adb devices -l 2>&1 || true)"
+  if printf '%s\n' "$devices_snapshot" | grep -Eq 'offline|no devices/emulators found'; then
+    fail "ADB_DEVICE_FAILURE" "Emulator remained offline or unavailable while waiting for Android boot."
+  fi
+  fail "ADB_DEVICE_FAILURE" "Android emulator did not reach sys.boot_completed=1 within the boot wait window."
+fi
+
+{
+  echo "=== adb devices -l after boot ==="
+  adb devices -l
+  echo "=== Android API level ==="
+  adb shell getprop ro.build.version.sdk
+  echo "=== sys.boot_completed ==="
+  adb shell getprop sys.boot_completed
+} | tee "$devices_file"
+
+api_level="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+if [ "$api_level" != "36" ]; then
+  fail "ADB_DEVICE_FAILURE" "Expected Android API 36 emulator, received API $api_level."
+fi
+
+echo "Running the existing Android 16 instrumentation probe."
+./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
+
+echo "Installing the debug APK and launching RAIN."
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am force-stop com.rain.browser
+adb logcat -c
+adb shell monkey -p com.rain.browser 1
+
+for attempt in 1 2 3; do
+  state="$(adb get-state 2>/dev/null || true)"
+  if [ "$state" != "device" ]; then
+    fail "ADB_DEVICE_FAILURE" "ADB became unavailable during launch verification (state: ${state:-unknown})."
+  fi
+
+  pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$pid" ]; then
+    echo "RAIN process is alive: $pid"
+    echo "SMOKE_RESULT=PASS"
+    exit 0
+  fi
+
+  echo "RAIN process not visible after check ${attempt}/3."
+  if [ "$attempt" -lt 3 ]; then
+    sleep 3
+  fi
+done
+
+capture_diagnostics
+devices_snapshot="$(cat "$devices_file" 2>/dev/null || true)"
+if printf '%s\n' "$devices_snapshot" | grep -Eq 'offline|no devices/emulators found'; then
+  echo "SMOKE_RESULT=ADB_DEVICE_FAILURE"
+  echo "::error::ADB device became offline or disappeared during process verification."
+  exit 1
+fi
+
+if grep -q "FATAL EXCEPTION" "$logcat_file"; then
+  echo "SMOKE_RESULT=APP_CRASH_FATAL_EXCEPTION"
+  echo "::error::RAIN emitted FATAL EXCEPTION after launch. Treat this as an application bug; do not mask it with CI changes."
+  exit 1
+fi
+
+echo "SMOKE_RESULT=PROCESS_NOT_FOUND_NO_FATAL"
+echo "::error::RAIN process was not found after three checks, but no FATAL EXCEPTION was present. Evidence is insufficient to claim an application crash."
+exit 1
