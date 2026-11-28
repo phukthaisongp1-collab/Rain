@@ -19,6 +19,7 @@ class VideoPlayerActivity : Activity() {
     private var playerView: RainPlayerView? = null
     private var videoId = ""
     private var repository: VideoRepository? = null
+    private var resumeOnReturn = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,11 +100,15 @@ class VideoPlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (!isInPictureInPictureMode) playerView?.resumePlayback()
+        if (!isInPictureInPictureMode && resumeOnReturn) playerView?.resumePlayback()
+        resumeOnReturn = false
     }
 
     override fun onPause() {
-        if (!isInPictureInPictureMode) playerView?.pausePlayback()
+        if (!isInPictureInPictureMode) {
+            resumeOnReturn = playerView?.isPlaying() == true
+            playerView?.pausePlayback()
+        }
         super.onPause()
     }
 
