@@ -2095,13 +2095,15 @@ class MainActivity : Activity(), WebViewCallbacks {
             (player.parent as? ViewGroup)?.removeView(player)
             player.release()
         }
-        if (restoreWebVideo && webView != null && !webView.isDestroyed && !elementId.isNullOrBlank()) {
+        if (restoreWebVideo && webView != null && !elementId.isNullOrBlank()) {
             val resume = if (resumeWebsiteVideo) "true" else "false"
-            webView.evaluateJavascript(
-                "window.__rainNativePlayerRestore && window.__rainNativePlayerRestore(" +
-                    JSONObject.quote(elementId) + ", $resume);",
-                null
-            )
+            runCatching {
+                webView.evaluateJavascript(
+                    "window.__rainNativePlayerRestore && window.__rainNativePlayerRestore(" +
+                        JSONObject.quote(elementId) + ", $resume);",
+                    null
+                )
+            }
         }
         if (onlinePlayerFullscreen) setOnlinePlayerFullscreen(false)
     }
