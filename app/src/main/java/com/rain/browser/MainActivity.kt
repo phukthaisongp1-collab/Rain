@@ -1945,6 +1945,187 @@ class MainActivity : Activity(), WebViewCallbacks {
             .show()
     }
 
+    override fun onVideoPlayerMessage(view: WebView, payload: JSONObject) {
+        when (payload.optString("type")) {
+            "play" -> validateAndStartOnlinePlayer(view, payload)
+            "geometry" -> {
+                if (onlinePlayerWebView === view &&
+                    onlinePlayerElementId == payload.optString("id") &&
+                    !onlinePlayerFullscreen
+                ) updateOnlinePlayerBounds(view, payload)
+            }
+        }
+    }
+
+    private fun validateAndStartOnlinePlayer(view: WebView, payload: JSONObject) {
+        val source = payload.optString("src").trim()
+        val elementId = payload.optString("id").trim()
+        if (source.isBlank() || elementId.isBlank() ||
+            tabManager.activeTab?.webView !== view ||
+            onlinePlayerSource == source
+        ) return
+
+        playerValidationExecutor.execute {
+            val validated = runCatching { VideoSourceValidator.validate(source) }.getOrNull()
+                ?: return@execute
+            runOnUiThread {
+                if (isFinishing || isDestroyed || tabManager.activeTab?.webView !== view) return@runOnUiThread
+                startOnlinePlayer(view, elementId, validated.finalUrl, validated.mimeType, payload)
+            }
+        }
+    }
+
+    private fun startOnlinePlayer(
+        webView: WebView,
+        elementId: String,
+        source: String,
+        mimeType: String,
+        payload: JSONObject
+    ) {
+        if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId) return
+        closeOnlinePlayer(restoreWebVideo = true)
+        val tab = tabManager.findByWebView(webView) ?: return
+        val resumeKey = onlineResumeKey(source)
+        val resumePrefs = getSharedPreferences(ONLINE_PLAYER_PREFS, MODE_PRIVATE)
+        val resumePosition = resumePrefs.getLong(resumeKey, 0L)
+        val player = RainPlayerView(
+            host = this,
+            source = source,
+            title = tab.title.ifBlank { "วิดีโอออนไลน์" },
+            startPositionMs = resumePosition,
+            onClose = { closeOnlinePlayer(restoreWebVideo = true) },
+            onPositionChanged = { position ->
+                if (position > 0L) resumePrefs.edit().putLong(resumeKey, position).apply()
+                else resumePrefs.edit().remove(resumeKey).apply()
+            },
+            onCompleted = { resumePrefs.edit().remove(resumeKey).apply() },
+            onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
+            onPipRequested = { enterOnlinePlayerPip() },
+            onPlaybackError = { reason ->
+                closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
+                Toast.makeText(this, "RAIN Player ใช้แหล่งนี้ไม่ได้ กลับไปใช้เครื่องเล่นเว็บไซต์", Toast.LENGTH_LONG).show()
+            }
+        )
+        onlinePlayerView = player
+        onlinePlayerWebView = webView
+        onlinePlayerElementId = elementId
+        onlinePlayerSource = source
+        webViewContainer.addView(player, FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT))
+        webView.evaluateJavascript(
+            "window.__rainNativePlayerHide && window.__rainNativePlayerHide(" + JSONObject.quote(elementId) + ");",
+            null
+        )
+        updateOnlinePlayerBounds(webView, payload)
+
+        if (promptedMediaUrls.add(source)) {
+            val detected = DetectedVideoSource(
+                url = source,
+                title = tab.title.ifBlank { "วิดีโอออนไลน์" },
+                mimeType = mimeType,
+                videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
+                width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
+                height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
+                qualityLabel = ""
+            )
+            AlertDialog.Builder(this)
+                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setMessage("RAIN ตรวจพบวิดีโอที่กำลังเล่น หากเลือกดาวน์โหลด ระบบจะตรวจสอบแหล่งวิดีโอและขอการยืนยันก่อนเริ่มดาวน์โหลด")
+                .setPositiveButton("ดาวน์โหลด") { _, _ -> showVideoDownloadConfirmation(detected, webView) }
+                .setNegativeButton("ไม่ดาวน์โหลด", null)
+                .setOnCancelListener { }
+                .show()
+        }
+    }
+
+    private fun updateOnlinePlayerBounds(webView: WebView, payload: JSONObject) {
+        val player = onlinePlayerView ?: return
+        if (onlinePlayerFullscreen || onlinePlayerWebView !== webView) return
+        val rect = payload.optJSONObject("rect") ?: return
+        val scale = resources.displayMetrics.density * webView.scale
+        val left = (rect.optDouble("left", 0.0) * scale).toInt()
+        val top = (rect.optDouble("top", 0.0) * scale).toInt()
+        val width = (rect.optDouble("width", 0.0) * scale).toInt()
+        val height = (rect.optDouble("height", 0.0) * scale).toInt()
+        if (width <= 0 || height <= 0 || top + height <= 0 || left + width <= 0 ||
+            top >= webView.height || left >= webView.width
+        ) {
+            player.visibility = View.GONE
+            return
+        }
+        player.visibility = View.VISIBLE
+        val params = FrameLayout.LayoutParams(width.coerceAtLeast(dp(160)), height.coerceAtLeast(dp(90)))
+        params.leftMargin = left.coerceAtLeast(0)
+        params.topMargin = top.coerceAtLeast(0)
+        player.layoutParams = params
+    }
+
+    private fun onlineResumeKey(source: String): String =
+        MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun closeOnlinePlayer(
+        restoreWebVideo: Boolean,
+        resumeWebsiteVideo: Boolean = false
+    ) {
+        val webView = onlinePlayerWebView
+        val elementId = onlinePlayerElementId
+        val player = onlinePlayerView
+        onlinePlayerView = null
+        onlinePlayerWebView = null
+        onlinePlayerElementId = null
+        onlinePlayerSource = null
+        if (player != null) {
+            (player.parent as? ViewGroup)?.removeView(player)
+            player.release()
+        }
+        if (restoreWebVideo && webView != null && !webView.isDestroyed && !elementId.isNullOrBlank()) {
+            val resume = if (resumeWebsiteVideo) "true" else "false"
+            webView.evaluateJavascript(
+                "window.__rainNativePlayerRestore && window.__rainNativePlayerRestore(" +
+                    JSONObject.quote(elementId) + ", $resume);",
+                null
+            )
+        }
+        if (onlinePlayerFullscreen) setOnlinePlayerFullscreen(false)
+    }
+
+    private fun setOnlinePlayerFullscreen(fullscreen: Boolean) {
+        onlinePlayerFullscreen = fullscreen
+        findViewById<View>(R.id.top_toolbar).visibility = if (fullscreen) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.status_text).visibility = if (fullscreen) View.GONE else View.VISIBLE
+        progressBar.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        val player = onlinePlayerView
+        if (player != null) {
+            if (fullscreen) {
+                player.layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+                player.bringToFront()
+            } else {
+                onlinePlayerWebView?.let { view ->
+                    val payload = JSONObject().put("rect", JSONObject())
+                    updateOnlinePlayerBounds(view, payload)
+                }
+            }
+        }
+        applyImmersiveFullscreen()
+    }
+
+    private fun enterOnlinePlayerPip() {
+        if (Build.VERSION.SDK_INT < 26 ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            Toast.makeText(this, "อุปกรณ์ไม่รองรับหน้าต่างลอย", Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+            )
+        }.onFailure { Toast.makeText(this, "เปิดหน้าต่างลอยไม่ได้", Toast.LENGTH_SHORT).show() }
+    }
+
     override fun onHlsPlaylistCandidate(view: WebView, url: String) {
         hlsPlaylistRegistries[view]?.add(url)
     }
