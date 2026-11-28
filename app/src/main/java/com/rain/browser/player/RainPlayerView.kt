@@ -3,6 +3,7 @@ package com.rain.browser.player
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -60,6 +61,8 @@ class RainPlayerView(
     private lateinit var preview: ImageView
     private lateinit var previewTime: TextView
     private lateinit var message: TextView
+    private lateinit var seekIndicator: TextView
+    private lateinit var fitButton: TextView
     private var ready = false
     private var released = false
     private var seeking = false
@@ -69,6 +72,7 @@ class RainPlayerView(
     private var restoreSpeed = 1f
     private var fill = false
     private var fullscreen = false
+    private var volumeBeforeMute = -1
     private var downX = 0f
     private var downY = 0f
     private var verticalGesture = false
@@ -172,15 +176,16 @@ class RainPlayerView(
 
         val actions = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val actionItems = listOf(
-            "−10" to { seekBy(-10_000L) },
-            "+10" to { seekBy(10_000L) },
-            "ความเร็ว" to { chooseSpeed() },
-            "แทร็ก" to { chooseTracks() },
-            "Fit" to { toggleFitFill() },
-            "ลอย" to { onPipRequested() }
+            textButton("−10") { seekBy(-10_000L) },
+            textButton("+10") { seekBy(10_000L) },
+            textButton("ความเร็ว") { chooseSpeed() },
+            textButton("แทร็ก") { chooseTracks() },
+            textButton("ปิดเสียง") { toggleMute() },
+            textButton("ลอย") { onPipRequested() }
         )
-        actionItems.forEach { (label, action) ->
-            actions.addView(textButton(label, action), LinearLayout.LayoutParams(0, dp(42), 1f))
+        fitButton = textButton("Fit") { toggleFitFill() }
+        (actionItems + fitButton).forEach { button ->
+            actions.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f))
         }
         controls.addView(actions)
         addView(controls, LayoutParams(-1, -1))
@@ -196,6 +201,14 @@ class RainPlayerView(
             setPadding(dp(16), dp(9), dp(16), dp(9)); setBackgroundColor(0xCC202020.toInt())
         }
         addView(message, LayoutParams(-2, -2, Gravity.CENTER))
+        seekIndicator = timeLabel("").apply {
+            visibility = View.GONE
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setBackgroundColor(0xCC101010.toInt())
+        }
+        addView(seekIndicator, LayoutParams(dp(150), dp(48), Gravity.CENTER))
         attachGestures()
         seek.isEnabled = false
     }
@@ -221,7 +234,7 @@ class RainPlayerView(
                     rightDelta
                 }
                 seekBy(if (left) -delta else delta)
-                showMessage(if (left) "ย้อนกลับ ${delta / 1000}s" else "ไปข้างหน้า ${delta / 1000}s")
+                animateSeekIndicator(left, delta)
                 return true
             }
             override fun onLongPress(e: MotionEvent) {
@@ -360,6 +373,7 @@ class RainPlayerView(
         }
         fill = !fill
         applyScalingMode()
+        fitButton.text = if (fill) "Fill" else "Fit"
         showMessage(if (fill) "Fill" else "Fit")
     }
 
@@ -367,6 +381,7 @@ class RainPlayerView(
         if (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) fill = false
         val mode = if (fill) MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
             else MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT
+        fitButton.text = if (fill) "Fill" else "Fit"
         runCatching { engine?.setVideoScalingMode(mode) }
     }
 
@@ -388,6 +403,42 @@ class RainPlayerView(
                 host.runOnUiThread { if (token == previewToken.get() && seeking && !released) preview.setImageBitmap(bitmap) }
             }
         }
+    }
+
+    private fun animateSeekIndicator(left: Boolean, delta: Long) {
+        seekIndicator.animate().cancel()
+        seekIndicator.text = if (left) "↶ ${delta / 1000}s" else "${delta / 1000}s ↷"
+        seekIndicator.gravity = if (left) Gravity.CENTER_VERTICAL or Gravity.LEFT
+            else Gravity.CENTER_VERTICAL or Gravity.RIGHT
+        seekIndicator.translationX = if (left) -dp(54).toFloat() else dp(54).toFloat()
+        seekIndicator.alpha = 1f
+        seekIndicator.scaleX = 0.8f
+        seekIndicator.scaleY = 0.8f
+        seekIndicator.visibility = View.VISIBLE
+        seekIndicator.animate().alpha(0f).scaleX(1.15f).scaleY(1.15f)
+            .setDuration(450L).withEndAction { seekIndicator.visibility = View.GONE }.start()
+    }
+
+    private fun toggleMute() {
+        val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        if (current > 0) {
+            volumeBeforeMute = current
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+            showMessage("ปิดเสียง")
+        } else {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            audio.setStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                volumeBeforeMute.takeIf { it > 0 }?.coerceAtMost(max) ?: max,
+                0
+            )
+            showMessage("เปิดเสียง")
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyScalingMode()
     }
 
     private fun requestAudioFocus() {
