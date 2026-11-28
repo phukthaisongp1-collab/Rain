@@ -36,8 +36,31 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
-      - name: Run lint, unit tests, and assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace clean lint testDebugUnitTest assembleDebug
+      - name: Restore Robolectric Android 16 runtime cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/robolectric
+          key: robolectric-android-all-16-robolectric-13921718-i7-v1
+      - name: Prepare Robolectric Android 16 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/robolectric
+          jar_file=".cache/robolectric/android-all-instrumented-16-robolectric-13921718-i7.jar"
+          if [ ! -s "$jar_file" ]; then
+            curl --fail --location --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 300 \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.jar" \
+              --output "$jar_file"
+          fi
+          test -s "$jar_file"
+          jar tf "$jar_file" >/dev/null
+          echo "Robolectric Android 16 runtime is ready in the CI cache directory."
+      - name: Run lint and assemble debug APK
+        run: ./gradlew --no-daemon --stacktrace clean lint assembleDebug
+      - name: Run unit tests (maximum two retries)
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ github.workspace }}/.cache/robolectric
+        run: bash .github/scripts/run-unit-tests-with-retries.sh
       - name: Verify KVM acceleration
         shell: bash
         run: |
@@ -66,23 +89,8 @@ jobs:
           heap-size: 1024M
           disk-size: 6G
           emulator-boot-timeout: 900
-          script: |
-            adb devices
-            test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "36"
-            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
-            # Run only this PoC class; Private Browsing isolation has a separate Phase 2 gate.
-            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop com.rain.browser
-            adb logcat -c
-            adb shell monkey -p com.rain.browser 1
-            sleep 10
-            adb shell pidof com.rain.browser || {
-              echo "::error::RAIN process did not remain alive after launch. Recent Android logs follow."
-              adb logcat -d -v threadtime -t 1200
-              exit 1
-            }
-      - name: Upload build and test reports
+          script: bash .github/scripts/android16-smoke-test.sh
+      - name: Upload build, test, ADB, and logcat diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -93,5 +101,7 @@ jobs:
             app/build/test-results/testDebugUnitTest/*.xml
             app/build/outputs/androidTest-results/connected/**/*.xml
             app/build/reports/androidTests/connected/**
+            ${{ runner.temp }}/rain-android16-logcat.txt
+            ${{ runner.temp }}/rain-android16-adb-devices.txt
           if-no-files-found: warn
           retention-days: 14
