@@ -74,9 +74,18 @@ jobs:
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.rain.browser
+            adb logcat -c
             adb shell monkey -p com.rain.browser 1
-            sleep 2
-            adb shell pidof com.rain.browser
+            for attempt in $(seq 1 10); do
+              if adb shell pidof com.rain.browser | tr -d '\r' | grep -q '[0-9]'; then
+                echo "RAIN process is running."
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "::error::RAIN process did not remain alive after launch. Recent Android logs follow."
+            adb logcat -d -v threadtime -t 1200
+            exit 1
       - name: Upload build and test reports
         if: always()
         uses: actions/upload-artifact@v4
