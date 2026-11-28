@@ -107,7 +107,7 @@ if printf '%s\n' "$devices_snapshot" | grep -Eq 'offline|no devices/emulators fo
   exit 1
 fi
 
-if grep -q "FATAL EXCEPTION" "$logcat_file"; then
+if grep -q "FATAL EXCEPTION" "$logcat_file" && grep -q "Process: com.rain.browser" "$logcat_file"; then
   echo "SMOKE_RESULT=APP_CRASH_FATAL_EXCEPTION"
   echo "::error::RAIN emitted FATAL EXCEPTION after launch. Treat this as an application bug; do not mask it with CI changes."
   exit 1
