@@ -173,6 +173,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var onlinePlayerSource: String? = null
     private var onlinePlayerFullscreen = false
     private var onlinePlayerLastGeometry: JSONObject? = null
+    private var resumeOnlinePlayerOnReturn = false
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -2230,7 +2231,10 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onPause() {
         saveResumeSession()
-        if (!isInPictureInPictureMode) onlinePlayerView?.pausePlayback()
+        if (!isInPictureInPictureMode) {
+            resumeOnlinePlayerOnReturn = onlinePlayerView?.isPlaying() == true
+            onlinePlayerView?.pausePlayback()
+        }
         tabManager.tabs.forEach { it.webView.onPause() }
         super.onPause()
     }
@@ -2239,7 +2243,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         super.onResume()
         applyImmersiveFullscreen()
         tabManager.tabs.forEach { it.webView.onResume() }
-        if (!isInPictureInPictureMode) onlinePlayerView?.resumePlayback()
+        if (!isInPictureInPictureMode && resumeOnlinePlayerOnReturn) {
+            onlinePlayerView?.resumePlayback()
+        }
+        resumeOnlinePlayerOnReturn = false
     }
 
     override fun onUserLeaveHint() {
