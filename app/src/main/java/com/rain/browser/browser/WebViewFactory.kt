@@ -12,6 +12,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 interface WebViewCallbacks {
     fun onNavigationRequested(view: WebView, url: String)
@@ -19,6 +23,7 @@ interface WebViewCallbacks {
     fun onExternalNavigationRequested(view: WebView, url: String) = Unit
     fun onPageStarted(view: WebView, url: String)
     fun onHlsPlaylistCandidate(view: WebView, url: String) = Unit
+    fun onVideoPlayerMessage(view: WebView, payload: JSONObject) = Unit
     fun onPageFinished(view: WebView, url: String)
     fun onProgressChanged(view: WebView, progress: Int)
     fun onShowCustomView(
@@ -54,6 +59,18 @@ class WebViewFactory(private val context: Context) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.addWebMessageListener(
+                    this,
+                    "RainNativeBridge",
+                    setOf("https://*", "http://*")
+                ) { _, message: WebMessageCompat, _, isMainFrame, _ ->
+                    if (isMainFrame) {
+                        runCatching { JSONObject(message.data.orEmpty()) }
+                            .onSuccess { callbacks.onVideoPlayerMessage(this, it) }
+                    }
+                }
+            }
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
