@@ -2,6 +2,7 @@ package com.rain.browser
 
 import android.Manifest
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.app.AlertDialog
 import android.app.DownloadManager
@@ -10,12 +11,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.LocaleList
 import android.os.Environment
 import android.provider.Settings
 import android.view.KeyEvent
+import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -66,6 +69,8 @@ import com.rain.browser.data.ResumeRepository
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.library.VideoLibraryActivity
+import com.rain.browser.player.RainPlayerView
+import com.rain.browser.downloads.VideoSourceValidator
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
@@ -75,6 +80,7 @@ import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.security.MessageDigest
 import com.rain.browser.data.SqliteStorage
 import androidx.core.view.WindowCompat
 import androidx.core.view.ViewCompat
@@ -159,6 +165,13 @@ class MainActivity : Activity(), WebViewCallbacks {
     private enum class VideoFitMode { FIT, CROP }
 
     private var videoFitMode = VideoFitMode.FIT
+    private val playerValidationExecutor = Executors.newSingleThreadExecutor()
+    private val promptedMediaUrls = ConcurrentHashMap.newKeySet<String>()
+    private var onlinePlayerView: RainPlayerView? = null
+    private var onlinePlayerWebView: WebView? = null
+    private var onlinePlayerElementId: String? = null
+    private var onlinePlayerSource: String? = null
+    private var onlinePlayerFullscreen = false
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
