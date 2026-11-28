@@ -97,8 +97,13 @@ class VideoPlayerActivity : Activity() {
         playerView?.setPictureInPicture(inPip)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!isInPictureInPictureMode) playerView?.resumePlayback()
+    }
+
     override fun onPause() {
-        playerView?.pausePlayback()
+        if (!isInPictureInPictureMode) playerView?.pausePlayback()
         super.onPause()
     }
 
