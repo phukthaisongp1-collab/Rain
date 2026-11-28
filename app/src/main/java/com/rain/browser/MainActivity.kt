@@ -3,12 +3,15 @@ package com.rain.browser
 import android.Manifest
 import android.app.Activity
 import android.app.PictureInPictureParams
+import android.app.PendingIntent
+import android.app.RemoteAction
 import android.content.pm.ActivityInfo
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.app.LocaleManager
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -173,6 +176,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var onlinePlayerElementId: String? = null
     private var onlinePlayerSource: String? = null
     private var onlinePlayerFullscreen = false
+    private var onlinePlayerPip = false
     private var onlinePlayerLastGeometry: JSONObject? = null
     private var resumeOnlinePlayerOnReturn = false
 
@@ -1967,6 +1971,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         if (elementId.isBlank() || tabManager.activeTab?.webView !== view ||
             (source.isNotBlank() && (onlinePlayerSource == source || source in websiteFallbackMediaUrls))
         ) return
+        if (onlinePlayerWebView === view && onlinePlayerElementId == elementId &&
+            onlinePlayerSource != null && onlinePlayerSource != source
+        ) closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
         if (source.isBlank() || !source.startsWith("http://", true) && !source.startsWith("https://", true)) {
             runOnUiThread { promptHlsDownloadForPlayback(view) }
             return
@@ -2128,6 +2135,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             }
         }
         applyImmersiveFullscreen()
+        if (!fullscreen && !onlinePlayerPip) updateBrowserControls()
     }
 
     private fun enterOnlinePlayerPip() {
@@ -2139,9 +2147,53 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
         runCatching {
             enterPictureInPictureMode(
-                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .setActions(onlinePlayerPipActions())
+                    .build()
             )
         }.onFailure { Toast.makeText(this, "เปิดหน้าต่างลอยไม่ได้", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun onlinePlayerPipActions(): List<RemoteAction> {
+        val playing = onlinePlayerView?.isPlaying() == true
+        val action = if (playing) ACTION_PAUSE_ONLINE_PLAYER else ACTION_PLAY_ONLINE_PLAYER
+        val icon = if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        val intent = Intent(this, MainActivity::class.java).apply {
+            this.action = action
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            this,
+            2202,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return listOf(
+            RemoteAction(
+                Icon.createWithResource(this, icon),
+                if (playing) "หยุดชั่วคราว" else "เล่น",
+                action,
+                pending
+            )
+        )
+    }
+
+    private fun updateOnlinePlayerPipActions() {
+        if (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode) {
+            setPictureInPictureParams(
+                PictureInPictureParams.Builder().setActions(onlinePlayerPipActions()).build()
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        when (intent.action) {
+            ACTION_PLAY_ONLINE_PLAYER -> onlinePlayerView?.setPlaybackFromPip(true)
+            ACTION_PAUSE_ONLINE_PLAYER -> onlinePlayerView?.setPlaybackFromPip(false)
+        }
+        updateOnlinePlayerPipActions()
     }
 
     private fun promptHlsDownloadForPlayback(view: WebView) {
@@ -2266,7 +2318,31 @@ class MainActivity : Activity(), WebViewCallbacks {
         config: android.content.res.Configuration
     ) {
         super.onPictureInPictureModeChanged(inPip, config)
+        onlinePlayerPip = inPip
+        if (inPip) {
+            onlinePlayerWebView?.visibility = View.GONE
+            findViewById<View>(R.id.top_toolbar).visibility = View.GONE
+            findViewById<View>(R.id.status_text).visibility = View.GONE
+            progressBar.visibility = View.GONE
+            onlinePlayerView?.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            onlinePlayerView?.bringToFront()
+        } else {
+            onlinePlayerWebView?.visibility = View.VISIBLE
+            if (!onlinePlayerFullscreen) {
+                findViewById<View>(R.id.top_toolbar).visibility = View.VISIBLE
+                findViewById<View>(R.id.status_text).visibility = View.VISIBLE
+                updateBrowserControls()
+                onlinePlayerWebView?.let { webView ->
+                    onlinePlayerLastGeometry?.let { updateOnlinePlayerBounds(webView, it) }
+                }
+            }
+        }
         onlinePlayerView?.setPictureInPicture(inPip)
+        updateOnlinePlayerPipActions()
+        applyImmersiveFullscreen()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -2407,6 +2483,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         const val GOOGLE_HOME_URL = "https://www.google.com/"
         const val HOME_SHORTCUTS_PREFS = "rain_home_shortcuts"
         const val VIDEO_DISPLAY_PREFS = "rain_video_display_preferences"
+        const val ACTION_PLAY_ONLINE_PLAYER = "com.rain.browser.player.ONLINE_PIP_PLAY"
+        const val ACTION_PAUSE_ONLINE_PLAYER = "com.rain.browser.player.ONLINE_PIP_PAUSE"
         const val ONLINE_PLAYER_PREFS = "rain_online_player_resume"
         const val VIDEO_NOTIFICATION_PREFS = "rain_video_notification_preferences"
         const val VIDEO_NOTIFICATION_PERMISSION_ASKED = "permission_asked"
