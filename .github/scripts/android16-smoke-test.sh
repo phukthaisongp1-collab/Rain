@@ -84,7 +84,13 @@ instrumentation_source="app/build/outputs/androidTest-results/connected/debug/TE
 instrumentation_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-instrumentation.xml"
 [ -s "$instrumentation_source" ] || fail INSTRUMENTATION_RESULT_MISSING "Instrumentation XML is missing."
 cp "$instrumentation_source" "$instrumentation_file"
-[ "$instrumentation_status" -eq 0 ] || fail INSTRUMENTATION_FAILURE "Instrumentation failed."
+instrumentation_failed=false
+if [ "$instrumentation_status" -ne 0 ]; then
+  instrumentation_failed=true
+  echo "INSTRUMENTATION_RESULT=FAIL" | tee -a "$devices_file"
+else
+  echo "INSTRUMENTATION_RESULT=PASS" | tee -a "$devices_file"
+fi
 
 echo "Launching RAIN through launcher activity with am start -W."
 adb shell am force-stop com.rain.browser
@@ -128,5 +134,10 @@ done
 final_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' | awk '{print $1}')"
 [ "$final_pid" = "$initial_pid" ] || fail APP_PID_CHANGED "RAIN PID changed during the 20-second gate."
 capture_diagnostics
+if [ "$instrumentation_failed" = true ]; then
+  echo "SMOKE_RESULT=INSTRUMENTATION_FAILURE"
+  echo "::error::MainActivity listener instrumentation test failed."
+  exit 1
+fi
 echo "SMOKE_RESULT=PASS"
 echo "RAIN_PID_STABLE=$initial_pid"
