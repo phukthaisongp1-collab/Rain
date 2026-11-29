@@ -2,8 +2,6 @@ package com.rain.browser.data
 
 import android.content.Context
 import android.net.Uri
-import android.webkit.WebResourceResponse
-import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -85,9 +83,14 @@ class SavedPageRepository(
         }.getOrNull()
     }
 
-    fun archiveUrl(id: String): String? {
+    fun contentUri(id: String): Uri? {
         if (get(id) == null) return null
-        return "$ASSET_BASE_URL/$id$ARCHIVE_EXTENSION"
+        return Uri.Builder()
+            .scheme("content")
+            .authority(CONTENT_AUTHORITY)
+            .appendPath("archive")
+            .appendPath("$id$ARCHIVE_EXTENSION")
+            .build()
     }
 
     fun delete(id: String): Boolean {
@@ -135,8 +138,7 @@ class SavedPageRepository(
     }.getOrDefault(false)
 
     companion object {
-        const val ASSET_HOST = "appassets.androidplatform.net"
-        const val ASSET_BASE_URL = "https://$ASSET_HOST/saved-pages"
+        const val CONTENT_AUTHORITY = "com.rain.browser.savedpages"
         const val DIRECTORY_NAME = "saved_pages"
         const val ARCHIVE_EXTENSION = ".mht"
         const val TABLE = "saved_pages"
@@ -161,54 +163,3 @@ class SavedPageRepository(
     }
 }
 
-/**
- * Serves only registered, app-owned MHTML archives through the reserved app-assets origin.
- */
-class SavedPageAssetLoader(repository: SavedPageRepository) {
-    private val assetLoader = WebViewAssetLoader.Builder()
-        .addPathHandler("/saved-pages/", object : WebViewAssetLoader.PathHandler {
-            override fun handle(path: String): WebResourceResponse? {
-                val archiveName = path.removePrefix("/")
-                val match = Regex("^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.mht$")
-                    .matchEntire(archiveName) ?: return notFoundResponse()
-                val id = match.groupValues[1]
-
-                val file = repository.openArchiveFile(id) ?: return notFoundResponse()
-                return runCatching {
-                    WebResourceResponse(
-                        "multipart/related",
-                        null,
-                        200,
-                        "OK",
-                        mapOf(
-                            "Cache-Control" to "no-store",
-                            "X-Content-Type-Options" to "nosniff"
-                        ),
-                        file.inputStream()
-                    )
-                }.getOrElse { notFoundResponse() }
-            }
-        })
-        .build()
-
-    fun shouldInterceptRequest(uri: Uri, isForMainFrame: Boolean): WebResourceResponse? {
-        if (!uri.scheme.equals("https", true) ||
-            !uri.host.equals(SavedPageRepository.ASSET_HOST, true) ||
-            !uri.path.orEmpty().startsWith("/saved-pages/")
-        ) return null
-        if (uri.port != -1 || uri.userInfo != null || uri.query != null || uri.fragment != null ||
-            !isForMainFrame
-        ) return notFoundResponse()
-
-        return assetLoader.shouldInterceptRequest(uri) ?: notFoundResponse()
-    }
-
-    private fun notFoundResponse() = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        404,
-        "Not Found",
-        mapOf("Cache-Control" to "no-store"),
-        ByteArray(0).inputStream()
-    )
-}
