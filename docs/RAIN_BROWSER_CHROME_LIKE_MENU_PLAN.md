@@ -196,7 +196,7 @@ Status definitions:
 | P2-07 | Approval | Submit specification for CEO/PM approval | Completed | CEO explicitly approved the complete Technical Specification and authorized source-code implementation on 2026-11-29 |
 | P3-01 | UI | Implement approved menu container and layout | In progress | Added `BrowserMenuSheet.kt` (commit `6ec4e232`): dependency-free bottom Dialog, bottom gravity, rounded surface, scrollable sections, and close behavior. Connected through `MainActivity.kt` (commit `67bfdda2`, follow-up `001cc936`). Build/runtime verification pending. |
 | P3-02 | UI | Implement approved quick-action row | In progress | Back/Forward/Share/Bookmark are wired with contextual enabled states. Local vector assets: `ic_menu_back.xml`, `ic_menu_forward.xml`, `ic_menu_share.xml`, `ic_menu_bookmark.xml` (commits `c4515e38`, `36833389`, `b2c0ecdf`, `ba7cd9c9`). English/Thai labels added (`be65a52a`, `54c2c649`). Build/runtime verification pending. |
-| P3-03 | UI | Implement approved menu items and submenus | In progress | Added the approved Share Page entry to Page Tools and routed it to the existing Android Sharesheet handler (`shareCurrentPage()`); source commit `74860610928b1216d7b094b9b180feebbc0cd200`. Other entries requiring new feature screens remain sequenced for their implementation phases. |
+| P3-03 | UI | Implement approved menu items and submenus | In progress | Added Share Page to Page Tools and routed it to Android Sharesheet (commit `74860610928b1216d7b094b9b180feebbc0cd200`). Added Site Information with current URL, HTTPS/non-HTTPS status, available certificate subject/issuer, unavailable states, and an explicit no-safety-guarantee note; localized in English/Thai (source commits `267459501e78a47336bfee19bf693edb8dd1a53a`, `98b5908f4d1eab71f947ab84835610c28ed73e67`, `15fea66789ddf8f5ea3bb9f892feabbdc33301a2`, line-break fix commits `5f0b3c46e514c314524ab1e14ff4a01fde4ef511`, `707a8a5ec74c06ac9981cd433377b5a1f4f4a8b2`, `0a0cbc1d40d27229e7ffa11d81cefd83880eef64`). Build/runtime verification pending. |
 | P3-04 | UI | Support Android screen sizes and accessibility | Not started | P2-07 approved; verify responsive layout, font scaling, and accessibility during consolidated verification |
 | P4-01 | Integration | Integrate tab and private-browsing actions | Not started | P2-07 approved; implementation not started |
 | P4-02 | Integration | Integrate bookmarks | Not started | P2-07 approved; implementation not started |
@@ -279,13 +279,14 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
 - P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
 - P2-07 was explicitly approved by CEO on 2026-11-29; source-code implementation is authorized.
-- P3-01 and P3-02 are In progress on `feature/chrome-like-menu-implementation` (10 commits ahead of `main`, 0 behind at latest comparison). Changed files: `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
+- P3-01 and P3-02 are In progress on `feature/chrome-like-menu-implementation` (16 commits ahead of `main`, 0 behind at latest comparison). Changed files include `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
+- P3-03 remains In progress. Share Page and Site Information are implemented in source; Site Information reports connection/certificate facts conservatively and does not claim site reputation or safety. Build/runtime verification is pending.
 - Remaining implementation tasks are Not started unless explicitly On hold. This does not authorize PR merge or Official APK creation/publication.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
 - No Official APK is authorized for creation or publication.
 
-**Next step:** Continue P3-01 implementation against the approved Bottom Sheet specification. Translate Page and Reading Mode remain On hold. No PR merge or Official APK creation/publication is authorized.
+**Next step:** Continue P3-03 with approved existing integrations (for example, current-origin Site Permissions and Protection), then implement new feature screens in their planned sequence. Translate Page and Reading Mode remain On hold. No PR merge or Official APK creation/publication is authorized.
 
 ---
 
