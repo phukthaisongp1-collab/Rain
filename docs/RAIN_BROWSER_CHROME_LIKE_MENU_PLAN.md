@@ -5,7 +5,7 @@
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
 - **Project status:** Proposed — awaiting CEO/PM approval
-- **Document status:** Initial project plan; not an implementation specification
+- **Document status:** Project plan with Technical Specification draft; not approved for implementation
 - **Last updated:** 2026-11-29
 
 ---
@@ -187,12 +187,12 @@ Status definitions:
 | P1-03 | Research | Build Existing / Missing / Needs-Extension matrix | Completed | Initial matrix recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md |
 | P1-04 | Research | Check Android, WebView, permissions, and dependencies | Completed | Initial feasibility checked against compileSdk/minSdk/targetSdk 36 and Android/WebView APIs; see research report |
 | P1-05 | Research | Complete research and gap-analysis report | Completed | docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md added; source inspection is read-only, not runtime verification |
-| P2-01 | Specification | Define menu structure and item ordering | In progress | Use Phase 1 findings; menu tree is being drafted |
-| P2-02 | Specification | Define quick actions, icons, and states | Not started | Specification section |
-| P2-03 | Specification | Define behavior for every menu action | Not started | Action/behavior matrix |
-| P2-04 | Specification | Define submenus and supporting screens | Not started | Navigation map |
-| P2-05 | Specification | Define dependencies, permissions, and limitations | Not started | Technical dependency matrix |
-| P2-06 | Specification | Complete Technical Specification and acceptance criteria | Not started | Specification document |
+| P2-01 | Specification | Define menu structure and item ordering | Completed | Proposed menu tree and section ordering drafted in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md; CEO/PM decision still required |
+| P2-02 | Specification | Define quick actions, icons, and states | Completed | Quick-action row, contextual states, and icon asset approach drafted; final UI/icon decision remains open |
+| P2-03 | Specification | Define behavior for every menu action | Completed | M-01 through M-28 action/behavior matrix drafted, including state and failure handling |
+| P2-04 | Specification | Define submenus and supporting screens | Completed | Submenu and screen navigation map drafted; final menu container decision remains open |
+| P2-05 | Specification | Define dependencies, permissions, and limitations | Completed | Integration boundary and platform/privacy/dependency constraints drafted; external translation provider remains undecided |
+| P2-06 | Specification | Complete Technical Specification and acceptance criteria | In progress | Draft created at docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md with AC-01–AC-20; 11 CEO/PM decisions remain before finalization |
 | P2-07 | Approval | Submit specification for CEO/PM approval | Not started | Submit only after P2-06 is complete; implementation remains gated |
 | P3-01 | UI | Implement approved menu container and layout | Awaiting approval | Depends on P2-07 |
 | P3-02 | UI | Implement approved quick-action row | Awaiting approval | Depends on P2-07 |
@@ -274,13 +274,13 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - Research evidence: `docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md`.
 - Source inspection was read-only against `main`; no app source code or runtime behavior was changed or tested.
 - P1-01 through P1-05 are Completed with evidence recorded in the Master Task Tracker.
-- Phase 2 Technical Specification has started: P2-01 is In progress; P2-02 through P2-06 remain Not started.
-- P2-07 approval has not been requested yet; it must follow completion of P2-06.
+- Phase 2 draft work: P2-01 through P2-05 are Completed as draft deliverables; P2-06 is In progress pending 11 CEO/PM decisions listed in the Technical Specification draft.
+- P2-07 approval has not been requested; it must follow finalization of P2-06 and resolution of the open decisions.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
 - No Official APK is authorized for creation or publication.
 
-**Next step:** Continue Phase 2 by drafting the menu tree, action behavior matrix, integration map, and acceptance criteria from the research findings.
+**Next step:** CEO/PM to review the Technical Specification draft and answer the 11 decisions in Section 10. Then finalize P2-06 and submit P2-07 for explicit approval. No source-code implementation before that approval.
 
 ---
 
