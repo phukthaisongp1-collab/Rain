@@ -18,6 +18,7 @@ capture_diagnostics() {
     adb shell getprop sys.boot_completed 2>&1 || true
   } > "$devices_file"
   timeout --signal=TERM --kill-after=5s 60s adb logcat -d -b all > "$logcat_file" 2>&1 || true
+  touch "$logcat_file"
   echo "ADB diagnostics: $devices_file"
   echo "Logcat artifact: $logcat_file"
 }
@@ -107,12 +108,36 @@ if printf '%s\n' "$devices_snapshot" | grep -Eq 'offline|no devices/emulators fo
   exit 1
 fi
 
-if grep -q "FATAL EXCEPTION" "$logcat_file" && grep -q "Process: com.rain.browser" "$logcat_file"; then
+fatal_for_rain=false
+fatal_evidence="$(
+  awk '
+    /FATAL EXCEPTION/ {
+      pending=1
+      print "DECISION_EVIDENCE: " $0
+      next
+    }
+    pending && /Process:/ {
+      print "DECISION_EVIDENCE: " $0
+      if ($0 ~ /Process: com\\.rain\\.browser([[:space:]]|$)/) {
+        found=1
+      }
+      pending=0
+    }
+  ' "$logcat_file"
+)"
+if [ -n "$fatal_evidence" ]; then
+  printf '%s\\n' "$fatal_evidence"
+fi
+if printf '%s\\n' "$fatal_evidence" | grep -Eq 'Process: com\\.rain\\.browser([[:space:]]|$)'; then
+  fatal_for_rain=true
+fi
+
+if [ "$fatal_for_rain" = "true" ]; then
   echo "SMOKE_RESULT=APP_CRASH_FATAL_EXCEPTION"
-  echo "::error::RAIN emitted FATAL EXCEPTION after launch. Treat this as an application bug; do not mask it with CI changes."
+  echo "::error::A FATAL EXCEPTION explicitly identifies Process: com.rain.browser."
   exit 1
 fi
 
-echo "SMOKE_RESULT=PROCESS_NOT_FOUND_NO_FATAL"
-echo "::error::RAIN process was not found after three checks, but no FATAL EXCEPTION was present. Evidence is insufficient to claim an application crash."
+echo "SMOKE_RESULT=PROCESS_NOT_FOUND_NO_MATCHING_FATAL"
+echo "::error::RAIN process was not found after three checks, but no FATAL EXCEPTION explicitly identified Process: com.rain.browser."
 exit 1
