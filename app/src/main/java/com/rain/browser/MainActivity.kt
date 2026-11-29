@@ -1611,32 +1611,38 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showBookmarksDialog(query: String = "") {
-        val bookmarks = bookmarkRepository.search(query)
+    private fun showBookmarksDialog(query: String = "", folder: String? = null) {
+        val bookmarks = bookmarkRepository.search(query, folder)
         val labels = bookmarks.map { "${it.title}\n${it.url}" }.toTypedArray()
+        val title = if (folder == null) getString(R.string.action_bookmarks) else getString(R.string.bookmark_folder_title, folder)
         val builder = AlertDialog.Builder(this)
-            .setTitle(if (query.isBlank()) "Bookmarks" else "Bookmarks: $query")
+            .setTitle(title)
             .setItems(labels) { _, which ->
                 bookmarks.getOrNull(which)?.let { bookmark ->
                     AlertDialog.Builder(this)
                         .setTitle(bookmark.title)
-                        .setItems(arrayOf("Open", "Delete")) { _, action ->
+                        .setItems(arrayOf(
+                            getString(R.string.bookmark_open),
+                            getString(R.string.bookmark_edit),
+                            getString(R.string.bookmark_delete)
+                        )) { _, action ->
                             when (action) {
                                 0 -> openSavedUrl(bookmark.url)
-                                1 -> {
+                                1 -> showBookmarkEditor(bookmark)
+                                2 -> {
                                     bookmarkRepository.delete(bookmark.id)
-                                    showBookmarksDialog(query)
+                                    showBookmarksDialog(query, folder)
                                 }
                             }
                         }
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(R.string.dialog_cancel, null)
                         .show()
                 }
             }
-            .setPositiveButton("Add current page") { _, _ -> addCurrentBookmark() }
-            .setNeutralButton("Search") { _, _ -> promptDataSearch("Search bookmarks") { showBookmarksDialog(it) } }
-            .setNegativeButton("Close", null)
-        if (bookmarks.isEmpty()) builder.setMessage("No bookmarks found.")
+            .setPositiveButton(R.string.bookmark_add_current) { _, _ -> addCurrentBookmark() }
+            .setNeutralButton(R.string.bookmark_folders) { _, _ -> showBookmarkFoldersDialog(query) }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (bookmarks.isEmpty()) builder.setMessage(R.string.bookmark_empty)
         builder.show()
     }
 
@@ -1644,12 +1650,123 @@ class MainActivity : Activity(), WebViewCallbacks {
         val tab = tabManager.activeTab ?: return
         val url = tab.webView.url.orEmpty().ifBlank { tab.url }
         if (url.isBlank()) {
-            Toast.makeText(this, "Open a website before bookmarking", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.bookmark_open_page_first, Toast.LENGTH_SHORT).show()
             return
         }
-        runCatching { bookmarkRepository.add(url, tab.title) }
-            .onSuccess { Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(this, "This page cannot be bookmarked", Toast.LENGTH_LONG).show() }
+        showBookmarkEditor(null, url, tab.title)
+    }
+
+    private fun showBookmarkEditor(bookmark: com.rain.browser.data.Bookmark?, initialUrl: String = "", initialTitle: String = "") {
+        val titleInput = EditText(this).apply {
+            hint = getString(R.string.bookmark_title_hint)
+            setText(bookmark?.title ?: initialTitle)
+            singleLine = true
+        }
+        val urlInput = EditText(this).apply {
+            hint = getString(R.string.bookmark_url_hint)
+            setText(bookmark?.url ?: initialUrl)
+            singleLine = true
+        }
+        val folderInput = EditText(this).apply {
+            hint = getString(R.string.bookmark_folder_hint)
+            setText(bookmark?.folder ?: "Bookmarks")
+            singleLine = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val horizontalPadding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(horizontalPadding, 0, horizontalPadding, 0)
+            addView(titleInput)
+            addView(urlInput)
+            addView(folderInput)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (bookmark == null) R.string.bookmark_add_title else R.string.bookmark_edit_title)
+            .setView(content)
+            .setPositiveButton(R.string.dialog_ok, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val titleValue = titleInput.text.toString()
+                val urlValue = urlInput.text.toString().trim()
+                val folderValue = folderInput.text.toString().trim().ifBlank { "Bookmarks" }
+                runCatching {
+                    if (bookmark == null) {
+                        bookmarkRepository.add(urlValue, titleValue, folderValue)
+                    } else {
+                        bookmarkRepository.update(bookmark.id, urlValue, titleValue, folderValue)
+                            ?: error("Bookmark no longer exists")
+                    }
+                }.onSuccess {
+                    dialog.dismiss()
+                    Toast.makeText(this, R.string.bookmark_saved, Toast.LENGTH_SHORT).show()
+                    showBookmarksDialog()
+                }.onFailure {
+                    Toast.makeText(this, R.string.bookmark_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showBookmarkFoldersDialog(query: String = "") {
+        val folders = bookmarkRepository.folders()
+        val labels = (listOf(getString(R.string.bookmark_all_folders)) + folders).toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.bookmark_folders)
+            .setItems(labels) { _, which ->
+                if (which == 0) showBookmarksDialog(query)
+                else folders.getOrNull(which - 1)?.let { folder ->
+                    AlertDialog.Builder(this)
+                        .setTitle(folder)
+                        .setItems(arrayOf(
+                            getString(R.string.bookmark_open_folder),
+                            getString(R.string.bookmark_rename_folder)
+                        )) { _, action ->
+                            when (action) {
+                                0 -> showBookmarksDialog(query, folder)
+                                1 -> promptBookmarkFolderRename(folder, query)
+                            }
+                        }
+                        .setNegativeButton(R.string.dialog_cancel, null)
+                        .show()
+                }
+            }
+            .setPositiveButton(R.string.bookmark_create_folder) { _, _ -> promptBookmarkFolderCreate(query) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun promptBookmarkFolderCreate(query: String) {
+        val input = EditText(this).apply { hint = getString(R.string.bookmark_folder_hint) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.bookmark_create_folder)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                runCatching { bookmarkRepository.createFolder(input.text.toString()) }
+                    .onSuccess { showBookmarkFoldersDialog(query) }
+                    .onFailure { Toast.makeText(this, R.string.bookmark_folder_save_failed, Toast.LENGTH_LONG).show() }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun promptBookmarkFolderRename(folder: String, query: String) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.bookmark_folder_hint)
+            setText(folder)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.bookmark_rename_folder)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                runCatching { bookmarkRepository.renameFolder(folder, input.text.toString()) }
+                    .onSuccess { showBookmarkFoldersDialog(query) }
+                    .onFailure { Toast.makeText(this, R.string.bookmark_folder_save_failed, Toast.LENGTH_LONG).show() }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
     }
 
     private fun showHistoryDialog(query: String = "") {
