@@ -1116,6 +1116,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = entry.title.ifBlank { entry.url.ifBlank { "New Tab" } }
             tab.url = entry.url
             tab.isDesktopMode = entry.isDesktopMode
+            applyDesktopSettings(webView, entry.isDesktopMode)
             val restoredState = entry.webViewState?.let(::decodeWebViewState)
                 ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
             if (restoredState == null) {
