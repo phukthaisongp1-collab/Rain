@@ -766,7 +766,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                     BrowserMenuSheet.MenuItem(R.id.zoom_out_button.toString(), getString(R.string.action_zoom_out)),
                     BrowserMenuSheet.MenuItem(R.id.zoom_in_button.toString(), getString(R.string.action_zoom_in)),
                     BrowserMenuSheet.MenuItem(R.id.text_out_button.toString(), getString(R.string.action_text_out)),
-                    BrowserMenuSheet.MenuItem(R.id.text_in_button.toString(), getString(R.string.action_text_in))
+                    BrowserMenuSheet.MenuItem(R.id.text_in_button.toString(), getString(R.string.action_text_in)),
+                    BrowserMenuSheet.MenuItem("share", getString(R.string.menu_quick_share))
                 )
             ),
             BrowserMenuSheet.Section(
