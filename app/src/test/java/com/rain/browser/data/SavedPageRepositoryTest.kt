@@ -84,9 +84,11 @@ class SavedPageRepositoryTest {
 
         assertFalse(SavedPageRepository.isSavedPageUrl("file:///data/local/tmp/archive.mht"))
         assertFalse(SavedPageRepository.isSavedPageUrl("https://example.com/saved-pages/${target.id}.mht"))
-        assertNull(SavedPageAssetLoader(repository).shouldInterceptRequest(Uri.parse(
-            "https://${SavedPageRepository.ASSET_HOST}/saved-pages/../../outside.mht"
-        ), isForMainFrame = true))
+        val traversalResponse = SavedPageAssetLoader(repository).shouldInterceptRequest(
+            Uri.parse("https://${SavedPageRepository.ASSET_HOST}/saved-pages/../../outside.mht"),
+            isForMainFrame = true
+        )
+        assertEquals(404, traversalResponse?.statusCode)
         assertTrue(
             runCatching {
                 repository.registerArchive(
