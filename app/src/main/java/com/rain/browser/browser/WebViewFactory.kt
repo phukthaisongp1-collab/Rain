@@ -101,7 +101,7 @@ class WebViewFactory(
                     view: WebView,
                     request: WebResourceRequest
                 ): android.webkit.WebResourceResponse? {
-                    savedPageAssetLoader?.shouldInterceptRequest(request.url)?.let { return it }
+                    savedPageAssetLoader?.shouldInterceptRequest(request.url, request.isForMainFrame)?.let { return it }
                     callbacks.onHlsPlaylistCandidate(view, request.url.toString())
                     return null
                 }
