@@ -22,6 +22,8 @@ import android.os.Environment
 import android.provider.Settings
 import android.view.KeyEvent
 import android.util.Rational
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -757,6 +759,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             BrowserMenuSheet.Section(
                 getString(R.string.menu_section_page_tools),
                 listOf(
+                    BrowserMenuSheet.MenuItem("find_in_page", getString(R.string.menu_find_in_page)),
                     BrowserMenuSheet.MenuItem(
                         R.id.reload_button.toString(),
                         if (activeTab?.isLoading == true) getString(R.string.status_stop) else getString(R.string.action_reload)
@@ -796,6 +799,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             sections = sections
         ) { actionId ->
             when (actionId) {
+                "find_in_page" -> showFindInPageDialog()
                 "site_info" -> showSiteInformationDialog()
                 "share" -> shareCurrentPage()
                 "bookmark" -> addCurrentBookmark()
@@ -806,6 +810,88 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
         }.show()
+    }
+
+    private fun showFindInPageDialog() {
+        val webView = tabManager.activeTab?.webView ?: return
+        val density = resources.displayMetrics.density
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * density).toInt(), (8 * density).toInt(), (20 * density).toInt(), 0)
+        }
+        val queryInput = EditText(this).apply {
+            hint = getString(R.string.menu_find_in_page_hint)
+            singleLine = true
+            isSingleLine = true
+        }
+        val matchCount = TextView(this).apply {
+            text = getString(R.string.menu_find_in_page_count, 0, 0)
+            setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+        }
+        val navigationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val previousButton = Button(this).apply { text = getString(R.string.menu_find_previous) }
+        val nextButton = Button(this).apply { text = getString(R.string.menu_find_next) }
+        navigationRow.addView(previousButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        navigationRow.addView(nextButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        container.addView(queryInput, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(matchCount, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(navigationRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.menu_find_in_page)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_close, null)
+            .create()
+
+        webView.setFindListener { activeMatchOrdinal, numberOfMatches, isDoneCounting ->
+            if (isDoneCounting && !isFinishing && !isDestroyed) {
+                matchCount.text = getString(
+                    R.string.menu_find_in_page_count,
+                    if (numberOfMatches == 0) 0 else activeMatchOrdinal + 1,
+                    numberOfMatches
+                )
+                val hasMatches = numberOfMatches > 0
+                previousButton.isEnabled = hasMatches
+                nextButton.isEnabled = hasMatches
+            }
+        }
+        queryInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString().orEmpty()
+                if (query.isBlank()) {
+                    webView.clearMatches()
+                    matchCount.text = getString(R.string.menu_find_in_page_count, 0, 0)
+                    previousButton.isEnabled = false
+                    nextButton.isEnabled = false
+                } else {
+                    webView.findAllAsync(query)
+                }
+            }
+
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        previousButton.isEnabled = false
+        nextButton.isEnabled = false
+        previousButton.setOnClickListener { webView.findNext(false) }
+        nextButton.setOnClickListener { webView.findNext(true) }
+        dialog.setOnDismissListener {
+            webView.setFindListener(null)
+            webView.clearMatches()
+        }
+        dialog.show()
     }
 
     private fun showSiteInformationDialog() {
