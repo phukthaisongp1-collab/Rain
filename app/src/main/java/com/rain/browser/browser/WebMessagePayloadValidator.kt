@@ -7,7 +7,7 @@ internal object WebMessagePayloadValidator {
     const val MAX_RAW_MESSAGE_BYTES = 16 * 1024
     const val MAX_SOURCE_LENGTH = 8_192
     const val MAX_ELEMENT_ID_LENGTH = 128
-    const val MAX_VIDEO_INDEX = 1_000
+    const val MAX_VIDEO_INDEX = Int.MAX_VALUE
 
     private val ROOT_KEYS = setOf("type", "id", "src", "currentTime", "videoIndex", "rect")
     private val RECT_KEYS = setOf("left", "top", "width", "height")
