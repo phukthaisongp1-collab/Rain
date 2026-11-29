@@ -73,7 +73,7 @@ done
 
 echo "Running Android instrumentation probes."
 set +e
-./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
+./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest,com.rain.browser.browser.MainActivityWebViewListenerSmokeTest
 instrumentation_status=$?
 set -e
 instrumentation_source="app/build/outputs/androidTest-results/connected/debug/TEST-test(AVD) - 16.xml"
