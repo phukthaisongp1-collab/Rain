@@ -1093,6 +1093,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = savedTab.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
             tab.url = savedTab.getString(STATE_URL).orEmpty()
             tab.isDesktopMode = savedTab.getBoolean(STATE_DESKTOP, false)
+            applyDesktopSettings(webView, tab.isDesktopMode)
             val restored = runCatching { webView.restoreState(savedTab) }.getOrNull()
             if (tab.url.isBlank()) {
                 showWelcomePage(webView)
