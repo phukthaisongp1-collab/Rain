@@ -76,6 +76,8 @@ import com.rain.browser.data.HistoryRepository
 import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
 import com.rain.browser.data.RecentlyClosedRepository
+import com.rain.browser.data.TabSessionRepository
+import com.rain.browser.data.TabSessionEntry
 import com.rain.browser.data.SavedPageRepository
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
