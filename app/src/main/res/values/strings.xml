@@ -29,6 +29,11 @@
     <string name="menu_section_page_tools">Page tools</string>
     <string name="menu_section_site_privacy">Site and privacy</string>
     <string name="menu_section_rain">RAIN features</string>
+    <string name="menu_find_in_page">Find in page</string>
+    <string name="menu_find_in_page_hint">Find on this page</string>
+    <string name="menu_find_in_page_count">%1$d of %2$d matches</string>
+    <string name="menu_find_previous">Previous</string>
+    <string name="menu_find_next">Next</string>
     <string name="menu_site_information">Site information</string>
     <string name="menu_site_information_unavailable">No page information is available.</string>
     <string name="menu_site_url">Address: %1$s</string>
