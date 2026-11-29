@@ -1,4 +1,5 @@
 package com.rain.browser.update
+import com.rain.browser.RainAlertDialogBuilder
 
 import com.rain.browser.MainActivity
 
