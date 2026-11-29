@@ -1496,7 +1496,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun saveTabSession() {
-        val tabs = tabManager.tabs.map { tab ->
+        val browserTabs = tabManager.tabs
+        val activeTab = tabManager.activeTab
+        val baseTimestamp = System.currentTimeMillis()
+        val tabs = browserTabs.map { tab ->
             val url = tab.webView.url.orEmpty().ifBlank { tab.url }
             TabSessionEntry(
                 url = url,
@@ -1504,9 +1507,21 @@ class MainActivity : Activity(), WebViewCallbacks {
                 isDesktopMode = tab.isDesktopMode
             )
         }
+        val resumeEntries = browserTabs.mapIndexedNotNull { index, tab ->
+            val url = tab.webView.url.orEmpty().ifBlank { tab.url }
+            if ((url.startsWith("https://") || url.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(url)
+            ) {
+                val priority = if (tab == activeTab) browserTabs.size + 1L else (browserTabs.size - index).toLong()
+                Triple(url, tab.webView.title.orEmpty().ifBlank { tab.title }, baseTimestamp + priority)
+            } else null
+        }
         val activeIndex = tabManager.activeIndex
         storageExecutor.execute {
             runCatching { tabSessionRepository.save(tabs, activeIndex) }
+            resumeEntries.forEach { (url, title, updatedAt) ->
+                runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
+            }
         }
     }
 
