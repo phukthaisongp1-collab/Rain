@@ -939,7 +939,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
         val queryInput = EditText(this).apply {
             hint = getString(R.string.menu_find_in_page_hint)
-            singleLine = true
+            isSingleLine = true
             isSingleLine = true
         }
         val matchCount = TextView(this).apply {
@@ -1772,17 +1772,17 @@ class MainActivity : Activity(), WebViewCallbacks {
         val titleInput = EditText(this).apply {
             hint = getString(R.string.bookmark_title_hint)
             setText(bookmark?.title ?: initialTitle)
-            singleLine = true
+            isSingleLine = true
         }
         val urlInput = EditText(this).apply {
             hint = getString(R.string.bookmark_url_hint)
             setText(bookmark?.url ?: initialUrl)
-            singleLine = true
+            isSingleLine = true
         }
         val folderInput = EditText(this).apply {
             hint = getString(R.string.bookmark_folder_hint)
             setText(bookmark?.folder ?: "Bookmarks")
-            singleLine = true
+            isSingleLine = true
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
