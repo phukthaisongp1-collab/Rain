@@ -34,7 +34,7 @@
     <string name="menu_site_url">Address: %1$s</string>
     <string name="menu_site_connection_https">Connection: HTTPS</string>
     <string name="menu_site_connection_not_https">Connection: Not HTTPS</string>
-    <string name="menu_site_certificate_details">Certificate subject: %1$s\\nCertificate issuer: %2$s</string>
+    <string name="menu_site_certificate_details">Certificate subject: %1$s\nCertificate issuer: %2$s</string>
     <string name="menu_site_certificate_unavailable">Certificate details are unavailable.</string>
     <string name="menu_site_unknown">Unknown</string>
     <string name="menu_site_security_note">Connection and certificate details do not guarantee that a website is safe or trustworthy.</string>
