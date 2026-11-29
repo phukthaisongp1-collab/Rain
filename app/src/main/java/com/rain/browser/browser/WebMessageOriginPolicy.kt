@@ -14,6 +14,8 @@ import android.net.Uri
 internal object WebMessageOriginPolicy {
     val ALLOWED_ORIGIN_RULES: Set<String> = setOf("*")
 
+    fun shouldRegisterListener(isFeatureSupported: Boolean): Boolean = isFeatureSupported
+
     fun isAllowed(sourceOrigin: Uri, isMainFrame: Boolean): Boolean {
         return isMainFrame &&
             sourceOrigin.scheme.equals("https", ignoreCase = true) &&
