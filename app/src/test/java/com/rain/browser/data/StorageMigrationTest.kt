@@ -99,6 +99,7 @@ class StorageMigrationTest {
             assertEquals("dark", settings.single()["value"])
 
             assertTrue("videos table must exist after migration", storage.query("videos").isEmpty())
+            assertTrue("bookmark_folders table must exist after migration", storage.query("bookmark_folders").isEmpty())
         } finally {
             storage.close()
         }
