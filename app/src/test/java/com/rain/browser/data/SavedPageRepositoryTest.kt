@@ -69,6 +69,11 @@ class SavedPageRepositoryTest {
         assertNotNull(response)
         assertEquals("multipart/related", response?.mimeType)
         assertTrue(response?.data?.readBytes()?.isNotEmpty() == true)
+        val embeddedRequest = SavedPageAssetLoader(repository).shouldInterceptRequest(
+            Uri.parse(repository.archiveUrl(target.id)),
+            isForMainFrame = false
+        )
+        assertEquals(404, embeddedRequest?.statusCode)
     }
 
     @Test
