@@ -94,6 +94,19 @@ class WebMessagePayloadValidatorTest {
             "ftp://example.com/video.mp4"
         )
         assertNull(WebMessagePayloadValidator.parse(unsupported, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
+        val missingHost = validPayload("play").replace(
+            "https://example.com/video.mp4",
+            "https:/video.mp4"
+        )
+        assertNull(WebMessagePayloadValidator.parse(missingHost, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
+        val nonHttpsBlob = validPayload("play").replace(
+            "https://example.com/video.mp4",
+            "blob:http://example.com/opaque-id"
+        )
+        assertNull(WebMessagePayloadValidator.parse(nonHttpsBlob, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
         assertNull(runCatching { VideoSourceValidator.validate("javascript:alert(1)") }.getOrNull())
     }
 
