@@ -34,7 +34,7 @@ capture_diagnostics() {
     adb shell getprop ro.build.fingerprint 2>&1 || true
     echo "=== WebView provider ==="
     adb shell dumpsys webviewupdate 2>&1 || true
-    webview_version="$(adb shell dumpsys package com.google.android.webview 2>/dev/null | sed -n -E '/versionName=/s/.*versionName=([^ ]+).*/\1/p' | head -n 1 | tr -d "\\r")"
+    webview_version="$(adb shell dumpsys package com.google.android.webview 2>/dev/null | sed -n -E '/versionName=/s/.*versionName=([^ ]+).*/\1/p' | head -n 1 | tr -d '\r')"
     if [ -n "$webview_version" ]; then
       echo "WEBVIEW_VERSION=$webview_version"
     else
@@ -73,15 +73,38 @@ capture_diagnostics() {
   if [ "$root_status" -eq 0 ]; then
     timeout --signal=TERM --kill-after=5s 20s adb wait-for-device || true
     timeout --signal=TERM --kill-after=5s 60s adb pull /data/tombstones "$tombstone_dir" >> "$devices_file" 2>&1 || echo "TOMBSTONE_PULL_FAILED=1" >> "$devices_file"
-    set +e
-    timeout --signal=TERM --kill-after=5s 150s adb bugreport "$bugreport_file" >> "$devices_file" 2>&1
-    bugreport_status=$?
-    set -e
-    echo "BUGREPORT_EXIT=$bugreport_status" >> "$devices_file"
   else
     echo "TOMBSTONE_CAPTURE_UNAVAILABLE=adb_root_failed" >> "$devices_file"
-    echo "BUGREPORT_SKIPPED=adb_root_failed" >> "$devices_file"
   fi
+
+  set +e
+  timeout --signal=TERM --kill-after=5s 150s adb bugreport "$bugreport_file" >> "$devices_file" 2>&1
+  bugreport_status=$?
+  set -e
+  echo "BUGREPORT_EXIT=$bugreport_status" >> "$devices_file"
+
+  dropbox_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-data-app-crash.txt"
+  set +e
+  timeout --signal=TERM --kill-after=5s 20s adb shell dumpsys dropbox --print data_app_crash > "$dropbox_file" 2>&1
+  dropbox_status=$?
+  set -e
+  echo "DROPBOX_CRASH_EXIT=$dropbox_status" >> "$devices_file"
+
+  exit_info_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-exit-info.txt"
+  set +e
+  timeout --signal=TERM --kill-after=5s 20s adb shell dumpsys activity exit-info com.rain.browser > "$exit_info_file" 2>&1
+  exit_info_status=$?
+  set -e
+  echo "EXIT_INFO_EXIT=$exit_info_status" >> "$devices_file"
+
+  echo "--------- POST_BUGREPORT_LOGCAT ---------" >> "$logcat_file"
+  for buffer in crash main system; do
+    set +e
+    timeout --signal=TERM --kill-after=2s 10s adb logcat -d -v threadtime -b "$buffer" >> "$logcat_file" 2>&1
+    post_logcat_status=$?
+    set -e
+    echo "POST_LOGCAT_BUFFER_${buffer}_EXIT=$post_logcat_status" >> "$devices_file"
+  done
 }
 
 fail() {
@@ -139,6 +162,23 @@ if [ "$api_level" != "36" ]; then
   fail "ADB_DEVICE_FAILURE" "Expected Android API 36 emulator, received API $api_level."
 fi
 
+echo "Unlocking Android emulator user 0 before WebView initialization."
+echo "ANDROID_CRYPTO_TYPE=$(adb shell getprop ro.crypto.type 2>/dev/null | tr -d '\\r')"
+unlock_output="$(timeout --signal=TERM --kill-after=2s 10s adb shell cmd activity unlock-user 0 2>&1 || true)"
+echo "USER_UNLOCK_COMMAND=$unlock_output" | tee -a "$devices_file"
+user_state=""
+for attempt in $(seq 1 15); do
+  user_state="$(adb shell cmd activity get-started-user-state 0 2>/dev/null | tr -d '\\r' || true)"
+  echo "USER_UNLOCK_STATE_CHECK_$attempt=$user_state" >> "$devices_file"
+  if [ "$user_state" = "RUNNING_UNLOCKED" ]; then
+    break
+  fi
+  sleep 1
+done
+if [ "$user_state" != "RUNNING_UNLOCKED" ]; then
+  fail "USER_UNLOCK_FAILURE" "Android emulator user 0 did not reach RUNNING_UNLOCKED before WebView instrumentation (state: ${user_state:-unknown})."
+fi
+echo "Android emulator user 0 is unlocked."
 echo "Running the existing Android 16 instrumentation probe."
 set +e
 ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
@@ -172,7 +212,29 @@ for attempt in 1 2 3; do
   pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pid" ]; then
     echo "RAIN process is alive: $pid"
+    sleep 5
+    stable_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
+    if [ -z "$stable_pid" ]; then
+      echo "RAIN process exited during the 5-second startup stability check."
+      capture_diagnostics
+      echo "SMOKE_RESULT=APP_CRASHED_DURING_STARTUP_STABILITY_CHECK"
+      exit 1
+    fi
+    if [ "$stable_pid" != "$pid" ]; then
+      echo "RAIN process changed from PID $pid to $stable_pid during startup stability check."
+      capture_diagnostics
+      echo "SMOKE_RESULT=APP_RESTARTED_DURING_STARTUP_STABILITY_CHECK"
+      exit 1
+    fi
+    echo "RAIN process remained stable for 5 seconds: $stable_pid"
     capture_diagnostics
+    final_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
+    if [ -z "$final_pid" ]; then
+      echo "RAIN process exited during diagnostics capture."
+      echo "SMOKE_RESULT=APP_CRASHED_DURING_DIAGNOSTICS"
+      exit 1
+    fi
+    echo "RAIN process remained alive after diagnostics: $final_pid"
     echo "SMOKE_RESULT=PASS"
     exit 0
   fi
@@ -201,7 +263,7 @@ fatal_evidence="$(
     }
     pending && /Process:/ {
       print "DECISION_EVIDENCE: " $0
-      if ($0 ~ /Process: com\.rain\.browser([[:space:]]|$)/) {
+      if ($0 ~ /Process: com\.rain\.browser([,[:space:]]|$)/) {
         found=1
       }
       pending=0
@@ -211,7 +273,7 @@ fatal_evidence="$(
 if [ -n "$fatal_evidence" ]; then
   printf '%s\n' "$fatal_evidence"
 fi
-if printf '%s\n' "$fatal_evidence" | grep -Eq 'Process: com\.rain\.browser([[:space:]]|$)'; then
+if printf '%s\n' "$fatal_evidence" | grep -Eq 'Process: com\.rain\.browser([,[:space:]]|$)'; then
   fatal_for_rain=true
 fi
 
