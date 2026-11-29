@@ -886,7 +886,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (failures.isNotEmpty()) {
                 add(getString(R.string.menu_clear_failed, failures.joinToString(", ")))
             }
-        }.joinToString("\\n")
+        }.joinToString("\n")
         AlertDialog.Builder(this)
             .setTitle(R.string.menu_clear_result_title)
             .setMessage(message.ifBlank { getString(R.string.menu_clear_no_result) })
