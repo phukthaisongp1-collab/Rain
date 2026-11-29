@@ -4,9 +4,9 @@
 - **Date:** 2026-11-29
 - **Project plan:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md`
 - **Research:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md`
-- **Implementation gate:** No application source-code changes until P2-07 is explicitly approved.
+- **Implementation gate:** Satisfied — P2-07 was explicitly approved by CEO on 2026-11-29.
 
-> This specification incorporates the CEO's approval of all 11 recommendations on 2026-11-29. Translate Page and Reading Mode are explicitly deferred. P2-07 remains a formal approval gate for this complete specification; no application source-code implementation may begin until that gate is satisfied.
+> This specification incorporates the CEO's approval of all 11 recommendations on 2026-11-29. Translate Page and Reading Mode are explicitly deferred. P2-07 approval was recorded on 2026-11-29, and implementation is authorized within this approved scope.
 
 ---
 
