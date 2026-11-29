@@ -37,7 +37,7 @@ class TabSessionRepositoryTest {
         repository.save(
             listOf(
                 TabSessionEntry("https://one.example", "One", false),
-                TabSessionEntry("https://two.example/path", "Two", true),
+                TabSessionEntry("https://two.example/path", "Two", true, "encoded-webview-state"),
                 TabSessionEntry("", "New Tab", false)
             ),
             activeIndex = 1
@@ -50,6 +50,7 @@ class TabSessionRepositoryTest {
         assertEquals("https://one.example", snapshot.tabs[0].url)
         assertEquals("https://two.example/path", snapshot.tabs[1].url)
         assertTrue(snapshot.tabs[1].isDesktopMode)
+        assertEquals("encoded-webview-state", snapshot.tabs[1].webViewState)
         assertEquals("", snapshot.tabs[2].url)
     }
 
