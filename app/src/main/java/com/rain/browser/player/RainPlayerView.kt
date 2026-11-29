@@ -89,10 +89,9 @@ class RainPlayerView(
     private var downX = 0f
     private var downY = 0f
     private var verticalGesture = false
-    private var leftLastTap = 0L
-    private var rightLastTap = 0L
-    private var leftDelta = 0L
-    private var rightDelta = 0L
+    private var lastSeekTapAt = 0L
+    private var lastSeekSide = 0
+    private var lastSeekDelta = 0L
     private val hideTask = Runnable { showControls(false) }
     private val messageTask = Runnable { message.visibility = View.GONE }
     private val ticker = object : Runnable {
@@ -245,15 +244,15 @@ class RainPlayerView(
                 if (!ready) return true
                 val now = System.currentTimeMillis()
                 val left = e.x < surface.width / 2f
-                val delta = if (left) {
-                    leftDelta = if (now - leftLastTap <= 700L) leftDelta + 10_000L else 10_000L
-                    leftLastTap = now
-                    leftDelta
+                val side = if (left) -1 else 1
+                lastSeekDelta = if (side == lastSeekSide && now - lastSeekTapAt <= 700L) {
+                    lastSeekDelta + 10_000L
                 } else {
-                    rightDelta = if (now - rightLastTap <= 700L) rightDelta + 10_000L else 10_000L
-                    rightLastTap = now
-                    rightDelta
+                    10_000L
                 }
+                lastSeekSide = side
+                lastSeekTapAt = now
+                val delta = lastSeekDelta
                 seekBy(if (left) -delta else delta)
                 animateSeekIndicator(left, delta)
                 return true
@@ -408,10 +407,35 @@ class RainPlayerView(
             showMessage("แหล่งวิดีโอนี้ไม่มีแทร็กให้เลือก")
             return
         }
-        AlertDialog.Builder(host).setTitle("คุณภาพ เสียง และคำบรรยาย")
-            .setItems(tracks.map { it.label }.toTypedArray()) { _, index ->
-                runCatching { engine?.selectTrack(tracks[index].index) }
-                    .onFailure { showMessage("เปลี่ยนแทร็กไม่ได้") }
+        val subtitleTracks = tracks.filter {
+            it.type == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE ||
+                it.type == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT
+        }
+        val labels = tracks.map { it.label }.toMutableList()
+        val subtitleOffIndex = if (subtitleTracks.isNotEmpty()) {
+            labels.add("ปิดคำบรรยาย")
+            labels.lastIndex
+        } else {
+            -1
+        }
+        AlertDialog.Builder(host).setTitle("แทร็กวิดีโอ เสียง และคำบรรยาย")
+            .setItems(labels.toTypedArray()) { _, index ->
+                if (index == subtitleOffIndex) {
+                    val selectedSubtitleTypes = listOf(
+                        MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE,
+                        MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT
+                    )
+                    selectedSubtitleTypes.forEach { type ->
+                        engine?.selectedTrack(type)?.let { selected ->
+                            runCatching { engine?.deselectTrack(selected) }
+                        }
+                    }
+                } else {
+                    tracks.getOrNull(index)?.let { track ->
+                        runCatching { engine?.selectTrack(track.index) }
+                            .onFailure { showMessage("เปลี่ยนแทร็กไม่ได้") }
+                    }
+                }
             }.setNegativeButton("ปิด", null).show()
     }
 
