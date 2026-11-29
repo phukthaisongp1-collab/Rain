@@ -33,7 +33,7 @@ class TabOverviewDialog(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(12), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(242, 243, 245))
+            setBackgroundColor(Color.rgb(255, 249, 240))
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -51,7 +51,7 @@ class TabOverviewDialog(
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             contentDescription = context.getString(R.string.action_new_tab)
-            background = rounded(Color.rgb(26, 115, 232), dp(24))
+            background = rounded(Color.rgb(112, 166, 218), dp(24))
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
         header.addView(countLabel)
@@ -78,7 +78,8 @@ class TabOverviewDialog(
             1f
         ))
 
-        val dialog = AlertDialog.Builder(context)
+        val dialog = RainAlertDialogBuilder(context)
+            .setTitle(R.string.menu_section_tabs)
             .setView(root)
             .setNegativeButton(R.string.dialog_close, null)
             .create()
@@ -161,7 +162,7 @@ class TabOverviewDialog(
                 cornerRadius = dp(14).toFloat()
                 setStroke(
                     dp(if (isActive) 2 else 1),
-                    if (isActive) Color.rgb(26, 115, 232) else Color.rgb(218, 220, 224)
+                    if (isActive) Color.rgb(112, 166, 218) else Color.rgb(241, 210, 216)
                 )
             }
             isClickable = true
