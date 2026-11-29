@@ -15,10 +15,22 @@
         <item name="android:textColorPrimary">#392B2F</item>
         <item name="android:textColorSecondary">#55464A</item>
         <item name="android:colorAccent">#70A6DA</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/RainPopupPositiveButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/RainPopupNegativeButton</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:backgroundDimAmount">0.62</item>
         <item name="android:windowMinWidthMinor">88%</item>
         <item name="android:windowMinWidthMajor">76%</item>
+    </style>
+    <style name="RainPopupPositiveButton" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:textColor">#70A6DA</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="RainPopupNegativeButton" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:textColor">#DEA4B1</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
     </style>
     <style name="RainButton" parent="@android:style/Widget.Material.Button">
         <item name="android:layout_width">wrap_content</item>
