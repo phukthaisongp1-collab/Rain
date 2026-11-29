@@ -193,8 +193,8 @@ Status definitions:
 | P2-04 | Specification | Define submenus and supporting screens | Completed | Bottom Sheet, menu navigation map, Downloads actions, Clear Data flow, Saved Pages library, bookmark management, and site panels specified |
 | P2-05 | Specification | Define dependencies, permissions, and limitations | Completed | Platform/privacy/dependency constraints finalized; Translate and Reading Mode deferred; Android/WebView limitations documented |
 | P2-06 | Specification | Complete Technical Specification and acceptance criteria | Completed | Finalized docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md; CEO decisions recorded; AC-01–AC-29 defined |
-| P2-07 | Approval | Submit specification for CEO/PM approval | Awaiting approval | Complete specification submitted to CEO; explicit P2-07 approval required before any app source-code implementation |
-| P3-01 | UI | Implement approved menu container and layout | Awaiting approval | Depends on P2-07 |
+| P2-07 | Approval | Submit specification for CEO/PM approval | Completed | CEO explicitly approved the complete Technical Specification and authorized source-code implementation on 2026-11-29 |
+| P3-01 | UI | Implement approved menu container and layout | In progress | P2-07 approved; implementation begins on the existing feature branch after source inspection |
 | P3-02 | UI | Implement approved quick-action row | Awaiting approval | Depends on P2-07 |
 | P3-03 | UI | Implement approved menu items and submenus | Awaiting approval | Depends on P2-07 |
 | P3-04 | UI | Support Android screen sizes and accessibility | Awaiting approval | Depends on P2-07 |
@@ -278,12 +278,13 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - P1-01 through P1-05 are Completed with evidence recorded in the Master Task Tracker.
 - CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
 - P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
-- P2-07 is Awaiting approval. No app source-code implementation may begin until explicit P2-07 approval is recorded.
+- P2-07 was explicitly approved by CEO on 2026-11-29; source-code implementation is authorized.
+- P3-01 is In progress. Work remains on the existing project feature branch; this does not authorize PR merge or Official APK creation/publication.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
 - No Official APK is authorized for creation or publication.
 
-**Next step:** Obtain explicit CEO/PM approval of the completed Technical Specification (P2-07). After approval, begin implementation in the approved order. Translate Page and Reading Mode remain On hold. No PR merge or Official APK publication is authorized.
+**Next step:** Continue P3-01 implementation against the approved Bottom Sheet specification. Translate Page and Reading Mode remain On hold. No PR merge or Official APK creation/publication is authorized.
 
 ---
 
