@@ -368,3 +368,29 @@ Any newly discovered technical ambiguity or security issue during implementation
 
 **End of Technical Specification**
 
+
+
+### Dedicated Saved Pages Viewer — first implementation (2026-11-30)
+
+Initial source implementation has been committed to `feature/chrome-like-menu-implementation`.
+
+- Added `SavedPageViewerActivity` as a separate, non-exported Activity. It creates a minimal WebView rather than reusing WebViewFactory; JavaScript, DOM storage, file access, file-origin access, mixed content, and network loads are disabled. Safe Browsing remains enabled. All navigations are denied; request interception allows only the exact archive content URI.
+- Added `SavedPageContentProvider`, declared non-exported with URI grants disabled. It is read-only, serves MIME `multipart/related`, rejects non-read modes, rejects malformed authority/path/query/fragment and unknown/unregistered UUIDs, and resolves only files accepted by SavedPageRepository canonical-path checks. Directory queries and all mutations are unsupported.
+- `SavedPageRepository.contentUri(id)` returns a URI only when the archive is registered and the file is present. `isSavedPageUrl` now recognizes only the exact private content authority and registered-UUID path shape.
+- MainActivity launches the dedicated Viewer instead of loading archives in a normal browser tab.
+- Normal `WebViewFactory` no longer installs the MHTML WebViewAssetLoader interception. Normal `BrowserSecurityPolicy` remains unchanged, including `allowContentAccess=false` and `allowFileAccess=false`.
+- Updated SavedPageRepository tests to cover the private content URI and reject unknown authority/IDs.
+- Source commits: `2678851a6f1c10fa4130830c559181a13bc82f18`, `12db3102f665603163c5870afb9302626aa2e42a`, `e919751b1d1f22d1ad24cbcc7099cd813a8f2db6`, `a4df35df9c88d55e7c09e2191fb2901d13d616d4`, `ee10f32bfde4acb9b8a13bdad9853fc333d17117`, `75527c0880576e3e88ebeed09518575a35cc9069`, `50ebdf0e4a1342822ba8f874afbbe78dba5ea83b`, `a400ffc2962e390cf8ba1230ce1e60e72e70c66d`.
+- Test commits: `bba7bbc3c9036c89a781726ec539a099dc32c45b`, `4776cf9c81384d996c68ff8a7408077e1526d4a1`.
+
+#### Outstanding verification / acceptance gates
+
+1. Compile and run unit tests, including SavedPageRepository and StorageMigration.
+2. Confirm ContentProvider manifest registration and that external packages cannot access it.
+3. Confirm the actual Android WebView provider loads the archive from `content://` and correctly renders embedded MHTML resources with `allowContentAccess=true`.
+4. Verify no external network requests or navigation escape the Viewer.
+5. Verify missing/deleted archives fail safely and deleting a Saved Page removes metadata and archive.
+6. Verify ordinary browser WebViews still have `allowContentAccess=false`, `allowFileAccess=false`, and unchanged mixed-content policy.
+7. Review whether MHTML JavaScript remains disabled as expected and whether any user-visible archive functionality requires a separate threat review.
+
+This is a first implementation, not a security sign-off. Build, tests, and device validation have not run. P5-06 remains In progress.
