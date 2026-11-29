@@ -33,7 +33,7 @@ class MainActivityWebViewListenerSmokeTest {
                     WebViewCompat.addWebMessageListener(
                         webView,
                         "RainInstrumentationProbe",
-                        WebMessageOriginPolicy.ALLOWED_ORIGIN_RULES
+                        setOf("*")
                     ) { _: WebView, _: WebMessageCompat, _, _, _ -> }
                     assertNotNull(webView)
                 } finally {
