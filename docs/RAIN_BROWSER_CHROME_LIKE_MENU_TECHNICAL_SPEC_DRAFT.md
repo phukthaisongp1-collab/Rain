@@ -336,6 +336,19 @@ Evidence:
 9. Return the MHTML MIME type `multipart/related` from the provider and use read-only file descriptors. Ensure file descriptors are closed by the framework and handle deleted/missing archives safely.
 10. Do not grant the URI to other packages, do not add intent filters that make the provider externally discoverable, and do not change the existing FileProvider used for update flows.
 
+#### Existing RAIN source integration review
+
+Read-only inspection of the implementation branch on 2026-11-30 found:
+
+- `BrowserSecurityPolicy` centralizes the normal WebView security defaults, including `allowContentAccess=false`, `allowFileAccess=false`, file-origin cross-access disabled, and `MIXED_CONTENT_NEVER_ALLOW`. These values must not be changed for normal browsing.
+- `WebViewFactory` is not safe to reuse unchanged for the Saved Pages Viewer: it enables JavaScript and DOM storage, installs the `RainNativeBridge` WebMessage listener, wires general browsing navigation/download callbacks, and applies the normal browser security policy. The Viewer needs its own minimal WebView configuration and must not inherit the native bridge or general browsing callbacks.
+- `MainActivity` currently owns the normal `WebViewFactory` and `SavedPageRepository`; the Saved Pages Viewer should be a separate Activity so its settings and navigation policy cannot leak into normal tabs.
+- `SavedPageRepository` currently validates registered UUIDs and canonical archive paths, but exposes a filesystem `File` and HTTPS `archiveUrl` for the WebViewAssetLoader prototype. The approved investigation path needs a provider-facing read-only stream/descriptor API and a content URI builder, while preserving the existing metadata and archive lifecycle.
+- The manifest already contains an app-owned AndroidX `FileProvider` for update files with `grantUriPermissions=true`. Do not reuse or broaden its paths for Saved Pages. A separate provider with a narrowly scoped authority and no external URI grants is required.
+- No current custom Saved Pages ContentProvider or dedicated Viewer Activity was found in the inspected manifest/source.
+
+The existing Chromium source allows MHTML archive URLs on HTTP-family schemes as well as Android `content://`; therefore this review does not claim that HTTPS/WebViewAssetLoader MHTML is universally rejected. The selected A direction is an isolated `content://` Viewer to establish a narrow, explicit archive boundary and keep the normal browser settings unchanged. The actual target-provider behavior must be proven on device before acceptance.
+
 #### Security risks that remain to be verified
 
 - `allowContentAccess=true` enables WebView content URL access generally; `exported=false` alone does not limit requests initiated by the app's own WebView. Viewer-side scheme/authority filtering and provider-side UUID/path validation are both required.
