@@ -63,6 +63,16 @@
     <string name="menu_site_certificate_unavailable">ไม่มีข้อมูลใบรับรอง</string>
     <string name="menu_site_unknown">ไม่ทราบ</string>
     <string name="menu_site_security_note">ข้อมูลการเชื่อมต่อและใบรับรองไม่ได้รับประกันว่าเว็บไซต์ปลอดภัยหรือน่าเชื่อถือ</string>
+    <string name="menu_saved_pages">หน้าที่บันทึกไว้</string>
+    <string name="menu_save_page">บันทึกหน้าเว็บ</string>
+    <string name="saved_page_open">เปิด</string>
+    <string name="saved_page_delete">ลบหน้าที่บันทึก</string>
+    <string name="saved_page_delete_confirm">ต้องการลบหน้านี้และไฟล์สำเนาสำหรับอ่านแบบออฟไลน์หรือไม่</string>
+    <string name="saved_page_empty">ยังไม่มีหน้าที่บันทึกไว้</string>
+    <string name="saved_page_open_web_first">กรุณาเปิดหน้าเว็บไซต์ก่อนบันทึก</string>
+    <string name="saved_page_saved">บันทึกหน้าเว็บสำหรับอ่านแบบออฟไลน์แล้ว</string>
+    <string name="saved_page_save_failed">ไม่สามารถบันทึกหน้านี้ได้ โปรดลองอีกครั้ง</string>
+    <string name="saved_page_missing">ไม่พบหน้าที่บันทึกไว้หรือไม่สามารถเปิดไฟล์ได้</string>
     <string name="menu_quick_share">แชร์</string>
     <string name="menu_quick_bookmark">บุ๊กมาร์ก</string>
     <string name="menu_detect_video">ตรวจหาวิดีโอ</string>
