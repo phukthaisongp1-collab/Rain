@@ -1,0 +1,224 @@
+package com.rain.browser
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/**
+ * A dependency-free, scrollable browser menu presented from the bottom edge.
+ */
+internal class BrowserMenuSheet(
+    context: Context,
+    private val title: String,
+    private val quickActions: List<QuickAction>,
+    private val sections: List<Section>,
+    private val onAction: (String) -> Unit
+) {
+    data class QuickAction(
+        val id: String,
+        val label: String,
+        val iconRes: Int,
+        val enabled: Boolean = true
+    )
+
+    data class MenuItem(
+        val id: String,
+        val label: String,
+        val enabled: Boolean = true
+    )
+
+    data class Section(
+        val title: String,
+        val items: List<MenuItem>
+    )
+
+    private val dialog = Dialog(context)
+    private val density = context.resources.displayMetrics.density
+
+    fun show() {
+        val context = dialog.context
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(12))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(context.getColor(R.color.rain_surface), context.getColor(R.color.rain_background))
+            ).apply {
+                cornerRadii = floatArrayOf(
+                    dp(22).toFloat(), dp(22).toFloat(),
+                    dp(22).toFloat(), dp(22).toFloat(),
+                    0f, 0f, 0f, 0f
+                )
+            }
+        }
+
+        val handle = View(context).apply {
+            background = GradientDrawable().apply {
+                setColor(0xFF64748B.toInt())
+                cornerRadius = dp(3).toFloat()
+            }
+        }
+        root.addView(handle, LinearLayout.LayoutParams(dp(38), dp(5)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(10)
+        })
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(context).apply {
+            text = title
+            setTextColor(context.getColor(R.color.rain_text))
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            contentDescription = title
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(TextView(context).apply {
+            text = "×"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(context.getColor(R.color.rain_text))
+            contentDescription = context.getString(R.string.dialog_close)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(header)
+
+        val quickRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        quickActions.forEach { action ->
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isEnabled = action.enabled
+                alpha = if (action.enabled) 1f else 0.38f
+                isClickable = action.enabled
+                isFocusable = action.enabled
+                contentDescription = action.label
+                setOnClickListener {
+                    if (action.enabled) {
+                        dialog.dismiss()
+                        onAction(action.id)
+                    }
+                }
+            }
+            val icon = ImageView(context).apply {
+                setImageResource(action.iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(context.getColor(R.color.rain_accent))
+                contentDescription = action.label
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }
+            cell.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
+            cell.addView(TextView(context).apply {
+                text = action.label
+                setTextColor(context.getColor(R.color.rain_text))
+                textSize = 11f
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(25)))
+            quickRow.addView(cell, LinearLayout.LayoutParams(0, dp(62), 1f))
+        }
+        root.addView(quickRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(68)
+        ).apply { bottomMargin = dp(6) })
+
+        val divider = View(context).apply { setBackgroundColor(0x33475569) }
+        root.addView(divider, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(1)
+        ).apply { bottomMargin = dp(4) })
+
+        val scroll = ScrollView(context).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        sections.forEach { section ->
+            content.addView(TextView(context).apply {
+                text = section.title.uppercase()
+                setTextColor(context.getColor(R.color.rain_accent))
+                textSize = 11f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER_VERTICAL
+                letterSpacing = 0.06f
+                setPadding(dp(2), dp(12), dp(2), dp(5))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+
+            section.items.forEach { item ->
+                val row = TextView(context).apply {
+                    text = item.label
+                    textSize = 15f
+                    setTextColor(context.getColor(R.color.rain_text))
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), 0, dp(12), 0)
+                    minHeight = dp(48)
+                    isEnabled = item.enabled
+                    alpha = if (item.enabled) 1f else 0.38f
+                    contentDescription = item.label
+                    isClickable = item.enabled
+                    isFocusable = item.enabled
+                    setOnClickListener {
+                        if (item.enabled) {
+                            dialog.dismiss()
+                            onAction(item.id)
+                        }
+                    }
+                }
+                content.addView(row, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+            }
+        }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ))
+
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnShowListener {
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setDimAmount(0.42f)
+                addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    (context.resources.displayMetrics.heightPixels * 0.84f).toInt()
+                )
+                setGravity(Gravity.BOTTOM)
+            }
+        }
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setDimAmount(0.42f)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                (context.resources.displayMetrics.heightPixels * 0.84f).toInt()
+            )
+            setGravity(Gravity.BOTTOM)
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * density).toInt()
+}
