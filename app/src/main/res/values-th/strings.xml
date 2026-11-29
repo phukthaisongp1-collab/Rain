@@ -25,6 +25,9 @@
     <string name="action_settings">ตั้งค่า</string>
     <string name="menu_title">RAIN Browser</string>
     <string name="menu_section_tabs">แท็บ</string>
+    <string name="menu_recently_closed">แท็บที่เพิ่งปิด</string>
+    <string name="menu_recently_closed_empty">ไม่มีแท็บที่เพิ่งปิด</string>
+    <string name="menu_recently_closed_clear">ล้างรายการ</string>
     <string name="menu_section_browser">เบราว์เซอร์ของคุณ</string>
     <string name="menu_section_page_tools">เครื่องมือหน้าเว็บ</string>
     <string name="menu_section_site_privacy">เว็บไซต์และความเป็นส่วนตัว</string>
