@@ -1,10 +1,5 @@
 package com.rain.browser.player
 
-internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Long): Long {
-    val safePosition = positionMs.coerceAtLeast(0L)
-    return if (durationMs > 0L && safePosition >= durationMs) 0L else safePosition
-}
-
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -38,6 +33,12 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+
+internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Long): Long {
+    val safePosition = positionMs.coerceAtLeast(0L)
+    return if (durationMs > 0L && safePosition >= durationMs) 0L else safePosition
+}
+
 
 /** One reusable RAIN player UI for both website playback and offline library videos. */
 class RainPlayerView(
