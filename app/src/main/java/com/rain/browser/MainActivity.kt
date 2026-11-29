@@ -75,6 +75,7 @@ import com.rain.browser.data.BookmarkRepository
 import com.rain.browser.data.HistoryRepository
 import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
+import com.rain.browser.data.SavedPageRepository
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.library.VideoLibraryActivity
@@ -113,6 +114,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var historyRepository: HistoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var resumeRepository: ResumeRepository
+    private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
     private var pendingVideoDownload: PendingVideoDownload? = null
@@ -199,9 +201,10 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         tabManager = TabManager()
         desktopModeManager = DesktopModeManager(this)
-        webViewFactory = WebViewFactory(this)
         permissionManager = PermissionManager(this)
         val storage = SqliteStorage(this)
+        savedPageRepository = SavedPageRepository(this, storage)
+        webViewFactory = WebViewFactory(this, savedPageRepository)
         bookmarkRepository = BookmarkRepository(storage)
         historyRepository = HistoryRepository(storage)
         settingsRepository = SettingsRepository(storage)
@@ -757,13 +760,15 @@ class MainActivity : Activity(), WebViewCallbacks {
                 listOf(
                     BrowserMenuSheet.MenuItem(R.id.bookmarks_button.toString(), getString(R.string.action_bookmarks)),
                     BrowserMenuSheet.MenuItem(R.id.history_button.toString(), getString(R.string.action_history)),
-                    BrowserMenuSheet.MenuItem(R.id.resume_button.toString(), getString(R.string.action_resume))
+                    BrowserMenuSheet.MenuItem(R.id.resume_button.toString(), getString(R.string.action_resume)),
+                    BrowserMenuSheet.MenuItem("saved_pages", getString(R.string.menu_saved_pages))
                 )
             ),
             BrowserMenuSheet.Section(
                 getString(R.string.menu_section_page_tools),
                 listOf(
                     BrowserMenuSheet.MenuItem("find_in_page", getString(R.string.menu_find_in_page)),
+                    BrowserMenuSheet.MenuItem("save_page", getString(R.string.menu_save_page)),
                     BrowserMenuSheet.MenuItem("print_page", getString(R.string.menu_print_page)),
                     BrowserMenuSheet.MenuItem(
                         R.id.reload_button.toString(),
@@ -807,6 +812,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             when (actionId) {
                 "site_permissions" -> showCurrentSitePermissions()
                 "clear_data" -> showClearBrowsingDataDialog()
+                "save_page" -> saveCurrentPage()
+                "saved_pages" -> showSavedPagesDialog()
                 "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
                 "site_info" -> showSiteInformationDialog()
@@ -1470,7 +1477,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         val baseTimestamp = System.currentTimeMillis()
         val snapshots = tabs.mapIndexedNotNull { index, tab ->
             val url = tab.webView.url.orEmpty().ifBlank { tab.url }
-            if (url.startsWith("https://") || url.startsWith("http://")) {
+            if ((url.startsWith("https://") || url.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(url)
+            ) {
                 val priority = if (tab == activeTab) tabs.size + 1L else (tabs.size - index).toLong()
                 Triple(url, tab.title, baseTimestamp + priority)
             } else null
@@ -1482,6 +1491,113 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
         }
+    }
+
+    private fun saveCurrentPage() {
+        val tab = tabManager.activeTab
+        val webView = tab?.webView
+        val sourceUrl = webView?.url.orEmpty().ifBlank { tab?.url.orEmpty() }
+        if (webView == null || !com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(sourceUrl) ||
+            SavedPageRepository.isSavedPageUrl(sourceUrl)
+        ) {
+            Toast.makeText(this, R.string.saved_page_open_web_first, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val target = runCatching { savedPageRepository.createArchiveTarget() }.getOrElse {
+            Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        val pageTitle = tab.title.ifBlank { sourceUrl }
+        runCatching {
+            webView.saveWebArchive(target.file.absolutePath, false) { savedPath ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        target.file.delete()
+                        return@runOnUiThread
+                    }
+                    if (savedPath.isNullOrBlank()) {
+                        target.file.delete()
+                        Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                    storageExecutor.execute {
+                        val result = runCatching {
+                            savedPageRepository.registerArchive(
+                                target.id,
+                                pageTitle,
+                                sourceUrl,
+                                savedPath
+                            )
+                        }
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            result.onSuccess {
+                                Toast.makeText(this, R.string.saved_page_saved, Toast.LENGTH_SHORT).show()
+                            }.onFailure {
+                                target.file.delete()
+                                Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            }
+        }.onFailure {
+            target.file.delete()
+            Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showSavedPagesDialog() {
+        val pages = savedPageRepository.list()
+        val labels = pages.map { "${it.title}\n${it.sourceUrl}" }.toTypedArray()
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.menu_saved_pages)
+            .setItems(labels) { _, which ->
+                pages.getOrNull(which)?.let { page ->
+                    AlertDialog.Builder(this)
+                        .setTitle(page.title)
+                        .setItems(arrayOf(
+                            getString(R.string.saved_page_open),
+                            getString(R.string.saved_page_delete)
+                        )) { _, action ->
+                            when (action) {
+                                0 -> openSavedPage(page.id)
+                                1 -> AlertDialog.Builder(this)
+                                    .setTitle(R.string.saved_page_delete)
+                                    .setMessage(R.string.saved_page_delete_confirm)
+                                    .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                                        savedPageRepository.delete(page.id)
+                                        showSavedPagesDialog()
+                                    }
+                                    .setNegativeButton(R.string.dialog_cancel, null)
+                                    .show()
+                            }
+                        }
+                        .setNegativeButton(R.string.dialog_cancel, null)
+                        .show()
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (pages.isEmpty()) builder.setMessage(R.string.saved_page_empty)
+        builder.show()
+    }
+
+    private fun openSavedPage(id: String) {
+        val page = savedPageRepository.get(id)
+        val archiveUrl = savedPageRepository.archiveUrl(id)
+        if (page == null || archiveUrl == null) {
+            Toast.makeText(this, R.string.saved_page_missing, Toast.LENGTH_LONG).show()
+            return
+        }
+        val tab = tabManager.activeTab ?: run {
+            createTab()
+            tabManager.activeTab
+        } ?: return
+        tab.title = page.title
+        tab.url = archiveUrl
+        tab.webView.loadUrl(archiveUrl)
+        showActiveTab()
     }
 
     private fun showResumeDialog() {
@@ -2709,15 +2825,18 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onPageFinished(view: WebView, url: String) {
         runOnUiThread {
-            view.evaluateJavascript(ONLINE_PLAYER_BRIDGE_SCRIPT, null)
-            applyVideoFitMode(view)
+            val isSavedPage = SavedPageRepository.isSavedPageUrl(url)
+            if (!isSavedPage) {
+                view.evaluateJavascript(ONLINE_PLAYER_BRIDGE_SCRIPT, null)
+                applyVideoFitMode(view)
+            }
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = false
             tab.progress = 100
             if (url.startsWith("http://") || url.startsWith("https://")) {
                 tab.url = url
                 tab.isDesktopMode = isDesktopForUrl(url)
-                historyRepository.record(url, tab.title)
+                if (!isSavedPage) historyRepository.record(url, tab.title)
             } else {
                 tab.url = ""
             }
