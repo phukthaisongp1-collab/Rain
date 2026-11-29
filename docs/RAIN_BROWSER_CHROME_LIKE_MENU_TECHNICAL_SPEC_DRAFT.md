@@ -1,6 +1,6 @@
 # RAIN Browser Chrome-like Menu — Technical Specification
 
-- **Status:** Baseline decisions approved by CEO; final P2-07 Technical Specification sign-off pending
+- **Status:** APPROVED by CEO for implementation on 2026-11-29 (P2-07)
 - **Date:** 2026-11-29
 - **Project plan:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md`
 - **Research:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md`
