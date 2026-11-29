@@ -142,6 +142,14 @@ class SavedPageRepository(
         const val TABLE = "saved_pages"
         const val MAX_TITLE_LENGTH = 512
 
+        fun isSavedPageAssetOrigin(rawOrigin: String): Boolean = runCatching {
+            val uri = Uri.parse(rawOrigin)
+            uri.scheme.equals("https", true) &&
+                uri.host.equals(ASSET_HOST, true) &&
+                uri.port == -1 &&
+                uri.userInfo == null
+        }.getOrDefault(false)
+
         fun isSavedPageUrl(rawUrl: String): Boolean = runCatching {
             val uri = Uri.parse(rawUrl)
             uri.scheme.equals("https", true) &&
