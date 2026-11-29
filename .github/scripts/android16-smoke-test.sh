@@ -163,12 +163,12 @@ if [ "$api_level" != "36" ]; then
 fi
 
 echo "Unlocking Android emulator user 0 before WebView initialization."
-echo "ANDROID_CRYPTO_TYPE=$(adb shell getprop ro.crypto.type 2>/dev/null | tr -d '\\r')"
+echo "ANDROID_CRYPTO_TYPE=$(adb shell getprop ro.crypto.type 2>/dev/null | tr -d '\r')"
 unlock_output="$(timeout --signal=TERM --kill-after=2s 10s adb shell cmd activity unlock-user 0 2>&1 || true)"
 echo "USER_UNLOCK_COMMAND=$unlock_output" | tee -a "$devices_file"
 user_state=""
 for attempt in $(seq 1 15); do
-  user_state="$(adb shell cmd activity get-started-user-state 0 2>/dev/null | tr -d '\\r' || true)"
+  user_state="$(adb shell cmd activity get-started-user-state 0 2>/dev/null | tr -d '\r' || true)"
   echo "USER_UNLOCK_STATE_CHECK_$attempt=$user_state" >> "$devices_file"
   if [ "$user_state" = "RUNNING_UNLOCKED" ]; then
     break
