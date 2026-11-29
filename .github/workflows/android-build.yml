@@ -126,5 +126,6 @@ jobs:
             ${{ runner.temp }}/rain-android16-logcat.txt
             ${{ runner.temp }}/rain-android16-system-image-logcat.txt
             ${{ runner.temp }}/rain-android16-system-image-adb-devices.txt
+            ${{ runner.temp }}/rain-android16-system-image-instrumentation.xml
           if-no-files-found: error
           retention-days: 14
