@@ -10,6 +10,8 @@ interface PlayerEngine {
     fun setVideoScalingMode(mode: Int)
     fun tracks(): List<PlayerTrack>
     fun selectTrack(index: Int)
+    fun deselectTrack(index: Int)
+    fun selectedTrack(type: Int): Int?
     fun position(): Long
     fun duration(): Long
     fun isPlaying(): Boolean

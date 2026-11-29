@@ -46,8 +46,17 @@ class MediaPlayerEngine(
     override fun tracks(): List<PlayerTrack> = runCatching {
         mediaPlayer?.trackInfo.orEmpty().mapIndexed { index, info ->
             val language = info.language.orEmpty().ifBlank { "und" }
+            val videoDimensions = if (info.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO) {
+                runCatching {
+                    val format = info.format
+                    val width = format.getInteger(android.media.MediaFormat.KEY_WIDTH)
+                    val height = format.getInteger(android.media.MediaFormat.KEY_HEIGHT)
+                    if (width > 0 && height > 0) "${width}×${height}" else null
+                }.getOrNull()
+            } else null
             val label = when (info.trackType) {
-                MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO -> "วิดีโอ · $language"
+                MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO ->
+                    "วิดีโอ · ${videoDimensions ?: language}"
                 MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO -> "เสียง · $language"
                 MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE,
                 MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT -> "คำบรรยาย · $language"
@@ -57,6 +66,9 @@ class MediaPlayerEngine(
         }
     }.getOrDefault(emptyList())
     override fun selectTrack(index: Int) { mediaPlayer?.selectTrack(index) }
+    override fun deselectTrack(index: Int) { mediaPlayer?.deselectTrack(index) }
+    override fun selectedTrack(type: Int): Int? =
+        mediaPlayer?.getSelectedTrack(type)?.takeIf { it >= 0 }
     override fun position(): Long = runCatching { mediaPlayer?.currentPosition?.toLong() ?: 0L }.getOrDefault(0L)
     override fun duration(): Long = runCatching { mediaPlayer?.duration?.toLong() ?: 0L }.getOrDefault(0L)
     override fun isPlaying(): Boolean = runCatching { mediaPlayer?.isPlaying == true }.getOrDefault(false)
