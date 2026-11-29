@@ -27,7 +27,6 @@ capture_diagnostics() {
     done
   } > "$devices_file"
   timeout --signal=TERM --kill-after=5s 60s adb logcat -d -b all > "$logcat_file" 2>&1 || true
-  touch "$logcat_file"
   echo "ADB diagnostics: $devices_file"
   echo "Logcat artifact: $logcat_file"
 }
