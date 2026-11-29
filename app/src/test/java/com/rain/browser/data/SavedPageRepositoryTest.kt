@@ -63,7 +63,8 @@ class SavedPageRepositoryTest {
         assertEquals(target.file.canonicalFile, repository.openArchiveFile(target.id)?.canonicalFile)
 
         val response = SavedPageAssetLoader(repository).shouldInterceptRequest(
-            Uri.parse(repository.archiveUrl(target.id))
+            Uri.parse(repository.archiveUrl(target.id)),
+            isForMainFrame = true
         )
         assertNotNull(response)
         assertEquals("multipart/related", response?.mimeType)
@@ -80,7 +81,7 @@ class SavedPageRepositoryTest {
         assertFalse(SavedPageRepository.isSavedPageUrl("https://example.com/saved-pages/${target.id}.mht"))
         assertNull(SavedPageAssetLoader(repository).shouldInterceptRequest(Uri.parse(
             "https://${SavedPageRepository.ASSET_HOST}/saved-pages/../../outside.mht"
-        )))
+        ), isForMainFrame = true))
         assertTrue(
             runCatching {
                 repository.registerArchive(
