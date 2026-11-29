@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
@@ -100,10 +101,22 @@ internal class RainAlertDialogBuilder(
 
     private fun styleActionButton(dialog: AlertDialog, which: Int, color: Int) {
         dialog.getButton(which)?.apply {
-            setTextColor(color)
+            val isNegative = which == AlertDialog.BUTTON_NEGATIVE
+            val fillColor = if (isNegative) Color.rgb(255, 239, 243) else Color.rgb(225, 240, 252)
+            val strokeColor = if (isNegative) Color.rgb(230, 194, 204) else Color.rgb(151, 190, 224)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(fillColor)
+                setStroke(dp(1), strokeColor)
+                cornerRadius = dp(18).toFloat()
+            }
+            setTextColor(Color.rgb(76, 64, 68))
             textSize = 14f
             typeface = Typeface.create(typeface, Typeface.BOLD)
             isAllCaps = false
+            setPadding(dp(16), dp(9), dp(16), dp(9))
+            minHeight = dp(46)
+            minWidth = dp(104)
         }
     }
 
