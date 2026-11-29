@@ -201,5 +201,7 @@ jobs:
             ${{ runner.temp }}/rain-android16-*-tombstones/**
             ${{ runner.temp }}/rain-android16-*-bugreport.zip
             ${{ runner.temp }}/rain-android16-*-adb-root.txt
+            ${{ runner.temp }}/rain-android16-*-data-app-crash.txt
+            ${{ runner.temp }}/rain-android16-*-exit-info.txt
           if-no-files-found: error
           retention-days: 14
