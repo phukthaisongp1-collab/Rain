@@ -2,11 +2,19 @@
 set -Eeuo pipefail
 
 diagnostic_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
-logcat_file="${diagnostic_dir}/rain-android16-logcat.txt"
-devices_file="${diagnostic_dir}/rain-android16-adb-devices.txt"
+diagnostic_label="${WEBVIEW_TEST_LABEL:-system-image}"
+logcat_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-logcat.txt"
+devices_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-adb-devices.txt"
 mkdir -p "$diagnostic_dir"
 
+diagnostics_captured=false
+
 capture_diagnostics() {
+  if [ "$diagnostics_captured" = "true" ]; then
+    return 0
+  fi
+  diagnostics_captured=true
+
   {
     echo "=== UTC timestamp ==="
     date -u
@@ -16,9 +24,30 @@ capture_diagnostics() {
     adb get-state 2>&1 || true
     echo "=== boot completed ==="
     adb shell getprop sys.boot_completed 2>&1 || true
+    echo "=== WebView test label ==="
+    echo "$diagnostic_label"
+    echo "=== WebView provider ==="
+    adb shell dumpsys webviewupdate 2>&1 || true
+    for webview_package in com.google.android.webview com.android.webview com.google.android.chrome com.android.chrome; do
+      echo "=== WebView package: $webview_package ==="
+      adb shell dumpsys package "$webview_package" 2>/dev/null | grep -m 1 -E 'versionName=|versionCode=' || true
+    done
   } > "$devices_file"
-  timeout --signal=TERM --kill-after=5s 60s adb logcat -d -b all > "$logcat_file" 2>&1 || true
-  touch "$logcat_file"
+
+  : > "$logcat_file"
+  device_id="$(adb devices | awk '$2 == "device" { print $1; exit }')"
+  if [ -z "$device_id" ]; then
+    echo "No online emulator was available for logcat capture." > "$logcat_file"
+  else
+    for buffer in crash main system; do
+      set +e
+      timeout --signal=TERM --kill-after=2s 10s adb -s "$device_id" logcat -d -v threadtime -b "$buffer" >> "$logcat_file" 2>&1
+      logcat_status=$?
+      set -e
+      echo "LOGCAT_BUFFER_${buffer}_EXIT=$logcat_status" >> "$devices_file"
+    done
+  fi
+
   echo "ADB diagnostics: $devices_file"
   echo "Logcat artifact: $logcat_file"
 }
@@ -96,6 +125,7 @@ for attempt in 1 2 3; do
   pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pid" ]; then
     echo "RAIN process is alive: $pid"
+    capture_diagnostics
     echo "SMOKE_RESULT=PASS"
     exit 0
   fi
