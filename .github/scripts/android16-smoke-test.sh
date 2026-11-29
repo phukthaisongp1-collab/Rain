@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 diagnostic_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 diagnostic_label="${WEBVIEW_TEST_LABEL:-system-image}"
+diagnostics_captured=false
 logcat_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-logcat.txt"
 tombstone_dir="${diagnostic_dir}/rain-android16-${diagnostic_label}-tombstones"
 bugreport_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-bugreport.zip"
@@ -10,6 +11,8 @@ devices_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-adb-devices.t
 mkdir -p "$diagnostic_dir"
 
 capture_diagnostics() {
+  if [ "$diagnostics_captured" = "true" ]; then return 0; fi
+  diagnostics_captured=true
   local device_id
   device_id="$(adb devices | awk '$2 == "device" { print $1; exit }')"
   {
@@ -33,6 +36,7 @@ capture_diagnostics() {
     mkdir -p "$tombstone_dir"
     : > "$tombstone_dir/.keep"
     timeout --signal=TERM --kill-after=5s 30s adb -s "$device_id" root >> "$devices_file" 2>&1 || true
+    timeout --signal=TERM --kill-after=5s 30s adb -s "$device_id" wait-for-device >> "$devices_file" 2>&1 || true
     timeout --signal=TERM --kill-after=5s 45s adb -s "$device_id" pull /data/tombstones "$tombstone_dir" >> "$devices_file" 2>&1 || true
     timeout --signal=TERM --kill-after=5s 150s adb -s "$device_id" bugreport "$bugreport_file" >> "$devices_file" 2>&1 || true
     timeout --signal=TERM --kill-after=5s 20s adb -s "$device_id" shell dumpsys dropbox --print data_app_crash > "${diagnostic_dir}/rain-android16-${diagnostic_label}-data-app-crash.txt" 2>&1 || true
