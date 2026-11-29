@@ -145,9 +145,7 @@ class SavedPageRepository(
         fun isSavedPageAssetOrigin(rawOrigin: String): Boolean = runCatching {
             val uri = Uri.parse(rawOrigin)
             uri.scheme.equals("https", true) &&
-                uri.host.equals(ASSET_HOST, true) &&
-                uri.port == -1 &&
-                uri.userInfo == null
+                uri.host.equals(ASSET_HOST, true)
         }.getOrDefault(false)
 
         fun isSavedPageUrl(rawUrl: String): Boolean = runCatching {
@@ -196,13 +194,11 @@ class SavedPageAssetLoader(repository: SavedPageRepository) {
     fun shouldInterceptRequest(uri: Uri, isForMainFrame: Boolean): WebResourceResponse? {
         if (!uri.scheme.equals("https", true) ||
             !uri.host.equals(SavedPageRepository.ASSET_HOST, true) ||
-            uri.port != -1 ||
-            uri.userInfo != null ||
-            uri.query != null ||
-            uri.fragment != null ||
             !uri.path.orEmpty().startsWith("/saved-pages/")
         ) return null
-        if (!isForMainFrame) return notFoundResponse()
+        if (uri.port != -1 || uri.userInfo != null || uri.query != null || uri.fragment != null ||
+            !isForMainFrame
+        ) return notFoundResponse()
 
         return assetLoader.shouldInterceptRequest(uri) ?: notFoundResponse()
     }
