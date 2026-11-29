@@ -2,6 +2,7 @@ package com.rain.browser.browser
 
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -51,6 +52,7 @@ class MainActivityWebViewListenerSmokeTest {
                     )
                 )
             }
+            assertTrue("MainActivity must remain RESUMED after 10 seconds", scenario.state.isAtLeast(Lifecycle.State.RESUMED))
         }
     }
 }
