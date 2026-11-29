@@ -73,15 +73,38 @@ capture_diagnostics() {
   if [ "$root_status" -eq 0 ]; then
     timeout --signal=TERM --kill-after=5s 20s adb wait-for-device || true
     timeout --signal=TERM --kill-after=5s 60s adb pull /data/tombstones "$tombstone_dir" >> "$devices_file" 2>&1 || echo "TOMBSTONE_PULL_FAILED=1" >> "$devices_file"
-    set +e
-    timeout --signal=TERM --kill-after=5s 150s adb bugreport "$bugreport_file" >> "$devices_file" 2>&1
-    bugreport_status=$?
-    set -e
-    echo "BUGREPORT_EXIT=$bugreport_status" >> "$devices_file"
   else
     echo "TOMBSTONE_CAPTURE_UNAVAILABLE=adb_root_failed" >> "$devices_file"
-    echo "BUGREPORT_SKIPPED=adb_root_failed" >> "$devices_file"
   fi
+
+  set +e
+  timeout --signal=TERM --kill-after=5s 150s adb bugreport "$bugreport_file" >> "$devices_file" 2>&1
+  bugreport_status=$?
+  set -e
+  echo "BUGREPORT_EXIT=$bugreport_status" >> "$devices_file"
+
+  dropbox_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-data-app-crash.txt"
+  set +e
+  timeout --signal=TERM --kill-after=5s 20s adb shell dumpsys dropbox --print data_app_crash > "$dropbox_file" 2>&1
+  dropbox_status=$?
+  set -e
+  echo "DROPBOX_CRASH_EXIT=$dropbox_status" >> "$devices_file"
+
+  exit_info_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-exit-info.txt"
+  set +e
+  timeout --signal=TERM --kill-after=5s 20s adb shell dumpsys activity exit-info com.rain.browser > "$exit_info_file" 2>&1
+  exit_info_status=$?
+  set -e
+  echo "EXIT_INFO_EXIT=$exit_info_status" >> "$devices_file"
+
+  echo "--------- POST_BUGREPORT_LOGCAT ---------" >> "$logcat_file"
+  for buffer in crash main system; do
+    set +e
+    timeout --signal=TERM --kill-after=2s 10s adb logcat -d -v threadtime -b "$buffer" >> "$logcat_file" 2>&1
+    post_logcat_status=$?
+    set -e
+    echo "POST_LOGCAT_BUFFER_${buffer}_EXIT=$post_logcat_status" >> "$devices_file"
+  done
 }
 
 fail() {
@@ -172,7 +195,29 @@ for attempt in 1 2 3; do
   pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pid" ]; then
     echo "RAIN process is alive: $pid"
+    sleep 5
+    stable_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\\r' || true)"
+    if [ -z "$stable_pid" ]; then
+      echo "RAIN process exited during the 5-second startup stability check."
+      capture_diagnostics
+      echo "SMOKE_RESULT=APP_CRASHED_DURING_STARTUP_STABILITY_CHECK"
+      exit 1
+    fi
+    if [ "$stable_pid" != "$pid" ]; then
+      echo "RAIN process changed from PID $pid to $stable_pid during startup stability check."
+      capture_diagnostics
+      echo "SMOKE_RESULT=APP_RESTARTED_DURING_STARTUP_STABILITY_CHECK"
+      exit 1
+    fi
+    echo "RAIN process remained stable for 5 seconds: $stable_pid"
     capture_diagnostics
+    final_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\\r' || true)"
+    if [ -z "$final_pid" ]; then
+      echo "RAIN process exited during diagnostics capture."
+      echo "SMOKE_RESULT=APP_CRASHED_DURING_DIAGNOSTICS"
+      exit 1
+    fi
+    echo "RAIN process remained alive after diagnostics: $final_pid"
     echo "SMOKE_RESULT=PASS"
     exit 0
   fi
