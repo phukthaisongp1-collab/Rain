@@ -48,18 +48,18 @@ internal class RainAlertDialogBuilder(
     override fun create(): AlertDialog {
         val dialog = super.create()
         dialog.setOnShowListener {
-            styleActionButton(dialog, AlertDialog.BUTTON_POSITIVE, Color.rgb(112, 166, 218))
-            styleActionButton(dialog, AlertDialog.BUTTON_NEGATIVE, Color.rgb(222, 164, 177))
-            styleActionButton(dialog, AlertDialog.BUTTON_NEUTRAL, Color.rgb(112, 166, 218))
+            styleActionButton(dialog, AlertDialog.BUTTON_POSITIVE)
+            styleActionButton(dialog, AlertDialog.BUTTON_NEGATIVE)
+            styleActionButton(dialog, AlertDialog.BUTTON_NEUTRAL)
         }
         return dialog
     }
 
     override fun show(): AlertDialog {
         val dialog = super.show()
-        styleActionButton(dialog, AlertDialog.BUTTON_POSITIVE, Color.rgb(112, 166, 218))
-        styleActionButton(dialog, AlertDialog.BUTTON_NEGATIVE, Color.rgb(222, 164, 177))
-        styleActionButton(dialog, AlertDialog.BUTTON_NEUTRAL, Color.rgb(112, 166, 218))
+        styleActionButton(dialog, AlertDialog.BUTTON_POSITIVE)
+        styleActionButton(dialog, AlertDialog.BUTTON_NEGATIVE)
+        styleActionButton(dialog, AlertDialog.BUTTON_NEUTRAL)
         return dialog
     }
 
@@ -99,7 +99,7 @@ internal class RainAlertDialogBuilder(
         return header
     }
 
-    private fun styleActionButton(dialog: AlertDialog, which: Int, color: Int) {
+    private fun styleActionButton(dialog: AlertDialog, which: Int) {
         dialog.getButton(which)?.apply {
             val isNegative = which == AlertDialog.BUTTON_NEGATIVE
             val fillColor = if (isNegative) Color.rgb(255, 239, 243) else Color.rgb(225, 240, 252)
