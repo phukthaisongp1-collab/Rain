@@ -1133,6 +1133,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         showActiveTab()
         showWelcomePage(tab.webView)
         updateBrowserControls()
+        saveTabSession()
     }
 
     private fun showWelcomePage(webView: WebView) {
@@ -1210,6 +1211,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             onSelectTab = { tab ->
                 tabManager.select(tab.id)
                 showActiveTab()
+                saveTabSession()
             },
             onCloseTab = { tab -> closeTabById(tab.id) },
             onNewTab = { createTab() }
@@ -1226,6 +1228,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         } else {
             updateBrowserControls()
         }
+        saveTabSession()
     }
 
     private fun closeCurrentTab() {
@@ -1237,6 +1240,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         } else {
             showActiveTab()
         }
+        saveTabSession()
     }
 
     private fun openHomeSearch(query: String) {
@@ -2200,6 +2204,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tabManager.selectAt(activeIndex)
             showActiveTab()
         }
+        saveTabSession()
     }
 
     private fun showAppNotificationPermission() {
@@ -2878,6 +2883,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.progress = 0
             if (url.startsWith("http://") || url.startsWith("https://")) tab.url = url
             tab.isDesktopMode = isDesktopForUrl(url)
+            saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
         }
     }
@@ -2899,6 +2905,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             } else {
                 tab.url = ""
             }
+            saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
         }
     }
@@ -2916,6 +2923,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         runOnUiThread {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             if (title.isNotBlank()) tab.title = title
+            saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
         }
     }
