@@ -297,7 +297,19 @@ The CEO confirmed the following direction on 2026-11-29:
 10. **Site Information and Site Permissions:** include a current-origin panel limited to supported Android/WebView facts and permission types.
 11. **Icons:** use local Vector Drawables; do not add an external icon dependency.
 
-These decisions resolve the 11 scope/design questions from the draft review. The complete specification is now ready for the formal P2-07 approval gate. P2-07 must be recorded before implementation starts. Any newly discovered technical ambiguity during implementation planning must be raised rather than guessed.
+These decisions resolve the 11 scope/design questions from the draft review. CEO explicitly approved the complete specification and authorized implementation on 2026-11-29; P2-07 is complete.
+
+### Additional implementation decision — Saved Pages (2026-11-30)
+
+CEO approved adding AndroidX `WebViewAssetLoader` for opening app-owned Saved Page Web Archives. The implementation must:
+- Store MHTML archives only under the app-private `filesDir/saved_pages` directory.
+- Serve only registered, app-owned archive IDs through the reserved `https://appassets.androidplatform.net` origin.
+- Validate archive identifiers and canonical file paths; reject traversal and unregistered files.
+- Keep `allowFileAccess`, `allowContentAccess`, file-origin cross-access, and mixed-content security settings unchanged.
+- Do not introduce `file://` archive navigation or weaken the existing WebView security policy.
+- Keep Saved Pages metadata in an additive SQLite migration and provide an in-app library with open/delete actions.
+
+Any newly discovered technical ambiguity or security issue during implementation must be raised rather than guessed.
 
 ---
 
