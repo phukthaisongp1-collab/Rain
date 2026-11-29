@@ -39,6 +39,9 @@
     <string name="menu_find_in_page_count">%1$d จาก %2$d รายการ</string>
     <string name="menu_find_previous">ก่อนหน้า</string>
     <string name="menu_find_next">ถัดไป</string>
+    <string name="menu_site_permissions_https_only">การจัดการสิทธิ์เว็บไซต์ที่บันทึกไว้รองรับเฉพาะเว็บไซต์ HTTPS</string>
+    <string name="menu_site_permissions_empty">เว็บไซต์นี้ไม่มีสิทธิ์กล้อง ไมโครโฟน หรือตำแหน่งที่บันทึกไว้ Android WebView ปัจจุบันไม่รองรับการแจ้งเตือนจากเว็บไซต์</string>
+    <string name="menu_site_permissions_manage_all">จัดการเว็บไซต์ทั้งหมด</string>
     <string name="menu_clear_browsing_data">ล้างข้อมูลการท่องเว็บ</string>
     <string name="menu_clear_history">ประวัติการท่องเว็บ</string>
     <string name="menu_clear_cache">แคชทรัพยากรเว็บ</string>
