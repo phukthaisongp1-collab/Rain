@@ -17,7 +17,7 @@ capture_diagnostics() {
     echo "=== boot completed ==="
     adb shell getprop sys.boot_completed 2>&1 || true
   } > "$devices_file"
-  adb logcat -d -v threadtime > "$logcat_file" 2>&1 || true
+  timeout --signal=TERM --kill-after=5s 60s adb logcat -d -b all > "$logcat_file" 2>&1 || true
   echo "ADB diagnostics: $devices_file"
   echo "Logcat artifact: $logcat_file"
 }
