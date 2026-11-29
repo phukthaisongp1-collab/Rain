@@ -14,6 +14,7 @@ import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
+import android.os.Parcel
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -24,6 +25,7 @@ import android.print.PrintManager
 import android.print.PrintAttributes
 import android.view.KeyEvent
 import android.util.Rational
+import android.util.Base64
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -1114,8 +1116,12 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = entry.title.ifBlank { entry.url.ifBlank { "New Tab" } }
             tab.url = entry.url
             tab.isDesktopMode = entry.isDesktopMode
-            if (entry.url.isBlank()) showWelcomePage(webView)
-            else loadUrlInTab(tab, entry.url)
+            val restoredState = entry.webViewState?.let(::decodeWebViewState)
+                ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
+            if (restoredState == null) {
+                if (entry.url.isBlank()) showWelcomePage(webView)
+                else loadUrlInTab(tab, entry.url)
+            }
         }
         tabManager.selectAt(snapshot.activeIndex)
         showActiveTab()
@@ -1499,16 +1505,56 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
+    private fun encodeWebViewState(webView: WebView): String? {
+        val state = Bundle()
+        if (runCatching { webView.saveState(state) }.getOrNull() == null) return null
+        val parcel = Parcel.obtain()
+        return try {
+            state.writeToParcel(parcel, 0)
+            val bytes = parcel.marshall()
+            if (bytes.isEmpty() || bytes.size > MAX_WEBVIEW_STATE_BYTES) null
+            else Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: RuntimeException) {
+            null
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun decodeWebViewState(encoded: String): Bundle? {
+        val bytes = runCatching { Base64.decode(encoded, Base64.NO_WRAP) }.getOrNull() ?: return null
+        if (bytes.isEmpty() || bytes.size > MAX_WEBVIEW_STATE_BYTES) return null
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.unmarshall(bytes, 0, bytes.size)
+            parcel.setDataPosition(0)
+            Bundle.CREATOR.createFromParcel(parcel).apply {
+                classLoader = WebView::class.java.classLoader
+            }
+        } catch (_: RuntimeException) {
+            null
+        } finally {
+            parcel.recycle()
+        }
+    }
+
     private fun saveTabSession() {
         val browserTabs = tabManager.tabs
         val activeTab = tabManager.activeTab
         val baseTimestamp = System.currentTimeMillis()
         val tabs = browserTabs.map { tab ->
             val url = tab.webView.url.orEmpty().ifBlank { tab.url }
+            val webViewState = if (
+                (url.startsWith("https://") || url.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(url)
+            ) {
+                encodeWebViewState(tab.webView)
+            } else null
             TabSessionEntry(
                 url = url,
                 title = tab.webView.title.orEmpty().ifBlank { tab.title },
-                isDesktopMode = tab.isDesktopMode
+                isDesktopMode = tab.isDesktopMode,
+                webViewState = webViewState
             )
         }
         val resumeEntries = browserTabs.mapIndexedNotNull { index, tab ->
@@ -3133,6 +3179,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        const val MAX_WEBVIEW_STATE_BYTES = 512 * 1024
         const val STATE_TABS = "rain_state_tabs"
         const val STATE_ACTIVE_INDEX = "rain_state_active_index"
         const val STATE_SEARCH_ENGINE = "rain_state_search_engine"
