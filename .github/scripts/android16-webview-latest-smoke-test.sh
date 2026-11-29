@@ -107,8 +107,12 @@ PY
         install_reason="Tapped the Play Store update/install control; waiting for package version change."
       fi
     elif [ "$action" = "Open|" ] && [ -n "$current" ]; then
-      install_result="NO_UPDATE_AVAILABLE"
-      install_reason="Play Store offered Open, not Update; the installed provider is the latest version offered to this emulator."
+      if [ "$update_clicked" = "true" ]; then
+        install_reason="The Play Store update action completed without changing the installed provider version."
+      else
+        install_result="NO_UPDATE_AVAILABLE"
+        install_reason="Play Store offered Open, not Update; the installed provider is the latest version offered to this emulator."
+      fi
       break
     elif [ "$action" = "Sign in|" ]; then
       install_reason="Play Store requires sign-in before it can offer or install the WebView update."
