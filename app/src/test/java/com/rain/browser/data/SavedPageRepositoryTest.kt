@@ -61,6 +61,8 @@ class SavedPageRepositoryTest {
         assertEquals("content", archiveUri?.scheme)
         assertEquals(SavedPageRepository.CONTENT_AUTHORITY, archiveUri?.authority)
         assertEquals(listOf("archive", "${target.id}.mht"), archiveUri?.pathSegments)
+        assertTrue(SavedPageRepository.isSavedPageUrl(archiveUri.toString()))
+        assertFalse(SavedPageRepository.isSavedPageUrl("content://other.app/archive/${target.id}.mht"))
         assertEquals(target.file.canonicalFile, repository.openArchiveFile(target.id)?.canonicalFile)
     }
 
