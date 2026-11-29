@@ -757,6 +757,11 @@ class MainActivity : Activity(), WebViewCallbacks {
             BrowserMenuSheet.Section(
                 getString(R.string.menu_section_page_tools),
                 listOf(
+                    BrowserMenuSheet.MenuItem(
+                        R.id.reload_button.toString(),
+                        if (activeTab?.isLoading == true) getString(R.string.status_stop) else getString(R.string.action_reload)
+                    ),
+                    BrowserMenuSheet.MenuItem(R.id.home_button.toString(), getString(R.string.action_home)),
                     BrowserMenuSheet.MenuItem(R.id.desktop_button.toString(), getString(R.string.action_display_mode)),
                     BrowserMenuSheet.MenuItem(R.id.zoom_out_button.toString(), getString(R.string.action_zoom_out)),
                     BrowserMenuSheet.MenuItem(R.id.zoom_in_button.toString(), getString(R.string.action_zoom_in)),
