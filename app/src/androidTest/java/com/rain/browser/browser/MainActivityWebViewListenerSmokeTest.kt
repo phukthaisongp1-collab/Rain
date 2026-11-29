@@ -1,8 +1,8 @@
 package com.rain.browser.browser
 
 import android.webkit.WebView
-import androidx.test.core.app.ActivityScenario
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -18,18 +18,16 @@ class MainActivityWebViewListenerSmokeTest {
     @Test
     fun mainActivityRemainsResumedAndWebMessageListenerRegisters() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertTrue(
+                "MainActivity must be RESUMED after launch",
+                scenario.state.isAtLeast(Lifecycle.State.RESUMED)
+            )
+
             scenario.onActivity { activity ->
                 assertTrue(
-                    "MainActivity must be resumed after launch",
-                    activity.lifecycle.currentState.isAtLeast(
-                        androidx.lifecycle.Lifecycle.State.RESUMED
-                    )
-                )
-                assertTrue(
-                    "Web Message Listener feature must be supported by the active provider",
+                    "Web Message Listener must be supported by the active provider",
                     WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
                 )
-
                 val webView = WebView(activity)
                 try {
                     WebViewCompat.addWebMessageListener(
@@ -44,15 +42,10 @@ class MainActivityWebViewListenerSmokeTest {
             }
 
             Thread.sleep(10_000L)
-            scenario.onActivity { activity ->
-                assertTrue(
-                    "MainActivity must remain resumed after 10 seconds",
-                    activity.lifecycle.currentState.isAtLeast(
-                        androidx.lifecycle.Lifecycle.State.RESUMED
-                    )
-                )
-            }
-            assertTrue("MainActivity must remain RESUMED after 10 seconds", scenario.state.isAtLeast(Lifecycle.State.RESUMED))
+            assertTrue(
+                "MainActivity must remain RESUMED after 10 seconds",
+                scenario.state.isAtLeast(Lifecycle.State.RESUMED)
+            )
         }
     }
 }
