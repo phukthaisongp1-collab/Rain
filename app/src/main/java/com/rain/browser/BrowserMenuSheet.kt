@@ -53,7 +53,7 @@ internal class BrowserMenuSheet(
             setPadding(dp(20), dp(10), dp(20), dp(12))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(context.getColor(R.color.rain_surface), context.getColor(R.color.rain_background))
+                intArrayOf(0xFFFFF9F0.toInt(), 0xFFFFF2E8.toInt())
             ).apply {
                 cornerRadii = floatArrayOf(
                     dp(22).toFloat(), dp(22).toFloat(),
@@ -65,7 +65,7 @@ internal class BrowserMenuSheet(
 
         val handle = View(context).apply {
             background = GradientDrawable().apply {
-                setColor(0xFF64748B.toInt())
+                setColor(0xFFE6B9C5.toInt())
                 cornerRadius = dp(3).toFloat()
             }
         }
@@ -74,13 +74,33 @@ internal class BrowserMenuSheet(
             bottomMargin = dp(10)
         })
 
+        val decorationRow = TextView(context).apply {
+            text = "☁   ♡   ✦   ♡   ☁"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFCD97AA.toInt())
+        }
+        root.addView(decorationRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(24)
+        ))
+
+        root.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_popup_mascot)
+            contentDescription = context.getString(R.string.app_name)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(58), dp(54)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(2)
+        })
+
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(context).apply {
             text = title
-            setTextColor(context.getColor(R.color.rain_text))
+            setTextColor(0xFF392B2F.toInt())
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             contentDescription = title
@@ -89,7 +109,7 @@ internal class BrowserMenuSheet(
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(context.getColor(R.color.rain_text))
+            setTextColor(0xFF392B2F.toInt())
             contentDescription = context.getString(R.string.dialog_close)
             isClickable = true
             isFocusable = true
@@ -119,14 +139,14 @@ internal class BrowserMenuSheet(
             }
             val icon = ImageView(context).apply {
                 setImageResource(action.iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(context.getColor(R.color.rain_accent))
+                imageTintList = android.content.res.ColorStateList.valueOf(0xFF70A6DA.toInt())
                 contentDescription = action.label
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
             }
             cell.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
             cell.addView(TextView(context).apply {
                 text = action.label
-                setTextColor(context.getColor(R.color.rain_text))
+                setTextColor(0xFF392B2F.toInt())
                 textSize = 11f
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -138,7 +158,7 @@ internal class BrowserMenuSheet(
             dp(68)
         ).apply { bottomMargin = dp(6) })
 
-        val divider = View(context).apply { setBackgroundColor(0x33475569) }
+        val divider = View(context).apply { setBackgroundColor(0x55E6B9C5.toInt()) }
         root.addView(divider, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             dp(1)
@@ -152,7 +172,7 @@ internal class BrowserMenuSheet(
         sections.forEach { section ->
             content.addView(TextView(context).apply {
                 text = section.title.uppercase()
-                setTextColor(context.getColor(R.color.rain_accent))
+                setTextColor(0xFF719FC8.toInt())
                 textSize = 11f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER_VERTICAL
@@ -164,7 +184,7 @@ internal class BrowserMenuSheet(
                 val row = TextView(context).apply {
                     text = item.label
                     textSize = 15f
-                    setTextColor(context.getColor(R.color.rain_text))
+                    setTextColor(0xFF392B2F.toInt())
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), 0, dp(12), 0)
                     minHeight = dp(48)
@@ -198,7 +218,7 @@ internal class BrowserMenuSheet(
         dialog.setOnShowListener {
             dialog.window?.apply {
                 setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                setDimAmount(0.42f)
+                setDimAmount(0.62f)
                 addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 setLayout(
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -210,7 +230,7 @@ internal class BrowserMenuSheet(
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.42f)
+            setDimAmount(0.62f)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,
