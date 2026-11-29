@@ -783,7 +783,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 listOf(
                     BrowserMenuSheet.MenuItem("site_info", getString(R.string.menu_site_information)),
                     BrowserMenuSheet.MenuItem("clear_data", getString(R.string.menu_clear_browsing_data)),
-                    BrowserMenuSheet.MenuItem(R.id.permissions_button.toString(), getString(R.string.action_permissions)),
+                    BrowserMenuSheet.MenuItem("site_permissions", getString(R.string.action_permissions)),
                     BrowserMenuSheet.MenuItem(R.id.protection_button.toString(), getString(R.string.action_protection))
                 )
             ),
@@ -805,6 +805,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             sections = sections
         ) { actionId ->
             when (actionId) {
+                "site_permissions" -> showCurrentSitePermissions()
                 "clear_data" -> showClearBrowsingDataDialog()
                 "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
@@ -1784,6 +1785,34 @@ class MainActivity : Activity(), WebViewCallbacks {
         val scheme = parsed.scheme?.takeIf { it == "https" || it == "http" } ?: "https"
         val port = parsed.port.takeIf { it > 0 }?.let { ":$it" }.orEmpty()
         return "$scheme://$host$port"
+    }
+
+    private fun showCurrentSitePermissions() {
+        val pageUrl = tabManager.activeTab?.webView?.url.orEmpty()
+            .ifBlank { tabManager.activeTab?.url.orEmpty() }
+        val origin = PermissionManager.normalizeOrigin(pageUrl)
+        if (origin == null) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.action_permissions)
+                .setMessage(R.string.menu_site_permissions_https_only)
+                .setPositiveButton(R.string.dialog_close, null)
+                .show()
+            return
+        }
+
+        val grants = permissionManager.getSiteGrants()[origin].orEmpty()
+        if (grants.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.action_permissions)
+                .setMessage(R.string.menu_site_permissions_empty)
+                .setPositiveButton(R.string.dialog_close, null)
+                .setNeutralButton(R.string.menu_site_permissions_manage_all) { _, _ ->
+                    showSitePermissionManager()
+                }
+                .show()
+            return
+        }
+        showSitePermissionActions(origin)
     }
 
     private fun showSitePermissionManager() {
