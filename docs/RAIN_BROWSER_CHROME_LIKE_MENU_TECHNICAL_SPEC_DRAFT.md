@@ -310,23 +310,45 @@ CEO approved adding AndroidX `WebViewAssetLoader` for opening app-owned Saved Pa
 - Do not introduce `file://` archive navigation or weaken the existing WebView security policy.
 - Keep Saved Pages metadata in an additive SQLite migration and provide an in-app library with open/delete actions.
 
-### Technical blocker discovered during implementation (2026-11-30)
+### Security Design Review — Dedicated Saved Pages Viewer (2026-11-30)
 
-The approved MHTML-over-WebViewAssetLoader approach is not currently viable as an archive-opening path. Chromium's Blink `DocumentLoader::shouldContinueForResponse()` rejects `multipart/related` archive responses unless the request URL uses a Local Scheme, specifically to prevent remote web archives from claiming arbitrary origins. `WebViewAssetLoader` serves content under an HTTPS origin, so a successful `shouldInterceptRequest()` response does not mean WebView will render the MHTML document.
+CEO approved investigation of a dedicated Viewer using a narrowly scoped Android ContentProvider. This section records the research result; it does not authorize implementation until the detailed Viewer design and acceptance criteria below are incorporated and reviewed.
+
+#### MHTML compatibility finding
+
+The earlier blocker statement that Chromium accepts MHTML only from local schemes was too broad and is corrected here. Chromium's Blink `MHTMLArchive::CanLoadArchive()` source explicitly allows local schemes, HTTP-family schemes, and Android `content://` URLs. The same source comments that Android `content://` support is allowed due to MHTML sandboxing enforcement. Therefore a dedicated `content://` route is a technically plausible way to load the archive; this is not yet runtime proof for the target Android System WebView provider.
 
 Evidence:
-- Chromium Blink source, `DocumentLoader.cpp`, `shouldContinueForResponse()`: https://chromium.googlesource.com/chromium/blink/+/refs/heads/main/Source/core/loader/DocumentLoader.cpp
-- AndroidX WebViewAssetLoader documentation: HTTPS URLs are used to serve local resources: https://developer.android.com/reference/androidx/webkit/WebViewAssetLoader
-- Android WebSettings documentation: `allowContentAccess` controls ContentProvider URL access and is currently required to remain disabled: https://developer.android.com/reference/android/webkit/WebSettings
+- Chromium MHTMLArchive.cpp, `CanLoadArchive()`, lines 117–129: https://chromium.googlesource.com/chromium/src/+/822449eabd6f5c248beabea55fecc304f783d7a2/third_party/WebKit/Source/platform/mhtml/MHTMLArchive.cpp
+- Android WebSettings `setAllowContentAccess`: https://developer.android.com/reference/android/webkit/WebSettings
+- Android WebView unsafe file inclusion guidance: https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion
 
-The current source branch contains a prototype for storage, metadata, UI, and the HTTPS asset handler, but it is not accepted as a working Save/Open implementation. Do not weaken `allowFileAccess`, `allowContentAccess`, file-origin access, or mixed-content settings to work around this restriction.
+#### Proposed Viewer boundary (design under review)
 
-P5-06 is blocked pending a new CEO decision. Possible directions to investigate (not approved):
-1. Preserve the security settings and replace MHTML playback with a controlled archive extraction/rendering pipeline served as app-owned HTML via WebViewAssetLoader. This changes archive-rendering implementation and requires robust MIME parsing/resource rewriting.
-2. Approve a narrowly isolated alternative local-content mechanism only after a separate security review demonstrates that it does not expose arbitrary ContentProviders or local files. This would revise the existing security constraint and is not authorized by the current decision.
+1. Keep the normal browser WebView's `allowContentAccess=false`, `allowFileAccess=false`, file-origin cross-access disabled, and mixed-content policy unchanged.
+2. Create a dedicated Saved Pages Viewer WebView instance/activity, not reuse the normal browsing WebView.
+3. Set `allowContentAccess=true` only on that Viewer instance; keep `allowFileAccess=false`, file-origin cross-access disabled, and mixed content blocked.
+4. Register a dedicated app-owned ContentProvider whose `exported=false` and `grantUriPermissions=false`; it exposes only read-only `content://` URIs for UUIDs registered in SavedPageRepository.
+5. Provider `openFile` must validate the UUID, metadata registration, canonical path under `filesDir/saved_pages`, regular-file status, and non-empty archive. Reject all unknown paths, write modes, traversal, query parameters, and unregistered IDs. Do not expose directory listing or arbitrary path access.
+6. Viewer navigation and request policy must allow only the exact Saved Pages provider authority and registered archive URI. Block all other `content://` authorities, `file://`, `javascript:`, `intent:`, external top-level navigation, and unapproved schemes. Verify the request interception behavior for both main-frame and subresource requests on supported WebView versions.
+7. Disable JavaScript in the Viewer unless a concrete Saved Pages acceptance requirement proves it is necessary; do not install JavaScript interfaces, native WebMessage bridges, file chooser, geolocation, camera, or microphone capabilities.
+8. Keep permission callbacks denied in the Viewer. Do not allow archive content to navigate into the normal browser WebView with inherited trust or privileges.
+9. Return the MHTML MIME type `multipart/related` from the provider and use read-only file descriptors. Ensure file descriptors are closed by the framework and handle deleted/missing archives safely.
+10. Do not grant the URI to other packages, do not add intent filters that make the provider externally discoverable, and do not change the existing FileProvider used for update flows.
 
-No further implementation of archive opening may proceed until the CEO selects or approves a viable direction.
+#### Security risks that remain to be verified
 
+- `allowContentAccess=true` enables WebView content URL access generally; `exported=false` alone does not limit requests initiated by the app's own WebView. Viewer-side scheme/authority filtering and provider-side UUID/path validation are both required.
+- Chromium's documented opaque-origin behavior for `content://` pages and its MHTML sandboxing must be validated against the target Android WebView provider. Do not assume origin isolation without tests.
+- MHTML may contain active HTML/JavaScript and links to external resources. Viewer JavaScript should remain disabled initially; external network requests and navigation must be blocked unless a separately reviewed requirement permits them.
+- A ContentProvider that accidentally exposes a broader path or grants URI permissions could disclose app-private data. Add negative tests for arbitrary authorities, IDs, paths, modes, and external package access.
+- Actual MHTML rendering, embedded resource fidelity, Back behavior, delete-while-open behavior, and process/lifecycle handling require device/provider tests.
+
+#### Implementation gate
+
+P5-06 remains **Blocked / Security Design Review** until the Viewer-specific design is added to this specification and the above constraints are confirmed against the actual source integration points. After that review, implementation may proceed within this dedicated Viewer boundary. Do not modify the normal WebView's security settings, do not use `file://`, and do not use WebViewAssetLoader as the MHTML document transport. WebViewAssetLoader may remain available for ordinary static assets only if needed and already approved.
+
+No Build, automated test, or device verification is claimed by this research update.
 Any newly discovered technical ambiguity or security issue during implementation must be raised rather than guessed.
 
 ---
