@@ -39,6 +39,9 @@
     <string name="menu_find_in_page_count">%1$d of %2$d matches</string>
     <string name="menu_find_previous">Previous</string>
     <string name="menu_find_next">Next</string>
+    <string name="menu_site_permissions_https_only">Saved website permissions are available only for HTTPS origins.</string>
+    <string name="menu_site_permissions_empty">No Camera, Microphone, or Location permissions are saved for this website. Website notifications are not supported by the current Android WebView.</string>
+    <string name="menu_site_permissions_manage_all">Manage all sites</string>
     <string name="menu_clear_browsing_data">Clear browsing data</string>
     <string name="menu_clear_history">Browsing history</string>
     <string name="menu_clear_cache">Cached web resources</string>
