@@ -92,9 +92,15 @@ PY
     current="$(provider_version || true)"
 
     if [ -n "$current" ] && [ "$current" != "$before" ]; then
-      install_result="UPDATED"
-      install_reason="Play Store installed a newer WebView provider."
-      break
+      before="$current"
+      current_version="${current#*|}"
+      current_major="${current_version%%.*}"
+      if [[ "$current_major" =~ ^[0-9]+$ ]] && [ "$current_major" -ge 159 ]; then
+        install_result="UPDATED"
+        install_reason="Play Store installed Android WebView major version $current_major."
+        break
+      fi
+      install_reason="Play Store updated the provider to $current, but stable WebView major version 159 is still required."
     fi
 
     if [[ "$action" == Update\|* || "$action" == Install\|* ]]; then
@@ -107,11 +113,15 @@ PY
         install_reason="Tapped the Play Store update/install control; waiting for package version change."
       fi
     elif [ "$action" = "Open|" ] && [ -n "$current" ]; then
-      if [ "$update_clicked" = "true" ]; then
-        install_reason="The Play Store update action completed without changing the installed provider version."
-      else
+      current_version="${current#*|}"
+      current_major="${current_version%%.*}"
+      if [[ "$current_major" =~ ^[0-9]+$ ]] && [ "$current_major" -ge 159 ]; then
         install_result="NO_UPDATE_AVAILABLE"
-        install_reason="Play Store offered Open, not Update; the installed provider is the latest version offered to this emulator."
+        install_reason="Play Store offered Open; stable WebView major version $current_major is already installed."
+      elif [ "$update_clicked" = "true" ]; then
+        install_reason="The Play Store update action completed without installing stable WebView major version 159; installed provider is $current."
+      else
+        install_reason="Play Store offered Open but the installed provider is $current; Google release notes list Android WebView v159."
       fi
       break
     elif [ "$action" = "Sign in|" ]; then
