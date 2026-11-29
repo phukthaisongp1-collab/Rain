@@ -79,6 +79,7 @@ jobs:
           fi
           "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
       - name: Run Android 16 instrumentation and install-launch smoke tests
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -127,5 +128,5 @@ jobs:
             app/build/reports/androidTests/connected/**
             ${{ runner.temp }}/rain-android16-logcat.txt
             ${{ runner.temp }}/rain-android16-adb-devices.txt
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
