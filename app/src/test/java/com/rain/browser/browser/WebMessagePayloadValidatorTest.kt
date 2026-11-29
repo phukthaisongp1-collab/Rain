@@ -19,6 +19,9 @@ class WebMessagePayloadValidatorTest {
     fun rejectsRawMessagesLargerThanSixteenKilobytes() {
         val oversized = " ".repeat(WebMessagePayloadValidator.MAX_RAW_MESSAGE_BYTES + 1)
         assertNull(WebMessagePayloadValidator.parse(oversized, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
+        val oversizedUtf8 = "€".repeat(WebMessagePayloadValidator.MAX_RAW_MESSAGE_BYTES / 2)
+        assertNull(WebMessagePayloadValidator.parse(oversizedUtf8, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
     }
 
     @Test
@@ -26,6 +29,12 @@ class WebMessagePayloadValidatorTest {
         assertNull(WebMessagePayloadValidator.parse(validPayload("execute"), VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
         val withUnknownField = validPayload("play").dropLast(1) + ",\"extra\":true}"
         assertNull(WebMessagePayloadValidator.parse(withUnknownField, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
+        val withUnknownRectField = validPayload("geometry").replace(
+            "\"height\":180.0",
+            "\"height\":180.0,\"unexpected\":1"
+        )
+        assertNull(WebMessagePayloadValidator.parse(withUnknownRectField, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
     }
 
     @Test
