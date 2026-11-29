@@ -63,6 +63,16 @@
     <string name="menu_site_certificate_unavailable">Certificate details are unavailable.</string>
     <string name="menu_site_unknown">Unknown</string>
     <string name="menu_site_security_note">Connection and certificate details do not guarantee that a website is safe or trustworthy.</string>
+    <string name="menu_saved_pages">Saved Pages</string>
+    <string name="menu_save_page">Save page</string>
+    <string name="saved_page_open">Open</string>
+    <string name="saved_page_delete">Delete saved page</string>
+    <string name="saved_page_delete_confirm">Delete this saved page and its offline archive?</string>
+    <string name="saved_page_empty">No saved pages yet.</string>
+    <string name="saved_page_open_web_first">Open a web page before saving it.</string>
+    <string name="saved_page_saved">Page saved for offline viewing.</string>
+    <string name="saved_page_save_failed">Could not save this page. Please try again.</string>
+    <string name="saved_page_missing">This saved page is missing or unavailable.</string>
     <string name="menu_quick_share">Share</string>
     <string name="menu_quick_bookmark">Bookmark</string>
     <string name="menu_detect_video">Detect videos</string>
