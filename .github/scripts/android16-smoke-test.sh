@@ -65,6 +65,8 @@ fi
   adb shell getprop ro.build.version.sdk
   echo "=== sys.boot_completed ==="
   adb shell getprop sys.boot_completed
+  echo "=== WebView provider ==="
+  adb shell dumpsys webviewupdate
 } | tee "$devices_file"
 
 api_level="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
