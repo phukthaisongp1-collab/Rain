@@ -34,6 +34,16 @@ class WebMessageOriginPolicyTest {
     }
 
     @Test
+    fun rejectsTheSavedPagesAssetOriginFromNativeBridge() {
+        assertFalse(
+            WebMessageOriginPolicy.isAllowed(
+                Uri.parse("https://appassets.androidplatform.net"),
+                isMainFrame = true
+            )
+        )
+    }
+
+    @Test
     fun rejectsHttpSubframesAndOpaqueOrigins() {
         assertFalse(
             WebMessageOriginPolicy.isAllowed(
