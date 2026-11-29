@@ -25,6 +25,9 @@
     <string name="action_settings">Settings</string>
     <string name="menu_title">RAIN Browser</string>
     <string name="menu_section_tabs">Tabs</string>
+    <string name="menu_recently_closed">Recently closed tabs</string>
+    <string name="menu_recently_closed_empty">No recently closed tabs.</string>
+    <string name="menu_recently_closed_clear">Clear list</string>
     <string name="menu_section_browser">Your browser</string>
     <string name="menu_section_page_tools">Page tools</string>
     <string name="menu_section_site_privacy">Site and privacy</string>
