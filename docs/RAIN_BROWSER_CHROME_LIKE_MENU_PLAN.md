@@ -194,8 +194,8 @@ Status definitions:
 | P2-05 | Specification | Define dependencies, permissions, and limitations | Completed | Platform/privacy/dependency constraints finalized; Translate and Reading Mode deferred; Android/WebView limitations documented |
 | P2-06 | Specification | Complete Technical Specification and acceptance criteria | Completed | Finalized docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md; CEO decisions recorded; AC-01–AC-29 defined |
 | P2-07 | Approval | Submit specification for CEO/PM approval | Completed | CEO explicitly approved the complete Technical Specification and authorized source-code implementation on 2026-11-29 |
-| P3-01 | UI | Implement approved menu container and layout | In progress | P2-07 approved; implementation begins on the existing feature branch after source inspection |
-| P3-02 | UI | Implement approved quick-action row | In progress | Four actions (Back, Forward, Share, Bookmark) wired; local vector icons added; build/runtime verification remains pending |
+| P3-01 | UI | Implement approved menu container and layout | In progress | Added `BrowserMenuSheet.kt` (commit `6ec4e232`): dependency-free bottom Dialog, bottom gravity, rounded surface, scrollable sections, and close behavior. Connected through `MainActivity.kt` (commit `67bfdda2`, follow-up `001cc936`). Build/runtime verification pending. |
+| P3-02 | UI | Implement approved quick-action row | In progress | Back/Forward/Share/Bookmark are wired with contextual enabled states. Local vector assets: `ic_menu_back.xml`, `ic_menu_forward.xml`, `ic_menu_share.xml`, `ic_menu_bookmark.xml` (commits `c4515e38`, `36833389`, `b2c0ecdf`, `ba7cd9c9`). English/Thai labels added (`be65a52a`, `54c2c649`). Build/runtime verification pending. |
 | P3-03 | UI | Implement approved menu items and submenus | Not started | P2-07 approved; implement remaining approved entries/screens in sequence |
 | P3-04 | UI | Support Android screen sizes and accessibility | Not started | P2-07 approved; verify responsive layout, font scaling, and accessibility during consolidated verification |
 | P4-01 | Integration | Integrate tab and private-browsing actions | Not started | P2-07 approved; implementation not started |
@@ -279,7 +279,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
 - P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
 - P2-07 was explicitly approved by CEO on 2026-11-29; source-code implementation is authorized.
-- P3-01 and P3-02 are In progress. A dependency-free Bottom Sheet shell, four Quick Actions, local vector icons, and English/Thai labels are committed to `feature/chrome-like-menu-implementation`. Runtime/build verification has not yet been performed.
+- P3-01 and P3-02 are In progress on `feature/chrome-like-menu-implementation` (9 commits ahead of `main`, 0 behind at last comparison). Changed files: `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
 - Remaining implementation tasks are Not started unless explicitly On hold. This does not authorize PR merge or Official APK creation/publication.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
