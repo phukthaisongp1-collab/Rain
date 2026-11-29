@@ -34,6 +34,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
+internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Long): Long {
+    val safePosition = positionMs.coerceAtLeast(0L)
+    return if (durationMs > 0L && safePosition >= durationMs) 0L else safePosition
+}
+
+
 /** One reusable RAIN player UI for both website playback and offline library videos. */
 class RainPlayerView(
     private val host: Activity,
@@ -108,7 +114,11 @@ class RainPlayerView(
     }
     private val persistTask = object : Runnable {
         override fun run() {
-            if (!released && ready) onPositionChanged(engine?.position() ?: 0L)
+            if (!released && ready) {
+                val position = engine?.position() ?: 0L
+                val duration = engine?.duration() ?: 0L
+                onPositionChanged(normalizePersistedPlaybackPosition(position, duration))
+            }
             if (!released) handler.postDelayed(this, 5_000L)
         }
     }
