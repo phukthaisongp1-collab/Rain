@@ -93,7 +93,23 @@ jobs:
           heap-size: 1024M
           disk-size: 6G
           emulator-boot-timeout: 900
-          script: bash .github/scripts/android16-smoke-test.sh
+          script: WEBVIEW_TEST_LABEL=system-image bash .github/scripts/android16-smoke-test.sh
+      - name: Test latest stable WebView provider on Android 16
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: true
+          cores: 2
+          ram-size: 4096M
+          heap-size: 1024M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          script: bash .github/scripts/android16-webview-latest-smoke-test.sh
       - name: Capture Android logcat diagnostics
         if: always()
         timeout-minutes: 2
@@ -127,6 +143,8 @@ jobs:
             app/build/outputs/androidTest-results/connected/**/*.xml
             app/build/reports/androidTests/connected/**
             ${{ runner.temp }}/rain-android16-logcat.txt
-            ${{ runner.temp }}/rain-android16-adb-devices.txt
+            ${{ runner.temp }}/rain-android16-*-logcat.txt
+            ${{ runner.temp }}/rain-android16-*-adb-devices.txt
+            ${{ runner.temp }}/rain-android16-latest-stable-install.txt
           if-no-files-found: error
           retention-days: 14
