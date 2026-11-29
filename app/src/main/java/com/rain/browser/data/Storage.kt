@@ -25,6 +25,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         createBookmarkFoldersTable(db)
         createSavedPagesTable(db)
         createRecentlyClosedTable(db)
+        createTabSessionTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -44,6 +45,9 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         if (oldVersion < 6) {
             createRecentlyClosedTable(db)
         }
+        if (oldVersion < 7) {
+            createTabSessionTable(db)
+        }
     }
 
     private fun createSavedPagesTable(db: SQLiteDatabase) {
@@ -53,6 +57,10 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
     private fun createRecentlyClosedTable(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS recently_closed (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, closed_at INTEGER NOT NULL)")
         db.execSQL("CREATE INDEX IF NOT EXISTS recently_closed_closed_at_idx ON recently_closed(closed_at DESC)")
+    }
+
+    private fun createTabSessionTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS tab_session (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)")
     }
 
     private fun createBookmarkFoldersTable(db: SQLiteDatabase) {
@@ -135,7 +143,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
-        const val DATABASE_VERSION = 6
-        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed")
+        const val DATABASE_VERSION = 7
+        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed", "tab_session")
     }
 }
