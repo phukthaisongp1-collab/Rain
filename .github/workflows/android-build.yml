@@ -79,6 +79,7 @@ jobs:
           fi
           "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
       - name: Run Android 16 instrumentation and install-launch smoke tests
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -93,6 +94,27 @@ jobs:
           disk-size: 6G
           emulator-boot-timeout: 900
           script: bash .github/scripts/android16-smoke-test.sh
+      - name: Capture Android logcat diagnostics
+        if: always()
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          logcat_file="${RUNNER_TEMP}/rain-android16-logcat.txt"
+          mkdir -p "${RUNNER_TEMP}"
+          set +e
+          timeout --signal=TERM --kill-after=5s 60s adb logcat -d -b all > "$logcat_file" 2>&1
+          logcat_status=$?
+          set -e
+          if [ ! -s "$logcat_file" ]; then
+            echo "::error::Logcat capture did not produce a non-empty artifact."
+            exit 1
+          fi
+          if [ "$logcat_status" -ne 0 ]; then
+            echo "::error::Logcat capture failed or exceeded its 60-second timeout (exit: $logcat_status)."
+            exit 1
+          fi
+          echo "Logcat artifact captured: $logcat_file"
       - name: Upload build, test, ADB, and logcat diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,5 +128,5 @@ jobs:
             app/build/reports/androidTests/connected/**
             ${{ runner.temp }}/rain-android16-logcat.txt
             ${{ runner.temp }}/rain-android16-adb-devices.txt
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
