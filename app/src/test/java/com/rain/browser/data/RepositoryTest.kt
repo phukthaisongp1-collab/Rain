@@ -51,6 +51,40 @@ class RepositoryTest {
         assertEquals(2, repository.deleteAll())
     }
 
+    @Test fun bookmarkFoldersCanBeCreatedAndRenamedWithoutLosingBookmarks() {
+        val repository = BookmarkRepository(MemoryStorage())
+        val bookmark = repository.add("https://example.com", "Example", "Work", 10L)
+        repository.createFolder("Archive")
+
+        assertEquals(listOf("Bookmarks", "Archive", "Work"), repository.folders())
+        assertTrue(repository.renameFolder("Work", "Projects"))
+        assertEquals("Projects", repository.get(bookmark.id)?.folder)
+        assertTrue(repository.folders().contains("Projects"))
+        assertFalse(repository.folders().contains("Work"))
+    }
+
+    @Test fun bookmarkFolderCreationRejectsDuplicatesAndReservedDefaultName() {
+        val repository = BookmarkRepository(MemoryStorage())
+        repository.createFolder("Work")
+        assertThrows(IllegalArgumentException::class.java) { repository.createFolder("work") }
+        assertThrows(IllegalArgumentException::class.java) { repository.createFolder("Bookmarks") }
+        assertThrows(IllegalArgumentException::class.java) { repository.renameFolder("Bookmarks", "Saved") }
+    }
+
+    @Test fun bookmarkCanBeEditedAndMovedToAnotherFolder() {
+        val repository = BookmarkRepository(MemoryStorage())
+        val bookmark = repository.add("https://example.com", "Old title", "Work", 10L)
+        repository.createFolder("Archive")
+
+        val updated = repository.update(bookmark.id, "https://example.org/new", "New title", "Archive")
+
+        assertNotNull(updated)
+        assertEquals("https://example.org/new", updated?.url)
+        assertEquals("New title", updated?.title)
+        assertEquals("Archive", updated?.folder)
+        assertEquals("Work", repository.search(folder = "Work").size.let { if (it == 0) "empty" else "not-empty" }.takeIf { it == "empty" })
+    }
+
     @Test fun historyRejectsNonWebUrl() {
         val repository = HistoryRepository(MemoryStorage())
         assertNull(repository.record("file:///secret", "Secret"))
