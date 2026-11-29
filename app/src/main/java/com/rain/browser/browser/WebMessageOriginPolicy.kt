@@ -19,7 +19,7 @@ internal object WebMessageOriginPolicy {
         return isMainFrame &&
             sourceOrigin.scheme.equals("https", ignoreCase = true) &&
             !sourceOrigin.host.isNullOrBlank() &&
-            !sourceOrigin.host.equals(SavedPageRepository.ASSET_HOST, ignoreCase = true) &&
+            !SavedPageRepository.isSavedPageAssetOrigin(sourceOrigin.toString()) &&
             !sourceOrigin.toString().equals("null", ignoreCase = true)
     }
 }
