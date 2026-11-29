@@ -18,6 +18,12 @@ class WebMessageOriginPolicyTest {
     }
 
     @Test
+    fun skipsListenerRegistrationWhenWebViewFeatureIsUnsupported() {
+        assertFalse(WebMessageOriginPolicy.shouldRegisterListener(false))
+        assertTrue(WebMessageOriginPolicy.shouldRegisterListener(true))
+    }
+
+    @Test
     fun acceptsOnlyHttpsTopLevelOriginsWithAHost() {
         assertTrue(
             WebMessageOriginPolicy.isAllowed(
