@@ -58,9 +58,9 @@ before="$(provider_version || true)"
 
 install_result="UNAVAILABLE"
 install_reason="Play Store did not confirm an update or current latest version."
+update_clicked=false
 
 if adb shell am start -a android.intent.action.VIEW -d "market://details?id=com.google.android.webview" >/dev/null 2>&1; then
-  update_clicked=false
   for attempt in $(seq 1 30); do
     adb shell uiautomator dump /sdcard/rain-webview-playstore.xml >/dev/null 2>&1 || true
     adb pull /sdcard/rain-webview-playstore.xml "$diagnostic_dir/rain-webview-playstore.xml" >/dev/null 2>&1 || true
@@ -128,7 +128,6 @@ fi
 {
   echo "INSTALL_RESULT=$install_result"
   echo "INSTALL_REASON=$install_reason"
-  echo "PROVIDER_AFTER=$((0))"
   echo "=== Provider after Play Store ==="
   provider_snapshot
   echo "PROVIDER_AFTER_VERSION=$(provider_version || true)"
