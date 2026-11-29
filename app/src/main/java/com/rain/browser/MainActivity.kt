@@ -43,6 +43,8 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import android.content.Intent
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.PermissionRequest
@@ -780,6 +782,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 getString(R.string.menu_section_site_privacy),
                 listOf(
                     BrowserMenuSheet.MenuItem("site_info", getString(R.string.menu_site_information)),
+                    BrowserMenuSheet.MenuItem("clear_data", getString(R.string.menu_clear_browsing_data)),
                     BrowserMenuSheet.MenuItem(R.id.permissions_button.toString(), getString(R.string.action_permissions)),
                     BrowserMenuSheet.MenuItem(R.id.protection_button.toString(), getString(R.string.action_protection))
                 )
@@ -802,6 +805,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             sections = sections
         ) { actionId ->
             when (actionId) {
+                "clear_data" -> showClearBrowsingDataDialog()
                 "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
                 "site_info" -> showSiteInformationDialog()
@@ -814,6 +818,80 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
         }.show()
+    }
+
+    private fun showClearBrowsingDataDialog() {
+        val categories = arrayOf(
+            getString(R.string.menu_clear_history),
+            getString(R.string.menu_clear_cache),
+            getString(R.string.menu_clear_cookies),
+            getString(R.string.menu_clear_website_storage)
+        )
+        val selected = booleanArrayOf(false, false, false, false)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu_clear_browsing_data)
+            .setMultiChoiceItems(categories, selected) { _, which, isChecked ->
+                selected[which] = isChecked
+            }
+            .setMessage(R.string.menu_clear_data_warning)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.menu_clear_action) { _, _ ->
+                if (selected.none { it }) {
+                    Toast.makeText(this, R.string.menu_clear_nothing_selected, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+
+                val completed = mutableListOf<String>()
+                val failures = mutableListOf<String>()
+                if (selected[0]) {
+                    runCatching { historyRepository.clear() }
+                        .onSuccess { completed.add(categories[0]) }
+                        .onFailure { failures.add(categories[0]) }
+                }
+                if (selected[1]) {
+                    runCatching {
+                        tabManager.tabs.forEach { it.webView.clearCache(true) }
+                    }.onSuccess { completed.add(categories[1]) }
+                        .onFailure { failures.add(categories[1]) }
+                }
+                if (selected[2]) {
+                    runCatching {
+                        CookieManager.getInstance().removeAllCookies {
+                            completed.add(categories[2])
+                            showClearBrowsingDataResult(completed, failures)
+                        }
+                    }.onFailure { failures.add(categories[2]) }
+                }
+                if (selected[3]) {
+                    runCatching { WebStorage.getInstance().deleteAllData() }
+                        .onSuccess { completed.add(categories[3]) }
+                        .onFailure { failures.add(categories[3]) }
+                }
+
+                if (!selected[2] || categories[2] in failures) {
+                    showClearBrowsingDataResult(completed, failures)
+                }
+            }
+            .show()
+    }
+
+    private fun showClearBrowsingDataResult(
+        completed: List<String>,
+        failures: List<String>
+    ) {
+        val message = buildList {
+            if (completed.isNotEmpty()) {
+                add(getString(R.string.menu_clear_completed, completed.joinToString(", ")))
+            }
+            if (failures.isNotEmpty()) {
+                add(getString(R.string.menu_clear_failed, failures.joinToString(", ")))
+            }
+        }.joinToString("\\n")
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu_clear_result_title)
+            .setMessage(message.ifBlank { getString(R.string.menu_clear_no_result) })
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
     private fun printCurrentPage() {
