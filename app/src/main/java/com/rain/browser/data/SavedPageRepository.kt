@@ -139,6 +139,7 @@ class SavedPageRepository(
 
     companion object {
         const val CONTENT_AUTHORITY = "com.rain.browser.savedpages"
+        const val ASSET_HOST = "appassets.androidplatform.net"
         const val DIRECTORY_NAME = "saved_pages"
         const val ARCHIVE_EXTENSION = ".mht"
         const val TABLE = "saved_pages"
