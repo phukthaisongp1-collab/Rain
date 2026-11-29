@@ -4,6 +4,8 @@ set -Eeuo pipefail
 diagnostic_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 diagnostic_label="${WEBVIEW_TEST_LABEL:-system-image}"
 logcat_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-logcat.txt"
+tombstone_dir="${diagnostic_dir}/rain-android16-${diagnostic_label}-tombstones"
+bugreport_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-bugreport.zip"
 devices_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-adb-devices.txt"
 mkdir -p "$diagnostic_dir"
 
@@ -26,8 +28,18 @@ capture_diagnostics() {
     adb shell getprop sys.boot_completed 2>&1 || true
     echo "=== WebView test label ==="
     echo "$diagnostic_label"
+    echo "=== Android build identity ==="
+    adb shell getprop ro.build.version.sdk_full 2>&1 || true
+    adb shell getprop ro.build.version.incremental 2>&1 || true
+    adb shell getprop ro.build.fingerprint 2>&1 || true
     echo "=== WebView provider ==="
     adb shell dumpsys webviewupdate 2>&1 || true
+    webview_version="$(adb shell dumpsys package com.google.android.webview 2>/dev/null | sed -n -E '/versionName=/s/.*versionName=([^ ]+).*/\1/p' | head -n 1 | tr -d "\\r")"
+    if [ -n "$webview_version" ]; then
+      echo "WEBVIEW_VERSION=$webview_version"
+    else
+      echo "WEBVIEW_VERSION=UNKNOWN"
+    fi
     for webview_package in com.google.android.webview com.android.webview com.google.android.chrome com.android.chrome; do
       echo "=== WebView package: $webview_package ==="
       adb shell dumpsys package "$webview_package" 2>/dev/null | grep -m 1 -E 'versionName=|versionCode=' || true
@@ -50,6 +62,25 @@ capture_diagnostics() {
 
   echo "ADB diagnostics: $devices_file"
   echo "Logcat artifact: $logcat_file"
+
+  : > "$tombstone_dir/.keep"
+  set +e
+  timeout --signal=TERM --kill-after=5s 20s adb root > "${diagnostic_dir}/rain-android16-${diagnostic_label}-adb-root.txt" 2>&1
+  root_status=$?
+  set -e
+  echo "ADB_ROOT_EXIT=$root_status" >> "$devices_file"
+  if [ "$root_status" -eq 0 ]; then
+    timeout --signal=TERM --kill-after=5s 20s adb wait-for-device || true
+    timeout --signal=TERM --kill-after=5s 60s adb pull /data/tombstones "$tombstone_dir" >> "$devices_file" 2>&1 || echo "TOMBSTONE_PULL_FAILED=1" >> "$devices_file"
+    set +e
+    timeout --signal=TERM --kill-after=5s 150s adb bugreport "$bugreport_file" >> "$devices_file" 2>&1
+    bugreport_status=$?
+    set -e
+    echo "BUGREPORT_EXIT=$bugreport_status" >> "$devices_file"
+  else
+    echo "TOMBSTONE_CAPTURE_UNAVAILABLE=adb_root_failed" >> "$devices_file"
+    echo "BUGREPORT_SKIPPED=adb_root_failed" >> "$devices_file"
+  fi
 }
 
 fail() {
