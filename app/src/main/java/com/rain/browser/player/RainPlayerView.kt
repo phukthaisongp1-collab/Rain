@@ -1,5 +1,10 @@
 package com.rain.browser.player
 
+internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Long): Long {
+    val safePosition = positionMs.coerceAtLeast(0L)
+    return if (durationMs > 0L && safePosition >= durationMs) 0L else safePosition
+}
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -108,7 +113,11 @@ class RainPlayerView(
     }
     private val persistTask = object : Runnable {
         override fun run() {
-            if (!released && ready) onPositionChanged(engine?.position() ?: 0L)
+            if (!released && ready) {
+                val position = engine?.position() ?: 0L
+                val duration = engine?.duration() ?: 0L
+                onPositionChanged(normalizePersistedPlaybackPosition(position, duration))
+            }
             if (!released) handler.postDelayed(this, 5_000L)
         }
     }
