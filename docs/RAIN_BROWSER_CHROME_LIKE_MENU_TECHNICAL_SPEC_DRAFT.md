@@ -306,6 +306,7 @@ CEO approved adding AndroidX `WebViewAssetLoader` for opening app-owned Saved Pa
 - Serve only registered, app-owned archive IDs through the reserved `https://appassets.androidplatform.net` origin.
 - Validate archive identifiers and canonical file paths; reject traversal and unregistered files.
 - Keep `allowFileAccess`, `allowContentAccess`, file-origin cross-access, and mixed-content security settings unchanged.
+- Exclude the reserved archive origin from the native WebMessage bridge and deny Camera, Microphone, and Location permission requests from archived pages.
 - Do not introduce `file://` archive navigation or weaken the existing WebView security policy.
 - Keep Saved Pages metadata in an additive SQLite migration and provide an in-app library with open/delete actions.
 
