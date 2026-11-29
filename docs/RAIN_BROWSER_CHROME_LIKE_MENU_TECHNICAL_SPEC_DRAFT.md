@@ -1,12 +1,12 @@
-# RAIN Browser Chrome-like Menu — Technical Specification (DRAFT)
+# RAIN Browser Chrome-like Menu — Technical Specification
 
-- **Status:** DRAFT — Awaiting CEO/PM decisions and approval
+- **Status:** Baseline decisions approved by CEO; final P2-07 Technical Specification sign-off pending
 - **Date:** 2026-11-29
 - **Project plan:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md`
 - **Research:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md`
 - **Implementation gate:** No application source-code changes until P2-07 is explicitly approved.
 
-> This document converts Phase 1 findings into an implementation-ready proposal. Items marked **DECISION REQUIRED** are not approved requirements. The developer must not resolve them by assumption.
+> This specification incorporates the CEO's approval of all 11 recommendations on 2026-11-29. Translate Page and Reading Mode are explicitly deferred. P2-07 remains a formal approval gate for this complete specification; no application source-code implementation may begin until that gate is satisfied.
 
 ---
 
@@ -26,9 +26,9 @@
 - Silent installation of downloaded APKs.
 - Website notification support unless the WebView platform path is separately proven and approved.
 
-## 2. Proposed menu information architecture
+## 2. Approved menu information architecture
 
-**Proposed only — final order and labels require CEO/PM approval.**
+The CEO approved this structure and ordering on 2026-11-29. The menu uses a Bottom Sheet. Labels may be localized, but the functional grouping and order below are the approved baseline.
 
 ### 2.1 Quick-action row
 | Position | Action | Proposed behavior |
@@ -55,13 +55,13 @@ Reload/Stop remains a prominent menu item whose label and action follow page loa
 
 **C. Page tools**
 1. Find in page
-2. Translate page — **DECISION REQUIRED**
-3. Reading mode — **DECISION REQUIRED**
-4. Desktop site / Mobile site (contextual current-state label)
-5. Zoom controls
-6. Save page
-7. Print page
-8. Share page
+2. Desktop site / Mobile site (contextual current-state label)
+3. Zoom controls
+4. Save page
+5. Print page
+6. Share page
+
+Translate Page and Reading Mode are deferred and must not appear as active menu items in this project scope.
 
 **D. Site and privacy**
 1. Site information / connection details
@@ -75,7 +75,7 @@ Reload/Stop remains a prominent menu item whose label and action follow page loa
 3. Search engine
 4. Settings
 
-The exact grouping, labels, icon artwork, and whether some entries belong in submenus are open for approval. Existing RAIN actions must not disappear during menu redesign.
+Use local Vector Drawables for menu icons. Reuse existing project assets where they fit; create local vector assets where needed. Do not add an external icon library. Existing RAIN actions must not disappear during menu redesign.
 
 ## 3. Action behavior specification
 
@@ -94,8 +94,8 @@ The exact grouping, labels, icon artwork, and whether some entries belong in sub
 | M-11 | Downloads | Open a general downloads manager for DownloadManager-owned browser downloads | Distinguish queued/running/success/failed/missing files; handle open/remove failures | Existing DownloadManager enqueue flow; manager UI is an extension |
 | M-12 | Resume | Show saved URLs for later resume | Do not label as recently closed tabs | ResumeRepository |
 | M-13 | Find in page | Show query field, match count, previous/next, close; use WebView find APIs | Async count; empty/no-match state; clear highlights on close and tab change | New page-find controller/UI |
-| M-14 | Translate page | Only execute through a selected, approved translation provider | No fake translation; disclose network/provider failure | **External dependency; decision required** |
-| M-15 | Reading mode | Extract supported page content and present a reader view | Explain unsupported/extraction failure; preserve original page | **New extraction/reader flow; decision required** |
+| M-14 | Translate page | Deferred; do not expose as an active menu action in this project | No placeholder or fake translation UI | Out of current implementation scope |
+| M-15 | Reading mode | Deferred; do not expose as an active menu action in this project | No placeholder or fake reader UI | Out of current implementation scope |
 | M-16 | Desktop/Mobile site | Toggle through existing per-site manager | Reflect active mode; handle reload requirement | DesktopModeManager |
 | M-17 | Zoom | Reuse current zoom/text-zoom behavior | Define reset/default only if approved; avoid applying twice | Existing zoom controls |
 | M-18 | Save page | Save current page as a Web Archive to app-owned storage | Show progress/result; handle callback failure, storage failure, and cancellation; define open/share destination | WebView.saveWebArchive; new file lifecycle UI |
@@ -109,24 +109,26 @@ The exact grouping, labels, icon artwork, and whether some entries belong in sub
 | M-26 | Video downloads | Open RAIN video library/actions | Must remain separate from general downloads | VideoRepository / VideoLibraryActivity |
 | M-27 | Search engine | Open existing search engine setting/action | Preserve selected engine | SettingsRepository/current UI |
 | M-28 | Settings | Open existing settings UI | Preserve current settings and values | Existing settings UI |
+| M-29 | Recently closed tabs | Show recently closed normal tabs and allow explicit restore; implement before Tab Groups | Do not confuse with Resume; define bounded retention and handle unavailable/invalid restore state | New closed-tab record/restore flow; exact persistence integration to be confirmed before coding |
+| M-30 | Tab groups | Allow users to create, rename, add/remove tabs from, and open/close groups | Preserve existing TabManager behavior; handle empty groups and tab closure without data loss | New group model/UI; must not replace TabManager without approved technical justification |
 
 ### 3.1 General downloads requirements
 - The general downloads screen must represent browser file downloads, not RAIN video downloads.
 - The initial screen should use Android DownloadManager as the source of truth for items created by the current app flow.
 - Each row should show available filename, status, and size/progress where the platform exposes them.
 - Open is available only for completed and accessible files; use the platform-provided content URI/intent flow.
-- Remove-entry and delete-file are separate operations and must be clearly distinguished. **DECISION REQUIRED:** whether the initial release supports removing only the record, deleting the file, or both.
+- Provide both **Remove entry** and **Delete file** as separate operations, with distinct labels and confirmation before deleting the actual file.
+- Removing an entry must not delete the downloaded file. Deleting a file must not be represented as merely hiding the record.
 - Do not add a second download queue/database unless Android DownloadManager cannot satisfy a specifically approved requirement.
 
 ### 3.2 Clear browsing data requirements
-Potential categories are:
+The approved selectable categories are:
 - Browsing history
 - Cached web resources
-- Cookies (global scope using the currently researched API)
-- Web SQL / HTML5 Web Storage (global or supported origin scope)
-- Download history/records (not necessarily the downloaded files)
+- Cookies
+- Website Storage (Web SQL / HTML5 Web Storage supported by the platform APIs)
 
-**DECISION REQUIRED:** select categories, scope (global only vs origin-specific), confirmation wording, and whether download records/files are included. Cookie removal is asynchronous and global in the researched API; do not label it per-site. WebStorage deletion does not mean every browser-data category is cleared.
+The initial implementation uses global clearing for the supported normal-browsing data scope; do not present origin-specific clearing. Cookies are removed asynchronously and globally by the researched API. WebStorage deletion does not mean every browser-data category is cleared. Download records and downloaded files are excluded from Clear Browsing Data and managed separately in Downloads. Show a confirmation that clearly names the selected categories and warns that clearing cookies may sign the user out of websites. Report partial failures per category.
 
 ## 4. Submenu and screen navigation map
 
@@ -166,7 +168,7 @@ The implementation must avoid nested modal stacks that trap the user. Android Ba
 9. Preserve dark/light theme behavior already supported by the app.
 10. No menu item may appear enabled if its underlying action cannot run in the current context.
 
-**DECISION REQUIRED:** confirm whether the new menu is a bottom sheet, anchored popup, or full-screen/edge-to-edge panel. Recommendation: a modal bottom sheet or anchored custom popup should be selected after checking existing app theme/layout conventions; do not introduce a new UI library without approval.
+The approved container is a **Bottom Sheet**. Implement it using existing project dependencies and resources where possible. Do not add a new UI library solely to provide the Bottom Sheet; if an additional dependency proves technically necessary, stop and request approval before adding it.
 
 ## 6. Integration boundaries and candidate components
 
@@ -177,20 +179,20 @@ The names below are verified existing integration points where noted. New compon
 | Menu entry | MainActivity.showBrowserMenu / bindActions | Replace presentation only after approval; preserve action wiring semantics |
 | Tabs | TabManager, TabOverviewDialog | Reuse existing tab lifecycle |
 | Private mode | PrivateBrowsingActivity | Preserve process/data isolation |
-| Bookmarks | BookmarkRepository | Extend UI/repository only for approved edit/folder scope |
+| Bookmarks | BookmarkRepository | Add bookmark edit, rename, folder create/rename/move flows while reusing the existing repository where possible; confirm exact persistence API before coding |
 | History | HistoryRepository | Reuse current data and retention rules |
-| Resume | ResumeRepository | Keep distinct from recently closed tabs |
-| Downloads | DownloadPolicy + Android DownloadManager enqueue path | Add manager for general downloads; preserve validation/confirmation |
+| Resume | ResumeRepository | Keep distinct from recently closed tabs; add a separate recently-closed flow and do not repurpose ResumeRepository data |
+| Downloads | DownloadPolicy + Android DownloadManager enqueue path | Add general downloads manager; preserve validation/confirmation; expose separate Remove Entry and Delete File operations |
 | Video | VideoRepository, VideoDownloadCoordinator, VideoLibraryActivity | Keep separate from general downloads |
 | Site permissions | PermissionManager | Only supported Camera/Microphone/Location grants in initial integration |
 | Display mode | DesktopModeManager | Reuse existing per-site behavior |
 | Settings | SettingsRepository and existing settings UI | Preserve current values |
 | Find in page | WebView APIs | New UI/controller; manage WebView listener lifecycle |
 | Print | WebView + Android PrintManager | Activity-scoped integration |
-| Save page | WebView.saveWebArchive | App-owned storage and callback lifecycle |
+| Save page | WebView.saveWebArchive | Save to app-owned storage and expose a dedicated in-app Saved Pages library with open/delete actions; no automatic expiry in initial scope, user can delete saved archives |
 | Share | Android Sharesheet | Current page URL/title |
 | Site info | WebView.getCertificate | Conservative certificate presentation |
-| Clear data | HistoryRepository, CookieManager, WebStorage, WebView cache | Explicit category/scope contract before implementation |
+| Clear data | HistoryRepository, CookieManager, WebStorage, WebView cache | Global normal-browsing scope for the four approved selectable categories; asynchronous operations and per-category result reporting |
 
 No new persistence layer, navigation framework, dependency, or architecture pattern is authorized merely by appearing in this draft. Before coding, confirm exact source files and lifecycle integration against the implementation branch.
 
@@ -226,13 +228,21 @@ No external translation service or new library may be added until explicitly sel
 - Site information and supported site-permission controls.
 - Clear browsing data, but only for explicitly selected categories and scopes.
 
-### Defer unless separately approved
-- Translate Page — external provider/privacy/cost decisions.
-- Reading Mode — extraction and reader presentation design.
-- Recently Closed Tabs — distinct persistence/restore design; not equivalent to Resume.
-- Tab Groups — new tab model/UI behavior not found in current source.
+### Explicitly deferred
+- Translate Page — deferred; no provider, dependency, or UI placeholder in this project.
+- Reading Mode — deferred; no extraction/reader UI in this project.
 
-**DECISION REQUIRED:** approve or change this scope split. “Chrome has it” alone is not sufficient to add a feature whose provider, data behavior, or implementation boundary is unresolved.
+### Approved additional tab capabilities
+- Recently Closed Tabs is included and must be implemented before Tab Groups.
+- Tab Groups is included after Recently Closed Tabs. Its data model and integration must preserve the existing TabManager lifecycle; do not replace the current tab architecture without a separate technical justification and approval.
+
+### Other approved decisions
+- Downloads supports both Remove Entry and Delete File as distinct actions.
+- Clear Browsing Data offers selectable History, Cache, Cookies, and Website Storage categories using global normal-browsing scope; downloaded files/records are excluded.
+- Save Page writes Web Archives to app-owned storage and provides an in-app Saved Pages library with open/delete actions. No automatic expiry in the initial scope.
+- Bookmark management includes edit/rename and folder create/rename/move capabilities.
+- Site Information and Site Permissions use a current-origin panel limited to facts and permission types supported by the current WebView/Android APIs.
+- Menu icons use local Vector Drawables; no external icon dependency is approved.
 
 ## 9. Acceptance criteria
 
@@ -261,24 +271,35 @@ No external translation service or new library may be added until explicitly sel
 - AC-18: No implementation begins before P2-07 approval.
 - AC-19: One consolidated verification pass covers changed/new behavior and affected integrations only; defect fixes receive focused re-checks.
 - AC-20: No PR merge or Official APK creation/publication occurs without separate explicit authorization.
+- AC-21: The approved Bottom Sheet menu uses the approved section order and local vector icons, and remains scrollable/accessibility-compatible.
+- AC-22: Translate Page and Reading Mode are absent as active features; no mock/placeholder behavior is shown.
+- AC-23: General Downloads clearly separates Remove Entry from Delete File and confirms file deletion.
+- AC-24: Clear Browsing Data offers History, Cache, Cookies, and Website Storage as separately selectable global normal-browsing categories; excludes downloaded files and download records and reports partial failures.
+- AC-25: Saved Pages library lists successfully saved Web Archives and supports opening and deleting them; saved archives do not expire automatically in the initial scope.
+- AC-26: Bookmark management supports editing/renaming bookmarks and creating, renaming, and moving between folders.
+- AC-27: Recently Closed Tabs restores a recently closed normal tab and remains distinct from Resume.
+- AC-28: Tab Groups supports the approved group lifecycle and is implemented after Recently Closed Tabs without replacing TabManager's existing lifecycle.
+- AC-29: Site Information and Site Permissions expose only current-origin facts and permission types supported by Android/WebView; unsupported website notifications are not shown as functional controls.
 
-## 10. Decisions required before P2-06 can be finalized
+## 10. CEO decisions recorded and remaining approval gate
 
-CEO/PM must decide:
-1. Menu container: bottom sheet, anchored custom popup, or full-screen panel.
-2. Approve or adjust proposed section order and quick-action row.
-3. Initial scope: approve Translate and Reading Mode now, or defer them.
-4. Recently Closed Tabs and Tab Groups: include now or defer.
-5. Downloads manager: remove entry only, delete file only, or offer both as distinct actions.
-6. Clear browsing data: exact categories and global/origin scope.
-7. Save Page: destination, retention/cleanup, and whether saved archives get an in-app library/open screen.
-8. Bookmark editing/folder management: include in this project or retain current add/list/search/delete scope.
-9. Site information and permissions: approve current-origin panel limited to supported APIs.
-10. Icon source/style: reuse existing assets or add local vector assets.
-11. Any feature to remove from the recommended initial scope.
+The CEO confirmed the following direction on 2026-11-29:
 
-Until these decisions are recorded, P2-01 through P2-06 remain In progress / Not started as shown in the Master Task Tracker, and no implementation work may begin.
+1. **Menu container:** Bottom Sheet.
+2. **Menu structure:** approve the proposed section order and quick-action row.
+3. **Translate Page:** defer.
+4. **Reading Mode:** defer.
+5. **Recently Closed Tabs and Tab Groups:** include both; implement Recently Closed Tabs first, then Tab Groups.
+6. **Downloads:** provide Remove Entry and Delete File as distinct actions.
+7. **Clear Browsing Data:** selectable History, Cache, Cookies, and Website Storage categories; global normal-browsing scope; downloaded files/records excluded.
+8. **Save Page:** app-owned storage plus an in-app Saved Pages library; open/delete support; no automatic expiry in initial scope.
+9. **Bookmark management:** include edit/rename and folder create/rename/move.
+10. **Site Information and Site Permissions:** include a current-origin panel limited to supported Android/WebView facts and permission types.
+11. **Icons:** use local Vector Drawables; do not add an external icon dependency.
+
+These decisions resolve the 11 scope/design questions from the draft review. The complete specification is now ready for the formal P2-07 approval gate. P2-07 must be recorded before implementation starts. Any newly discovered technical ambiguity during implementation planning must be raised rather than guessed.
 
 ---
 
-**End of Technical Specification Draft**
+**End of Technical Specification**
+
