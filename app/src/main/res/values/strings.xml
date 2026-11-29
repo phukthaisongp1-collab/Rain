@@ -23,6 +23,18 @@
     <string name="action_history">History</string>
     <string name="action_resume">Resume</string>
     <string name="action_settings">Settings</string>
+    <string name="menu_title">RAIN Browser</string>
+    <string name="menu_section_tabs">Tabs</string>
+    <string name="menu_section_browser">Your browser</string>
+    <string name="menu_section_page_tools">Page tools</string>
+    <string name="menu_section_site_privacy">Site and privacy</string>
+    <string name="menu_section_rain">RAIN features</string>
+    <string name="menu_quick_share">Share</string>
+    <string name="menu_quick_bookmark">Bookmark</string>
+    <string name="menu_detect_video">Detect videos</string>
+    <string name="menu_video_downloads">Video downloads</string>
+    <string name="menu_share_title">Share page</string>
+    <string name="menu_share_unavailable">This page cannot be shared right now</string>
     <string name="status_ready">RAIN Browser</string>
 
     <string name="settings_video_display">Video display: %1$s</string>
