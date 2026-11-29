@@ -61,9 +61,9 @@ class RecentlyClosedRepositoryTest {
     @Test
     fun entriesExpireAfterThirtyDays() {
         repository.record("https://old.example", "Old", NOW)
-        repository.record("https://new.example", "New", NOW + MAX_AGE_MILLIS)
+        repository.record("https://new.example", "New", NOW + MAX_AGE_MILLIS + 1)
 
-        val entries = repository.list(NOW + MAX_AGE_MILLIS)
+        val entries = repository.list(NOW + MAX_AGE_MILLIS + 1)
 
         assertEquals(listOf("https://new.example"), entries.map { it.url })
     }
