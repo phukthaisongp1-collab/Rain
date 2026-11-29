@@ -83,6 +83,8 @@ class SavedPageRepositoryTest {
         val outsidePath = File(target.file.parentFile, "../outside.mht").absolutePath
 
         assertFalse(SavedPageRepository.isSavedPageUrl("file:///data/local/tmp/archive.mht"))
+        assertTrue(SavedPageRepository.isSavedPageAssetOrigin("https://appassets.androidplatform.net"))
+        assertFalse(SavedPageRepository.isSavedPageAssetOrigin("https://example.com"))
         assertFalse(SavedPageRepository.isSavedPageUrl("https://example.com/saved-pages/${target.id}.mht"))
         val traversalResponse = SavedPageAssetLoader(repository).shouldInterceptRequest(
             Uri.parse("https://${SavedPageRepository.ASSET_HOST}/saved-pages/../../outside.mht"),
