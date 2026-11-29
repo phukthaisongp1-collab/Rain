@@ -182,18 +182,18 @@ Status definitions:
 
 | Task ID | Phase | Task | Initial status | Completion evidence / notes |
 |---|---|---|---|---|
-| P1-01 | Research | Survey current Chrome Android menu and behavior | Not started | Record reference version/date and sources |
-| P1-02 | Research | Inspect RAIN source, manifest, and current menu actions | In progress | Preliminary inspection exists; full inventory remains |
-| P1-03 | Research | Build Existing / Missing / Needs-Extension matrix | Not started | Link to gap-analysis report |
-| P1-04 | Research | Check Android, WebView, permissions, and dependencies | Not started | Record platform constraints |
-| P1-05 | Research | Complete research and gap-analysis report | Not started | Consolidated report |
-| P2-01 | Specification | Define menu structure and item ordering | Not started | Specification section |
+| P1-01 | Research | Survey current Chrome Android menu and behavior | Completed | Chromium Android menu strings and Google Chrome Android Help reviewed 2026-11-29; see research report |
+| P1-02 | Research | Inspect RAIN source, manifest, and current menu actions | Completed | Relevant MainActivity, menu/layout, tab, repository, permission, download, manifest, and Gradle sources inspected; see research report |
+| P1-03 | Research | Build Existing / Missing / Needs-Extension matrix | Completed | Initial matrix recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md |
+| P1-04 | Research | Check Android, WebView, permissions, and dependencies | Completed | Initial feasibility checked against compileSdk/minSdk/targetSdk 36 and Android/WebView APIs; see research report |
+| P1-05 | Research | Complete research and gap-analysis report | Completed | docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md added; source inspection is read-only, not runtime verification |
+| P2-01 | Specification | Define menu structure and item ordering | In progress | Use Phase 1 findings; menu tree is being drafted |
 | P2-02 | Specification | Define quick actions, icons, and states | Not started | Specification section |
 | P2-03 | Specification | Define behavior for every menu action | Not started | Action/behavior matrix |
 | P2-04 | Specification | Define submenus and supporting screens | Not started | Navigation map |
 | P2-05 | Specification | Define dependencies, permissions, and limitations | Not started | Technical dependency matrix |
 | P2-06 | Specification | Complete Technical Specification and acceptance criteria | Not started | Specification document |
-| P2-07 | Approval | Submit specification for CEO/PM approval | Awaiting approval | Approval decision recorded before coding |
+| P2-07 | Approval | Submit specification for CEO/PM approval | Not started | Submit only after P2-06 is complete; implementation remains gated |
 | P3-01 | UI | Implement approved menu container and layout | Awaiting approval | Depends on P2-07 |
 | P3-02 | UI | Implement approved quick-action row | Awaiting approval | Depends on P2-07 |
 | P3-03 | UI | Implement approved menu items and submenus | Awaiting approval | Depends on P2-07 |
@@ -270,14 +270,17 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 
 ## 9. Current project state
 
-- Project plan and task tracker drafted.
-- Preliminary RAIN menu/source inspection has been performed, but P1-02 is not complete.
-- No implementation is authorized by this plan alone.
-- Technical Specification has not yet been approved.
+- Phase 1 Research & Gap Analysis completed on 2026-11-29.
+- Research evidence: `docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md`.
+- Source inspection was read-only against `main`; no app source code or runtime behavior was changed or tested.
+- P1-01 through P1-05 are Completed with evidence recorded in the Master Task Tracker.
+- Phase 2 Technical Specification has started: P2-01 is In progress; P2-02 through P2-06 remain Not started.
+- P2-07 approval has not been requested yet; it must follow completion of P2-06.
+- No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
 - No Official APK is authorized for creation or publication.
 
-**Next step:** Complete Phase 1 research and gap analysis, then prepare the Technical Specification for CEO/PM review.
+**Next step:** Continue Phase 2 by drafting the menu tree, action behavior matrix, integration map, and acceptance criteria from the research findings.
 
 ---
 
