@@ -4,9 +4,9 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** Technical Specification finalized; awaiting formal P2-07 approval before implementation
-- **Document status:** Project plan and CEO-approved Technical Specification; implementation approval gate remains pending
-- **Last updated:** 2026-11-29
+- **Project status:** Technical Specification approved; implementation in progress
+- **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
+- **Last updated:** 2026-11-30
 
 ---
 
@@ -199,18 +199,18 @@ Status definitions:
 | P3-03 | UI | Implement approved menu items and submenus | In progress | Implemented Share Page, Site Information, Find in Page, Print Page, Clear Browsing Data, and current-origin Site Permissions in `MainActivity.kt`. Clear data offers History/Cache/Cookies/Website Storage with warning, async cookie callback, and per-category result reporting; private data and downloads are excluded. Site Permissions scopes to active HTTPS origin and reuses existing revoke flow; website notifications remain explicitly unsupported. English/Thai resources added. Latest source commits: Clear Data `c880579db70a0d8749f80acd841e0924f128f264`, `ea3a5e60fca624a40a9b55371b35a40ad44beb77`; Site Permissions `da2089fc864527fbf524ceda5b523dacf659e7b4`, origin normalization fix `d538ddca96ed728db47b76a43ca26ab556e78c55`. Build/runtime verification pending. |
 | P3-04 | UI | Support Android screen sizes and accessibility | Not started | P2-07 approved; verify responsive layout, font scaling, and accessibility during consolidated verification |
 | P4-01 | Integration | Integrate tab and private-browsing actions | Not started | P2-07 approved; implementation not started |
-| P4-02 | Integration | Integrate bookmarks | Not started | P2-07 approved; implementation not started |
+| P4-02 | Integration | Integrate bookmarks | In progress | Extended existing `BookmarkRepository` with validated update, folder listing/creation/rename APIs; added additive `bookmark_folders` SQLite migration (DB version 4); added bookmark edit and folder management dialogs with Thai/English resources. Commits: `ced87eba1c163b2d29e53b5501c39e7e6c792e86`, `61a9028835af16d52a1ebdffd325427fbe5bb4f8`, `9fd730c004763ae3cc1c302c7a232b02c607051e`, `89f871a3914649e490815443a8dd516689db1e1b`, `effecb25806df2c1da5b87d6cde7f817d200970b`. Build/runtime verification pending. |
 | P4-03 | Integration | Integrate history | Not started | P2-07 approved; implementation not started |
 | P4-04 | Integration | Integrate downloads | Not started | P2-07 approved; implementation not started |
 | P4-05 | Integration | Integrate protection and permissions | Not started | P2-07 approved; implementation not started |
 | P4-06 | Integration | Integrate settings and RAIN-specific actions | Not started | P2-07 approved; implementation not started |
-| P5-01 | New features | Implement Find in Page, if approved | Awaiting approval | Depends on approved feature scope |
+| P5-01 | New features | Implement Find in Page, if approved | Completed | Implemented query field, asynchronous match count, previous/next navigation, and match cleanup on close; source implementation recorded in P3-03. Build/runtime verification pending. |
 | P5-02 | New features | Implement Translate Page | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
 | P5-03 | New features | Implement Reading Mode | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
 | P5-04 | New features | Implement Site Controls, if approved | Awaiting approval | Android/WebView capability constraints |
-| P5-05 | New features | Implement Print Page, if approved | Awaiting approval | Depends on approved feature scope |
+| P5-05 | New features | Implement Print Page, if approved | Completed | WebView print adapter integrated with Android PrintManager; unavailable service and failure paths handled; source implementation recorded in P3-03. Build/runtime verification pending. |
 | P5-06 | New features | Implement Save Page, if approved | Awaiting approval | Depends on approved feature scope |
-| P5-07 | New features | Implement Share Page, if approved | Awaiting approval | Depends on approved feature scope |
+| P5-07 | New features | Implement Share Page, if approved | Completed | Current page title and URL shared through Android Sharesheet; source implementation recorded in P3-03. Build/runtime verification pending. |
 | P5-08 | New features | Implement other specifically approved features | Awaiting approval | Add individual task IDs before work |
 | P5-09 | New features | Implement Recently Closed Tabs | Awaiting approval | CEO-approved; implement before Tab Groups; keep separate from ResumeRepository semantics |
 | P5-10 | New features | Implement Tab Groups | Awaiting approval | CEO-approved; implement after Recently Closed Tabs; preserve TabManager lifecycle unless separately approved |
@@ -279,11 +279,9 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
 - P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
 - P2-07 was explicitly approved by CEO on 2026-11-29; source-code implementation is authorized.
-- P3-01 and P3-02 are In progress on `feature/chrome-like-menu-implementation` (30 commits ahead of `main`, 0 behind at latest comparison). Changed files include `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
+- P3-01 and P3-02 remain In progress on `feature/chrome-like-menu-implementation`; latest branch comparison must be refreshed before reporting ahead/behind counts. Changed files include `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
 - P3-03 remains In progress. Share Page, Site Information, Find in Page, Print Page, Clear Browsing Data, and current-origin Site Permissions are implemented in source. Build/runtime verification is pending.
-- Remaining implementation tasks are Not started unless explicitly On hold. This does not authorize PR merge or Official APK creation/publication.
-- No app implementation is authorized by the research report or this plan alone.
-- No project implementation PR is authorized for merge by this document.
+- P4-02 Bookmark integration is In progress. Bookmark editing, moving between folders, creating folders, and renaming folders now use the existing repository/storage abstractions with an additive SQLite migration. Build/runtime verification is pending. Other remaining tasks retain their listed statuses. This does not authorize PR merge or Official APK creation/publication.
 - No Official APK is authorized for creation or publication.
 
 **Next step:** Continue P3-03 with remaining approved menu entries and new feature screens. General Downloads must preserve the specification's separate Remove Entry and Delete File semantics; do not use DownloadManager.remove() as a substitute if it deletes the file. Translate Page and Reading Mode remain On hold. No PR merge or Official APK creation/publication is authorized.
