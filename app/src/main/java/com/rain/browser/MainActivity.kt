@@ -75,6 +75,7 @@ import com.rain.browser.data.BookmarkRepository
 import com.rain.browser.data.HistoryRepository
 import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
+import com.rain.browser.data.RecentlyClosedRepository
 import com.rain.browser.data.SavedPageRepository
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
@@ -114,6 +115,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var historyRepository: HistoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var resumeRepository: ResumeRepository
+    private lateinit var recentlyClosedRepository: RecentlyClosedRepository
     private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
@@ -209,6 +211,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         historyRepository = HistoryRepository(storage)
         settingsRepository = SettingsRepository(storage)
         resumeRepository = ResumeRepository(storage)
+        recentlyClosedRepository = RecentlyClosedRepository(storage)
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
             videoRepository = VideoRepository(storage, managedVideoDirectory)
@@ -752,7 +755,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                 listOf(
                     BrowserMenuSheet.MenuItem(R.id.new_tab_button.toString(), getString(R.string.action_new_tab)),
                     BrowserMenuSheet.MenuItem(R.id.private_button.toString(), getString(R.string.action_private)),
-                    BrowserMenuSheet.MenuItem(R.id.tabs_button.toString(), getString(R.string.tabs_count, tabManager.tabs.size))
+                    BrowserMenuSheet.MenuItem(R.id.tabs_button.toString(), getString(R.string.tabs_count, tabManager.tabs.size)),
+                    BrowserMenuSheet.MenuItem("recently_closed", getString(R.string.menu_recently_closed))
                 )
             ),
             BrowserMenuSheet.Section(
@@ -814,6 +818,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 "clear_data" -> showClearBrowsingDataDialog()
                 "save_page" -> saveCurrentPage()
                 "saved_pages" -> showSavedPagesDialog()
+                "recently_closed" -> showRecentlyClosedDialog()
                 "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
                 "site_info" -> showSiteInformationDialog()
@@ -1208,6 +1213,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun closeTabById(tabId: Long) {
         val wasActive = tabManager.activeTab?.id == tabId
         val removed = tabManager.close(tabId) ?: return
+        recordRecentlyClosed(removed)
         destroyWebView(removed.webView)
         if (wasActive) {
             if (tabManager.activeTab == null) createTab() else showActiveTab()
@@ -1218,6 +1224,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun closeCurrentTab() {
         val removed = tabManager.closeActive() ?: return
+        recordRecentlyClosed(removed)
         destroyWebView(removed.webView)
         if (tabManager.activeTab == null) {
             createTab()
@@ -1468,7 +1475,18 @@ class MainActivity : Activity(), WebViewCallbacks {
 
 
     private fun cleanupExpiredResumeEntries() {
-        storageExecutor.execute { runCatching { resumeRepository.clearExpired() } }
+        storageExecutor.execute {
+            runCatching { resumeRepository.clearExpired() }
+            runCatching { recentlyClosedRepository.clearExpired() }
+        }
+    }
+
+    private fun recordRecentlyClosed(tab: BrowserTab) {
+        val url = tab.webView.url.orEmpty().ifBlank { tab.url }
+        val title = tab.webView.title.orEmpty().ifBlank { tab.title }
+        storageExecutor.execute {
+            runCatching { recentlyClosedRepository.record(url, title) }
+        }
     }
 
     private fun saveResumeSession() {
@@ -1604,6 +1622,29 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setItems(labels) { _, which -> entries.getOrNull(which)?.let { openSavedUrl(it.url) } }
             .setNegativeButton("Close", null)
         if (entries.isEmpty()) builder.setMessage(R.string.resume_empty)
+        builder.show()
+    }
+
+
+    private fun showRecentlyClosedDialog() {
+        val entries = recentlyClosedRepository.list()
+        val labels = entries.map { it.title.ifBlank { it.url } + "\\n" + it.url }.toTypedArray()
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.menu_recently_closed)
+            .setItems(labels) { _, which ->
+                entries.getOrNull(which)?.let { entry ->
+                    openSavedUrl(entry.url)
+                    recentlyClosedRepository.delete(entry.id)
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (entries.isEmpty()) {
+            builder.setMessage(R.string.menu_recently_closed_empty)
+        } else {
+            builder.setNeutralButton(R.string.menu_recently_closed_clear) { _, _ ->
+                recentlyClosedRepository.clearAll()
+            }
+        }
         builder.show()
     }
 
