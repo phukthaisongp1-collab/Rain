@@ -196,7 +196,7 @@ for attempt in 1 2 3; do
   if [ -n "$pid" ]; then
     echo "RAIN process is alive: $pid"
     sleep 5
-    stable_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\\r' || true)"
+    stable_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
     if [ -z "$stable_pid" ]; then
       echo "RAIN process exited during the 5-second startup stability check."
       capture_diagnostics
@@ -211,7 +211,7 @@ for attempt in 1 2 3; do
     fi
     echo "RAIN process remained stable for 5 seconds: $stable_pid"
     capture_diagnostics
-    final_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\\r' || true)"
+    final_pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
     if [ -z "$final_pid" ]; then
       echo "RAIN process exited during diagnostics capture."
       echo "SMOKE_RESULT=APP_CRASHED_DURING_DIAGNOSTICS"
