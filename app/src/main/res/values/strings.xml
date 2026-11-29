@@ -161,4 +161,24 @@
     <string name="protection_false_positive_note">False-positive reports are shared through Android\'s share sheet. RAIN does not upload reports automatically.</string>
 
     <string name="protection_default_reason">Android WebView Safe Browsing is enabled. No external threat-intelligence feed is currently connected.</string>
+    <string name="bookmark_open">Open</string>
+    <string name="bookmark_edit">Edit</string>
+    <string name="bookmark_delete">Delete</string>
+    <string name="bookmark_add_current">Add current page</string>
+    <string name="bookmark_folders">Manage folders</string>
+    <string name="bookmark_empty">No bookmarks found.</string>
+    <string name="bookmark_open_page_first">Open a website before bookmarking.</string>
+    <string name="bookmark_title_hint">Bookmark title</string>
+    <string name="bookmark_url_hint">https://example.com</string>
+    <string name="bookmark_folder_hint">Folder name</string>
+    <string name="bookmark_add_title">Add bookmark</string>
+    <string name="bookmark_edit_title">Edit bookmark</string>
+    <string name="bookmark_saved">Bookmark saved.</string>
+    <string name="bookmark_save_failed">Could not save the bookmark. Check the URL and folder name.</string>
+    <string name="bookmark_all_folders">All bookmarks</string>
+    <string name="bookmark_folder_title">Folder: %1$s</string>
+    <string name="bookmark_open_folder">Open folder</string>
+    <string name="bookmark_rename_folder">Rename folder</string>
+    <string name="bookmark_create_folder">Create folder</string>
+    <string name="bookmark_folder_save_failed">Could not save the folder. The name may be empty or already in use.</string>
 </resources>
