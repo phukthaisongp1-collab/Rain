@@ -128,7 +128,7 @@ fatal_evidence="$(
 if [ -n "$fatal_evidence" ]; then
   printf '%s\n' "$fatal_evidence"
 fi
-if printf '%s\\n' "$fatal_evidence" | grep -Eq 'Process: com\.rain\.browser([[:space:]]|$)'; then
+if printf '%s\n' "$fatal_evidence" | grep -Eq 'Process: com\.rain\.browser([[:space:]]|$)'; then
   fatal_for_rain=true
 fi
 
