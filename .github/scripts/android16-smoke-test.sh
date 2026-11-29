@@ -67,6 +67,10 @@ fi
   adb shell getprop sys.boot_completed
   echo "=== WebView provider ==="
   adb shell dumpsys webviewupdate
+  for webview_package in com.google.android.webview com.android.webview com.google.android.chrome com.android.chrome; do
+    echo "=== WebView package: $webview_package ==="
+    adb shell dumpsys package "$webview_package" 2>/dev/null | grep -m 1 -E 'versionName=|versionCode=' || true
+  done
 } | tee "$devices_file"
 
 api_level="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
