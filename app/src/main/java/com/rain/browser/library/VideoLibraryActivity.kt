@@ -1,4 +1,5 @@
 package com.rain.browser.library
+import com.rain.browser.RainAlertDialogBuilder
 
 import android.app.Activity
 import android.app.AlertDialog
