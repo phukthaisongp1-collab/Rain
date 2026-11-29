@@ -4,8 +4,8 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** Proposed — awaiting CEO/PM approval
-- **Document status:** Project plan with Technical Specification draft; not approved for implementation
+- **Project status:** Technical Specification finalized; awaiting formal P2-07 approval before implementation
+- **Document status:** Project plan and CEO-approved Technical Specification; implementation approval gate remains pending
 - **Last updated:** 2026-11-29
 
 ---
@@ -187,13 +187,13 @@ Status definitions:
 | P1-03 | Research | Build Existing / Missing / Needs-Extension matrix | Completed | Initial matrix recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md |
 | P1-04 | Research | Check Android, WebView, permissions, and dependencies | Completed | Initial feasibility checked against compileSdk/minSdk/targetSdk 36 and Android/WebView APIs; see research report |
 | P1-05 | Research | Complete research and gap-analysis report | Completed | docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md added; source inspection is read-only, not runtime verification |
-| P2-01 | Specification | Define menu structure and item ordering | Completed | Proposed menu tree and section ordering drafted in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md; CEO/PM decision still required |
-| P2-02 | Specification | Define quick actions, icons, and states | Completed | Quick-action row, contextual states, and icon asset approach drafted; final UI/icon decision remains open |
-| P2-03 | Specification | Define behavior for every menu action | Completed | M-01 through M-28 action/behavior matrix drafted, including state and failure handling |
-| P2-04 | Specification | Define submenus and supporting screens | Completed | Submenu and screen navigation map drafted; final menu container decision remains open |
-| P2-05 | Specification | Define dependencies, permissions, and limitations | Completed | Integration boundary and platform/privacy/dependency constraints drafted; external translation provider remains undecided |
-| P2-06 | Specification | Complete Technical Specification and acceptance criteria | In progress | Draft created at docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md with AC-01–AC-20; 11 CEO/PM decisions remain before finalization |
-| P2-07 | Approval | Submit specification for CEO/PM approval | Not started | Submit only after P2-06 is complete; implementation remains gated |
+| P2-01 | Specification | Define menu structure and item ordering | Completed | CEO approved Bottom Sheet, quick-action row, and menu section order; recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md |
+| P2-02 | Specification | Define quick actions, icons, and states | Completed | CEO approved quick-action row, contextual states, and local Vector Drawables; no external icon dependency |
+| P2-03 | Specification | Define behavior for every menu action | Completed | M-01 through M-30 action/behavior matrix finalized, including state, failure handling, Recently Closed Tabs, and Tab Groups |
+| P2-04 | Specification | Define submenus and supporting screens | Completed | Bottom Sheet, menu navigation map, Downloads actions, Clear Data flow, Saved Pages library, bookmark management, and site panels specified |
+| P2-05 | Specification | Define dependencies, permissions, and limitations | Completed | Platform/privacy/dependency constraints finalized; Translate and Reading Mode deferred; Android/WebView limitations documented |
+| P2-06 | Specification | Complete Technical Specification and acceptance criteria | Completed | Finalized docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md; CEO decisions recorded; AC-01–AC-29 defined |
+| P2-07 | Approval | Submit specification for CEO/PM approval | Awaiting approval | Complete specification submitted to CEO; explicit P2-07 approval required before any app source-code implementation |
 | P3-01 | UI | Implement approved menu container and layout | Awaiting approval | Depends on P2-07 |
 | P3-02 | UI | Implement approved quick-action row | Awaiting approval | Depends on P2-07 |
 | P3-03 | UI | Implement approved menu items and submenus | Awaiting approval | Depends on P2-07 |
@@ -205,13 +205,15 @@ Status definitions:
 | P4-05 | Integration | Integrate protection and permissions | Awaiting approval | Depends on P2-07 |
 | P4-06 | Integration | Integrate settings and RAIN-specific actions | Awaiting approval | Depends on P2-07 |
 | P5-01 | New features | Implement Find in Page, if approved | Awaiting approval | Depends on approved feature scope |
-| P5-02 | New features | Implement Translate Page, if approved | Awaiting approval | Provider/dependency approval required |
-| P5-03 | New features | Implement Reading Mode, if approved | Awaiting approval | Depends on approved feature scope |
+| P5-02 | New features | Implement Translate Page | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
+| P5-03 | New features | Implement Reading Mode | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
 | P5-04 | New features | Implement Site Controls, if approved | Awaiting approval | Android/WebView capability constraints |
 | P5-05 | New features | Implement Print Page, if approved | Awaiting approval | Depends on approved feature scope |
 | P5-06 | New features | Implement Save Page, if approved | Awaiting approval | Depends on approved feature scope |
 | P5-07 | New features | Implement Share Page, if approved | Awaiting approval | Depends on approved feature scope |
 | P5-08 | New features | Implement other specifically approved features | Awaiting approval | Add individual task IDs before work |
+| P5-09 | New features | Implement Recently Closed Tabs | Awaiting approval | CEO-approved; implement before Tab Groups; keep separate from ResumeRepository semantics |
+| P5-10 | New features | Implement Tab Groups | Awaiting approval | CEO-approved; implement after Recently Closed Tabs; preserve TabManager lifecycle unless separately approved |
 | P6-01 | Verification | Verify changed/new actions against acceptance criteria | Not started | One consolidated verification report |
 | P6-02 | Verification | Verify affected existing integrations | Not started | Limit checks to affected areas |
 | P6-03 | Verification | Check relevant build output and high-impact error paths | Not started | Record only actionable findings |
@@ -274,13 +276,14 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - Research evidence: `docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md`.
 - Source inspection was read-only against `main`; no app source code or runtime behavior was changed or tested.
 - P1-01 through P1-05 are Completed with evidence recorded in the Master Task Tracker.
-- Phase 2 draft work: P2-01 through P2-05 are Completed as draft deliverables; P2-06 is In progress pending 11 CEO/PM decisions listed in the Technical Specification draft.
-- P2-07 approval has not been requested; it must follow finalization of P2-06 and resolution of the open decisions.
+- CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
+- P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
+- P2-07 is Awaiting approval. No app source-code implementation may begin until explicit P2-07 approval is recorded.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
 - No Official APK is authorized for creation or publication.
 
-**Next step:** CEO/PM to review the Technical Specification draft and answer the 11 decisions in Section 10. Then finalize P2-06 and submit P2-07 for explicit approval. No source-code implementation before that approval.
+**Next step:** Obtain explicit CEO/PM approval of the completed Technical Specification (P2-07). After approval, begin implementation in the approved order. Translate Page and Reading Mode remain On hold. No PR merge or Official APK publication is authorized.
 
 ---
 
