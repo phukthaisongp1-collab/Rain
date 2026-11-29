@@ -60,10 +60,10 @@ class WebViewFactory(private val context: Context) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            if (WebMessageOriginPolicy.shouldRegisterListener(
-                    WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
-                )
-            ) {
+            val supportsWebMessageListener = runCatching {
+                WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+            }.getOrDefault(false)
+            if (WebMessageOriginPolicy.shouldRegisterListener(supportsWebMessageListener)) {
                 runCatching {
                     WebViewCompat.addWebMessageListener(
                         this,
