@@ -20,6 +20,8 @@ import android.os.Looper
 import android.os.LocaleList
 import android.os.Environment
 import android.provider.Settings
+import android.print.PrintManager
+import android.print.PrintAttributes
 import android.view.KeyEvent
 import android.util.Rational
 import android.text.Editable
@@ -760,6 +762,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 getString(R.string.menu_section_page_tools),
                 listOf(
                     BrowserMenuSheet.MenuItem("find_in_page", getString(R.string.menu_find_in_page)),
+                    BrowserMenuSheet.MenuItem("print_page", getString(R.string.menu_print_page)),
                     BrowserMenuSheet.MenuItem(
                         R.id.reload_button.toString(),
                         if (activeTab?.isLoading == true) getString(R.string.status_stop) else getString(R.string.action_reload)
@@ -799,6 +802,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             sections = sections
         ) { actionId ->
             when (actionId) {
+                "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
                 "site_info" -> showSiteInformationDialog()
                 "share" -> shareCurrentPage()
@@ -810,6 +814,32 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
         }.show()
+    }
+
+    private fun printCurrentPage() {
+        val tab = tabManager.activeTab
+        val webView = tab?.webView
+        if (webView == null || webView.url.isNullOrBlank()) {
+            Toast.makeText(this, R.string.menu_print_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val printManager = getSystemService(Context.PRINT_SERVICE) as? PrintManager
+        if (printManager == null) {
+            Toast.makeText(this, R.string.menu_print_service_unavailable, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        runCatching {
+            val jobName = getString(
+                R.string.menu_print_job_name,
+                tab.title.ifBlank { getString(R.string.app_name) }.take(64)
+            )
+            val adapter = webView.createPrintDocumentAdapter(jobName)
+            printManager.print(jobName, adapter, PrintAttributes.Builder().build())
+        }.onFailure {
+            Toast.makeText(this, R.string.menu_print_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showFindInPageDialog() {
