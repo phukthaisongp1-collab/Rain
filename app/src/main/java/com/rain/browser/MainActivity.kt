@@ -836,9 +836,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setTitle(R.string.menu_site_information)
             .setMessage(
                 getString(R.string.menu_site_url, pageUrl) +
-                    "\\n\\n" + connectionLabel +
-                    "\\n\\n" + certificateDetails +
-                    "\\n\\n" + getString(R.string.menu_site_security_note)
+                    "\n\n" + connectionLabel +
+                    "\n\n" + certificateDetails +
+                    "\n\n" + getString(R.string.menu_site_security_note)
             )
             .setPositiveButton(R.string.dialog_close, null)
             .show()
