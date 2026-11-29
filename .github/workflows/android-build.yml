@@ -110,6 +110,11 @@ jobs:
             echo "::error::The captured file contains no usable Android logcat records."
             exit 1
           fi
+          devices_file="${RUNNER_TEMP}/rain-android16-system-image-adb-devices.txt"
+          if grep -Eq 'LOGCAT_BUFFER_(crash|main|system)_EXIT=([1-9][0-9]*)' "$devices_file"; then
+            echo "::error::At least one bounded logcat buffer capture failed or timed out."
+            exit 1
+          fi
           cp "$source_file" "$logcat_file"
           echo "Verified non-empty Android logcat captured before emulator shutdown: $logcat_file"
       - name: Upload build, test, ADB, and logcat diagnostics
