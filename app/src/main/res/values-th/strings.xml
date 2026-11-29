@@ -23,6 +23,18 @@
     <string name="action_history">ประวัติ</string>
     <string name="action_resume">เรียกคืน</string>
     <string name="action_settings">ตั้งค่า</string>
+    <string name="menu_title">RAIN Browser</string>
+    <string name="menu_section_tabs">แท็บ</string>
+    <string name="menu_section_browser">เบราว์เซอร์ของคุณ</string>
+    <string name="menu_section_page_tools">เครื่องมือหน้าเว็บ</string>
+    <string name="menu_section_site_privacy">เว็บไซต์และความเป็นส่วนตัว</string>
+    <string name="menu_section_rain">ฟีเจอร์ RAIN</string>
+    <string name="menu_quick_share">แชร์</string>
+    <string name="menu_quick_bookmark">บุ๊กมาร์ก</string>
+    <string name="menu_detect_video">ตรวจหาวิดีโอ</string>
+    <string name="menu_video_downloads">ดาวน์โหลดวิดีโอ</string>
+    <string name="menu_share_title">แชร์หน้าเว็บ</string>
+    <string name="menu_share_unavailable">ไม่สามารถแชร์หน้านี้ได้ในขณะนี้</string>
     <string name="status_ready">เบราว์เซอร์ RAIN</string>
 
     <string name="settings_video_display">การแสดงวิดีโอ: %1$s</string>
