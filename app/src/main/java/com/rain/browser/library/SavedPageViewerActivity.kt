@@ -2,7 +2,6 @@ package com.rain.browser.library
 
 import android.app.Activity
 import android.os.Bundle
-import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
