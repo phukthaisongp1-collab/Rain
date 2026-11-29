@@ -13,6 +13,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebMessageCompat
+import com.rain.browser.data.SavedPageAssetLoader
+import com.rain.browser.data.SavedPageRepository
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -52,7 +54,12 @@ interface WebViewCallbacks {
     )
 }
 
-class WebViewFactory(private val context: Context) {
+class WebViewFactory(
+    private val context: Context,
+    savedPageRepository: SavedPageRepository? = null
+) {
+    private val savedPageAssetLoader = savedPageRepository?.let(::SavedPageAssetLoader)
+
     fun create(callbacks: WebViewCallbacks): WebView {
         return WebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -94,6 +101,7 @@ class WebViewFactory(private val context: Context) {
                     view: WebView,
                     request: WebResourceRequest
                 ): android.webkit.WebResourceResponse? {
+                    savedPageAssetLoader?.shouldInterceptRequest(request.url)?.let { return it }
                     callbacks.onHlsPlaylistCandidate(view, request.url.toString())
                     return null
                 }
