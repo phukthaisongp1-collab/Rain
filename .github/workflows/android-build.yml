@@ -140,7 +140,7 @@ jobs:
         timeout-minutes: 2
         shell: bash
         env:
-          ALT_WEBVIEW_DIAGNOSTIC_LABEL: \${{ steps.latest_webview_retry.outcome == 'success' && 'api36-1-retry' || 'api36-1' }}
+          ALT_WEBVIEW_DIAGNOSTIC_LABEL: ${{ steps.latest_webview_retry.outcome == 'success' && 'api36-1-retry' || 'api36-1' }}
         run: |
           set -euo pipefail
           for label in system-image "$ALT_WEBVIEW_DIAGNOSTIC_LABEL"; do
