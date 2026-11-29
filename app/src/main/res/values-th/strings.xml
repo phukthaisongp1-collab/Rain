@@ -34,7 +34,7 @@
     <string name="menu_site_url">ที่อยู่: %1$s</string>
     <string name="menu_site_connection_https">การเชื่อมต่อ: HTTPS</string>
     <string name="menu_site_connection_not_https">การเชื่อมต่อ: ไม่ใช่ HTTPS</string>
-    <string name="menu_site_certificate_details">ชื่อในใบรับรอง: %1$s\\nผู้ออกใบรับรอง: %2$s</string>
+    <string name="menu_site_certificate_details">ชื่อในใบรับรอง: %1$s\nผู้ออกใบรับรอง: %2$s</string>
     <string name="menu_site_certificate_unavailable">ไม่มีข้อมูลใบรับรอง</string>
     <string name="menu_site_unknown">ไม่ทราบ</string>
     <string name="menu_site_security_note">ข้อมูลการเชื่อมต่อและใบรับรองไม่ได้รับประกันว่าเว็บไซต์ปลอดภัยหรือน่าเชื่อถือ</string>
