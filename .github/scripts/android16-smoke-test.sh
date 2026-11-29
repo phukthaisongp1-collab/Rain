@@ -34,7 +34,7 @@ capture_diagnostics() {
     adb shell getprop ro.build.fingerprint 2>&1 || true
     echo "=== WebView provider ==="
     adb shell dumpsys webviewupdate 2>&1 || true
-    webview_version="$(adb shell dumpsys package com.google.android.webview 2>/dev/null | sed -n -E '/versionName=/s/.*versionName=([^ ]+).*/\1/p' | head -n 1 | tr -d "\\r")"
+    webview_version="$(adb shell dumpsys package com.google.android.webview 2>/dev/null | sed -n -E '/versionName=/s/.*versionName=([^ ]+).*/\1/p' | head -n 1 | tr -d '\r')"
     if [ -n "$webview_version" ]; then
       echo "WEBVIEW_VERSION=$webview_version"
     else
@@ -246,7 +246,7 @@ fatal_evidence="$(
     }
     pending && /Process:/ {
       print "DECISION_EVIDENCE: " $0
-      if ($0 ~ /Process: com\.rain\.browser([[:space:]]|$)/) {
+      if ($0 ~ /Process: com\.rain\.browser([,[:space:]]|$)/) {
         found=1
       }
       pending=0
@@ -256,7 +256,7 @@ fatal_evidence="$(
 if [ -n "$fatal_evidence" ]; then
   printf '%s\n' "$fatal_evidence"
 fi
-if printf '%s\n' "$fatal_evidence" | grep -Eq 'Process: com\.rain\.browser([[:space:]]|$)'; then
+if printf '%s\n' "$fatal_evidence" | grep -Eq 'Process: com\.rain\.browser([,[:space:]]|$)'; then
   fatal_for_rain=true
 fi
 
