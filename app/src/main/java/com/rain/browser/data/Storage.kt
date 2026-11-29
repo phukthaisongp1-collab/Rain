@@ -22,6 +22,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         db.execSQL("CREATE TABLE resume (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, position_ms INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE settings (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
         createVideosTable(db)
+        createBookmarkFoldersTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -32,6 +33,13 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         if (oldVersion < 3) {
             createVideosTable(db)
         }
+        if (oldVersion < 4) {
+            createBookmarkFoldersTable(db)
+        }
+    }
+
+    private fun createBookmarkFoldersTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS bookmark_folders (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)")
     }
 
     private fun createVideosTable(db: SQLiteDatabase) {
@@ -110,7 +118,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
-        const val DATABASE_VERSION = 3
-        val ALLOWED_TABLES = setOf("bookmarks", "history", "resume", "settings", "videos")
+        const val DATABASE_VERSION = 4
+        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos")
     }
 }
