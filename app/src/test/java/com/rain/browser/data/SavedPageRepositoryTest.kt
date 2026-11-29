@@ -56,24 +56,12 @@ class SavedPageRepositoryTest {
         assertEquals(123L, page.savedAt)
         assertEquals(page, repository.get(target.id))
         assertEquals(listOf(page), repository.list())
-        assertEquals(
-            "${SavedPageRepository.ASSET_BASE_URL}/${target.id}.mht",
-            repository.archiveUrl(target.id)
-        )
+        val archiveUri = repository.contentUri(target.id)
+        assertNotNull(archiveUri)
+        assertEquals("content", archiveUri?.scheme)
+        assertEquals(SavedPageRepository.CONTENT_AUTHORITY, archiveUri?.authority)
+        assertEquals(listOf("archive", "${target.id}.mht"), archiveUri?.pathSegments)
         assertEquals(target.file.canonicalFile, repository.openArchiveFile(target.id)?.canonicalFile)
-
-        val response = SavedPageAssetLoader(repository).shouldInterceptRequest(
-            Uri.parse(repository.archiveUrl(target.id)),
-            isForMainFrame = true
-        )
-        assertNotNull(response)
-        assertEquals("multipart/related", response?.mimeType)
-        assertTrue(response?.data?.readBytes()?.isNotEmpty() == true)
-        val embeddedRequest = SavedPageAssetLoader(repository).shouldInterceptRequest(
-            Uri.parse(repository.archiveUrl(target.id)),
-            isForMainFrame = false
-        )
-        assertEquals(404, embeddedRequest?.statusCode)
     }
 
     @Test
@@ -86,11 +74,8 @@ class SavedPageRepositoryTest {
         assertTrue(SavedPageRepository.isSavedPageAssetOrigin("https://appassets.androidplatform.net"))
         assertFalse(SavedPageRepository.isSavedPageAssetOrigin("https://example.com"))
         assertFalse(SavedPageRepository.isSavedPageUrl("https://example.com/saved-pages/${target.id}.mht"))
-        val traversalResponse = SavedPageAssetLoader(repository).shouldInterceptRequest(
-            Uri.parse("https://${SavedPageRepository.ASSET_HOST}/saved-pages/../../outside.mht"),
-            isForMainFrame = true
-        )
-        assertEquals(404, traversalResponse?.statusCode)
+        assertNull(repository.contentUri("../outside"))
+        assertNull(repository.contentUri("00000000-0000-0000-0000-000000000000"))
         assertTrue(
             runCatching {
                 repository.registerArchive(
