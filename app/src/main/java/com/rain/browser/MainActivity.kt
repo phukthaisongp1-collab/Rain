@@ -773,6 +773,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             BrowserMenuSheet.Section(
                 getString(R.string.menu_section_site_privacy),
                 listOf(
+                    BrowserMenuSheet.MenuItem("site_info", getString(R.string.menu_site_information)),
                     BrowserMenuSheet.MenuItem(R.id.permissions_button.toString(), getString(R.string.action_permissions)),
                     BrowserMenuSheet.MenuItem(R.id.protection_button.toString(), getString(R.string.action_protection))
                 )
@@ -795,6 +796,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             sections = sections
         ) { actionId ->
             when (actionId) {
+                "site_info" -> showSiteInformationDialog()
                 "share" -> shareCurrentPage()
                 "bookmark" -> addCurrentBookmark()
                 "video_detect" -> detectVideosOnCurrentPage()
@@ -804,6 +806,42 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
         }.show()
+    }
+
+    private fun showSiteInformationDialog() {
+        val webView = tabManager.activeTab?.webView
+        val pageUrl = webView?.url.orEmpty().ifBlank { tabManager.activeTab?.url.orEmpty() }
+        if (pageUrl.isBlank()) {
+            Toast.makeText(this, R.string.menu_site_information_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val uri = Uri.parse(pageUrl)
+        val isHttps = uri.scheme.equals("https", ignoreCase = true)
+        val certificate = webView?.certificate
+        val connectionLabel = if (isHttps) {
+            getString(R.string.menu_site_connection_https)
+        } else {
+            getString(R.string.menu_site_connection_not_https)
+        }
+        val certificateDetails = certificate?.let {
+            getString(
+                R.string.menu_site_certificate_details,
+                it.issuedTo.cName.orEmpty().ifBlank { getString(R.string.menu_site_unknown) },
+                it.issuedBy.cName.orEmpty().ifBlank { getString(R.string.menu_site_unknown) }
+            )
+        } ?: getString(R.string.menu_site_certificate_unavailable)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu_site_information)
+            .setMessage(
+                getString(R.string.menu_site_url, pageUrl) +
+                    "\\n\\n" + connectionLabel +
+                    "\\n\\n" + certificateDetails +
+                    "\\n\\n" + getString(R.string.menu_site_security_note)
+            )
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
     private fun shareCurrentPage() {
