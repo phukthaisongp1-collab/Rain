@@ -161,4 +161,24 @@
     <string name="protection_false_positive_note">การรายงานผลบวกลวงจะแชร์ผ่านเมนูแชร์ของ Android โดย RAIN จะไม่อัปโหลดรายงานโดยอัตโนมัติ</string>
 
     <string name="protection_default_reason">เปิดใช้ Android WebView Safe Browsing แล้ว แต่ยังไม่ได้เชื่อมต่อแหล่งข้อมูลภัยคุกคามภายนอก</string>
+    <string name="bookmark_open">เปิด</string>
+    <string name="bookmark_edit">แก้ไข</string>
+    <string name="bookmark_delete">ลบ</string>
+    <string name="bookmark_add_current">เพิ่มหน้าปัจจุบัน</string>
+    <string name="bookmark_folders">จัดการโฟลเดอร์</string>
+    <string name="bookmark_empty">ไม่พบบุ๊กมาร์ก</string>
+    <string name="bookmark_open_page_first">กรุณาเปิดเว็บไซต์ก่อนเพิ่มบุ๊กมาร์ก</string>
+    <string name="bookmark_title_hint">ชื่อบุ๊กมาร์ก</string>
+    <string name="bookmark_url_hint">https://example.com</string>
+    <string name="bookmark_folder_hint">ชื่อโฟลเดอร์</string>
+    <string name="bookmark_add_title">เพิ่มบุ๊กมาร์ก</string>
+    <string name="bookmark_edit_title">แก้ไขบุ๊กมาร์ก</string>
+    <string name="bookmark_saved">บันทึกบุ๊กมาร์กแล้ว</string>
+    <string name="bookmark_save_failed">บันทึกบุ๊กมาร์กไม่สำเร็จ โปรดตรวจสอบ URL และชื่อโฟลเดอร์</string>
+    <string name="bookmark_all_folders">บุ๊กมาร์กทั้งหมด</string>
+    <string name="bookmark_folder_title">โฟลเดอร์: %1$s</string>
+    <string name="bookmark_open_folder">เปิดโฟลเดอร์</string>
+    <string name="bookmark_rename_folder">เปลี่ยนชื่อโฟลเดอร์</string>
+    <string name="bookmark_create_folder">สร้างโฟลเดอร์</string>
+    <string name="bookmark_folder_save_failed">บันทึกโฟลเดอร์ไม่สำเร็จ ชื่ออาจว่างหรือซ้ำกับที่มีอยู่</string>
 </resources>
