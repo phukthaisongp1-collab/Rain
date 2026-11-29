@@ -709,58 +709,116 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showBrowserMenu() {
-        val popupMenu = PopupMenu(this, findViewById(R.id.menu_button))
         val activeTab = tabManager.activeTab
-        val actions = listOf(
-            R.id.back_button to getString(R.string.action_back),
-            R.id.forward_button to getString(R.string.action_forward),
-            R.id.reload_button to if (activeTab?.isLoading == true) {
-                getString(R.string.status_stop)
-            } else {
-                getString(R.string.action_reload)
-            },
-            R.id.home_button to getString(R.string.action_home),
-            R.id.new_tab_button to getString(R.string.action_new_tab),
-            R.id.tabs_button to getString(R.string.tabs_count, tabManager.tabs.size),
-            R.id.bookmarks_button to getString(R.string.action_bookmarks),
-            R.id.history_button to getString(R.string.action_history),
-            R.id.resume_button to getString(R.string.action_resume),
-            R.id.search_engine_button to getString(R.string.search_button, searchEngineLabel()),
-            R.id.private_button to getString(R.string.action_private),
-            R.id.protection_button to getString(R.string.action_protection),
-            R.id.permissions_button to getString(R.string.action_permissions),
-            R.id.desktop_button to getString(R.string.action_display_mode),
-            R.id.zoom_out_button to getString(R.string.action_zoom_out),
-            R.id.zoom_in_button to getString(R.string.action_zoom_in),
-            R.id.text_out_button to getString(R.string.action_text_out),
-            R.id.text_in_button to getString(R.string.action_text_in),
-            R.id.settings_button to getString(R.string.action_settings)
+        val quickActions = listOf(
+            BrowserMenuSheet.QuickAction(
+                id = R.id.back_button.toString(),
+                label = getString(R.string.action_back),
+                iconRes = R.drawable.ic_menu_back,
+                enabled = activeTab?.webView?.canGoBack() == true
+            ),
+            BrowserMenuSheet.QuickAction(
+                id = R.id.forward_button.toString(),
+                label = getString(R.string.action_forward),
+                iconRes = R.drawable.ic_menu_forward,
+                enabled = activeTab?.webView?.canGoForward() == true
+            ),
+            BrowserMenuSheet.QuickAction(
+                id = "share",
+                label = getString(R.string.menu_quick_share),
+                iconRes = R.drawable.ic_menu_share,
+                enabled = activeTab != null && !activeTab.webView.url.isNullOrBlank()
+            ),
+            BrowserMenuSheet.QuickAction(
+                id = "bookmark",
+                label = getString(R.string.menu_quick_bookmark),
+                iconRes = R.drawable.ic_menu_bookmark,
+                enabled = activeTab != null && !activeTab.webView.url.isNullOrBlank()
+            )
         )
 
-        actions.forEachIndexed { order, action ->
-            popupMenu.menu.add(android.view.Menu.NONE, action.first, order, action.second)
-        }
-        popupMenu.menu.add(
-            android.view.Menu.NONE,
-            MENU_DETECT_VIDEO,
-            actions.size,
-            "ตรวจหาวิดีโอเพื่อดาวน์โหลด"
+        val sections = listOf(
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_tabs),
+                listOf(
+                    BrowserMenuSheet.MenuItem(R.id.new_tab_button.toString(), getString(R.string.action_new_tab)),
+                    BrowserMenuSheet.MenuItem(R.id.private_button.toString(), getString(R.string.action_private)),
+                    BrowserMenuSheet.MenuItem(R.id.tabs_button.toString(), getString(R.string.tabs_count, tabManager.tabs.size))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_browser),
+                listOf(
+                    BrowserMenuSheet.MenuItem(R.id.bookmarks_button.toString(), getString(R.string.action_bookmarks)),
+                    BrowserMenuSheet.MenuItem(R.id.history_button.toString(), getString(R.string.action_history)),
+                    BrowserMenuSheet.MenuItem(R.id.resume_button.toString(), getString(R.string.action_resume))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_page_tools),
+                listOf(
+                    BrowserMenuSheet.MenuItem(R.id.desktop_button.toString(), getString(R.string.action_display_mode)),
+                    BrowserMenuSheet.MenuItem(R.id.zoom_out_button.toString(), getString(R.string.action_zoom_out)),
+                    BrowserMenuSheet.MenuItem(R.id.zoom_in_button.toString(), getString(R.string.action_zoom_in)),
+                    BrowserMenuSheet.MenuItem(R.id.text_out_button.toString(), getString(R.string.action_text_out)),
+                    BrowserMenuSheet.MenuItem(R.id.text_in_button.toString(), getString(R.string.action_text_in))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_site_privacy),
+                listOf(
+                    BrowserMenuSheet.MenuItem(R.id.permissions_button.toString(), getString(R.string.action_permissions)),
+                    BrowserMenuSheet.MenuItem(R.id.protection_button.toString(), getString(R.string.action_protection))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_rain),
+                listOf(
+                    BrowserMenuSheet.MenuItem("video_detect", getString(R.string.menu_detect_video)),
+                    BrowserMenuSheet.MenuItem("video_downloads", getString(R.string.menu_video_downloads)),
+                    BrowserMenuSheet.MenuItem(R.id.search_engine_button.toString(), getString(R.string.search_button, searchEngineLabel())),
+                    BrowserMenuSheet.MenuItem(R.id.settings_button.toString(), getString(R.string.action_settings))
+                )
+            )
         )
-        popupMenu.menu.add(
-            android.view.Menu.NONE,
-            MENU_VIDEO_DOWNLOADS,
-            actions.size + 1,
-            "รายการดาวน์โหลดวิดีโอ"
-        )
-        popupMenu.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                MENU_DETECT_VIDEO -> detectVideosOnCurrentPage()
-                MENU_VIDEO_DOWNLOADS -> launchVideoLibrary()
-                else -> findViewById<View>(item.itemId).performClick()
+
+        BrowserMenuSheet(
+            context = this,
+            title = getString(R.string.menu_title),
+            quickActions = quickActions,
+            sections = sections
+        ) { actionId ->
+            when (actionId) {
+                "share" -> shareCurrentPage()
+                "bookmark" -> addCurrentBookmark()
+                "video_detect" -> detectVideosOnCurrentPage()
+                "video_downloads" -> launchVideoLibrary()
+                else -> actionId.toIntOrNull()?.let { viewId ->
+                    findViewById<View>(viewId)?.performClick()
+                }
             }
-            true
+        }.show()
+    }
+
+    private fun shareCurrentPage() {
+        val tab = tabManager.activeTab
+        val webView = tab?.webView
+        val pageUrl = webView?.url.orEmpty().ifBlank { tab?.url.orEmpty() }
+        if (pageUrl.isBlank()) {
+            Toast.makeText(this, R.string.menu_share_unavailable, Toast.LENGTH_SHORT).show()
+            return
         }
-        popupMenu.show()
+
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, pageUrl)
+            putExtra(Intent.EXTRA_SUBJECT, tab?.title.orEmpty().ifBlank { pageUrl })
+        }
+        runCatching {
+            startActivity(Intent.createChooser(shareIntent, getString(R.string.menu_share_title)))
+        }.onFailure {
+            Toast.makeText(this, R.string.menu_share_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun restoreTabs(savedInstanceState: Bundle?) {
