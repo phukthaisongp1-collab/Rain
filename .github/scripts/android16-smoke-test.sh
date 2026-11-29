@@ -108,7 +108,22 @@ if [ "$api_level" != "36" ]; then
 fi
 
 echo "Running the existing Android 16 instrumentation probe."
+set +e
 ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
+instrumentation_status=$?
+set -e
+
+instrumentation_source="app/build/outputs/androidTest-results/connected/debug/TEST-test(AVD) - 16.xml"
+instrumentation_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-instrumentation.xml"
+if [ -s "$instrumentation_source" ]; then
+  cp "$instrumentation_source" "$instrumentation_file"
+else
+  fail "INSTRUMENTATION_RESULT_MISSING" "Android 16 instrumentation did not produce its XML test result."
+fi
+if [ "$instrumentation_status" -ne 0 ]; then
+  fail "INSTRUMENTATION_FAILURE" "Android 16 instrumentation tests failed (exit: $instrumentation_status)."
+fi
+echo "Android 16 instrumentation results saved: $instrumentation_file"
 
 echo "Installing the debug APK and launching RAIN."
 adb install -r app/build/outputs/apk/debug/app-debug.apk
