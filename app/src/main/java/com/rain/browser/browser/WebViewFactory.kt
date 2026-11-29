@@ -15,6 +15,7 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import android.util.Log
 import org.json.JSONObject
 
 interface WebViewCallbacks {
@@ -59,17 +60,32 @@ class WebViewFactory(private val context: Context) {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-                WebViewCompat.addWebMessageListener(
-                    this,
-                    "RainNativeBridge",
-                    WebMessageOriginPolicy.ALLOWED_ORIGIN_RULES
-                ) { _, message: WebMessageCompat, sourceOrigin, isMainFrame, _ ->
-                    if (WebMessageOriginPolicy.isAllowed(sourceOrigin, isMainFrame)) {
-                        runCatching { JSONObject(message.data.orEmpty()) }
-                            .onSuccess { callbacks.onVideoPlayerMessage(this, it) }
+            if (WebMessageOriginPolicy.shouldRegisterListener(
+                    WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                )
+            ) {
+                runCatching {
+                    WebViewCompat.addWebMessageListener(
+                        this,
+                        "RainNativeBridge",
+                        WebMessageOriginPolicy.ALLOWED_ORIGIN_RULES
+                    ) { _, message: WebMessageCompat, sourceOrigin, isMainFrame, _ ->
+                        if (WebMessageOriginPolicy.isAllowed(sourceOrigin, isMainFrame)) {
+                            val densityScale = resources.displayMetrics.density * scale
+                            val viewportWidth = width.toDouble() / densityScale
+                            val viewportHeight = height.toDouble() / densityScale
+                            WebMessagePayloadValidator.parse(
+                                message.data,
+                                viewportWidth,
+                                viewportHeight
+                            )?.let { callbacks.onVideoPlayerMessage(this, it) }
+                        }
                     }
+                }.onFailure {
+                    Log.w(TAG, "Web Message Listener registration failed; native video bridge disabled.")
                 }
+            } else {
+                Log.i(TAG, "Web Message Listener unavailable; native video bridge disabled.")
             }
             settings.apply {
                 javaScriptEnabled = true
@@ -215,5 +231,9 @@ class WebViewFactory(private val context: Context) {
                 )
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "RAIN-WebView"
     }
 }
