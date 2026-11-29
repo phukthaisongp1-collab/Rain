@@ -153,13 +153,16 @@ class SavedPageRepository(
 
         fun isSavedPageUrl(rawUrl: String): Boolean = runCatching {
             val uri = Uri.parse(rawUrl)
-            uri.scheme.equals("https", true) &&
-                uri.host.equals(ASSET_HOST, true) &&
-                uri.port == -1 &&
+            uri.scheme.equals("content", true) &&
+                uri.authority == CONTENT_AUTHORITY &&
                 uri.userInfo == null &&
                 uri.query == null &&
                 uri.fragment == null &&
-                Regex("^/saved-pages/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.mht$").matches(uri.path.orEmpty())
+                uri.pathSegments.size == 2 &&
+                uri.pathSegments[0] == "archive" &&
+                Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.mht$")
+                    .matches(uri.pathSegments[1])
+
         }.getOrDefault(false)
     }
 }
