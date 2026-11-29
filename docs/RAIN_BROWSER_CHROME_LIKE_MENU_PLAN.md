@@ -195,15 +195,15 @@ Status definitions:
 | P2-06 | Specification | Complete Technical Specification and acceptance criteria | Completed | Finalized docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md; CEO decisions recorded; AC-01–AC-29 defined |
 | P2-07 | Approval | Submit specification for CEO/PM approval | Completed | CEO explicitly approved the complete Technical Specification and authorized source-code implementation on 2026-11-29 |
 | P3-01 | UI | Implement approved menu container and layout | In progress | P2-07 approved; implementation begins on the existing feature branch after source inspection |
-| P3-02 | UI | Implement approved quick-action row | Awaiting approval | Depends on P2-07 |
-| P3-03 | UI | Implement approved menu items and submenus | Awaiting approval | Depends on P2-07 |
-| P3-04 | UI | Support Android screen sizes and accessibility | Awaiting approval | Depends on P2-07 |
-| P4-01 | Integration | Integrate tab and private-browsing actions | Awaiting approval | Depends on P2-07 |
-| P4-02 | Integration | Integrate bookmarks | Awaiting approval | Depends on P2-07 |
-| P4-03 | Integration | Integrate history | Awaiting approval | Depends on P2-07 |
-| P4-04 | Integration | Integrate downloads | Awaiting approval | Depends on P2-07 |
-| P4-05 | Integration | Integrate protection and permissions | Awaiting approval | Depends on P2-07 |
-| P4-06 | Integration | Integrate settings and RAIN-specific actions | Awaiting approval | Depends on P2-07 |
+| P3-02 | UI | Implement approved quick-action row | In progress | Four actions (Back, Forward, Share, Bookmark) wired; local vector icons added; build/runtime verification remains pending |
+| P3-03 | UI | Implement approved menu items and submenus | Not started | P2-07 approved; implement remaining approved entries/screens in sequence |
+| P3-04 | UI | Support Android screen sizes and accessibility | Not started | P2-07 approved; verify responsive layout, font scaling, and accessibility during consolidated verification |
+| P4-01 | Integration | Integrate tab and private-browsing actions | Not started | P2-07 approved; implementation not started |
+| P4-02 | Integration | Integrate bookmarks | Not started | P2-07 approved; implementation not started |
+| P4-03 | Integration | Integrate history | Not started | P2-07 approved; implementation not started |
+| P4-04 | Integration | Integrate downloads | Not started | P2-07 approved; implementation not started |
+| P4-05 | Integration | Integrate protection and permissions | Not started | P2-07 approved; implementation not started |
+| P4-06 | Integration | Integrate settings and RAIN-specific actions | Not started | P2-07 approved; implementation not started |
 | P5-01 | New features | Implement Find in Page, if approved | Awaiting approval | Depends on approved feature scope |
 | P5-02 | New features | Implement Translate Page | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
 | P5-03 | New features | Implement Reading Mode | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
@@ -279,7 +279,8 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
 - P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
 - P2-07 was explicitly approved by CEO on 2026-11-29; source-code implementation is authorized.
-- P3-01 is In progress. Work remains on the existing project feature branch; this does not authorize PR merge or Official APK creation/publication.
+- P3-01 and P3-02 are In progress. A dependency-free Bottom Sheet shell, four Quick Actions, local vector icons, and English/Thai labels are committed to `feature/chrome-like-menu-implementation`. Runtime/build verification has not yet been performed.
+- Remaining implementation tasks are Not started unless explicitly On hold. This does not authorize PR merge or Official APK creation/publication.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
 - No Official APK is authorized for creation or publication.
