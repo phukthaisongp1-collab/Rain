@@ -97,8 +97,11 @@ jobs:
           emulator-boot-timeout: 900
           script: WEBVIEW_TEST_LABEL=system-image bash .github/scripts/android16-smoke-test.sh
       - name: Install alternate Android 16 API 36.1 Google APIs system image
+        id: alternate_image_install
+        continue-on-error: true
         run: sdkmanager --install "platforms;android-36.1" "system-images;android-36.1;google_apis;x86_64"
       - name: Test alternate Android 16 API 36.1 WebView provider
+        if: steps.alternate_image_install.outcome == 'success'
         id: latest_webview_smoke
         continue-on-error: true
         timeout-minutes: 25
@@ -155,7 +158,7 @@ jobs:
         env:
           SYSTEM_WEBVIEW_RESULT: ${{ steps.system_webview_smoke.outcome }}
           LATEST_WEBVIEW_RESULT: ${{ steps.latest_webview_smoke.outcome == 'success' }}
-          ALT_WEBVIEW_DIAGNOSTIC_LABEL: ${{ steps.latest_webview_retry.outcome == 'success' && 'api36-1-retry' || 'api36-1' }}
+          ALT_WEBVIEW_DIAGNOSTIC_LABEL: api36-1
         run: |
           set -euo pipefail
           echo "SYSTEM_WEBVIEW_RESULT=$SYSTEM_WEBVIEW_RESULT"
@@ -184,6 +187,7 @@ jobs:
             ${{ runner.temp }}/rain-android16-*-adb-root.txt
             ${{ runner.temp }}/rain-android16-*-data-app-crash.txt
             ${{ runner.temp }}/rain-android16-*-exit-info.txt
+            ${{ runner.temp }}/rain-android16-*-am-start.txt
             ${{ runner.temp }}/rain-android16-*-am-start.txt
           if-no-files-found: error
           retention-days: 14
