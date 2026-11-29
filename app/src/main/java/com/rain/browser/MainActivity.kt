@@ -2181,6 +2181,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     override fun onWebPermissionRequested(view: WebView, request: PermissionRequest) {
+        if (SavedPageRepository.isSavedPageAssetOrigin(request.origin.toString())) {
+            request.deny()
+            return
+        }
         val origin = PermissionManager.normalizeOrigin(request.origin.toString())
         if (origin == null) {
             request.deny()
@@ -2250,6 +2254,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         origin: String,
         callback: GeolocationPermissions.Callback
     ) {
+        if (SavedPageRepository.isSavedPageAssetOrigin(origin)) {
+            callback.invoke(origin, false, false)
+            return
+        }
         val normalizedOrigin = PermissionManager.normalizeOrigin(origin)
         if (normalizedOrigin == null) {
             callback.invoke(origin, false, false)
