@@ -84,9 +84,13 @@ internal object WebMessagePayloadValidator {
         }
         return runCatching {
             val uri = URI(source)
-            uri.scheme?.lowercase() in setOf("http", "https", "blob") &&
-                uri.rawUserInfo == null &&
-                uri.rawFragment == null
+            when (uri.scheme?.lowercase()) {
+                "http", "https" -> !uri.host.isNullOrBlank() &&
+                    uri.rawUserInfo == null &&
+                    uri.rawFragment == null
+                "blob" -> uri.rawSchemeSpecificPart.startsWith("https://", ignoreCase = true)
+                else -> false
+            }
         }.getOrDefault(false)
     }
 
