@@ -162,22 +162,30 @@ if [ "$api_level" != "36" ]; then
   fail "ADB_DEVICE_FAILURE" "Expected Android API 36 emulator, received API $api_level."
 fi
 
-echo "Unlocking Android emulator user 0 before WebView initialization."
-echo "ANDROID_CRYPTO_TYPE=$(adb shell getprop ro.crypto.type 2>/dev/null | tr -d '\r')"
+echo "Preparing Android emulator user 0 before WebView initialization."
+echo "ANDROID_CRYPTO_TYPE=$(adb shell getprop ro.crypto.type 2>/dev/null | tr -d '\r')" | tee -a "$devices_file"
+keyguard_wm_output="$(timeout --signal=TERM --kill-after=2s 10s adb shell wm dismiss-keyguard 2>&1 || true)"
+echo "KEYGUARD_WM_DISMISS=$keyguard_wm_output" | tee -a "$devices_file"
+keyguard_input_output="$(timeout --signal=TERM --kill-after=2s 10s adb shell input keyevent 82 2>&1 || true)"
+echo "KEYGUARD_INPUT_DISMISS=$keyguard_input_output" | tee -a "$devices_file"
+sleep 2
 unlock_output="$(timeout --signal=TERM --kill-after=2s 10s adb shell cmd activity unlock-user 0 2>&1 || true)"
 echo "USER_UNLOCK_COMMAND=$unlock_output" | tee -a "$devices_file"
 user_state=""
 for attempt in $(seq 1 15); do
-  user_state="$(adb shell cmd activity get-started-user-state 0 2>/dev/null | tr -d '\r' || true)"
+  user_state="$(timeout --signal=TERM --kill-after=2s 5s adb shell cmd activity get-started-user-state 0 2>/dev/null | tr -d '\r' || true)"
   echo "USER_UNLOCK_STATE_CHECK_$attempt=$user_state" >> "$devices_file"
   if [ "$user_state" = "RUNNING_UNLOCKED" ]; then
     break
   fi
   sleep 1
 done
+timeout --signal=TERM --kill-after=2s 10s adb shell dumpsys user >> "$devices_file" 2>&1 || true
+timeout --signal=TERM --kill-after=2s 10s adb shell dumpsys activity activities | grep -A3 'KeyguardController:' >> "$devices_file" 2>&1 || true
 if [ "$user_state" != "RUNNING_UNLOCKED" ]; then
   fail "USER_UNLOCK_FAILURE" "Android emulator user 0 did not reach RUNNING_UNLOCKED before WebView instrumentation (state: ${user_state:-unknown})."
 fi
+sleep 5
 echo "Android emulator user 0 is unlocked."
 echo "Running the existing Android 16 instrumentation probe."
 set +e
