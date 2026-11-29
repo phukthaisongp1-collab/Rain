@@ -310,6 +310,23 @@ CEO approved adding AndroidX `WebViewAssetLoader` for opening app-owned Saved Pa
 - Do not introduce `file://` archive navigation or weaken the existing WebView security policy.
 - Keep Saved Pages metadata in an additive SQLite migration and provide an in-app library with open/delete actions.
 
+### Technical blocker discovered during implementation (2026-11-30)
+
+The approved MHTML-over-WebViewAssetLoader approach is not currently viable as an archive-opening path. Chromium's Blink `DocumentLoader::shouldContinueForResponse()` rejects `multipart/related` archive responses unless the request URL uses a Local Scheme, specifically to prevent remote web archives from claiming arbitrary origins. `WebViewAssetLoader` serves content under an HTTPS origin, so a successful `shouldInterceptRequest()` response does not mean WebView will render the MHTML document.
+
+Evidence:
+- Chromium Blink source, `DocumentLoader.cpp`, `shouldContinueForResponse()`: https://chromium.googlesource.com/chromium/blink/+/refs/heads/main/Source/core/loader/DocumentLoader.cpp
+- AndroidX WebViewAssetLoader documentation: HTTPS URLs are used to serve local resources: https://developer.android.com/reference/androidx/webkit/WebViewAssetLoader
+- Android WebSettings documentation: `allowContentAccess` controls ContentProvider URL access and is currently required to remain disabled: https://developer.android.com/reference/android/webkit/WebSettings
+
+The current source branch contains a prototype for storage, metadata, UI, and the HTTPS asset handler, but it is not accepted as a working Save/Open implementation. Do not weaken `allowFileAccess`, `allowContentAccess`, file-origin access, or mixed-content settings to work around this restriction.
+
+P5-06 is blocked pending a new CEO decision. Possible directions to investigate (not approved):
+1. Preserve the security settings and replace MHTML playback with a controlled archive extraction/rendering pipeline served as app-owned HTML via WebViewAssetLoader. This changes archive-rendering implementation and requires robust MIME parsing/resource rewriting.
+2. Approve a narrowly isolated alternative local-content mechanism only after a separate security review demonstrates that it does not expose arbitrary ContentProviders or local files. This would revise the existing security constraint and is not authorized by the current decision.
+
+No further implementation of archive opening may proceed until the CEO selects or approves a viable direction.
+
 Any newly discovered technical ambiguity or security issue during implementation must be raised rather than guessed.
 
 ---
