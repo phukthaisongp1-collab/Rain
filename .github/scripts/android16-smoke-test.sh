@@ -63,6 +63,7 @@ capture_diagnostics() {
   echo "ADB diagnostics: $devices_file"
   echo "Logcat artifact: $logcat_file"
 
+  mkdir -p "$tombstone_dir"
   : > "$tombstone_dir/.keep"
   set +e
   timeout --signal=TERM --kill-after=5s 20s adb root > "${diagnostic_dir}/rain-android16-${diagnostic_label}-adb-root.txt" 2>&1
