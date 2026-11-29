@@ -396,6 +396,39 @@ class HlsOfflineRegressionTest {
         }
     }
 
+    @Test
+    fun missingReadyVideoCanBeRetriedFromTheLibrary() {
+        val root = Files.createTempDirectory("rain-missing-video-retry").toFile()
+        val repository = VideoRepository(InMemoryStorage(), root)
+        try {
+            val queued = repository.enqueue(
+                url = "https://media.example/video.m3u8",
+                title = "Missing video",
+                mimeType = HLS_MEDIA_MIME_TYPE,
+                userConfirmedPermission = true,
+                now = 1L
+            )
+            repository.startHlsTransfer(queued.id, now = 2L)
+            repository.markVerifying(queued.id, now = 3L)
+            val output = root.resolve("rain-video-${queued.id}.mp4")
+            output.writeBytes(ByteArray(32).also {
+                it[4] = 'f'.code.toByte()
+                it[5] = 't'.code.toByte()
+                it[6] = 'y'.code.toByte()
+                it[7] = 'p'.code.toByte()
+            })
+            assertEquals(VideoStatus.READY, repository.markReady(queued.id, output, 5_000L, 4L)!!.status)
+            assertEquals(VideoStatus.MISSING, repository.markMissing(queued.id, now = 5L)!!.status)
+
+            val retry = repository.resetForRetry(queued.id, now = 6L)!!
+            assertEquals(VideoStatus.QUEUED, retry.status)
+            assertEquals("", retry.filePath)
+            assertNull(retry.downloadId)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     private class InMemoryStorage : Storage {
         private val tables = mutableMapOf<String, LinkedHashMap<String, Map<String, String>>>()
 
