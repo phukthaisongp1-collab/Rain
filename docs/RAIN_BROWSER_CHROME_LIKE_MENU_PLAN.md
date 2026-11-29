@@ -279,7 +279,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - CEO approved all 11 Technical Specification direction decisions on 2026-11-29. The approved decisions are recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md.
 - P2-01 through P2-06 are Completed; final specification contains AC-01 through AC-29.
 - P2-07 was explicitly approved by CEO on 2026-11-29; source-code implementation is authorized.
-- P3-01 and P3-02 are In progress on `feature/chrome-like-menu-implementation` (9 commits ahead of `main`, 0 behind at last comparison). Changed files: `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
+- P3-01 and P3-02 are In progress on `feature/chrome-like-menu-implementation` (10 commits ahead of `main`, 0 behind at latest comparison). Changed files: `BrowserMenuSheet.kt`, `MainActivity.kt`, four local vector drawables, and English/Thai string resources. The menu no longer uses the old `PopupMenu`; Bottom Sheet scrolling and four Quick Actions are implemented in source. Runtime/build verification has not yet been performed.
 - Remaining implementation tasks are Not started unless explicitly On hold. This does not authorize PR merge or Official APK creation/publication.
 - No app implementation is authorized by the research report or this plan alone.
 - No project implementation PR is authorized for merge by this document.
