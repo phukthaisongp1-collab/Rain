@@ -343,7 +343,7 @@ class VideoDownloadCoordinator(
     @Synchronized
     fun retry(recordId: String, userAgent: String = ""): Long {
         val record = repository.get(recordId) ?: throw IllegalArgumentException("Video record not found.")
-        require(record.status in setOf(VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED)) {
+        require(record.status in setOf(VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED, VideoStatus.MISSING)) {
             "Only failed or canceled videos can be retried."
         }
         if (record.filePath.isNotBlank()) {
