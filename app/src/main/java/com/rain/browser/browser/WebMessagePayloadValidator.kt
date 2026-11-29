@@ -19,6 +19,7 @@ internal object WebMessagePayloadValidator {
         viewportHeightCssPx: Double
     ): JSONObject? {
         if (rawMessage == null ||
+            rawMessage.length > MAX_RAW_MESSAGE_BYTES ||
             rawMessage.toByteArray(Charsets.UTF_8).size > MAX_RAW_MESSAGE_BYTES ||
             !viewportWidthCssPx.isFinite() ||
             !viewportHeightCssPx.isFinite() ||
