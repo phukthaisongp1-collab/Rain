@@ -71,9 +71,14 @@ kotlin {
     jvmToolchain(17)
 }
 
+val robolectricDependencyDir = providers.environmentVariable("ROBOLECTRIC_DEPENDENCY_DIR").orNull
+
 tasks.withType<Test>().configureEach {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
+    }
+    if (!robolectricDependencyDir.isNullOrBlank()) {
+        systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
     }
 }
 
