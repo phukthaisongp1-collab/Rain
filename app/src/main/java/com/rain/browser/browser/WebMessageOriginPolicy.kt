@@ -12,7 +12,7 @@ import android.net.Uri
  * before parsing or forwarding its payload.
  */
 internal object WebMessageOriginPolicy {
-    const val ALLOWED_ORIGIN_RULES: Set<String> = setOf("*")
+    val ALLOWED_ORIGIN_RULES: Set<String> = setOf("*")
 
     fun isAllowed(sourceOrigin: Uri, isMainFrame: Boolean): Boolean {
         return isMainFrame &&
