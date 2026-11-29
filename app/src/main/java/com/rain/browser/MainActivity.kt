@@ -1530,12 +1530,12 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 savedPath
                             )
                         }
+                        if (result.isFailure) target.file.delete()
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
                             result.onSuccess {
                                 Toast.makeText(this, R.string.saved_page_saved, Toast.LENGTH_SHORT).show()
                             }.onFailure {
-                                target.file.delete()
                                 Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
                             }
                         }
