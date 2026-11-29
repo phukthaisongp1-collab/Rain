@@ -1,6 +1,7 @@
 package com.rain.browser.browser
 
 import android.net.Uri
+import com.rain.browser.data.SavedPageRepository
 
 /**
  * Restricts native bridge messages to the HTTPS top-level document.
@@ -18,6 +19,7 @@ internal object WebMessageOriginPolicy {
         return isMainFrame &&
             sourceOrigin.scheme.equals("https", ignoreCase = true) &&
             !sourceOrigin.host.isNullOrBlank() &&
+            !sourceOrigin.host.equals(SavedPageRepository.ASSET_HOST, ignoreCase = true) &&
             !sourceOrigin.toString().equals("null", ignoreCase = true)
     }
 }
