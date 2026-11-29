@@ -82,7 +82,8 @@ class RepositoryTest {
         assertEquals("https://example.org/new", updated?.url)
         assertEquals("New title", updated?.title)
         assertEquals("Archive", updated?.folder)
-        assertEquals("Work", repository.search(folder = "Work").size.let { if (it == 0) "empty" else "not-empty" }.takeIf { it == "empty" })
+        assertTrue(repository.search(folder = "Work").isEmpty())
+        assertEquals("New title", repository.search(folder = "Archive").single().title)
     }
 
     @Test fun historyRejectsNonWebUrl() {
