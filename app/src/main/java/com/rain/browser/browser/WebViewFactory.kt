@@ -63,9 +63,9 @@ class WebViewFactory(private val context: Context) {
                 WebViewCompat.addWebMessageListener(
                     this,
                     "RainNativeBridge",
-                    setOf("https://*", "http://*")
-                ) { _, message: WebMessageCompat, _, isMainFrame, _ ->
-                    if (isMainFrame) {
+                    WebMessageOriginPolicy.ALLOWED_ORIGIN_RULES
+                ) { _, message: WebMessageCompat, sourceOrigin, isMainFrame, _ ->
+                    if (WebMessageOriginPolicy.isAllowed(sourceOrigin, isMainFrame)) {
                         runCatching { JSONObject(message.data.orEmpty()) }
                             .onSuccess { callbacks.onVideoPlayerMessage(this, it) }
                     }
