@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+package_name="com.rain.browser"
 diagnostic_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 logcat_file="${diagnostic_dir}/rain-android16-logcat.txt"
 devices_file="${diagnostic_dir}/rain-android16-adb-devices.txt"
+process_file="${diagnostic_dir}/rain-android16-process-timeline.txt"
+provider_file="${diagnostic_dir}/rain-android16-webview-provider.txt"
+result_file="${diagnostic_dir}/rain-android16-smoke-result.txt"
 mkdir -p "$diagnostic_dir"
+
+result="NOT_STARTED"
+failure_reason=""
+
+record() {
+  printf '[%s] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*" | tee -a "$result_file"
+}
 
 capture_diagnostics() {
   {
@@ -16,22 +27,30 @@ capture_diagnostics() {
     adb get-state 2>&1 || true
     echo "=== boot completed ==="
     adb shell getprop sys.boot_completed 2>&1 || true
+    echo "=== Android build ==="
+    adb shell getprop ro.build.version.sdk 2>&1 || true
+    adb shell getprop ro.build.version.release 2>&1 || true
   } > "$devices_file"
+  adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || true
   adb logcat -d -v threadtime > "$logcat_file" 2>&1 || true
-  echo "ADB diagnostics: $devices_file"
-  echo "Logcat artifact: $logcat_file"
+  record "Diagnostics saved: $devices_file $provider_file $process_file $logcat_file"
 }
 
 fail() {
-  local classification="$1"
-  local message="$2"
+  result="$1"
+  failure_reason="$2"
+  record "SMOKE_RESULT=$result"
+  record "FAILURE_REASON=$failure_reason"
   capture_diagnostics
-  echo "SMOKE_RESULT=$classification"
-  echo "::error::$message"
+  echo "::error::$failure_reason"
   exit 1
 }
 
 trap 'status=$?; if [ "$status" -ne 0 ]; then capture_diagnostics; fi' EXIT
+
+: > "$result_file"
+: > "$process_file"
+record "Starting Android 16 smoke test."
 
 echo "Waiting for Android emulator ADB connection."
 timeout 180 adb wait-for-device || fail "ADB_DEVICE_FAILURE" "ADB did not report a ready emulator within 180 seconds."
@@ -57,62 +76,92 @@ if [ "$boot_ready" != "true" ]; then
   fail "ADB_DEVICE_FAILURE" "Android emulator did not reach sys.boot_completed=1 within the boot wait window."
 fi
 
+api_level="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+if [ "$api_level" != "36" ]; then
+  fail "ANDROID_API_MISMATCH" "Expected Android API 36 emulator, received API ${api_level:-unknown}."
+fi
+
+record "Android API level verified: $api_level"
 {
-  echo "=== adb devices -l after boot ==="
+  echo "=== adb devices -l ==="
   adb devices -l
   echo "=== Android API level ==="
   adb shell getprop ro.build.version.sdk
-  echo "=== sys.boot_completed ==="
+  echo "=== Android release ==="
+  adb shell getprop ro.build.version.release
+  echo "=== boot completed ==="
   adb shell getprop sys.boot_completed
 } | tee "$devices_file"
 
-api_level="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-if [ "$api_level" != "36" ]; then
-  fail "ADB_DEVICE_FAILURE" "Expected Android API 36 emulator, received API $api_level."
-fi
-
-echo "Running the existing Android 16 instrumentation probe."
+record "Running Android 16 instrumentation tests, including WebView Provider verification."
 ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
 
-echo "Installing the debug APK and launching RAIN."
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am force-stop com.rain.browser
-adb logcat -c
-adb shell monkey -p com.rain.browser 1
+record "Capturing selected WebView Provider diagnostics."
+adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || fail "WEBVIEW_PROVIDER_QUERY_FAILED" "Unable to capture Android WebView update service diagnostics."
+if ! grep -Eiq 'Current WebView package|WebView package|\bversion(Name|Code)?\b' "$provider_file"; then
+  fail "WEBVIEW_PROVIDER_UNVERIFIED" "WebView Provider instrumentation did not establish a provider; dumpsys output is retained for diagnosis."
+fi
+record "WebView Provider diagnostics captured: $provider_file"
 
+record "Installing debug APK and launching RAIN."
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am force-stop "$package_name"
+adb logcat -c
+adb shell monkey -p "$package_name" 1
+
+initial_pid=""
 for attempt in 1 2 3; do
   state="$(adb get-state 2>/dev/null || true)"
-  if [ "$state" != "device" ]; then
-    fail "ADB_DEVICE_FAILURE" "ADB became unavailable during launch verification (state: ${state:-unknown})."
-  fi
-
-  pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
+  [ "$state" = "device" ] || fail "ADB_DEVICE_FAILURE" "ADB became unavailable during launch verification (state: ${state:-unknown})."
+  pid="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pid" ]; then
-    echo "RAIN process is alive: $pid"
-    echo "SMOKE_RESULT=PASS"
-    exit 0
+    initial_pid="$pid"
+    record "Initial app process detected: pid=$initial_pid on check $attempt."
+    break
+  fi
+  record "App process not visible on initial check $attempt/3."
+  sleep 3
+done
+[ -n "$initial_pid" ] || fail "PROCESS_NOT_FOUND" "RAIN process was not detected after launch."
+
+record "Beginning 30-second continuous process observation; expected PID=$initial_pid."
+start_epoch="$(date +%s)"
+end_epoch=$((start_epoch + 30))
+sample=0
+while [ "$(date +%s)" -lt "$end_epoch" ]; do
+  sample=$((sample + 1))
+  state="$(adb get-state 2>/dev/null || true)"
+  [ "$state" = "device" ] || fail "ADB_DEVICE_FAILURE" "ADB became unavailable during the 30-second observation."
+
+  current_pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+  if [ -z "$current_pids" ]; then
+    printf '[%s] sample=%s pid=NONE status=NOT_RUNNING\n' "$timestamp" "$sample" | tee -a "$process_file"
+    fail "PROCESS_EXITED_DURING_30S" "RAIN process disappeared before completing the 30-second stability window."
   fi
 
-  echo "RAIN process not visible after check ${attempt}/3."
-  if [ "$attempt" -lt 3 ]; then
-    sleep 3
+  process_status="$(adb shell "for p in $current_pids; do grep -E '^(Name|State):' /proc/\$p/status 2>/dev/null | tr '\n' ' '; echo; done" 2>/dev/null | tr -d '\r' || true)"
+  printf '[%s] sample=%s pid=%s details=%s\n' "$timestamp" "$sample" "$current_pids" "${process_status:-status-unavailable}" | tee -a "$process_file"
+
+  if printf '%s' "$process_status" | grep -Eq 'State:[[:space:]]+[ZX]'; then
+    fail "PROCESS_ZOMBIE_OR_DEAD" "RAIN process entered zombie/dead state during the 30-second observation."
   fi
+  sleep 2
 done
 
+final_pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+[ -n "$final_pids" ] || fail "PROCESS_EXITED_AT_WINDOW_END" "RAIN process was not alive at the end of the 30-second observation."
+if [ "$final_pids" != "$initial_pid" ]; then
+  fail "PROCESS_RESTARTED" "RAIN process PID changed during the 30-second window (initial=$initial_pid final=$final_pids)."
+fi
+
 capture_diagnostics
-devices_snapshot="$(cat "$devices_file" 2>/dev/null || true)"
-if printf '%s\n' "$devices_snapshot" | grep -Eq 'offline|no devices/emulators found'; then
-  echo "SMOKE_RESULT=ADB_DEVICE_FAILURE"
-  echo "::error::ADB device became offline or disappeared during process verification."
-  exit 1
+if grep -q "FATAL EXCEPTION" "$logcat_file" && grep -q "Process: $package_name" "$logcat_file"; then
+  fail "APP_CRASH_FATAL_EXCEPTION" "RAIN emitted FATAL EXCEPTION during the smoke test."
 fi
 
-if grep -q "FATAL EXCEPTION" "$logcat_file" && grep -q "Process: com.rain.browser" "$logcat_file"; then
-  echo "SMOKE_RESULT=APP_CRASH_FATAL_EXCEPTION"
-  echo "::error::RAIN emitted FATAL EXCEPTION after launch. Treat this as an application bug; do not mask it with CI changes."
-  exit 1
-fi
-
-echo "SMOKE_RESULT=PROCESS_NOT_FOUND_NO_FATAL"
-echo "::error::RAIN process was not found after three checks, but no FATAL EXCEPTION was present. Evidence is insufficient to claim an application crash."
-exit 1
+result="PASS"
+record "SMOKE_RESULT=PASS"
+record "Continuous process observation completed: 30 seconds; stable PID=$initial_pid."
+record "Evidence files: $logcat_file $devices_file $provider_file $process_file $result_file"
+echo "Android 16 smoke test passed."
