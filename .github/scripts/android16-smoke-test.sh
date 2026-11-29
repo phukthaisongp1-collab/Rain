@@ -2,8 +2,9 @@
 set -Eeuo pipefail
 
 diagnostic_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
-logcat_file="${diagnostic_dir}/rain-android16-logcat.txt"
-devices_file="${diagnostic_dir}/rain-android16-adb-devices.txt"
+diagnostic_label="${WEBVIEW_TEST_LABEL:-system-image}"
+logcat_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-logcat.txt"
+devices_file="${diagnostic_dir}/rain-android16-${diagnostic_label}-adb-devices.txt"
 mkdir -p "$diagnostic_dir"
 
 capture_diagnostics() {
@@ -16,6 +17,14 @@ capture_diagnostics() {
     adb get-state 2>&1 || true
     echo "=== boot completed ==="
     adb shell getprop sys.boot_completed 2>&1 || true
+    echo "=== WebView test label ==="
+    echo "$diagnostic_label"
+    echo "=== WebView provider ==="
+    adb shell dumpsys webviewupdate 2>&1 || true
+    for webview_package in com.google.android.webview com.android.webview com.google.android.chrome com.android.chrome; do
+      echo "=== WebView package: $webview_package ==="
+      adb shell dumpsys package "$webview_package" 2>/dev/null | grep -m 1 -E 'versionName=|versionCode=' || true
+    done
   } > "$devices_file"
   timeout --signal=TERM --kill-after=5s 60s adb logcat -d -b all > "$logcat_file" 2>&1 || true
   touch "$logcat_file"
@@ -96,6 +105,7 @@ for attempt in 1 2 3; do
   pid="$(adb shell pidof com.rain.browser 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pid" ]; then
     echo "RAIN process is alive: $pid"
+    capture_diagnostics
     echo "SMOKE_RESULT=PASS"
     exit 0
   fi
