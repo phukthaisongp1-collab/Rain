@@ -106,5 +106,8 @@ jobs:
             app/build/reports/androidTests/connected/**
             ${{ runner.temp }}/rain-android16-logcat.txt
             ${{ runner.temp }}/rain-android16-adb-devices.txt
+            ${{ runner.temp }}/rain-android16-webview-provider.txt
+            ${{ runner.temp }}/rain-android16-process-timeline.txt
+            ${{ runner.temp }}/rain-android16-smoke-result.txt
           if-no-files-found: warn
           retention-days: 14

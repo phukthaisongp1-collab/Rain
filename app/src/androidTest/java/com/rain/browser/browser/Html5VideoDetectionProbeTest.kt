@@ -1,5 +1,6 @@
 package com.rain.browser.browser
 
+import android.util.Log
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -12,6 +13,7 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +28,17 @@ import java.util.concurrent.atomic.AtomicReference
  */
 @RunWith(AndroidJUnit4::class)
 class Html5VideoDetectionProbeTest {
+    @Test
+    fun reportsActiveWebViewProviderAndVersion() {
+        val provider = WebView.getCurrentWebViewPackage()
+        assertNotNull("Android 16 must expose an active WebView Provider", provider)
+        Log.i(
+            "RAIN_WEBVIEW_PROVIDER",
+            "package=${provider!!.packageName}, versionName=${provider.versionName}, " +
+                "longVersionCode=${provider.longVersionCode}"
+        )
+    }
+
     @Test
     fun readsSourceAndPlayerMetadataForHtml5VideoElements() {
         val signals = loadSignals(
