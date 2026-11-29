@@ -29,6 +29,11 @@
     <string name="menu_section_page_tools">เครื่องมือหน้าเว็บ</string>
     <string name="menu_section_site_privacy">เว็บไซต์และความเป็นส่วนตัว</string>
     <string name="menu_section_rain">ฟีเจอร์ RAIN</string>
+    <string name="menu_find_in_page">ค้นหาในหน้าเว็บ</string>
+    <string name="menu_find_in_page_hint">ค้นหาคำในหน้านี้</string>
+    <string name="menu_find_in_page_count">%1$d จาก %2$d รายการ</string>
+    <string name="menu_find_previous">ก่อนหน้า</string>
+    <string name="menu_find_next">ถัดไป</string>
     <string name="menu_site_information">ข้อมูลเว็บไซต์</string>
     <string name="menu_site_information_unavailable">ไม่มีข้อมูลหน้าเว็บในขณะนี้</string>
     <string name="menu_site_url">ที่อยู่: %1$s</string>
