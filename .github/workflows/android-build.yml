@@ -97,7 +97,7 @@ jobs:
           emulator-boot-timeout: 900
           script: WEBVIEW_TEST_LABEL=system-image bash .github/scripts/android16-smoke-test.sh
       - name: Install alternate Android 16 API 36.1 Google APIs system image
-        run: sdkmanager --install "platforms;android-36.1" "system-images;android-36.1;google_apis_playstore;x86_64"
+        run: sdkmanager --install "platforms;android-36.1" "system-images;android-36.1;google_apis;x86_64"
       - name: Test alternate Android 16 API 36.1 WebView provider
         id: latest_webview_smoke
         continue-on-error: true
@@ -105,7 +105,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36.1
-          target: google_apis_playstore
+          target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
@@ -116,31 +116,12 @@ jobs:
           disk-size: 6G
           emulator-boot-timeout: 900
           script: WEBVIEW_TEST_LABEL=api36-1 bash .github/scripts/android16-smoke-test.sh
-      - name: Retry alternate Android 16 API 36.1 WebView provider after emulator startup failure
-        id: latest_webview_retry
-        if: steps.latest_webview_smoke.outcome == 'failure'
-        continue-on-error: true
-        timeout-minutes: 25
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36.1
-          target: google_apis_playstore
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
-          disable-animations: true
-          cores: 2
-          ram-size: 4096M
-          heap-size: 1024M
-          disk-size: 6G
-          emulator-boot-timeout: 900
-          script: WEBVIEW_TEST_LABEL=api36-1-retry bash .github/scripts/android16-smoke-test.sh
       - name: Verify captured Android logcat diagnostics
         if: always()
         timeout-minutes: 2
         shell: bash
         env:
-          ALT_WEBVIEW_DIAGNOSTIC_LABEL: ${{ steps.latest_webview_retry.outcome == 'success' && 'api36-1-retry' || 'api36-1' }}
+          ALT_WEBVIEW_DIAGNOSTIC_LABEL: api36-1
         run: |
           set -euo pipefail
           for label in system-image "$ALT_WEBVIEW_DIAGNOSTIC_LABEL"; do
@@ -173,7 +154,7 @@ jobs:
         shell: bash
         env:
           SYSTEM_WEBVIEW_RESULT: ${{ steps.system_webview_smoke.outcome }}
-          LATEST_WEBVIEW_RESULT: ${{ steps.latest_webview_retry.outcome == 'success' || steps.latest_webview_smoke.outcome == 'success' }}
+          LATEST_WEBVIEW_RESULT: ${{ steps.latest_webview_smoke.outcome == 'success' }}
           ALT_WEBVIEW_DIAGNOSTIC_LABEL: ${{ steps.latest_webview_retry.outcome == 'success' && 'api36-1-retry' || 'api36-1' }}
         run: |
           set -euo pipefail
@@ -203,5 +184,6 @@ jobs:
             ${{ runner.temp }}/rain-android16-*-adb-root.txt
             ${{ runner.temp }}/rain-android16-*-data-app-crash.txt
             ${{ runner.temp }}/rain-android16-*-exit-info.txt
+            ${{ runner.temp }}/rain-android16-*-am-start.txt
           if-no-files-found: error
           retention-days: 14
