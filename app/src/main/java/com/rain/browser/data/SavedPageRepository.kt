@@ -6,7 +6,6 @@ import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.net.URI
-import java.util.Locale
 import java.util.UUID
 
 data class SavedPage(
