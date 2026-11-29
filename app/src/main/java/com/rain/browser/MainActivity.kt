@@ -859,7 +859,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                     runCatching {
                         CookieManager.getInstance().removeAllCookies {
                             completed.add(categories[2])
-                            showClearBrowsingDataResult(completed, failures)
+                            if (!isFinishing && !isDestroyed) {
+                                showClearBrowsingDataResult(completed, failures)
+                            }
                         }
                     }.onFailure { failures.add(categories[2]) }
                 }
@@ -1790,7 +1792,18 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showCurrentSitePermissions() {
         val pageUrl = tabManager.activeTab?.webView?.url.orEmpty()
             .ifBlank { tabManager.activeTab?.url.orEmpty() }
-        val origin = PermissionManager.normalizeOrigin(pageUrl)
+        val pageUri = Uri.parse(pageUrl)
+        val pageHost = pageUri.host?.takeIf { it.isNotBlank() }
+        val pagePort = pageUri.port.takeIf { it != -1 && it != 443 }?.let { ":$it" }.orEmpty()
+        val origin = if (
+            pageUri.scheme.equals("https", ignoreCase = true) &&
+            pageUri.encodedAuthority?.contains("@") != true &&
+            pageHost != null
+        ) {
+            PermissionManager.normalizeOrigin("https://$pageHost$pagePort")
+        } else {
+            null
+        }
         if (origin == null) {
             AlertDialog.Builder(this)
                 .setTitle(R.string.action_permissions)
