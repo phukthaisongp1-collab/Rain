@@ -67,6 +67,18 @@ class WebMessagePayloadValidatorTest {
     }
 
     @Test
+    fun rejectsWrongCurrentTimeAndVideoIndexTypes() {
+        val wrongCurrentTime = validPayload("play").replace("\"currentTime\":12.5", "\"currentTime\":\"12.5\"")
+        assertNull(WebMessagePayloadValidator.parse(wrongCurrentTime, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
+        val fractionalIndex = validPayload("play").replace("\"videoIndex\":0", "\"videoIndex\":0.5")
+        assertNull(WebMessagePayloadValidator.parse(fractionalIndex, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+
+        val negativeTime = validPayload("play").replace("\"currentTime\":12.5", "\"currentTime\":-1.0")
+        assertNull(WebMessagePayloadValidator.parse(negativeTime, VIEWPORT_WIDTH, VIEWPORT_HEIGHT))
+    }
+
+    @Test
     fun rejectsUnsupportedUrlSchemesAndVideoValidatorRejectsNonHttpSources() {
         val unsupported = validPayload("play").replace(
             "https://example.com/video.mp4",
