@@ -390,7 +390,7 @@ class VideoLibraryActivity : Activity() {
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
         if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("ไฟล์วิดีโอเสียหายหรือไม่สมบูรณ์")
                 .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
                 .setPositiveButton("ตกลง", null)
@@ -405,7 +405,7 @@ class VideoLibraryActivity : Activity() {
     }
 
     private fun confirmDelete(record: VideoRecord) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("ลบวิดีโอ")
             .setMessage("ต้องการลบ \"${record.title}\" พร้อมไฟล์ที่จัดเก็บใน RAIN ใช่หรือไม่?")
             .setNegativeButton("ยกเลิก", null)
@@ -460,7 +460,7 @@ class VideoLibraryActivity : Activity() {
                         handler.removeCallbacks(refreshTask)
                         handler.post(refreshTask)
                     }.onFailure { error ->
-                        AlertDialog.Builder(this)
+                        RainAlertDialogBuilder(this)
                             .setTitle("ลบวิดีโอไม่สำเร็จ")
                             .setMessage(error.message ?: "เกิดข้อผิดพลาดระหว่างลบวิดีโอ")
                             .setPositiveButton("ตกลง", null)
@@ -491,7 +491,7 @@ class VideoLibraryActivity : Activity() {
             "วันหมดอายุ: $expiresAt",
             "สถานะ: ${statusLabel(record.status)}"
         ).joinToString("\n")
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("รายละเอียดวิดีโอ")
             .setMessage(message)
             .setPositiveButton("ปิด", null)
