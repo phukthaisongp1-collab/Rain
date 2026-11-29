@@ -20,9 +20,12 @@ data class TabSessionSnapshot(
  */
 class TabSessionRepository(private val storage: Storage) {
     fun save(tabs: List<TabSessionEntry>, activeIndex: Int) {
-        val safeTabs = tabs.filter { isRestorableUrl(it.url) }
-        val safeActiveIndex = if (safeTabs.isEmpty()) -1 else activeIndex.coerceIn(0, safeTabs.lastIndex)
-        val payload = safeTabs.mapIndexed { index, tab ->
+        val safeTabs = tabs.mapIndexedNotNull { index, tab ->
+            if (isRestorableUrl(tab.url)) index to tab else null
+        }
+        val safeActiveIndex = safeTabs.indexOfFirst { it.first == activeIndex }
+        val payload = safeTabs.mapIndexed { index, indexedTab ->
+            val tab = indexedTab.second
             listOf(
                 index.toString(),
                 (index == safeActiveIndex).toString(),
