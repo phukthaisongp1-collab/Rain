@@ -169,7 +169,17 @@ class SavedPageAssetLoader(repository: SavedPageRepository) {
 
                 val file = repository.openArchiveFile(id) ?: return notFoundResponse()
                 return runCatching {
-                    WebResourceResponse("multipart/related", null, file.inputStream())
+                    WebResourceResponse(
+                        "multipart/related",
+                        null,
+                        200,
+                        "OK",
+                        mapOf(
+                            "Cache-Control" to "no-store",
+                            "X-Content-Type-Options" to "nosniff"
+                        ),
+                        file.inputStream()
+                    )
                 }.getOrElse { notFoundResponse() }
             }
         })
