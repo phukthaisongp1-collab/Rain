@@ -127,5 +127,5 @@ jobs:
             app/build/reports/androidTests/connected/**
             ${{ runner.temp }}/rain-android16-logcat.txt
             ${{ runner.temp }}/rain-android16-adb-devices.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
