@@ -3,11 +3,22 @@
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">@color/rain_accent</item>
+        <item name="android:alertDialogTheme">@style/RainAlertDialogTheme</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">@color/rain_background</item>
         <item name="android:navigationBarColor">@color/rain_background</item>
         <item name="android:statusBarColor">@color/rain_background</item>
+    </style>
+    <style name="RainAlertDialogTheme" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/rain_popup_background</item>
+        <item name="android:textColorPrimary">#392B2F</item>
+        <item name="android:textColorSecondary">#55464A</item>
+        <item name="android:colorAccent">#70A6DA</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.62</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+        <item name="android:windowMinWidthMajor">76%</item>
     </style>
     <style name="RainButton" parent="@android:style/Widget.Material.Button">
         <item name="android:layout_width">wrap_content</item>
