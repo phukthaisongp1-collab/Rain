@@ -79,6 +79,8 @@ jobs:
           fi
           "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
       - name: Run Android 16 instrumentation and install-launch smoke tests
+        id: system_webview_smoke
+        continue-on-error: true
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -95,6 +97,8 @@ jobs:
           emulator-boot-timeout: 900
           script: WEBVIEW_TEST_LABEL=system-image bash .github/scripts/android16-smoke-test.sh
       - name: Test latest stable WebView provider on Android 16
+        id: latest_webview_smoke
+        continue-on-error: true
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -131,6 +135,20 @@ jobs:
           fi
           cp "$source_file" "$logcat_file"
           echo "Verified emulator-captured logcat from $source_file"
+      - name: Evaluate Android 16 WebView smoke results
+        if: always()
+        shell: bash
+        env:
+          SYSTEM_WEBVIEW_RESULT: ${{ steps.system_webview_smoke.outcome }}
+          LATEST_WEBVIEW_RESULT: ${{ steps.latest_webview_smoke.outcome }}
+        run: |
+          set -euo pipefail
+          echo "SYSTEM_WEBVIEW_RESULT=$SYSTEM_WEBVIEW_RESULT"
+          echo "LATEST_WEBVIEW_RESULT=$LATEST_WEBVIEW_RESULT"
+          if [ "$SYSTEM_WEBVIEW_RESULT" != "success" ] || [ "$LATEST_WEBVIEW_RESULT" != "success" ]; then
+            echo "::error::At least one Android 16 WebView provider smoke test failed."
+            exit 1
+          fi
       - name: Upload build, test, ADB, and logcat diagnostics
         if: always()
         uses: actions/upload-artifact@v4
