@@ -115,6 +115,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var historyRepository: HistoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var resumeRepository: ResumeRepository
+    private lateinit var tabSessionRepository: TabSessionRepository
     private lateinit var recentlyClosedRepository: RecentlyClosedRepository
     private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
@@ -211,6 +212,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         historyRepository = HistoryRepository(storage)
         settingsRepository = SettingsRepository(storage)
         resumeRepository = ResumeRepository(storage)
+        tabSessionRepository = TabSessionRepository(storage)
         recentlyClosedRepository = RecentlyClosedRepository(storage)
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
@@ -1099,19 +1101,21 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun restorePersistedTabs() {
-        val entries = resumeRepository.list()
-        if (entries.isEmpty()) {
+        val snapshot = tabSessionRepository.restore()
+        if (snapshot.tabs.isEmpty()) {
             createTab()
             return
         }
-        entries.forEach { entry ->
+        snapshot.tabs.forEach { entry ->
             val webView = createTrackedWebView()
             val tab = tabManager.add(webView)
-            tab.title = entry.title.ifBlank { entry.url }
+            tab.title = entry.title.ifBlank { entry.url.ifBlank { "New Tab" } }
             tab.url = entry.url
-            loadUrlInTab(tab, entry.url)
+            tab.isDesktopMode = entry.isDesktopMode
+            if (entry.url.isBlank()) showWelcomePage(webView)
+            else loadUrlInTab(tab, entry.url)
         }
-        tabManager.selectAt(0)
+        tabManager.selectAt(snapshot.activeIndex)
         showActiveTab()
     }
 
@@ -1489,25 +1493,18 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun saveResumeSession() {
-        val tabs = tabManager.tabs
-        val activeTab = tabManager.activeTab
-        val baseTimestamp = System.currentTimeMillis()
-        val snapshots = tabs.mapIndexedNotNull { index, tab ->
+    private fun saveTabSession() {
+        val tabs = tabManager.tabs.map { tab ->
             val url = tab.webView.url.orEmpty().ifBlank { tab.url }
-            if ((url.startsWith("https://") || url.startsWith("http://")) &&
-                !SavedPageRepository.isSavedPageUrl(url)
-            ) {
-                val priority = if (tab == activeTab) tabs.size + 1L else (tabs.size - index).toLong()
-                Triple(url, tab.title, baseTimestamp + priority)
-            } else null
+            TabSessionEntry(
+                url = url,
+                title = tab.webView.title.orEmpty().ifBlank { tab.title },
+                isDesktopMode = tab.isDesktopMode
+            )
         }
-        if (snapshots.isNotEmpty()) {
-            storageExecutor.execute {
-                snapshots.forEach { (url, title, updatedAt) ->
-                    runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
-                }
-            }
+        val activeIndex = tabManager.activeIndex
+        storageExecutor.execute {
+            runCatching { tabSessionRepository.save(tabs, activeIndex) }
         }
     }
 
@@ -2931,7 +2928,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     override fun onPause() {
-        saveResumeSession()
+        saveTabSession()
         if (!isInPictureInPictureMode) {
             resumeOnlinePlayerOnReturn = onlinePlayerView?.shouldResumePlayback() == true
             onlinePlayerView?.pausePlayback()
