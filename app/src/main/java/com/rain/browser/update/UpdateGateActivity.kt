@@ -346,7 +346,7 @@ class UpdateGateActivity : Activity() {
     }
 
     companion object {
-        private const val AUTO_UPDATE_ENABLED = false
+        private const val AUTO_UPDATE_ENABLED = true
         private const val RELEASES_API = "https://api.github.com/repos/phukthaisongp1-collab/Rain/releases"
         private const val UPDATE_METADATA_ASSET = "rain-update.json"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
