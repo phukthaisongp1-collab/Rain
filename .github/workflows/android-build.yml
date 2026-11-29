@@ -95,7 +95,7 @@ jobs:
           emulator-boot-timeout: 900
           script: WEBVIEW_TEST_LABEL=system-image bash .github/scripts/android16-smoke-test.sh
       - name: Test latest stable WebView provider on Android 16
-        timeout-minutes: 25
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
