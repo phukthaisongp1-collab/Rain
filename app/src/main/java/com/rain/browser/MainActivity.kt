@@ -204,7 +204,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         permissionManager = PermissionManager(this)
         val storage = SqliteStorage(this)
         savedPageRepository = SavedPageRepository(this, storage)
-        webViewFactory = WebViewFactory(this, savedPageRepository)
+        webViewFactory = WebViewFactory(this)
         bookmarkRepository = BookmarkRepository(storage)
         historyRepository = HistoryRepository(storage)
         settingsRepository = SettingsRepository(storage)
@@ -1585,19 +1585,15 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun openSavedPage(id: String) {
         val page = savedPageRepository.get(id)
-        val archiveUrl = savedPageRepository.archiveUrl(id)
-        if (page == null || archiveUrl == null) {
+        val archiveUri = savedPageRepository.contentUri(id)
+        if (page == null || archiveUri == null) {
             Toast.makeText(this, R.string.saved_page_missing, Toast.LENGTH_LONG).show()
             return
         }
-        val tab = tabManager.activeTab ?: run {
-            createTab()
-            tabManager.activeTab
-        } ?: return
-        tab.title = page.title
-        tab.url = archiveUrl
-        tab.webView.loadUrl(archiveUrl)
-        showActiveTab()
+        startActivity(
+            Intent(this, com.rain.browser.library.SavedPageViewerActivity::class.java)
+                .putExtra(com.rain.browser.library.SavedPageViewerActivity.EXTRA_SAVED_PAGE_ID, id)
+        )
     }
 
     private fun showResumeDialog() {
