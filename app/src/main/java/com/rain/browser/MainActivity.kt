@@ -1628,7 +1628,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun showRecentlyClosedDialog() {
         val entries = recentlyClosedRepository.list()
-        val labels = entries.map { it.title.ifBlank { it.url } + "\\n" + it.url }.toTypedArray()
+        val labels = entries.map { it.title.ifBlank { it.url } + "\n" + it.url }.toTypedArray()
         val builder = AlertDialog.Builder(this)
             .setTitle(R.string.menu_recently_closed)
             .setItems(labels) { _, which ->
