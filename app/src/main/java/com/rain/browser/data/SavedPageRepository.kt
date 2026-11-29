@@ -132,7 +132,7 @@ class SavedPageRepository(
     }.getOrDefault(false)
 
     private fun isValidId(value: String): Boolean = runCatching {
-        UUID.fromString(value).toString() == value.lowercase(Locale.ROOT)
+        UUID.fromString(value).toString() == value
     }.getOrDefault(false)
 
     companion object {
@@ -151,7 +151,7 @@ class SavedPageRepository(
                 uri.userInfo == null &&
                 uri.query == null &&
                 uri.fragment == null &&
-                Regex("^/saved-pages/[0-9a-fA-F-]{36}\\.mht$").matches(uri.path.orEmpty())
+                Regex("^/saved-pages/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.mht$").matches(uri.path.orEmpty())
         }.getOrDefault(false)
     }
 }
@@ -163,10 +163,10 @@ class SavedPageAssetLoader(repository: SavedPageRepository) {
     private val assetLoader = WebViewAssetLoader.Builder()
         .addPathHandler("/saved-pages/", object : WebViewAssetLoader.PathHandler {
             override fun handle(path: String): WebResourceResponse? {
-                val id = path.substringAfterLast('/').removeSuffix(SavedPageRepository.ARCHIVE_EXTENSION)
-                if (!Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-                        .matches(id)
-                ) return notFoundResponse()
+                val archiveName = path.removePrefix("/")
+                val match = Regex("^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.mht$")
+                    .matchEntire(archiveName) ?: return notFoundResponse()
+                val id = match.groupValues[1]
 
                 val file = repository.openArchiveFile(id) ?: return notFoundResponse()
                 return runCatching {
@@ -176,7 +176,7 @@ class SavedPageAssetLoader(repository: SavedPageRepository) {
         })
         .build()
 
-    fun shouldInterceptRequest(uri: Uri): WebResourceResponse? {
+    fun shouldInterceptRequest(uri: Uri, isForMainFrame: Boolean): WebResourceResponse? {
         if (!uri.scheme.equals("https", true) ||
             !uri.host.equals(SavedPageRepository.ASSET_HOST, true) ||
             uri.port != -1 ||
@@ -185,6 +185,7 @@ class SavedPageAssetLoader(repository: SavedPageRepository) {
             uri.fragment != null ||
             !uri.path.orEmpty().startsWith("/saved-pages/")
         ) return null
+        if (!isForMainFrame) return notFoundResponse()
 
         return assetLoader.shouldInterceptRequest(uri) ?: notFoundResponse()
     }
