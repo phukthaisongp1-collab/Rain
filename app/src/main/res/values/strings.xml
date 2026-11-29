@@ -29,6 +29,11 @@
     <string name="menu_section_page_tools">Page tools</string>
     <string name="menu_section_site_privacy">Site and privacy</string>
     <string name="menu_section_rain">RAIN features</string>
+    <string name="menu_print_page">Print page</string>
+    <string name="menu_print_unavailable">No page is available to print.</string>
+    <string name="menu_print_service_unavailable">Android print service is unavailable on this device.</string>
+    <string name="menu_print_failed">Could not start the print job.</string>
+    <string name="menu_print_job_name">RAIN - %1$s</string>
     <string name="menu_find_in_page">Find in page</string>
     <string name="menu_find_in_page_hint">Find on this page</string>
     <string name="menu_find_in_page_count">%1$d of %2$d matches</string>
