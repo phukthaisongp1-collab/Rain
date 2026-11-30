@@ -84,7 +84,9 @@ class Media3PlayerEngine(
         val uri = source.toMediaUri()
         val mediaItem = MediaItem.Builder()
             .setUri(uri)
-            .apply { mimeType?.takeIf { it.isNotBlank() }?.let(::setMimeType) }
+            .apply {
+                if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+            }
             .build()
         player.setMediaItem(mediaItem)
         player.prepare()
@@ -110,7 +112,7 @@ class Media3PlayerEngine(
     }
 
     override fun setVideoScalingMode(mode: Int) {
-        if (!released && !failed) player.videoScalingMode = mode
+        if (!released && !failed) player.setVideoScalingMode(mode)
     }
 
     override fun tracks(): List<PlayerTrack> {
