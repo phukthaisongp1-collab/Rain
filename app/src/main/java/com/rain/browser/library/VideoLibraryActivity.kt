@@ -555,7 +555,7 @@ class VideoLibraryActivity : Activity() {
         }
         button.setTextColor(Color.rgb(236, 247, 255))
         button.isAllCaps = false
-        button.minHeight = dp(44)
+        button.minimumHeight = dp(44)
         button.setPadding(dp(10), dp(6), dp(10), dp(6))
     }
 
