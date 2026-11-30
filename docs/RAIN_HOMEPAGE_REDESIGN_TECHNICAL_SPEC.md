@@ -1,0 +1,213 @@
+# RAIN Browser — Homepage Redesign Technical Specification
+
+- **Status:** DRAFT — prepared for CEO/PM review; implementation is NOT authorized until explicit approval of this specification and the commercial/data-source gates below.
+- **Prepared:** 2026-11-30
+- **Target app:** RAIN Browser Android (existing Kotlin/WebView application)
+- **Design system:** Existing approved RAIN Cyberpunk Neon Kawaii theme.
+- **Existing implementation baseline:** `feature/chrome-like-menu-implementation`; do not modify this branch as part of this documentation-only task.
+- **Related project rules:** `docs/RAIN_WORKING_RULES_AND_TRACKING.md`
+- **Related project tracker:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md`
+
+## 1. Purpose and approved product direction
+
+Replace the current fixed Google-only welcome/home page with a RAIN-owned information dashboard containing six user-selected destinations/content areas. The dashboard is a browser start page, not a replacement for the websites themselves. Selecting a headline/card opens the relevant original website/article in the existing browser tab flow.
+
+The six areas and owner-selected content are:
+
+| Slot | Source | Required content |
+|---|---|---|
+| 1 | Google | Normal Google homepage, unchanged; this remains the search entry |
+| 2 | SIAMSPORT | Newly updated sports-news headlines |
+| 3 | Investing.com | Stock-market board and stock charts |
+| 4 | Windy | Local weather for the user's current area; today's forecast is primary, followed by a 7-day forecast |
+| 5A | Government Lottery Office (GLO) | Official lottery results page/data during the specified date windows |
+| 5B | The Verge | Latest technology news presented in Thai |
+| 6 | GOAL | Latest football news in Thai |
+
+Slot 5 intentionally contains two sources. It must not be treated as a seventh layout slot.
+
+## 2. Visual and interaction requirements
+
+1. Use the existing Neon Kawaii tokens, typography, local assets, spacing and component conventions already implemented in RAIN. Do not create a second theme or introduce an unrelated visual language.
+2. Use dark surfaces with the approved cyan/magenta accents. News text, stock values, weather values and source labels must remain legible; glow is decorative and must not reduce contrast.
+3. Preserve the existing app toolbar/address bar, tab system, navigation policy, WebView security boundaries, private-browsing process boundary and existing browser actions.
+4. The dashboard itself is RAIN-owned UI. Third-party website content opened in a browser tab remains site-controlled and must not be restyled or rewritten.
+5. Cards must show a clear source identity, last-updated time where data is refreshed, loading state, empty state, stale-data state and recoverable error state.
+6. Tapping a news headline opens its canonical source URL in the current normal tab unless the user explicitly chooses a new-tab action. Tapping the Google area opens the normal Google homepage/search experience. Tapping market/weather/GLO source controls opens the relevant source page.
+7. Avoid auto-opening external tabs, popups or background pages. Refreshing data must not create browser tabs.
+8. Support narrow Android screens, large system font scale, portrait/landscape, TalkBack labels and touch targets consistent with the existing accessibility baseline.
+9. No ads, third-party scripts, remote executable code, or hidden tracking are to be injected into the dashboard.
+
+## 3. Slot behavior
+
+### 3.1 Google — normal homepage
+
+- Display the normal Google homepage/search experience as currently expected by the user.
+- Preserve the existing search engine preference as a separate setting; do not silently change the selected search engine.
+- Do not convert this slot into a Google news feed or custom search-results scraper.
+
+### 3.2 SIAMSPORT — latest sports news
+
+- Show the newest available sports-news items, with title, thumbnail when legitimately provided, publication time and source attribution.
+- Prefer an official RSS/feed/API or an explicitly licensed embed.
+- Do not scrape undocumented HTML endpoints or copy full article bodies/images without permission.
+- If only a headline/feed summary is licensed/available, show that limited preview and open SIAMSPORT for the full story.
+- The exact feed endpoint, update cadence, image permissions and attribution must be verified during implementation research before selecting an adapter.
+
+### 3.3 Investing.com — stock board and charts
+
+- The user specifically requested a stock board and stock charts, not generic financial headlines.
+- Prefer Investing.com's officially offered embeddable webmaster widgets, subject to their current terms and the exact widget's mobile/responsive behavior.
+- Investing.com support currently states that it does not offer public API access and directs developers to its embeddable widgets; do not scrape private endpoints or reverse-engineer the app/site.
+- The exact instruments/markets to display, default market, chart timeframe, and widget selection remain unspecified and must be confirmed before implementation.
+- Show provider attribution and any required branding/disclaimer. Never fabricate or extrapolate delayed/real-time status.
+- If the permitted official widget cannot be embedded in the Android dashboard reliably, show a source card that opens Investing.com rather than using an unsupported scraping workaround.
+
+### 3.4 Windy — local weather today + 7 days
+
+- Ask Android for location permission only when needed and explain that location is used to show local weather.
+- Use foreground/while-in-use location only; no background location, geofencing or continuous tracking.
+- If permission is denied or location is unavailable, provide manual location selection and do not block the rest of the dashboard.
+- Today's forecast is the primary presentation. Show the next 7 days as secondary, compact forecast information.
+- Clearly label forecast issue/update time, units and weather source/model when available. Never present sample/test values as live weather.
+- Windy's Point Forecast API provides machine-readable forecasts for coordinates. Its published testing tier returns randomized/modified values and is for development only; it is not permitted for production integration. The published Professional tier is paid (currently listed at €990/year) and has usage/model restrictions. API terms also impose key-protection, attribution, use and redistribution restrictions.
+- Therefore no Windy API key may be embedded in the APK, no trial/test key may be used in production, and no paid subscription may be purchased or assumed without CEO approval. Before implementation, obtain written confirmation that the intended display and data flow in a publicly distributed browser app are permitted by Windy's current terms. If not approved, the slot must open Windy.com and any alternate weather-data provider requires separate CEO approval.
+- Windy logo/attribution requirements and model/source attribution must be respected if licensed integration is approved.
+
+### 3.5 GLO — official lottery results on specified dates
+
+- Use the official Government Lottery Office data catalogue/API where available; do not scrape unofficial result aggregators.
+- Show the official results page/data during these local Thailand date windows:
+  - From the 29th day of the previous calendar month through the 3rd day of the current month, inclusive.
+  - From the 15th through the 18th day of the current month, inclusive.
+- Evaluate windows using the `Asia/Bangkok` calendar date. Handle month/year rollover correctly (including January).
+- Outside these windows, hide the detailed result panel or show a compact next-draw/official-results entry; do not show stale results as if newly drawn.
+- On a scheduled draw date, show results only after the official source publishes them. If the source has not published results yet, clearly state that results are not yet available.
+- Official draw dates may be changed by GLO; the app must follow the official published draw date rather than assuming every draw is always on the 1st and 16th.
+- Show draw date, source and retrieval/update time. Provide a direct link to the official GLO result page.
+- Verify current API schema, access conditions, rate limits, data licence and response behavior before implementation.
+
+### 3.6 The Verge — latest technology news in Thai
+
+- Show latest technology-news headlines from The Verge with a permitted thumbnail, original publication time, Thai title and Thai summary.
+- Prefer an official RSS/feed or licensed syndication source. Do not scrape article pages or copy full article text/images without permission.
+- Thai translation must be generated only from content RAIN is permitted to process. The default preview should be a translated headline and short summary, not a republished full article.
+- Each item must retain the original title/source, canonical article URL, original publication date and a clear link to the English original.
+- Translation provider, API, cost/quota, key storage, privacy/data transfer, retention and failure behavior are unresolved. No external translation service, SDK or API key may be added before explicit CEO approval.
+- If translation is unavailable, show the original headline with a clear English label and allow opening the original; never show a failed or partial translation as complete.
+
+### 3.7 GOAL — latest football news in Thai
+
+- Show latest football-news headlines and permitted thumbnails.
+- Prefer GOAL's official Thai-language edition/feed where it supplies the relevant story; use that instead of translating English content when possible.
+- If an item is only available in English, translation follows the same provider approval, rights, privacy and attribution requirements as The Verge.
+- Do not copy full article text or images without permission. Open the canonical GOAL article when selected.
+- Show source, publication time and a clear unavailable/stale state.
+
+## 4. Data acquisition and security architecture constraints
+
+This document does not approve a new app architecture. During implementation planning, inspect the exact current branch source and propose the smallest compatible integration with the existing MainActivity/home-page lifecycle and Neon UI components.
+
+Required constraints:
+- No undocumented HTML scraping, private API reverse engineering, bypassing paywalls, authentication, bot controls or access restrictions.
+- Use official public APIs, documented feeds, licensed widgets or source-page navigation only.
+- Do not embed provider secrets/API keys in the APK. Any provider requiring a protected secret needs an approved secure backend or must be excluded; adding a backend is not authorized by this specification.
+- Do not add new network, analytics, advertising or translation dependencies without a specific approved rationale.
+- Use HTTPS, strict host allowlists for provider requests, bounded response sizes/timeouts, safe parsing and graceful error handling.
+- Do not execute third-party JavaScript in a privileged WebView or expose NativeBridge to dashboard content.
+- Do not forward browser cookies, credentials, location or other personal data to news/market providers.
+- Location coordinates may be sent only to the approved weather provider after permission and terms approval; do not retain precise location beyond the minimum required for the selected experience.
+- Cache only what source terms permit. Display data freshness; do not present cached content as current.
+- Refresh only while the dashboard is visible or on an explicitly approved refresh schedule. No continuous background polling or background location.
+- User can refresh manually. Network failures must not prevent normal browser navigation or opening Google.
+
+## 5. Proposed default presentation (subject to CEO/PM approval)
+
+- Google search/home panel at the top.
+- SIAMSPORT and GOAL news cards grouped as sports/football news.
+- Investing.com board/chart panel.
+- Windy today panel with compact 7-day strip.
+- A combined GLO + The Verge section with an internal switch or two clearly separated sub-cards; the GLO result panel follows its date-window rule.
+- Use responsive single-column cards on narrow screens and compact two-column arrangements only where content remains readable.
+- Show a small source label and relative/absolute update time on every dynamic panel.
+- Do not auto-rotate, auto-play or move content unexpectedly.
+
+The ordering above is a proposal, not a separately confirmed user decision. The user's confirmed decisions are the six source/content selections in Section 1.
+
+## 6. Refresh, cache and failure behavior — proposed defaults
+
+These are implementation defaults for review, not final approvals:
+- News feeds: refresh on dashboard entry when cached data is stale; proposed freshness window 15 minutes.
+- Market widget: follow the official widget's refresh behavior and data-delay disclosures; do not independently poll or scrape.
+- Weather: refresh on dashboard entry when stale; proposed freshness window 60 minutes; location lookup only after permission.
+- GLO: check official results on dashboard entry during the specified windows; outside those windows do not poll for result updates.
+- Translation: translate once per new permitted feed item and cache only as allowed by the source/provider terms.
+- Add manual refresh and per-panel retry.
+- Preserve last successful content with a visible stale timestamp when refresh fails.
+- Proposed maximum card counts: 5 sports headlines, 5 technology headlines, 5 football headlines. These are proposed limits to keep the start page concise.
+
+All cache durations and card counts require final approval or may be adjusted in the final task breakdown.
+
+## 7. Licensing, provider and decision gates
+
+The following are hard gates; they must not be silently resolved by scraping or by incurring cost:
+
+| Gate | Current finding | Required decision before implementation |
+|---|---|---|
+| Windy data | Point Forecast test data is not production data; Professional plan currently lists €990/year; published terms impose use, key, attribution and redistribution restrictions | CEO must approve cost and receive confirmation that the RAIN public app use is licensed; otherwise choose Windy website-only or approve another provider |
+| Investing.com | No public API; official support points to embeddable webmaster widgets and their terms | Confirm the exact widgets/instruments and terms; no scraping fallback |
+| News sources | Official feeds/API availability and thumbnail/republication permissions must be checked per source | Use only documented/licensed fields; headline-only fallback where necessary |
+| Translation | Provider, cost, quotas and personal-data processing are undecided | CEO approval required before adding provider/dependency/key |
+| GLO | Official catalogue exposes API resources for latest and date-specific results | Verify schema, auth, limits and permitted use before integration |
+| Homepage order/layout | Content selection is approved; exact layout/order is not fully decided | Approve the proposed presentation or amend it before implementation |
+
+## 8. Acceptance criteria
+
+- HP-01: New normal tabs and Home show the RAIN dashboard; Google remains available as the normal Google search/home panel.
+- HP-02: Existing search-engine preference remains unchanged and independent of the dashboard.
+- HP-03: SIAMSPORT panel displays only successfully retrieved, attributable latest sports headlines and opens canonical source URLs.
+- HP-04: Investing.com panel uses an approved official widget or opens the source page; no scraped/private API data is used.
+- HP-05: Weather uses a permitted production data source, shows today's forecast first and 7-day forecast second, and requests location only with user permission.
+- HP-06: Denied/unavailable location offers manual location selection and leaves other dashboard panels usable.
+- HP-07: GLO result display follows the exact Thailand date windows and only shows results confirmed by the official source.
+- HP-08: The Verge displays permitted latest headlines with Thai headline/summary only when an approved translation path is available; original source and URL remain accessible.
+- HP-09: GOAL displays latest Thai football headlines; English-only items are translated only through an approved provider.
+- HP-10: Each panel has loading, empty, stale, retry and error states; one provider failure does not break the rest of the dashboard.
+- HP-11: No undocumented scraping, paywall bypass, private endpoint reverse engineering, secret embedded in APK, or unauthorized full-article republication.
+- HP-12: Dashboard uses the existing Neon design system and remains accessible at supported screen sizes/font scales.
+- HP-13: Opening a story uses existing tab/navigation behavior and does not create unexpected tabs or bypass navigation guards.
+- HP-14: Existing tab/session restoration, bookmarks, downloads, private browsing, menu, update gate and release behavior are not regressed.
+- HP-15: Tests cover date-window boundaries/month rollover, feed parsing, malformed/oversized responses, stale cache, translation failure, location denied, and provider/network errors.
+- HP-16: Documentation records provider terms, attribution, credentials/configuration, data freshness and limitations.
+
+## 9. Required implementation research before coding
+
+1. Re-read the active working rules, master tracker and this approved specification.
+2. Inspect the latest implementation branch files and exact existing home-page flow; do not rely on old file names or memory.
+3. Identify the current Google home URL and search engine preference boundaries.
+4. Verify official feed/API/widget endpoints and current terms for SIAMSPORT, Investing.com, Windy, GLO, The Verge and GOAL.
+5. Confirm translation-provider selection and CEO approval before integration.
+6. Resolve the Windy licensing/cost gate before any production integration.
+7. Produce a file-level implementation plan with additive/minimal integration and test plan.
+8. Only then implement on a dedicated feature branch and submit a PR. Do not merge or publish an APK without separate explicit approval.
+
+## 10. Explicit non-goals
+
+- Replacing the WebView engine or changing browser architecture.
+- Replacing the approved Neon theme.
+- Changing app identity, applicationId, Keystore, Signing Certificate, version/signing policy or Release workflow.
+- Changing existing search-engine settings.
+- Adding background location or continuous tracking.
+- Scraping private endpoints or republishing full copyrighted articles.
+- Adding a translation service, paid data subscription, server/backend or new dependency without approval.
+- Merging PRs, publishing an Official APK or creating a GitHub Release.
+
+## 11. Owner decisions still required
+
+1. Approve the proposed dashboard ordering and combined slot-5 presentation.
+2. Select/approve Windy integration only after reviewing the actual license and price; website-only is the safe fallback.
+3. Select a translation provider and approve any cost/data transfer, or accept original-language fallback.
+4. Confirm which stock market/instruments and chart timeframe Investing.com should show.
+5. Approve proposed refresh intervals and card limits, or provide alternatives.
+
+**Implementation status:** Not started. This is a planning/specification document only. No application source code, manifest, dependencies, release settings, Keystore, Signing Certificate or Release workflow were changed.
