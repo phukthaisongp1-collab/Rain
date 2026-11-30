@@ -32,15 +32,16 @@ class TabOverviewDialog(
     fun show() {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(7, 11, 32))
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF111A38.toInt(), 0xFF0A1028.toInt(), 0xFF070B20.toInt())).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF315078.toInt()) }
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val countLabel = TextView(context).apply {
-            textSize = 18f
+            textSize = 20f
+            letterSpacing = 0.02f
             setTextColor(Color.rgb(73, 242, 255))
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
@@ -49,7 +50,7 @@ class TabOverviewDialog(
             text = "+"
             textSize = 30f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(7, 11, 32))
+            setTextColor(Color.rgb(236, 247, 255))
             contentDescription = context.getString(R.string.action_new_tab)
             background = neonButton()
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
@@ -61,7 +62,7 @@ class TabOverviewDialog(
         val scroll = ScrollView(context).apply {
             isFillViewport = true
             clipToPadding = false
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(dp(2), dp(10), dp(2), dp(10))
         }
         val grid = GridLayout(context).apply {
             columnCount = 2
@@ -158,12 +159,9 @@ class TabOverviewDialog(
     private fun createCard(tab: BrowserTab, isActive: Boolean): View {
         val card = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                setColor(Color.rgb(17, 26, 56))
-                cornerRadius = dp(14).toFloat()
-                setStroke(
-                    dp(if (isActive) 2 else 1),
-                    if (isActive) Color.rgb(73, 242, 255) else Color.rgb(169, 139, 255)
-                )
+                setColor(Color.rgb(14, 22, 48))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(if (isActive) 2 else 1), if (isActive) Color.rgb(73, 242, 255) else Color.rgb(91, 111, 165))
             }
             isClickable = true
             isFocusable = true
@@ -177,13 +175,14 @@ class TabOverviewDialog(
             setBackgroundColor(Color.rgb(24, 36, 73))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(142)
+                dp(116)
             )
             createThumbnail(tab)?.let { setImageBitmap(it) }
         }
         val title = TextView(context).apply {
             text = tab.title.ifBlank { tab.url.ifBlank { "New Tab" } }
             textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.rgb(236, 247, 255))
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -191,7 +190,7 @@ class TabOverviewDialog(
         }
         val url = TextView(context).apply {
             text = tab.url
-            textSize = 11f
+            textSize = 10.5f
             setTextColor(Color.rgb(167, 184, 216))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -243,9 +242,9 @@ class TabOverviewDialog(
 
     private fun neonButton() = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        setColor(Color.rgb(18, 60, 86))
-        setStroke(dp(2), Color.rgb(73, 242, 255))
-        cornerRadius = dp(24).toFloat()
+        setColor(Color.rgb(20, 58, 82))
+        setStroke(dp(1), Color.rgb(73, 242, 255))
+        cornerRadius = dp(16).toFloat()
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
