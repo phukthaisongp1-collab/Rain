@@ -16,7 +16,8 @@ enum class VideoStatus {
     FAILED,
     FAILED_CORRUPTED,
     CANCELED,
-    MISSING
+    MISSING,
+    PAUSED_STORAGE
 }
 
 data class VideoRecord(
@@ -68,7 +69,7 @@ class VideoRepository(
             "Thumbnail URL must be blank or a valid HTTP(S) URL."
         }
         require(now >= 0L) { "Timestamp must not be negative." }
-        val safeTitle = title.trim().take(MAX_TITLE_LENGTH).ifBlank { url }
+        val safeTitle = sanitizeDisplayTitle(title)
         val record = VideoRecord(
             id = UUID.randomUUID().toString(),
             url = url,
@@ -105,6 +106,10 @@ class VideoRepository(
         storage.query(TABLE, orderBy = "created_at DESC")
             .mapNotNull { it.toRecord() }
             .filter { status == null || it.status == status }
+
+    /** Returns records whose source URL matches exactly; query parameters are significant. */
+    fun findByUrl(url: String): List<VideoRecord> =
+        list().filter { it.url == url }
 
     fun updateTransfer(
         id: String,
@@ -153,7 +158,7 @@ class VideoRepository(
         bytesDownloaded: Long,
         now: Long = System.currentTimeMillis()
     ): VideoRecord? {
-        if (bytesDownloaded < 0L || bytesDownloaded > 4L * 1024L * 1024L * 1024L || now < 0L) return null
+        if (bytesDownloaded < 0L || now < 0L) return null
         val current = get(id) ?: return null
         if (current.mimeType != HLS_MEDIA_MIME_TYPE || current.status != VideoStatus.DOWNLOADING) return null
         return current.copy(
@@ -321,6 +326,26 @@ class VideoRepository(
         ).also(::persist)
     }
 
+    fun markPausedForStorage(
+        id: String,
+        reason: String,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.status !in setOf(
+                VideoStatus.QUEUED,
+                VideoStatus.DOWNLOADING,
+                VideoStatus.VERIFYING
+            ) || now < 0L
+        ) return null
+        return current.copy(
+            status = VideoStatus.PAUSED_STORAGE,
+            downloadId = null,
+            lastError = reason.trim().take(MAX_ERROR_LENGTH),
+            updatedAt = now
+        ).also(::persist)
+    }
+
     fun markFailed(id: String, reason: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
         if (current.status == VideoStatus.READY || now < 0L) return null
@@ -370,11 +395,19 @@ class VideoRepository(
 
     fun resetForRetry(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
-        if (current.status !in setOf(VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED, VideoStatus.MISSING) || now < 0L) return null
+        if (current.status !in setOf(
+                VideoStatus.FAILED,
+                VideoStatus.FAILED_CORRUPTED,
+                VideoStatus.CANCELED,
+                VideoStatus.MISSING,
+                VideoStatus.PAUSED_STORAGE
+            ) || now < 0L
+        ) return null
         return current.copy(
             bytesDownloaded = 0L,
             downloadId = null,
-            filePath = "",
+            // Keep the final managed path so a validated replacement can atomically replace it.
+            filePath = current.filePath,
             status = VideoStatus.QUEUED,
             lastError = "",
             etag = "",
@@ -393,8 +426,8 @@ class VideoRepository(
         candidateFile: File? = null
     ): VideoRecord {
         val currentFile = current.filePath.takeIf { it.isNotBlank() }?.let(::File)
-        val safeManagedPath = sequenceOf(candidateFile, currentFile).filterNotNull().firstNotNullOfOrNull { file ->
-            file.takeIf { it.isFile && ManagedVideoPathPolicy.isManagedFile(managedDirectory, it) }
+        val safeManagedPath = sequenceOf(currentFile, candidateFile).filterNotNull().firstNotNullOfOrNull { file ->
+            file.takeIf { ManagedVideoPathPolicy.isManagedFile(managedDirectory, it) }
                 ?.canonicalPath
         }.orEmpty()
         return current.copy(
@@ -462,6 +495,22 @@ class VideoRepository(
         )
     }.getOrNull()
 
+    private fun sanitizeDisplayTitle(value: String): String {
+        val trimmed = value.trim()
+        val isSourceUrl = trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) ||
+            trimmed.startsWith("www.", ignoreCase = true) ||
+            trimmed.contains("://")
+        if (isSourceUrl) return DEFAULT_VIDEO_TITLE
+
+        val sanitized = trimmed
+            .replace(DISALLOWED_TITLE_CHARACTERS, " ")
+            .replace(EXCESS_WHITESPACE, " ")
+            .trim()
+            .take(MAX_TITLE_LENGTH)
+        return sanitized.ifBlank { DEFAULT_VIDEO_TITLE }
+    }
+
     private fun isSafeWebUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
         (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
@@ -470,12 +519,15 @@ class VideoRepository(
 
     private companion object {
         const val TABLE = "videos"
+        const val DEFAULT_VIDEO_TITLE = "วิดีโอออนไลน์"
         const val MAX_TITLE_LENGTH = 512
+        val DISALLOWED_TITLE_CHARACTERS = Regex("[\\p{Cc}/\\\\:*?\"<>|]")
+        val EXCESS_WHITESPACE = Regex("\\s+")
         const val MAX_MIME_LENGTH = 128
         const val MAX_HEADER_LENGTH = 1024
         const val MAX_ERROR_LENGTH = 512
         const val CONTAINER_PREFIX_BYTES = 32
-        const val VIDEO_RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1000L
+        const val VIDEO_RETENTION_MILLIS = 7L * 24L * 60L * 60L * 1000L
         val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
     }
 }
