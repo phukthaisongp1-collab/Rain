@@ -1,6 +1,16 @@
 package com.rain.browser.player
 
-data class PlayerTrack(val index: Int, val type: Int, val language: String, val label: String)
+import androidx.media3.common.C
+
+data class PlayerTrack(
+    val index: Int,
+    val type: Int,
+    val language: String,
+    val label: String,
+    val selected: Boolean = false,
+    val groupIndex: Int = -1,
+    val trackIndex: Int = -1
+)
 
 interface PlayerEngine {
     fun play()
@@ -12,8 +22,15 @@ interface PlayerEngine {
     fun selectTrack(index: Int)
     fun deselectTrack(index: Int)
     fun selectedTrack(type: Int): Int?
+    fun setAutoVideoQuality() = Unit
     fun position(): Long
     fun duration(): Long
     fun isPlaying(): Boolean
     fun release()
+
+    companion object {
+        const val TRACK_TYPE_AUDIO = C.TRACK_TYPE_AUDIO
+        const val TRACK_TYPE_VIDEO = C.TRACK_TYPE_VIDEO
+        const val TRACK_TYPE_TEXT = C.TRACK_TYPE_TEXT
+    }
 }
