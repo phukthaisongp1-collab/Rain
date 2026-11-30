@@ -68,7 +68,7 @@ class VideoRepository(
             "Thumbnail URL must be blank or a valid HTTP(S) URL."
         }
         require(now >= 0L) { "Timestamp must not be negative." }
-        val safeTitle = title.trim().take(MAX_TITLE_LENGTH).ifBlank { url }
+        val safeTitle = sanitizeDisplayTitle(title)
         val record = VideoRecord(
             id = UUID.randomUUID().toString(),
             url = url,
@@ -466,6 +466,22 @@ class VideoRepository(
         )
     }.getOrNull()
 
+    private fun sanitizeDisplayTitle(value: String): String {
+        val trimmed = value.trim()
+        val isSourceUrl = trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) ||
+            trimmed.startsWith("www.", ignoreCase = true) ||
+            trimmed.contains("://")
+        if (isSourceUrl) return DEFAULT_VIDEO_TITLE
+
+        val sanitized = trimmed
+            .replace(DISALLOWED_TITLE_CHARACTERS, " ")
+            .replace(EXCESS_WHITESPACE, " ")
+            .trim()
+            .take(MAX_TITLE_LENGTH)
+        return sanitized.ifBlank { DEFAULT_VIDEO_TITLE }
+    }
+
     private fun isSafeWebUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
         (uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
@@ -474,7 +490,10 @@ class VideoRepository(
 
     private companion object {
         const val TABLE = "videos"
+        const val DEFAULT_VIDEO_TITLE = "วิดีโอออนไลน์"
         const val MAX_TITLE_LENGTH = 512
+        val DISALLOWED_TITLE_CHARACTERS = Regex("[\\p{Cc}/\\\\:*?\"<>|]")
+        val EXCESS_WHITESPACE = Regex("\\s+")
         const val MAX_MIME_LENGTH = 128
         const val MAX_HEADER_LENGTH = 1024
         const val MAX_ERROR_LENGTH = 512
