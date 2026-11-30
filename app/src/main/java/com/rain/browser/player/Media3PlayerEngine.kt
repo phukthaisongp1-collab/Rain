@@ -52,6 +52,7 @@ class Media3PlayerEngine(
     private var prepared = false
     private var failed = false
     private var released = false
+    private var selectedVideoOverride: TrackSelectionEntry? = null
 
     init {
         player.setVideoSurface(surface)
@@ -136,8 +137,13 @@ class Media3PlayerEngine(
                     C.TRACK_TYPE_TEXT -> "คำบรรยาย · ${languageLabel(language)}"
                     else -> "Track · ${languageLabel(language)}"
                 }
-                val selected = group.isTrackSelected(trackIndex)
-                trackEntries[id] = TrackSelectionEntry(groupIndex, trackIndex, type)
+                val entry = TrackSelectionEntry(groupIndex, trackIndex, type)
+                val selected = if (type == C.TRACK_TYPE_VIDEO) {
+                    selectedVideoOverride == entry
+                } else {
+                    group.isTrackSelected(trackIndex)
+                }
+                trackEntries[id] = entry
                 result += PlayerTrack(
                     index = id,
                     type = type,
@@ -158,8 +164,10 @@ class Media3PlayerEngine(
         val entry = trackEntries[index] ?: return
         val group = player.currentTracks.groups.getOrNull(entry.groupIndex) ?: return
         val override = TrackSelectionOverride(group.mediaTrackGroup, entry.trackIndex)
+        if (entry.type == C.TRACK_TYPE_VIDEO) selectedVideoOverride = entry
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
+            .clearOverridesOfType(entry.type)
             .setTrackTypeDisabled(entry.type, false)
             .addOverride(override)
             .build()
@@ -183,12 +191,15 @@ class Media3PlayerEngine(
 
     override fun setAutoVideoQuality() {
         if (released || failed) return
+        selectedVideoOverride = null
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .build()
     }
+
+    override fun isAutoVideoQuality(): Boolean = selectedVideoOverride == null
 
     override fun position(): Long =
         if (released || player.currentPosition == C.TIME_UNSET) 0L else player.currentPosition.coerceAtLeast(0L)
