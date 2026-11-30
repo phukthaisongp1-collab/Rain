@@ -375,7 +375,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - **Technical plan and task tracker:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Last updated:** 2026-11-30 — ปรับแผนตามข้อสรุป CEO ล่าสุดและเพิ่ม acceptance criteria/task breakdown
 - **Source audit:** เสร็จแล้ว 1/1; ตรวจ MainActivity, RainPlayerView, VideoPlayerActivity, VideoLibraryActivity, VideoRepository, VideoDownloadCoordinator, HlsDownloadService และ HlsSegmentDownloader
-- **Implementation:** 14/17 Offline Video implementation tasks completed and CI-verified (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); OV-08 source-reviewed with device acceptance pending; OV-15 implementation and OV-18 integrated-candidate verification passed Android Build #843 on exact head `022976b4f0e5f254f0b603c354adf7077ef88dd7`.
+- **Implementation:** 16/17 Offline Video implementation tasks completed and CI-verified (OV-02–OV-07, OV-09–OV-18); OV-08 source-reviewed with physical-device acceptance pending.
 - **Physical-device acceptance:** Not run; ต้องทำหลังติดตั้งแอป update ที่ได้รับอนุมัติเท่านั้น
 
 ### 6.1 ข้อกำหนดสำคัญที่ยืนยันแล้ว
@@ -404,7 +404,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Automated verification | OV-18 PR #71 Build #829, PR #73 Build #836, PR #75 Build #838, and integrated PR #76 Build #843 all passed their required CI stages; PR #76 was validated on the diagnostic head based on PR #75 |
 | Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
-**Progress accounting:** Source audit 1/1 completed; Offline Video implementation 14/17 CI-verified (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); OV-08 source-reviewed/device acceptance pending; OV-15 implementation and OV-18 integrated-candidate CI passed in Build #843; physical-device acceptance remains separately pending. Physical-device acceptance is tracked separately and excluded from GitHub development percentage.
+**Progress accounting:** Source audit 1/1 completed; Offline Video implementation 16/17 CI-verified (OV-02–OV-07, OV-09–OV-18); OV-08 source-reviewed/physical-device acceptance pending; physical-device acceptance remains separately pending. Physical-device acceptance is tracked separately and excluded from GitHub development percentage.
 
 ### 6.2.1 Implementation update — 2026-11-30
 
