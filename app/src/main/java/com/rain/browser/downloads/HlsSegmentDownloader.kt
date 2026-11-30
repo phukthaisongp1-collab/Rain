@@ -358,7 +358,7 @@ class HlsSegmentDownloader(
                 cancellation.throwIfCancelled()
 
                 if (encryptionKey != null) {
-                    val key = resolveKey(encryptionKey, keyCache)
+                    val key = resolveKey(encryptionKey, keyCache, cancellation)
                     val iv = encryptionKey.iv ?: sequenceIv(sequence)
                     decryptAes128(encryptedFile, destination, key, iv)
                     check(encryptedFile.delete()) { "Unable to remove encrypted HLS temporary data." }
@@ -401,7 +401,8 @@ class HlsSegmentDownloader(
 
     private fun resolveKey(
         encryptionKey: HlsEncryptionKey,
-        keyCache: ConcurrentHashMap<String, ByteArray>
+        keyCache: ConcurrentHashMap<String, ByteArray>,
+        cancellation: HlsDownloadCancellation
     ): ByteArray {
         require(encryptionKey.method == "AES-128") {
             "ไม่รองรับ HLS encryption method: \${encryptionKey.method}"
