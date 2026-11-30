@@ -241,4 +241,5 @@
     <string name="tab_group_ungroup_confirm">Remove the group “%1$s” and keep its tabs open?</string>
     <string name="dialog_continue">Continue</string>
     <string name="dialog_save">Save</string>
+    <string name="downloads_cancel_confirm">Cancel this download? Any partially downloaded file will be removed.</string>
 </resources>
