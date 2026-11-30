@@ -1533,11 +1533,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.isDesktopMode = entry.isDesktopMode
             tab.groupId = entry.groupId
             applyDesktopSettings(webView, entry.isDesktopMode)
-            val restoredState = entry.webViewState?.let(::decodeWebViewState)
-                ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
-            if (restoredState == null) {
-                if (entry.url.isBlank()) showWelcomePage(webView)
-                else loadUrlInTab(tab, entry.url)
+            if (entry.url.isBlank() ||
+                !com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(entry.url)
+            ) {
+                loadGoogleHomePage(webView)
+            } else {
+                val restoredState = entry.webViewState?.let(::decodeWebViewState)
+                    ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
+                if (restoredState == null) loadUrlInTab(tab, entry.url)
             }
         }
         tabManager.selectAt(snapshot.activeIndex)
@@ -1554,18 +1557,18 @@ class MainActivity : Activity(), WebViewCallbacks {
         val webView = createTrackedWebView()
         val tab = tabManager.add(webView)
         showActiveTab()
-        showWelcomePage(tab.webView)
+        loadGoogleHomePage(tab.webView)
         updateBrowserControls()
         saveTabSession()
     }
 
-    private fun showWelcomePage(webView: WebView) {
+    private fun loadGoogleHomePage(webView: WebView) {
         tabManager.findByWebView(webView)?.apply {
-            url = ""
-            title = "RAIN Search"
+            url = GOOGLE_HOME_URL
+            title = "Google"
         }
+        webView.loadUrl(GOOGLE_HOME_URL)
         updateBrowserControls()
-        webView.loadDataWithBaseURL(null, WELCOME_PAGE, "text/html", "UTF-8", null)
     }
 
     private fun escapeHtml(value: String): String = value
@@ -1577,10 +1580,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun loadHome() {
         val tab = tabManager.activeTab ?: return
-        tab.url = ""
-        tab.title = "New Tab"
-        showWelcomePage(tab.webView)
-        updateBrowserControls()
+        loadGoogleHomePage(tab.webView)
     }
 
     private fun openAddress() {
@@ -1599,11 +1599,11 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun loadUrlInTab(tab: BrowserTab, url: String) {
         if (url.isBlank()) {
-            showWelcomePage(tab.webView)
+            loadGoogleHomePage(tab.webView)
             return
         }
         if (!com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(url)) {
-            showWelcomePage(tab.webView)
+            loadGoogleHomePage(tab.webView)
             return
         }
         applyDesktopSettings(tab.webView, isDesktopForUrl(url))
@@ -1817,7 +1817,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
                 shortcuts.add(HomeShortcut(name, resolvedUrl))
                 saveHomeShortcuts(shortcuts)
-                tabManager.activeTab?.webView?.let(::showWelcomePage)
+                tabManager.activeTab?.webView?.let(::loadGoogleHomePage)
                 Toast.makeText(this, "Shortcut added", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
@@ -2949,11 +2949,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.url = state.getString(STATE_URL).orEmpty()
             tab.isDesktopMode = state.getBoolean(STATE_DESKTOP, false)
             tab.groupId = state.getString(STATE_GROUP_ID)
-            val restored = runCatching { webView.restoreState(state) }.getOrNull()
-            if (restored == null) {
-                if (tab.url.isBlank()) showWelcomePage(webView) else loadUrlInTab(tab, tab.url)
-            } else if (tab.url.isNotBlank()) {
-                applyDesktopSettings(webView, isDesktopForUrl(tab.url))
+            if (tab.url.isBlank() ||
+                !com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(tab.url)
+            ) {
+                loadGoogleHomePage(webView)
+            } else {
+                val restored = runCatching { webView.restoreState(state) }.getOrNull()
+                if (restored == null) loadUrlInTab(tab, tab.url)
+                else applyDesktopSettings(webView, isDesktopForUrl(tab.url))
             }
         }
         if (tabManager.tabs.isEmpty()) {
@@ -3910,6 +3913,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             VideoStatus.PAUSED_STORAGE
         )
 
+        const val GOOGLE_HOME_URL = "https://www.google.com/"
         const val MAX_WEBVIEW_STATE_BYTES = 512 * 1024
         const val STATE_TABS = "rain_state_tabs"
         const val STATE_ACTIVE_INDEX = "rain_state_active_index"

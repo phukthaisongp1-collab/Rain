@@ -1,6 +1,6 @@
 # RAIN Browser — Search Homepage Specification
 
-- Status: CEO-approved scope; implementation is consolidated into Draft PR #77 on integration/rain-0.1.6-candidate; exact-head CI status is tracked by the latest PR #77 check after the Android smoke process-lookup correction; physical-device acceptance pending
+- Status: Original H-01 custom homepage shipped in RAIN 0.1.6. CEO-approved follow-up H-02 (2026-12-01) supersedes its homepage presentation: use the live Google Search website as the forced homepage; implementation is tracked in PR for RAIN 0.1.7.
 - Approved: 2026-11-30
 - Implementation branch: `integration/rain-0.1.6-candidate` (consolidated from the homepage feature branch)
 - Base: `feature/chrome-like-menu-implementation`
@@ -94,3 +94,38 @@ Implementation is committed on 2026-11-30. Android Build #731 (`46374707590`) pa
 - Consolidated Android Build #858 (46427298896, candidate head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK build, Unit Tests and Android 16 instrumentation; the final process smoke check failed because its immediate pidof sample returned empty even though ActivityManager still listed RAIN UpdateGateActivity as resumed. No RAIN fatal-exception/process-death event was found in the captured log.
 - The smoke script now falls back to Android process table (ps -A -o PID,NAME) while preserving the 30-second same-PID requirement. Exact-head candidate CI revalidation is pending. Prior statements in Section 8 about PR #73 standalone branch/CI are historical and superseded by this consolidated candidate status.
 - Physical-device Batch F remains pending and must be run only after the authorized 0.1.6 update is installed on the existing app.
+
+
+## 10. CEO-approved homepage behavior change — 2026-12-01 (H-02)
+
+The CEO selected the original Google Search website as the RAIN homepage after reviewing the 0.1.6 custom homepage. This decision supersedes Sections 2 and 3 and acceptance criteria AC-01 through AC-09 only where they describe the custom homepage presentation or in-home search behavior. The earlier H-01 implementation remains part of the 0.1.6 release history; do not rewrite that historical record.
+
+### Required behavior
+
+1. The homepage must load the live Google Search website directly at `https://www.google.com/`; do not render the RAIN-owned custom HTML search page.
+2. Google is always used for homepage navigation, regardless of the stored Search Engine preference in Settings.
+3. The existing Google / DuckDuckGo setting remains available and its selected value must continue to be saved and restored.
+4. The selected Search Engine preference continues to control plain-text searches entered in RAIN's browser address field through the existing `BrowserUrlResolver`. This setting does not override the forced Google homepage.
+5. Opening a new tab, using the Home button, or tapping the RAIN logo must load Google Search.
+6. If the app has a saved tab session, restore those existing tabs exactly as before. Do not replace an intentionally restored website/session with Google merely because the app starts.
+7. Keep existing URL/domain resolution, tab/session persistence, navigation guards, WebView security policy, history behavior, Neon browser chrome, settings UI, app identity, signing, and release workflow unchanged.
+8. Do not add a new dependency, paid service, API, backend, or additional homepage UI.
+
+### H-02 acceptance criteria
+
+- H02-01: A newly created tab loads `https://www.google.com/` directly.
+- H02-02: Home button and RAIN logo navigate the active tab to Google Search.
+- H02-03: With DuckDuckGo selected in Settings, homepage navigation still opens Google.
+- H02-04: With DuckDuckGo selected, a plain-text query typed in RAIN's address field still uses DuckDuckGo; with Google selected it uses Google.
+- H02-05: The selected Search Engine preference survives app restart and remains visible/selectable in Settings.
+- H02-06: Existing saved tabs and their active index restore unchanged; startup does not discard or overwrite a valid saved session.
+- H02-07: Blank or invalid restored tab URLs fall back to Google Search.
+- H02-08: Existing WebView security/navigation policies, app identity, Keystore, Signing Certificate, and Release workflow remain unchanged.
+- H02-09: Lint, unit tests, debug build, Android 16 instrumentation, and exact-head CI pass.
+- H02-10: Physical-device acceptance is performed only after the authorized 0.1.7 update is installed over the existing app; it is tracked separately from GitHub development.
+
+### Implementation record
+
+- Target workstream: RAIN 0.1.7 follow-up.
+- Source entry points: `MainActivity.createTab()`, persisted-tab fallback, `loadHome()`, and the shared homepage loader.
+- Search Engine setting and `BrowserUrlResolver` are intentionally retained; no SettingsRepository behavior change is authorized.

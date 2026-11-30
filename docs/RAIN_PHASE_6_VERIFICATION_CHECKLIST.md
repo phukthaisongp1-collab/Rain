@@ -104,6 +104,17 @@ Run independent batches in parallel where the device and test data permit. Keep 
 - [ ] F10 Cancel camera/gallery/voice flows; verify no crash and temporary camera files are cleaned up according to the cache policy.
 - [ ] F11 Verify the homepage remains usable with keyboard open, narrow screen, landscape, large font scale, and TalkBack.
 
+### Batch F2 — Google Search Homepage (follow-up H-02; target 0.1.7)
+- [ ] F2-01 A newly created tab loads the live Google Search website at `https://www.google.com/`.
+- [ ] F2-02 Home button and RAIN logo navigate the active tab to Google Search.
+- [ ] F2-03 Select DuckDuckGo in Settings; confirm new-tab and Home navigation still open Google.
+- [ ] F2-04 With DuckDuckGo selected, submit a plain-text query in RAIN's address field; confirm results use DuckDuckGo. Repeat with Google selected.
+- [ ] F2-05 Confirm the selected Search Engine setting remains saved after app restart.
+- [ ] F2-06 Confirm existing saved tabs and active index restore unchanged; startup does not replace a valid restored session.
+- [ ] F2-07 Confirm blank/invalid restored tab URLs fall back to Google Search.
+- [ ] F2-08 Confirm browser URL/domain navigation, tabs, session persistence, and WebView security behavior remain unchanged.
+- [ ] F2-09 Verify the Google website renders and remains usable with keyboard open, narrow screen, landscape, large font scale, and TalkBack.
+
 ## Execution record
 
 | Batch | Result | Device / OS / WebView | Evidence / defect IDs | Tester / date |
@@ -113,7 +124,8 @@ Run independent batches in parallel where the device and test data permit. Keep 
 | C — Tabs/session | Not run | — | — | — |
 | D — Data/storage | Not run | — | — | — |
 | E — RAIN integrations | Not run | — | — | — |
-| F — Search Homepage | Not run | — | — | — |
+| F — Search Homepage (H-01 / 0.1.6) | Not run | — | — | — |
+| F2 — Google Search Homepage (H-02 / 0.1.7) | Not run | — | — | — |
 
 ## Acceptance and release gate
 
