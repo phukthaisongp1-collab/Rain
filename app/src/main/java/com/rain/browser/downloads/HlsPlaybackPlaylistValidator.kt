@@ -38,7 +38,10 @@ object HlsPlaybackPlaylistValidator {
             var variantCount = 0
             lines.drop(1).forEach { line ->
                 when {
-                    line.startsWith("#EXT-X-STREAM-INF:", true) -> awaitingVariantUri = true
+                    line.startsWith("#EXT-X-STREAM-INF:", true) -> {
+                        require(!awaitingVariantUri) { "HLS master variant is missing its URI." }
+                        awaitingVariantUri = true
+                    }
                     line.startsWith("#EXT-X-MEDIA:", true) -> validateUriAttribute(baseUrl, line)
                     line.startsWith("#EXT-X-I-FRAME-STREAM-INF:", true) ->
                         validateUriAttribute(baseUrl, line, required = true)
@@ -60,7 +63,10 @@ object HlsPlaybackPlaylistValidator {
         var segmentCount = 0
         lines.drop(1).forEach { line ->
             when {
-                line.startsWith("#EXTINF:", true) -> awaitingSegmentUri = true
+                line.startsWith("#EXTINF:", true) -> {
+                    require(!awaitingSegmentUri) { "HLS media segment is missing its URI." }
+                    awaitingSegmentUri = true
+                }
                 line.startsWith("#EXT-X-KEY:", true) -> validateKey(baseUrl, line)
                 line.startsWith("#EXT-X-MAP:", true) -> validateUriAttribute(baseUrl, line, required = true)
                 line.startsWith("#EXT-X-GAP", true) ->
