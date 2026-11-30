@@ -1,5 +1,7 @@
 package com.rain.browser.downloads
 
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -44,6 +46,7 @@ object HlsHttpClient {
                 }
             })
             .addNetworkInterceptor { chain ->
+                HlsPlaylistUrlPolicy.validateHttpUrl(chain.request().url.toString())
                 val connection = chain.connection()
                     ?: throw IllegalStateException("ไม่พบการเชื่อมต่อเครือข่าย HLS")
                 val connectedAddress = connection.socket().inetAddress
@@ -60,6 +63,13 @@ object HlsHttpClient {
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
+
+    /**
+     * Media3 upstream using the same credential-free DNS/socket/redirect URL
+     * screening as the existing HLS downloader.
+     */
+    fun media3DataSourceFactory(): DataSource.Factory =
+        OkHttpDataSource.Factory(client).setUserAgent(USER_AGENT)
 
     fun get(
         rawUrl: String,
