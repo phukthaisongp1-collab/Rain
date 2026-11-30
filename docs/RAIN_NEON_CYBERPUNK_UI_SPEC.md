@@ -106,3 +106,11 @@ The CEO approved the supplied HTML/CSS/JS sample as the primary composition refe
 The supplied HTML is a visual reference only. Do not embed it in WebView, replace Kotlin/native screen implementations with a web UI, add external font/runtime dependencies, or modify website content. Existing Android system-owned UI remains native and untouched. Decorative effects must be lightweight, non-interactive, and must not sit over active website content.
 
 **Acceptance gate:** automated checks prove code/build integrity only. Final visual acceptance is reserved to the CEO after installing and reviewing the authorized update on the real device. If the appearance is rejected, revise the implementation from the CEO's feedback; do not mark visual acceptance complete solely because CI passed or a PR merged.
+
+
+### VR-01 implementation status — 2026-12-01
+
+- Draft PR [#82](https://github.com/phukthaisongp1-collab/Rain/pull/82) contains the first native refinement slice for the main browser toolbar, tab overview, browser menu, shared alert dialogs, and common drawable surfaces.
+- The branch is `design/neon-kawaii-visual-refresh-0.1.7`; implementation commit before tracker synchronization: `6fccecc570ab2fcb69d733d50abac7edb9bce922`.
+- Exact-head CI is pending after the final documentation synchronization. No merge or release is authorized by this work item.
+- Remaining app-owned Activity/screen surfaces still require an implementation coverage audit. The CEO's visual acceptance remains pending real-device review after an authorized update.
