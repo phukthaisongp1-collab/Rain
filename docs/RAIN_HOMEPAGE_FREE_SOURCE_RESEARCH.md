@@ -177,3 +177,14 @@ This is the smallest currently visible additive integration candidate based on t
 **Location:** Fine/coarse permissions already exist in the manifest, but runtime permission handling, rationale, foreground-only behavior and manual province selection still need a focused source review. Do not add background location.
 
 **Implementation gates:** no coding until the owner confirms RAIN's commercial/non-commercial distribution status, confirms the stock market/instruments, and approves the final free-source shortlist and this file-level plan. The sports, football, GLO and stock adapters must not fabricate data or silently fall back to scraping.
+
+
+## 2.7 Gold prices and currency — source research pending
+
+**Owner decision (2026-11-30):** Homepage slot 6 is changed from football news to financial reference data. Show Thai gold prices, US-market gold prices, and the THB/USD exchange rate.
+
+- No provider is approved yet. Identify official or otherwise clearly licensed zero-cost sources that explicitly permit display in RAIN's public, strictly non-commercial Android app.
+- Verify quote type, unit, currency, market convention, publication frequency, update timestamp, delay/indicative status, attribution, terms and API/feed access before implementation.
+- Keep Thai and US gold values clearly distinguished; do not imply that different gold products/units are directly comparable without stating the basis.
+- Do not scrape websites, use undocumented endpoints, pay for market data, embed personal API keys or present stale/delayed/indicative values as live.
+- If no qualifying source is found, use a transparent source-navigation/unavailable state. No fabricated values.
