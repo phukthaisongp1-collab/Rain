@@ -16,7 +16,8 @@ enum class VideoStatus {
     FAILED,
     FAILED_CORRUPTED,
     CANCELED,
-    MISSING
+    MISSING,
+    PAUSED_STORAGE
 }
 
 data class VideoRecord(
@@ -325,6 +326,26 @@ class VideoRepository(
         ).also(::persist)
     }
 
+    fun markPausedForStorage(
+        id: String,
+        reason: String,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.status !in setOf(
+                VideoStatus.QUEUED,
+                VideoStatus.DOWNLOADING,
+                VideoStatus.VERIFYING
+            ) || now < 0L
+        ) return null
+        return current.copy(
+            status = VideoStatus.PAUSED_STORAGE,
+            downloadId = null,
+            lastError = reason.trim().take(MAX_ERROR_LENGTH),
+            updatedAt = now
+        ).also(::persist)
+    }
+
     fun markFailed(id: String, reason: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
         if (current.status == VideoStatus.READY || now < 0L) return null
@@ -374,7 +395,14 @@ class VideoRepository(
 
     fun resetForRetry(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
-        if (current.status !in setOf(VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED, VideoStatus.MISSING) || now < 0L) return null
+        if (current.status !in setOf(
+                VideoStatus.FAILED,
+                VideoStatus.FAILED_CORRUPTED,
+                VideoStatus.CANCELED,
+                VideoStatus.MISSING,
+                VideoStatus.PAUSED_STORAGE
+            ) || now < 0L
+        ) return null
         return current.copy(
             bytesDownloaded = 0L,
             downloadId = null,
