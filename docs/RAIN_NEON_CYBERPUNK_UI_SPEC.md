@@ -114,3 +114,26 @@ The supplied HTML is a visual reference only. Do not embed it in WebView, replac
 - The branch is `design/neon-kawaii-visual-refresh-0.1.7`; implementation commit before tracker synchronization: `6fccecc570ab2fcb69d733d50abac7edb9bce922`.
 - Exact-head CI is pending after the final documentation synchronization. No merge or release is authorized by this work item.
 - Remaining app-owned Activity/screen surfaces still require an implementation coverage audit. The CEO's visual acceptance remains pending real-device review after an authorized update.
+
+## 10. VR-01 full app-owned UI coverage audit — 2026-12-01
+
+The source inventory was checked against every Activity declared in `app/src/main/AndroidManifest.xml`, the app-owned custom dialogs/sheets, and the browser's programmatically built management screens. The audit confirms the following coverage and the final gaps addressed by the VR-01 refinement:
+
+| Surface | Source / UI owner | Neon coverage and VR-01 action |
+|---|---|---|
+| Main browser shell and toolbars | `MainActivity.kt`, `activity_main.xml`, shared toolbar/address/status drawables | Shared deep-navy surfaces, cyan/pink controls, address frame, progress/status colors and compact toolbar; refined in PR #82. |
+| Browser menu and quick actions | `BrowserMenuSheet.kt` | Neon sheet, separators, icon/action states and responsive layout; refined in PR #82. |
+| Tabs, Recently Closed and Tab Groups | `TabOverviewDialog.kt`, `MainActivity.kt` | Two-column tab cards, active state, close/new-tab affordances and shared themed management dialogs; refined in PR #82. |
+| Bookmarks, History, Downloads, Saved Pages library, Settings, Protection, Site Information/Permissions, Find in Page, Clear Data, Resume and shortcut management | `MainActivity.kt` | App-owned dialogs use `RainAlertDialogBuilder` and the shared Neon dialog/input/action styles; existing data operations and callbacks remain unchanged. |
+| Private Browsing | `PrivateBrowsingActivity.kt`, `activity_private_browsing.xml` | Uses the shared dark background, toolbar/address/button resources, local mascot, Thai/English labels and minimum-size controls. Website content remains untouched. |
+| Saved Pages isolated viewer | `SavedPageViewerActivity.kt` | VR-01 closes the prior light/white chrome gap: the viewer shell/header/title/back action now use the shared dark-navy and cyan/magenta language. The archived website is still rendered unchanged inside its isolated WebView. |
+| Offline Video Library | `VideoLibraryActivity.kt` | Existing dark-neon list/cards, status hierarchy and cyan/pink action controls retained; app-owned confirmation/details dialogs use the shared builder. |
+| Online/offline Video Player | `RainPlayerView.kt`, `VideoPlayerActivity.kt` | Existing dark player surface and control states retained; speed and audio/video/subtitle selection dialogs now use the shared Neon dialog builder. Playback, gestures, PiP and media behavior are unchanged. |
+| Update Gate | `UpdateGateActivity.kt` | Existing dark-neon update surface and shared app-owned confirmation/progress dialogs retained. |
+| Shared dialogs, inputs and menu/tab panels | `RainAlertDialogBuilder.kt`, `BrowserMenuSheet.kt`, `TabOverviewDialog.kt` | Shared mascot, panel, action, input and state styling; content, labels, callbacks and confirmation semantics remain owned by the original callers. |
+
+The manifest inventory contains six app Activities: MainActivity, PrivateBrowsingActivity, SavedPageViewerActivity, VideoLibraryActivity, VideoPlayerActivity and UpdateGateActivity. All are accounted for above. App-owned screens and popups are in scope; Android-owned permission prompts, file pickers, print UI, Sharesheet, and website-rendered UI remain intentionally native/site-controlled.
+
+**Source-level coverage result:** all identified app-owned Activity, toolbar, menu, tab, management, library, player, update, dialog and popup surfaces have a defined Neon treatment. The two final consistency gaps addressed in this refinement were Saved Pages viewer chrome and player selection dialogs.
+
+**Verification gate:** this audit is a source-level implementation review only. Exact-head lint, unit tests, build and Android instrumentation CI must pass before code-level completion. Physical-device layout, contrast, font scaling, touch targets, TalkBack and CEO visual acceptance remain pending the authorized update and consolidated Phase 6 review.
