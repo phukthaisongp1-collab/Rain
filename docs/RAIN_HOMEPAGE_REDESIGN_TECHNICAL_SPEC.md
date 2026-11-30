@@ -22,7 +22,7 @@ Mandatory requirements:
 4. GLO remains the authoritative source of lottery-result correctness, but the app may use any suitable official free data/publication channel rather than depending on one particular GLO webpage.
 5. Technology and football news must be presented in Thai. Prefer sources that publish in Thai. Translation is permitted only when the method is fully free, lawful for the source content, privacy-safe and does not create hidden costs. If no such method exists, choose a suitable Thai-language source.
 6. Weather must show the user's local weather, today's forecast first and the following 7 days. Windy is optional; do not use its paid production API or randomized/test tier.
-7. Stock information must cover **both Thailand SET and US markets**, displayed as separate panels because their trading sessions occur at different local times. Each panel must show its own open/closed status, last-update timestamp and data-delay label. Include a market board and charts only when a zero-cost source explicitly permits display in a public non-commercial Android app. Exact indices/stocks/watchlist and chart range remain to be confirmed.
+7. Stock information must cover **both Thailand SET and US markets**, displayed as separate panels because their trading sessions occur at different local times. Each panel must show its own open/closed status, last-update timestamp and data-delay label. Include a market board and charts only when a zero-cost source explicitly permits display in a public non-commercial Android app. **The initial US individual-stock list is confirmed as the Magnificent Seven:** Apple (AAPL), Microsoft (MSFT), Alphabet (GOOGL), Amazon (AMZN), NVIDIA (NVDA), Meta Platforms (META) and Tesla (TSLA). This confirms the seven US stocks to feature; it does not select a specific US index, authorize a user-editable watchlist, or settle chart range.
 8. Provider-specific code must be replaceable. Changing a source must not require changing the agreed dashboard categories or redesigning the UI.
 9. If no qualifying free source exists for a category, show a transparent unavailable/source-link state and report the limitation. Never incur cost or use an unauthorized workaround.
 
@@ -86,7 +86,7 @@ The named sites in earlier discussions (Google, SIAMSPORT, Investing.com, Windy,
 - The user specifically requested a stock board and stock charts, not generic financial headlines.
 - Prefer Investing.com's officially offered embeddable webmaster widgets, subject to their current terms and the exact widget's mobile/responsive behavior.
 - Investing.com support currently states that it does not offer public API access and directs developers to its embeddable widgets; do not scrape private endpoints or reverse-engineer the app/site.
-- The exact instruments/markets to display, default market, chart timeframe, and widget selection remain unspecified and must be confirmed before implementation.
+- The US individual-stock list is confirmed as the Magnificent Seven: Apple (AAPL), Microsoft (MSFT), Alphabet (GOOGL), Amazon (AMZN), NVIDIA (NVDA), Meta Platforms (META) and Tesla (TSLA). Do not silently expand or replace this initial list. The specific SET instruments/index, any US index, chart timeframe, and permitted data source remain unresolved and must be confirmed before implementation.
 - Show provider attribution and any required branding/disclaimer. Never fabricate or extrapolate delayed/real-time status.
 - If the permitted official widget cannot be embedded in the Android dashboard reliably, show a source card that opens Investing.com rather than using an unsupported scraping workaround.
 
@@ -193,6 +193,7 @@ The following are hard gates; they must not be silently resolved by scraping or 
 - HP-STOCK-01: Dashboard contains separate SET and US market panels; each uses its own exchange timezone/session schedule and does not reuse the other market's open/closed state.
 - HP-STOCK-02: Each quote/chart clearly shows source, last update time and any delay; stale/closed-session data is never labeled live.
 - HP-STOCK-03: Only use data sources whose terms permit display in a public non-commercial Android app at zero operating cost; no scraping, paid APIs or embedded personal secrets.
+- HP-STOCK-04: The initial US individual-stock list contains exactly the seven owner-confirmed Magnificent Seven symbols: AAPL, MSFT, GOOGL, AMZN, NVDA, META and TSLA; do not imply a user-editable watchlist or a selected US index unless separately approved.
 
 - HP-01: New normal tabs and Home show the RAIN dashboard; Google remains available as the normal Google search/home panel.
 - HP-02: Existing search-engine preference remains unchanged and independent of the dashboard.
