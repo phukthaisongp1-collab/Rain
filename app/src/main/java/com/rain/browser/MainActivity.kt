@@ -224,48 +224,46 @@ class MainActivity : Activity(), WebViewCallbacks {
             .toList()
         videoDownloadCoordinator?.let { coordinator ->
             storageExecutor.execute {
-                if (pendingRebootResumeIds.isNotEmpty()) {
-                    val interruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
-                        videoRepository?.get(id)?.takeIf {
-                            it.status == VideoStatus.CANCELED
-                        }
+                // Reconcile direct DownloadManager requests on every startup, even when
+                // HLS transfers also need an explicit resume prompt.
+                runCatching { coordinator.reconcileAll() }
+
+                val bootInterruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
+                    videoRepository?.get(id)?.takeIf {
+                        it.status == VideoStatus.CANCELED
                     }
-                    bootPreferences.edit()
-                        .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
-                        .apply()
-                    if (interruptedRecords.isNotEmpty()) {
-                        runOnUiThread {
-                            if (!isFinishing && !isDestroyed) {
-                                showRebootResumePrompt(interruptedRecords)
-                            }
+                }
+                val pausedHlsRecords = videoRepository?.list().orEmpty().filter {
+                    it.mimeType == HLS_MEDIA_MIME_TYPE &&
+                        it.status in setOf(
+                            VideoStatus.QUEUED,
+                            VideoStatus.DOWNLOADING,
+                            VideoStatus.VERIFYING
+                        )
+                }
+                if (pausedHlsRecords.isNotEmpty() && !HlsDownloadService.isRunning()) {
+                    pausedHlsRecords.forEach { record ->
+                        videoRepository?.markHlsCanceled(record.id)
+                    }
+                }
+                val interruptedHlsRecords = pausedHlsRecords.mapNotNull { record ->
+                    videoRepository?.get(record.id)?.takeIf {
+                        it.status == VideoStatus.CANCELED
+                    }
+                }
+                val interruptedRecords = (bootInterruptedRecords + interruptedHlsRecords)
+                    .distinctBy { it.id }
+
+                if (interruptedRecords.isNotEmpty()) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            showRebootResumePrompt(interruptedRecords)
                         }
                     }
                 } else {
-                    val pausedHlsRecords = videoRepository?.list().orEmpty().filter {
-                        it.mimeType == HLS_MEDIA_MIME_TYPE &&
-                            it.status in setOf(
-                                VideoStatus.QUEUED,
-                                VideoStatus.DOWNLOADING,
-                                VideoStatus.VERIFYING
-                            )
-                    }
-                    if (pausedHlsRecords.isNotEmpty() && !HlsDownloadService.isRunning()) {
-                        pausedHlsRecords.forEach { record ->
-                            videoRepository?.markHlsCanceled(record.id)
-                        }
-                        val interruptedRecords = pausedHlsRecords.mapNotNull { record ->
-                            videoRepository?.get(record.id)?.takeIf {
-                                it.status == VideoStatus.CANCELED
-                            }
-                        }
-                        runOnUiThread {
-                            if (!isFinishing && !isDestroyed) {
-                                showRebootResumePrompt(interruptedRecords)
-                            }
-                        }
-                    } else {
-                        runCatching { coordinator.reconcileAll() }
-                    }
+                    bootPreferences.edit()
+                        .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
+                        .apply()
                 }
             }
         }
@@ -290,6 +288,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showRebootResumePrompt(records: List<VideoRecord>) {
+        getSharedPreferences(VideoDownloadBootReceiver.PREFERENCES, MODE_PRIVATE)
+            .edit()
+            .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
+            .apply()
         if (records.isEmpty()) return
         AlertDialog.Builder(this)
             .setTitle(R.string.offline_resume_after_reboot_title)
