@@ -253,4 +253,9 @@
     <string name="tab_group_remove_tab">Remove from group</string>
     <string name="tab_group_close">Close group</string>
     <string name="tab_group_close_confirm">Close all %2$d tabs in “%1$s”? Each normal tab will be available in Recently Closed Tabs.</string>
+
+    <string name="offline_resume_after_reboot_title">Offline downloads paused</string>
+    <string name="offline_resume_after_reboot_message">%1$d video download(s) were paused after the device restarted. Resume them now?</string>
+    <string name="offline_resume_after_reboot_action">Resume downloads</string>
+    <string name="offline_videos_menu">Offline Videos</string>
 </resources>
