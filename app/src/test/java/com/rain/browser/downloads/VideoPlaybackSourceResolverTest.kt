@@ -1,0 +1,60 @@
+package com.rain.browser.downloads
+
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class VideoPlaybackSourceResolverTest {
+
+    @Test
+    fun rejectsUnsupportedOpaqueAndLocalSourcesWithoutHlsCandidate() {
+        listOf(
+            "data:video/mp4;base64,AAAA",
+            "mediastream:123",
+            "file:///sdcard/video.mp4",
+            "content://com.example.provider/video"
+        ).forEach { source ->
+            assertThrows(IllegalArgumentException::class.java) {
+                VideoPlaybackSourceResolver.resolve(source)
+            }
+        }
+    }
+
+    @Test
+    fun rejectsBlobSourceWhenNoUnderlyingPlaylistWasObserved() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve("blob:https://media.example/opaque-id")
+        }
+    }
+
+    @Test
+    fun rejectsAmbiguousBlobSourcesInsteadOfSelectingAnUnrelatedStream() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                listOf(
+                    "https://media.example/one/master.m3u8",
+                    "https://media.example/two/master.m3u8"
+                )
+            )
+        }
+    }
+
+    @Test
+    fun rejectsCredentialAndTokenizedHlsSourcesBeforeNetworkAccess() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "https://media.example/master.m3u8?access_token=private"
+            )
+        }
+    }
+
+    @Test
+    fun rejectsBlobHlsCandidatePointingToLocalNetworkBeforeNetworkAccess() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                listOf("http://127.0.0.1/private/master.m3u8")
+            )
+        }
+    }
+}
