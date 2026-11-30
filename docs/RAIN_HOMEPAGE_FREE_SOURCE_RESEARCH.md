@@ -149,3 +149,29 @@ Inspected on `feature/chrome-like-menu-implementation` at `7f55a22f27f9ffd2bb14b
 3. Review the source shortlist and approve any exception needed for a separately isolated official market widget, if one is still the only qualifying free chart source.
 
 Until these decisions are recorded, implementation remains not authorized.
+
+
+## 6. Proposed file-level integration plan (review only; no coding authorized)
+
+This is the smallest currently visible additive integration candidate based on the inspected source. It must be reviewed and approved before implementation.
+
+| File | Proposed responsibility | Change type |
+|---|---|---|
+| `app/src/main/java/com/rain/browser/MainActivity.kt` | Change blank/new-tab home handling so a blank tab displays the RAIN dashboard instead of loading `GOOGLE_HOME_URL`; update `showActiveTab()` to attach the dashboard for blank tabs and the existing WebView for navigated tabs; preserve tab/session state and existing search-engine settings. | Modify existing file |
+| `app/src/main/java/com/rain/browser/home/HomeDashboardView.kt` | New native RAIN-owned dashboard view using existing Neon resources; render category cards, loading/empty/stale/error states and source attribution. | New file |
+| `app/src/main/java/com/rain/browser/home/HomeDataRepository.kt` | Coordinate approved source adapters, caching and freshness metadata; avoid background polling. | New file |
+| `app/src/main/java/com/rain/browser/home/WeatherDataSource.kt` | Fetch and parse approved TMD 7-day forecast data/RSS using existing OkHttp and Android XML parsing; map a selected province/station and provide manual fallback. | New file, after license confirmation |
+| `app/src/main/java/com/rain/browser/home/TechnologyNewsDataSource.kt` | Parse Blognone Atom feed; keep author, publication time and canonical URL; no image reuse until rights are confirmed. | New file |
+| `app/src/main/java/com/rain/browser/home/SportsNewsDataSource.kt` | Adapter interface only until a Thai sports feed with explicit in-app republication rights is found. | New file, source pending |
+| `app/src/main/java/com/rain/browser/home/FootballNewsDataSource.kt` | Adapter interface only until a Thai football feed with explicit in-app republication rights is found. | New file, source pending |
+| `app/src/main/java/com/rain/browser/home/LotteryDataSource.kt` | GLO official API adapter, only after non-commercial license and current schema/access details are confirmed; preserve Asia/Bangkok date-window logic. | New file, source pending |
+| `app/src/main/java/com/rain/browser/home/MarketDataSource.kt` | Adapter contract only until a fully free and permitted market data/chart source is approved. | New file, source pending |
+| `app/src/main/res/values/strings.xml` and `values-th/strings.xml` | Add localized labels, source attributions and fallback/error strings. | Modify existing files |
+
+**Security/architecture note:** `activity_main.xml` already provides `webview_container`, a FrameLayout into which `MainActivity.showActiveTab()` attaches the active WebView. A native dashboard view can use this same container without creating a second WebView, changing the WebView engine, modifying `WebViewFactory`, injecting third-party JavaScript or exposing `RainNativeBridge` to dashboard content. This is preferred over loading provider widgets inside the privileged browser WebView.
+
+**Dependencies:** Existing OkHttp 4.12.0 is available. Standard Android XML/Atom parsing should be evaluated before adding any dependency. No new dependency or backend is proposed.
+
+**Location:** Fine/coarse permissions already exist in the manifest, but runtime permission handling, rationale, foreground-only behavior and manual province selection still need a focused source review. Do not add background location.
+
+**Implementation gates:** no coding until the owner confirms RAIN's commercial/non-commercial distribution status, confirms the stock market/instruments, and approves the final free-source shortlist and this file-level plan. The sports, football, GLO and stock adapters must not fabricate data or silently fall back to scraping.
