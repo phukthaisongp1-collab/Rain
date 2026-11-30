@@ -407,7 +407,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 ### 6.2.1 Implementation update — 2026-11-30
 
 - First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
-- OV-11 (remove 4 GB cap / 64-bit counters) and OV-12 (7-day retention) have source changes; OV-13 Like/Unlike behavior is retained and has regression tests. Android Build CI #738 is pending, so these are **implemented but not verified/completed**.
+- OV-11 (remove 4 GB cap / 64-bit counters) and OV-12 (7-day retention) have source changes; OV-13 Like/Unlike behavior is retained and has regression tests. Android Build #738 exposed two leftover HLS remux references to the removed size-cap constant; these were corrected. Android Build #741 is running on the updated branch head, so these tasks remain **implemented but not verified/completed**.
 - PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
 
 ### 6.3 Dependency และข้อจำกัด
