@@ -404,6 +404,12 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 
 **Progress accounting:** Source audit 1/1 completed; implementation 0/17; physical-device acceptance tracked separately and excluded from GitHub development percentage. รายละเอียดสถานะราย Task และเกณฑ์ตรวจรับอยู่ในเอกสาร Offline Video โดยตรง
 
+### 6.2.1 Implementation update — 2026-11-30
+
+- First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
+- OV-11 (remove 4 GB cap / 64-bit counters) and OV-12 (7-day retention) have source changes; OV-13 Like/Unlike behavior is retained and has regression tests. Android Build CI #738 is pending, so these are **implemented but not verified/completed**.
+- PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
+
 ### 6.3 Dependency และข้อจำกัด
 
 - Neon styling ของ Video Library/Player ใช้ implementation ใน PR #71 (Draft/unmerged); ห้ามสร้าง theme/dialog system ซ้ำ
