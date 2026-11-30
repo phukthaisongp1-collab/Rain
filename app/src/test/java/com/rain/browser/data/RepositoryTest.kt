@@ -156,6 +156,8 @@ class RepositoryTest {
         assertEquals(SettingsRepository.DefaultDisplayMode.MOBILE, repository.defaultDisplayMode)
         assertEquals(0, repository.autoClearHistoryDays)
         repository.language = SettingsRepository.Language.THAI
+        repository.searchEngine = "DUCKDUCKGO"
+        assertEquals("DUCKDUCKGO", repository.searchEngine)
         repository.searchEngine = "GOOGLE"
         repository.defaultDisplayMode = SettingsRepository.DefaultDisplayMode.DESKTOP
         repository.autoClearHistoryDays = 7
