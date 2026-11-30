@@ -211,6 +211,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
     private var onlinePlayerSource: String? = null
+    private var onlinePlayerRawSource: String? = null
     private var onlinePlayerFullscreen = false
     private var onlinePlayerPip = false
     private var onlinePlayerLastGeometry: JSONObject? = null
@@ -3378,9 +3379,12 @@ class MainActivity : Activity(), WebViewCallbacks {
         val rawSource = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
         if (elementId.isBlank() || tabManager.activeTab?.webView !== view ||
-            rawSource in websiteFallbackMediaUrls ||
-            (onlinePlayerWebView === view && onlinePlayerElementId == elementId)
+            rawSource in websiteFallbackMediaUrls
         ) return
+        if (onlinePlayerWebView === view && onlinePlayerElementId == elementId) {
+            if (onlinePlayerRawSource == rawSource) return
+            closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
+        }
 
         val handoffKey = onlineHandoffKey(view, elementId)
         if (!pendingOnlineHandoffs.add(handoffKey)) return
@@ -3492,8 +3496,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         mimeType: String,
         payload: JSONObject
     ) {
+        val rawSource = payload.optString("src").trim()
         if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId &&
-            onlinePlayerSource == source
+            onlinePlayerRawSource == rawSource
         ) return
         closeOnlinePlayer(restoreWebVideo = true)
         val tab = tabManager.findByWebView(webView) ?: return
@@ -3530,6 +3535,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         onlinePlayerWebView = webView
         onlinePlayerElementId = elementId
         onlinePlayerSource = source
+        onlinePlayerRawSource = rawSource
         webViewContainer.addView(
             player,
             FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT)
@@ -3580,6 +3586,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         onlinePlayerWebView = null
         onlinePlayerElementId = null
         onlinePlayerSource = null
+        onlinePlayerRawSource = null
         onlinePlayerLastGeometry = null
         if (player != null) {
             (player.parent as? ViewGroup)?.removeView(player)
