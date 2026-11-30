@@ -4,6 +4,7 @@ import android.media.MediaPlayer
 import android.view.Surface
 
 /** Shared native engine for RAIN-managed local files and public online media URLs. */
+@androidx.media3.common.util.UnstableApi
 class MediaPlayerEngine(
     surface: Surface,
     source: String,
