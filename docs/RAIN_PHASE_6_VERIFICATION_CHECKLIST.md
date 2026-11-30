@@ -67,6 +67,20 @@ Run independent batches in parallel where the device and test data permit. Keep 
 - [ ] E05 Verify app update gate and existing settings/search-engine controls still work.
 - [ ] E06 Verify system permission dialogs remain native and app resumes correctly after permission changes.
 
+
+### Batch F — RAIN Search Homepage (follow-up H-01)
+- [ ] F01 New tab/home shows only the centered RAIN search field; no Google logo/wordmark, website shortcut tiles, weather, news, feature cards, or advertising.
+- [ ] F02 The area below the search field remains blank/reserved.
+- [ ] F03 Submit a Thai and English text query; results load in the active RAIN tab using the selected provider.
+- [ ] F04 Verify domain/URL input navigates normally rather than being forced into a search query.
+- [ ] F05 A fresh installation defaults to Google; an existing stored Google or DuckDuckGo preference survives upgrade/restart.
+- [ ] F06 Voice search opens Android speech recognition; verify Thai/English where supported, no-recognizer, cancellation, empty result, and service failure.
+- [ ] F07 Image search offers both camera capture and gallery selection.
+- [ ] F08 Capture a photo and select an existing image; verify Android Sharesheet grants read access and a compatible receiver can open each image.
+- [ ] F09 Verify Google Lens is only an external receiver where installed; verify a no-compatible-receiver state is recoverable.
+- [ ] F10 Cancel camera/gallery/voice flows; verify no crash and temporary camera files are cleaned up according to the cache policy.
+- [ ] F11 Verify the homepage remains usable with keyboard open, narrow screen, landscape, large font scale, and TalkBack.
+
 ## Execution record
 
 | Batch | Result | Device / OS / WebView | Evidence / defect IDs | Tester / date |
