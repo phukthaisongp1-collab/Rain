@@ -1974,7 +1974,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.tab_group_view_tabs),
             getString(R.string.tab_group_add_tabs),
             getString(R.string.tab_group_rename),
-            getString(R.string.tab_group_ungroup)
+            getString(R.string.tab_group_ungroup),
+            getString(R.string.tab_group_close)
         )
         RainAlertDialogBuilder(this)
             .setTitle(group.name)
@@ -1984,6 +1985,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     1 -> showTabGroupMemberPicker(group.name, group)
                     2 -> promptRenameTabGroup(group)
                     3 -> confirmUngroupTabs(group)
+                    4 -> confirmCloseTabGroup(group)
                 }
             }
             .setNegativeButton(R.string.dialog_close, null)
@@ -1997,15 +1999,55 @@ class MainActivity : Activity(), WebViewCallbacks {
         val builder = RainAlertDialogBuilder(this)
             .setTitle(group.name)
             .setItems(labels) { _, which ->
-                tabs.getOrNull(which)?.let { tab ->
-                    tabManager.select(tab.id)
-                    showActiveTab()
-                    saveTabSession()
-                }
+                tabs.getOrNull(which)?.let { tab -> showTabGroupMemberActions(group, tab) }
             }
             .setNegativeButton(R.string.dialog_close, null)
         if (tabs.isEmpty()) builder.setMessage(R.string.tab_group_no_tabs_available)
         builder.show()
+    }
+
+    private fun showTabGroupMemberActions(group: TabGroup, tab: BrowserTab) {
+        val actions = arrayOf(
+            getString(R.string.tab_group_open_tab),
+            getString(R.string.tab_group_remove_tab)
+        )
+        RainAlertDialogBuilder(this)
+            .setTitle(tab.title.ifBlank { tab.url.ifBlank { getString(R.string.tab_group_new_tab) } })
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> {
+                        tabManager.select(tab.id)
+                        showActiveTab()
+                        saveTabSession()
+                    }
+                    1 -> {
+                        tab.groupId = null
+                        saveTabSession()
+                        showTabGroupTabs(group)
+                    }
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun confirmCloseTabGroup(group: TabGroup) {
+        val members = tabManager.tabs.filter { it.groupId == group.id }
+        if (members.isEmpty()) {
+            tabGroupRepository.delete(group.id)
+            showTabGroupsDialog()
+            return
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_close)
+            .setMessage(getString(R.string.tab_group_close_confirm, group.name, members.size))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.tab_group_close) { _, _ ->
+                members.forEach { tab -> closeTabById(tab.id) }
+                tabGroupRepository.delete(group.id)
+                showTabGroupsDialog()
+            }
+            .show()
     }
 
     private fun promptRenameTabGroup(group: TabGroup) {
