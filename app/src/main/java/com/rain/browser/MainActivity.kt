@@ -3448,8 +3448,17 @@ class MainActivity : Activity(), WebViewCallbacks {
         val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
             JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
         webView.evaluateJavascript(pauseScript) { result ->
-            if (result != "true" || isFinishing || isDestroyed) {
+            if (result != "true") {
                 pendingOnlineHandoffs.remove(handoffKey)
+                return@evaluateJavascript
+            }
+            if (isFinishing || isDestroyed || tabManager.activeTab?.webView !== webView) {
+                pendingOnlineHandoffs.remove(handoffKey)
+                webView.evaluateJavascript(
+                    "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
+                        JSONObject.quote(elementId) + ");",
+                    null
+                )
                 return@evaluateJavascript
             }
             val tab = tabManager.findByWebView(webView) ?: run {
