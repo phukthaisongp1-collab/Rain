@@ -118,7 +118,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-@androidx.media3.common.util.UnstableApi
 class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var tabManager: TabManager
     private lateinit var desktopModeManager: DesktopModeManager
