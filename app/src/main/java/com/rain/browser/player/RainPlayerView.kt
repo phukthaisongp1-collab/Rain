@@ -12,7 +12,6 @@ import android.graphics.drawable.GradientDrawable
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Build
 import android.os.Looper
@@ -25,6 +24,8 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ProgressBar
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -33,6 +34,7 @@ import android.widget.TextView
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import androidx.media3.common.C
 import kotlin.math.abs
 
 internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Long): Long {
@@ -68,7 +70,7 @@ class RainPlayerView(
     private var pendingPositionMs = startPositionMs
     private var shouldPlayWhenReady = true
     private lateinit var surface: SurfaceView
-    private lateinit var controls: LinearLayout
+    private lateinit var controls: FrameLayout
     private lateinit var seek: SeekBar
     private lateinit var elapsed: TextView
     private lateinit var total: TextView
@@ -77,6 +79,7 @@ class RainPlayerView(
     private lateinit var message: TextView
     private lateinit var seekIndicator: TextView
     private lateinit var fitButton: TextView
+    private lateinit var bufferingIndicator: ProgressBar
     private var ready = false
     private var released = false
     private var seeking = false
@@ -145,43 +148,72 @@ class RainPlayerView(
         surface = SurfaceView(host)
         addView(surface, LayoutParams(-1, -1))
 
-        controls = LinearLayout(host).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(8))
-            setBackgroundColor(0xEE101A38.toInt())
+        controls = FrameLayout(host).apply {
+            setBackgroundColor(Color.TRANSPARENT)
         }
-        val top = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(40), dp(42)))
-        top.addView(TextView(host).apply {
-            text = title; textSize = 14f; setTextColor(Color.WHITE); maxLines = 1
-            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
-        })
-        top.addView(textButton("เต็มจอ") {
-            fullscreen = !fullscreen
-            onFullscreenChanged(fullscreen)
-        }, LinearLayout.LayoutParams(dp(62), dp(42)))
-        controls.addView(top)
 
         val center = FrameLayout(host)
         val play = imageButton(android.R.drawable.ic_media_play, "เล่นหรือหยุด") { togglePlayback() }
         play.tag = PLAY_TAG
-        center.addView(play, FrameLayout.LayoutParams(dp(62), dp(62), Gravity.CENTER))
-        controls.addView(center, LinearLayout.LayoutParams(-1, 0, 1f))
+        center.addView(play, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER))
+        controls.addView(center, FrameLayout.LayoutParams(-1, -1))
 
-        val timeline = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val top = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xE8000000.toInt(), 0x00000000)
+            )
+        }
+        top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        top.addView(TextView(host).apply {
+            text = title
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            contentDescription = title
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+        })
+        top.addView(textButton("เต็มจอ") {
+            fullscreen = !fullscreen
+            onFullscreenChanged(fullscreen)
+        }, LinearLayout.LayoutParams(dp(68), dp(44)))
+        controls.addView(top, FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP))
+
+        val bottom = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(12), dp(10), dp(8))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x00000000, 0xE8000000.toInt())
+            )
+        }
+
+        val timeline = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         elapsed = timeLabel("00:00")
         total = timeLabel("00:00")
         seek = SeekBar(host).apply {
             max = 1000
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 89, 214))
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                marginStart = dp(8)
+                marginEnd = dp(8)
+            }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(bar: SeekBar?) {
                     seeking = true
                     preview.visibility = View.VISIBLE
                     previewTime.visibility = View.VISIBLE
                 }
+
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                     if (fromUser && ready) {
                         val target = (engine?.duration() ?: 0L) * value / 1000L
@@ -190,6 +222,7 @@ class RainPlayerView(
                         loadPreview(target)
                     }
                 }
+
                 override fun onStopTrackingTouch(bar: SeekBar?) {
                     val target = (engine?.duration() ?: 0L) * (bar?.progress ?: 0) / 1000L
                     engine?.seekTo(target)
@@ -203,33 +236,73 @@ class RainPlayerView(
         timeline.addView(elapsed)
         timeline.addView(seek)
         timeline.addView(total)
-        controls.addView(timeline)
+        bottom.addView(timeline, LinearLayout.LayoutParams(-1, dp(38)))
 
-        val actions = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val actionsScroll = HorizontalScrollView(host).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+        }
+        val actions = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val actionItems = listOf(
             textButton("−10") { seekBy(-10_000L) },
             textButton("+10") { seekBy(10_000L) },
             textButton("ความเร็ว") { chooseSpeed() },
-            textButton("แทร็ก") { chooseTracks() },
+            textButton("คุณภาพ/แทร็ก") { chooseTracks() },
             textButton("ปิดเสียง") { toggleMute() },
             textButton("ลอย") { onPipRequested() }
         )
         fitButton = textButton("Fit") { toggleFitFill() }
         (actionItems + fitButton).forEach { button ->
-            actions.addView(button, LinearLayout.LayoutParams(0, dp(42), 1f))
+            actions.addView(button, LinearLayout.LayoutParams(dp(78), dp(40)).apply {
+                marginEnd = dp(6)
+            })
         }
-        controls.addView(actions)
+        actionsScroll.addView(actions)
+        bottom.addView(actionsScroll, LinearLayout.LayoutParams(-1, dp(44)))
+        controls.addView(
+            bottom,
+            FrameLayout.LayoutParams(-1, dp(104), Gravity.BOTTOM)
+        )
+
         addView(controls, LayoutParams(-1, -1))
 
-        preview = ImageView(host).apply { visibility = View.GONE; scaleType = ImageView.ScaleType.CENTER_CROP }
-        previewTime = timeLabel("").apply {
-            visibility = View.GONE; gravity = Gravity.CENTER; setBackgroundColor(0xEE182449.toInt())
+        bufferingIndicator = ProgressBar(host).apply {
+            isIndeterminate = true
+            visibility = View.GONE
+            contentDescription = "กำลังโหลดวิดีโอ"
         }
-        addView(preview, LayoutParams(dp(144), dp(82), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(110) })
-        addView(previewTime, LayoutParams(dp(144), dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(86) })
+        addView(bufferingIndicator, LayoutParams(dp(48), dp(48), Gravity.CENTER))
+
+        preview = ImageView(host).apply {
+            visibility = View.GONE
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        addView(
+            preview,
+            LayoutParams(dp(144), dp(82), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(132)
+            }
+        )
+        previewTime = timeLabel("").apply {
+            visibility = View.GONE
+            gravity = Gravity.CENTER
+            setBackgroundColor(0xEE182449.toInt())
+        }
+        addView(
+            previewTime,
+            LayoutParams(dp(144), dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(108)
+            }
+        )
         message = timeLabel("").apply {
-            visibility = View.GONE; textSize = 15f; gravity = Gravity.CENTER
-            setPadding(dp(16), dp(9), dp(16), dp(9)); setBackgroundColor(0xCC202020.toInt())
+            visibility = View.GONE
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(9), dp(16), dp(9))
+            setBackgroundColor(0xCC202020.toInt())
         }
         addView(message, LayoutParams(-2, -2, Gravity.CENTER))
         seekIndicator = timeLabel("").apply {
@@ -319,11 +392,14 @@ class RainPlayerView(
         if (released || engine != null) return
         val generation = ++engineGeneration
         runCatching {
-            engine = MediaPlayerEngine(
-                holder.surface, source,
+            engine = Media3PlayerEngine(
+                context = host,
+                surface = holder.surface,
+                source = source,
                 onPrepared = {
                     host.runOnUiThread {
                         if (released || generation != engineGeneration) return@runOnUiThread
+                        bufferingIndicator.visibility = View.GONE
                         ready = true
                         seek.isEnabled = true
                         val duration = engine?.duration() ?: 0L
@@ -353,13 +429,16 @@ class RainPlayerView(
                 },
                 onFailure = { reason ->
                     host.runOnUiThread {
-                        if (!released && generation == engineGeneration) onPlaybackError(reason)
+                        if (!released && generation == engineGeneration) {
+                            bufferingIndicator.visibility = View.GONE
+                            onPlaybackError(reason)
+                        }
                     }
                 },
                 onBuffering = { buffering ->
                     host.runOnUiThread {
                         if (!released && generation == engineGeneration) {
-                            showMessage(if (buffering) "กำลังโหลด..." else "พร้อมเล่น")
+                            bufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
                         }
                     }
                 }
@@ -418,36 +497,43 @@ class RainPlayerView(
             showMessage("แหล่งวิดีโอนี้ไม่มีแทร็กให้เลือก")
             return
         }
-        val subtitleTracks = tracks.filter {
-            it.type == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE ||
-                it.type == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT
+
+        val videoTracks = tracks.filter { it.type == PlayerEngine.TRACK_TYPE_VIDEO }
+        val audioTracks = tracks.filter { it.type == PlayerEngine.TRACK_TYPE_AUDIO }
+        val subtitleTracks = tracks.filter { it.type == PlayerEngine.TRACK_TYPE_TEXT }
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+
+        if (videoTracks.size > 1) {
+            labels += "คุณภาพ · อัตโนมัติ"
+            actions += {
+                engine?.setAutoVideoQuality()
+                showMessage("เลือกคุณภาพอัตโนมัติ")
+            }
         }
-        val labels = tracks.map { it.label }.toMutableList()
-        val subtitleOffIndex = if (subtitleTracks.isNotEmpty()) {
-            labels.add("ปิดคำบรรยาย")
-            labels.lastIndex
-        } else {
-            -1
+        videoTracks.forEach { track ->
+            labels += (if (track.selected) "✓ " else "") + "วิดีโอ · " + track.label
+            actions += { engine?.selectTrack(track.index) }
         }
-        RainAlertDialogBuilder(host).setTitle("แทร็กวิดีโอ เสียง และคำบรรยาย")
+        audioTracks.forEach { track ->
+            labels += (if (track.selected) "✓ " else "") + track.label
+            actions += { engine?.selectTrack(track.index) }
+        }
+        subtitleTracks.forEach { track ->
+            labels += (if (track.selected) "✓ " else "") + track.label
+            actions += { engine?.selectTrack(track.index) }
+        }
+        if (subtitleTracks.isNotEmpty()) {
+            labels += "ปิดคำบรรยาย"
+            actions += {
+                subtitleTracks.forEach { engine?.deselectTrack(it.index) }
+                showMessage("ปิดคำบรรยายแล้ว")
+            }
+        }
+
+        RainAlertDialogBuilder(host).setTitle("คุณภาพ เสียง และคำบรรยาย")
             .setItems(labels.toTypedArray()) { _, index ->
-                if (index == subtitleOffIndex) {
-                    val selectedSubtitleTypes = listOf(
-                        MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE,
-                        MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT
-                    )
-                    selectedSubtitleTypes.forEach { type ->
-                        engine?.selectedTrack(type)?.let { selected ->
-                            runCatching { engine?.deselectTrack(selected) }
-                                .onFailure { showMessage("ปิดคำบรรยายไม่ได้") }
-                        }
-                    }
-                } else {
-                    tracks.getOrNull(index)?.let { track ->
-                        runCatching { engine?.selectTrack(track.index) }
-                            .onFailure { showMessage("เปลี่ยนแทร็กไม่ได้") }
-                    }
-                }
+                actions.getOrNull(index)?.invoke()
             }.setNegativeButton("ปิด", null).show()
     }
 
@@ -465,8 +551,8 @@ class RainPlayerView(
 
     private fun applyScalingMode() {
         if (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) fill = false
-        val mode = if (fill) MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
-            else MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT
+        val mode = if (fill) C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+            else C.VIDEO_SCALING_MODE_SCALE_TO_FIT
         fitButton.text = if (fill) "Fill" else "Fit"
         runCatching { engine?.setVideoScalingMode(mode) }
     }
