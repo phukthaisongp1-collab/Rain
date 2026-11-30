@@ -244,4 +244,9 @@
     <string name="downloads_cancel_confirm">ต้องการยกเลิกการดาวน์โหลดนี้หรือไม่ ไฟล์ที่ดาวน์โหลดไว้บางส่วนจะถูกลบ</string>
     <string name="downloads_status_missing">ไม่พบไฟล์</string>
     <string name="downloads_file_missing">ไม่พบไฟล์ที่ดาวน์โหลด หรือไม่สามารถเข้าถึงไฟล์ได้</string>
+
+    <string name="tab_group_open_tab">เปิดแท็บ</string>
+    <string name="tab_group_remove_tab">นำออกจากกลุ่ม</string>
+    <string name="tab_group_close">ปิดกลุ่ม</string>
+    <string name="tab_group_close_confirm">ต้องการปิดแท็บทั้งหมด %2$d แท็บในกลุ่ม “%1$s” หรือไม่ แท็บปกติแต่ละแท็บจะอยู่ในรายการแท็บที่ปิดล่าสุด</string>
 </resources>
