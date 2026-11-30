@@ -28,23 +28,30 @@ Mandatory requirements:
 
 Earlier references to Windy paid pricing, Investing.com widgets, The Verge, SIAMSPORT or GOAL describe research findings or candidate sources only; they do not override this zero-cost, provider-independent direction.
 
+
+## 0.1 Free-source research
+
+Initial source/licensing and current-code audit: `docs/RAIN_HOMEPAGE_FREE_SOURCE_RESEARCH.md`. This research takes precedence over provider-specific examples below. Key finding: several technically free sources are restricted to non-commercial use or do not authorize republication inside a native app. No such source may be treated as approved until the app's distribution/monetization status and the provider terms are confirmed.
+
 ## 1. Purpose and approved product direction
 
 Replace the current fixed Google-only welcome/home page with a RAIN-owned information dashboard containing six user-selected destinations/content areas. The dashboard is a browser start page, not a replacement for the websites themselves. Selecting a headline/card opens the relevant original website/article in the existing browser tab flow.
 
 The six areas and owner-selected content are:
 
-| Slot | Source | Required content |
+| Slot | Data category | Required content |
 |---|---|---|
-| 1 | Google | Normal Google homepage, unchanged; this remains the search entry |
-| 2 | SIAMSPORT | Newly updated sports-news headlines |
-| 3 | Investing.com | Stock-market board and stock charts |
-| 4 | Windy | Local weather for the user's current area; today's forecast is primary, followed by a 7-day forecast |
-| 5A | Government Lottery Office (GLO) | Official lottery results page/data during the specified date windows |
-| 5B | The Verge | Latest technology news presented in Thai |
-| 6 | GOAL | Latest football news in Thai |
+| 1 | Search | Normal search/home entry. Google is an initial example, not a mandatory provider; preserve the user's search-engine preference. |
+| 2 | Sports news | Latest updated sports-news headlines from a free, permitted source. |
+| 3 | Stocks and markets | Stock-market board and stock charts from a free, permitted source. |
+| 4 | Local weather | Weather for the user's current area; today's forecast first, followed by a 7-day forecast. |
+| 5A | Lottery results | Official GLO lottery results during the specified Thailand date windows. GLO remains the authority for result correctness; the data-delivery channel may vary if officially permitted. |
+| 5B | Technology news | Latest technology news presented in Thai from a free, permitted source. |
+| 6 | Football news | Latest football news presented in Thai from a free, permitted source. |
 
-Slot 5 intentionally contains two sources. It must not be treated as a seventh layout slot.
+Slot 5 intentionally contains two data categories. It must not be treated as a seventh layout slot.
+
+The named sites in earlier discussions (Google, SIAMSPORT, Investing.com, Windy, GLO, The Verge and GOAL) are examples/candidates only. RAIN is defined by the information displayed, not by a fixed list of websites. Provider choices must remain replaceable.
 
 ## 2. Visual and interaction requirements
 
@@ -60,13 +67,13 @@ Slot 5 intentionally contains two sources. It must not be treated as a seventh l
 
 ## 3. Slot behavior
 
-### 3.1 Google — normal homepage
+### 3.1 Search — normal homepage/search entry
 
 - Display the normal Google homepage/search experience as currently expected by the user.
 - Preserve the existing search engine preference as a separate setting; do not silently change the selected search engine.
 - Do not convert this slot into a Google news feed or custom search-results scraper.
 
-### 3.2 SIAMSPORT — latest sports news
+### 3.2 Sports news — latest updated headlines
 
 - Show the newest available sports-news items, with title, thumbnail when legitimately provided, publication time and source attribution.
 - Prefer an official RSS/feed/API or an explicitly licensed embed.
@@ -74,7 +81,7 @@ Slot 5 intentionally contains two sources. It must not be treated as a seventh l
 - If only a headline/feed summary is licensed/available, show that limited preview and open SIAMSPORT for the full story.
 - The exact feed endpoint, update cadence, image permissions and attribution must be verified during implementation research before selecting an adapter.
 
-### 3.3 Investing.com — stock board and charts
+### 3.3 Stocks and markets — board and charts
 
 - The user specifically requested a stock board and stock charts, not generic financial headlines.
 - Prefer Investing.com's officially offered embeddable webmaster widgets, subject to their current terms and the exact widget's mobile/responsive behavior.
@@ -83,7 +90,7 @@ Slot 5 intentionally contains two sources. It must not be treated as a seventh l
 - Show provider attribution and any required branding/disclaimer. Never fabricate or extrapolate delayed/real-time status.
 - If the permitted official widget cannot be embedded in the Android dashboard reliably, show a source card that opens Investing.com rather than using an unsupported scraping workaround.
 
-### 3.4 Windy — local weather today + 7 days
+### 3.4 Local weather — today + 7 days
 
 - Ask Android for location permission only when needed and explain that location is used to show local weather.
 - Use foreground/while-in-use location only; no background location, geofencing or continuous tracking.
@@ -94,7 +101,7 @@ Slot 5 intentionally contains two sources. It must not be treated as a seventh l
 - Therefore no Windy API key may be embedded in the APK, no trial/test key may be used in production, and no paid subscription may be purchased or assumed without CEO approval. Before implementation, obtain written confirmation that the intended display and data flow in a publicly distributed browser app are permitted by Windy's current terms. If not approved, the slot must open Windy.com and any alternate weather-data provider requires separate CEO approval.
 - Windy logo/attribution requirements and model/source attribution must be respected if licensed integration is approved.
 
-### 3.5 GLO — official lottery results on specified dates
+### 3.5 Lottery results — official results on specified dates
 
 - Use the official Government Lottery Office data catalogue/API where available; do not scrape unofficial result aggregators.
 - Show the official results page/data during these local Thailand date windows:
@@ -107,7 +114,7 @@ Slot 5 intentionally contains two sources. It must not be treated as a seventh l
 - Show draw date, source and retrieval/update time. Provide a direct link to the official GLO result page.
 - Verify current API schema, access conditions, rate limits, data licence and response behavior before implementation.
 
-### 3.6 The Verge — latest technology news in Thai
+### 3.6 Technology news — latest updates in Thai
 
 - Show latest technology-news headlines from The Verge with a permitted thumbnail, original publication time, Thai title and Thai summary.
 - Prefer an official RSS/feed or licensed syndication source. Do not scrape article pages or copy full article text/images without permission.
@@ -116,7 +123,7 @@ Slot 5 intentionally contains two sources. It must not be treated as a seventh l
 - Translation provider, API, cost/quota, key storage, privacy/data transfer, retention and failure behavior are unresolved. No external translation service, SDK or API key may be added before explicit CEO approval.
 - If translation is unavailable, show the original headline with a clear English label and allow opening the original; never show a failed or partial translation as complete.
 
-### 3.7 GOAL — latest football news in Thai
+### 3.7 Football news — latest updates in Thai
 
 - Show latest football-news headlines and permitted thumbnails.
 - Prefer GOAL's official Thai-language edition/feed where it supplies the relevant story; use that instead of translating English content when possible.
@@ -231,3 +238,15 @@ The following are hard gates; they must not be silently resolved by scraping or 
 5. Approve proposed refresh intervals and card limits, or provide alternatives.
 
 **Implementation status:** Not started. This is a planning/specification document only. No application source code, manifest, dependencies, release settings, Keystore, Signing Certificate or Release workflow were changed.
+
+
+## 13. Initial free-source research outcome (2026-11-30)
+
+- **Weather candidate:** Thailand Meteorological Department (TMD) publishes a no-cost 7-day province forecast dataset/API with Open Data Common licensing and no access condition in the Government Data Catalog. TMD's own service terms permit public dissemination without commercial benefit with attribution; commercial redistribution requires permission. The high-resolution coordinate forecast API requires an OAuth access token and must not have a private token embedded in the APK. See `docs/RAIN_HOMEPAGE_FREE_SOURCE_RESEARCH.md`.
+- **Technology-news candidate:** Blognone publishes an official Atom feed and permits republication under CC BY 3.0 with author username and original-link attribution. Use text fields only until image rights are verified.
+- **Lottery:** GLO's official result dataset exposes latest/date-specific API resources, but the catalog marks the data license Creative Commons Non-Commercial (Any), and the resource page does not expose a usable response schema. Confirm the permitted app use and current API details with GLO before implementing result cards.
+- **Stocks:** SET's official market-data APIs are paid. TradingView's widgets are free to embed but its terms restrict commercial usage and require attribution; the widget also conflicts with the current no-third-party-script dashboard constraint. No stock-data provider is approved yet.
+- **Sports/football news:** No Thai-language feed has yet been verified as both free and licensed for republication inside a native app. Sanook's official RSS terms limit republication to websites; Thairath requires written permission for external use; Thai PBS and GOAL terms restrict copying/republication or scraping. Do not use these sources for app cards without explicit permission.
+- **No-cost rule:** No paid fallback is permitted. If a category has no qualifying source, the dashboard must disclose the limitation and offer a source-navigation fallback.
+- **Open decision:** Confirm whether RAIN will be distributed strictly as a non-commercial app (no advertising, paid features, subscription, or commercial promotion). This materially affects TMD, GLO, Open-Meteo and TradingView licensing eligibility.
+- **Open decision:** Confirm the stock market/instruments to show. Chart timeframe can be a user-selectable widget control if the approved source supports it.
