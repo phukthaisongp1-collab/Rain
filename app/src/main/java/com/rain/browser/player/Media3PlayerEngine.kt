@@ -203,6 +203,8 @@ class Media3PlayerEngine(
 
     override fun isAutoVideoQuality(): Boolean = selectedVideoOverride == null
 
+    override fun isSeekable(): Boolean = !released && !failed && player.isCurrentMediaItemSeekable
+
     override fun position(): Long =
         if (released || player.currentPosition == C.TIME_UNSET) 0L else player.currentPosition.coerceAtLeast(0L)
 
