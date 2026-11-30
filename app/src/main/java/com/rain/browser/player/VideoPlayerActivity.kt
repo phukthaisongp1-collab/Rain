@@ -16,6 +16,7 @@ import android.widget.Toast
 import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
+import com.rain.browser.downloads.ManagedVideoPathPolicy
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -24,6 +25,7 @@ class VideoPlayerActivity : Activity() {
     private var playerView: RainPlayerView? = null
     private var videoId = ""
     private var repository: VideoRepository? = null
+    private var storage: SqliteStorage? = null
     private var resumeOnReturn = false
     private val persistenceWorker = Executors.newSingleThreadExecutor()
 
@@ -40,9 +42,12 @@ class VideoPlayerActivity : Activity() {
             return
         }
         val managed = File(movies, "RAIN")
-        repository = VideoRepository(SqliteStorage(this), managed)
+        val videoStorage = SqliteStorage(this)
+        storage = videoStorage
+        repository = VideoRepository(videoStorage, managed)
         val record = runCatching { repository?.get(videoId) }.getOrNull()
-        val valid = record != null && record.status == VideoStatus.READY &&
+        val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, file)
+        val valid = pathIsManaged && record != null && record.status == VideoStatus.READY &&
             record.sizeBytes == file.length() &&
             runCatching { File(record.filePath).canonicalFile == file.canonicalFile }.getOrDefault(false)
         if (!valid) {
@@ -175,6 +180,7 @@ class VideoPlayerActivity : Activity() {
     override fun onDestroy() {
         playerView?.release()
         playerView = null
+        persistenceWorker.execute { storage?.close() }
         persistenceWorker.shutdown()
         window.clearFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
