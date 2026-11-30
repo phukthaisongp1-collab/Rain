@@ -34,6 +34,27 @@ internal fun isRetryableHlsFailure(error: Throwable): Boolean {
     return permanentStorageErrors.none(message::contains)
 }
 
+internal fun <T> retryHlsNetworkOperation(
+    cancellation: HlsDownloadCancellation? = null,
+    operation: () -> T
+): T {
+    var lastError: Exception? = null
+    repeat(3) { attempt ->
+        cancellation?.throwIfCancelled()
+        try {
+            return operation()
+        } catch (error: Exception) {
+            if (error is CancellationException || !isRetryableHlsFailure(error)) throw error
+            lastError = error
+            if (attempt < 2) {
+                Thread.sleep(500L * (1L shl attempt))
+                cancellation?.throwIfCancelled()
+            }
+        }
+    }
+    throw lastError ?: IllegalStateException("HLS network retry failed without an error.")
+}
+
 class HlsDownloadCancellation {
     private val cancelled = AtomicBoolean(false)
 
@@ -379,7 +400,9 @@ class HlsSegmentDownloader(
         val keyId = sha256(keyUrl.toByteArray(Charsets.UTF_8))
         return keyCache[keyId] ?: synchronized(keyCache) {
             keyCache[keyId] ?: run {
-                val bytes = HlsHttpClient.get(keyUrl, AES_KEY_BYTES).body
+                val bytes = retryHlsNetworkOperation(cancellation) {
+                    HlsHttpClient.get(keyUrl, AES_KEY_BYTES).body
+                }
                 require(bytes.size == AES_KEY_BYTES) {
                     "HLS AES-128 key ต้องมีขนาด 16 bytes"
                 }
