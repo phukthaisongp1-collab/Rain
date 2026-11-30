@@ -1,6 +1,6 @@
 # RAIN Browser — Search Homepage Specification
 
-- Status: CEO-approved scope; source implementation and Android Build CI #721/#722 passed; physical-device acceptance pending
+- Status: CEO-approved scope; homepage implementation passed Android Build #731 on the prior head; latest integration follow-ups are pending CI; physical-device acceptance pending
 - Approved: 2026-11-30
 - Implementation branch: `feature/rain-search-homepage`
 - Base: `feature/chrome-like-menu-implementation`
@@ -74,14 +74,15 @@ Replace the current start/new-tab page with a RAIN-owned search page inspired by
 
 ## 8. Implementation status
 
-Implementation is committed on 2026-11-30. Android Build runs #721 (46358138071) and #722 (46358143854) passed on head d3d9caf3d796aec26758abf2f2d724688589c73e: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, and install-launch smoke. Physical-device Batch F remains pending and must be run only after the authorized app update.
+Implementation is committed on 2026-11-30. Android Build #731 (`46374707590`) passed on the prior homepage head `bb4af9cb70aff4219c73fbbb14f08f0d4596c832`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, and install-launch smoke. The implementation branch has since inherited the latest PR #71 tab restoration/navigation safeguards and the Google-default restoration fix; current head is `bbf0781c11e86f9ded766274256f65610cd4436d`. Revalidation against the advanced base is pending. Physical-device Batch F remains pending and must be run only after the authorized app update.
 
 - `MainActivity.kt`: replaced the forced Google homepage and legacy dashboard with the centered neon search field and empty reserved area; text search and URL entry continue through `BrowserUrlResolver`.
 - Voice search: uses Android speech recognition and handles unavailable service, cancellation, empty result, and launch errors.
 - Image search: adds camera/gallery choice, secure FileProvider camera output, URI-granted Sharesheet handoff, cancellation/error handling, and 24-hour cache cleanup. Lens remains an external receiver, not an embedded RAIN feature.
-- `SettingsRepository.kt`: Google is the default only when no provider preference exists; stored Google/DuckDuckGo choices remain unchanged.
+- `SettingsRepository.kt`: Google is the default only when no provider preference exists; stored Google/DuckDuckGo choices remain unchanged. `MainActivity.onRestoreInstanceState` also falls back to Google (not DuckDuckGo) when an older/missing saved provider value is restored; existing `SettingsRepository` regression tests cover the default and persisted provider values.
 - `rain_update_file_paths.xml`: adds a dedicated cache-only path for temporary camera images.
 - `.github/workflows/android-build.yml`: enables CI on pushes to this implementation branch and PRs targeting the existing menu feature branch. The Release workflow is unchanged.
 - Source commits: `5d9417a4d237f54a2b341415dec606121b522234`, `f01afb4bd85f76e36af7f25063b5d6cd10b67332`, `ad88ba48859dff57a18ffd93891798466e047889`, `91b4951658425ca9044e3241e47a61e2cd11e52d`, `5815c0a94103b8e4979fb0d59664ec1ae57c01f6`, `b483914079028c1299fe82d8e0602c3dab54423e`, `f79796728597dc812924e309eb66a6e6dffe9b7d`.
+- Integration follow-up on current branch head `bbf0781c11e86f9ded766274256f65610cd4436d`: restore open tabs from the latest persisted TabSessionRepository snapshot rather than a potentially stale savedInstanceState Bundle; persist the exact tab snapshot synchronously; only commit address/history URL after approved navigation finishes and WebView still displays that URL; preserve Google as the default when restoring a missing provider setting. These changes are pending a fresh CI run against the updated PR #71 base.
 - Draft PR: [#73](https://github.com/phukthaisongp1-collab/Rain/pull/73), targeting `feature/chrome-like-menu-implementation`; unmerged.
 - Android Build workflow trigger is configured for pushes to this branch and PRs targeting `feature/chrome-like-menu-implementation`. The initial run #715 was cancelled before build steps completed when a later commit superseded it; a fresh push-triggered run is expected from this status update. Physical-device acceptance: pending Phase 6.
