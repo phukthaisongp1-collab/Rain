@@ -5,7 +5,20 @@
 - **Latest automated CI:** Android Build #702 — PASS (`46339866982`)
 - **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
 - **Status:** Prepared; physical-device execution has not started.
+- **Execution order:** Complete implementation → pass automated verification on the exact integrated candidate → prepare an authorized update → update the existing app on the physical Android device → run batches A–F.
 - **Rule:** Record actual result, device/OS/WebView version, evidence, and defect ID. Never mark a test passed based on source review or CI alone.
+
+## Mandatory pre-test gate — complete before Batch A–F
+
+**Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
+
+- [ ] **Gate 1 — Implementation complete:** all approved implementation/integration tasks for this candidate are complete and the master tracker is updated. No per-feature physical-device test cycle is required during development.
+- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI have passed for the exact integrated candidate commit. Record the commit and CI run IDs.
+- [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
+- [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
+- [ ] **Gate 5 — Installed build identified:** record device model, Android version, WebView version, installed RAIN version/build, and candidate commit before running any batch.
+
+**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing.
 
 ## Parallel test batches
 

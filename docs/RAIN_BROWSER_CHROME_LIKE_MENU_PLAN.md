@@ -162,16 +162,47 @@ Implement only features explicitly included in the approved Technical Specificat
 **Deliverable:** New features that meet their approved behavior and acceptance criteria.
 
 ### Phase 6 — Consolidated verification and handoff
-Perform one proportionate verification pass after the planned implementation work is integrated:
-- Verify each changed or newly added menu action against its acceptance criteria.
-- Verify existing integrations only where they were affected by the changes.
-- Check relevant build/package output and high-impact error paths.
-- Record failures and fix only the affected areas, then perform focused re-checks.
 
-Do not create redundant per-phase test cycles or retest untouched functionality without a concrete risk or change that justifies it. Do not repeat equivalent checks merely to increase test count.
+**Mandatory order and entry gates — do not skip or reorder these stages.** Physical-device testing is the final acceptance activity, not an activity performed during feature development.
 
-**Deliverable:** Concise verification report and handoff summary.
+1. **Complete implementation (entry gate 1).**
+   - Finish every approved implementation and integration task in the applicable scope.
+   - Update the master tracker and confirm there are no unfinished implementation tasks being deferred merely to start device testing.
+   - Do not run physical-device acceptance after individual features.
 
+2. **Complete automated verification (entry gate 2).**
+   - Review the integrated source and run all required unit tests, lint, debug/build checks, Android emulator/instrumentation tests, and GitHub Actions CI.
+   - Verify the results belong to the exact integrated candidate commit.
+   - Resolve blocking failures and rerun the affected checks before preparing the device update.
+   - Automated/emulator success is not physical-device acceptance.
+
+3. **Prepare the authorized update candidate (entry gate 3).**
+   - Confirm the candidate app version/build, application ID, package identity, and compatibility with the installed app.
+   - Preserve the existing Android Keystore and Signing Certificate. Preserve existing user data and the Release workflow.
+   - Use only the established, authorized build/update path. This plan does not authorize creating or publishing an Official APK or GitHub Release; explicit CEO approval remains required.
+
+4. **Update the app on the physical Android device (entry gate 4).**
+   - Install the authorized candidate as an update over the existing RAIN installation, using the same approved signing identity and package.
+   - Confirm and record the installed version/build before executing any Phase 6 test.
+   - Do not uninstall the existing app, clear its data, change the signing identity, or substitute another package to bypass an upgrade failure. Stop, record the blocker, and resolve it through the approved process.
+
+5. **Execute consolidated physical-device acceptance.**
+   - Only after entry gates 1–4 are satisfied, execute the applicable batches in `docs/RAIN_PHASE_6_VERIFICATION_CHECKLIST.md` (A–F, including the H-01 Search Homepage follow-up).
+   - Verify each changed or newly added action against its acceptance criteria.
+   - Verify existing integrations only where affected by changes, and keep destructive/data-clearing tests isolated from session-restoration and saved-content checks.
+   - Record actual results, device model, Android version, WebView version, installed app version/build, evidence, defect IDs, and tester/date. Never mark a case passed based on source review, emulator tests, instrumentation, or CI alone.
+
+6. **Fix, retest, and hand off.**
+   - Fix defects through the approved branch/PR process without bypassing repository or release constraints.
+   - Install the corrected authorized candidate when required, then perform focused physical-device retests of affected cases.
+   - Record final outcomes and attach the acceptance report to the master tracker. Keep GitHub development progress and physical-device acceptance status separate.
+
+**Stop conditions:** If implementation is incomplete, exact-candidate CI is not green, the authorized update cannot be installed over the existing app, or device/version details cannot be verified, do not start or mark Phase 6 batches as passed. Record the blocker and resume from the failed gate.
+
+Do not create redundant per-feature physical-device test cycles or retest untouched functionality without a concrete risk/change that justifies it. This does not remove or waive the final consolidated device acceptance.
+
+**Deliverable:** Concise verification report and handoff summary covering both the exact candidate's automated evidence and the post-update physical-device acceptance results.
+ 
 ## 4. Master Task Tracker
 
 The table below is the single source of truth for task status. Task IDs are stable and must be reused in reports, commits, PR descriptions, and follow-up work.

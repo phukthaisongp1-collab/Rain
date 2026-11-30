@@ -71,6 +71,19 @@ For every new task:
 8. Update the GitHub tracker/documentation when task status or evidence changes.
 9. Keep physical-device acceptance tasks in the separate acceptance checklist/workstream.
 
+### Mandatory execution order — physical-device testing happens only after the app update
+
+The following sequence is compulsory for every release candidate covered by a physical-device acceptance checklist. Do not reorder, skip, or interpret these stages as optional:
+
+1. **Finish implementation first.** Complete all approved source-code and integration tasks in the defined scope. Do not stop development to run physical-device acceptance after individual features.
+2. **Finish automated verification on the integrated candidate.** Complete source review, required unit tests, lint, build/package checks, Android emulator/instrumentation checks, and GitHub Actions CI for the exact candidate commit. Resolve blocking failures before proceeding.
+3. **Prepare an authorized update build.** Confirm the candidate version and package identity. Preserve the existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow. Creating or publishing an Official APK or GitHub Release still requires explicit CEO approval under Section 5.
+4. **Update the app on the physical Android device.** Install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/release process. Confirm the installed app version/build before testing. Do not uninstall, clear app data, change signing identity, or use a different package as a workaround for an upgrade failure; record and resolve the blocker first.
+5. **Run the consolidated physical-device acceptance pass.** Only after Stage 4 is confirmed may the tester execute the applicable batches in `docs/RAIN_PHASE_6_VERIFICATION_CHECKLIST.md` (currently A–F). Record actual results, device model, Android version, WebView version, installed app version/build, evidence, defects, and retests.
+6. **Close defects and report separately.** Fix failures through the approved branch/PR process and perform focused retests on the updated candidate. Keep GitHub development progress and physical-device acceptance status as separate workstreams.
+
+**Hard gate:** No physical-device acceptance batch may be marked as started or passed before the target RAIN update is installed and its version is recorded. Source review, emulator tests, instrumentation, and CI do not count as physical-device acceptance. Phase 6 is mandatory and is never waived merely because automated checks pass.
+
 ## 5. GitHub and release safety constraints
 
 The following existing project rules remain mandatory:
