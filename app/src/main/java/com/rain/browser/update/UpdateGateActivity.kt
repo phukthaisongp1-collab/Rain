@@ -59,9 +59,13 @@ class UpdateGateActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
             setPadding(32, 32, 32, 32)
-            addView(ProgressBar(this@UpdateGateActivity))
+            addView(ProgressBar(this@UpdateGateActivity).apply {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(73, 242, 255))
+            })
             addView(TextView(this@UpdateGateActivity).apply {
                 text = "กำลังตรวจสอบการอัปเดต RAIN"
+                setTextColor(android.graphics.Color.rgb(236, 247, 255))
+                textSize = 16f
                 setPadding(0, 20, 0, 0)
             })
         }
