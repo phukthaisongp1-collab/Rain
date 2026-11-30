@@ -51,7 +51,10 @@ class VideoPlayerActivity : Activity() {
             finish()
             return
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_SECURE
+        )
         hideSystemBars()
         playerView = RainPlayerView(
             host = this,
@@ -173,7 +176,10 @@ class VideoPlayerActivity : Activity() {
         playerView?.release()
         playerView = null
         persistenceWorker.shutdown()
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.clearFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_SECURE
+        )
         super.onDestroy()
     }
 
