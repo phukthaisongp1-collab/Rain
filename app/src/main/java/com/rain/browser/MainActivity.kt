@@ -258,7 +258,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     .orEmpty()
             )
         }.getOrDefault(VideoFitMode.FIT)
-        searchEngine = runCatching { SearchEngine.valueOf(settingsRepository.searchEngine) }.getOrDefault(SearchEngine.DUCKDUCKGO)
+        searchEngine = runCatching { SearchEngine.valueOf(settingsRepository.searchEngine) }.getOrDefault(SearchEngine.GOOGLE)
         applyAutomaticHistoryRetention()
         cleanupExpiredResumeEntries()
         bindViews()
