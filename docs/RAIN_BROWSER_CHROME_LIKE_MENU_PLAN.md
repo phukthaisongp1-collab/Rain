@@ -373,7 +373,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - **Technical plan and task tracker:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Last updated:** 2026-11-30 — ปรับแผนตามข้อสรุป CEO ล่าสุดและเพิ่ม acceptance criteria/task breakdown
 - **Source audit:** เสร็จแล้ว 1/1; ตรวจ MainActivity, RainPlayerView, VideoPlayerActivity, VideoLibraryActivity, VideoRepository, VideoDownloadCoordinator, HlsDownloadService และ HlsSegmentDownloader
-- **Implementation:** 0/17 implementation tasks complete ตามข้อกำหนดล่าสุด; ยังไม่เริ่มแก้ source codeจากเอกสารฉบับนี้เพียงอย่างเดียว
+- **Implementation:** 7/17 implementation tasks completed and CI-verified (OV-02–OV-04, OV-11–OV-14); 5/17 implemented pending CI (OV-05, OV-06, OV-09, OV-10, OV-16); OV-07 partially implemented due Android DownloadManager retry-policy limitation; OV-08/15/17 existing/integration verification pending; OV-18 not started
 - **Physical-device acceptance:** Not run; ต้องทำหลังติดตั้งแอป update ที่ได้รับอนุมัติเท่านั้น
 
 ### 6.1 ข้อกำหนดสำคัญที่ยืนยันแล้ว
@@ -395,19 +395,19 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Task group | Task IDs | สถานะ |
 |---|---|---|
 | Source audit | OV-01 | Completed (1/1) |
-| Prompt, dedupe, naming, integrity | OV-02–OV-05 | OV-02/OV-03 implemented + CI verified in Draft PR #75 / Build #755; OV-04 implemented, CI #758 pending; OV-05 remains open |
-| Notifications, retry, background, reboot | OV-06–OV-09 | Existing/Not started — ต้องตรวจและขยาย |
-| Storage, size, retention, Like | OV-10–OV-13 | OV-11–OV-13 implemented + CI verified in PR #75 / Build #748; OV-10 storage monitoring remains open |
-| Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu implemented + CI verified in PR #75 / Build #748; OV-15 shared player completed / Neon dependency PR #71; OV-16–OV-17 pending |
+| Prompt, dedupe, naming, integrity | OV-02–OV-05 | OV-02/OV-03 CI verified in Build #755; OV-04 CI verified in Build #758; OV-05 implemented on PR #75 head `69f576f`, CI pending |
+| Notifications, retry, background, reboot | OV-06–OV-09 | OV-06 implemented/extended pending CI; OV-07 HLS retry policy implemented but direct DownloadManager retry count remains platform-controlled; OV-08 existing behavior needs verification; OV-09 boot receiver + explicit resume prompt implemented pending CI |
+| Storage, size, retention, Like | OV-10–OV-13 | OV-10 low-storage pause/checks implemented pending CI; OV-11–OV-13 CI verified in PR #75 / Build #748 |
+| Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu CI verified in Build #748; OV-15 shared player exists / Neon integration depends on PR #71; OV-16 FLAG_SECURE implemented pending CI; OV-17 existing private app-specific storage pending verification |
 | Automated verification | OV-18 | Not started |
 | Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
-**Progress accounting:** Source audit 1/1 completed; implementation 6/17 CI-verified (OV-02–OV-03, OV-11–OV-14), plus 1/17 implemented pending CI (OV-04); physical-device acceptance tracked separately and excluded from GitHub development percentage. รายละเอียดสถานะราย Task และเกณฑ์ตรวจรับอยู่ในเอกสาร Offline Video โดยตรง
+**Progress accounting:** Source audit 1/1 completed; implementation 7/17 CI-verified (OV-02–OV-04, OV-11–OV-14); 5/17 implemented pending CI (OV-05, OV-06, OV-09, OV-10, OV-16); 1/17 partial (OV-07); 3/17 existing/integration verification pending (OV-08, OV-15, OV-17); 1/17 not started (OV-18). Physical-device acceptance is tracked separately and excluded from GitHub development percentage.
 
 ### 6.2.1 Implementation update — 2026-11-30
 
 - First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
-- OV-11 (remove 4 GB cap / 64-bit counters), OV-12 (7-day retention), OV-13 (Like/Unlike retention behavior and regression tests), and OV-14 (localized Thai/English Offline Videos menu) are implemented in Draft PR #75 and **CI-verified** by Android Build #748 on commit `9b35023`. OV-02/OV-03 are CI-verified by Android Build #755 on commit `7c91c80`. OV-04 title sanitization and display-name tests are implemented; Android Build #758 is pending on the new PR head. OV-05–OV-10 and OV-15–OV-18 remain open; this is not physical-device acceptance.
+- OV-11–OV-14 are implemented in Draft PR #75 and CI-verified by Android Build #748 on commit `9b35023`. OV-02/OV-03 are CI-verified by Build #755 on commit `7c91c80`; OV-04 is CI-verified by Build #758 on commit `b224cc8`. The latest PR #75 batch (head `69f576f`) adds safe staged replacement for direct/HLS files, reuse of corrupt/missing same-URL records, HLS transient retry classification, recoverable `PAUSED_STORAGE`, boot-time stop + explicit resume prompt, notification error redaction, and `FLAG_SECURE`; this batch is pending CI. Direct MP4/WebM still uses Android DownloadManager, whose internal retry count cannot be capped by the app. Android Build #760 (`46404498931`) passed on the docs PR #70 branch; PR #70 remains open/unmerged.
 - PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
 
 ### 6.3 Dependency และข้อจำกัด
