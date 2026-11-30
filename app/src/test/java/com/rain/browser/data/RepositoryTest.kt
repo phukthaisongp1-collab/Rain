@@ -335,4 +335,39 @@ class RepositoryTest {
         }
     }
 
+
+    @Test
+    fun lowStoragePausePreservesManagedFileAndCanBeRetried() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-storage-pause").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val queued = repository.enqueue(
+                url = "https://video.example/low-space.mp4",
+                title = "Low space",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 200L
+            )
+            val previousFile = java.io.File(directory, "rain-video-${queued.id}.mp4")
+            val previousBytes = byteArrayOf(1, 2, 3, 4)
+            previousFile.writeBytes(previousBytes)
+            repository.setDestination(queued.id, previousFile, now = 201L)
+
+            val paused = repository.markPausedForStorage(
+                queued.id,
+                "Insufficient free storage",
+                now = 202L
+            )
+            assertEquals(VideoStatus.PAUSED_STORAGE, paused!!.status)
+
+            val retry = repository.resetForRetry(queued.id, now = 203L)
+
+            assertEquals(VideoStatus.QUEUED, retry!!.status)
+            assertEquals(previousFile.canonicalPath, retry.filePath)
+            assertTrue(previousFile.readBytes().contentEquals(previousBytes))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
