@@ -470,3 +470,15 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Updated .github/scripts/android16-smoke-test.sh to fall back to Android ps -A -o PID,NAME when pidof returns empty. The 30-second stable-PID assertion remains intact; a genuinely missing process or changed PID still fails. Exact-head CI revalidation is required before PR #77 can be marked ready.
 - Latest candidate branch head at this documentation update: 31a0e3d33550d2eaeee33966799fd282a0782a1c. PR #77 remains Draft/open. No PR merge, Official APK, GitHub Release, Keystore, Signing Certificate, application ID or Release workflow change was made.
 - Physical-device acceptance remains Not run and must wait until the authorized update is installed on the existing app.
+
+
+## 13. Final integrated candidate verification — 2026-11-30
+
+- Latest integrated candidate: `integration/rain-0.1.6-candidate`, commit `d3a513872cd3b7c2377f5cd48054fda3598028fa`; Draft PR [#77](https://github.com/phukthaisongp1-collab/Rain/pull/77) targets `main`.
+- Exact-head Android Build #865 (run `46429764342`) completed with conclusion **success** on that exact commit. The single job passed lint, debug APK build, unit tests, KVM validation, Android 16 instrumentation, and install/launch smoke test. Artifact `rain-android-build` ID `15384843101` was uploaded.
+- The earlier Build #858 failure and cancelled intermediate runs are historical; they are superseded for candidate CI status by successful exact-head Build #865.
+- PR #77 currently remains open and Draft; GitHub reports mergeable/clean. No PR reviews or comments are recorded. This is preparation evidence only and is not CEO approval to merge.
+- Candidate configuration rechecked: `applicationId=com.rain.browser`, `versionCode=7`, `versionName=0.1.6`. Candidate `.github/workflows/android-release.yml` has the same blob SHA as `main` (`2c3ffe403621aedb61f4bbfec6dd372d392ef5ce`); the Release workflow was not changed.
+- The current CI run validates the integrated source and automated emulator checks. Physical-device acceptance remains **not started** and must wait until an authorized 0.1.6 update is installed over the existing app; then execute Phase 6 Batches A–F.
+- No PR was merged; no Official APK or GitHub Release was created or published; no Keystore, Signing Certificate, application ID, or Release workflow was changed.
+- Because this status correction changes repository documentation after Build #865, obtain a fresh exact-head CI result before marking PR #77 ready for review.
