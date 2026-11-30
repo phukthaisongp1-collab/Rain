@@ -63,6 +63,10 @@ capture_diagnostics() {
   adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || true
   adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
   {
+    echo "=== Android process table ==="
+    adb shell ps -A 2>&1 || true
+    echo "=== ActivityManager tracked processes ==="
+    adb shell dumpsys activity processes 2>&1 || true
     echo "=== ActivityManager process exit info ==="
     adb shell dumpsys activity exit-info "$package_name" 2>&1 || true
     echo "=== Activity/task state ==="
