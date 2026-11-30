@@ -81,6 +81,8 @@ import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
 import com.rain.browser.data.RecentlyClosedRepository
 import com.rain.browser.data.TabSessionRepository
+import com.rain.browser.data.TabGroupRepository
+import com.rain.browser.data.TabGroup
 import com.rain.browser.data.TabSessionEntry
 import com.rain.browser.data.SavedPageRepository
 import com.rain.browser.data.VideoRepository
@@ -124,6 +126,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var tabSessionRepository: TabSessionRepository
     private lateinit var recentlyClosedRepository: RecentlyClosedRepository
     private lateinit var downloadRepository: DownloadRepository
+    private lateinit var tabGroupRepository: TabGroupRepository
     private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
@@ -222,6 +225,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         tabSessionRepository = TabSessionRepository(storage)
         recentlyClosedRepository = RecentlyClosedRepository(storage)
         downloadRepository = DownloadRepository(storage)
+        tabGroupRepository = TabGroupRepository(storage)
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
             videoRepository = VideoRepository(storage, managedVideoDirectory)
@@ -1241,6 +1245,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = savedTab.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
             tab.url = savedTab.getString(STATE_URL).orEmpty()
             tab.isDesktopMode = savedTab.getBoolean(STATE_DESKTOP, false)
+            tab.groupId = savedTab.getString(STATE_GROUP_ID)
             applyDesktopSettings(webView, tab.isDesktopMode)
             val restored = runCatching { webView.restoreState(savedTab) }.getOrNull()
             if (tab.url.isBlank()) {
@@ -1265,6 +1270,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = entry.title.ifBlank { entry.url.ifBlank { "New Tab" } }
             tab.url = entry.url
             tab.isDesktopMode = entry.isDesktopMode
+            tab.groupId = entry.groupId
             applyDesktopSettings(webView, entry.isDesktopMode)
             val restoredState = entry.webViewState?.let(::decodeWebViewState)
                 ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
@@ -1704,7 +1710,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                 url = url,
                 title = tab.webView.title.orEmpty().ifBlank { tab.title },
                 isDesktopMode = tab.isDesktopMode,
-                webViewState = webViewState
+                webViewState = webViewState,
+                groupId = tab.groupId
             )
         }
         val resumeEntries = browserTabs.mapIndexedNotNull { index, tab ->
@@ -2374,6 +2381,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             state.putString(STATE_TITLE, tab.title)
             state.putString(STATE_URL, tab.url)
             state.putBoolean(STATE_DESKTOP, tab.isDesktopMode)
+            state.putString(STATE_GROUP_ID, tab.groupId)
             state
         }
         tabManager.clear().forEach { destroyWebView(it.webView) }
@@ -3336,6 +3344,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         const val STATE_TITLE = "rain_state_title"
         const val STATE_URL = "rain_state_url"
         const val STATE_DESKTOP = "rain_state_desktop"
+        const val STATE_GROUP_ID = "rain_state_group_id"
         const val REQUEST_SITE_PERMISSION = 4101
         const val REQUEST_GEOLOCATION = 4102
         const val REQUEST_VOICE_SEARCH = 4103
