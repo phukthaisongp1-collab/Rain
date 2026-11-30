@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** GitHub development complete — 35/35 current applicable tasks (100%). Search Homepage H-01 source implementation and CI are complete (tracked separately). Physical-device acceptance remains pending; Phase 6 has not started.
+- **Project status:** GitHub development complete — 35/35 current applicable tasks (100%) on the implementation branch; PR #71 remains Draft/unmerged. Search Homepage H-01 source implementation and CI are complete on its branch; PR #73 remains Draft/unmerged. Physical-device acceptance remains pending; Phase 6 has not started.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **Last updated:** 2026-11-30
 
