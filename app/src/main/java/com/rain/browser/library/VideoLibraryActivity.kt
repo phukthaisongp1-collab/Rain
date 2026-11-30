@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
@@ -261,6 +262,7 @@ class VideoLibraryActivity : Activity() {
                 })
             }
             val info = Button(this).apply {
+                styleNeonButton(this)
                 text = "รายละเอียด"
                 textSize = 11f
                 setOnClickListener { showDetails(record) }
@@ -271,6 +273,7 @@ class VideoLibraryActivity : Activity() {
                 record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
             ) {
                 row.addView(Button(this).apply {
+                styleNeonButton(this)
                     text = "ยกเลิก"
                     textSize = 11f
                     setOnClickListener {
@@ -283,6 +286,7 @@ class VideoLibraryActivity : Activity() {
             }
             if (record.status in RETRY_STATUSES) {
                 row.addView(Button(this).apply {
+                styleNeonButton(this)
                     text = "ลองอีกครั้ง"
                     textSize = 11f
                     setOnClickListener {
@@ -310,6 +314,7 @@ class VideoLibraryActivity : Activity() {
             }
             if (record.status == VideoStatus.READY) {
                 val heart = Button(this).apply {
+                styleNeonButton(this)
                     text = if (record.isLiked) "♥" else "♡"
                     textSize = 20f
                     contentDescription = if (record.isLiked) "นำออกจากรายการถูกใจ" else "เพิ่มรายการถูกใจ"
@@ -332,6 +337,7 @@ class VideoLibraryActivity : Activity() {
                 row.addView(heart)
             }
             val deleteButton = Button(this).apply {
+                styleNeonButton(this, Color.rgb(255, 89, 214))
                 text = "ลบ"
                 textSize = 11f
                 setOnClickListener { confirmDelete(record) }
@@ -539,6 +545,18 @@ class VideoLibraryActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(24), dp(24), dp(24))
         })
+    }
+
+    private fun styleNeonButton(button: Button, accentColor: Int = Color.rgb(73, 242, 255)) {
+        button.background = GradientDrawable().apply {
+            setColor(Color.rgb(17, 26, 56))
+            setStroke(dp(1), accentColor)
+            cornerRadius = dp(10).toFloat()
+        }
+        button.setTextColor(Color.rgb(236, 247, 255))
+        button.isAllCaps = false
+        button.minHeight = dp(44)
+        button.setPadding(dp(10), dp(6), dp(10), dp(6))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
