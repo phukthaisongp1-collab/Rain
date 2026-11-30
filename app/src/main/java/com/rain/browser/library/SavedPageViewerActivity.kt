@@ -2,6 +2,8 @@ package com.rain.browser.library
 
 import android.app.Activity
 import android.os.Bundle
+import android.graphics.Color
+import android.graphics.Typeface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -42,26 +44,38 @@ class SavedPageViewerActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(Color.rgb(7, 11, 32))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(12, 8, 12, 8)
+            setBackgroundResource(R.drawable.rain_toolbar_background)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val back = Button(this).apply {
             text = getString(R.string.dialog_close)
+            setBackgroundResource(R.drawable.rain_toolbar_button_pink)
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            isAllCaps = false
+            minHeight = dp(48)
+            minWidth = dp(64)
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
             text = page.title
-            textSize = 16f
-            setPadding(12, 0, 0, 0)
+            textSize = 15f
+            setTextColor(Color.rgb(73, 242, 255))
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(12), 0, 0, 0)
             maxLines = 2
         }
         header.addView(back)
         header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(header)
+        root.addView(header, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(64)
+        ))
 
         val webView = WebView(this)
         viewer = webView
@@ -123,6 +137,9 @@ class SavedPageViewerActivity : Activity() {
         viewer = null
         super.onDestroy()
     }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
     companion object {
         const val EXTRA_SAVED_PAGE_ID = "com.rain.browser.extra.SAVED_PAGE_ID"
