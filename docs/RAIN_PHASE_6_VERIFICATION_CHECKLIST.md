@@ -77,6 +77,16 @@ Run independent batches in parallel where the device and test data permit. Keep 
 - [ ] E02 Find in Page counts matches, navigates previous/next and clears highlights on dismissal.
 - [ ] E03 Print Page opens Android print flow or reports unavailable service cleanly.
 - [ ] E04 Verify video detection, Video Downloads, Video Library and playback remain functional.
+- [ ] E05 Offline Video prompt: decline once, keep Online playback working, then start the same video again and confirm the prompt appears again.
+- [ ] E06 Duplicate handling: an active exact-URL download shows its existing progress without creating a second task; a completed valid exact-URL download offers the existing offline player.
+- [ ] E07 Safe replacement: corrupt/missing/incomplete same-URL files are reported; a replacement downloads to a temporary file; failed validation leaves the previous file untouched; a valid replacement becomes the final file.
+- [ ] E08 Notifications: verify start, success, failure, duplicate, corrupt/missing, retry and replacement events; progress updates the same notification; no URL, token, internal ID or source domain is exposed; RAIN UI remains informative when notification permission is denied.
+- [ ] E09 Retry: transient HLS network/server failures retry with backoff up to three attempts; permanent source/permission/unsupported-format failures do not loop; manual retry is available after failure. Record Android DownloadManager's platform-controlled retry behavior for direct MP4/WebM separately.
+- [ ] E10 Background lifecycle: switch tabs, leave Player, close RAIN normally and swipe from Recents; confirm permitted downloads continue. Force Stop must stop work and must not silently resume without user action when RAIN is reopened.
+- [ ] E11 Reboot: confirm active transfers are stopped after reboot; opening RAIN presents an explicit Resume prompt; selecting Later leaves transfers paused.
+- [ ] E12 Storage: test low-space preflight and mid-transfer behavior; verify PAUSED_STORAGE state, recovery after freeing space, no deletion of older videos, and no corruption of the previous file. Test files larger than 4 GB only when sufficient device storage/source are available.
+- [ ] E13 Retention: verify 7-day expiry starts after verified completion; Like exempts a video; Unlike starts a fresh 7-day period; active downloads are never auto-deleted.
+- [ ] E14 Privacy/menu: verify Offline Videos menu label in Thai/English, app-private storage, no public export/external-player handoff, uninstall cleanup expectation, and FLAG_SECURE behavior on the offline player.
 - [ ] E05 Verify app update gate and existing settings/search-engine controls still work.
 - [ ] E06 Verify system permission dialogs remain native and app resumes correctly after permission changes.
 
