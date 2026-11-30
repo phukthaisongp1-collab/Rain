@@ -1,0 +1,202 @@
+package com.rain.browser.player
+
+import android.content.Context
+import android.net.Uri
+import android.view.Surface
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import java.io.File
+import java.util.Locale
+
+/**
+ * Media3 playback engine behind RAIN's existing PlayerEngine abstraction.
+ * It is shared by online and offline playback through RainPlayerView.
+ */
+class Media3PlayerEngine(
+    context: Context,
+    surface: Surface,
+    source: String,
+    private val onPrepared: () -> Unit,
+    private val onCompleted: () -> Unit,
+    private val onFailure: (String) -> Unit,
+    private val onBuffering: (Boolean) -> Unit = {}
+) : PlayerEngine {
+    private data class TrackSelectionEntry(
+        val groupIndex: Int,
+        val trackIndex: Int,
+        val type: Int
+    )
+
+    private val trackSelector = DefaultTrackSelector(context.applicationContext)
+    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+        .setTrackSelector(trackSelector)
+        .build()
+    private val trackEntries = mutableMapOf<Int, TrackSelectionEntry>()
+    private var prepared = false
+    private var failed = false
+    private var released = false
+
+    init {
+        player.setVideoSurface(surface)
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (released || failed) return
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> onBuffering(true)
+                    Player.STATE_READY -> {
+                        onBuffering(false)
+                        if (!prepared) {
+                            prepared = true
+                            onPrepared()
+                        }
+                    }
+                    Player.STATE_ENDED -> onCompleted()
+                    Player.STATE_IDLE -> onBuffering(false)
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (released || failed) return
+                failed = true
+                onBuffering(false)
+                onFailure(error.errorCodeName.ifBlank { error.message ?: "Playback failed." })
+            }
+        })
+
+        val uri = source.toMediaUri()
+        player.setMediaItem(MediaItem.fromUri(uri))
+        player.prepare()
+    }
+
+    override fun play() {
+        if (!released && !failed) player.play()
+    }
+
+    override fun pause() {
+        if (!released) player.pause()
+    }
+
+    override fun seekTo(positionMs: Long) {
+        if (released || failed) return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it >= 0L } ?: Long.MAX_VALUE
+        player.seekTo(positionMs.coerceIn(0L, duration))
+    }
+
+    override fun setSpeed(speed: Float) {
+        require(speed.isFinite() && speed in 0.25f..4f) { "Unsupported playback speed." }
+        if (!released && !failed) player.setPlaybackSpeed(speed)
+    }
+
+    override fun setVideoScalingMode(mode: Int) {
+        if (!released && !failed) player.videoScalingMode = mode
+    }
+
+    override fun tracks(): List<PlayerTrack> {
+        if (released || failed) return emptyList()
+        trackEntries.clear()
+        val result = mutableListOf<PlayerTrack>()
+        var id = 0
+        player.currentTracks.groups.forEachIndexed { groupIndex, group ->
+            val type = group.type
+            if (type != C.TRACK_TYPE_VIDEO && type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_TEXT) {
+                return@forEachIndexed
+            }
+            for (trackIndex in 0 until group.length) {
+                if (!group.isTrackSupported(trackIndex)) continue
+                val format = group.getTrackFormat(trackIndex)
+                val language = format.language?.takeIf { it.isNotBlank() } ?: "und"
+                val label = when (type) {
+                    C.TRACK_TYPE_VIDEO -> {
+                        val resolution = if (format.height > 0) "${format.height}p" else "Video"
+                        val bitrate = format.bitrate.takeIf { it > 0 }?.let { " · ${it / 1_000} kbps" }.orEmpty()
+                        "$resolution$bitrate"
+                    }
+                    C.TRACK_TYPE_AUDIO -> "เสียง · ${languageLabel(language)}"
+                    C.TRACK_TYPE_TEXT -> "คำบรรยาย · ${languageLabel(language)}"
+                    else -> "Track · ${languageLabel(language)}"
+                }
+                val selected = group.isTrackSelected(trackIndex)
+                trackEntries[id] = TrackSelectionEntry(groupIndex, trackIndex, type)
+                result += PlayerTrack(
+                    index = id,
+                    type = type,
+                    language = language,
+                    label = label,
+                    selected = selected,
+                    groupIndex = groupIndex,
+                    trackIndex = trackIndex
+                )
+                id += 1
+            }
+        }
+        return result
+    }
+
+    override fun selectTrack(index: Int) {
+        if (released || failed) return
+        val entry = trackEntries[index] ?: return
+        val group = player.currentTracks.groups.getOrNull(entry.groupIndex) ?: return
+        val override = TrackSelectionOverride(group.mediaTrackGroup, entry.trackIndex)
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(entry.type, false)
+            .setOverrideForType(override)
+            .build()
+    }
+
+    override fun deselectTrack(index: Int) {
+        if (released || failed) return
+        val entry = trackEntries[index] ?: return
+        if (entry.type == C.TRACK_TYPE_TEXT) {
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        } else if (entry.type == C.TRACK_TYPE_VIDEO) {
+            setAutoVideoQuality()
+        }
+    }
+
+    override fun selectedTrack(type: Int): Int? =
+        tracks().firstOrNull { it.type == type && it.selected }?.index
+
+    override fun setAutoVideoQuality() {
+        if (released || failed) return
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .build()
+    }
+
+    override fun position(): Long =
+        if (released || player.currentPosition == C.TIME_UNSET) 0L else player.currentPosition.coerceAtLeast(0L)
+
+    override fun duration(): Long =
+        if (released || player.duration == C.TIME_UNSET) 0L else player.duration.coerceAtLeast(0L)
+
+    override fun isPlaying(): Boolean = !released && player.isPlaying
+
+    override fun release() {
+        if (released) return
+        released = true
+        trackEntries.clear()
+        player.clearVideoSurface()
+        player.release()
+    }
+
+    private fun languageLabel(language: String): String =
+        if (language == "und") "ไม่ระบุภาษา"
+        else Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag("th"))
+            .ifBlank { language }
+
+    private fun String.toMediaUri(): Uri {
+        val parsed = Uri.parse(this)
+        return if (parsed.scheme.isNullOrBlank()) Uri.fromFile(File(this)) else parsed
+    }
+}
