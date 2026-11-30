@@ -90,3 +90,19 @@ On 2026-11-30, CEO explicitly confirmed that the Neon Cyberpunk Kawaii theme rep
 - Android Build run #702 (`46339866982`) passed for source head `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke.
 - This is GitHub/source and automated verification evidence only. Visual contrast, TalkBack, font-scale, responsive layout, and actual device popup acceptance remain pending the mandatory consolidated Phase 6 after the authorized app update.
 - PR #71 remains Draft and unmerged. No Official APK, signing, Keystore, or Release workflow change is authorized by this status update.
+
+
+## 9. CEO-approved visual refinement VR-01 — 2026-12-01
+
+The CEO approved the supplied HTML/CSS/JS sample as the primary composition reference for the next visual refinement. Preserve the existing Neon Cyberpunk Kawaii design tokens and apply the following refinements using native Android Views/resources:
+
+- **Atmosphere:** deep navy layered surfaces with controlled cyan, violet, and magenta light; subtle rain streaks and circuit/grid motifs may decorate RAIN-owned backgrounds only. Avoid dense repeating patterns, excessive glow, and low-contrast text.
+- **Mascot:** use the existing locally packaged RAIN mascot/vector asset or a specifically approved local illustration. Do not ship emoji as final character artwork and do not fetch runtime assets from the network.
+- **Tab overview:** retain the existing two-column tab grid but improve visual hierarchy, spacing, card proportions, preview framing, active-tab indication, and close/new-tab affordances to follow the supplied sample. Preserve tab selection, swipe-to-close, close button, and session behavior.
+- **Browser shell:** refine the existing compact top toolbar, address field, new-tab/tab-count/menu controls, progress and status surfaces. Do not add decorative controls without a real existing action. Preserve all current IDs/callback wiring unless a reviewed implementation requires a compatible change.
+- **Dialogs:** refine shared app-owned dialogs into a balanced centered neon panel with clear title/body/action hierarchy and the existing mascot treatment. Keep button labels, callbacks, cancelability, and confirmation semantics unchanged.
+- **Consistency:** propagate the same spacing, border, corner, typography, surface, and state language to all app-owned screens already listed in Section 3. Do not introduce a separate theme for one screen.
+
+The supplied HTML is a visual reference only. Do not embed it in WebView, replace Kotlin/native screen implementations with a web UI, add external font/runtime dependencies, or modify website content. Existing Android system-owned UI remains native and untouched. Decorative effects must be lightweight, non-interactive, and must not sit over active website content.
+
+**Acceptance gate:** automated checks prove code/build integrity only. Final visual acceptance is reserved to the CEO after installing and reviewing the authorized update on the real device. If the appearance is rejected, revise the implementation from the CEO's feedback; do not mark visual acceptance complete solely because CI passed or a PR merged.
