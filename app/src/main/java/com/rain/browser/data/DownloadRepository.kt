@@ -53,7 +53,7 @@ class DownloadRepository(private val storage: Storage) {
 
     fun deleteFile(manager: DownloadManager, id: Long): Boolean {
         require(id > 0)
-        val removed = runCatching { manager.remove(id) }.getOrDefault(0L)
+        val removed: Int = runCatching { manager.remove(id) }.getOrDefault(0)
         if (removed > 0L) dismiss(id)
         return removed > 0L
     }
