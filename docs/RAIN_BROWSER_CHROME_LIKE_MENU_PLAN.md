@@ -323,3 +323,26 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 ---
 
 **End of document**
+
+
+---
+
+## 10. New workstream — RAIN Homepage Redesign (2026-11-30)
+
+**Status:** Specification drafted; awaiting CEO/PM approval. No implementation is authorized yet.
+
+- Technical specification: `docs/RAIN_HOMEPAGE_REDESIGN_TECHNICAL_SPEC.md`.
+- Dedicated documentation branch: `docs/rain-homepage-redesign-spec`.
+- Source baseline to inspect before implementation: `feature/chrome-like-menu-implementation`.
+- Confirmed content selections:
+  1. Google normal homepage.
+  2. SIAMSPORT latest sports news.
+  3. Investing.com stock board and stock charts.
+  4. Windy local weather: today first, then 7-day forecast.
+  5. GLO official lottery results during the 29th-of-previous-month–3rd and 15th–18th date windows, plus The Verge technology news in Thai.
+  6. GOAL latest football news in Thai.
+- Existing approved Cyberpunk Neon Kawaii theme remains the visual system for all RAIN-owned dashboard UI.
+- Critical provider gates: Windy's production Point Forecast API is not the free randomized test tier; its published Professional plan currently lists €990/year and terms impose strict use/key/attribution/redistribution conditions. Investing.com states it has no public API and directs developers to official embeddable widgets. Translation provider/cost/privacy and news-feed republication rights remain undecided. No paid service, new backend, translation provider, secret, scraping path or dependency is approved by this planning request.
+- Before implementation: obtain explicit decisions on provider/licensing gates, translation provider, stock instruments/timeframe, proposed layout/order, and refresh/card limits; inspect exact current source integration points.
+- GitHub implementation progress for the existing Chrome-like Menu project is unchanged by this new planning work. Physical-device acceptance remains a separate workstream. Do not alter the existing percentage denominator without reconciling the tracker.
+- No source code, manifest, dependencies, app identity, Keystore, Signing Certificate, release workflow, PR merge, Official APK or GitHub Release was changed/authorized by this planning task.
