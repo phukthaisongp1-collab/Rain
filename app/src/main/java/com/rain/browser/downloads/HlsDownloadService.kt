@@ -39,6 +39,7 @@ class HlsDownloadService : Service() {
         repository = VideoRepository(SqliteStorage(this), managedDirectory)
         notificationManager = getSystemService(NotificationManager::class.java)
         createNotificationChannel()
+        serviceRunning = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -332,10 +333,16 @@ class HlsDownloadService : Service() {
     override fun onDestroy() {
         cancellations.values.forEach(HlsDownloadCancellation::cancel)
         worker.shutdownNow()
+        serviceRunning = false
         super.onDestroy()
     }
 
     companion object {
+        @Volatile
+        private var serviceRunning = false
+
+        fun isRunning(): Boolean = serviceRunning
+
         private const val CHANNEL_ID = "rain_hls_downloads"
         private const val FOREGROUND_NOTIFICATION_ID = 3701
         private const val ACTION_START = "com.rain.browser.action.HLS_START"
