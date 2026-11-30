@@ -101,6 +101,7 @@ The following existing project rules remain mandatory:
 ## 6. Current project references
 
 - Master plan and task tracker: [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
+- Offline Video plan and progress: [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - Consolidated physical-device checklist: [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
 - Chrome-like Menu technical specification: [RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md](RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md)
 - Neon UI specification: [RAIN_NEON_CYBERPUNK_UI_SPEC.md](RAIN_NEON_CYBERPUNK_UI_SPEC.md)
