@@ -493,3 +493,14 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - The PR file list contains 73 files and does not include the Release workflow. The Android Build workflow was adjusted only for candidate branch CI triggers.
 - Physical-device acceptance remains not started. Gate A–F must wait until the authorized 0.1.6 update is installed over the existing app.
 - No merge, Official APK, GitHub Release, Keystore change, Signing Certificate change, or Release workflow change has occurred.
+
+
+## 15. Post-merge Android 16 smoke-check correction — 2026-12-01
+
+- After PR #77 was merged as commit `57552e322087b18ba638d82ff9bc4a1ee91558ec`, Android Build #870 (run `46478492006`) passed Lint, Debug APK build, Unit Tests, KVM validation, and Android 16 instrumentation, but the install/launch smoke check failed at its first process sample.
+- Review of artifact `15406532732` showed that `UpdateGateActivity` was still `RESUMED` and ActivityManager still associated the app with PID `4500`; the process had not been shown to exit. No RAIN `FATAL EXCEPTION` or app-process-death evidence was present. The failure was a process-detection false negative, not a confirmed app crash.
+- The earlier fallback `ps -A -o PID,NAME` depended on Android toolbox `ps` option formatting and did not reliably identify the live process. The CI smoke script now checks, in order: `pidof`, the portable standard `ps -A` output (PID plus final process-name column), and an exact-package ActivityManager `ProcessRecord` fallback. The 30-second same-PID stability assertion is unchanged.
+- Failure diagnostics now also capture the complete Android process table and ActivityManager tracked-process list alongside Logcat, process-exit information, and Activity/task state.
+- Hotfix branch: `fix/android16-smoke-process-detection-20261201`; latest commit: `ad46647a915c590907895aa61a4855e016f27305`. Exact-head CI and review are pending; do not report the fix as passed until the new run completes successfully.
+- Android Signed Release Verification #25 (run `46478491977`) passed on merge commit `57552e322087b18ba638d82ff9bc4a1ee91558ec`, including validation of the existing Keystore, signed APK signature, package identity, and version metadata. This verification uploaded an Actions artifact only; no GitHub Release was published.
+- No app runtime source, application ID, Keystore, Signing Certificate, or Release workflow was changed. Physical-device acceptance remains pending until an authorized update is installed over the existing app; Phase 6 batches A–F have not started.

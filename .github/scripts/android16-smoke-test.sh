@@ -19,16 +19,30 @@ record() {
 
 get_app_pids() {
   local pids
+
   pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pids" ]; then
     printf '%s\n' "$pids"
     return 0
   fi
 
-  # pidof can briefly miss a just-started package process on a freshly booted emulator.
-  # Confirm through Android's process table before treating that observation as an exit.
-  adb shell ps -A -o PID,NAME 2>/dev/null |
-    awk -v package="$package_name" '$2 == package { print $1 }' |
+  # Android toolbox ps output differs across API levels. Parse the standard
+  # process listing by its final NAME column instead of relying on -o support.
+  pids="$(adb shell ps -A 2>/dev/null |
+    awk -v package="$package_name" '$NF == package || index($NF, package ":") == 1 { print $2 }' |
+    tr -d '\r' || true)"
+  if [ -n "$pids" ]; then
+    printf '%s\n' "$pids"
+    return 0
+  fi
+
+  # ActivityManager is the final fallback for emulator builds whose ps output
+  # omits application process names. Filter the exact package before parsing
+  # the PID from its ProcessRecord entry.
+  adb shell dumpsys activity processes 2>/dev/null |
+    grep -F "$package_name" |
+    sed -nE 's/.*ProcessRecord\{[^ ]+ ([0-9]+):[^/ ]+.*/\1/p' |
+    sort -u |
     tr -d '\r' || true
 }
 
@@ -49,6 +63,10 @@ capture_diagnostics() {
   adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || true
   adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
   {
+    echo "=== Android process table ==="
+    adb shell ps -A 2>&1 || true
+    echo "=== ActivityManager tracked processes ==="
+    adb shell dumpsys activity processes 2>&1 || true
     echo "=== ActivityManager process exit info ==="
     adb shell dumpsys activity exit-info "$package_name" 2>&1 || true
     echo "=== Activity/task state ==="
