@@ -4,10 +4,10 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** Chrome-like implementation baseline is 35/35 applicable tasks. Individual feature CI passed on PR #71 Build #829, PR #73 Build #836, PR #75 Build #838 and PR #76 Build #843; consolidated candidate PR #77 is the sole open integration PR. Source PRs #52, #69, #70, #71, #73, #75 and #76 were closed without merge after consolidation; PRs #68 and #72 were closed as historical/superseded. Exact-candidate CI status is tracked by the latest PR #77 check on the current candidate head. Build #858's smoke-check failure and the process-table fallback correction are recorded in Section 12; the current head must have a green exact-head CI result before PR #77 is marked ready. Physical-device acceptance remains pending; Phase 6 has not started.
+- **Project status:** RAIN 0.1.6 candidate PR #77 was merged with CEO approval as `57552e322087b18ba638d82ff9bc4a1ee91558ec`. Post-merge Android Build #870 exposed a CI smoke process-detection false negative; corrective PR #78 was merged with CEO approval as `225a1acda3cc18021ca69ea45efa97d73d723c34`. Android Build #871 passed on the exact PR #78 head, and post-merge Android Build #872 passed on the exact `main` merge commit. The Android 16 smoke check observed a stable app PID for the full 30-second window. Physical-device acceptance remains pending; Phase 6 has not started.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77; original source PRs #52 and #69 are closed without merge. The candidate has `AUTO_UPDATE_ENABLED = true`, application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Its `android-release.yml` blob is identical to `main`; no Official APK or GitHub Release has been created.
-- **Last updated:** 2026-11-30
+- **Last updated:** 2026-12-01
 
 > **CEO visual direction (2026-11-30):** Replace the previously approved cream/pastel Popup visual system with the Cyberpunk Neon Kawaii theme from the CEO's three supplied reference screenshots. Apply it to every RAIN-owned screen, menu, dialog, popup, card, and app-owned control surface. Preserve all behavior, website rendering, platform-owned dialogs, security boundaries, architecture, and release constraints. Full specification: [RAIN_NEON_CYBERPUNK_UI_SPEC.md](https://github.com/phukthaisongp1-collab/Rain/blob/feature/chrome-like-menu-implementation/docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md).
 
@@ -504,3 +504,13 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Hotfix branch: `fix/android16-smoke-process-detection-20261201`; latest commit: `ad46647a915c590907895aa61a4855e016f27305`. Exact-head CI and review are pending; do not report the fix as passed until the new run completes successfully.
 - Android Signed Release Verification #25 (run `46478491977`) passed on merge commit `57552e322087b18ba638d82ff9bc4a1ee91558ec`, including validation of the existing Keystore, signed APK signature, package identity, and version metadata. This verification uploaded an Actions artifact only; no GitHub Release was published.
 - No app runtime source, application ID, Keystore, Signing Certificate, or Release workflow was changed. Physical-device acceptance remains pending until an authorized update is installed over the existing app; Phase 6 batches A–F have not started.
+
+
+## 16. PR #78 merge and post-merge CI confirmation — 2026-12-01
+
+- CEO approved merging PR [#78](https://github.com/phukthaisongp1-collab/Rain/pull/78), `fix(ci): stabilize Android 16 process detection`, from `fix/android16-smoke-process-detection-20261201` into `main`.
+- PR #78 head `3ddef726bc1a6d60ae23628c594a698d01f0acdc` was validated by Android Build #871 (run `46480417364`) with conclusion **success**. The smoke log reported `SMOKE_RESULT=PASS` and stable PID `4432` for the complete 30-second observation.
+- PR #78 merge commit and current `main` HEAD: `225a1acda3cc18021ca69ea45efa97d73d723c34`.
+- Post-merge Android Build #872 (run `46498601556`) completed with conclusion **success** on that exact merge commit. All job steps passed: Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, install/launch smoke test, and diagnostics upload.
+- The correction changes CI process detection and diagnostics only. It does not change app runtime source, application ID, Keystore, Signing Certificate, or Release workflow.
+- No Official APK or GitHub Release has been published. Physical-device acceptance remains **pending** until the authorized 0.1.6 update is installed over the existing app; only then may Phase 6 Batches A–F begin.
