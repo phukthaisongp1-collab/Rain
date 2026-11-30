@@ -241,4 +241,5 @@
     <string name="tab_group_ungroup_confirm">ลบกลุ่ม “%1$s” แต่คงแท็บทั้งหมดไว้หรือไม่</string>
     <string name="dialog_continue">ดำเนินการต่อ</string>
     <string name="dialog_save">บันทึก</string>
+    <string name="downloads_cancel_confirm">ต้องการยกเลิกการดาวน์โหลดนี้หรือไม่ ไฟล์ที่ดาวน์โหลดไว้บางส่วนจะถูกลบ</string>
 </resources>
