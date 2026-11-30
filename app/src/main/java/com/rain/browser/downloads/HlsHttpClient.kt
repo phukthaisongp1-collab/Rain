@@ -33,6 +33,19 @@ object HlsHttpClient {
     )
 
     private val client: OkHttpClient by lazy {
+        secureClientBuilder()
+            .retryOnConnectionFailure(false)
+            .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private val playbackClient: OkHttpClient by lazy {
+        secureClientBuilder()
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private fun secureClientBuilder(): OkHttpClient.Builder =
         OkHttpClient.Builder()
             .proxy(Proxy.NO_PROXY)
             .dns(object : Dns {
@@ -57,19 +70,16 @@ object HlsHttpClient {
             .connectionPool(ConnectionPool(0, 1, TimeUnit.NANOSECONDS))
             .followRedirects(false)
             .followSslRedirects(false)
-            .retryOnConnectionFailure(false)
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .build()
-    }
+
 
     /**
      * Media3 upstream using the same credential-free DNS/socket/redirect URL
      * screening as the existing HLS downloader.
      */
     fun media3DataSourceFactory(): DataSource.Factory =
-        OkHttpDataSource.Factory(client).setUserAgent(USER_AGENT)
+        OkHttpDataSource.Factory(playbackClient).setUserAgent(USER_AGENT)
 
     fun get(
         rawUrl: String,
