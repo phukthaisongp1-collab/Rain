@@ -750,7 +750,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             android.view.Menu.NONE,
             MENU_VIDEO_DOWNLOADS,
             actions.size + 1,
-            "รายการดาวน์โหลดวิดีโอ"
+            getString(R.string.offline_videos_menu)
         )
         popupMenu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
