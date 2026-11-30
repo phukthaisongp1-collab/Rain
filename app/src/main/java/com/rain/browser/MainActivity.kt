@@ -1533,11 +1533,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.isDesktopMode = entry.isDesktopMode
             tab.groupId = entry.groupId
             applyDesktopSettings(webView, entry.isDesktopMode)
-            val restoredState = entry.webViewState?.let(::decodeWebViewState)
-                ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
-            if (restoredState == null) {
-                if (entry.url.isBlank()) loadGoogleHomePage(webView)
-                else loadUrlInTab(tab, entry.url)
+            if (entry.url.isBlank() ||
+                !com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(entry.url)
+            ) {
+                loadGoogleHomePage(webView)
+            } else {
+                val restoredState = entry.webViewState?.let(::decodeWebViewState)
+                    ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
+                if (restoredState == null) loadUrlInTab(tab, entry.url)
             }
         }
         tabManager.selectAt(snapshot.activeIndex)
@@ -2946,11 +2949,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.url = state.getString(STATE_URL).orEmpty()
             tab.isDesktopMode = state.getBoolean(STATE_DESKTOP, false)
             tab.groupId = state.getString(STATE_GROUP_ID)
-            val restored = runCatching { webView.restoreState(state) }.getOrNull()
-            if (restored == null) {
-                if (tab.url.isBlank()) loadGoogleHomePage(webView) else loadUrlInTab(tab, tab.url)
-            } else if (tab.url.isNotBlank()) {
-                applyDesktopSettings(webView, isDesktopForUrl(tab.url))
+            if (tab.url.isBlank() ||
+                !com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(tab.url)
+            ) {
+                loadGoogleHomePage(webView)
+            } else {
+                val restored = runCatching { webView.restoreState(state) }.getOrNull()
+                if (restored == null) loadUrlInTab(tab, tab.url)
+                else applyDesktopSettings(webView, isDesktopForUrl(tab.url))
             }
         }
         if (tabManager.tabs.isEmpty()) {
