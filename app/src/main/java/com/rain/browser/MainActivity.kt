@@ -161,7 +161,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var lastWebProtectionPageUrl: String? = null
     private var lastWebProtectionView: WebView? = null
     private var lastWebProtectionDecision: WebProtectionManager.Decision? = null
-    private var searchEngine = SearchEngine.DUCKDUCKGO
+    private var searchEngine = SearchEngine.GOOGLE
 
     private data class HomeShortcut(val name: String, val url: String)
 
