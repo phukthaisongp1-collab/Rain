@@ -157,3 +157,21 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - All workflow steps passed, including lint and Debug APK build, Unit Tests, KVM, Android 16 instrumentation, and install/launch smoke verification.
 - Gate 2 is satisfied for that SHA. This documentation update itself creates a new candidate commit and therefore requires a fresh exact-head CI run before Gate 2 can be considered satisfied for the updated head.
 - Gates 3–5 and all physical-device batches A–F remain pending until the authorized update is prepared and installed over the existing app.
+
+
+### Batch E — Player and Playback Takeover acceptance extension (target 0.1.7)
+
+- [ ] E17 Supported HTML5 MP4/WebM play events are detected once, including dynamically inserted/replaced video elements on the active page.
+- [ ] E18 The download-choice popup appears for supported sources; choosing either Download or Do not download starts the same RAIN Player.
+- [ ] E19 Website playback pauses during handoff; confirm there is no duplicate audio/video and the correct website element is hidden only after successful handoff.
+- [ ] E20 Close RAIN Player; verify the original website element is restored and resumes only according to the approved close behavior.
+- [ ] E21 Verify public MP4 and WebM sources play in RAIN Player without requiring the user to authorize a download.
+- [ ] E22 Verify supported HLS VOD plays in RAIN Player; test Auto and only the actual available quality/audio/subtitle tracks. Record unsupported codec/encryption behavior.
+- [ ] E23 Verify unsupported Blob/MediaStream, cross-origin iframe, DASH, DRM, tokenized or protected sources fail honestly and leave website playback recoverable; no bypass or credential forwarding.
+- [ ] E24 Verify Player overlay controls in portrait/landscape: play/pause, timeline, time labels, auto-hide, touch targets, Thai/English, large font and TalkBack.
+- [ ] E25 Verify double-tap seek, long-press 2x, brightness/volume swipes, speed, track selection, Fit/Crop, mute, fullscreen and PiP.
+- [ ] E26 Verify buffering, playback errors, retry, resume position, tab switch/navigation/close lifecycle and no leaked Surface/player instance.
+- [ ] E27 Confirm Online and Offline use the same Player UI/engine contract; Offline FLAG_SECURE, managed-path validation, playback-position persistence and library behavior remain intact.
+- [ ] E28 Confirm download behavior is unchanged: explicit confirmation, no duplicate transfer, background behavior, retry/storage policy, retention and Like/Unlike.
+
+**Player acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md). These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
