@@ -1726,8 +1726,10 @@ class MainActivity : Activity(), WebViewCallbacks {
             } else null
         }
         val activeIndex = tabManager.activeIndex
+        val activeGroupIds = tabs.mapNotNull { it.groupId }.toSet()
         storageExecutor.execute {
             runCatching { tabSessionRepository.save(tabs, activeIndex) }
+            runCatching { tabGroupRepository.prune(activeGroupIds) }
             resumeEntries.forEach { (url, title, updatedAt) ->
                 runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
             }
