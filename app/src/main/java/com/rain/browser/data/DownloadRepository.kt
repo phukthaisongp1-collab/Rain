@@ -53,15 +53,17 @@ class DownloadRepository(
         }
     }
 
-    fun dismiss(id: Long) {
+    fun dismiss(id: Long): Boolean {
         require(id > 0)
-        storage.set("dismissed_downloads", id.toString(), mapOf("dismissed_at" to System.currentTimeMillis().toString()))
+        return runCatching {
+            storage.set("dismissed_downloads", id.toString(), mapOf("dismissed_at" to System.currentTimeMillis().toString()))
+            true
+        }.getOrDefault(false)
     }
 
     fun deleteFile(manager: DownloadManager, id: Long): Boolean {
         require(id > 0)
         val removed: Int = runCatching { manager.remove(id) }.getOrDefault(0)
-        if (removed > 0) dismiss(id)
         return removed > 0
     }
 
