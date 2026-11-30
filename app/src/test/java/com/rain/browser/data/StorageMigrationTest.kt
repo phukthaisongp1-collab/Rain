@@ -104,6 +104,7 @@ class StorageMigrationTest {
             assertTrue("recently_closed table must exist after migration", storage.query("recently_closed").isEmpty())
             assertTrue("tab_session table must exist after migration", storage.query("tab_session").isEmpty())
             assertTrue("dismissed_downloads table must exist after migration", storage.query("dismissed_downloads").isEmpty())
+            assertTrue("tab_groups table must exist after migration", storage.query("tab_groups").isEmpty())
         } finally {
             storage.close()
         }
