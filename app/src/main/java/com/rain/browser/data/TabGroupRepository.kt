@@ -50,6 +50,9 @@ class TabGroupRepository(private val storage: Storage) {
 
     fun delete(id: String): Boolean = storage.delete(TABLE, id) > 0
 
+    fun prune(activeGroupIds: Set<String>): Int =
+        list().filterNot { it.id in activeGroupIds }.sumOf { storage.delete(TABLE, it.id) }
+
     private fun validateName(value: String): String {
         val safeName = value.trim()
         require(safeName.isNotEmpty()) { "Tab group name cannot be empty" }
