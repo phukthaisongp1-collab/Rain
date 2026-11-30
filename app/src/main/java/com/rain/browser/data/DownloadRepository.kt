@@ -2,7 +2,6 @@ package com.rain.browser.data
 
 import android.app.DownloadManager
 import android.database.Cursor
-import android.text.format.Formatter
 
 data class DownloadEntry(
     val id: Long,
