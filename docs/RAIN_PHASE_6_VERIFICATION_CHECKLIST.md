@@ -13,7 +13,7 @@
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
 - [x] **Gate 1 — Implementation complete:** all approved implementation/integration tasks for this candidate are complete and the master tracker is updated. No per-feature physical-device test cycle is required during development.
-- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI have passed for the exact integrated candidate commit. Record the commit and CI run IDs.
+- [x] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact integrated candidate commit. Exact candidate SHA: `3599d437afcc4aa6afcb0f16f42232f07730371f`; Android Build #868 (run `46434442287`) passed all job steps, including lint/build, unit tests, KVM, Android 16 instrumentation, and install/launch smoke verification.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
 - [ ] **Gate 5 — Installed build identified:** record device model, Android version, WebView version, installed RAIN version/build, and candidate commit before running any batch.
@@ -136,3 +136,11 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - Android Build #866 (run `46432454375`) passed on exact candidate SHA `f7d121474c07ff0c401b7df4bbf5f1edb7e9a5a5`, including lint, Debug APK build, Unit Tests, KVM, Android 16 instrumentation, and 30-second install/launch smoke verification.
 - This CI result applies only to that exact SHA. A new exact-head CI run is required after this checklist/tracker synchronization commit.
 - Device acceptance remains Not run. Gates 3–5 remain incomplete until an authorized update is prepared, installed over the existing app, and the installed build/device details are recorded.
+
+
+## Exact-head automated verification — 2026-11-30
+
+- Android Build #868 (run `46434442287`) completed with `success` on exact candidate SHA `3599d437afcc4aa6afcb0f16f42232f07730371f`.
+- All workflow steps passed, including lint and Debug APK build, Unit Tests, KVM, Android 16 instrumentation, and install/launch smoke verification.
+- Gate 2 is satisfied for that SHA. This documentation update itself creates a new candidate commit and therefore requires a fresh exact-head CI run before Gate 2 can be considered satisfied for the updated head.
+- Gates 3–5 and all physical-device batches A–F remain pending until the authorized update is prepared and installed over the existing app.
