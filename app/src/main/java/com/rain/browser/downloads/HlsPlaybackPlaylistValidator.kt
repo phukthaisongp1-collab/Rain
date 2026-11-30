@@ -22,6 +22,9 @@ object HlsPlaybackPlaylistValidator {
         require(lines.none { it.startsWith("#EXT-X-CONTENT-STEERING:", true) }) {
             "HLS content steering is not supported."
         }
+        require(lines.none { it.startsWith("#EXT-X-DEFINE:", true) }) {
+            "HLS variable substitution is not supported."
+        }
         require(lines.none {
             it.startsWith("#EXT-X-PART:", true) ||
                 it.startsWith("#EXT-X-PRELOAD-HINT:", true) ||
@@ -60,8 +63,6 @@ object HlsPlaybackPlaylistValidator {
                 line.startsWith("#EXTINF:", true) -> awaitingSegmentUri = true
                 line.startsWith("#EXT-X-KEY:", true) -> validateKey(baseUrl, line)
                 line.startsWith("#EXT-X-MAP:", true) -> validateUriAttribute(baseUrl, line, required = true)
-                line.startsWith("#EXT-X-DEFINE:", true) ->
-                    throw IllegalArgumentException("HLS variable substitution is not supported.")
                 line.startsWith("#EXT-X-GAP", true) ->
                     throw IllegalArgumentException("HLS segment gaps are not supported.")
                 awaitingSegmentUri && !line.startsWith("#") -> {
