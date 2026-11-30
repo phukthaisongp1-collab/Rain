@@ -148,6 +148,48 @@ class RepositoryTest {
         }
     }
 
+    @Test fun offlineVideoDisplayTitleIsSanitizedAndNeverFallsBackToSourceUrl() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-title").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val sourceUrl = "https://cdn.example/private/video.mp4?token=secret"
+            val urlTitle = repository.enqueue(
+                url = sourceUrl,
+                title = sourceUrl,
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+            val sanitizedTitle = repository.enqueue(
+                url = "https://cdn.example/movie.mp4",
+                title = "  My / Movie:\u0000 Final?  ",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+            val sameName = repository.enqueue(
+                url = "https://cdn.example/another-movie.mp4",
+                title = "My Movie Final",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+            val blankTitle = repository.enqueue(
+                url = "https://cdn.example/untitled.mp4",
+                title = "   ",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+
+            assertEquals("วิดีโอออนไลน์", urlTitle.title)
+            assertFalse(urlTitle.title.contains("cdn.example"))
+            assertFalse(urlTitle.title.contains("secret"))
+            assertEquals("My Movie Final", sanitizedTitle.title)
+            assertEquals(sanitizedTitle.title, sameName.title)
+            assertNotEquals(sanitizedTitle.id, sameName.id)
+            assertEquals("วิดีโอออนไลน์", blankTitle.title)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun settingsUseSafeDefaultsAndPersistChanges() {
         val repository = SettingsRepository(MemoryStorage())
         assertEquals(SettingsRepository.Language.SYSTEM, repository.language)
