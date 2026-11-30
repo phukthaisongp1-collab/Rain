@@ -779,36 +779,36 @@ class MainActivity : Activity(), WebViewCallbacks {
                 listOf(
                     BrowserMenuSheet.MenuItem(R.id.bookmarks_button.toString(), getString(R.string.action_bookmarks)),
                     BrowserMenuSheet.MenuItem(R.id.history_button.toString(), getString(R.string.action_history)),
+                    BrowserMenuSheet.MenuItem("downloads", getString(R.string.menu_downloads)),
                     BrowserMenuSheet.MenuItem(R.id.resume_button.toString(), getString(R.string.action_resume)),
-                    BrowserMenuSheet.MenuItem("saved_pages", getString(R.string.menu_saved_pages)),
-                    BrowserMenuSheet.MenuItem("downloads", getString(R.string.menu_downloads))
+                    BrowserMenuSheet.MenuItem("saved_pages", getString(R.string.menu_saved_pages))
                 )
             ),
             BrowserMenuSheet.Section(
                 getString(R.string.menu_section_page_tools),
                 listOf(
-                    BrowserMenuSheet.MenuItem("find_in_page", getString(R.string.menu_find_in_page)),
-                    BrowserMenuSheet.MenuItem("save_page", getString(R.string.menu_save_page)),
-                    BrowserMenuSheet.MenuItem("print_page", getString(R.string.menu_print_page)),
                     BrowserMenuSheet.MenuItem(
                         R.id.reload_button.toString(),
                         if (activeTab?.isLoading == true) getString(R.string.status_stop) else getString(R.string.action_reload)
                     ),
-                    BrowserMenuSheet.MenuItem(R.id.home_button.toString(), getString(R.string.action_home)),
+                    BrowserMenuSheet.MenuItem("find_in_page", getString(R.string.menu_find_in_page)),
                     BrowserMenuSheet.MenuItem(R.id.desktop_button.toString(), getString(R.string.action_display_mode)),
                     BrowserMenuSheet.MenuItem(R.id.zoom_out_button.toString(), getString(R.string.action_zoom_out)),
                     BrowserMenuSheet.MenuItem(R.id.zoom_in_button.toString(), getString(R.string.action_zoom_in)),
                     BrowserMenuSheet.MenuItem(R.id.text_out_button.toString(), getString(R.string.action_text_out)),
                     BrowserMenuSheet.MenuItem(R.id.text_in_button.toString(), getString(R.string.action_text_in)),
-                    BrowserMenuSheet.MenuItem("share", getString(R.string.menu_quick_share))
+                    BrowserMenuSheet.MenuItem("save_page", getString(R.string.menu_save_page)),
+                    BrowserMenuSheet.MenuItem("print_page", getString(R.string.menu_print_page)),
+                    BrowserMenuSheet.MenuItem("share", getString(R.string.menu_quick_share)),
+                    BrowserMenuSheet.MenuItem(R.id.home_button.toString(), getString(R.string.action_home))
                 )
             ),
             BrowserMenuSheet.Section(
                 getString(R.string.menu_section_site_privacy),
                 listOf(
                     BrowserMenuSheet.MenuItem("site_info", getString(R.string.menu_site_information)),
-                    BrowserMenuSheet.MenuItem("clear_data", getString(R.string.menu_clear_browsing_data)),
                     BrowserMenuSheet.MenuItem("site_permissions", getString(R.string.action_permissions)),
+                    BrowserMenuSheet.MenuItem("clear_data", getString(R.string.menu_clear_browsing_data)),
                     BrowserMenuSheet.MenuItem(R.id.protection_button.toString(), getString(R.string.action_protection))
                 )
             ),
