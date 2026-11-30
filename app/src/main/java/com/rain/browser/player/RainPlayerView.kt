@@ -109,11 +109,19 @@ class RainPlayerView(
     private val ticker = object : Runnable {
         override fun run() {
             if (!released && ready && !seeking) {
-                val duration = engine?.duration()?.coerceAtLeast(1L) ?: 1L
+                val duration = engine?.duration() ?: 0L
                 val position = engine?.position() ?: 0L
-                seek.progress = (position * 1000L / duration).toInt().coerceIn(0, 1000)
-                elapsed.text = timeText(position)
-                total.text = timeText(duration)
+                if (duration > 0L && engine?.isSeekable() == true) {
+                    seek.isEnabled = true
+                    seek.progress = (position * 1000L / duration).toInt().coerceIn(0, 1000)
+                    elapsed.text = timeText(position)
+                    total.text = timeText(duration)
+                } else {
+                    seek.isEnabled = false
+                    seek.progress = 0
+                    elapsed.text = "LIVE"
+                    total.text = "LIVE"
+                }
             }
             if (!released) handler.postDelayed(this, 500L)
         }
@@ -487,6 +495,10 @@ class RainPlayerView(
     }
 
     private fun seekBy(delta: Long) {
+        if (engine?.isSeekable() != true) {
+            showMessage("วิดีโอนี้ไม่รองรับการกรอ")
+            return
+        }
         val position = engine?.position() ?: return
         val duration = engine?.duration() ?: Long.MAX_VALUE
         val target = (position + delta).coerceIn(0L, duration)
