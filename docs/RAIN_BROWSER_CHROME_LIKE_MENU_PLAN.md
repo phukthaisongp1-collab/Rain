@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 candidate PR #77 was merged with CEO approval as `57552e322087b18ba638d82ff9bc4a1ee91558ec`. Post-merge Android Build #870 exposed a CI smoke process-detection false negative; corrective PR #78 was merged with CEO approval as `225a1acda3cc18021ca69ea45efa97d73d723c34`. Android Build #871 passed on the exact PR #78 head, and post-merge Android Build #872 passed on the exact `main` merge commit. The Android 16 smoke check observed a stable app PID for the full 30-second window. Physical-device acceptance remains pending; Phase 6 has not started.
+- **Project status:** RAIN 0.1.6 candidate PR #77 was merged as `57552e322087b18ba638d82ff9bc4a1ee91558ec`; CI process-detection hotfix PR #78 was merged as `225a1acda3cc18021ca69ea45efa97d73d723c34`; documentation PR #79 was merged as `76b180b5c187e7cc68f7a269465b02affb9ae984`. Android Build #874 passed on that exact `main` commit, including Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, install-launch smoke test, and diagnostics upload. Physical-device acceptance remains pending; Phase 6 has not started.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77; original source PRs #52 and #69 are closed without merge. The candidate has `AUTO_UPDATE_ENABLED = true`, application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Its `android-release.yml` blob is identical to `main`; no Official APK or GitHub Release has been created.
 - **Last updated:** 2026-12-01
@@ -513,4 +513,15 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - PR #78 merge commit and current `main` HEAD: `225a1acda3cc18021ca69ea45efa97d73d723c34`.
 - Post-merge Android Build #872 (run `46498601556`) completed with conclusion **success** on that exact merge commit. All job steps passed: Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, install/launch smoke test, and diagnostics upload.
 - The correction changes CI process detection and diagnostics only. It does not change app runtime source, application ID, Keystore, Signing Certificate, or Release workflow.
+- No Official APK or GitHub Release has been published. Physical-device acceptance remains **pending** until the authorized 0.1.6 update is installed over the existing app; only then may Phase 6 Batches A–F begin.
+
+
+## 17. PR #79 merge and post-merge Android Build #874 — 2026-12-01
+
+- CEO approved merging documentation-only PR [#79](https://github.com/phukthaisongp1-collab/Rain/pull/79), which records PR #78's merge and Android Build #872 result.
+- PR #79 head: `0a17ad27b7dee2f219dbdec711ea2a97dcf28de8`; PR #79 was merged using squash merge.
+- Merge commit and resulting `main` HEAD: `76b180b5c187e7cc68f7a269465b02affb9ae984`.
+- PR #79 exact-head Android Build #873 (run `46500103578`) passed before merge.
+- Post-merge Android Build #874 (run `46504713963`) completed with conclusion **success** on the exact merge commit. All job steps passed: Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation and install-launch smoke test, and diagnostics upload.
+- This PR changes project documentation only. No app runtime source, application ID, Keystore, Signing Certificate, or Release workflow was changed.
 - No Official APK or GitHub Release has been published. Physical-device acceptance remains **pending** until the authorized 0.1.6 update is installed over the existing app; only then may Phase 6 Batches A–F begin.
