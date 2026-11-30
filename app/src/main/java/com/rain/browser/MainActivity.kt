@@ -907,15 +907,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 when (actions[index]) {
                     getString(R.string.downloads_action_open) -> openDownloadedFile(entry, manager)
                     getString(R.string.downloads_action_details) -> showDownloadDetails(entry)
-                    getString(R.string.downloads_action_cancel) -> {
-                        val removed = runCatching { manager.remove(entry.id) }.getOrDefault(0L)
-                        if (removed > 0L) {
-                            downloadRepository.dismiss(entry.id)
-                            Toast.makeText(this, R.string.downloads_cancelled, Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
-                        }
-                    }
+                    getString(R.string.downloads_action_cancel) -> confirmCancelDownload(entry, manager)
                     getString(R.string.downloads_action_remove_entry) -> {
                         downloadRepository.dismiss(entry.id)
                         Handler(Looper.getMainLooper()).post { showDownloadsDialog() }
@@ -948,6 +940,23 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setTitle(R.string.downloads_action_details)
             .setMessage(details)
             .setPositiveButton(R.string.dialog_ok, null)
+            .show()
+    }
+
+    private fun confirmCancelDownload(entry: DownloadEntry, manager: DownloadManager) {
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.downloads_action_cancel)
+            .setMessage(R.string.downloads_cancel_confirm)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.downloads_action_cancel) { _, _ ->
+                val removed = runCatching { manager.remove(entry.id) }.getOrDefault(0L)
+                if (removed > 0L) {
+                    downloadRepository.dismiss(entry.id)
+                    Toast.makeText(this, R.string.downloads_cancelled, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                }
+            }
             .show()
     }
 
