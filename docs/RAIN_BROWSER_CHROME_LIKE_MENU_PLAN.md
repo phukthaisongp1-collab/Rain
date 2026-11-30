@@ -395,7 +395,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Task group | Task IDs | สถานะ |
 |---|---|---|
 | Source audit | OV-01 | Completed (1/1) |
-| Prompt, dedupe, naming, integrity | OV-02–OV-05 | OV-02/OV-03 implemented + CI verified in Draft PR #75 / Build #755; OV-04 implemented, CI #756 pending; OV-05 remains open |
+| Prompt, dedupe, naming, integrity | OV-02–OV-05 | OV-02/OV-03 implemented + CI verified in Draft PR #75 / Build #755; OV-04 implemented, CI #758 pending; OV-05 remains open |
 | Notifications, retry, background, reboot | OV-06–OV-09 | Existing/Not started — ต้องตรวจและขยาย |
 | Storage, size, retention, Like | OV-10–OV-13 | OV-11–OV-13 implemented + CI verified in PR #75 / Build #748; OV-10 storage monitoring remains open |
 | Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu implemented + CI verified in PR #75 / Build #748; OV-15 shared player completed / Neon dependency PR #71; OV-16–OV-17 pending |
@@ -407,7 +407,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 ### 6.2.1 Implementation update — 2026-11-30
 
 - First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
-- OV-11 (remove 4 GB cap / 64-bit counters), OV-12 (7-day retention), OV-13 (Like/Unlike retention behavior and regression tests), and OV-14 (localized Thai/English Offline Videos menu) are implemented in Draft PR #75 and **CI-verified** by Android Build #748 on commit `9b35023`. OV-02/OV-03 are CI-verified by Android Build #755 on commit `7c91c80`. OV-04 title sanitization and display-name tests are implemented; Android Build #756 is pending on the new PR head. OV-05–OV-10 and OV-15–OV-18 remain open; this is not physical-device acceptance.
+- OV-11 (remove 4 GB cap / 64-bit counters), OV-12 (7-day retention), OV-13 (Like/Unlike retention behavior and regression tests), and OV-14 (localized Thai/English Offline Videos menu) are implemented in Draft PR #75 and **CI-verified** by Android Build #748 on commit `9b35023`. OV-02/OV-03 are CI-verified by Android Build #755 on commit `7c91c80`. OV-04 title sanitization and display-name tests are implemented; Android Build #758 is pending on the new PR head. OV-05–OV-10 and OV-15–OV-18 remain open; this is not physical-device acceptance.
 - PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
 
 ### 6.3 Dependency และข้อจำกัด
