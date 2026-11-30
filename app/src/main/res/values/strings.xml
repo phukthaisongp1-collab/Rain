@@ -242,4 +242,6 @@
     <string name="dialog_continue">Continue</string>
     <string name="dialog_save">Save</string>
     <string name="downloads_cancel_confirm">Cancel this download? Any partially downloaded file will be removed.</string>
+    <string name="downloads_status_missing">File missing</string>
+    <string name="downloads_file_missing">The downloaded file is missing or cannot be accessed.</string>
 </resources>
