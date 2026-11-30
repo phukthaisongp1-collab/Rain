@@ -373,7 +373,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - **Technical plan and task tracker:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Last updated:** 2026-11-30 — ปรับแผนตามข้อสรุป CEO ล่าสุดและเพิ่ม acceptance criteria/task breakdown
 - **Source audit:** เสร็จแล้ว 1/1; ตรวจ MainActivity, RainPlayerView, VideoPlayerActivity, VideoLibraryActivity, VideoRepository, VideoDownloadCoordinator, HlsDownloadService และ HlsSegmentDownloader
-- **Implementation:** 0/18 implementation tasks complete ตามข้อกำหนดล่าสุด; ยังไม่เริ่มแก้ source codeจากเอกสารฉบับนี้เพียงอย่างเดียว
+- **Implementation:** 0/17 implementation tasks complete ตามข้อกำหนดล่าสุด; ยังไม่เริ่มแก้ source codeจากเอกสารฉบับนี้เพียงอย่างเดียว
 - **Physical-device acceptance:** Not run; ต้องทำหลังติดตั้งแอป update ที่ได้รับอนุมัติเท่านั้น
 
 ### 6.1 ข้อกำหนดสำคัญที่ยืนยันแล้ว
@@ -402,7 +402,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Automated verification | OV-18 | Not started |
 | Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
-**Progress accounting:** Source audit 1/1 completed; implementation 0/18; physical-device acceptance tracked separately and excluded from GitHub development percentage. รายละเอียดสถานะราย Task และเกณฑ์ตรวจรับอยู่ในเอกสาร Offline Video โดยตรง
+**Progress accounting:** Source audit 1/1 completed; implementation 0/17; physical-device acceptance tracked separately and excluded from GitHub development percentage. รายละเอียดสถานะราย Task และเกณฑ์ตรวจรับอยู่ในเอกสาร Offline Video โดยตรง
 
 ### 6.3 Dependency และข้อจำกัด
 
