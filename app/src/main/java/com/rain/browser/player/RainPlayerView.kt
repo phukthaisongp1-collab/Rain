@@ -157,19 +157,25 @@ class RainPlayerView(
         val center = FrameLayout(host)
         val play = imageButton(android.R.drawable.ic_media_play, "เล่นหรือหยุด") { togglePlayback() }
         play.tag = PLAY_TAG
-        center.addView(play, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER))
-        controls.addView(center, FrameLayout.LayoutParams(-1, -1))
+        center.addView(play, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
+        controls.addView(
+            center,
+            FrameLayout.LayoutParams(-1, -1).apply {
+                topMargin = dp(40)
+                bottomMargin = dp(78)
+            }
+        )
 
         val top = LinearLayout(host).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(8), dp(2), dp(8), dp(2))
             background = GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(0xE8000000.toInt(), 0x00000000)
             )
         }
-        top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(40), dp(36)))
         top.addView(TextView(host).apply {
             text = title
             textSize = 14f
@@ -178,17 +184,17 @@ class RainPlayerView(
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
             contentDescription = title
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f)
         })
         top.addView(textButton("เต็มจอ") {
             fullscreen = !fullscreen
             onFullscreenChanged(fullscreen)
-        }, LinearLayout.LayoutParams(dp(68), dp(44)))
-        controls.addView(top, FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP))
+        }, LinearLayout.LayoutParams(dp(64), dp(36)))
+        controls.addView(top, FrameLayout.LayoutParams(-1, dp(40), Gravity.TOP))
 
         val bottom = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(12), dp(10), dp(8))
+            setPadding(dp(10), dp(6), dp(10), dp(4))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0x00000000, 0xE8000000.toInt())
@@ -238,7 +244,7 @@ class RainPlayerView(
         timeline.addView(elapsed)
         timeline.addView(seek)
         timeline.addView(total)
-        bottom.addView(timeline, LinearLayout.LayoutParams(-1, dp(38)))
+        bottom.addView(timeline, LinearLayout.LayoutParams(-1, dp(30)))
 
         val actionsScroll = HorizontalScrollView(host).apply {
             isHorizontalScrollBarEnabled = false
@@ -258,15 +264,15 @@ class RainPlayerView(
         )
         fitButton = textButton("Fit") { toggleFitFill() }
         (actionItems + fitButton).forEach { button ->
-            actions.addView(button, LinearLayout.LayoutParams(dp(78), dp(40)).apply {
+            actions.addView(button, LinearLayout.LayoutParams(dp(76), dp(36)).apply {
                 marginEnd = dp(6)
             })
         }
         actionsScroll.addView(actions)
-        bottom.addView(actionsScroll, LinearLayout.LayoutParams(-1, dp(44)))
+        bottom.addView(actionsScroll, LinearLayout.LayoutParams(-1, dp(38)))
         controls.addView(
             bottom,
-            FrameLayout.LayoutParams(-1, dp(104), Gravity.BOTTOM)
+            FrameLayout.LayoutParams(-1, dp(78), Gravity.BOTTOM)
         )
 
         addView(controls, LayoutParams(-1, -1))
@@ -285,7 +291,7 @@ class RainPlayerView(
         addView(
             preview,
             LayoutParams(dp(144), dp(82), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(132)
+                bottomMargin = dp(100)
             }
         )
         previewTime = timeLabel("").apply {
@@ -296,7 +302,7 @@ class RainPlayerView(
         addView(
             previewTime,
             LayoutParams(dp(144), dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(108)
+                bottomMargin = dp(78)
             }
         )
         message = timeLabel("").apply {
