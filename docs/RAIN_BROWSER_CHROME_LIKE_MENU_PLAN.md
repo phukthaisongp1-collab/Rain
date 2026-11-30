@@ -397,8 +397,8 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Source audit | OV-01 | Completed (1/1) |
 | Prompt, dedupe, naming, integrity | OV-02–OV-05 | Existing/Not started — ต้องปรับตาม acceptance criteria |
 | Notifications, retry, background, reboot | OV-06–OV-09 | Existing/Not started — ต้องตรวจและขยาย |
-| Storage, size, retention, Like | OV-10–OV-13 | Not started/Existing — ต้องปรับตามข้อกำหนด |
-| Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu implemented in PR #75 (CI pending); OV-15 shared player completed / Neon dependency PR #71; OV-16–OV-17 pending |
+| Storage, size, retention, Like | OV-10–OV-13 | OV-11–OV-13 implemented + CI verified in PR #75 / Build #748; OV-10 storage monitoring remains open |
+| Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu implemented + CI verified in PR #75 / Build #748; OV-15 shared player completed / Neon dependency PR #71; OV-16–OV-17 pending |
 | Automated verification | OV-18 | Not started |
 | Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
@@ -407,7 +407,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 ### 6.2.1 Implementation update — 2026-11-30
 
 - First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
-- OV-11 (remove 4 GB cap / 64-bit counters) and OV-12 (7-day retention) have source changes; OV-13 Like/Unlike behavior is retained and has regression tests. Android Build #742 reached lint/build successfully but failed compiling stale unit-test references to the removed size cap and old 30-day retention. Those tests were corrected in PR #75 commit `00ded8e`. OV-14 Thai/English menu localization is also implemented in PR #75. Runs #745/#747 were cancelled by later branch updates; Android Build #748 is running on the current PR head `9b35023`. These tasks remain **implemented but not verified/completed**.
+- OV-11 (remove 4 GB cap / 64-bit counters), OV-12 (7-day retention), OV-13 (Like/Unlike retention behavior and regression tests), and OV-14 (localized Thai/English Offline Videos menu) are implemented in Draft PR #75 and **CI-verified** by Android Build #748 on commit `9b35023`. Lint, debug build, unit tests, KVM, Android 16 instrumentation, and install-launch smoke all passed. OV-10 storage monitoring and OV-15–OV-18 remaining acceptance work are still open; this is not physical-device acceptance.
 - PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
 
 ### 6.3 Dependency และข้อจำกัด
