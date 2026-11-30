@@ -1641,8 +1641,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
 
-        val currentUrl = tab.webView.url.orEmpty().ifBlank { tab.url }
-        val isGoogleHome = BrowserUrlResolver.isGoogleHomePage(currentUrl)
+        // tab.url is the last committed page URL; WebView.url may expose a pending navigation.
+        val isGoogleHome = BrowserUrlResolver.isGoogleHomePage(tab.url)
         statusText.visibility = if (isGoogleHome) View.GONE else View.VISIBLE
 
         if (!addressInput.hasFocus()) {
@@ -3305,7 +3305,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = true
             tab.progress = 0
-            if (url.startsWith("http://") || url.startsWith("https://")) tab.url = url
+            // Do not replace the committed address while a navigation is only starting.
+            // onPageFinished commits the URL after WebView completes the navigation.
             tab.isDesktopMode = isDesktopForUrl(url)
             saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
