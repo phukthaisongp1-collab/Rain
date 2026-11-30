@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** เริ่ม implementation slice แรกแล้วใน Draft PR #75; CI #742 พบ regression tests เก่าที่อ้าง 4 GB/30 วัน; ปรับ tests แล้วใน commit `00ded8e`; รอ CI รอบใหม่
+- **Implementation status:** เริ่ม implementation slice แรกแล้วใน Draft PR #75; CI #742 พบ regression tests เก่าที่อ้าง 4 GB/30 วัน; ปรับ tests และเมนูภาษาไทย/อังกฤษแล้ว; CI #748 กำลังตรวจ commit ล่าสุด `9b35023`
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -183,7 +183,7 @@
 - Draft PR [#75](https://github.com/phukthaisongp1-collab/Rain/pull/75) created from `main` on branch `feature/offline-video-storage-policy`.
 - Source changes: removed the application-level 4 GB limit from direct MP4/WebM and HLS transfer accounting; retained 64-bit byte counters with overflow guards; made free-space safety-margin addition overflow-safe; changed retention to 7 days after verified completion.
 - Tests added for 7-day retention after verified completion, Like/Unlike expiry behavior, and HLS progress greater than 4 GiB.
-- Android Build #742 passed lint and debug build but failed while compiling unit tests: `HlsOfflineRegressionTest.kt` still referenced the removed `MAX_VIDEO_SIZE_BYTES` constant and expected 30-day retention. Both stale expectations were corrected in PR #75 commit `00ded8e`; the new commit is awaiting a complete CI run. These tasks remain **pending verification** until the complete workflow passes; no implementation completion is claimed yet.
+- Android Build #742 passed lint and debug build but failed while compiling unit tests: `HlsOfflineRegressionTest.kt` still referenced the removed `MAX_VIDEO_SIZE_BYTES` constant and expected 30-day retention. Both stale expectations were corrected in PR #75 commit `00ded8e`. OV-14 was also implemented with localized Thai/English menu resources in the same PR. Android Build #745/#747 were cancelled by subsequent branch updates; Android Build #748 is running on the current PR head `9b35023`. These tasks remain **pending verification** until the complete workflow passes; no implementation completion is claimed yet.
 - No application update, Official APK, Release, merge, signing, or Keystore changes were made.
 
 ## 7. Acceptance criteria สำหรับ Offline Video
