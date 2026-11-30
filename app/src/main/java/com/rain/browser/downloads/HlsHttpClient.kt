@@ -78,6 +78,7 @@ object HlsHttpClient {
      * Media3 upstream using the same credential-free DNS/socket/redirect URL
      * screening as the existing HLS downloader.
      */
+    @androidx.media3.common.util.UnstableApi
     fun media3DataSourceFactory(): DataSource.Factory =
         OkHttpDataSource.Factory(playbackClient).setUserAgent(USER_AGENT)
 
