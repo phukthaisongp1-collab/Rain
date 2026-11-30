@@ -28,6 +28,8 @@ class HlsDownloadService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private val cancellations = ConcurrentHashMap<String, HlsDownloadCancellation>()
     private lateinit var repository: VideoRepository
+    private lateinit var storage: SqliteStorage
+    @Volatile private var shuttingDown = false
     private lateinit var managedDirectory: File
     private lateinit var notificationManager: NotificationManager
 
@@ -36,7 +38,8 @@ class HlsDownloadService : Service() {
         val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
             ?: throw IllegalStateException("พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน")
         managedDirectory = File(movies, "RAIN")
-        repository = VideoRepository(SqliteStorage(this), managedDirectory)
+        storage = SqliteStorage(this)
+        repository = VideoRepository(storage, managedDirectory)
         notificationManager = getSystemService(NotificationManager::class.java)
         createNotificationChannel()
         serviceRunning = true
@@ -94,6 +97,7 @@ class HlsDownloadService : Service() {
     }
 
     private fun processRecord(recordId: String) {
+        if (shuttingDown) return
         val initial = repository.get(recordId) ?: return
         if (initial.mimeType != HLS_MEDIA_MIME_TYPE ||
             initial.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
@@ -338,8 +342,12 @@ class HlsDownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        shuttingDown = true
         cancellations.values.forEach(HlsDownloadCancellation::cancel)
-        worker.shutdownNow()
+        worker.execute {
+            if (::storage.isInitialized) runCatching { storage.close() }
+        }
+        worker.shutdown()
         serviceRunning = false
         super.onDestroy()
     }
