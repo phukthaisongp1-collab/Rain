@@ -261,7 +261,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         cleanupExpiredResumeEntries()
         bindViews()
         bindActions()
-        restoreTabs(savedInstanceState)
+        restoreTabs()
         handleVideoNotificationIntent(intent)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -1250,33 +1250,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun restoreTabs(savedInstanceState: Bundle?) {
-        val savedTabs = savedInstanceState?.getParcelableArrayList<Bundle>(STATE_TABS)
-        if (savedTabs.isNullOrEmpty()) {
-            restorePersistedTabs()
-            return
-        }
-
-        savedTabs.forEach { savedTab ->
-            val webView = createTrackedWebView()
-            val tab = tabManager.add(webView)
-            tab.title = savedTab.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
-            tab.url = savedTab.getString(STATE_URL).orEmpty()
-            tab.isDesktopMode = savedTab.getBoolean(STATE_DESKTOP, false)
-            tab.groupId = savedTab.getString(STATE_GROUP_ID)
-            applyDesktopSettings(webView, tab.isDesktopMode)
-            val restored = runCatching { webView.restoreState(savedTab) }.getOrNull()
-            if (tab.url.isBlank()) {
-                showWelcomePage(webView)
-            } else if (restored == null) {
-                loadUrlInTab(tab, tab.url)
-            }
-        }
-        tabManager.selectAt(savedInstanceState.getInt(STATE_ACTIVE_INDEX, 0))
-        showActiveTab()
-    }
-
-    private fun restorePersistedTabs() {
+    private fun restoreTabs() {
+        // The persisted session is the source of truth. Bundle snapshots can be stale
+        // after tabs are closed while the Activity remains in the background.
         val snapshot = tabSessionRepository.restore()
         if (snapshot.tabs.isEmpty()) {
             createTab()
@@ -1747,8 +1723,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
         val activeIndex = tabManager.activeIndex
         val activeGroupIds = tabs.mapNotNull { it.groupId }.toSet()
+        // Persist the exact open-tab set before returning so a later process
+        // recreation cannot resurrect an older Bundle snapshot.
+        runCatching { tabSessionRepository.save(tabs, activeIndex) }
         storageExecutor.execute {
-            runCatching { tabSessionRepository.save(tabs, activeIndex) }
             runCatching { tabGroupRepository.prune(activeGroupIds) }
             resumeEntries.forEach { (url, title, updatedAt) ->
                 runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
@@ -3358,18 +3336,6 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val states = ArrayList<Bundle>()
-        tabManager.tabs.forEach { tab ->
-            val state = Bundle()
-            tab.webView.saveState(state)
-            state.putString(STATE_TITLE, tab.title)
-            state.putString(STATE_URL, tab.url)
-            state.putBoolean(STATE_DESKTOP, tab.isDesktopMode)
-            state.putString(STATE_GROUP_ID, tab.groupId)
-            states.add(state)
-        }
-        outState.putParcelableArrayList(STATE_TABS, states)
-        outState.putInt(STATE_ACTIVE_INDEX, tabManager.activeIndex)
         outState.putString(STATE_SEARCH_ENGINE, searchEngine.name)
         super.onSaveInstanceState(outState)
     }
