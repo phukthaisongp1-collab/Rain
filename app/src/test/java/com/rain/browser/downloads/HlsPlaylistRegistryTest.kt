@@ -19,6 +19,7 @@ class HlsPlaylistRegistryTest {
         registry.add("https://media.example/master.m3u8?access_token=secret")
         registry.add("https://user:pass@media.example/master.m3u8")
         registry.add("http://localhost/master.m3u8")
+        registry.add("http://127.0.0.1/master.m3u8")
 
         assertEquals(listOf("https://media.example/master.m3u8"), registry.snapshot())
     }
