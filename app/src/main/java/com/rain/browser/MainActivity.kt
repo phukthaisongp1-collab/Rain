@@ -3424,6 +3424,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 showOnlinePlaybackChoice(
                     webView = view,
                     elementId = elementId,
+                    rawSource = rawSource,
                     source = resolved.url,
                     mimeType = resolved.mimeType,
                     format = resolved.format,
@@ -3437,66 +3438,69 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showOnlinePlaybackChoice(
         webView: WebView,
         elementId: String,
+        rawSource: String,
         source: String,
         mimeType: String,
         format: VideoPlaybackFormat,
         payload: JSONObject,
         handoffKey: String
     ) {
-        val tab = tabManager.findByWebView(webView) ?: run {
-            pendingOnlineHandoffs.remove(handoffKey)
-            return
-        }
-        val title = tab.title.ifBlank { "วิดีโอออนไลน์" }
-        val uri = Uri.parse(source)
-        val host = uri.host.orEmpty()
-        val path = uri.path.orEmpty()
-
-        webView.evaluateJavascript(
-            "window.__rainNativePlayerPause && window.__rainNativePlayerPause(" +
-                JSONObject.quote(elementId) + ");",
-            null
-        )
-
-        RainAlertDialogBuilder(this)
-            .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-            .setMessage(
-                "วิดีโอจะเล่นผ่าน RAIN Player ไม่ว่าคุณจะเลือกดาวน์โหลดหรือไม่" +
-                    if (host.isNotBlank()) "\nแหล่งวิดีโอ: $host$path" else ""
-            )
-            .setPositiveButton("ดาวน์โหลด") { _, _ ->
+        val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
+            JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
+        webView.evaluateJavascript(pauseScript) { result ->
+            if (result != "true" || isFinishing || isDestroyed) {
                 pendingOnlineHandoffs.remove(handoffKey)
-                startOnlinePlayer(webView, elementId, source, mimeType, payload)
-                showExistingVideoOrContinue(source) {
-                    if (format == VideoPlaybackFormat.HLS) {
-                        showHlsDownloadConfirmation(source, title)
-                    } else {
-                        val detected = DetectedVideoSource(
-                            url = source,
-                            title = title,
-                            mimeType = mimeType,
-                            videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
-                            width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
-                            height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
-                            qualityLabel = ""
-                        )
-                        showVideoDownloadConfirmation(detected, webView)
+                return@evaluateJavascript
+            }
+            val tab = tabManager.findByWebView(webView) ?: run {
+                pendingOnlineHandoffs.remove(handoffKey)
+                return@evaluateJavascript
+            }
+            val title = tab.title.ifBlank { "วิดีโอออนไลน์" }
+            val uri = Uri.parse(source)
+            val host = uri.host.orEmpty()
+            val path = uri.path.orEmpty()
+
+            RainAlertDialogBuilder(this)
+                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setMessage(
+                    "วิดีโอจะเล่นผ่าน RAIN Player ไม่ว่าคุณจะเลือกดาวน์โหลดหรือไม่" +
+                        if (host.isNotBlank()) "\\nแหล่งวิดีโอ: $host$path" else ""
+                )
+                .setPositiveButton("ดาวน์โหลด") { _, _ ->
+                    pendingOnlineHandoffs.remove(handoffKey)
+                    startOnlinePlayer(webView, elementId, source, mimeType, payload)
+                    showExistingVideoOrContinue(source) {
+                        if (format == VideoPlaybackFormat.HLS) {
+                            showHlsDownloadConfirmation(source, title)
+                        } else {
+                            val detected = DetectedVideoSource(
+                                url = source,
+                                title = title,
+                                mimeType = mimeType,
+                                videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
+                                width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
+                                height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
+                                qualityLabel = ""
+                            )
+                            showVideoDownloadConfirmation(detected, webView)
+                        }
                     }
                 }
-            }
-            .setNegativeButton("ไม่ดาวน์โหลด") { _, _ ->
-                pendingOnlineHandoffs.remove(handoffKey)
-                startOnlinePlayer(webView, elementId, source, mimeType, payload)
-            }
-            .setOnCancelListener {
-                pendingOnlineHandoffs.remove(handoffKey)
-                webView.evaluateJavascript(
-                    "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
-                        JSONObject.quote(elementId) + ");",
-                    null
-                )
-            }
-            .show()
+                .setNegativeButton("ไม่ดาวน์โหลด") { _, _ ->
+                    pendingOnlineHandoffs.remove(handoffKey)
+                    startOnlinePlayer(webView, elementId, source, mimeType, payload)
+                }
+                .setOnCancelListener {
+                    pendingOnlineHandoffs.remove(handoffKey)
+                    webView.evaluateJavascript(
+                        "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
+                            JSONObject.quote(elementId) + ");",
+                        null
+                    )
+                }
+                .show()
+        }
     }
 
     private fun startOnlinePlayer(
@@ -4108,11 +4112,15 @@ class MainActivity : Activity(), WebViewCallbacks {
                     send('play', video);
                 }, true);
 
-                window.__rainNativePlayerPause = function (id) {
+                window.__rainNativePlayerPause = function (id, expectedSource) {
                     var video = Array.prototype.find.call(document.querySelectorAll('video'), function (item) {
                         return item.dataset.rainPlayerId === id;
                     });
-                    if (video) video.pause();
+                    if (!video) return false;
+                    var currentSource = video.currentSrc || video.src || '';
+                    if (expectedSource && currentSource !== expectedSource) return false;
+                    video.pause();
+                    return true;
                 };
 
                 window.__rainNativePlayerResume = function (id) {
