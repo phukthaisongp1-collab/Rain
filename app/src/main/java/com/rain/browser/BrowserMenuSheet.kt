@@ -105,7 +105,7 @@ internal class BrowserMenuSheet(
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             contentDescription = title
             maxLines = 2
-            minHeight = dp(48)
+            minimumHeight = dp(48)
             setPadding(0, dp(8), dp(8), dp(8))
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -115,8 +115,8 @@ internal class BrowserMenuSheet(
             gravity = Gravity.CENTER
             setTextColor(0xFF392B2F.toInt())
             contentDescription = context.getString(R.string.dialog_close)
-            minWidth = dp(48)
-            minHeight = dp(48)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
             isClickable = true
             isFocusable = true
             setOnClickListener { dialog.dismiss() }
@@ -142,7 +142,7 @@ internal class BrowserMenuSheet(
                 val cell = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    minHeight = dp(62)
+                    minimumHeight = dp(62)
                     isEnabled = action.enabled
                     alpha = if (action.enabled) 1f else 0.38f
                     isClickable = action.enabled
@@ -204,7 +204,7 @@ internal class BrowserMenuSheet(
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER_VERTICAL
                 letterSpacing = 0.06f
-                minHeight = dp(34)
+                minimumHeight = dp(34)
                 setPadding(dp(2), dp(12), dp(2), dp(5))
             }, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -218,7 +218,7 @@ internal class BrowserMenuSheet(
                     setTextColor(0xFF392B2F.toInt())
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), dp(10), dp(12), dp(10))
-                    minHeight = dp(48)
+                    minimumHeight = dp(48)
                     maxLines = 3
                     isEnabled = item.enabled
                     alpha = if (item.enabled) 1f else 0.38f
