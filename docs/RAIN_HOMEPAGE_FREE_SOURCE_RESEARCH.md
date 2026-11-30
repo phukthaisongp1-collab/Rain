@@ -4,14 +4,14 @@
 - Repository: `phukthaisongp1-collab/Rain`
 - Baseline branch: `feature/chrome-like-menu-implementation`
 - Baseline commit inspected: `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`
-- Status: Initial research; not an implementation authorization.
+- Status: Initial research; non-commercial distribution confirmed by owner on 2026-11-30; not an implementation authorization.
 - Cost requirement: zero operating cost. No paid API, subscription, metered service, paid translation, paid backend or hidden-cost dependency.
 
 ## 1. Product rule
 
 The six dashboard categories are fixed; named websites are not. A provider is only a candidate after its current terms, cost, freshness, reliability, attribution, privacy and technical compatibility have been checked. Prefer official, documented, free sources. No undocumented scraping, private endpoints, paywall bypass or unauthorized republication.
 
-A free API is not automatically licensed for every app distribution model. The owner must confirm whether RAIN is strictly non-commercial before any non-commercial-only source is used.
+A free API is not automatically licensed for every app distribution model. RAIN's owner confirmed on 2026-11-30 that the app will be strictly non-commercial: no advertising, paid features, subscriptions or other monetization. Non-commercial-only sources may therefore proceed to technical/license verification, while all attribution and source-specific restrictions still apply.
 
 ## 2. Source findings
 
@@ -28,7 +28,7 @@ A free API is not automatically licensed for every app distribution model. The o
 - First evaluate the public 7-day province API/RSS using a TMD station/province selected by the user. Show today's forecast first and the next 7 days after it.
 - Use TMD attribution on the card and link to the official TMD forecast.
 - Do not request background location. If exact coordinates are not necessary, a user-selected province or nearest public TMD station is preferable.
-- Eligibility is conditional on RAIN being non-commercial or TMD granting written permission for commercial use.
+- RAIN's strictly non-commercial distribution status was confirmed by the owner on 2026-11-30. TMD remains subject to attribution, endpoint/schema verification and its current terms.
 
 Official references:
 - https://www.tmd.go.th/service/tmdData
@@ -43,7 +43,7 @@ Official references:
 - No API key or sign-up is required.
 - Free API access is limited to non-commercial use (up to 10,000 calls/day); weather data is CC BY 4.0 and requires attribution.
 - Commercial API use requires a paid plan, which is not permitted by the zero-cost rule.
-- It is a viable alternative only if RAIN is strictly non-commercial and the TMD source does not meet the required coverage/quality.
+- RAIN's strictly non-commercial distribution status was confirmed on 2026-11-30. Open-Meteo remains an optional alternative only if TMD does not meet coverage/quality needs and the current API terms are rechecked.
 
 Official reference: https://open-meteo.com/
 
@@ -88,7 +88,7 @@ References:
 
 **Recommendation**
 - Use only an official GLO API or official publication channel after confirming current endpoint, schema, rate limits, draw-date behavior and the license for use in RAIN.
-- Do not embed a GLO result API integration until the non-commercial restriction and technical details are confirmed.
+- RAIN's strictly non-commercial distribution status was confirmed on 2026-11-30, so the catalog's non-commercial license is directionally compatible. Still confirm that the license applies to in-app display, and verify the current API endpoint, schema, rate limits and draw-date behavior with GLO before implementation.
 - Keep the existing date-window rules in Asia/Bangkok: previous month 29th through current month 3rd, and current month 15th through 18th inclusive.
 
 References:
@@ -106,7 +106,7 @@ Findings:
 - No undocumented stock-data endpoint or scraping fallback is allowed.
 
 **Recommendation**
-- Do not use SET paid data or TradingView widget code until the commercial-use and isolation requirements are resolved.
+- SET paid data remains excluded. RAIN's strictly non-commercial status removes one TradingView commercial-use concern, but does not resolve its display-only license, attribution, third-party widget script, or native-app embedding constraints. Do not embed the widget until those terms are confirmed.
 - If no qualifying zero-cost source is found, offer direct links to official market pages and report that in-dashboard stock data/charts are unavailable under the current zero-cost/security constraints.
 - Confirm the market/instruments before selecting a widget or source. Do not assume the user wants SET only or US markets only.
 
@@ -144,11 +144,11 @@ Inspected on `feature/chrome-like-menu-implementation` at `7f55a22f27f9ffd2bb14b
 
 ## 5. Decisions required before final provider selection/implementation
 
-1. Confirm whether RAIN will be strictly non-commercial (no advertising, paid features, subscription, commercial promotion or other monetization). This is essential for TMD, GLO, Open-Meteo and TradingView terms.
-2. Confirm the stock market/instruments to show (for example, Thailand SET, US indices, or both).
-3. Review the source shortlist and approve any exception needed for a separately isolated official market widget, if one is still the only qualifying free chart source.
+1. **Confirmed:** RAIN will be strictly non-commercial: no advertising, paid features, subscriptions or other monetization. Confirmed by the owner on 2026-11-30. This permits evaluation of non-commercial-only sources but does not waive any source-specific restrictions.
+2. **Open:** Confirm the stock market/instruments to show (Thailand SET, US indices, or both).
+3. **Open:** Approve the final source shortlist and any separately isolated official market-widget approach, if a widget is still the only qualifying free chart source.
 
-Until these decisions are recorded, implementation remains not authorized.
+Implementation remains blocked only on the unresolved category/source and technical approvals above; do not add paid services, secret keys or unauthorized scraping.
 
 
 ## 6. Proposed file-level integration plan (review only; no coding authorized)
