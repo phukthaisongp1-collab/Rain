@@ -115,5 +115,9 @@
     <string name="protection_false_positive_note">การรายงานผลบวกลวงจะแชร์ผ่านเมนูแชร์ของ Android โดย RAIN จะไม่อัปโหลดรายงานโดยอัตโนมัติ</string>
 
     <string name="protection_default_reason">เปิดใช้ Android WebView Safe Browsing แล้ว แต่ยังไม่ได้เชื่อมต่อแหล่งข้อมูลภัยคุกคามภายนอก</string>
+
+    <string name="offline_resume_after_reboot_title">หยุดดาวน์โหลดวิดีโอไว้หลังรีสตาร์ต</string>
+    <string name="offline_resume_after_reboot_message">มีรายการดาวน์โหลดวิดีโอ %1$d รายการที่หยุดไว้หลังอุปกรณ์รีสตาร์ต ต้องการดาวน์โหลดต่อหรือไม่</string>
+    <string name="offline_resume_after_reboot_action">ดาวน์โหลดต่อ</string>
     <string name="offline_videos_menu">วิดีโอออฟไลน์</string>
 </resources>
