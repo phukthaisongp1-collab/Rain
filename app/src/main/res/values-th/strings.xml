@@ -242,4 +242,6 @@
     <string name="dialog_continue">ดำเนินการต่อ</string>
     <string name="dialog_save">บันทึก</string>
     <string name="downloads_cancel_confirm">ต้องการยกเลิกการดาวน์โหลดนี้หรือไม่ ไฟล์ที่ดาวน์โหลดไว้บางส่วนจะถูกลบ</string>
+    <string name="downloads_status_missing">ไม่พบไฟล์</string>
+    <string name="downloads_file_missing">ไม่พบไฟล์ที่ดาวน์โหลด หรือไม่สามารถเข้าถึงไฟล์ได้</string>
 </resources>
