@@ -81,6 +81,7 @@ import com.rain.browser.player.VideoPlayerActivity
 import com.rain.browser.downloads.VideoSourceValidator
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
+import com.rain.browser.downloads.VideoDownloadBootReceiver
 import com.rain.browser.downloads.HlsPlaylistRegistry
 import com.rain.browser.downloads.HlsPlaylistFetcher
 import com.rain.browser.downloads.HlsPlaylistParser
@@ -213,18 +214,46 @@ class MainActivity : Activity(), WebViewCallbacks {
                 managedVideoDirectory
             )
         }
+        val bootPreferences = getSharedPreferences(
+            VideoDownloadBootReceiver.PREFERENCES,
+            MODE_PRIVATE
+        )
+        val pendingRebootResumeIds = bootPreferences
+            .getStringSet(VideoDownloadBootReceiver.PENDING_RESUME_IDS, emptySet())
+            .orEmpty()
+            .toList()
         videoDownloadCoordinator?.let { coordinator ->
             storageExecutor.execute {
-                runCatching { coordinator.reconcileAll() }
-                val hasRecoverableHls = videoRepository?.list()?.any {
-                    it.mimeType == HLS_MEDIA_MIME_TYPE &&
-                        it.status in setOf(
-                            com.rain.browser.data.VideoStatus.QUEUED,
-                            com.rain.browser.data.VideoStatus.DOWNLOADING,
-                            com.rain.browser.data.VideoStatus.VERIFYING
-                        )
-                } == true
-                if (hasRecoverableHls) runCatching { HlsDownloadService.recover(this@MainActivity) }
+                if (pendingRebootResumeIds.isNotEmpty()) {
+                    val interruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
+                        videoRepository?.get(id)?.takeIf {
+                            it.status == VideoStatus.CANCELED
+                        }
+                    }
+                    bootPreferences.edit()
+                        .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
+                        .apply()
+                    if (interruptedRecords.isNotEmpty()) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                showRebootResumePrompt(interruptedRecords)
+                            }
+                        }
+                    }
+                } else {
+                    runCatching { coordinator.reconcileAll() }
+                    val hasRecoverableHls = videoRepository?.list()?.any {
+                        it.mimeType == HLS_MEDIA_MIME_TYPE &&
+                            it.status in setOf(
+                                VideoStatus.QUEUED,
+                                VideoStatus.DOWNLOADING,
+                                VideoStatus.VERIFYING
+                            )
+                    } == true
+                    if (hasRecoverableHls) runCatching {
+                        HlsDownloadService.recover(this@MainActivity)
+                    }
+                }
             }
         }
         videoFitMode = runCatching {
@@ -245,6 +274,31 @@ class MainActivity : Activity(), WebViewCallbacks {
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,
             systemBackCallback
         )
+    }
+
+    private fun showRebootResumePrompt(records: List<VideoRecord>) {
+        if (records.isEmpty()) return
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.offline_resume_after_reboot_title)
+            .setMessage(getString(R.string.offline_resume_after_reboot_message, records.size))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.offline_resume_after_reboot_action) { _, _ ->
+                storageExecutor.execute {
+                    records.forEach { record ->
+                        runCatching {
+                            if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+                                val queued = videoRepository?.resetForRetry(record.id)
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับดาวน์โหลดต่อได้")
+                                HlsDownloadService.start(this@MainActivity, queued.id)
+                            } else {
+                                videoDownloadCoordinator?.retry(record.id)
+                                    ?: throw IllegalStateException("บริการดาวน์โหลดวิดีโอไม่พร้อมใช้งาน")
+                            }
+                        }
+                    }
+                }
+            }
+            .show()
     }
 
     private fun bindViews() {
