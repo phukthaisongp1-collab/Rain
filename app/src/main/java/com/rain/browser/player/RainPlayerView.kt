@@ -415,7 +415,7 @@ class RainPlayerView(
                         if (released || generation != engineGeneration) return@runOnUiThread
                         bufferingIndicator.visibility = View.GONE
                         ready = true
-                        seek.isEnabled = true
+                        seek.isEnabled = engine?.isSeekable() == true && (engine?.duration() ?: 0L) > 0L
                         val duration = engine?.duration() ?: 0L
                         total.text = timeText(duration)
                         if (pendingPositionMs in 1 until duration) engine?.seekTo(pendingPositionMs)
