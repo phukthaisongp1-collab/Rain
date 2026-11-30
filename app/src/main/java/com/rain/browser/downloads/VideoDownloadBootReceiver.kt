@@ -24,25 +24,30 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                 val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
                     ?: return@Thread
                 val managedDirectory = File(moviesDirectory, "RAIN")
-                val repository = VideoRepository(SqliteStorage(context), managedDirectory)
-                val coordinator = VideoDownloadCoordinator(context, repository, managedDirectory)
-                val interruptedIds = mutableSetOf<String>()
+                val storage = SqliteStorage(context)
+                try {
+                    val repository = VideoRepository(storage, managedDirectory)
+                    val coordinator = VideoDownloadCoordinator(context, repository, managedDirectory)
+                    val interruptedIds = mutableSetOf<String>()
 
-                repository.list().filter { it.status in ACTIVE_STATUSES }.forEach { record ->
-                    val stopped = if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
-                        repository.markHlsCanceled(record.id)
-                    } else {
-                        coordinator.cancel(record.id)
-                        repository.get(record.id)?.takeIf { it.status == VideoStatus.CANCELED }
+                    repository.list().filter { it.status in ACTIVE_STATUSES }.forEach { record ->
+                        val stopped = if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+                            repository.markHlsCanceled(record.id)
+                        } else {
+                            coordinator.cancel(record.id)
+                            repository.get(record.id)?.takeIf { it.status == VideoStatus.CANCELED }
+                        }
+                        if (stopped?.status == VideoStatus.CANCELED) interruptedIds += record.id
                     }
-                    if (stopped?.status == VideoStatus.CANCELED) interruptedIds += record.id
-                }
 
-                if (interruptedIds.isNotEmpty()) {
-                    context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                        .edit()
-                        .putStringSet(PENDING_RESUME_IDS, interruptedIds)
-                        .apply()
+                    if (interruptedIds.isNotEmpty()) {
+                        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                            .edit()
+                            .putStringSet(PENDING_RESUME_IDS, interruptedIds)
+                            .apply()
+                    }
+                } finally {
+                    storage.close()
                 }
             } catch (_: Exception) {
                 // Boot reconciliation must not interrupt Android startup.
