@@ -115,4 +115,5 @@
     <string name="protection_false_positive_note">False-positive reports are shared through Android\'s share sheet. RAIN does not upload reports automatically.</string>
 
     <string name="protection_default_reason">Android WebView Safe Browsing is enabled. No external threat-intelligence feed is currently connected.</string>
+    <string name="offline_videos_menu">Offline Videos</string>
 </resources>
