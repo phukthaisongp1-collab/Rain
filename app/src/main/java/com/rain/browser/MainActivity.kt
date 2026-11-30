@@ -121,6 +121,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var resumeRepository: ResumeRepository
     private lateinit var tabSessionRepository: TabSessionRepository
     private lateinit var recentlyClosedRepository: RecentlyClosedRepository
+    private lateinit var downloadRepository: DownloadRepository
     private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
@@ -218,6 +219,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         resumeRepository = ResumeRepository(storage)
         tabSessionRepository = TabSessionRepository(storage)
         recentlyClosedRepository = RecentlyClosedRepository(storage)
+        downloadRepository = DownloadRepository(storage)
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
             videoRepository = VideoRepository(storage, managedVideoDirectory)
@@ -771,7 +773,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                     BrowserMenuSheet.MenuItem(R.id.bookmarks_button.toString(), getString(R.string.action_bookmarks)),
                     BrowserMenuSheet.MenuItem(R.id.history_button.toString(), getString(R.string.action_history)),
                     BrowserMenuSheet.MenuItem(R.id.resume_button.toString(), getString(R.string.action_resume)),
-                    BrowserMenuSheet.MenuItem("saved_pages", getString(R.string.menu_saved_pages))
+                    BrowserMenuSheet.MenuItem("saved_pages", getString(R.string.menu_saved_pages)),
+                    BrowserMenuSheet.MenuItem("downloads", getString(R.string.menu_downloads))
                 )
             ),
             BrowserMenuSheet.Section(
@@ -824,6 +827,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 "clear_data" -> showClearBrowsingDataDialog()
                 "save_page" -> saveCurrentPage()
                 "saved_pages" -> showSavedPagesDialog()
+                "downloads" -> showDownloadsDialog()
                 "recently_closed" -> showRecentlyClosedDialog()
                 "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
@@ -837,6 +841,149 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
         }.show()
+    }
+
+    private fun showDownloadsDialog() {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as? DownloadManager
+        if (manager == null) {
+            RainAlertDialogBuilder(this)
+                .setTitle(R.string.menu_downloads)
+                .setMessage(R.string.download_service_unavailable)
+                .setPositiveButton(R.string.dialog_ok, null)
+                .show()
+            return
+        }
+
+        val entries = downloadRepository.list(manager)
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_downloads)
+            .setNegativeButton(R.string.dialog_close, null)
+
+        if (entries.isEmpty()) {
+            builder.setMessage(R.string.downloads_empty)
+        } else {
+            builder.setItems(entries.map { entry ->
+                val progress = if (entry.totalBytes > 0L) {
+                    "${android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)} / ${android.text.format.Formatter.formatFileSize(this, entry.totalBytes)}"
+                } else {
+                    android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)
+                }
+                "${entry.title.ifBlank { getString(R.string.download_unknown_file) }}\n${downloadStatusLabel(entry.status)} · $progress"
+            }.toTypedArray()) { _, index ->
+                showDownloadActions(entries[index], manager)
+            }
+        }
+        builder.show()
+    }
+
+    private fun showDownloadActions(entry: DownloadEntry, manager: DownloadManager) {
+        val actions = buildList {
+            if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
+                add(getString(R.string.downloads_action_open))
+            }
+            add(getString(R.string.downloads_action_details))
+            if (entry.status == DownloadManager.STATUS_RUNNING ||
+                entry.status == DownloadManager.STATUS_PENDING ||
+                entry.status == DownloadManager.STATUS_PAUSED
+            ) {
+                add(getString(R.string.downloads_action_cancel))
+            } else {
+                add(getString(R.string.downloads_action_remove_entry))
+                if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
+                    add(getString(R.string.downloads_action_delete_file))
+                }
+            }
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(entry.title.ifBlank { getString(R.string.download_unknown_file) })
+            .setItems(actions.toTypedArray()) { _, index ->
+                when (actions[index]) {
+                    getString(R.string.downloads_action_open) -> openDownloadedFile(entry, manager)
+                    getString(R.string.downloads_action_details) -> showDownloadDetails(entry)
+                    getString(R.string.downloads_action_cancel) -> {
+                        val removed = runCatching { manager.remove(entry.id) }.getOrDefault(0L)
+                        if (removed > 0L) {
+                            downloadRepository.dismiss(entry.id)
+                            Toast.makeText(this, R.string.downloads_cancelled, Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    getString(R.string.downloads_action_remove_entry) -> {
+                        downloadRepository.dismiss(entry.id)
+                        showDownloadsDialog()
+                    }
+                    getString(R.string.downloads_action_delete_file) -> confirmDeleteDownloadedFile(entry, manager)
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showDownloadDetails(entry: DownloadEntry) {
+        val downloaded = android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)
+        val total = if (entry.totalBytes > 0L) {
+            android.text.format.Formatter.formatFileSize(this, entry.totalBytes)
+        } else {
+            getString(R.string.download_unknown_size)
+        }
+        val details = buildString {
+            appendLine(getString(R.string.downloads_details_status, downloadStatusLabel(entry.status)))
+            appendLine(getString(R.string.downloads_details_source, entry.sourceUrl))
+            appendLine(getString(R.string.downloads_details_type, entry.mimeType ?: getString(R.string.download_unknown_type)))
+            appendLine(getString(R.string.downloads_details_progress, downloaded, total))
+            if (entry.reason != 0) appendLine(getString(R.string.downloads_details_reason, entry.reason))
+            if (entry.lastModified > 0L) {
+                append(getString(R.string.downloads_details_date, android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", entry.lastModified)))
+            }
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.downloads_action_details)
+            .setMessage(details)
+            .setPositiveButton(R.string.dialog_ok, null)
+            .show()
+    }
+
+    private fun confirmDeleteDownloadedFile(entry: DownloadEntry, manager: DownloadManager) {
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.downloads_action_delete_file)
+            .setMessage(getString(R.string.downloads_delete_file_confirm, entry.title))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.downloads_action_delete_file) { _, _ ->
+                if (downloadRepository.deleteFile(manager, entry.id)) {
+                    Toast.makeText(this, R.string.downloads_file_deleted, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun openDownloadedFile(entry: DownloadEntry, manager: DownloadManager) {
+        val uri = runCatching { manager.getUriForDownloadedFile(entry.id) }.getOrNull()
+        if (uri == null) {
+            Toast.makeText(this, R.string.downloads_open_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        val mimeType = runCatching { manager.getMimeTypeForDownloadedFile(entry.id) }.getOrNull()
+            ?: entry.mimeType
+            ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            Toast.makeText(this, R.string.downloads_open_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun downloadStatusLabel(status: Int): String = when (status) {
+        DownloadManager.STATUS_PENDING -> getString(R.string.downloads_status_pending)
+        DownloadManager.STATUS_RUNNING -> getString(R.string.downloads_status_running)
+        DownloadManager.STATUS_PAUSED -> getString(R.string.downloads_status_paused)
+        DownloadManager.STATUS_SUCCESSFUL -> getString(R.string.downloads_status_successful)
+        DownloadManager.STATUS_FAILED -> getString(R.string.downloads_status_failed)
+        else -> getString(R.string.downloads_status_unknown)
     }
 
     private fun showClearBrowsingDataDialog() {
