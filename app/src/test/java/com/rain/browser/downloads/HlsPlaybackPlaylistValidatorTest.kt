@@ -115,6 +115,34 @@ class HlsPlaybackPlaylistValidatorTest {
     }
 
     @Test
+    fun rejectsMediaSegmentMissingItsUri() {
+        val content = """
+            #EXTM3U
+            #EXTINF:4.0,
+            #EXTINF:4.0,
+            segment.ts
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaybackPlaylistValidator.validate("https://media.example/list.m3u8", content)
+        }
+    }
+
+    @Test
+    fun rejectsHlsVariableSubstitution() {
+        val content = """
+            #EXTM3U
+            #EXT-X-DEFINE:NAME="path",VALUE="segments"
+            #EXTINF:4.0,
+            segment.ts
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaybackPlaylistValidator.validate("https://media.example/list.m3u8", content)
+        }
+    }
+
+    @Test
     fun rejectsLowLatencyDeltaAndMalformedPlaylists() {
         val lowLatency = """
             #EXTM3U
