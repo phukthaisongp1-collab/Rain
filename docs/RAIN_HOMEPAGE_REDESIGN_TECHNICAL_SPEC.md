@@ -47,7 +47,7 @@ The six areas and owner-selected content are:
 | 4 | Local weather | Weather for the user's current area; today's forecast first, followed by a 7-day forecast. |
 | 5A | Lottery results | Official GLO lottery results during the specified Thailand date windows. GLO remains the authority for result correctness; the data-delivery channel may vary if officially permitted. |
 | 5B | Technology news | Latest technology news presented in Thai from a free, permitted source. |
-| 6 | Football news | Latest football news presented in Thai from a free, permitted source. |
+| 6 | Gold prices and currency | Display Thai gold prices and US-market gold prices, plus the Thai baht (THB) exchange rate against the US dollar (USD), using free, permitted sources. |
 
 Slot 5 intentionally contains two data categories. It must not be treated as a seventh layout slot.
 
@@ -123,13 +123,15 @@ The named sites in earlier discussions (Google, SIAMSPORT, Investing.com, Windy,
 - Translation provider, API, cost/quota, key storage, privacy/data transfer, retention and failure behavior are unresolved. No external translation service, SDK or API key may be added before explicit CEO approval.
 - If translation is unavailable, show the original headline with a clear English label and allow opening the original; never show a failed or partial translation as complete.
 
-### 3.7 Football news — latest updates in Thai
+### 3.7 Gold prices and currency — Thailand and US
 
-- Show latest football-news headlines and permitted thumbnails.
-- Prefer GOAL's official Thai-language edition/feed where it supplies the relevant story; use that instead of translating English content when possible.
-- If an item is only available in English, translation follows the same provider approval, rights, privacy and attribution requirements as The Verge.
-- Do not copy full article text or images without permission. Open the canonical GOAL article when selected.
-- Show source, publication time and a clear unavailable/stale state.
+- Show the current published Thai gold prices and the corresponding US-market gold price information in clearly separated, clearly labeled sections.
+- Show the THB/USD exchange rate so users can understand the Thai-baht/US-dollar conversion context.
+- Identify the exact quote type, unit, currency and market/source for every value. Do not compare unlike measures (for example, Thai gold bar prices versus a US spot quote) without clearly explaining the distinction and any conversion basis.
+- Show source attribution, retrieval/update timestamp and any delay or indicative-quote label. Never describe stale, delayed, indicative or closed-market values as live.
+- Use only free sources whose current terms explicitly permit display in a public, strictly non-commercial Android app. No paid API, subscription, metered service, undocumented endpoint, scraping or embedded personal API key is allowed.
+- The preferred source is not fixed. Verify the official source, publication frequency, units, market conventions, licensing, attribution and technical access before selecting a provider.
+- If no qualifying source is available, show a transparent unavailable/source-navigation state rather than inventing or silently substituting values.
 
 ## 4. Data acquisition and security architecture constraints
 
@@ -211,6 +213,10 @@ The following are hard gates; they must not be silently resolved by scraping or 
 - HP-14: Existing tab/session restoration, bookmarks, downloads, private browsing, menu, update gate and release behavior are not regressed.
 - HP-15: Tests cover date-window boundaries/month rollover, feed parsing, malformed/oversized responses, stale cache, translation failure, location denied, and provider/network errors.
 - HP-16: Documentation records provider terms, attribution, credentials/configuration, data freshness and limitations.
+- HP-GOLD-01: Slot 6 displays Thai gold prices and US-market gold prices as clearly distinguished values with source, unit and currency labels.
+- HP-GOLD-02: Slot 6 displays the THB/USD exchange rate with source and update timestamp.
+- HP-GOLD-03: Gold and currency values use only free sources explicitly permitting display in RAIN's public non-commercial Android app; no scraping, paid services or embedded personal secrets.
+- HP-GOLD-04: Delayed, indicative, stale or closed-market values are labeled accurately and never presented as live.
 
 ## 9. Required implementation research before coding
 
@@ -237,11 +243,12 @@ The following are hard gates; they must not be silently resolved by scraping or 
 ## 11. Owner decisions and confirmations
 
 1. **Confirmed 2026-11-30:** RAIN is strictly non-commercial: no advertising, paid features, subscriptions or other monetization. Non-commercial data licenses may be considered, subject to their remaining attribution, redistribution and embedding terms.
-2. **Open:** Confirm which stock market/instruments to show (Thailand SET, US indices, or both). A chart timeframe can be user-selectable if the approved free source supports it.
-3. Approve the proposed native dashboard integration plan and final source shortlist before source-code implementation.
+2. **Confirmed 2026-11-30:** Show both Thailand SET and US markets in separate panels. The initial US individual-stock list is the Magnificent Seven: AAPL, MSFT, GOOGL, AMZN, NVDA, META and TSLA.
+3. **Confirmed 2026-11-30:** Slot 6 is changed from football news to gold prices and currency: Thai gold prices, US-market gold prices, and THB/USD exchange rate. Exact quote types/units and qualifying free sources remain subject to research.
+4. Approve the proposed native dashboard integration plan and final source shortlist before source-code implementation.
 4. Proposed dashboard ordering, combined slot-5 presentation, refresh intervals and card limits remain proposals unless separately approved.
 
-**Implementation status:** Not started. Strictly non-commercial distribution is confirmed; source selection and file-level plan approval remain pending. This is a planning/specification document only. No application source code, manifest, dependencies, release settings, Keystore, Signing Certificate or Release workflow were changed.
+**Implementation status:** Not started. Strictly non-commercial distribution is confirmed; gold/FX and other source selection and file-level plan approval remain pending. This is a planning/specification document only. No application source code, manifest, dependencies, release settings, Keystore, Signing Certificate or Release workflow were changed.
 
 
 ## 13. Initial free-source research outcome (2026-11-30)
