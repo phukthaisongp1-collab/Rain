@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-04 และ OV-11–OV-14; OV-02/OV-03 ผ่าน Android Build #755 บน commit `7c91c80`; OV-04 อยู่ระหว่าง CI #756; PR ยัง Draft/unmerged
+- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-04 และ OV-11–OV-14; OV-02/OV-03 ผ่าน Android Build #755 บน commit `7c91c80`; OV-04 อยู่ระหว่าง CI #758; PR ยัง Draft/unmerged
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -186,7 +186,7 @@
 - Android Build #742 initially exposed stale regression-test references to the removed 4 GB cap and old 30-day retention; these were corrected in commit `00ded8e`. The latest current-head run, **Android Build #748** (run ID `46400247224`, commit `9b35023fb056611d2705dc8f1e01314cfcac5e23`), completed successfully: lint/debug build, unit tests, KVM acceleration, Android 16 instrumentation, and install-launch smoke all passed. OV-11–OV-14 are now **implemented and CI-verified**. This CI result does not count as physical-device acceptance and does not authorize PR merge or release.
 - OV-02/OV-03 implementation added in PR #75: removed lifetime-wide per-URL prompt suppression; each new playback session checks the exact source URL first; active records display persisted status/byte progress and link to the existing library; valid READY files offer the existing offline player; missing/corrupt READY records are marked accordingly and may be downloaded again. The final direct/HLS enqueue paths repeat the lookup on the serialized storage executor to avoid creating a duplicate after the prompt.
 - `VideoRepository.findByUrl` uses exact URL equality (query parameters remain significant); regression coverage confirms distinct URLs remain separate.
-- Android Build #755 (`46401870966`) passed all stages on commit `7c91c8007ad4cb7739938039dcbbe11d7dde84e1` (lint, debug build, unit tests, KVM, Android 16 instrumentation, install-launch smoke). OV-02/OV-03 are CI-verified. OV-04 title sanitization and regression tests are now in the branch; Android Build #756 is pending on the new head.
+- Android Build #755 (`46401870966`) passed all stages on commit `7c91c8007ad4cb7739938039dcbbe11d7dde84e1` (lint, debug build, unit tests, KVM, Android 16 instrumentation, install-launch smoke). OV-02/OV-03 are CI-verified. OV-04 title sanitization and regression tests are now in the branch; Android Build #758 is pending on the new head.
 - OV-04 implementation: display titles are sanitized, source URLs are never used as display-title fallback, and duplicate display titles remain distinct records through existing UUID-backed internal storage. The internal storage filename remains private and is not shown in the library/player/notification title.
 - No application update, Official APK, Release, merge, signing, or Keystore changes were made.
 
