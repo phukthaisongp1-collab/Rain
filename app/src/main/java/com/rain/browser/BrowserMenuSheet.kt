@@ -173,7 +173,7 @@ internal class BrowserMenuSheet(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
-                quickRow.addView(cell, LinearLayout.LayoutParams(0, dp(64), 1f))
+                quickRow.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
             quickActionsContainer.addView(quickRow, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
