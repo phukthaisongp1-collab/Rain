@@ -533,4 +533,18 @@ class HlsOfflineRegressionTest {
         assertFalse(isRetryableHlsFailure(java.io.IOException("No space left on device")))
     }
 
+
+    @Test
+    fun downloadErrorNotificationsDoNotExposeUrlsOrCredentials() {
+        val sanitized = VideoDownloadErrorSanitizer.sanitize(
+            "Request failed https://media.example/video.mp4?token=secret Bearer private-token"
+        )
+
+        assertFalse(sanitized.contains("media.example"))
+        assertFalse(sanitized.contains("secret"))
+        assertFalse(sanitized.contains("private-token"))
+        assertTrue(sanitized.contains("[source]"))
+        assertTrue(sanitized.contains("[redacted]"))
+    }
+
 }
