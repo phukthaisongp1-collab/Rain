@@ -378,7 +378,8 @@ class VideoRepository(
         return current.copy(
             bytesDownloaded = 0L,
             downloadId = null,
-            filePath = "",
+            // Keep the final managed path so a validated replacement can atomically replace it.
+            filePath = current.filePath,
             status = VideoStatus.QUEUED,
             lastError = "",
             etag = "",
@@ -397,8 +398,8 @@ class VideoRepository(
         candidateFile: File? = null
     ): VideoRecord {
         val currentFile = current.filePath.takeIf { it.isNotBlank() }?.let(::File)
-        val safeManagedPath = sequenceOf(candidateFile, currentFile).filterNotNull().firstNotNullOfOrNull { file ->
-            file.takeIf { it.isFile && ManagedVideoPathPolicy.isManagedFile(managedDirectory, it) }
+        val safeManagedPath = sequenceOf(currentFile, candidateFile).filterNotNull().firstNotNullOfOrNull { file ->
+            file.takeIf { ManagedVideoPathPolicy.isManagedFile(managedDirectory, it) }
                 ?.canonicalPath
         }.orEmpty()
         return current.copy(
