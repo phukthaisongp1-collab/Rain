@@ -120,10 +120,11 @@ The download choice must never decide which Player is used. Both choices use RAI
 
 ### 5.3 Engine decision
 
-- First evaluate whether Android `MediaPlayer` can meet the supported MP4/WebM/HLS playback, adaptive rendition, audio/subtitle selection, buffering, and seek requirements on the target Android baseline.
-- If it cannot meet the approved behavior reliably, replace or extend only the implementation behind the existing `PlayerEngine` abstraction with a maintained Android playback engine (Media3/ExoPlayer is the primary candidate).
-- Keep one shared `RainPlayerView` and one engine contract for Online/Offline playback.
-- Add only the minimum necessary dependency modules, pin versions, document compatibility, and test release/debug builds. Do not add a second Player UI or external playback app.
+- **Engine decision — use AndroidX Media3/ExoPlayer 1.11.1 stable** (official stable release as of 2026-12-01). The current platform `MediaPlayer` implementation does not provide the required robust HLS rendition/track selection and unified playback-state model for the approved Player goal.
+- Add only `androidx.media3:media3-exoplayer:1.11.1` and `androidx.media3:media3-exoplayer-hls:1.11.1`; do not add `media3-ui` because RAIN retains its own native Neon Player UI.
+- Implement the engine behind the existing `PlayerEngine` abstraction; keep one shared `RainPlayerView` and one engine contract for Online/Offline playback.
+- Keep DASH module, MediaSession, Cast, OkHttp datasource integration, FFmpeg/decoder extensions, and all unrelated Media3 modules out of scope.
+- Pin versions, document compatibility, and test debug/release compilation and target-device playback. Do not add a second Player UI or external playback app.
 - Do not add a backend, API key, paid service, or cloud dependency.
 
 ## 6. Player experience requirements
