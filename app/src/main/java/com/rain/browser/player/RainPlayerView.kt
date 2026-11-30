@@ -175,7 +175,10 @@ class RainPlayerView(
                 intArrayOf(0xE8000000.toInt(), 0x00000000)
             )
         }
-        top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(40), dp(36)))
+        top.addView(
+            imageButton(android.R.drawable.ic_menu_close_clear_cancel, "ปิดเครื่องเล่น") { closePlayer() },
+            LinearLayout.LayoutParams(dp(40), dp(36))
+        )
         top.addView(TextView(host).apply {
             text = title
             textSize = 14f
@@ -211,7 +214,8 @@ class RainPlayerView(
             max = 1000
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 89, 214))
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            contentDescription = "แถบเลื่อนตำแหน่งวิดีโอ"
+            layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
                 marginStart = dp(8)
                 marginEnd = dp(8)
             }
@@ -723,7 +727,7 @@ class RainPlayerView(
     }
 
     private fun textButton(label: String, action: () -> Unit) = TextView(host).apply {
-        text = label; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.rgb(236, 247, 255))
+        text = label; gravity = Gravity.CENTER; textSize = 12f; contentDescription = label; setTextColor(Color.rgb(236, 247, 255))
         background = GradientDrawable().apply {
             setColor(Color.rgb(24, 36, 73))
             setStroke(dp(1), Color.rgb(255, 89, 214))
