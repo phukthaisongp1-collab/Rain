@@ -59,13 +59,12 @@ Official references:
 - https://www.blognone.com/contact
 - Feed URL shown by Blognone: https://www.blognone.com/atom.xml
 
-### 2.4 Sports and football news — no app-cleared Thai feed yet
+### 2.4 Sports news — no app-cleared Thai feed yet
 
 Findings:
 - Sanook offers official sports and football RSS feeds, but its current terms limit RSS republication to content explicitly provided through its official RSS feature and to the user's website. They prohibit other forms of republication without written permission. A native RAIN app dashboard is not assumed to qualify as the user's website.
 - Thairath's terms require written permission for use of RSS content by other websites and impose further restrictions.
 - Thai PBS terms reserve copyright and prohibit copying/republication of its website material without permission.
-- GOAL terms allow only a single copy for private, non-commercial viewing, prohibit copying/distribution for business use without permission, and prohibit scraping/text mining.
 - SIAMSPORT has not yet been verified to provide a documented feed/API with terms that authorize in-app republication.
 
 **Recommendation**
