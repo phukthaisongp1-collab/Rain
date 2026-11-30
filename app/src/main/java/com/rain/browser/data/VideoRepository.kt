@@ -153,7 +153,7 @@ class VideoRepository(
         bytesDownloaded: Long,
         now: Long = System.currentTimeMillis()
     ): VideoRecord? {
-        if (bytesDownloaded < 0L || bytesDownloaded > 4L * 1024L * 1024L * 1024L || now < 0L) return null
+        if (bytesDownloaded < 0L || now < 0L) return null
         val current = get(id) ?: return null
         if (current.mimeType != HLS_MEDIA_MIME_TYPE || current.status != VideoStatus.DOWNLOADING) return null
         return current.copy(
@@ -475,7 +475,7 @@ class VideoRepository(
         const val MAX_HEADER_LENGTH = 1024
         const val MAX_ERROR_LENGTH = 512
         const val CONTAINER_PREFIX_BYTES = 32
-        const val VIDEO_RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1000L
+        const val VIDEO_RETENTION_MILLIS = 7L * 24L * 60L * 60L * 1000L
         val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
     }
 }
