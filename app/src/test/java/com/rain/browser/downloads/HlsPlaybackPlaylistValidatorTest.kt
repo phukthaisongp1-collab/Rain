@@ -89,7 +89,7 @@ class HlsPlaybackPlaylistValidatorTest {
         val localHost = """
             #EXTM3U
             #EXTINF:4,
-            http://127.0.0.1/private.ts
+            http://localhost/private.ts
         """.trimIndent()
 
         assertThrows(IllegalArgumentException::class.java) {
