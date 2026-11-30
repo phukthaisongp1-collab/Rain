@@ -8,7 +8,7 @@
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **Last updated:** 2026-11-30
 
-> **CEO visual direction (2026-11-30):** Replace the previously approved cream/pastel Popup visual system with the Cyberpunk Neon Kawaii theme from the CEO's three supplied reference screenshots. Apply it to every RAIN-owned screen, menu, dialog, popup, card, and app-owned control surface. Preserve all behavior, website rendering, platform-owned dialogs, security boundaries, architecture, and release constraints. Full specification: `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md`.
+> **CEO visual direction (2026-11-30):** Replace the previously approved cream/pastel Popup visual system with the Cyberpunk Neon Kawaii theme from the CEO's three supplied reference screenshots. Apply it to every RAIN-owned screen, menu, dialog, popup, card, and app-owned control surface. Preserve all behavior, website rendering, platform-owned dialogs, security boundaries, architecture, and release constraints. Full specification: [RAIN_NEON_CYBERPUNK_UI_SPEC.md](https://github.com/phukthaisongp1-collab/Rain/blob/feature/chrome-like-menu-implementation/docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md).
 
 > **CEO direction (2026-11-30):** Complete all approved implementation work first. Do not pause for physical-device acceptance after individual features. Continue source review, automated tests, builds, and CI during development; consolidate all physical-device/manual acceptance into Phase 6 after implementation is complete. Phase 6 remains mandatory and is not waived.
 
@@ -362,7 +362,7 @@ This CEO-approved follow-up is tracked separately from the Chrome-like Menu P1�
 |---|---|---|---|---|
 | H-01 | Homepage | Implement the RAIN neon search homepage with working text, voice, and image search | Source implementation and automated CI passed; physical-device acceptance pending | Branch: `feature/rain-search-homepage`, head `d3d9caf3d796aec26758abf2f2d724688589c73e`. Includes the homepage implementation commits `5d9417a4d237f54a2b341415dec606121b522234`, `f01afb4bd85f76e36af7f25063b5d6cd10b67332`, `ad88ba48859dff57a18ffd93891798466e047889`, plus test correction `d3d9caf3d796aec26758abf2f2d724688589c73e` aligning the default-search assertion with the approved Google default while retaining DuckDuckGo preference coverage. Android Build runs #721 (`46358138071`) and #722 (`46358143854`) both completed successfully on this head: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, and install-launch smoke all passed. Search uses existing BrowserUrlResolver; camera/gallery share via Android Sharesheet; Lens is external, not embedded. Physical-device Batch F (F01–F11) remains not run. Draft PR #73 remains open and unmerged; no release authorized. |
 
-- **Homepage implementation scope:** See `docs/RAIN_SEARCH_HOMEPAGE_SPEC.md` on `feature/rain-search-homepage`.
+- **Homepage implementation scope:** See [RAIN_SEARCH_HOMEPAGE_SPEC.md](https://github.com/phukthaisongp1-collab/Rain/blob/feature/rain-search-homepage/docs/RAIN_SEARCH_HOMEPAGE_SPEC.md) on `feature/rain-search-homepage`.
 - **Homepage next gate:** Automated CI is verified green on branch head `d3d9caf3d796aec26758abf2f2d724688589c73e` (runs #721 and #722). Execute Batch F (F01–F11) on a physical Android device and record device/OS/WebView evidence. Do not merge or publish without explicit CEO approval.
 
 
@@ -385,7 +385,7 @@ This workstream is tracked separately from the Chrome-like Menu and Search Homep
 | Search Homepage H-01 | Source implementation and CI complete (1/1) | Physical-device Batch F pending |
 | Offline Video | Existing-system source audit complete; new changes not started/authorized | Close decisions, approve implementation, then CI and post-update device acceptance |
 
-**Denominator rule:** P3-05 and P3-06 are historical cream/pastel implementation steps and are superseded by P3-07 through P3-11; exclude them from the current denominator. Translate Page and Reading Mode remain deferred; P5-08 remains not applicable. P6-01 through P6-04 are physical-device acceptance/handoff tasks and are tracked separately, not deducted from GitHub development progress. H-01 and Offline Video use their own workstream records.
+**Denominator rule:** 35 current tasks = P1 (5) + P2 (7) + current P3 (9: P3-01–04 and P3-07–11) + P4 (6) + applicable P5 (8). P3-05 and P3-06 are historical cream/pastel implementation steps and are superseded by P3-07 through P3-11; exclude them. Translate Page and Reading Mode remain deferred; P5-08 remains not applicable. P6-01 through P6-04 are physical-device acceptance/handoff tasks and are tracked separately, not deducted from GitHub development progress. H-01 and Offline Video use their own workstream records.
 
 
 **End of document**
