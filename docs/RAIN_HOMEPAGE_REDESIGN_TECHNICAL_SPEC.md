@@ -13,7 +13,7 @@
 
 **This section takes precedence over any later provider-specific wording in this draft.**
 
-The homepage is defined by the six agreed information categories and the information each category must display, not by a fixed list of websites. Google, SIAMSPORT, Investing.com, Windy, GLO, The Verge and GOAL are reference examples/candidates only; no commercial website or provider is mandatory merely because it appeared in the earlier discussion.
+The homepage is defined by the six agreed information categories and the information each category must display, not by a fixed list of websites. Google, SIAMSPORT, Investing.com, Windy, GLO and The Verge are reference examples/candidates only; no commercial website or provider is mandatory merely because it appeared in the earlier discussion.
 
 Mandatory requirements:
 1. Total operating cost must be exactly zero. Do not add a paid plan, subscription, paid API, metered service, paid translation, paid backend, trial that later charges, or hidden-cost dependency.
