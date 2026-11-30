@@ -1,0 +1,84 @@
+# RAIN Browser — Neon Cyberpunk Kawaii UI Specification
+
+- **Status:** CEO-approved visual direction; implementation pending
+- **Approval date:** 2026-11-30
+- **Implementation branch:** `feature/chrome-like-menu-implementation`
+- **Reference:** Three screenshots supplied by the CEO in the project conversation
+- **Relationship:** Follow-up visual-system scope for the Chrome-like Menu project; preserves all existing behavior and security requirements
+
+## 1. Objective
+Replace the previously approved cream/pastel Kawaii visual system with one cohesive **Cyberpunk Neon Kawaii** visual system across all RAIN-owned screens, menus, dialogs, popups, cards, and navigation surfaces.
+
+The references establish deep navy/near-black futuristic backgrounds, neon cyan/electric blue/magenta/violet accents, angular sci-fi frames, illuminated borders, dark glass-like surfaces, and cute RAIN mascot artwork. Thai and English content must remain readable. This is a complete app-owned UI reskin, not a change to browser behavior or website rendering.
+
+## 2. Global design tokens
+- Background: near-black navy / deep indigo.
+- Surface: dark blue-violet with sufficient opacity for text readability.
+- Primary accent: neon cyan.
+- Secondary accent: neon magenta / pink.
+- Tertiary accent: violet.
+- Text: cool white primary; muted blue-grey secondary.
+- Borders: thin cyan/magenta strokes; glow is an accent, not a substitute for contrast.
+- States: distinct success, warning, error, disabled, selected, focused, pressed, and loading states.
+- Shapes: angular sci-fi panels balanced with rounded touch targets and dialog corners.
+- Typography: retain app-supported Thai/English fonts and scalable text; decorative fonts must not carry essential information.
+
+## 3. Required coverage
+Apply the same design language to every RAIN-owned UI surface, including at minimum:
+1. Main browser chrome: address/search field, navigation controls, tab count, new-tab control, menu button, progress/loading affordances, bottom page/status controls, and new-tab/empty state.
+2. Browser menu: Bottom Sheet, quick actions, sections, submenu rows, disabled states, and scroll affordances.
+3. Tabs: Tab Overview cards, active state, close controls, new-tab action, Recently Closed Tabs, and Tab Groups screens/dialogs.
+4. Bookmarks: list, folder navigation, edit/create/rename/move dialogs, empty and error states.
+5. History: list/search/filter/clear dialogs and empty states.
+6. Downloads: list, progress/status, detail/action surfaces, missing-file state, confirmations, and empty/error states.
+7. Saved Pages: library list, empty/error states, and app-owned viewer chrome only.
+8. Site information, site permissions, privacy, clear-browsing-data, Find in Page, and app-owned print/share surfaces.
+9. Settings and every RAIN-owned settings/sub-settings screen.
+10. Video Library, Video Player controls owned by RAIN, Update Gate, Private Browsing surfaces, and all other app-owned Activities/dialogs/popups.
+11. Reusable alert, input, list, progress dialogs, toasts/custom notices where app-owned, and contextual action panels.
+
+The implementation phase must inventory source Activities, Fragments, custom Views, XML layouts, and dialog builders so no RAIN-owned surface is missed. The list above is a minimum checklist, not permission to omit other app-owned screens.
+
+## 4. Behavior and compatibility requirements
+- Preserve all existing actions, callbacks, state transitions, navigation, persistence, and error handling.
+- Do not modify website-rendered content, website dialogs, or page CSS. The active website remains visually controlled by that website.
+- Android system-owned permission dialogs, file pickers, print UI, Sharesheet, and other OS-owned surfaces remain native.
+- Preserve all security policies, WebView isolation, provider restrictions, permission behavior, and private-browsing boundaries.
+- Maintain minimum 48dp touch targets where applicable, scalable text, content-driven heights, scrollability, keyboard/input usability, and TalkBack semantics.
+- Maintain Thai and English localization; avoid hardcoded UI copy where resources are already used.
+- Glow must not reduce readability or cause excessive visual noise.
+- Use local vector/drawable assets and app-owned resources; no external runtime asset or icon dependency.
+- Keep package names, core architecture, repositories, persistence, application ID, signing, Keystore, and release workflow unchanged.
+- Preserve the previous visual-system history in the tracker as completed historical work.
+
+## 5. Implementation sequence and acceptance
+
+### P3-07 — Neon visual foundation
+Create shared color, dimension, shape, typography, state, glow, and reusable panel/button styles. Replace the cream AlertDialog theme/background/button assets with the Neon theme while preserving dialog content and callbacks.
+Acceptance: no cream/pastel styling remains in app-owned alert dialogs; Thai/English and large font scales remain supported; focus/pressed/disabled/error states are distinguishable without color alone.
+
+### P3-08 — Browser shell and tab surfaces
+Restyle MainActivity browser chrome, new-tab/empty state, BrowserMenuSheet, TabOverviewDialog, Recently Closed Tabs, and Tab Groups.
+Acceptance: existing actions remain unchanged; address text, tab count, navigation state, and website content remain readable; tab cards work at narrow widths and large font scales.
+
+### P3-09 — Feature library and management screens
+Restyle Bookmarks, History, Downloads, Saved Pages library, and related create/edit/rename/move/delete/confirmation/empty/error surfaces.
+Acceptance: repository operations, data, download semantics, Saved Pages isolation, and confirmation requirements remain unchanged; long lists stay scrollable and item actions accessible.
+
+### P3-10 — Remaining app-owned screens
+Restyle Settings, Site Information/Permissions, Privacy/Clear Data, Find in Page, Video Library, Video Player app-owned controls, Update Gate, Private Browsing, and every remaining app-owned Activity/dialog/popup discovered during source inventory.
+Acceptance: all app-owned screens use shared visual tokens; website content and Android system-owned UI remain untouched; no unsupported operation is presented as working.
+
+### P3-11 — Asset integration and UI consistency review
+Integrate locally packaged background/mascot/frame artwork, audit all app-owned screens and states, and fix visual inconsistencies/accessibility regressions.
+Acceptance: every app-owned UI surface is inventoried; no un-themed dialog/screen/menu/empty/error state remains; artwork does not block controls or impair memory/performance/scrolling; automated build, lint, unit tests, and relevant instrumentation pass before Phase 6.
+
+## 6. Explicit exclusions
+- No changes to web page content or website UI.
+- No re-theming Android system-owned permission prompts, file pickers, print dialogs, or Sharesheet.
+- No external icon/theme dependency.
+- No changes to core browser architecture, data model, persistence semantics, security policy, signing, Keystore, or release workflow.
+- No PR merge or Official APK creation/publication without explicit CEO approval.
+
+## 7. Approval record
+On 2026-11-30, CEO explicitly confirmed that the Neon Cyberpunk Kawaii theme replaces the previously approved cream/pastel theme, including all Popup and Dialog surfaces, and applies to every app-owned screen and menu.
