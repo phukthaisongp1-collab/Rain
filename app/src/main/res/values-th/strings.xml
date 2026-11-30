@@ -194,4 +194,32 @@
     <string name="bookmark_rename_folder">เปลี่ยนชื่อโฟลเดอร์</string>
     <string name="bookmark_create_folder">สร้างโฟลเดอร์</string>
     <string name="bookmark_folder_save_failed">บันทึกโฟลเดอร์ไม่สำเร็จ ชื่ออาจว่างหรือซ้ำกับที่มีอยู่</string>
+
+    <string name="menu_downloads">ดาวน์โหลด</string>
+    <string name="downloads_empty">ยังไม่มีรายการดาวน์โหลด</string>
+    <string name="download_unknown_file">ไฟล์ไม่ทราบชื่อ</string>
+    <string name="download_unknown_size">ไม่ทราบขนาด</string>
+    <string name="download_unknown_type">ไม่ทราบชนิดไฟล์</string>
+    <string name="downloads_status_pending">รอดำเนินการ</string>
+    <string name="downloads_status_running">กำลังดาวน์โหลด</string>
+    <string name="downloads_status_paused">หยุดชั่วคราว</string>
+    <string name="downloads_status_successful">เสร็จแล้ว</string>
+    <string name="downloads_status_failed">ล้มเหลว</string>
+    <string name="downloads_status_unknown">ไม่ทราบสถานะ</string>
+    <string name="downloads_action_open">เปิดไฟล์</string>
+    <string name="downloads_action_details">รายละเอียด</string>
+    <string name="downloads_action_cancel">ยกเลิกการดาวน์โหลด</string>
+    <string name="downloads_action_remove_entry">นำรายการออก</string>
+    <string name="downloads_action_delete_file">ลบไฟล์</string>
+    <string name="downloads_action_failed">ดำเนินการกับรายการดาวน์โหลดไม่สำเร็จ</string>
+    <string name="downloads_cancelled">ยกเลิกการดาวน์โหลดแล้ว</string>
+    <string name="downloads_file_deleted">ลบไฟล์ที่ดาวน์โหลดแล้ว</string>
+    <string name="downloads_open_failed">เปิดไฟล์ไม่ได้ โปรดตรวจสอบว่ามีแอปที่รองรับติดตั้งอยู่</string>
+    <string name="downloads_delete_file_confirm">ต้องการลบ “%1$s” ออกจากพื้นที่จัดเก็บของอุปกรณ์หรือไม่ การดำเนินการนี้ย้อนกลับไม่ได้</string>
+    <string name="downloads_details_status">สถานะ: %1$s</string>
+    <string name="downloads_details_source">แหล่งที่มา: %1$s</string>
+    <string name="downloads_details_type">ชนิดไฟล์: %1$s</string>
+    <string name="downloads_details_progress">ดาวน์โหลดแล้ว: %1$s / %2$s</string>
+    <string name="downloads_details_reason">รหัสเหตุผลจากระบบ: %1$d</string>
+    <string name="downloads_details_date">อัปเดตล่าสุด: %1$s</string>
 </resources>
