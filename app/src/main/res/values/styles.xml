@@ -16,12 +16,21 @@
         <item name="android:textColorPrimary">@color/rain_neon_text</item>
         <item name="android:textColorSecondary">@color/rain_neon_muted</item>
         <item name="android:colorAccent">@color/rain_neon_cyan</item>
+        <item name="android:editTextStyle">@style/RainNeonEditText</item>
         <item name="android:buttonBarPositiveButtonStyle">@style/RainPopupPositiveButton</item>
         <item name="android:buttonBarNegativeButtonStyle">@style/RainPopupNegativeButton</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:backgroundDimAmount">0.78</item>
         <item name="android:windowMinWidthMinor">88%</item>
         <item name="android:windowMinWidthMajor">76%</item>
+    </style>
+
+    <style name="RainNeonEditText" parent="@android:style/Widget.Material.EditText">
+        <item name="android:textColor">@color/rain_neon_text</item>
+        <item name="android:textColorHint">@color/rain_neon_muted</item>
+        <item name="android:backgroundTint">@color/rain_neon_cyan</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:minHeight">48dp</item>
     </style>
 
     <style name="RainPopupPositiveButton" parent="@android:style/Widget.Material.Button.Borderless">
