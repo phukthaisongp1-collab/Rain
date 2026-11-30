@@ -461,3 +461,5 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Static integration checks confirm `applicationId = com.rain.browser`, `versionCode = 7`, `versionName = 0.1.6`, updater enabled with the expected certificate digest, and `.github/workflows/android-release.yml` is byte-for-byte identical to `main`.
 - PRs #68 and #72 were closed without merge: #68 remains a historical record for a previous device test; #72's dashboard proposal was superseded by the CEO-approved search-only homepage. Source PRs #52, #69, #70, #71, #73, #75 and #76 were also closed without merge after confirming all their changed file paths are covered by PR #77.
 - No PR was merged, no Official APK or GitHub Release was created, and no signing identity or Release workflow was changed. Physical-device acceptance remains mandatory after installing the authorized update.
+
+- Final consolidation note: source PRs #52, #69, #70, #71, #73, #75 and #76 are closed without merge; their changed files are retained in this candidate. PR #77 is the sole integration PR. Do not merge or publish until its latest exact-head CI is green and CEO approval is recorded.
