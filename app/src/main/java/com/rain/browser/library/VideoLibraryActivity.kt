@@ -79,8 +79,8 @@ class VideoLibraryActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(15, 23, 42)
-        window.navigationBarColor = Color.rgb(15, 23, 42)
+        window.statusBarColor = Color.rgb(7, 11, 32)
+        window.navigationBarColor = Color.rgb(7, 11, 32)
 
         val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
         if (movies == null) {
@@ -93,13 +93,13 @@ class VideoLibraryActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(7, 11, 32))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(Color.rgb(15, 23, 42))
+            setBackgroundColor(Color.rgb(17, 26, 56))
         }
         val back = TextView(this).apply {
             text = "‹"
@@ -120,7 +120,8 @@ class VideoLibraryActivity : Activity() {
         searchInput = EditText(this).apply {
             hint = "ค้นหาชื่อวิดีโอ"
             setSingleLine(true)
-            setTextColor(Color.BLACK)
+            setTextColor(Color.rgb(236, 247, 255))
+            background = getDrawable(R.drawable.rain_address_background)
             setPadding(dp(16), dp(8), dp(16), dp(8))
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -188,7 +189,7 @@ class VideoLibraryActivity : Activity() {
         content.addView(TextView(this).apply {
             text = "พื้นที่วิดีโอที่ใช้: ${formatBytes(totalLibraryBytes)}"
             textSize = 13f
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.rgb(167, 184, 216))
             setPadding(0, 0, 0, dp(12))
         })
         val query = searchQuery.trim()
@@ -203,7 +204,7 @@ class VideoLibraryActivity : Activity() {
                     "ไม่พบวิดีโอที่ตรงกับคำค้นหา"
                 }
                 textSize = 15f
-                setTextColor(Color.DKGRAY)
+                setTextColor(Color.rgb(167, 184, 216))
                 setPadding(0, dp(24), 0, dp(24))
             })
             return
@@ -216,7 +217,7 @@ class VideoLibraryActivity : Activity() {
             }
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.rgb(226, 232, 240))
+                setBackgroundColor(Color.rgb(24, 36, 73))
                 contentDescription = "ภาพตัวอย่างวิดีโอจากไฟล์ในเครื่อง"
                 layoutParams = LinearLayout.LayoutParams(dp(112), dp(72))
             }
@@ -231,7 +232,7 @@ class VideoLibraryActivity : Activity() {
             details.addView(TextView(this).apply {
                 text = record.title
                 textSize = 15f
-                setTextColor(Color.BLACK)
+                setTextColor(Color.rgb(236, 247, 255))
                 maxLines = 2
             })
             val downloaded = record.bytesDownloaded.coerceAtLeast(0L)
@@ -249,12 +250,13 @@ class VideoLibraryActivity : Activity() {
                     "$status · ${formatBytes(downloaded)}"
                 }
                 textSize = 12f
-                setTextColor(Color.DKGRAY)
+                setTextColor(Color.rgb(167, 184, 216))
             })
             if (record.status != VideoStatus.READY) {
                 details.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100
                     progress = percent
+                    progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
                     isIndeterminate = total <= 0L && record.status in ACTIVE_STATUSES
                 })
             }
@@ -341,7 +343,7 @@ class VideoLibraryActivity : Activity() {
             }
             content.addView(row)
             content.addView(View(this).apply {
-                setBackgroundColor(Color.LTGRAY)
+                setBackgroundColor(Color.rgb(255, 89, 214))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
                 )
