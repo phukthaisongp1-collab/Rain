@@ -201,6 +201,8 @@ class HlsDownloadService : Service() {
         } catch (error: Exception) {
             if (cancellation.isCancelled()) {
                 repository.markHlsCanceled(recordId)
+            } else if (isInsufficientVideoStorage(error)) {
+                repository.markPausedForStorage(recordId, safeError(error))
             } else {
                 repository.markFailed(recordId, safeError(error))
             }
@@ -285,6 +287,7 @@ class HlsDownloadService : Service() {
             .setContentTitle(
                 if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
                 else if (record.status == VideoStatus.CANCELED) "ยกเลิกการดาวน์โหลดแล้ว"
+                else if (record.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
                 else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
             )
             .setContentText(
@@ -353,7 +356,13 @@ class HlsDownloadService : Service() {
         private const val ACTION_RECOVER = "com.rain.browser.action.HLS_RECOVER"
         private const val EXTRA_RECORD_ID = "rain_extra_hls_record_id"
         private val ACTIVE_STATUSES = setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
-        private val FINAL_STATUSES = setOf(VideoStatus.READY, VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED)
+        private val FINAL_STATUSES = setOf(
+            VideoStatus.READY,
+            VideoStatus.FAILED,
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.CANCELED,
+            VideoStatus.PAUSED_STORAGE
+        )
 
         fun start(context: Context, recordId: String) {
             val intent = Intent(context, HlsDownloadService::class.java)
