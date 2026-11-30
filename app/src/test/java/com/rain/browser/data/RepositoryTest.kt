@@ -114,6 +114,40 @@ class RepositoryTest {
         assertEquals("New", repository.list().single().title)
     }
 
+    @Test fun videoLookupMatchesExactSourceUrlAndKeepsSeparateRecords() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-url-lookup").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val sourceUrl = "https://video.example/movie.mp4?quality=720"
+            val first = repository.enqueue(
+                url = sourceUrl,
+                title = "First",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            val second = repository.enqueue(
+                url = sourceUrl,
+                title = "Second",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 200L
+            )
+            repository.enqueue(
+                url = "https://video.example/movie.mp4?quality=1080",
+                title = "Different URL",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 300L
+            )
+
+            assertEquals(listOf(second.id, first.id), repository.findByUrl(sourceUrl).map { it.id })
+            assertTrue(repository.findByUrl("https://video.example/movie.mp4").isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun settingsUseSafeDefaultsAndPersistChanges() {
         val repository = SettingsRepository(MemoryStorage())
         assertEquals(SettingsRepository.Language.SYSTEM, repository.language)
