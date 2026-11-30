@@ -276,3 +276,12 @@
 - Updated the smoke process lookup to fall back to Android process table (ps -A -o PID,NAME) when pidof temporarily returns no result. The 30-second same-PID assertion remains required. Exact-candidate CI must pass after this correction.
 - Current candidate head at this documentation update: 31a0e3d33550d2eaeee33966799fd282a0782a1c. OV-08 and OV-19 remain mandatory post-update physical-device acceptance items and have not started.
 - No PR merge, APK/Release publication, Keystore, Signing Certificate, application ID or Release workflow change.
+
+
+## 13. Final integrated candidate CI update — 2026-11-30
+
+- The consolidated candidate PR #77 head `d3a513872cd3b7c2377f5cd48054fda3598028fa` passed exact-head Android Build #865 (run `46429764342`). Lint, Debug APK build, Unit Tests, KVM, Android 16 Instrumentation, and Install/Launch Smoke all completed successfully. Artifact ID: `15384843101`.
+- This supersedes the older note that the final candidate CI was pending for the prior candidate revision. The exact candidate CI is green on the commit above.
+- Implementation accounting remains 16/17 CI-verified; OV-08 still requires the actual supported-device/source-permission acceptance defined by this plan and cannot be closed from emulator CI. OV-19 and all Phase 6 physical-device cases remain not started until the authorized 0.1.6 update is installed on the existing phone.
+- No PR merge, Official APK, GitHub Release, Keystore, Signing Certificate, or Release workflow change has occurred.
+- A documentation-only update to record this status requires a new exact-head CI run before final review readiness.
