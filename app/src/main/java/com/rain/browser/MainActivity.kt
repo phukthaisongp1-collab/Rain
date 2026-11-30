@@ -2395,6 +2395,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = state.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
             tab.url = state.getString(STATE_URL).orEmpty()
             tab.isDesktopMode = state.getBoolean(STATE_DESKTOP, false)
+            tab.groupId = state.getString(STATE_GROUP_ID)
             val restored = runCatching { webView.restoreState(state) }.getOrNull()
             if (restored == null) {
                 if (tab.url.isBlank()) showWelcomePage(webView) else loadUrlInTab(tab, tab.url)
@@ -3140,6 +3141,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             state.putString(STATE_TITLE, tab.title)
             state.putString(STATE_URL, tab.url)
             state.putBoolean(STATE_DESKTOP, tab.isDesktopMode)
+            state.putString(STATE_GROUP_ID, tab.groupId)
             states.add(state)
         }
         outState.putParcelableArrayList(STATE_TABS, states)
