@@ -8,10 +8,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import java.io.File
 import java.util.Locale
+import com.rain.browser.downloads.HlsHttpClient
 
 /**
  * Media3 playback engine behind RAIN's existing PlayerEngine abstraction.
@@ -35,6 +38,14 @@ class Media3PlayerEngine(
     private val trackSelector = DefaultTrackSelector(context.applicationContext)
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
         .setTrackSelector(trackSelector)
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(
+                DefaultDataSource.Factory(
+                    context.applicationContext,
+                    HlsHttpClient.media3DataSourceFactory()
+                )
+            )
+        )
         .build()
     private val trackEntries = mutableMapOf<Int, TrackSelectionEntry>()
     private var prepared = false
