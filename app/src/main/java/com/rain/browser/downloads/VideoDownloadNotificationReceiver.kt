@@ -87,7 +87,7 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
                     .setOnlyAlertOnce(true)
                     .setCategory(Notification.CATEGORY_STATUS)
                     .build()
-                    notificationManager.notify(refreshed.id.hashCode(), notification)
+                notificationManager.notify(refreshed.id.hashCode(), notification)
                 } finally {
                     storage.close()
                 }
