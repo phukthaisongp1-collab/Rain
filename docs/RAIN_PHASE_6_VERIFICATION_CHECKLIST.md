@@ -1,7 +1,7 @@
 # RAIN Browser — Phase 6 Consolidated Verification Checklist
 
 - **Branch under test:** `integration/rain-0.1.6-candidate`
-- **Source commit:** `31a0e3d33550d2eaeee33966799fd282a0782a1c` (candidate head when this checklist was updated)
+- **Source commit:** Use the exact candidate SHA shown on the latest PR #77 Android Build check.
 - **Latest automated CI:** Android Build #858 — FAIL at final install/launch smoke check (`46427298896`); earlier stages passed. Revalidation after process-lookup fallback is pending.
 - **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
 - **Status:** Prepared; physical-device execution has not started.
@@ -87,8 +87,8 @@ Run independent batches in parallel where the device and test data permit. Keep 
 - [ ] E12 Storage: test low-space preflight and mid-transfer behavior; verify PAUSED_STORAGE state, recovery after freeing space, no deletion of older videos, and no corruption of the previous file. Test files larger than 4 GB only when sufficient device storage/source are available.
 - [ ] E13 Retention: verify 7-day expiry starts after verified completion; Like exempts a video; Unlike starts a fresh 7-day period; active downloads are never auto-deleted.
 - [ ] E14 Privacy/menu: verify Offline Videos menu label in Thai/English, app-private storage, no public export/external-player handoff, uninstall cleanup expectation, and FLAG_SECURE behavior on the offline player.
-- [ ] E05 Verify app update gate and existing settings/search-engine controls still work.
-- [ ] E06 Verify system permission dialogs remain native and app resumes correctly after permission changes.
+- [ ] E15 Verify app update gate and existing settings/search-engine controls still work.
+- [ ] E16 Verify system permission dialogs remain native and app resumes correctly after permission changes.
 
 
 ### Batch F — RAIN Search Homepage (follow-up H-01)
