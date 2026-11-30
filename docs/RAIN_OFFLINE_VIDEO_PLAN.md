@@ -183,7 +183,7 @@
 - Draft PR [#75](https://github.com/phukthaisongp1-collab/Rain/pull/75) created from `main` on branch `feature/offline-video-storage-policy`.
 - Source changes: removed the application-level 4 GB limit from direct MP4/WebM and HLS transfer accounting; retained 64-bit byte counters with overflow guards; made free-space safety-margin addition overflow-safe; changed retention to 7 days after verified completion.
 - Tests added for 7-day retention after verified completion, Like/Unlike expiry behavior, and HLS progress greater than 4 GiB.
-- Android Build CI #738 is running. These tasks remain **pending verification** until the complete workflow passes; no implementation completion is claimed yet.
+- Android Build #738 failed at Kotlin compilation because two remaining 4 GB checks in `HlsMediaRemuxer.kt` still referenced the removed constant. Those checks and the misleading 4 GB HLS error text were corrected. Android Build #741 is now running on the updated branch head. These tasks remain **pending verification** until the complete workflow passes; no implementation completion is claimed yet.
 - No application update, Official APK, Release, merge, signing, or Keystore changes were made.
 
 ## 7. Acceptance criteria สำหรับ Offline Video
