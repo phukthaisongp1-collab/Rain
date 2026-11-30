@@ -204,8 +204,8 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.rgb(15, 23, 42)
+        window.statusBarColor = Color.rgb(7, 11, 32)
+        window.navigationBarColor = Color.rgb(7, 11, 32)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         setContentView(R.layout.activity_main)
