@@ -100,6 +100,7 @@ import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.security.MessageDigest
 import com.rain.browser.data.SqliteStorage
@@ -136,6 +137,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private val hlsExecutor = Executors.newSingleThreadExecutor()
     private val hlsPlaylistRegistries = ConcurrentHashMap<WebView, HlsPlaylistRegistry>()
+    private val pendingAllowedNavigationUrls = WeakHashMap<WebView, String>()
     private val systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
     private var fullscreenCustomView: View? = null
     private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -267,7 +269,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         cleanupExpiredResumeEntries()
         bindViews()
         bindActions()
-        restoreTabs(savedInstanceState)
+        restoreTabs()
         handleVideoNotificationIntent(intent)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -1256,30 +1258,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun restoreTabs(savedInstanceState: Bundle?) {
-        val savedTabs = savedInstanceState?.getParcelableArrayList<Bundle>(STATE_TABS)
-        if (savedTabs.isNullOrEmpty()) {
-            restorePersistedTabs()
-            return
-        }
-
-        savedTabs.forEach { savedTab ->
-            val webView = createTrackedWebView()
-            val tab = tabManager.add(webView)
-            tab.title = savedTab.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
-            tab.url = savedTab.getString(STATE_URL).orEmpty()
-            tab.isDesktopMode = savedTab.getBoolean(STATE_DESKTOP, false)
-            tab.groupId = savedTab.getString(STATE_GROUP_ID)
-            applyDesktopSettings(webView, tab.isDesktopMode)
-            val restored = runCatching { webView.restoreState(savedTab) }.getOrNull()
-            if (tab.url.isBlank()) {
-                showWelcomePage(webView)
-            } else if (restored == null) {
-                loadUrlInTab(tab, tab.url)
-            }
-        }
-        tabManager.selectAt(savedInstanceState.getInt(STATE_ACTIVE_INDEX, 0))
-        showActiveTab()
+    private fun restoreTabs() {
+        // The persisted session is the source of truth. Bundle snapshots can be stale
+        // after tabs are closed while the Activity remains in the background.
+        restorePersistedTabs()
     }
 
     private fun restorePersistedTabs() {
@@ -1838,8 +1820,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
         val activeIndex = tabManager.activeIndex
         val activeGroupIds = tabs.mapNotNull { it.groupId }.toSet()
+        // Persist the exact open-tab set before returning so a later process
+        // recreation cannot resurrect an older Bundle snapshot.
+        runCatching { tabSessionRepository.save(tabs, activeIndex) }
         storageExecutor.execute {
-            runCatching { tabSessionRepository.save(tabs, activeIndex) }
             runCatching { tabGroupRepository.prune(activeGroupIds) }
             resumeEntries.forEach { (url, title, updatedAt) ->
                 runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
@@ -3059,6 +3043,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
         val tab = tabManager.findByWebView(view) ?: return
+        pendingAllowedNavigationUrls[view] = url
         val desktop = isDesktopForUrl(url)
         applyDesktopSettings(view, desktop)
         tab.isDesktopMode = desktop
@@ -3077,6 +3062,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 if (tabManager.findByWebView(view) != null &&
                     com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(url)
                 ) {
+                    pendingAllowedNavigationUrls[view] = url
                     view.loadUrl(url)
                 }
             }
@@ -3418,11 +3404,27 @@ class MainActivity : Activity(), WebViewCallbacks {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = false
             tab.progress = 100
-            if (url.startsWith("http://") || url.startsWith("https://")) {
+            val requestedUrl = pendingAllowedNavigationUrls.remove(view)
+            val guardDecision = NavigationGuardPolicy.evaluate(
+                currentUrl = tab.url,
+                destinationUrl = url,
+                isMainFrame = true,
+                hasGesture = false
+            )
+            val navigationWasAllowed = url == tab.url ||
+                requestedUrl == url ||
+                (requestedUrl != null && NavigationGuardPolicy.isSameSite(requestedUrl, url)) ||
+                guardDecision == NavigationGuardPolicy.Decision.ALLOW_WEB
+            val webViewStillDisplaysFinishedUrl = view.url == url
+            if ((url.startsWith("http://") || url.startsWith("https://")) &&
+                navigationWasAllowed && webViewStillDisplaysFinishedUrl
+            ) {
                 tab.url = url
                 tab.isDesktopMode = isDesktopForUrl(url)
                 if (!isSavedPage) historyRepository.record(url, tab.title)
-            } else {
+            } else if (!url.startsWith("http://") && !url.startsWith("https://") &&
+                webViewStillDisplaysFinishedUrl
+            ) {
                 tab.url = ""
             }
             saveTabSession()
@@ -3449,18 +3451,6 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val states = ArrayList<Bundle>()
-        tabManager.tabs.forEach { tab ->
-            val state = Bundle()
-            tab.webView.saveState(state)
-            state.putString(STATE_TITLE, tab.title)
-            state.putString(STATE_URL, tab.url)
-            state.putBoolean(STATE_DESKTOP, tab.isDesktopMode)
-            state.putString(STATE_GROUP_ID, tab.groupId)
-            states.add(state)
-        }
-        outState.putParcelableArrayList(STATE_TABS, states)
-        outState.putInt(STATE_ACTIVE_INDEX, tabManager.activeIndex)
         outState.putString(STATE_SEARCH_ENGINE, searchEngine.name)
         outState.putString(STATE_PENDING_CAMERA_URI, pendingCameraImageUri?.toString())
         outState.putString(STATE_PENDING_CAMERA_FILE, pendingCameraImageFile?.absolutePath)
