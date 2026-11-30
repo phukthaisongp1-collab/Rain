@@ -38,7 +38,7 @@ object HlsPlaybackPlaylistValidator {
                     line.startsWith("#EXT-X-STREAM-INF:", true) -> awaitingVariantUri = true
                     line.startsWith("#EXT-X-MEDIA:", true) ||
                         line.startsWith("#EXT-X-I-FRAME-STREAM-INF:", true) -> {
-                        validateUriAttribute(baseUrl, line)
+                        validateUriAttribute(baseUrl, line, required = true)
                     }
                     line.startsWith("#EXT-X-KEY:", true) -> validateKey(baseUrl, line)
                     awaitingVariantUri && !line.startsWith("#") -> {
@@ -60,7 +60,7 @@ object HlsPlaybackPlaylistValidator {
             when {
                 line.startsWith("#EXTINF:", true) -> awaitingSegmentUri = true
                 line.startsWith("#EXT-X-KEY:", true) -> validateKey(baseUrl, line)
-                line.startsWith("#EXT-X-MAP:", true) -> validateUriAttribute(baseUrl, line)
+                line.startsWith("#EXT-X-MAP:", true) -> validateUriAttribute(baseUrl, line, required = true)
                 line.startsWith("#EXT-X-DEFINE:", true) ->
                     throw IllegalArgumentException("HLS variable substitution is not supported.")
                 line.startsWith("#EXT-X-GAP", true) ->
@@ -77,8 +77,15 @@ object HlsPlaybackPlaylistValidator {
         }
     }
 
-    private fun validateUriAttribute(baseUrl: String, line: String) {
+    private fun validateUriAttribute(
+        baseUrl: String,
+        line: String,
+        required: Boolean = false
+    ) {
         val reference = URI_ATTRIBUTE.find(line)?.groupValues?.get(1)
+        if (required) require(!reference.isNullOrBlank()) {
+            "HLS media reference is missing its URI."
+        }
         if (!reference.isNullOrBlank()) {
             HlsPlaylistUrlPolicy.resolveHttpUrl(baseUrl, reference)
         }
@@ -96,7 +103,7 @@ object HlsPlaybackPlaylistValidator {
                 require(keyFormat.equals("identity", true)) {
                     "HLS DRM key formats are not supported."
                 }
-                validateUriAttribute(baseUrl, line)
+                validateUriAttribute(baseUrl, line, required = true)
             }
             else -> throw IllegalArgumentException("HLS encryption method is not supported.")
         }
