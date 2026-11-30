@@ -77,7 +77,5 @@ object VideoPlaybackSourceResolver {
         )
     }
 
-    private val URI_ATTRIBUTE = Regex("""URI="([^"]+)"""")
-    private val KEY_METHOD_ATTRIBUTE = Regex("""METHOD=([^,]+)""", RegexOption.IGNORE_CASE)
-    private val KEY_FORMAT_ATTRIBUTE = Regex("""KEYFORMAT="([^"]+)"""", RegexOption.IGNORE_CASE)
+
 }
