@@ -3,14 +3,14 @@
     android:id="@+id/root_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000"
+    android:background="@color/rain_neon_background"
     android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/top_toolbar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#000000"
+        android:background="@drawable/rain_toolbar_background"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
@@ -18,8 +18,8 @@
 
         <ImageView
             android:id="@+id/rain_logo"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:clickable="true"
             android:contentDescription="@string/action_home"
             android:focusable="true"
@@ -41,15 +41,16 @@
             android:paddingStart="12dp"
             android:paddingEnd="8dp"
             android:selectAllOnFocus="true"
-            android:textColor="#173A60"
-            android:textColorHint="#6E849C"
+            android:textColor="@color/rain_neon_text"
+            android:textColorHint="@color/rain_neon_muted"
             android:textSize="14sp" />
 
         <TextView
             android:id="@+id/top_new_tab_button"
-            android:layout_width="36dp"
-            android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="3dp"
+            android:background="@drawable/rain_toolbar_button_pink"
             android:clickable="true"
             android:contentDescription="@string/action_new_tab"
             android:focusable="true"
@@ -60,9 +61,10 @@
 
         <TextView
             android:id="@+id/top_tabs_button"
-            android:layout_width="40dp"
-            android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="3dp"
+            android:background="@drawable/rain_toolbar_button_cyan"
             android:clickable="true"
             android:contentDescription="@string/action_tabs"
             android:focusable="true"
@@ -74,9 +76,10 @@
 
         <TextView
             android:id="@+id/menu_button"
-            android:layout_width="44dp"
-            android:layout_height="match_parent"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="3dp"
+            android:background="@drawable/rain_toolbar_button_pink"
             android:clickable="true"
             android:contentDescription="@string/browser_menu"
             android:focusable="true"
@@ -123,7 +126,7 @@
         android:layout_height="3dp"
         android:indeterminate="false"
         android:max="100"
-        android:progressTint="#0877DF"
+        android:progressTint="@color/rain_neon_cyan"
         android:visibility="gone" />
 
     <FrameLayout
@@ -131,13 +134,13 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="#D9EEFF" />
+        android:background="@color/rain_neon_background" />
 
     <TextView
         android:id="@+id/status_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#EAF5FF"
+        android:background="@drawable/rain_status_background"
         android:ellipsize="end"
         android:maxLines="1"
         android:paddingStart="12dp"
@@ -145,6 +148,6 @@
         android:paddingEnd="12dp"
         android:paddingBottom="5dp"
         android:text="@string/status_ready"
-        android:textColor="#174675"
+        android:textColor="@color/rain_neon_text"
         android:textSize="11sp" />
 </LinearLayout>
