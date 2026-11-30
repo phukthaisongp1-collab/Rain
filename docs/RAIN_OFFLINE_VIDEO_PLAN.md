@@ -285,3 +285,11 @@
 - Implementation accounting remains 16/17 CI-verified; OV-08 still requires the actual supported-device/source-permission acceptance defined by this plan and cannot be closed from emulator CI. OV-19 and all Phase 6 physical-device cases remain not started until the authorized 0.1.6 update is installed on the existing phone.
 - No PR merge, Official APK, GitHub Release, Keystore, Signing Certificate, or Release workflow change has occurred.
 - A documentation-only update to record this status requires a new exact-head CI run before final review readiness.
+
+
+## 14. Latest consolidated candidate CI confirmation — 2026-11-30
+
+- Candidate head `f7d121474c07ff0c401b7df4bbf5f1edb7e9a5a5` passed exact-head Android Build #866 (run `46432454375`).
+- Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, and the 30-second install/launch process-stability smoke test all passed.
+- Offline Video remains source/CI verified at 16/17; OV-08 still requires supported-device/source-permission acceptance, and OV-19 plus Phase 6 device cases remain pending until the authorized 0.1.6 update is installed.
+- No PR merge, Official APK, GitHub Release, Keystore, Signing Certificate, or Release workflow change has occurred.
