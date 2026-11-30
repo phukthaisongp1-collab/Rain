@@ -283,6 +283,7 @@ class RainPlayerView(
 
         bufferingIndicator = ProgressBar(host).apply {
             isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
             visibility = View.GONE
             contentDescription = "กำลังโหลดวิดีโอ"
         }
