@@ -770,7 +770,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                     BrowserMenuSheet.MenuItem(R.id.new_tab_button.toString(), getString(R.string.action_new_tab)),
                     BrowserMenuSheet.MenuItem(R.id.private_button.toString(), getString(R.string.action_private)),
                     BrowserMenuSheet.MenuItem(R.id.tabs_button.toString(), getString(R.string.tabs_count, tabManager.tabs.size)),
-                    BrowserMenuSheet.MenuItem("recently_closed", getString(R.string.menu_recently_closed))
+                    BrowserMenuSheet.MenuItem("recently_closed", getString(R.string.menu_recently_closed)),
+                    BrowserMenuSheet.MenuItem("tab_groups", getString(R.string.menu_tab_groups))
                 )
             ),
             BrowserMenuSheet.Section(
@@ -835,6 +836,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 "saved_pages" -> showSavedPagesDialog()
                 "downloads" -> showDownloadsDialog()
                 "recently_closed" -> showRecentlyClosedDialog()
+                "tab_groups" -> showTabGroupsDialog()
                 "print_page" -> printCurrentPage()
                 "find_in_page" -> showFindInPageDialog()
                 "site_info" -> showSiteInformationDialog()
@@ -1869,6 +1871,159 @@ class MainActivity : Activity(), WebViewCallbacks {
         builder.show()
     }
 
+
+    private fun showTabGroupsDialog() {
+        val groups = tabGroupRepository.list()
+        val labels = groups.map { group ->
+            val count = tabManager.tabs.count { it.groupId == group.id }
+            getString(R.string.tab_group_label, group.name, count)
+        }.toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_tab_groups)
+            .setPositiveButton(R.string.tab_group_create) { _, _ -> promptCreateTabGroup() }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (groups.isEmpty()) {
+            builder.setMessage(R.string.tab_groups_empty)
+        } else {
+            builder.setItems(labels) { _, which ->
+                groups.getOrNull(which)?.let(::showTabGroupActions)
+            }
+        }
+        builder.show()
+    }
+
+    private fun promptCreateTabGroup() {
+        val nameInput = EditText(this).apply {
+            hint = getString(R.string.tab_group_name_hint)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_create)
+            .setView(nameInput)
+            .setPositiveButton(R.string.dialog_continue) { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (name.isBlank()) {
+                    Toast.makeText(this, R.string.tab_group_name_required, Toast.LENGTH_SHORT).show()
+                } else {
+                    showTabGroupMemberPicker(name, null)
+                }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showTabGroupMemberPicker(groupName: String, existingGroup: TabGroup?) {
+        val candidates = tabManager.tabs.filter { it.groupId != existingGroup?.id }
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, R.string.tab_group_no_tabs_available, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = BooleanArray(candidates.size)
+        if (existingGroup == null) {
+            candidates.indexOfFirst { it == tabManager.activeTab }.takeIf { it >= 0 }?.let { selected[it] = true }
+        }
+        val labels = candidates.map { tab ->
+            tab.title.ifBlank { tab.url.ifBlank { getString(R.string.tab_group_new_tab) } }
+        }.toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(if (existingGroup == null) R.string.tab_group_select_tabs else R.string.tab_group_add_tabs)
+            .setMultiChoiceItems(labels, selected) { _, which, checked ->
+                selected[which] = checked
+            }
+            .setPositiveButton(R.string.dialog_save) { _, _ ->
+                val chosenTabs = candidates.filterIndexed { index, _ -> selected[index] }
+                if (chosenTabs.isEmpty()) {
+                    Toast.makeText(this, R.string.tab_group_select_at_least_one, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val group = if (existingGroup == null) {
+                    runCatching { tabGroupRepository.create(groupName) }.getOrElse {
+                        Toast.makeText(this, R.string.tab_group_save_failed, Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                } else {
+                    existingGroup
+                }
+                chosenTabs.forEach { it.groupId = group.id }
+                saveTabSession()
+                showTabGroupsDialog()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+        builder.show()
+    }
+
+    private fun showTabGroupActions(group: TabGroup) {
+        val actions = arrayOf(
+            getString(R.string.tab_group_view_tabs),
+            getString(R.string.tab_group_add_tabs),
+            getString(R.string.tab_group_rename),
+            getString(R.string.tab_group_ungroup)
+        )
+        RainAlertDialogBuilder(this)
+            .setTitle(group.name)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> showTabGroupTabs(group)
+                    1 -> showTabGroupMemberPicker(group.name, group)
+                    2 -> promptRenameTabGroup(group)
+                    3 -> confirmUngroupTabs(group)
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showTabGroupTabs(group: TabGroup) {
+        val tabs = tabManager.tabs.filter { it.groupId == group.id }
+        val labels = tabs.map { it.title.ifBlank { it.url.ifBlank { getString(R.string.tab_group_new_tab) } } }
+            .toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(group.name)
+            .setItems(labels) { _, which ->
+                tabs.getOrNull(which)?.let { tab ->
+                    tabManager.select(tab.id)
+                    showActiveTab()
+                    saveTabSession()
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (tabs.isEmpty()) builder.setMessage(R.string.tab_group_no_tabs_available)
+        builder.show()
+    }
+
+    private fun promptRenameTabGroup(group: TabGroup) {
+        val nameInput = EditText(this).apply {
+            setText(group.name)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_rename)
+            .setView(nameInput)
+            .setPositiveButton(R.string.dialog_save) { _, _ ->
+                val renamed = runCatching { tabGroupRepository.rename(group.id, nameInput.text.toString()) }
+                    .getOrDefault(false)
+                if (renamed) showTabGroupsDialog()
+                else Toast.makeText(this, R.string.tab_group_save_failed, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun confirmUngroupTabs(group: TabGroup) {
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_ungroup)
+            .setMessage(getString(R.string.tab_group_ungroup_confirm, group.name))
+            .setPositiveButton(R.string.tab_group_ungroup) { _, _ ->
+                tabManager.tabs.filter { it.groupId == group.id }.forEach { it.groupId = null }
+                tabGroupRepository.delete(group.id)
+                saveTabSession()
+                showTabGroupsDialog()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
 
     private fun showSettingsDialog() {
         val options = arrayOf(
