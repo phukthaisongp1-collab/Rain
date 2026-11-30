@@ -340,7 +340,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
   3. Investing.com stock board and stock charts.
   4. Windy local weather: today first, then 7-day forecast.
   5. GLO official lottery results during the 29th-of-previous-month–3rd and 15th–18th date windows, plus The Verge technology news in Thai.
-  6. GOAL latest football news in Thai.
+  6. Thai and US gold prices, plus THB/USD exchange rate.
 - Existing approved Cyberpunk Neon Kawaii theme remains the visual system for all RAIN-owned dashboard UI.
 - Critical provider gates: Windy's production Point Forecast API is not the free randomized test tier; its published Professional plan currently lists €990/year and terms impose strict use/key/attribution/redistribution conditions. Investing.com states it has no public API and directs developers to official embeddable widgets. Translation provider/cost/privacy and news-feed republication rights remain undecided. No paid service, new backend, translation provider, secret, scraping path or dependency is approved by this planning request.
 - Before implementation: obtain explicit decisions on provider/licensing gates, translation provider, stock instruments/timeframe, proposed layout/order, and refresh/card limits; inspect exact current source integration points.
@@ -352,7 +352,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 
 ## 11. CEO clarification — RAIN Homepage provider independence and zero-cost rule (2026-11-30)
 
-- The homepage requirement is defined by the six agreed information categories, not by fixed websites. SIAMSPORT, Investing.com, Windy, The Verge and GOAL are examples/candidates only; suitable free and permitted alternatives may be selected.
+- The homepage requirement is defined by the six agreed information categories, not by fixed websites. SIAMSPORT, Investing.com, Windy and The Verge are examples/candidates only; suitable free and permitted alternatives may be selected. Slot 6 is gold prices and currency, not football news.
 - Total operating cost must be zero. No paid plan, subscription, paid API, metered service, paid translation or hidden-cost dependency may be added.
 - GLO remains the authority for lottery results, but the presentation/data access path may use any suitable official free channel.
 - Technology and football news must be shown in Thai; prefer Thai-language sources and use translation only if a fully free, lawful and privacy-safe method is available.
@@ -379,6 +379,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - **Confirmed by owner (2026-11-30):** RAIN is strictly non-commercial, with no advertising, paid features, subscriptions or other monetization. This makes non-commercial-only data sources eligible for further review, but does not waive attribution, redistribution or embedding restrictions.
 - **Confirmed:** both SET and US market panels are required, with separate session/status and timestamps.
 - **Confirmed by owner (2026-11-30):** the initial US individual-stock list is the Magnificent Seven: Apple (AAPL), Microsoft (MSFT), Alphabet (GOOGL), Amazon (AMZN), NVIDIA (NVDA), Meta Platforms (META) and Tesla (TSLA).
-- **Open:** specific SET instruments/index, any US index, chart timeframe and final approved free data source; approve the file-level integration plan and source shortlist. A user-editable watchlist has not been approved. No paid source, embedded personal API key or unauthorized scraping is allowed.
+- **Confirmed by owner (2026-11-30):** Slot 6 replaces football news with Thai gold prices, US-market gold prices and the THB/USD exchange rate. Exact gold quote types/units and the qualifying free source remain subject to research.
+- **Open:** specific SET instruments/index, any US index, chart timeframe, gold/FX source and final approved free data sources; approve the file-level integration plan and source shortlist. A user-editable watchlist has not been approved. No paid source, embedded personal API key or unauthorized scraping is allowed.
 - Repository correction: latest comparison of `main` to `feature/chrome-like-menu-implementation` is 199 commits ahead, 0 behind, 49 files changed (supersedes the earlier historical note of 43 changed files). PR #71 remains open/Draft/unmerged; CI #702 passed; physical-device acceptance remains separate.
 - No application source code, manifest, dependency, Keystore, Signing Certificate, Release workflow, Official APK or GitHub Release was changed by this research.
