@@ -250,7 +250,7 @@ class RainPlayerView(
                 override fun onStopTrackingTouch(bar: SeekBar?) {
                     val target = (engine?.duration() ?: 0L) * (bar?.progress ?: 0) / 1000L
                     engine?.seekTo(target)
-                    onPositionChanged(target)
+                    onPositionChanged(if (engine?.isLiveStream() == true) 0L else target)
                     seeking = false
                     preview.visibility = View.GONE
                     previewTime.visibility = View.GONE
@@ -509,7 +509,7 @@ class RainPlayerView(
         val duration = engine?.duration() ?: Long.MAX_VALUE
         val target = (position + delta).coerceIn(0L, duration)
         engine?.seekTo(target)
-        onPositionChanged(target)
+        onPositionChanged(if (engine?.isLiveStream() == true) 0L else target)
     }
 
     private fun chooseSpeed() {
