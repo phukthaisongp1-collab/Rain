@@ -1904,7 +1904,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             builder.setMessage(R.string.tab_groups_empty)
         } else {
             builder.setItems(labels) { _, which ->
-                groups.getOrNull(which)?.let(::showTabGroupActions)
+                groups.getOrNull(which)?.let { group ->
+                    Handler(Looper.getMainLooper()).post { showTabGroupActions(group) }
+                }
             }
         }
         builder.show()
@@ -1924,7 +1926,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 if (name.isBlank()) {
                     Toast.makeText(this, R.string.tab_group_name_required, Toast.LENGTH_SHORT).show()
                 } else {
-                    showTabGroupMemberPicker(name, null)
+                    Handler(Looper.getMainLooper()).post { showTabGroupMemberPicker(name, null) }
                 }
             }
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -1983,11 +1985,11 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setTitle(group.name)
             .setItems(actions) { _, which ->
                 when (which) {
-                    0 -> showTabGroupTabs(group)
-                    1 -> showTabGroupMemberPicker(group.name, group)
-                    2 -> promptRenameTabGroup(group)
-                    3 -> confirmUngroupTabs(group)
-                    4 -> confirmCloseTabGroup(group)
+                    0 -> Handler(Looper.getMainLooper()).post { showTabGroupTabs(group) }
+                    1 -> Handler(Looper.getMainLooper()).post { showTabGroupMemberPicker(group.name, group) }
+                    2 -> Handler(Looper.getMainLooper()).post { promptRenameTabGroup(group) }
+                    3 -> Handler(Looper.getMainLooper()).post { confirmUngroupTabs(group) }
+                    4 -> Handler(Looper.getMainLooper()).post { confirmCloseTabGroup(group) }
                 }
             }
             .setNegativeButton(R.string.dialog_close, null)
@@ -2001,7 +2003,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         val builder = RainAlertDialogBuilder(this)
             .setTitle(group.name)
             .setItems(labels) { _, which ->
-                tabs.getOrNull(which)?.let { tab -> showTabGroupMemberActions(group, tab) }
+                tabs.getOrNull(which)?.let { tab ->
+                    Handler(Looper.getMainLooper()).post { showTabGroupMemberActions(group, tab) }
+                }
             }
             .setNegativeButton(R.string.dialog_close, null)
         if (tabs.isEmpty()) builder.setMessage(R.string.tab_group_no_tabs_available)
@@ -2037,7 +2041,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val members = tabManager.tabs.filter { it.groupId == group.id }
         if (members.isEmpty()) {
             tabGroupRepository.delete(group.id)
-            showTabGroupsDialog()
+            Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
             return
         }
         RainAlertDialogBuilder(this)
