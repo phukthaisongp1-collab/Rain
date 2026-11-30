@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. Release workflow #46513955202 completed successfully on `53cda984e55b6577e23765a0de87ecbfa90a6ebc`; signed APK, SHA-256, and update metadata are uploaded. The APK certificate SHA-256 matches the preserved certificate. Physical-device acceptance of 0.1.6 remains pending user installation and Phase 6 execution. RAIN 0.1.7 homepage follow-up H-02 is in implementation on a separate branch/PR; no merge or 0.1.7 release is authorized by this task.
+- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 is merged. VR-01 Neon UI PR #82 is merged at `1014f153728ffd18a9a4497d9fdc02b617a795d4`; its exact-head Android Build #889 passed before merge. Post-merge CI on the merge commit has not yet been recorded. The YouTube-like shared Player and Playback Takeover follow-up is now CEO-approved for RAIN 0.1.7 development; no 0.1.7 Official APK/Release is authorized.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77. The published 0.1.6 APK has application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Release workflow #46513955202 verified the original certificate and published the APK plus `.sha256` and `rain-update.json`. The Release workflow remains unchanged.
 - **Last updated:** 2026-12-01
@@ -559,3 +559,25 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Exact-head Android Build #888 (run `46526889274`) passed on latest PR head `6f1bb0f750cf220e894dff8a2f71ced672b92d01`; all steps passed, including lint, debug APK assembly, unit tests, KVM verification, Android 16 instrumentation and install/launch smoke. PR #82 remains Draft and unmerged pending CEO merge approval. Do not treat physical-device or visual design acceptance as complete.
 - PR #81 H-02 was merged by CEO approval as `00202832098118a1fc3550c27456175de77980c3`. Post-merge Android Build #880 and Android Signed Release Verification #881 both completed successfully on that exact main commit. No 0.1.7 Official APK or GitHub Release was created.
 - VR-01 full app-owned UI coverage audit completed on 2026-12-01 against all six Activities in the manifest, browser management/dialog surfaces, menu/tab panels, and app-owned player/update controls. PR #82 includes the Saved Pages viewer chrome correction and routes player speed/track selection dialogs through the shared Neon dialog builder. The source-level coverage matrix is recorded in `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md` Section 10. Exact-head Android Build #888 passed on latest PR head `6f1bb0f750cf220e894dff8a2f71ced672b92d01` (run `46526889274`), including lint, debug build, unit tests, KVM, Android 16 instrumentation and install/launch smoke. PR #82 remains Draft/unmerged pending explicit CEO merge approval; no 0.1.7 Official APK or Release is created. Physical-device acceptance and CEO visual acceptance remain pending after an authorized update is installed.
+
+
+## 20. PR #82 merge — Neon Kawaii UI refinement — 2026-12-01
+
+- CEO-approved PR [#82](https://github.com/phukthaisongp1-collab/Rain/pull/82) was marked ready for review after exact-head Android Build #889 (run `46528100156`) completed successfully on head `4af8408eea11a596442c295a4f8442ed543f2bf3`.
+- All Build #889 job steps passed: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- PR #82 was squash-merged with CEO approval. Merge commit and resulting `main` HEAD: `1014f153728ffd18a9a4497d9fdc02b617a795d4`.
+- PR #82 applies the Neon refinement across all RAIN-owned UI surfaces, including Saved Pages viewer chrome and shared player speed/track dialogs. Physical-device and CEO visual acceptance remain pending until the authorized 0.1.7 update is installed.
+- The post-merge workflow result for merge commit `1014f153728ffd18a9a4497d9fdc02b617a795d4` has not yet been retrieved; do not describe post-merge CI as passed.
+- No 0.1.7 Official APK/Release, Keystore, Signing Certificate, application ID, or Release workflow change was made by this merge.
+
+## 21. CEO-approved YouTube-like RAIN Player and Playback Takeover — 2026-12-01
+
+- The CEO authorized full improvements needed to meet the defined YouTube-like RAIN Player goal. This includes the existing shared Player experience and reliable takeover of supported website video playback.
+- Dedicated specification: [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md).
+- Keep one shared `RainPlayerView` and the existing `PlayerEngine` abstraction for Online and Offline playback. Do not create a second Player UI, repository, database, or download manager.
+- The source audit confirms existing gestures and controls (double-tap seek, long-press 2x, brightness/volume swipes, speed, track selection, Fit/Crop, mute, fullscreen and PiP). The gaps are primarily the current MediaPlayer engine's verified format capability, incomplete HLS/Blob/website handoff, download-only validation being used in the playback path, and Player UI/layout polish.
+- Task breakdown: OV-20 source/engine audit (source review completed); OV-21 detection and playback-source resolution; OV-22 safe Playback Takeover and download-choice flow; OV-23 supported online MP4/WebM/HLS engine integration; OV-24 YouTube-like shared Player UI/controls; OV-25 automated regression tests and exact-head CI. OV-19/Phase 6 is extended for final physical-device acceptance.
+- Required flow: detect a supported source, pause the website player, ask whether to download, and use RAIN Player for either choice. Download confirmation and all existing download safety rules remain separate from playback.
+- Scope excludes DASH/MPD, DRM/protected streams, access-control bypass, credential forwarding, and unsupported cross-origin iframe/blob extraction. Unsupported sources must fail honestly and leave website playback recoverable.
+- Implementation branch: `feature/youtube-like-player-takeover-0.1.7`, based on main commit `1014f153728ffd18a9a4497d9fdc02b617a795d4`. Specification/tracker baseline is being recorded before source implementation.
+- No 0.1.7 Official APK/Release is authorized. Preserve the existing Keystore, Signing Certificate, application ID, Release workflow, browser security policy, and user data.
