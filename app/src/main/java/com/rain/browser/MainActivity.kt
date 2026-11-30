@@ -3516,7 +3516,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             onCompleted = { resumePrefs.edit().remove(resumeKey).apply() },
             onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
             onPipRequested = { enterOnlinePlayerPip() },
-            onPlaybackError = { reason ->
+            onPlaybackError = { _ ->
                 websiteFallbackMediaUrls.add(payload.optString("src").trim())
                 closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
                 Toast.makeText(
