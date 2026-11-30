@@ -1717,28 +1717,32 @@ class MainActivity : Activity(), WebViewCallbacks {
         val activeTab = tabManager.activeTab
         val baseTimestamp = System.currentTimeMillis()
         val tabs = browserTabs.map { tab ->
-            val url = tab.webView.url.orEmpty().ifBlank { tab.url }
+            // Persist only the last committed page URL. WebView.url can expose a
+            // pending redirect/navigation that the security guard has not allowed.
+            val committedUrl = tab.url
+            val webViewUrl = tab.webView.url.orEmpty()
             val webViewState = if (
-                (url.startsWith("https://") || url.startsWith("http://")) &&
-                !SavedPageRepository.isSavedPageUrl(url)
+                webViewUrl == committedUrl &&
+                (committedUrl.startsWith("https://") || committedUrl.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(committedUrl)
             ) {
                 encodeWebViewState(tab.webView)
             } else null
             TabSessionEntry(
-                url = url,
-                title = tab.webView.title.orEmpty().ifBlank { tab.title },
+                url = committedUrl,
+                title = tab.title.ifBlank { tab.webView.title.orEmpty() },
                 isDesktopMode = tab.isDesktopMode,
                 webViewState = webViewState,
                 groupId = tab.groupId
             )
         }
         val resumeEntries = browserTabs.mapIndexedNotNull { index, tab ->
-            val url = tab.webView.url.orEmpty().ifBlank { tab.url }
-            if ((url.startsWith("https://") || url.startsWith("http://")) &&
-                !SavedPageRepository.isSavedPageUrl(url)
+            val committedUrl = tab.url
+            if ((committedUrl.startsWith("https://") || committedUrl.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(committedUrl)
             ) {
                 val priority = if (tab == activeTab) browserTabs.size + 1L else (browserTabs.size - index).toLong()
-                Triple(url, tab.webView.title.orEmpty().ifBlank { tab.title }, baseTimestamp + priority)
+                Triple(committedUrl, tab.title.ifBlank { tab.webView.title.orEmpty() }, baseTimestamp + priority)
             } else null
         }
         val activeIndex = tabManager.activeIndex
