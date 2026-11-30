@@ -198,9 +198,9 @@ class VideoDownloadCoordinator(
                     val message = "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
                     downloadManager.remove(requestId)
                     deleteManagedPartial(record.filePath)
-                    repository.markFailed(recordId, message)
+                    repository.markPausedForStorage(recordId, message)
                     return TransferSnapshot(
-                        VideoStatus.FAILED,
+                        VideoStatus.PAUSED_STORAGE,
                         downloadedBytes,
                         reportedTotal,
                         message
@@ -238,9 +238,13 @@ class VideoDownloadCoordinator(
                     downloadManager.remove(requestId)
                     deleteManagedPartial(record.filePath)
                 }
-                repository.markFailed(recordId, failureMessage)
+                if (insufficientSpace) {
+                    repository.markPausedForStorage(recordId, failureMessage)
+                } else {
+                    repository.markFailed(recordId, failureMessage)
+                }
                 return TransferSnapshot(
-                    VideoStatus.FAILED,
+                    if (insufficientSpace) VideoStatus.PAUSED_STORAGE else VideoStatus.FAILED,
                     snapshot.bytesDownloaded,
                     snapshot.totalBytes,
                     failureMessage
