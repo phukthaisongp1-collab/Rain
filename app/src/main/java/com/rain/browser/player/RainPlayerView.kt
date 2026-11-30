@@ -129,9 +129,13 @@ class RainPlayerView(
     private val persistTask = object : Runnable {
         override fun run() {
             if (!released && ready) {
-                val position = engine?.position() ?: 0L
-                val duration = engine?.duration() ?: 0L
-                onPositionChanged(normalizePersistedPlaybackPosition(position, duration))
+                if (engine?.isLiveStream() == true) {
+                    onPositionChanged(0L)
+                } else {
+                    val position = engine?.position() ?: 0L
+                    val duration = engine?.duration() ?: 0L
+                    onPositionChanged(normalizePersistedPlaybackPosition(position, duration))
+                }
             }
             if (!released) handler.postDelayed(this, 5_000L)
         }
@@ -426,7 +430,9 @@ class RainPlayerView(
                         seek.isEnabled = engine?.isSeekable() == true && (engine?.duration() ?: 0L) > 0L
                         val duration = engine?.duration() ?: 0L
                         total.text = timeText(duration)
-                        if (pendingPositionMs in 1 until duration) engine?.seekTo(pendingPositionMs)
+                        if (engine?.isLiveStream() != true && pendingPositionMs in 1 until duration) {
+                            engine?.seekTo(pendingPositionMs)
+                        }
                         applyScalingMode()
                         if (shouldPlayWhenReady) {
                             engine?.play()
