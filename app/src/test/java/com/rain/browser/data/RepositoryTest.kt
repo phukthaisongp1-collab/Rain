@@ -152,10 +152,12 @@ class RepositoryTest {
     @Test fun settingsUseSafeDefaultsAndPersistChanges() {
         val repository = SettingsRepository(MemoryStorage())
         assertEquals(SettingsRepository.Language.SYSTEM, repository.language)
-        assertEquals("DUCKDUCKGO", repository.searchEngine)
+        assertEquals("GOOGLE", repository.searchEngine)
         assertEquals(SettingsRepository.DefaultDisplayMode.MOBILE, repository.defaultDisplayMode)
         assertEquals(0, repository.autoClearHistoryDays)
         repository.language = SettingsRepository.Language.THAI
+        repository.searchEngine = "DUCKDUCKGO"
+        assertEquals("DUCKDUCKGO", repository.searchEngine)
         repository.searchEngine = "GOOGLE"
         repository.defaultDisplayMode = SettingsRepository.DefaultDisplayMode.DESKTOP
         repository.autoClearHistoryDays = 7
