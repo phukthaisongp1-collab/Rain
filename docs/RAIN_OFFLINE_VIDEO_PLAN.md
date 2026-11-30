@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-06, OV-09–OV-14 และ OV-16; OV-02–OV-04 ผ่าน Android Builds #755/#758; OV-11–OV-14 ผ่าน #748; งาน OV-05/06/09/10/16 ชุดล่าสุดยังรอ CI บน head `69f576f`; OV-07 ยังมีข้อจำกัดของ Android DownloadManager สำหรับ direct MP4/WebM; PR ยัง Draft/unmerged
+- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-06, OV-09–OV-14 และ OV-16; OV-02–OV-04 ผ่าน Android Builds #755/#758; OV-11–OV-14 ผ่าน #748; Build #805 กำลังตรวจ head `69f576f` สำหรับงานชุดล่าสุด; OV-07 ใช้ Android DownloadManager ต่อสำหรับ direct MP4/WebM ตามมติ CEO ล่าสุด; PR ยัง Draft/unmerged
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -56,7 +56,9 @@
 
 ### 2.4 Retry และการทำงานเบื้องหลัง
 
-- เมื่อเกิด network error ชั่วคราว ให้ retry อัตโนมัติได้สูงสุด 3 attempts โดยใช้ backoff
+- **มติ CEO 2026-11-30 (ตัวเลือก A):** คง Android DownloadManager สำหรับ direct MP4/WebM และยอมรับการควบคุม retry ตาม Android; ไม่เปลี่ยนเป็น custom downloader เพียงเพื่อบังคับจำนวน retry
+- HLS ใช้ retry ที่แอปควบคุมเอง สูงสุด 3 attempts ต่อการทำงานของ playlist/key/segment ตาม implementation และ backoff
+- สำหรับ direct MP4/WebM ห้ามอ้างหรือรับประกันว่า retry สูงสุด 3 attempts เพราะ Android DownloadManager ไม่เปิด API ให้กำหนดจำนวนครั้งดังกล่าว
 - ห้าม retry ถาวรเมื่อเป็นข้อผิดพลาดที่แก้ด้วยการ retry ไม่ได้ เช่น URL ไม่ถูกต้อง, source ปฏิเสธ, permission ไม่ผ่าน หรือเนื้อหาไม่รองรับ
 - เมื่อ retry ครบแล้วยังไม่สำเร็จ ให้แจ้งเตือนและเปิดให้ผู้ใช้สั่ง retry เอง
 - งานดาวน์โหลดควรทำต่อเมื่อผู้ใช้ออกจากหน้า Player, เปลี่ยน Tab, ปิด Activity/แอปตามปกติ หรือ swipe แอปออกจาก Recent Apps ในกรณีที่ Android อนุญาต
@@ -130,7 +132,7 @@
 2. **Duplicate identity:** ใช้ source URL เป็น key ตามข้อกำหนด; normalization ต้องรักษาส่วนที่ทำให้ URL ระบุ resource ได้ครบ
 3. **Safe replacement:** ดาวน์โหลดไป temporary managed path, ตรวจ HTTP/transfer completion, container/signature และ media readiness ตาม validator ที่มี ก่อนสลับไฟล์เดิม; ใช้ atomic rename/replace เมื่อ filesystem รองรับ หากไม่รองรับให้ทำ fallback ที่ไม่ทำให้ไฟล์เดิมสูญหายก่อนมีไฟล์ใหม่ที่ valid
 4. **Filename:** แสดง original title ที่ผ่าน sanitization; จัดการ collision ภายใน metadata/path ไม่เติม internal ID ลงชื่อที่ผู้ใช้เห็น
-5. **Retry classification:** แยก transient จาก permanent failure; retry transient ไม่เกิน 3 attempts พร้อม backoff; เก็บเหตุผล failure เพื่อให้ผู้ใช้สั่ง retry ได้
+5. **Retry classification:** HLS แยก transient/permanent failure และ retry transient สูงสุด 3 attempts พร้อม backoff; direct MP4/WebM คง Android DownloadManager และใช้ retry behavior ที่ Android ควบคุม โดยไม่รับประกันจำนวนครั้งสูงสุด 3; เก็บเหตุผล failure เพื่อให้ผู้ใช้สั่ง retry ได้
 6. **Background execution:** ใช้ DownloadManager สำหรับ direct transfer ตามเดิม; ใช้ service/WorkManager เฉพาะจุดที่จำเป็นและเข้ากับ Android background limits สำหรับ HLS/reconciliation/cleanup โดยไม่สร้าง worker/service ซ้ำ
 7. **Reboot:** ไม่ auto-resume หลัง reboot; ทำ reconciliation เมื่อเปิดแอปและแจ้งงานที่หยุด พร้อม Resume action
 8. **Storage accounting:** ใช้ Long/64-bit byte counts; preflight free-space check และ periodic checks; pause safely เมื่อพื้นที่ไม่พอ; ห้าม auto-delete older media
@@ -156,7 +158,7 @@
 | OV-04 | Naming | ใช้ชื่อวิดีโอต้นฉบับเป็นชื่อที่แสดง | **Implemented + CI verified — PR #75 / Build #758** | Sanitization/collision handling ปลอดภัย; ไม่มี internal ID/domain ในชื่อแสดง |
 | OV-05 | Integrity | ตรวจไฟล์เสีย/ไม่สมบูรณ์และดาวน์โหลดแทนที่ | **Implemented in PR #75 — CI pending on head `69f576f`** | แจ้งผู้ใช้; ดาวน์โหลด temp; validate ก่อน replace; ไฟล์เดิมไม่หายก่อนมีไฟล์ใหม่ที่ valid |
 | OV-06 | Notification | แจ้งเหตุการณ์สำคัญและ progress | **Implemented/extended in PR #75 — CI pending on head `69f576f`** | ครบ event list; progress update notification เดิม; in-app fallback |
-| OV-07 | Retry | Retry transient network failure สูงสุด 3 attempts | **Partially implemented — HLS retries transient playlist/key/segment failures up to 3 attempts with backoff; direct DownloadManager retry count remains platform-controlled** | Backoff, permanent error ไม่ retry, manual retry หลังครบจำนวน |
+| OV-07 | Retry | จัดการ retry ของ direct MP4/WebM และ HLS ตามข้อจำกัดของแต่ละระบบ | **Decision confirmed — CEO selected A (2026-11-30): retain Android DownloadManager for direct MP4/WebM; retry count is Android-controlled and cannot be guaranteed to a maximum of 3. HLS retains app-managed retries up to 3 attempts with backoff.** | HLS: transient errors retry up to 3 attempts; permanent errors do not retry. Direct: retain DownloadManager behavior, surface terminal failure and allow manual retry; do not claim an exact retry limit. |
 | OV-08 | Background | ทำงานต่อเมื่อเปลี่ยน Tab/ออกจาก Player/ปิดแอปตามปกติ/ปัดออกจาก Recent Apps เมื่อ OS อนุญาต | Existing — ต้องตรวจ/ขยาย | Direct/HLS lifecycle และข้อจำกัดอธิบายชัด; ไม่มีการรับประกันเกินจริง |
 | OV-09 | Reboot | หลัง reboot ไม่ auto-resume; แจ้งเมื่อเปิด RAIN | **Implemented in PR #75 — CI pending on head `69f576f`; boot receiver cancels persisted active transfers and offers explicit resume** | ตรวจ paused/interrupted jobs ตอนเปิดแอปและแสดง Resume action |
 | OV-10 | Storage | ตรวจพื้นที่ก่อนและระหว่างดาวน์โหลด; pause อย่างปลอดภัย | **Implemented in PR #75 — CI pending on head `69f576f`; HLS checks per chunk, direct transfer checks during refresh, `PAUSED_STORAGE` preserves retry state** | แจ้งพื้นที่; เก็บ partial ที่ recover ได้; ไม่ลบไฟล์เก่าอัตโนมัติ |
