@@ -184,7 +184,7 @@ class TabOverviewDialog(
         val title = TextView(context).apply {
             text = tab.title.ifBlank { tab.url.ifBlank { "New Tab" } }
             textSize = 14f
-            setTextColor(Color.rgb(32, 33, 36))
+            setTextColor(Color.rgb(236, 247, 255))
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(dp(9), dp(8), dp(9), dp(2))
