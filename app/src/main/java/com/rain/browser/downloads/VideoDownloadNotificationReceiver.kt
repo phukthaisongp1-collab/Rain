@@ -50,44 +50,44 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
                     val succeeded = refreshed.status == VideoStatus.READY
                     val notificationManager =
                         context.getSystemService(NotificationManager::class.java) ?: return@Thread
-                notificationManager.createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        "RAIN video downloads",
-                        NotificationManager.IMPORTANCE_DEFAULT
-                    ).apply {
-                        description = "Completion and failure updates for RAIN video downloads"
+                    notificationManager.createNotificationChannel(
+                        NotificationChannel(
+                            CHANNEL_ID,
+                            "RAIN video downloads",
+                            NotificationManager.IMPORTANCE_DEFAULT
+                        ).apply {
+                            description = "Completion and failure updates for RAIN video downloads"
+                        }
+                    )
+    
+                    val openDownloadsIntent = Intent(context, MainActivity::class.java).apply {
+                        action = ACTION_OPEN_DOWNLOADS
+                        putExtra("rain_extra_show_video_downloads", true)
+                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     }
-                )
-
-                val openDownloadsIntent = Intent(context, MainActivity::class.java).apply {
-                    action = ACTION_OPEN_DOWNLOADS
-                    putExtra("rain_extra_show_video_downloads", true)
-                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-                val contentIntent = PendingIntent.getActivity(
-                    context,
-                    refreshed.id.hashCode(),
-                    openDownloadsIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val notification = Notification.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle(
-                        if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
-                        else if (refreshed.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
-                        else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
+                    val contentIntent = PendingIntent.getActivity(
+                        context,
+                        refreshed.id.hashCode(),
+                        openDownloadsIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    .setContentText(
-                        if (succeeded) refreshed.title.take(120)
-                        else refreshed.lastError.ifBlank { refreshed.title }.take(160)
-                    )
-                    .setContentIntent(contentIntent)
-                    .setAutoCancel(true)
-                    .setOnlyAlertOnce(true)
-                    .setCategory(Notification.CATEGORY_STATUS)
-                    .build()
-                notificationManager.notify(refreshed.id.hashCode(), notification)
+                    val notification = Notification.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle(
+                            if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
+                            else if (refreshed.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
+                            else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
+                        )
+                        .setContentText(
+                            if (succeeded) refreshed.title.take(120)
+                            else refreshed.lastError.ifBlank { refreshed.title }.take(160)
+                        )
+                        .setContentIntent(contentIntent)
+                        .setAutoCancel(true)
+                        .setOnlyAlertOnce(true)
+                        .setCategory(Notification.CATEGORY_STATUS)
+                        .build()
+                    notificationManager.notify(refreshed.id.hashCode(), notification)
                 } finally {
                     storage.close()
                 }
