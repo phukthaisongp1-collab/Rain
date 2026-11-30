@@ -1,8 +1,8 @@
 # RAIN Browser — Phase 6 Consolidated Verification Checklist
 
-- **Branch under test:** `feature/chrome-like-menu-implementation`
-- **Source commit:** `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`
-- **Latest automated CI:** Android Build #702 — PASS (`46339866982`)
+- **Branch under test:** `integration/rain-0.1.6-candidate`
+- **Source commit:** `31a0e3d33550d2eaeee33966799fd282a0782a1c` (candidate head when this checklist was updated)
+- **Latest automated CI:** Android Build #858 — FAIL at final install/launch smoke check (`46427298896`); earlier stages passed. Revalidation after process-lookup fallback is pending.
 - **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
 - **Status:** Prepared; physical-device execution has not started.
 - **Execution order:** Complete implementation → pass automated verification on the exact integrated candidate → prepare an authorized update → update the existing app on the physical Android device → run batches A–F.
@@ -124,3 +124,8 @@ Run independent batches in parallel where the device and test data permit. Keep 
 - [ ] CEO explicitly authorizes any PR merge or Official APK/release action separately.
 
 **Constraints:** This checklist does not authorize PR merge, Official APK creation/publication, keystore/signing changes, release workflow changes, or edits to `main`. Translate Page and Reading Mode remain deferred.
+
+
+## Candidate CI revalidation note — 2026-11-30
+
+Build #858 logs showed Android ActivityManager still listed UpdateGateActivity as resumed under PID 4592, while the immediate pidof sample returned empty. No RAIN fatal-exception or process-death event was found in the captured log. The smoke script now checks Android process table with ps -A -o PID,NAME as a fallback, without removing the 30-second stable-PID requirement. Keep Gate 2 unchecked until a new CI run passes on the exact latest candidate commit. All physical-device rows A–F remain Not run until the authorized 0.1.6 update is installed and identified.

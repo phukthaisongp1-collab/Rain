@@ -1,8 +1,8 @@
 # RAIN Browser — Search Homepage Specification
 
-- Status: CEO-approved scope; homepage source has been synchronized onto the current PR #71 base; fresh CI on the synchronized PR #73 head is pending; physical-device acceptance pending
+- Status: CEO-approved scope; implementation is consolidated into Draft PR #77 on integration/rain-0.1.6-candidate; candidate CI revalidation is pending after the Android smoke process-lookup correction; physical-device acceptance pending
 - Approved: 2026-11-30
-- Implementation branch: `feature/rain-search-homepage`
+- Implementation branch: `integration/rain-0.1.6-candidate` (consolidated from the homepage feature branch)
 - Base: `feature/chrome-like-menu-implementation`
 - Related rules: `docs/RAIN_WORKING_RULES_AND_TRACKING.md`
 - Related visual system: `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md`
@@ -86,3 +86,11 @@ Implementation is committed on 2026-11-30. Android Build #731 (`46374707590`) pa
 - Integration follow-up: restored open tabs from the latest persisted TabSessionRepository snapshot rather than a stale savedInstanceState Bundle; persist the exact tab snapshot synchronously; commit address/history URL only after approved navigation finishes and WebView still displays that URL; preserve Google as the default when restoring a missing provider setting. The synchronized tree is based directly on PR #71 head `db6ab3c303924523d777ced4e445ab4c1ef053bd`.
 - Draft PR: [#73](https://github.com/phukthaisongp1-collab/Rain/pull/73), targeting `feature/chrome-like-menu-implementation`; unmerged.
 - Android Build workflow trigger is configured for pushes to this branch and PRs targeting `feature/chrome-like-menu-implementation`. The initial run #715 was cancelled before build steps completed when a later commit superseded it; a fresh push-triggered run is expected from this status update. Physical-device acceptance: pending Phase 6.
+
+
+## 9. Consolidated candidate status — 2026-11-30
+
+- Homepage implementation is included in Draft PR #77, together with the approved Chrome-like Menu/Neon UI, Offline Video and existing Auto Update work. Source PR #73 was closed without merge after consolidation.
+- Consolidated Android Build #858 (46427298896, candidate head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK build, Unit Tests and Android 16 instrumentation; the final process smoke check failed because its immediate pidof sample returned empty even though ActivityManager still listed RAIN UpdateGateActivity as resumed. No RAIN fatal-exception/process-death event was found in the captured log.
+- The smoke script now falls back to Android process table (ps -A -o PID,NAME) while preserving the 30-second same-PID requirement. Exact-head candidate CI revalidation is pending. Prior statements in Section 8 about PR #73 standalone branch/CI are historical and superseded by this consolidated candidate status.
+- Physical-device Batch F remains pending and must be run only after the authorized 0.1.6 update is installed on the existing app.

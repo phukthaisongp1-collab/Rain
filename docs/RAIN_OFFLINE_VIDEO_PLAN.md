@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** PR #75 head `5a6076fd4fbda8187ad3dae0faa40df329550dfd` passed Android Build #838 and PR #76 head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed Build #843. Consolidated PR #77 source head `d633ea4a98604d5112161a833b7a6189179fd365` passed Android Build #854 (`46425457529`) end-to-end: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and Install/Launch Smoke. Artifact `rain-android-build` ID `15380234445` uploaded. OV-15 and OV-18 are CI verified on that source head. The latest exact-head CI gate is tracked by PR #77 checks and must be green before final integration closure. OV-08 remains source-reviewed with physical-device acceptance pending. PRs #75 and #76 were closed without merge after consolidation into PR #77.
+- **Implementation status:** Offline Video implementation remains 16/17 source/CI-verified as recorded below, with OV-08 source-reviewed and physical-device acceptance pending. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script; exact-head CI revalidation is pending. PRs #75 and #76 were closed without merge after consolidation into PR #77.
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -267,3 +267,12 @@
 - Initial consolidated Android Build #848 (`46424334205`) passed all stages on source head `7e9392d874f8de185eaee6dde4e2644ee123d8fe`.
 - Android Build #854 (`46425457529`) passed all stages on source head `d633ea4a98604d5112161a833b7a6189179fd365`; artifact `rain-android-build` ID `15380234445` uploaded. For subsequent candidate commits, use the latest exact-head check shown on PR #77 as the merge-readiness gate. OV-08 and OV-19 remain mandatory post-update physical-device acceptance items.
 - No merge, Official APK, GitHub Release, Keystore, Signing Certificate or Release workflow changes.
+
+
+## 12. Candidate CI smoke-check follow-up — 2026-11-30
+
+- Android Build #858 (46427298896) on candidate head b82700515c4af3fb7d15d03dd556efb6d4d1ac54 passed Lint, Debug APK build, Unit Tests and Android 16 instrumentation; the final install/launch smoke check failed at its first 30-second process sample.
+- The captured ActivityManager state still listed com.rain.browser/.update.UpdateGateActivity as resumed with PID 4592, while the immediate pidof sample was empty. No RAIN FATAL EXCEPTION or process-death event was found in the captured log. Do not interpret this as a confirmed app crash.
+- Updated the smoke process lookup to fall back to Android process table (ps -A -o PID,NAME) when pidof temporarily returns no result. The 30-second same-PID assertion remains required. Exact-candidate CI must pass after this correction.
+- Current candidate head at this documentation update: 31a0e3d33550d2eaeee33966799fd282a0782a1c. OV-08 and OV-19 remain mandatory post-update physical-device acceptance items and have not started.
+- No PR merge, APK/Release publication, Keystore, Signing Certificate, application ID or Release workflow change.
