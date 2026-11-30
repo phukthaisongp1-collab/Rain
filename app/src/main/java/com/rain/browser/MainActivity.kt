@@ -949,7 +949,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setMessage(R.string.downloads_cancel_confirm)
             .setNegativeButton(R.string.dialog_cancel, null)
             .setPositiveButton(R.string.downloads_action_cancel) { _, _ ->
-                val removed = runCatching { manager.remove(entry.id) }.getOrDefault(0L)
+                val removed: Int = runCatching { manager.remove(entry.id) }.getOrDefault(0)
                 if (removed > 0L) {
                     downloadRepository.dismiss(entry.id)
                     Toast.makeText(this, R.string.downloads_cancelled, Toast.LENGTH_SHORT).show()
