@@ -396,6 +396,7 @@ class RainPlayerView(
                 context = host,
                 surface = holder.surface,
                 source = source,
+                mimeType = mimeType,
                 onPrepared = {
                     host.runOnUiThread {
                         if (released || generation != engineGeneration) return@runOnUiThread
