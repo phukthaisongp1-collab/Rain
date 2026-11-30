@@ -482,3 +482,14 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - The current CI run validates the integrated source and automated emulator checks. Physical-device acceptance remains **not started** and must wait until an authorized 0.1.6 update is installed over the existing app; then execute Phase 6 Batches A–F.
 - No PR was merged; no Official APK or GitHub Release was created or published; no Keystore, Signing Certificate, application ID, or Release workflow was changed.
 - Because this status correction changes repository documentation after Build #865, obtain a fresh exact-head CI result before marking PR #77 ready for review.
+
+
+## 14. Latest exact-head CI confirmation — 2026-11-30
+
+- The documentation update at candidate head `f7d121474c07ff0c401b7df4bbf5f1edb7e9a5a5` was verified by Android Build #866 (run `46432454375`), which completed with conclusion **success** on that exact SHA.
+- The job passed lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, and the 30-second install/launch process-stability smoke test.
+- Candidate PR #77 remains open and Draft pending final exact-head revalidation after this tracking update; GitHub previously reported mergeable/clean.
+- The candidate Release workflow remains unchanged: `.github/workflows/android-release.yml` has the same blob SHA on candidate and `main` (`2c3ffe403621aedb61f4bbfec6dd372d392ef5ce`). PR #77 does not modify that file.
+- The PR file list contains 73 files and does not include the Release workflow. The Android Build workflow was adjusted only for candidate branch CI triggers.
+- Physical-device acceptance remains not started. Gate A–F must wait until the authorized 0.1.6 update is installed over the existing app.
+- No merge, Official APK, GitHub Release, Keystore change, Signing Certificate change, or Release workflow change has occurred.
