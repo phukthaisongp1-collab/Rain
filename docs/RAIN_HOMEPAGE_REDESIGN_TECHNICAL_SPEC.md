@@ -8,6 +8,26 @@
 - **Related project rules:** `docs/RAIN_WORKING_RULES_AND_TRACKING.md`
 - **Related project tracker:** `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md`
 
+
+## 0. CEO clarification — provider independence and zero-cost requirement (2026-11-30)
+
+**This section takes precedence over any later provider-specific wording in this draft.**
+
+The homepage is defined by the six agreed information categories and the information each category must display, not by a fixed list of websites. Google, SIAMSPORT, Investing.com, Windy, GLO, The Verge and GOAL are reference examples/candidates only; no commercial website or provider is mandatory merely because it appeared in the earlier discussion.
+
+Mandatory requirements:
+1. Total operating cost must be exactly zero. Do not add a paid plan, subscription, paid API, metered service, paid translation, paid backend, trial that later charges, or hidden-cost dependency.
+2. Select the best qualifying free source for each category based on accuracy, freshness, reliability, mobile compatibility, licensing, attribution, privacy and technical feasibility.
+3. Prefer official/documented public feeds and APIs or explicitly permitted widgets. No undocumented scraping, private endpoints, paywall/access-control bypass, or unauthorized copying of article bodies/images.
+4. GLO remains the authoritative source of lottery-result correctness, but the app may use any suitable official free data/publication channel rather than depending on one particular GLO webpage.
+5. Technology and football news must be presented in Thai. Prefer sources that publish in Thai. Translation is permitted only when the method is fully free, lawful for the source content, privacy-safe and does not create hidden costs. If no such method exists, choose a suitable Thai-language source.
+6. Weather must show the user's local weather, today's forecast first and the following 7 days. Windy is optional; do not use its paid production API or randomized/test tier.
+7. Stock information must include a market board and charts from a suitable free and permitted source. Instrument selection and chart timeframe remain to be confirmed.
+8. Provider-specific code must be replaceable. Changing a source must not require changing the agreed dashboard categories or redesigning the UI.
+9. If no qualifying free source exists for a category, show a transparent unavailable/source-link state and report the limitation. Never incur cost or use an unauthorized workaround.
+
+Earlier references to Windy paid pricing, Investing.com widgets, The Verge, SIAMSPORT or GOAL describe research findings or candidate sources only; they do not override this zero-cost, provider-independent direction.
+
 ## 1. Purpose and approved product direction
 
 Replace the current fixed Google-only welcome/home page with a RAIN-owned information dashboard containing six user-selected destinations/content areas. The dashboard is a browser start page, not a replacement for the websites themselves. Selecting a headline/card opens the relevant original website/article in the existing browser tab flow.
