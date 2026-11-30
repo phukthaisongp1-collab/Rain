@@ -114,7 +114,7 @@ internal class BrowserMenuSheet(
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(0xFF392B2F.toInt())
+            setTextColor(0xFFECF7FF.toInt())
             contentDescription = context.getString(R.string.dialog_close)
             minimumWidth = dp(48)
             minimumHeight = dp(48)
@@ -171,7 +171,7 @@ internal class BrowserMenuSheet(
                 cell.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
                 cell.addView(TextView(context).apply {
                     text = action.label
-                    setTextColor(0xFF392B2F.toInt())
+                    setTextColor(0xFFECF7FF.toInt())
                     textSize = 12f
                     gravity = Gravity.CENTER
                     maxLines = 2
@@ -222,7 +222,7 @@ internal class BrowserMenuSheet(
                 val row = TextView(context).apply {
                     text = item.label
                     textSize = 15f
-                    setTextColor(0xFF392B2F.toInt())
+                    setTextColor(0xFFECF7FF.toInt())
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                     minimumHeight = dp(48)
