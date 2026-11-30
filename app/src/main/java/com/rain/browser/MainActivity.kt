@@ -889,11 +889,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                 entry.status == DownloadManager.STATUS_PAUSED
             ) {
                 add(getString(R.string.downloads_action_cancel))
-            } else {
-                add(getString(R.string.downloads_action_remove_entry))
-                if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
-                    add(getString(R.string.downloads_action_delete_file))
-                }
+            }
+            add(getString(R.string.downloads_action_remove_entry))
+            if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
+                add(getString(R.string.downloads_action_delete_file))
             }
         }
         RainAlertDialogBuilder(this)
@@ -913,7 +912,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     }
                     getString(R.string.downloads_action_remove_entry) -> {
                         downloadRepository.dismiss(entry.id)
-                        showDownloadsDialog()
+                        Handler(Looper.getMainLooper()).post { showDownloadsDialog() }
                     }
                     getString(R.string.downloads_action_delete_file) -> confirmDeleteDownloadedFile(entry, manager)
                 }
