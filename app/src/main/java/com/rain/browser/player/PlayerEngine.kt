@@ -26,6 +26,7 @@ interface PlayerEngine {
     fun setAutoVideoQuality() = Unit
     fun isAutoVideoQuality(): Boolean = true
     fun isSeekable(): Boolean = true
+    fun isLiveStream(): Boolean = false
     fun position(): Long
     fun duration(): Long
     fun isPlaying(): Boolean
