@@ -84,4 +84,4 @@ Implementation is committed on 2026-11-30; automated verification is running.
 - `.github/workflows/android-build.yml`: enables CI on pushes to this implementation branch and PRs targeting the existing menu feature branch. The Release workflow is unchanged.
 - Source commits: `5d9417a4d237f54a2b341415dec606121b522234`, `f01afb4bd85f76e36af7f25063b5d6cd10b67332`, `ad88ba48859dff57a18ffd93891798466e047889`, `91b4951658425ca9044e3241e47a61e2cd11e52d`, `5815c0a94103b8e4979fb0d59664ec1ae57c01f6`, `b483914079028c1299fe82d8e0602c3dab54423e`, `f79796728597dc812924e309eb66a6e6dffe9b7d`.
 - Draft PR: [#73](https://github.com/phukthaisongp1-collab/Rain/pull/73), targeting `feature/chrome-like-menu-implementation`; unmerged.
-- Android Build run #715: in progress at last check. Physical-device acceptance: pending Phase 6.
+- Android Build workflow trigger is configured for pushes to this branch and PRs targeting `feature/chrome-like-menu-implementation`. The initial run #715 was cancelled before build steps completed when a later commit superseded it; a fresh push-triggered run is expected from this status update. Physical-device acceptance: pending Phase 6.
