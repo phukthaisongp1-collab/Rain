@@ -293,7 +293,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
             .apply()
         if (records.isEmpty()) return
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.offline_resume_after_reboot_title)
             .setMessage(getString(R.string.offline_resume_after_reboot_message, records.size))
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -482,7 +482,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
 
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("เลือกแหล่งวิดีโอหรือ HLS Playlist")
                 .setItems(options.map { it.label }.toTypedArray()) { _, which ->
                     options.getOrNull(which)?.let { selected ->
@@ -496,7 +496,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showHlsDownloadConfirmation(url: String, pageTitle: String) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด HLS")
             .setMessage(
                 "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลด Playlist นี้ RAIN จะดึง Playlist หลังจากคุณเลือกเท่านั้น " +
@@ -510,7 +510,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun fetchAndParseHlsPlaylist(url: String, pageTitle: String) {
-        val progress = AlertDialog.Builder(this)
+        val progress = RainAlertDialogBuilder(this)
             .setTitle("กำลังตรวจสอบ HLS Playlist")
             .setMessage("กำลังดึง Playlist โดยไม่ใช้ข้อมูลเข้าสู่ระบบจากเว็บไซต์")
             .setCancelable(false)
@@ -534,7 +534,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         )
                     }
                 }.onFailure { error ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle("ไม่สามารถอ่าน HLS Playlist ได้")
                         .setMessage(error.message ?: "ไม่สามารถตรวจสอบ Playlist นี้ได้")
                         .setPositiveButton(R.string.dialog_close, null)
@@ -548,7 +548,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val labels = variants.mapIndexed { index, variant ->
             "${index + 1}. ${variant.label}\n${variant.url}"
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("เลือกคุณภาพ HLS")
             .setItems(labels) { _, which ->
                 variants.getOrNull(which)?.let { fetchAndParseHlsPlaylist(it.url, pageTitle) }
@@ -575,7 +575,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             appendLine()
             append("ตรวจสอบโครงสร้าง HLS สำเร็จ พร้อมเริ่มดาวน์โหลดหลังยืนยัน")
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("HLS Playlist พร้อมดาวน์โหลด")
             .setMessage(details)
             .setPositiveButton("ยืนยันและดาวน์โหลด") { _, _ ->
@@ -666,7 +666,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             "${index + 1}. ${quality} · ${source.mimeType.removePrefix("video/")}\n${source.url}"
         }.toTypedArray()
 
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(
                 if (hasDistinctQualityVariants) "เลือกคุณภาพวิดีโอ"
                 else "เลือกแหล่งวิดีโอ"
@@ -698,7 +698,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         source: DetectedVideoSource,
         webView: WebView
     ) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด")
             .setMessage(
                 "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลดและเก็บวิดีโอนี้ไว้ใช้งาน " +
@@ -760,7 +760,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 lookup.onSuccess { existing ->
                     if (existing == null) onNoExisting() else showExistingVideoStatus(existing)
                 }.onFailure { error ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle("ตรวจสอบรายการวิดีโอไม่สำเร็จ")
                         .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการดาวน์โหลดเดิมได้")
                         .setPositiveButton(R.string.dialog_close, null)
@@ -850,7 +850,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
                 else -> "กำลังดาวน์โหลด"
             }
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("วิดีโอนี้อยู่ในรายการดาวน์โหลดแล้ว")
                 .setMessage("$state\nความคืบหน้า: $downloaded / $total")
                 .setPositiveButton("ดูความคืบหน้า") { _, _ -> launchVideoLibrary() }
@@ -859,7 +859,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
 
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("มีวิดีโอนี้แบบออฟไลน์แล้ว")
             .setMessage("พบไฟล์วิดีโอที่ดาวน์โหลดเสร็จและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
             .setPositiveButton("เปิดวิดีโอออฟไลน์") { _, _ -> openExistingOfflineVideo(record) }
@@ -871,7 +871,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val file = File(record.filePath)
         if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
             videoRepository?.markMissing(record.id, "ไม่พบไฟล์วิดีโอหรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("ไม่พบไฟล์วิดีโอ")
                 .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อดาวน์โหลดใหม่")
                 .setPositiveButton(R.string.dialog_close, null)
@@ -928,7 +928,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             } catch (error: Exception) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
-                        AlertDialog.Builder(this)
+                        RainAlertDialogBuilder(this)
                             .setTitle("ไม่สามารถเริ่มดาวน์โหลดได้")
                             .setMessage(error.message ?: "แหล่งวิดีโอไม่ผ่านการตรวจสอบ")
                             .setPositiveButton(R.string.dialog_close, null)
@@ -1239,7 +1239,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             addView(nameInput)
             addView(urlInput)
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Add website shortcut")
             .setView(content)
             .setPositiveButton("Save") { _, _ ->
@@ -1442,7 +1442,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showResumeDialog() {
         val entries = resumeRepository.list()
         val labels = entries.map { it.title.ifBlank { it.url } + "\n" + it.url }.toTypedArray()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle(R.string.resume_title)
             .setItems(labels) { _, which -> entries.getOrNull(which)?.let { openSavedUrl(it.url) } }
             .setNegativeButton("Close", null)
@@ -1459,7 +1459,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.settings_history_retention, settingsRepository.autoClearHistoryDays),
             getString(R.string.settings_video_display, getString(if (videoFitMode == VideoFitMode.FIT) R.string.video_fit else R.string.video_crop))
         )
-        AlertDialog.Builder(this).setTitle(R.string.settings_title).setItems(options) { _, which ->
+        RainAlertDialogBuilder(this).setTitle(R.string.settings_title).setItems(options) { _, which ->
             when (which) {
                 0 -> chooseLanguage()
                 1 -> chooseSearchEngine()
@@ -1475,7 +1475,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.video_fit_description),
             getString(R.string.video_crop_description)
         )
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.settings_video_display_title)
             .setSingleChoiceItems(options, videoFitMode.ordinal) { dialog, which ->
                 videoFitMode = if (which == 0) VideoFitMode.FIT else VideoFitMode.CROP
@@ -1511,7 +1511,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun chooseLanguage() {
         val values = SettingsRepository.Language.values()
-        AlertDialog.Builder(this).setTitle(R.string.language_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.language_title)
             .setItems(arrayOf(getString(R.string.language_system), getString(R.string.language_thai), getString(R.string.language_english))) { _, which ->
                 val selected = values[which]
                 settingsRepository.language = selected
@@ -1527,7 +1527,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun chooseSearchEngine() {
-        AlertDialog.Builder(this).setTitle(R.string.search_engine_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.search_engine_title)
             .setItems(arrayOf("DuckDuckGo", "Google")) { _, which ->
                 settingsRepository.searchEngine = if (which == 0) "DUCKDUCKGO" else "GOOGLE"
                 searchEngine = if (which == 0) SearchEngine.DUCKDUCKGO else SearchEngine.GOOGLE
@@ -1536,7 +1536,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun chooseDefaultDisplayMode() {
-        AlertDialog.Builder(this).setTitle(R.string.display_mode_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.display_mode_title)
             .setItems(arrayOf(getString(R.string.mode_mobile), getString(R.string.mode_desktop))) { _, which ->
                 settingsRepository.defaultDisplayMode = if (which == 0) {
                     SettingsRepository.DefaultDisplayMode.MOBILE
@@ -1551,7 +1551,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.retention_seven_days), getString(R.string.retention_thirty_days),
             getString(R.string.retention_ninety_days)
         )
-        AlertDialog.Builder(this).setTitle(R.string.history_retention_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.history_retention_title)
             .setItems(labels) { _, which ->
                 settingsRepository.autoClearHistoryDays = days[which]
                 applyAutomaticHistoryRetention()
@@ -1569,11 +1569,11 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showBookmarksDialog(query: String = "") {
         val bookmarks = bookmarkRepository.search(query)
         val labels = bookmarks.map { "${it.title}\n${it.url}" }.toTypedArray()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle(if (query.isBlank()) "Bookmarks" else "Bookmarks: $query")
             .setItems(labels) { _, which ->
                 bookmarks.getOrNull(which)?.let { bookmark ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle(bookmark.title)
                         .setItems(arrayOf("Open", "Delete")) { _, action ->
                             when (action) {
@@ -1610,11 +1610,11 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showHistoryDialog(query: String = "") {
         val entries = historyRepository.search(query)
         val labels = entries.map { "${it.title.ifBlank { it.url }}\n${it.url}" }.toTypedArray()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle(if (query.isBlank()) "History" else "History: $query")
             .setItems(labels) { _, which ->
                 entries.getOrNull(which)?.let { entry ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle(entry.title.ifBlank { entry.url })
                         .setItems(arrayOf("Open", "Delete")) { _, action ->
                             when (action) {
@@ -1630,7 +1630,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
             .setPositiveButton("Clear all") { _, _ ->
-                AlertDialog.Builder(this)
+                RainAlertDialogBuilder(this)
                     .setTitle("Clear browsing history?")
                     .setMessage("This removes normal browsing history from this device. Private Browsing data is stored separately.")
                     .setPositiveButton("Clear") { _, _ ->
@@ -1651,7 +1651,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             hint = "Enter search text"
             setSingleLine(true)
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(title)
             .setView(input)
             .setPositiveButton("Search") { _, _ -> onSearch(input.text.toString().trim()) }
@@ -1691,7 +1691,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             localizedProtectionMessage(reportUrl, decision) +
                 "\n\nFalse-positive reports are shared through Android's share sheet. RAIN does not upload reports automatically."
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(localizedProtectionTitle(decision))
             .setMessage(message)
             .setPositiveButton(R.string.protection_report) { _, _ ->
@@ -1747,7 +1747,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showSitePermissionManager() {
         val grants = permissionManager.getSiteGrants()
         val origins = grants.keys.toList()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle("Site permissions")
             .setPositiveButton("App notifications") { _, _ -> showAppNotificationPermission() }
             .setNegativeButton("Close", null)
@@ -1777,7 +1777,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
         val labels = grants.map { "Revoke ${it.label}" }.toTypedArray()
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(origin)
             .setItems(labels) { _, which ->
                 grants.getOrNull(which)?.let { permission ->
@@ -1838,7 +1838,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val appNotificationsAllowed =
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val status = if (appNotificationsAllowed) "allowed" else "not allowed"
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Notification permissions")
             .setMessage(
                 "Website Notification.requestPermission is not supported by the current Android WebView, so RAIN cannot grant website notifications per origin. RAIN app notifications are currently $status; this is a separate Android app-level setting."
@@ -1906,7 +1906,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
 
         val labels = mapped.map { it.label }.distinct().joinToString(" and ")
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Website permission")
             .setMessage("$origin requests access to $labels. Allow this origin to use these device features?")
             .setPositiveButton("Allow") { _, _ ->
@@ -1948,7 +1948,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
 
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Location permission")
             .setMessage("$normalizedOrigin wants to access your device location. Allow this site?")
             .setPositiveButton("Allow") { _, _ ->
@@ -2015,7 +2015,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
             val decision = DownloadPolicy.evaluate(url, guessedName, mimeType)
             if (decision.action == DownloadPolicy.Action.BLOCK) {
-                AlertDialog.Builder(this)
+                RainAlertDialogBuilder(this)
                     .setTitle(R.string.download_blocked)
                     .setMessage(decision.fileName + "\n\n" + localizedDownloadReason(decision.reason))
                     .setPositiveButton(R.string.dialog_ok, null)
@@ -2031,7 +2031,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 appendLine()
                 append(localizedDownloadReason(decision.reason))
             }
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle(if (decision.isApk) R.string.download_apk_confirm else R.string.download_confirm)
                 .setMessage(message)
                 .setPositiveButton(R.string.download_action) { _, _ ->
@@ -2170,7 +2170,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         ) return
 
         val destinationHost = Uri.parse(url).host ?: "another website"
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.navigation_leave_title)
             .setMessage(getString(R.string.navigation_leave_message, destinationHost))
             .setPositiveButton(R.string.navigation_continue) { _, _ ->
@@ -2193,7 +2193,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val uri = Uri.parse(url)
         val scheme = uri.scheme.orEmpty().lowercase()
         val externalIntent = Intent(Intent.ACTION_VIEW, uri)
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.external_open_title)
             .setMessage(getString(R.string.external_open_message, scheme))
             .setPositiveButton(R.string.navigation_open) { _, _ ->
@@ -2309,7 +2309,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
                 qualityLabel = ""
             )
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
                 .setMessage(
                     "แหล่งวิดีโอ: " + (Uri.parse(source).host.orEmpty() + Uri.parse(source).path.orEmpty()) +
@@ -2465,7 +2465,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             val uri = Uri.parse(url)
             (index + 1).toString() + ". " + uri.host.orEmpty() + uri.path.orEmpty()
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("เลือกแหล่งวิดีโอ HLS")
             .setItems(labels) { _, index ->
                 showAutoHlsDownloadPrompt(candidates[index], pageTitle)
@@ -2477,7 +2477,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showAutoHlsDownloadPrompt(playlistUrl: String, pageTitle: String) {
         showExistingVideoOrContinue(playlistUrl) {
             val uri = Uri.parse(playlistUrl)
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
                 .setMessage(
                     "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
