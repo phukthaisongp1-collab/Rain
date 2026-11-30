@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** PR #75 head `5a6076f` passed Android Build #838 end-to-end. Integrated Draft PR #76 head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed Android Build #843 end-to-end: Lint, Debug APK Build, Unit Tests (first attempt), KVM, Android 16 Instrumentation, and Install/Launch Smoke with stable PID for 30 seconds. OV-15 Neon integration and OV-18 integrated CI are verified. OV-08 remains source-reviewed with physical-device acceptance pending. PRs #75 and #76 remain Draft/unmerged.
+- **Implementation status:** PR #75 head `5a6076fd4fbda8187ad3dae0faa40df329550dfd` passed Android Build #838 and PR #76 head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed Build #843. Consolidated PR #77 final head `d633ea4a98604d5112161a833b7a6189179fd365` passed Android Build #854 (`46425457529`) end-to-end: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and Install/Launch Smoke. Artifact `rain-android-build` ID `15380234445` uploaded. OV-15 and OV-18 are CI verified. OV-08 remains source-reviewed with physical-device acceptance pending. PRs #75 and #76 were closed without merge after consolidation into PR #77.
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -169,7 +169,7 @@
 | OV-15 | Player/UI | ใช้ shared Player และ Neon UI/Popup เดิม | **Implemented + CI verified — PR #76 / Build #843** | Reuse the approved Neon dialog builder, theme resources and existing shared RainPlayerView; preserve Offline Video behavior, storage and security safeguards. Physical-device visual/player acceptance remains in Phase 6. |
 | OV-16 | Privacy | เพิ่ม FLAG_SECURE ใน Offline Player | **Implemented + CI verified — PR #75 / Build #830** | Flag applies to the RAIN offline playback window; broader capture limitations remain documented |
 | OV-17 | Storage privacy | ยืนยัน app-private storage, no external player/export, uninstall cleanup | **Implemented + CI verified — PR #75 / Build #830** | Offline player enforces managed-path containment; HLS service and offline player close SQLite storage handles; no public export/share; app-specific storage lifecycle documented |
-| OV-18 | Automated verification | Unit tests, lint, build, instrumentation และ CI บน integrated candidate | **PR #76 integrated CI passed — Build #843; consolidated PR #77 CI passed — Build #849** | PR #75 Build #838 and PR #76 Build #843 passed on their exact heads. PR #76 diagnostic head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed all stages including 30-second stable-process smoke. Consolidated Draft PR #77 (`integration/rain-0.1.6-candidate`, head `7e9392d874f8de185eaee6dde4e2644ee123d8fe`) passed exact-head Android Build #849 (`46424334205`): Lint/Debug Build, Unit Tests, KVM, Android 16 instrumentation and install-launch smoke all passed. Artifact `rain-android-build` ID `15381575342` uploaded. |
+| OV-18 | Automated verification | Unit tests, lint, build, instrumentation และ CI บน integrated candidate | **Consolidated PR #77 CI passed — Build #854** | PR #75 Build #838 and PR #76 Build #843 passed on their exact heads. PR #76 diagnostic head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed all stages including 30-second stable-process smoke. Consolidated Draft PR #77 (`integration/rain-0.1.6-candidate`, final head `d633ea4a98604d5112161a833b7a6189179fd365`) passed exact-head Android Build #854 (`46425457529`): Lint/Debug Build, Unit Tests, KVM, Android 16 instrumentation and install-launch smoke all passed. Artifact `rain-android-build` ID `15380234445` uploaded. |
 | OV-19 | Device acceptance | ทดสอบจริงหลังติดตั้งแอปอัปเดตที่ได้รับอนุมัติ | **Not run — mandatory post-update gate** | ทดสอบ flow ที่เกี่ยวข้องบนโทรศัพท์จริง บันทึก device/OS/WebView/app version/evidence/defects/retest |
 
 ### การนับความคืบหน้า
@@ -249,14 +249,14 @@
 - Diagnostics/build artifact `rain-android-build` ID `15378655080` uploaded successfully.
 - The preceding Build #839 smoke failure is resolved at the verification level by this successful follow-up. No app behavior was changed and no smoke assertion was weakened.
 - This is automated Android 16 emulator/CI evidence only. Physical-device acceptance remains pending until the authorized app update is installed and Phase 6 is executed.
-- PR #76 remains Draft and unmerged. No Official APK/GitHub Release was created; Keystore, Signing Certificate, application ID, and Release workflow remain unchanged.
+- PRs #75 and #76 were closed without merge after their implementation was consolidated into PR #77. No Official APK/GitHub Release was created; Keystore, Signing Certificate, application ID, and Release workflow remain unchanged.
 
 
 ## 10. Consolidated RAIN 0.1.6 candidate — 2026-11-30
 
 - Candidate branch `integration/rain-0.1.6-candidate`, head `a4abbe0a7b245826bb7e7fd0102f05a6a8de8944`, is 241 commits ahead and 0 behind `main`.
 - Source inspection confirms the candidate includes Offline Video prompt/reboot reconciliation, exact-URL deduplication, safe replacement staging, `PAUSED_STORAGE`, HLS retry/storage safeguards, 7-day retention, app-private storage, localized menu entry, shared Neon dialogs/Video Library/Player styling and `FLAG_SECURE`.
-- PR #75 Build #838, PR #76 Build #843 and consolidated PR #77 Build #849 passed on their exact source heads. OV-18 is complete for consolidated candidate head `7e9392d874f8de185eaee6dde4e2644ee123d8fe`.
+- PR #75 Build #838, PR #76 Build #843 and consolidated PR #77 Build #854 passed on their exact source heads. OV-18 is complete for final consolidated candidate head `d633ea4a98604d5112161a833b7a6189179fd365`.
 - PR #76's diagnostic-only smoke-script enhancement (all-buffer Logcat and ActivityManager exit-info/activity-state capture) must be synchronized into the candidate before its CI run.
 - OV-08 and OV-19 remain physical-device acceptance items and must not be started until the authorized 0.1.6 update is installed on the existing RAIN app.
 
