@@ -35,7 +35,7 @@ class SettingsRepository(private val storage: Storage) {
         const val KEY_DISPLAY_MODE = "default_display_mode"
         const val KEY_HISTORY_RETENTION = "auto_clear_history_days"
         const val KEY_BLOCK_GAMBLING = "block_gambling_sites"
-        const val DEFAULT_SEARCH_ENGINE = "DUCKDUCKGO"
+        const val DEFAULT_SEARCH_ENGINE = "GOOGLE"
         val SUPPORTED_SEARCH_ENGINES = setOf("DUCKDUCKGO", "GOOGLE")
         val ALLOWED_RETENTION_DAYS = setOf(0, 1, 7, 30, 90)
     }
