@@ -47,6 +47,7 @@ internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Lo
 class RainPlayerView(
     private val host: Activity,
     private val source: String,
+    private val mimeType: String? = null,
     title: String,
     private val startPositionMs: Long = 0L,
     private val onClose: () -> Unit,
