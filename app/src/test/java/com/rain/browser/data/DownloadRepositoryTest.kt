@@ -2,6 +2,7 @@ package com.rain.browser.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadRepositoryTest {
@@ -11,7 +12,7 @@ class DownloadRepositoryTest {
         val storage = InMemoryStorage()
         val repository = DownloadRepository(storage)
 
-        repository.dismiss(42L)
+        assertTrue(repository.dismiss(42L))
 
         val dismissed = storage.get("dismissed_downloads", "42")
         assertNotNull(dismissed)
