@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** Offline Video implementation remains 16/17 source/CI-verified as recorded below, with OV-08 source-reviewed and physical-device acceptance pending. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script; exact-head CI revalidation is pending. PRs #75 and #76 were closed without merge after consolidation into PR #77.
+- **Implementation status:** Offline Video implementation remains 16/17 source/CI-verified as recorded below, with OV-08 source-reviewed and physical-device acceptance pending. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script. The current exact-head CI status is tracked by PR #77 checks. PRs #75 and #76 were closed without merge after consolidation into PR #77.
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -257,7 +257,7 @@
 - Candidate branch `integration/rain-0.1.6-candidate`, head `a4abbe0a7b245826bb7e7fd0102f05a6a8de8944`, is 241 commits ahead and 0 behind `main`.
 - Source inspection confirms the candidate includes Offline Video prompt/reboot reconciliation, exact-URL deduplication, safe replacement staging, `PAUSED_STORAGE`, HLS retry/storage safeguards, 7-day retention, app-private storage, localized menu entry, shared Neon dialogs/Video Library/Player styling and `FLAG_SECURE`.
 - PR #75 Build #838, PR #76 Build #843 and consolidated PR #77 Build #854 passed on their respective source heads. The latest exact-head CI gate is tracked in PR #77 and must be green before final integration closure.
-- PR #76's diagnostic-only smoke-script enhancement (all-buffer Logcat and ActivityManager exit-info/activity-state capture) must be synchronized into the candidate before its CI run.
+- Historical preparation note: PR #76's all-buffer Logcat and ActivityManager exit-info/activity-state diagnostics are included in the candidate smoke script. The later ps fallback correction is recorded in Section 12.
 - OV-08 and OV-19 remain physical-device acceptance items and must not be started until the authorized 0.1.6 update is installed on the existing RAIN app.
 
 

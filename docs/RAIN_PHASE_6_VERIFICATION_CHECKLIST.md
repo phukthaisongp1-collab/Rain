@@ -2,7 +2,7 @@
 
 - **Branch under test:** `integration/rain-0.1.6-candidate`
 - **Source commit:** Use the exact candidate SHA shown on the latest PR #77 Android Build check.
-- **Latest automated CI:** Android Build #858 — FAIL at final install/launch smoke check (`46427298896`); earlier stages passed. Revalidation after process-lookup fallback is pending.
+- **Automated CI gate:** Use the latest exact-head Android Build check on PR #77. Gate 2 must remain unchecked until that current-head run is green.
 - **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
 - **Status:** Prepared; physical-device execution has not started.
 - **Execution order:** Complete implementation → pass automated verification on the exact integrated candidate → prepare an authorized update → update the existing app on the physical Android device → run batches A–F.

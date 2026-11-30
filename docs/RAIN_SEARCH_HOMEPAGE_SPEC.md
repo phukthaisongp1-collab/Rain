@@ -1,6 +1,6 @@
 # RAIN Browser — Search Homepage Specification
 
-- Status: CEO-approved scope; implementation is consolidated into Draft PR #77 on integration/rain-0.1.6-candidate; candidate CI revalidation is pending after the Android smoke process-lookup correction; physical-device acceptance pending
+- Status: CEO-approved scope; implementation is consolidated into Draft PR #77 on integration/rain-0.1.6-candidate; exact-head CI status is tracked by the latest PR #77 check after the Android smoke process-lookup correction; physical-device acceptance pending
 - Approved: 2026-11-30
 - Implementation branch: `integration/rain-0.1.6-candidate` (consolidated from the homepage feature branch)
 - Base: `feature/chrome-like-menu-implementation`
