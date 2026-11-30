@@ -163,7 +163,7 @@
 | OV-11 | Size | ยกเลิกเพดานแอป 4 GB และใช้ 64-bit size handling | Implemented in PR #75 — CI pending | ไม่มี arbitrary app cap; ไม่มี integer overflow; ตรวจ platform/source/storage limits |
 | OV-12 | Retention | เปลี่ยน retention จาก 30 เป็น 7 วัน | Implemented in PR #75 — CI pending | นับจาก verified completion; cleanup และ tests ใช้ค่าเดียวกัน |
 | OV-13 | Like | Like ยกเว้น auto-delete; Unlike เริ่ม 7 วันใหม่ | Existing behavior retained; tests added in PR #75 — CI pending | Like ไม่มี expiry; Unlike ใช้ timestamp ใหม่; cleanup ไม่ลบ active/liked |
-| OV-14 | Menu | เปลี่ยน label ไทย/อังกฤษเป็น วิดีโอออฟไลน์ / Offline Videos | Existing — ต้องปรับ | ใช้ menu entry เดิมและเปิด VideoLibraryActivity เดิม |
+| OV-14 | Menu | เปลี่ยน label ไทย/อังกฤษเป็น วิดีโอออฟไลน์ / Offline Videos | Implemented in PR #75 — CI pending | ใช้ menu entry เดิม, localized string resources และเปิด VideoLibraryActivity เดิม |
 | OV-15 | Player/UI | ใช้ shared Player และ Neon UI/Popup เดิม | **Player completed; Neon dependency in PR #71** | ไม่มี Player/theme/dialog ซ้ำ; behavior เดิมไม่ถดถอย |
 | OV-16 | Privacy | เพิ่ม FLAG_SECURE ใน Offline Player | Not started | Flag ใช้ในขอบเขตหน้าจอเล่น RAIN; ทดสอบ lifecycle/ผลข้างเคียง |
 | OV-17 | Storage privacy | ยืนยัน app-private storage, no external player/export, uninstall cleanup | Existing — ต้อง verify | Path containment; ไม่มี public export/share; app-specific lifecycle ถูกต้อง |
