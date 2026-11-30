@@ -291,7 +291,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun showRebootResumePrompt(records: List<VideoRecord>) {
         if (records.isEmpty()) return
-        RainAlertDialogBuilder(this)
+        AlertDialog.Builder(this)
             .setTitle(R.string.offline_resume_after_reboot_title)
             .setMessage(getString(R.string.offline_resume_after_reboot_message, records.size))
             .setNegativeButton(R.string.dialog_cancel, null)
