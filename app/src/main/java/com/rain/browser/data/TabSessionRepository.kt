@@ -7,7 +7,8 @@ data class TabSessionEntry(
     val url: String,
     val title: String,
     val isDesktopMode: Boolean,
-    val webViewState: String? = null
+    val webViewState: String? = null,
+    val groupId: String? = null
 )
 
 data class TabSessionSnapshot(
@@ -33,7 +34,8 @@ class TabSessionRepository(private val storage: Storage) {
                 tab.isDesktopMode.toString(),
                 encode(tab.url),
                 encode(tab.title.take(MAX_TITLE_LENGTH)),
-                encode(tab.webViewState.orEmpty())
+                encode(tab.webViewState.orEmpty()),
+                encode(tab.groupId.orEmpty())
             ).joinToString("|")
         }.joinToString("\n")
         storage.set(TABLE, SESSION_ID, mapOf(
@@ -48,17 +50,20 @@ class TabSessionRepository(private val storage: Storage) {
         var activeIndex = 0
         payload.lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val fields = line.split("|")
-            if (fields.size != 6) return@forEach
+            if (fields.size !in 6..7) return@forEach
             val url = decode(fields[3]) ?: return@forEach
             val title = decode(fields[4]) ?: return@forEach
             val webViewState = decode(fields[5]) ?: return@forEach
+            val groupId = if (fields.size == 7) decode(fields[6]) else null
+            if (fields.size == 7 && groupId == null) return@forEach
             if (!isRestorableUrl(url)) return@forEach
             if (fields[1].toBoolean()) activeIndex = tabs.size
             tabs += TabSessionEntry(
                 url,
                 title.take(MAX_TITLE_LENGTH),
                 fields[2].toBoolean(),
-                webViewState.takeIf { it.isNotEmpty() }
+                webViewState.takeIf { it.isNotEmpty() },
+                groupId?.takeIf { it.isNotEmpty() }
             )
         }
         return TabSessionSnapshot(tabs, if (tabs.isEmpty()) -1 else activeIndex.coerceIn(0, tabs.lastIndex))
