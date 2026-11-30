@@ -862,18 +862,30 @@ class MainActivity : Activity(), WebViewCallbacks {
                     }
                     return@execute
                 }
-                val record = repository.enqueue(
-                    url = pending.url,
-                    title = pending.title,
-                    mimeType = pending.mimeType,
-                    userConfirmedPermission = true
-                )
+                val retryableRecord = repository.findByUrl(pending.url).firstOrNull {
+                    it.status in RETRYABLE_VIDEO_STATUSES
+                }
+                val record = if (retryableRecord != null) {
+                    repository.resetForRetry(retryableRecord.id)
+                        ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับดาวน์โหลดทดแทนได้")
+                } else {
+                    repository.enqueue(
+                        url = pending.url,
+                        title = pending.title,
+                        mimeType = pending.mimeType,
+                        userConfirmedPermission = true
+                    )
+                }
                 coordinator.enqueue(record, pending.userAgent)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "เพิ่มวิดีโอลงในรายการดาวน์โหลดแล้ว",
+                            if (retryableRecord != null) {
+                                "เริ่มดาวน์โหลดใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                            } else {
+                                "เพิ่มวิดีโอลงในรายการดาวน์โหลดแล้ว"
+                            },
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -2700,6 +2712,13 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        val RETRYABLE_VIDEO_STATUSES = setOf(
+            VideoStatus.FAILED,
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.CANCELED,
+            VideoStatus.MISSING
+        )
+
         const val STATE_TABS = "rain_state_tabs"
         const val STATE_ACTIVE_INDEX = "rain_state_active_index"
         const val STATE_SEARCH_ENGINE = "rain_state_search_engine"
