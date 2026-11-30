@@ -150,7 +150,9 @@ class HlsDownloadService : Service() {
         try {
             cancellation.throwIfCancelled()
             publishProgress(record, record.bytesDownloaded, 0, 0)
-            val fetched = HlsPlaylistFetcher.fetch(record.url)
+            val fetched = retryHlsNetworkOperation(cancellation) {
+                HlsPlaylistFetcher.fetch(record.url)
+            }
             val playlist = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
             require(playlist is HlsParsedPlaylist.Media) {
                 "HLS Master Playlist ต้องเลือกคุณภาพก่อนเริ่มดาวน์โหลด"
