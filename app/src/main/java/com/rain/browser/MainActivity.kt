@@ -74,6 +74,8 @@ import com.rain.browser.network.WebProtectionManager
 import com.rain.browser.network.WebProtectionPresentation
 import com.rain.browser.permissions.PermissionManager
 import com.rain.browser.data.BookmarkRepository
+import com.rain.browser.data.DownloadRepository
+import com.rain.browser.data.DownloadEntry
 import com.rain.browser.data.HistoryRepository
 import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
