@@ -1,9 +1,9 @@
 package com.rain.browser.library
 
 import android.app.Activity
-import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Bundle
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -50,6 +50,7 @@ class SavedPageViewerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.rain_toolbar_background)
+            minimumHeight = dp(64)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val back = Button(this).apply {
@@ -74,7 +75,7 @@ class SavedPageViewerActivity : Activity() {
         header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(header, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(64)
+            LinearLayout.LayoutParams.WRAP_CONTENT
         ))
 
         val webView = WebView(this)
