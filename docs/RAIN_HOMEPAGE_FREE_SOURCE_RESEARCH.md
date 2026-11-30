@@ -19,7 +19,7 @@ A free API is not automatically licensed for every app distribution model. The o
 
 **Evidence**
 - TMD states that current and forecast weather data is supplied without charge. It allows public dissemination for non-commercial purposes when the source (TMD) is credited; commercial redistribution requires permission.
-- The Government Data Catalog lists the TMD 7-day province forecast as public data, Open Data Common, with no access condition and an update schedule of Monday/Wednesday/Friday.
+- The Government Data Catalog lists the TMD 7-day province forecast as public data, Open Data Common, with no access condition and an update schedule of Monday/Wednesday/Friday. The documented `WeatherForecast7Days` API supports a province filter and a public demo UID/key; its documentation marks authentication as not required. Verify the live endpoint and current response before implementation.
 - The official TMD API catalog lists `WeatherForecast7Days` and `WeatherForecast7DaysByRegion`. The 7-day dataset is province/region based, so it is suitable for a local province forecast but not a precise point forecast.
 - TMD also publishes RSS feeds for regional forecasts and local observation stations. The station feed can be selected by the closest supported station if the user grants location permission, or by a manually selected province.
 - TMD's high-resolution NWP coordinate API requires a registered OAuth access token. A private token must not be embedded in the APK. Do not use that API unless a secure, zero-cost authorized credential path is established.
@@ -32,6 +32,7 @@ A free API is not automatically licensed for every app distribution model. The o
 
 Official references:
 - https://www.tmd.go.th/service/tmdData
+- https://data.go.th/dataset/c4-1-2-1-7
 - https://data.go.th/dataset/c4-1-2-1-7
 - https://data.tmd.go.th/api/index1.php
 - https://www.tmd.go.th/service/rss
