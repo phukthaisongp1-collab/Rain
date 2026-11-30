@@ -2,9 +2,9 @@
 
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
-- **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
+- **Document status:** แผน Offline Video เดิมและ task OV-01–OV-19 คงประวัติเดิม; เพิ่ม scope OV-20–OV-25 สำหรับ YouTube-like shared Player และ Playback Takeover ตามอนุมัติ CEO 2026-12-01
 - **Implementation status:** Offline Video implementation remains 16/17 source/CI-verified as recorded below, with OV-08 source-reviewed and physical-device acceptance pending. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script. The current exact-head CI status is tracked by PR #77 checks. PRs #75 and #76 were closed without merge after consolidation into PR #77.
-- **Last updated:** 2026-11-30
+- **Last updated:** 2026-12-01
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -293,3 +293,68 @@
 - Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, and the 30-second install/launch process-stability smoke test all passed.
 - Offline Video remains source/CI verified at 16/17; OV-08 still requires supported-device/source-permission acceptance, and OV-19 plus Phase 6 device cases remain pending until the authorized 0.1.6 update is installed.
 - No PR merge, Official APK, GitHub Release, Keystore, Signing Certificate, or Release workflow change has occurred.
+
+
+## 15. YouTube-like Player and Playback Takeover follow-up — 2026-12-01
+
+The CEO approved full improvements needed to meet the RAIN Player goal. This follow-up extends the existing Offline Video architecture; it does not create a new Player or replace the existing Video Library/Repository/DownloadManager.
+
+**Dedicated specification:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md)
+
+### 15.1 Source audit findings
+
+- `RainPlayerView.kt` is already shared by Online and Offline playback.
+- `PlayerEngine` is the existing engine abstraction; `MediaPlayerEngine.kt` currently uses Android `MediaPlayer`.
+- Existing controls include play/pause, timeline, double-tap ±10s, long-press 2x, vertical brightness/volume gestures, speed selection, audio/video/subtitle tracks, Fit/Crop, mute, fullscreen and PiP.
+- Current Online path only takes over certain HTTP(S) sources that pass `VideoSourceValidator`, which is explicitly a public direct MP4/WebM download validator.
+- HLS playlist requests are recorded for the download path but are not handed to the Online Player.
+- Blob/data/MediaStream sources are not resolved; cross-origin iframe DOM is not accessible through the current main-frame bridge.
+- Unsupported or invalid sources can remain in the website player. This is the primary mismatch with the CEO-approved goal for supported sources.
+- Current UI is functional but requires a more polished video-first overlay layout and responsive control hierarchy.
+- App dependencies currently contain no Media3/ExoPlayer module. Evaluate the existing MediaPlayer engine against the format/track requirements before selecting an engine change.
+
+### 15.2 Approved task breakdown
+
+| Task | Area | Scope | Status | Acceptance / evidence |
+|---|---|---|---|---|
+| OV-20 | Source/engine audit | Inspect RainPlayerView, PlayerEngine, MediaPlayerEngine, bridge, source validator, HLS registry, Online/Offline lifecycle and current dependencies | **Source review completed 2026-12-01** | Baseline and gaps recorded in RAIN_VIDEO_PLAYER_SPEC.md |
+| OV-21 | Detection/resolution | Improve HTML5 video and safe network media detection; dynamic video elements; separate playback validation from download authorization | Planned | VP-AC-01, 02, 06, 13 |
+| OV-22 | Playback Takeover | Pause website video, show download choice, route both choices into the same RAIN Player, prevent duplicate/overlapping playback, restore correctly on close | Planned | VP-AC-03, 04, 05 |
+| OV-23 | Online formats/engine | Verify MP4/WebM and implement supported public HLS VOD playback/track handling behind PlayerEngine; select minimum reliable engine | Planned | VP-AC-06, 07, 08, 09 |
+| OV-24 | Shared Player UX | Refine shared Online/Offline Player layout, overlays, controls, responsive behavior, accessibility and Neon styling; preserve current gestures and controls | Planned | VP-AC-10, 11, 12, 14 |
+| OV-25 | Automated verification | Unit/instrumentation tests for detection, source resolution, handoff lifecycle, engine states and regressions; exact-head Android CI | Planned | VP-AC-15, 16 |
+| OV-19 extension | Device acceptance | Add Player/takeover cases to consolidated Phase 6; run only after authorized update is installed | **Not run — mandatory post-update gate** | VP-AC-17 and Phase 6 Batch E cases |
+
+### 15.3 Required playback flow
+
+1. User taps Play on a website video.
+2. RAIN identifies a supported source and its owning active WebView/video element.
+3. Pause the website element to prevent overlapping playback.
+4. Ask whether to download.
+5. If Download is selected, continue the existing explicit download validation/confirmation flow without blocking playback.
+6. Regardless of download choice, play the source in the existing shared RainPlayerView.
+7. Hide the website element after handoff is accepted; restore it safely if RAIN Player closes or handoff fails.
+8. Unsupported sources must not be reported as taken over; leave website playback recoverable.
+
+### 15.4 Player requirements
+
+- Keep one `RainPlayerView` and one `PlayerEngine` abstraction for Online/Offline.
+- Preserve all current gestures, seek, speed, tracks, Fit/Crop, mute, fullscreen, PiP, audio focus and persistence.
+- Use a video-first canvas with translucent overlay controls, title/back, central play/pause/loading state, timeline/time labels, auto-hide, accessible touch targets, Thai/English localization and responsive portrait/landscape layouts.
+- Expose HLS quality/audio/subtitle choices only when the engine/source actually provides those options.
+- Add seek thumbnail preview only where valid preview data is safely available; otherwise retain clear time/seek feedback.
+- Evaluate MediaPlayer capability first. If it cannot reliably meet supported MP4/WebM/HLS requirements, use a maintained engine behind the existing PlayerEngine boundary, recording minimum dependency/version and compatibility. Do not create a second Player component.
+
+### 15.5 Security and scope
+
+- Supported target: public MP4/WebM and HLS VOD when codec/playlist/encryption are supported.
+- DASH/MPD, DRM/Widevine/PlayReady, protected/paywalled streams, credential-dependent sources and unsupported cross-origin iframe/blob extraction remain out of scope.
+- No DRM/access-control bypass and no credential forwarding to playback or download engine.
+- Playing a source does not imply permission to download it; all current download confirmation, validation, dedupe, retry, storage and retention rules remain unchanged.
+- Preserve WebView origin/navigation/security policies, private browsing, Saved Pages isolation, app identity, Keystore, Signing Certificate and Release workflow.
+
+### 15.6 Acceptance criteria
+
+See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 9 for VP-AC-01 through VP-AC-17. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
+
+**Progress accounting:** OV-20 source audit is complete. OV-21–OV-25 are approved development scope and are not yet implemented. OV-19/Phase 6 physical-device acceptance remains separate and Not run until the authorized update is installed.
