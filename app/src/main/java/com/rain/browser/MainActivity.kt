@@ -3749,7 +3749,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         hlsPlaylistRegistries[view]?.clear()
         val pendingPrefix = "${System.identityHashCode(view)}:"
         pendingOnlineHandoffs.filter { it.startsWith(pendingPrefix) }
-            .forEach(pendingOnlineHandoffs::remove)
+            .forEach { pendingOnlineHandoffs.remove(it) }
         websiteFallbackMediaUrls.clear()
         runOnUiThread {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
