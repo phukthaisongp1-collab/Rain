@@ -173,7 +173,7 @@
 ### การนับความคืบหน้า
 
 - Source audit: **1/1 completed**
-- Implementation tasks: **0/18 completed ตามข้อกำหนดใหม่** ณ วันที่จัดทำแผน (OV-02 ถึง OV-18 ยังต้องแก้/ยืนยัน แม้บาง component มีอยู่แล้ว)
+- Implementation tasks: **0/17 completed ตามข้อกำหนดใหม่** ณ วันที่จัดทำแผน (OV-02 ถึง OV-18 ยังต้องแก้/ยืนยัน แม้บาง component มีอยู่แล้ว)
 - Physical-device acceptance: **Not run** และไม่รวมในเปอร์เซ็นต์ GitHub development
 - OV-19 จะเริ่มได้หลัง implementation และ automated verification เสร็จ และติดตั้งแอปอัปเดตที่ได้รับอนุมัติแล้วเท่านั้น
 - งาน Offline Video แยก denominator จาก Chrome-like Menu 35/35 และ Search Homepage H-01 โดยเด็ดขาด
