@@ -586,26 +586,41 @@ class MainActivity : Activity(), WebViewCallbacks {
                     val created = runCatching {
                         val existing = findExistingVideo(repository, playlistUrl)
                         if (existing != null) {
-                            existing to false
+                            Triple(existing, false, false)
                         } else {
-                            repository.enqueue(
-                                url = playlistUrl,
-                                title = pageTitle.ifBlank { "HLS Video" },
-                                mimeType = HLS_MEDIA_MIME_TYPE,
-                                userConfirmedPermission = true
-                            ) to true
+                            val retryable = repository.findByUrl(playlistUrl).firstOrNull {
+                                it.status in RETRYABLE_VIDEO_STATUSES
+                            }
+                            if (retryable != null) {
+                                val queued = repository.resetForRetry(retryable.id)
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์ HLS เดิมสำหรับดาวน์โหลดทดแทนได้")
+                                Triple(queued, true, true)
+                            } else {
+                                val queued = repository.enqueue(
+                                    url = playlistUrl,
+                                    title = pageTitle.ifBlank { "HLS Video" },
+                                    mimeType = HLS_MEDIA_MIME_TYPE,
+                                    userConfirmedPermission = true
+                                )
+                                Triple(queued, true, false)
+                            }
                         }
                     }
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
-                        created.onSuccess { (record, isNew) ->
-                            if (!isNew) {
+                        created.onSuccess { (record, shouldStart, isReplacement) ->
+                            if (!shouldStart) {
                                 showExistingVideoStatus(record)
                                 return@onSuccess
                             }
                             runCatching { HlsDownloadService.start(this, record.id) }
                                 .onSuccess {
-                                    Toast.makeText(this, "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(
+                                        this,
+                                        if (isReplacement) "เริ่มดาวน์โหลด HLS ใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                                        else "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
