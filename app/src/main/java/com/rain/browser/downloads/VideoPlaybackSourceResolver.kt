@@ -36,7 +36,7 @@ object VideoPlaybackSourceResolver {
         }
 
         val isOpaqueMediaUrl = source.startsWith("blob:", true)
-        require(source.isBlank() || isOpaqueMediaUrl) {
+        require(isOpaqueMediaUrl) {
             "Video source is not a supported public HTTP(S) media URL."
         }
 
