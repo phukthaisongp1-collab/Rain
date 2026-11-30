@@ -298,4 +298,41 @@ class RepositoryTest {
         }
     }
 
+
+    @Test
+    fun retryKeepsExistingManagedFileUntilReplacementIsReady() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-safe-retry").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val queued = repository.enqueue(
+                url = "https://video.example/movie.mp4",
+                title = "Movie",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            repository.updateTransfer(queued.id, 7L, 32L, 32L, now = 101L)
+            val previousFile = java.io.File(directory, "rain-video-${queued.id}.mp4")
+            val previousBytes = ByteArray(32).also {
+                it[4] = 'f'.code.toByte()
+                it[5] = 't'.code.toByte()
+                it[6] = 'y'.code.toByte()
+                it[7] = 'p'.code.toByte()
+            }
+            previousFile.writeBytes(previousBytes)
+            assertEquals(VideoStatus.READY, repository.markReady(queued.id, previousFile, now = 102L)!!.status)
+            assertNotNull(repository.markReadyCorrupted(queued.id, "Corrupt media", now = 103L))
+
+            val retry = repository.resetForRetry(queued.id, now = 104L)
+
+            assertNotNull(retry)
+            assertEquals(VideoStatus.QUEUED, retry!!.status)
+            assertEquals(previousFile.canonicalPath, retry.filePath)
+            assertTrue(previousFile.isFile)
+            assertTrue(previousFile.readBytes().contentEquals(previousBytes))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
