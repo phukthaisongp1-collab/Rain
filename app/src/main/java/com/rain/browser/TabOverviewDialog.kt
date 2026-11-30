@@ -49,7 +49,7 @@ class TabOverviewDialog(
             text = "+"
             textSize = 30f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(7, 11, 32))
             contentDescription = context.getString(R.string.action_new_tab)
             background = neonButton()
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
