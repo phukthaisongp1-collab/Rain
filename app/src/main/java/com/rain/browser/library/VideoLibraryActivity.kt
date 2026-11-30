@@ -507,6 +507,7 @@ class VideoLibraryActivity : Activity() {
         VideoStatus.FAILED_CORRUPTED -> "ไฟล์เสียหาย"
         VideoStatus.CANCELED -> "ยกเลิกแล้ว"
         VideoStatus.MISSING -> "ไม่พบไฟล์ในเครื่อง"
+        VideoStatus.PAUSED_STORAGE -> "หยุดชั่วคราว: พื้นที่ไม่เพียงพอ"
     }
 
     private fun formatDate(timestamp: Long): String =
@@ -553,7 +554,13 @@ class VideoLibraryActivity : Activity() {
         const val THUMBNAIL_HEIGHT = 180
         const val MAX_THUMBNAIL_CACHE_BYTES = 4 * 1024 * 1024
         val ACTIVE_STATUSES = setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
-        val RETRY_STATUSES = setOf(VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED, VideoStatus.MISSING)
+        val RETRY_STATUSES = setOf(
+            VideoStatus.FAILED,
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.CANCELED,
+            VideoStatus.MISSING,
+            VideoStatus.PAUSED_STORAGE
+        )
         val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(VideoStatus.READY, VideoStatus.MISSING)
         const val CANCEL_WAIT_ATTEMPTS = 100
         const val CANCEL_WAIT_INTERVAL_MS = 100L
