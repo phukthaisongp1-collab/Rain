@@ -383,7 +383,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - ไฟล์เสีย/ไม่สมบูรณ์ต้องแจ้งและดาวน์โหลดแทนที่ผ่าน temporary file + validation ก่อน replace
 - ใช้ชื่อวิดีโอต้นฉบับที่ sanitize แล้ว ไม่แสดง internal ID/domain
 - แจ้งเหตุการณ์สำคัญทั้งหมด; progress ใช้ notification เดิม update ไม่ spam
-- Retry transient network errors สูงสุด 3 attempts พร้อม backoff; permanent errors ไม่ retry
+- HLS retry transient network errors สูงสุด 3 attempts พร้อม backoff; direct MP4/WebM คง Android DownloadManager ตามมติ CEO 2026-11-30 (ตัวเลือก A) โดย retry count เป็น Android-controlled และแอปไม่สามารถกำหนดเพดาน 3 attempts ได้; permanent errors ไม่ควรถูก retry ซ้ำโดยไม่จำเป็น
 - Background download ทำต่อเท่าที่ Android อนุญาต; หลัง reboot ไม่ auto-resume แต่แจ้งเมื่อเปิด RAIN; Force Stop หยุดตามข้อจำกัดระบบ
 - ยกเลิก application-level 4 GB cap; ไม่ตั้ง arbitrary cap ใหม่; ใช้ 64-bit size handling และ free-space checks ก่อน/ระหว่างดาวน์โหลด
 - Retention 7 วันหลัง verified completion; Like ไม่หมดอายุ; Unlike เริ่มนับ 7 วันใหม่
@@ -396,7 +396,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 |---|---|---|
 | Source audit | OV-01 | Completed (1/1) |
 | Prompt, dedupe, naming, integrity | OV-02–OV-05 | OV-02/OV-03 CI verified in Build #755; OV-04 CI verified in Build #758; OV-05 implemented on PR #75 head `69f576f`, CI pending |
-| Notifications, retry, background, reboot | OV-06–OV-09 | OV-06 implemented/extended pending CI; OV-07 HLS retry policy implemented but direct DownloadManager retry count remains platform-controlled; OV-08 existing behavior needs verification; OV-09 boot receiver + explicit resume prompt implemented pending CI |
+| Notifications, retry, background, reboot | OV-06–OV-09 | OV-06 implemented/extended pending CI; OV-07 decision confirmed — retain DownloadManager for direct MP4/WebM; HLS app-managed retry up to 3 attempts; OV-08 existing behavior needs verification; OV-09 boot receiver + explicit resume prompt implemented pending CI |
 | Storage, size, retention, Like | OV-10–OV-13 | OV-10 low-storage pause/checks implemented pending CI; OV-11–OV-13 CI verified in PR #75 / Build #748 |
 | Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu CI verified in Build #748; OV-15 shared player exists / Neon integration depends on PR #71; OV-16 FLAG_SECURE implemented pending CI; OV-17 existing private app-specific storage pending verification |
 | Automated verification | OV-18 | Not started |
@@ -407,7 +407,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 ### 6.2.1 Implementation update — 2026-11-30
 
 - First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
-- OV-11–OV-14 are implemented in Draft PR #75 and CI-verified by Android Build #748 on commit `9b35023`. OV-02/OV-03 are CI-verified by Build #755 on commit `7c91c80`; OV-04 is CI-verified by Build #758 on commit `b224cc8`. The latest PR #75 batch (head `69f576f`) adds safe staged replacement for direct/HLS files, reuse of corrupt/missing same-URL records, HLS transient retry classification, recoverable `PAUSED_STORAGE`, boot-time stop + explicit resume prompt, notification error redaction, and `FLAG_SECURE`; this batch is pending CI. Direct MP4/WebM still uses Android DownloadManager, whose internal retry count cannot be capped by the app. Android Build #760 (`46404498931`) passed on the docs PR #70 branch; PR #70 remains open/unmerged.
+- OV-11–OV-14 are implemented in Draft PR #75 and CI-verified by Android Build #748 on commit `9b35023`. OV-02/OV-03 are CI-verified by Build #755 on commit `7c91c80`; OV-04 is CI-verified by Build #758 on commit `b224cc8`. The latest PR #75 batch (head `69f576f`) adds safe staged replacement for direct/HLS files, reuse of corrupt/missing same-URL records, HLS transient retry classification, recoverable `PAUSED_STORAGE`, boot-time stop + explicit resume prompt, notification error redaction, and `FLAG_SECURE`; this batch is pending CI. CEO confirmed option A on 2026-11-30: keep Android DownloadManager for direct MP4/WebM and accept Android-controlled retry behavior; do not claim a maximum of 3 attempts for direct downloads. HLS retains app-managed retries up to 3 attempts. Android Build #760 (`46404498931`) passed on the docs PR #70 branch; PR #70 remains open/unmerged.
 - PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
 
 ### 6.3 Dependency และข้อจำกัด
