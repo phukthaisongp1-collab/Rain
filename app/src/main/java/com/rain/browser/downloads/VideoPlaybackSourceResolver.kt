@@ -23,7 +23,8 @@ data class ResolvedVideoPlaybackSource(
 object VideoPlaybackSourceResolver {
     fun resolve(
         rawSource: String,
-        hlsCandidates: List<String> = emptyList()
+        hlsCandidates: List<String> = emptyList(),
+        directCandidates: List<String> = emptyList()
     ): ResolvedVideoPlaybackSource {
         val source = rawSource.trim()
         if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source)) {
@@ -31,22 +32,40 @@ object VideoPlaybackSourceResolver {
         }
 
         if (source.startsWith("http://", true) || source.startsWith("https://", true)) {
-            return resolveDirect(source)
+            return resolveDirect(HlsPlaylistUrlPolicy.validateHttpUrl(source))
         }
 
         val isOpaqueMediaUrl = source.startsWith("blob:", true)
         require(source.isBlank() || isOpaqueMediaUrl) {
             "Video source is not a supported public HTTP(S) media URL."
         }
-        val candidates = hlsCandidates.distinct()
-        require(candidates.size == 1) {
-            if (candidates.isEmpty()) {
-                "RAIN could not resolve a public media source for this video."
-            } else {
-                "More than one HLS source was observed; RAIN cannot safely identify which one belongs to this video."
+
+        val safeHlsCandidates = hlsCandidates.mapNotNull { candidate ->
+            runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(candidate) }.getOrNull()
+                ?.takeIf { HlsPlaylistUrlPolicy.isCandidate(it) }
+        }.distinct()
+        val safeDirectCandidates = directCandidates.mapNotNull { candidate ->
+            runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(candidate) }.getOrNull()
+                ?.takeIf { isDirectMediaCandidate(it) }
+        }.distinct()
+
+        val candidateCount = safeHlsCandidates.size + safeDirectCandidates.size
+        require(candidateCount == 1) {
+            when {
+                candidateCount == 0 -> "RAIN could not resolve a public media source for this video."
+                else -> "More than one media source was observed; RAIN cannot safely identify which one belongs to this video."
             }
         }
-        return resolveHls(candidates.single())
+        return if (safeHlsCandidates.isNotEmpty()) {
+            resolveHls(safeHlsCandidates.single())
+        } else {
+            resolveDirect(safeDirectCandidates.single())
+        }
+    }
+
+    private fun isDirectMediaCandidate(rawUrl: String): Boolean {
+        val path = runCatching { URI(rawUrl).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
+        return path.endsWith(".mp4") || path.endsWith(".webm")
     }
 
     private fun resolveDirect(source: String): ResolvedVideoPlaybackSource {
