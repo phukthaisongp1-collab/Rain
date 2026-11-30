@@ -518,7 +518,7 @@ class RainPlayerView(
         val actions = mutableListOf<() -> Unit>()
 
         if (videoTracks.size > 1) {
-            labels += "คุณภาพ · อัตโนมัติ"
+            labels += (if (engine?.isAutoVideoQuality() == true) "✓ " else "") + "คุณภาพ · อัตโนมัติ"
             actions += {
                 engine?.setAutoVideoQuality()
                 showMessage("เลือกคุณภาพอัตโนมัติ")
