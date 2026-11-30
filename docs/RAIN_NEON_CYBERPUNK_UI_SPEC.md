@@ -137,3 +137,8 @@ The manifest inventory contains six app Activities: MainActivity, PrivateBrowsin
 **Source-level coverage result:** all identified app-owned Activity, toolbar, menu, tab, management, library, player, update, dialog and popup surfaces have a defined Neon treatment. The two final consistency gaps addressed in this refinement were Saved Pages viewer chrome and player selection dialogs.
 
 **Verification gate:** this audit is a source-level implementation review only. Exact-head lint, unit tests, build and Android instrumentation CI must pass before code-level completion. Physical-device layout, contrast, font scaling, touch targets, TalkBack and CEO visual acceptance remain pending the authorized update and consolidated Phase 6 review.
+
+
+## 11. Player experience follow-up — 2026-12-01
+
+The existing Neon styling for Video Library and shared Player remains the baseline. The CEO has separately approved a YouTube-like usability refinement for the shared Player and Playback Takeover. The detailed behavior/layout requirements are maintained in [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md). This refinement must reuse `RainPlayerView`, retain the Neon visual language, and preserve Online/Offline behavior. It does not authorize a second Player component or changes to website-rendered UI beyond safe pause/hide/restore during a supported playback handoff.
