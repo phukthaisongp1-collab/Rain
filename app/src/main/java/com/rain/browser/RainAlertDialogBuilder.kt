@@ -24,7 +24,7 @@ internal class RainAlertDialogBuilder(
     private val titleView = TextView(appContext).apply {
         gravity = Gravity.CENTER
         textSize = 20f
-        setTextColor(Color.rgb(57, 43, 47))
+        setTextColor(Color.rgb(236, 247, 255))
         setTypeface(typeface, Typeface.BOLD)
         setPadding(dp(12), dp(2), dp(12), dp(4))
     }
@@ -71,10 +71,10 @@ internal class RainAlertDialogBuilder(
         }
 
         val decorations = TextView(appContext).apply {
-            text = "☁   ♡   ✦   ♡   ☁"
+            text = "✦   ◇   ✧   ◇   ✦"
             textSize = 15f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(205, 151, 170))
+            setTextColor(Color.rgb(255, 89, 214))
         }
 
         val mascot = ImageView(appContext).apply {
@@ -102,15 +102,15 @@ internal class RainAlertDialogBuilder(
     private fun styleActionButton(dialog: AlertDialog, which: Int) {
         dialog.getButton(which)?.apply {
             val isNegative = which == AlertDialog.BUTTON_NEGATIVE
-            val fillColor = if (isNegative) Color.rgb(255, 239, 243) else Color.rgb(225, 240, 252)
-            val strokeColor = if (isNegative) Color.rgb(230, 194, 204) else Color.rgb(151, 190, 224)
+            val fillColor = if (isNegative) Color.rgb(53, 19, 63) else Color.rgb(18, 60, 86)
+            val strokeColor = if (isNegative) Color.rgb(255, 89, 214) else Color.rgb(73, 242, 255)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 setColor(fillColor)
                 setStroke(dp(1), strokeColor)
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(14).toFloat()
             }
-            setTextColor(Color.rgb(76, 64, 68))
+            setTextColor(if (isNegative) Color.rgb(255, 229, 250) else Color.rgb(236, 247, 255))
             textSize = 14f
             typeface = Typeface.create(typeface, Typeface.BOLD)
             isAllCaps = false
