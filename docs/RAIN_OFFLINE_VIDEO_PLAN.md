@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-04 และ OV-11–OV-14; OV-02/OV-03 ผ่าน Android Build #755 บน commit `7c91c80`; OV-04 อยู่ระหว่าง CI #758; PR ยัง Draft/unmerged
+- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-06, OV-09–OV-14 และ OV-16; OV-02–OV-04 ผ่าน Android Builds #755/#758; OV-11–OV-14 ผ่าน #748; งาน OV-05/06/09/10/16 ชุดล่าสุดยังรอ CI บน head `69f576f`; OV-07 ยังมีข้อจำกัดของ Android DownloadManager สำหรับ direct MP4/WebM; PR ยัง Draft/unmerged
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -152,20 +152,20 @@
 |---|---|---|---|---|
 | OV-01 | Audit | ตรวจ Player, prompt, direct/HLS download, Library, Repository และ Storage | **Completed — Source Audit** | รายการ source/component และ baseline บันทึกครบ |
 | OV-02 | Prompt | ถามทุกครั้งเมื่อเริ่มเล่นใหม่หลังผู้ใช้ปฏิเสธ | **Implemented + CI verified — PR #75 / Build #755** | ปฏิเสธแล้วเล่นต่อ; เริ่มเล่นรอบถัดไปถามใหม่; ไม่มี stale session suppression |
-| OV-03 | Dedupe | ตรวจ URL ซ้ำก่อนสร้างงานใหม่ | **Implemented in PR #75 — CI pending (#755)** | Active URL แสดง progress เดิม; READY URL เสนอเปิดไฟล์เดิม; URL ต่างกันเป็นคนละรายการ |
-| OV-04 | Naming | ใช้ชื่อวิดีโอต้นฉบับเป็นชื่อที่แสดง | **Implemented in PR #75 — CI pending (#756)** | Sanitization/collision handling ปลอดภัย; ไม่มี internal ID/domain ในชื่อแสดง |
-| OV-05 | Integrity | ตรวจไฟล์เสีย/ไม่สมบูรณ์และดาวน์โหลดแทนที่ | Not started | แจ้งผู้ใช้; ดาวน์โหลด temp; validate ก่อน replace; ไฟล์เดิมไม่หายก่อนมีไฟล์ใหม่ที่ valid |
-| OV-06 | Notification | แจ้งเหตุการณ์สำคัญและ progress | Existing — ต้องตรวจ/ขยาย | ครบ event list; progress update notification เดิม; in-app fallback |
-| OV-07 | Retry | Retry transient network failure สูงสุด 3 attempts | Existing — ต้องตรวจ/ขยาย | Backoff, permanent error ไม่ retry, manual retry หลังครบจำนวน |
+| OV-03 | Dedupe | ตรวจ URL ซ้ำก่อนสร้างงานใหม่ | **Implemented + CI verified — PR #75 / Build #755** | Active URL แสดง progress เดิม; READY URL เสนอเปิดไฟล์เดิม; URL ต่างกันเป็นคนละรายการ |
+| OV-04 | Naming | ใช้ชื่อวิดีโอต้นฉบับเป็นชื่อที่แสดง | **Implemented + CI verified — PR #75 / Build #758** | Sanitization/collision handling ปลอดภัย; ไม่มี internal ID/domain ในชื่อแสดง |
+| OV-05 | Integrity | ตรวจไฟล์เสีย/ไม่สมบูรณ์และดาวน์โหลดแทนที่ | **Implemented in PR #75 — CI pending on head `69f576f`** | แจ้งผู้ใช้; ดาวน์โหลด temp; validate ก่อน replace; ไฟล์เดิมไม่หายก่อนมีไฟล์ใหม่ที่ valid |
+| OV-06 | Notification | แจ้งเหตุการณ์สำคัญและ progress | **Implemented/extended in PR #75 — CI pending on head `69f576f`** | ครบ event list; progress update notification เดิม; in-app fallback |
+| OV-07 | Retry | Retry transient network failure สูงสุด 3 attempts | **Partially implemented — HLS retries transient playlist/key/segment failures up to 3 attempts with backoff; direct DownloadManager retry count remains platform-controlled** | Backoff, permanent error ไม่ retry, manual retry หลังครบจำนวน |
 | OV-08 | Background | ทำงานต่อเมื่อเปลี่ยน Tab/ออกจาก Player/ปิดแอปตามปกติ/ปัดออกจาก Recent Apps เมื่อ OS อนุญาต | Existing — ต้องตรวจ/ขยาย | Direct/HLS lifecycle และข้อจำกัดอธิบายชัด; ไม่มีการรับประกันเกินจริง |
-| OV-09 | Reboot | หลัง reboot ไม่ auto-resume; แจ้งเมื่อเปิด RAIN | Not started — ต้องเพิ่ม/ยืนยัน | ตรวจ paused/interrupted jobs ตอนเปิดแอปและแสดง Resume action |
-| OV-10 | Storage | ตรวจพื้นที่ก่อนและระหว่างดาวน์โหลด; pause อย่างปลอดภัย | Not started — ต้องเพิ่ม/ขยาย | แจ้งพื้นที่; เก็บ partial ที่ recover ได้; ไม่ลบไฟล์เก่าอัตโนมัติ |
+| OV-09 | Reboot | หลัง reboot ไม่ auto-resume; แจ้งเมื่อเปิด RAIN | **Implemented in PR #75 — CI pending on head `69f576f`; boot receiver cancels persisted active transfers and offers explicit resume** | ตรวจ paused/interrupted jobs ตอนเปิดแอปและแสดง Resume action |
+| OV-10 | Storage | ตรวจพื้นที่ก่อนและระหว่างดาวน์โหลด; pause อย่างปลอดภัย | **Implemented in PR #75 — CI pending on head `69f576f`; HLS checks per chunk, direct transfer checks during refresh, `PAUSED_STORAGE` preserves retry state** | แจ้งพื้นที่; เก็บ partial ที่ recover ได้; ไม่ลบไฟล์เก่าอัตโนมัติ |
 | OV-11 | Size | ยกเลิกเพดานแอป 4 GB และใช้ 64-bit size handling | **Implemented + CI verified** — PR #75 / Build #748 | ไม่มี arbitrary app cap; ไม่มี integer overflow; ตรวจ platform/source/storage limits |
 | OV-12 | Retention | เปลี่ยน retention จาก 30 เป็น 7 วัน | **Implemented + CI verified** — PR #75 / Build #748 | นับจาก verified completion; cleanup และ tests ใช้ค่าเดียวกัน |
 | OV-13 | Like | Like ยกเว้น auto-delete; Unlike เริ่ม 7 วันใหม่ | **Existing behavior retained + regression tests CI verified** — PR #75 / Build #748 | Like ไม่มี expiry; Unlike ใช้ timestamp ใหม่; cleanup ไม่ลบ active/liked |
 | OV-14 | Menu | เปลี่ยน label ไทย/อังกฤษเป็น วิดีโอออฟไลน์ / Offline Videos | **Implemented + CI verified** — PR #75 / Build #748 | ใช้ menu entry เดิม, localized string resources และเปิด VideoLibraryActivity เดิม |
 | OV-15 | Player/UI | ใช้ shared Player และ Neon UI/Popup เดิม | **Player completed; Neon dependency in PR #71** | ไม่มี Player/theme/dialog ซ้ำ; behavior เดิมไม่ถดถอย |
-| OV-16 | Privacy | เพิ่ม FLAG_SECURE ใน Offline Player | Not started | Flag ใช้ในขอบเขตหน้าจอเล่น RAIN; ทดสอบ lifecycle/ผลข้างเคียง |
+| OV-16 | Privacy | เพิ่ม FLAG_SECURE ใน Offline Player | **Implemented in PR #75 — CI pending on head `69f576f`** | Flag ใช้ในขอบเขตหน้าจอเล่น RAIN; ทดสอบ lifecycle/ผลข้างเคียง |
 | OV-17 | Storage privacy | ยืนยัน app-private storage, no external player/export, uninstall cleanup | Existing — ต้อง verify | Path containment; ไม่มี public export/share; app-specific lifecycle ถูกต้อง |
 | OV-18 | Automated verification | Unit tests, lint, build, instrumentation และ CI บน integrated candidate | Not started | ทุก required check ผ่านบน commit เดียวกัน; บันทึก run/commit |
 | OV-19 | Device acceptance | ทดสอบจริงหลังติดตั้งแอปอัปเดตที่ได้รับอนุมัติ | **Not run — mandatory post-update gate** | ทดสอบ flow ที่เกี่ยวข้องบนโทรศัพท์จริง บันทึก device/OS/WebView/app version/evidence/defects/retest |
@@ -173,7 +173,7 @@
 ### การนับความคืบหน้า
 
 - Source audit: **1/1 completed**
-- Implementation tasks: **4/17 completed and CI-verified** (OV-11–OV-14); **2/17 completed and CI-verified** (OV-02–OV-03); **1/17 implemented, CI pending** (OV-04); OV-05–OV-10 and OV-15–OV-18 remain open or pending verification
+- Implementation tasks: **7/17 completed and CI-verified** (OV-02–OV-04, OV-11–OV-14); **5/17 implemented, CI pending** (OV-05, OV-06, OV-09, OV-10, OV-16); **1/17 partially implemented** (OV-07; direct DownloadManager retry cap is not controllable); **3/17 existing/integration verification pending** (OV-08, OV-15, OV-17); **1/17 not started** (OV-18).
 - Physical-device acceptance: **Not run** และไม่รวมในเปอร์เซ็นต์ GitHub development
 - OV-19 จะเริ่มได้หลัง implementation และ automated verification เสร็จ และติดตั้งแอปอัปเดตที่ได้รับอนุมัติแล้วเท่านั้น
 - งาน Offline Video แยก denominator จาก Chrome-like Menu 35/35 และ Search Homepage H-01 โดยเด็ดขาด
@@ -186,8 +186,10 @@
 - Android Build #742 initially exposed stale regression-test references to the removed 4 GB cap and old 30-day retention; these were corrected in commit `00ded8e`. The latest current-head run, **Android Build #748** (run ID `46400247224`, commit `9b35023fb056611d2705dc8f1e01314cfcac5e23`), completed successfully: lint/debug build, unit tests, KVM acceleration, Android 16 instrumentation, and install-launch smoke all passed. OV-11–OV-14 are now **implemented and CI-verified**. This CI result does not count as physical-device acceptance and does not authorize PR merge or release.
 - OV-02/OV-03 implementation added in PR #75: removed lifetime-wide per-URL prompt suppression; each new playback session checks the exact source URL first; active records display persisted status/byte progress and link to the existing library; valid READY files offer the existing offline player; missing/corrupt READY records are marked accordingly and may be downloaded again. The final direct/HLS enqueue paths repeat the lookup on the serialized storage executor to avoid creating a duplicate after the prompt.
 - `VideoRepository.findByUrl` uses exact URL equality (query parameters remain significant); regression coverage confirms distinct URLs remain separate.
-- Android Build #755 (`46401870966`) passed all stages on commit `7c91c8007ad4cb7739938039dcbbe11d7dde84e1` (lint, debug build, unit tests, KVM, Android 16 instrumentation, install-launch smoke). OV-02/OV-03 are CI-verified. OV-04 title sanitization and regression tests are now in the branch; Android Build #758 is pending on the new head.
+- Android Build #755 (`46401870966`) passed all stages on commit `7c91c8007ad4cb7739938039dcbbe11d7dde84e1`; OV-02/OV-03 are CI-verified. Android Build #758 (`46404393823`) also passed all stages on commit `b224cc80cef95fb8401ccde1b0893fed4bd20d7b`, verifying OV-04 title sanitization and regression tests.
 - OV-04 implementation: display titles are sanitized, source URLs are never used as display-title fallback, and duplicate display titles remain distinct records through existing UUID-backed internal storage. The internal storage filename remains private and is not shown in the library/player/notification title.
+- Follow-up PR #75 implementation now includes safe temporary-file replacement for direct MP4/WebM and HLS; corrupt/missing/failed same-URL records are reused for replacement; HLS retries transient playlist/key/segment errors up to three attempts with backoff; low-storage conditions use a recoverable `PAUSED_STORAGE` state; a boot receiver stops active app-owned transfers and MainActivity offers explicit resume; notification errors redact source URLs/domains/credentials; Offline Player uses `FLAG_SECURE`. Tests cover safe replacement, preserved files, retry classification, storage pause/retry, and error redaction. Current PR #75 head is `69f576f9639e9f4a35c286042d6b9d7edfc4fd23`; the latest implementation batch has not yet passed CI. Direct MP4/WebM continues to use Android DownloadManager, whose internal retry count cannot be capped by the app; do not claim exact 3-attempt behavior for that path without a separately approved transfer-architecture change.
+- Android Build #760 (`46404498931`) passed all stages on the documentation PR #70 branch; PR #70 remains open/unmerged.
 - No application update, Official APK, Release, merge, signing, or Keystore changes were made.
 
 ## 7. Acceptance criteria สำหรับ Offline Video
