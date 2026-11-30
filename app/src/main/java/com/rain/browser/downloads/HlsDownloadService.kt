@@ -99,38 +99,41 @@ class HlsDownloadService : Service() {
         ) return
 
         val finalOutput = File(managedDirectory, "rain-video-$recordId.mp4")
-        if (initial.status == VideoStatus.VERIFYING && finalOutput.isFile &&
-            ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)
-        ) {
-            val recovered = runCatching {
-                val duration = VideoMediaInspector.inspect(finalOutput).durationMs
-                repository.markReady(recordId, finalOutput, duration)
-            }.getOrNull()
-            if (recovered?.status == VideoStatus.READY) {
-                val checksum = runCatching { VideoChecksum.sha256(finalOutput) }.getOrNull()
-                if (checksum != null && repository.updateChecksumSha256(recordId, checksum) != null) {
+        val stagingOutput = ManagedVideoFileReplacement.stagingFile(finalOutput)
+        if (initial.status == VideoStatus.VERIFYING) {
+            val recoveryCandidate = when {
+                stagingOutput.isFile &&
+                    ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingOutput) -> stagingOutput
+                finalOutput.isFile &&
+                    ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput) -> finalOutput
+                else -> null
+            }
+            if (recoveryCandidate != null) {
+                val recovered = runCatching {
+                    val duration = VideoMediaInspector.inspect(recoveryCandidate).durationMs
+                    val checksum = VideoChecksum.sha256(recoveryCandidate)
+                    if (recoveryCandidate == stagingOutput) {
+                        ManagedVideoFileReplacement.promote(stagingOutput, finalOutput, managedDirectory)
+                    }
+                    val ready = repository.markReady(recordId, finalOutput, duration)
+                        ?: throw IllegalStateException("ไม่สามารถกู้คืนข้อมูลวิดีโอ HLS ได้")
+                    check(ready.status == VideoStatus.READY) {
+                        ready.lastError.ifBlank { "ตรวจสอบไฟล์ HLS ที่กู้คืนไม่สำเร็จ" }
+                    }
+                    check(repository.updateChecksumSha256(recordId, checksum) != null) {
+                        "ไม่สามารถกู้คืน SHA-256 ของไฟล์ HLS ได้"
+                    }
+                }
+                if (recovered.isSuccess) {
                     publishRecordState(recordId)
                     return
                 }
-                repository.markReadyCorrupted(recordId, "ไม่สามารถกู้คืน SHA-256 ของไฟล์ HLS ได้")
-                if (ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)) finalOutput.delete()
-                publishRecordState(recordId)
-                return
-            }
-            if (repository.get(recordId)?.status == VideoStatus.FAILED_CORRUPTED) {
-                if (ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)) finalOutput.delete()
-                publishRecordState(recordId)
-                return
-            }
-            if (finalOutput.exists() &&
-                ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)
-            ) {
                 repository.markCorrupted(
                     recordId,
                     finalOutput,
                     "ไฟล์ HLS ที่กู้คืนหลัง process หยุดทำงานไม่ผ่านการตรวจสอบ"
                 )
-                runCatching { finalOutput.delete() }
+                ManagedVideoFileReplacement.deleteStagingFile(finalOutput, managedDirectory)
                 publishRecordState(recordId)
                 return
             }
@@ -176,16 +179,17 @@ class HlsDownloadService : Service() {
                 download = downloaded
             )
             cancellation.throwIfCancelled()
+            val checksum = VideoChecksum.sha256(remuxed.file)
+            ManagedVideoFileReplacement.promote(remuxed.file, finalOutput, managedDirectory)
             val ready = repository.markReady(
                 id = recordId,
-                file = remuxed.file,
+                file = finalOutput,
                 durationMs = remuxed.durationMs
             ) ?: throw IllegalStateException("ไม่สามารถบันทึกสถานะวิดีโอที่ดาวน์โหลดเสร็จแล้วได้")
             if (ready.status != VideoStatus.READY) {
                 throw IllegalStateException(ready.lastError.ifBlank { "ตรวจสอบไฟล์วิดีโอไม่สำเร็จ" })
             }
 
-            val checksum = VideoChecksum.sha256(remuxed.file)
             if (repository.updateChecksumSha256(recordId, checksum) == null) {
                 repository.markReadyCorrupted(recordId, "ไม่สามารถบันทึก SHA-256 ของวิดีโอได้")
                 throw IllegalStateException("ไม่สามารถบันทึก SHA-256 ของวิดีโอได้")
@@ -197,12 +201,7 @@ class HlsDownloadService : Service() {
             } else {
                 repository.markFailed(recordId, safeError(error))
             }
-            if (finalOutput.exists() &&
-                ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput) &&
-                repository.get(recordId)?.status != VideoStatus.READY
-            ) {
-                runCatching { finalOutput.delete() }
-            }
+            ManagedVideoFileReplacement.deleteStagingFile(finalOutput, managedDirectory)
             publishRecordState(recordId)
         } finally {
             cancellations.remove(recordId, cancellation)
