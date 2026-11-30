@@ -52,7 +52,7 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
         }.start()
     }
 
-    private companion object {
+    companion object {
         const val PREFERENCES = "rain_offline_video_boot_state"
         const val PENDING_RESUME_IDS = "pending_resume_ids"
         val ACTIVE_STATUSES = setOf(
