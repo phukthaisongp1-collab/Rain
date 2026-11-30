@@ -909,8 +909,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                     getString(R.string.downloads_action_details) -> showDownloadDetails(entry)
                     getString(R.string.downloads_action_cancel) -> confirmCancelDownload(entry, manager)
                     getString(R.string.downloads_action_remove_entry) -> {
-                        downloadRepository.dismiss(entry.id)
-                        Handler(Looper.getMainLooper()).post { showDownloadsDialog() }
+                        if (downloadRepository.dismiss(entry.id)) {
+                            Handler(Looper.getMainLooper()).post { showDownloadsDialog() }
+                        } else {
+                            Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                        }
                     }
                     getString(R.string.downloads_action_delete_file) -> confirmDeleteDownloadedFile(entry, manager)
                 }
@@ -951,7 +954,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setPositiveButton(R.string.downloads_action_cancel) { _, _ ->
                 val removed: Int = runCatching { manager.remove(entry.id) }.getOrDefault(0)
                 if (removed > 0) {
-                    downloadRepository.dismiss(entry.id)
                     Toast.makeText(this, R.string.downloads_cancelled, Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
@@ -1963,7 +1965,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
                 chosenTabs.forEach { it.groupId = group.id }
                 saveTabSession()
-                showTabGroupsDialog()
+                Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
             }
             .setNegativeButton(R.string.dialog_cancel, null)
         builder.show()
@@ -2023,7 +2025,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     1 -> {
                         tab.groupId = null
                         saveTabSession()
-                        showTabGroupTabs(group)
+                        Handler(Looper.getMainLooper()).post { showTabGroupTabs(group) }
                     }
                 }
             }
@@ -2045,7 +2047,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setPositiveButton(R.string.tab_group_close) { _, _ ->
                 members.forEach { tab -> closeTabById(tab.id) }
                 tabGroupRepository.delete(group.id)
-                showTabGroupsDialog()
+                Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
             }
             .show()
     }
@@ -2062,7 +2064,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setPositiveButton(R.string.dialog_save) { _, _ ->
                 val renamed = runCatching { tabGroupRepository.rename(group.id, nameInput.text.toString()) }
                     .getOrDefault(false)
-                if (renamed) showTabGroupsDialog()
+                if (renamed) Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
                 else Toast.makeText(this, R.string.tab_group_save_failed, Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -2077,7 +2079,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 tabManager.tabs.filter { it.groupId == group.id }.forEach { it.groupId = null }
                 tabGroupRepository.delete(group.id)
                 saveTabSession()
-                showTabGroupsDialog()
+                Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
             }
             .setNegativeButton(R.string.dialog_cancel, null)
             .show()
