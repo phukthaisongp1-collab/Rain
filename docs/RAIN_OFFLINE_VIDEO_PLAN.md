@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** PR #75 head `5a6076f` passed Android Build #838 end-to-end: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and Install/Launch Smoke. OV-02–OV-07, OV-09–OV-14 and OV-16–OV-17 remain CI-verified. OV-15 Neon integration is implemented in Draft PR #76 (head `ce36f80`); integrated-candidate Android Build #839 is running. OV-08 remains source-reviewed with physical-device acceptance pending. PRs #75 and #76 remain Draft/unmerged.
+- **Implementation status:** PR #75 head `5a6076f` passed Android Build #838 end-to-end. Integrated Draft PR #76 head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed Android Build #843 end-to-end: Lint, Debug APK Build, Unit Tests (first attempt), KVM, Android 16 Instrumentation, and Install/Launch Smoke with stable PID for 30 seconds. OV-15 Neon integration and OV-18 integrated CI are verified. OV-08 remains source-reviewed with physical-device acceptance pending. PRs #75 and #76 remain Draft/unmerged.
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -239,3 +239,14 @@
 - เอกสารนี้อนุมัติการจัดทำแผนและตารางติดตามเท่านั้น ไม่ใช่การอนุมัติให้แก้ source code หรือเผยแพร่แอป
 
 **End of Offline Video Technical Plan**
+
+
+## 8. Integrated Neon CI verification — 2026-11-30
+
+- Draft PR #76 `feature/offline-video-neon-integration` diagnostic head: `022976b4f0e5f254f0b603c354adf7077ef88dd7`.
+- Android Build #843 (`46418576742`) passed all required stages: Lint, Debug APK Build, Unit Tests on attempt 1, KVM acceleration, Android 16 Instrumentation, and Install/Launch Smoke.
+- Smoke evidence: APK installed successfully; RAIN launched; process PID `4595` was detected on check 1 and remained stable for the complete 30-second observation; `SMOKE_RESULT=PASS`.
+- Diagnostics/build artifact `rain-android-build` ID `15378655080` uploaded successfully.
+- The preceding Build #839 smoke failure is resolved at the verification level by this successful follow-up. No app behavior was changed and no smoke assertion was weakened.
+- This is automated Android 16 emulator/CI evidence only. Physical-device acceptance remains pending until the authorized app update is installed and Phase 6 is executed.
+- PR #76 remains Draft and unmerged. No Official APK/GitHub Release was created; Keystore, Signing Certificate, application ID, and Release workflow remain unchanged.
