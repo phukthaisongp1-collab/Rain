@@ -62,7 +62,7 @@ class DownloadRepository(
         require(id > 0)
         val removed: Int = runCatching { manager.remove(id) }.getOrDefault(0)
         if (removed > 0) dismiss(id)
-        return removed > 0L
+        return removed > 0
     }
 
     private fun isFileAvailable(manager: DownloadManager, id: Long): Boolean {
