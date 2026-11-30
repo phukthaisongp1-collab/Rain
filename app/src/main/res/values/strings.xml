@@ -244,4 +244,9 @@
     <string name="downloads_cancel_confirm">Cancel this download? Any partially downloaded file will be removed.</string>
     <string name="downloads_status_missing">File missing</string>
     <string name="downloads_file_missing">The downloaded file is missing or cannot be accessed.</string>
+
+    <string name="tab_group_open_tab">Open tab</string>
+    <string name="tab_group_remove_tab">Remove from group</string>
+    <string name="tab_group_close">Close group</string>
+    <string name="tab_group_close_confirm">Close all %2$d tabs in “%1$s”? Each normal tab will be available in Recently Closed Tabs.</string>
 </resources>
