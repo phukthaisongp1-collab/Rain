@@ -20,7 +20,7 @@ import com.rain.browser.downloads.HlsHttpClient
  * Media3 playback engine behind RAIN's existing PlayerEngine abstraction.
  * It is shared by online and offline playback through RainPlayerView.
  */
-@androidx.media3.common.util.UnstableApi
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class Media3PlayerEngine(
     context: Context,
     surface: Surface,
