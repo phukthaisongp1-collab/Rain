@@ -222,4 +222,23 @@
     <string name="downloads_details_progress">ดาวน์โหลดแล้ว: %1$s / %2$s</string>
     <string name="downloads_details_reason">รหัสเหตุผลจากระบบ: %1$d</string>
     <string name="downloads_details_date">อัปเดตล่าสุด: %1$s</string>
+
+    <string name="menu_tab_groups">กลุ่มแท็บ</string>
+    <string name="tab_groups_empty">ยังไม่มีกลุ่มแท็บ</string>
+    <string name="tab_group_create">สร้างกลุ่มแท็บ</string>
+    <string name="tab_group_name_hint">ชื่อกลุ่ม</string>
+    <string name="tab_group_name_required">กรุณาระบุชื่อกลุ่ม</string>
+    <string name="tab_group_no_tabs_available">ไม่มีแท็บที่สามารถเพิ่มได้</string>
+    <string name="tab_group_label">%1$s (%2$d แท็บ)</string>
+    <string name="tab_group_new_tab">แท็บใหม่</string>
+    <string name="tab_group_select_tabs">เลือกแท็บสำหรับกลุ่มนี้</string>
+    <string name="tab_group_select_at_least_one">กรุณาเลือกอย่างน้อยหนึ่งแท็บ</string>
+    <string name="tab_group_save_failed">บันทึกกลุ่มแท็บไม่สำเร็จ ชื่ออาจว่างหรือซ้ำกับกลุ่มที่มีอยู่</string>
+    <string name="tab_group_view_tabs">ดูแท็บในกลุ่ม</string>
+    <string name="tab_group_add_tabs">เพิ่มแท็บ</string>
+    <string name="tab_group_rename">เปลี่ยนชื่อกลุ่ม</string>
+    <string name="tab_group_ungroup">ยกเลิกการจัดกลุ่ม</string>
+    <string name="tab_group_ungroup_confirm">ลบกลุ่ม “%1$s” แต่คงแท็บทั้งหมดไว้หรือไม่</string>
+    <string name="dialog_continue">ดำเนินการต่อ</string>
+    <string name="dialog_save">บันทึก</string>
 </resources>
