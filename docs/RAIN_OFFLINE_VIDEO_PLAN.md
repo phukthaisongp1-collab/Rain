@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-06, OV-09–OV-14 และ OV-16; OV-02–OV-04 ผ่าน Android Builds #755/#758; OV-11–OV-14 ผ่าน #748; Build #805 กำลังตรวจ head `69f576f` สำหรับงานชุดล่าสุด; OV-07 ใช้ Android DownloadManager ต่อสำหรับ direct MP4/WebM ตามมติ CEO ล่าสุด; PR ยัง Draft/unmerged
+- **Implementation status:** Draft PR #75 มี implementation สำหรับ OV-02–OV-06, OV-09–OV-14 และ OV-16–OV-17; OV-02–OV-04 ผ่าน Android Builds #755/#758; OV-11–OV-14 ผ่าน #748; งานชุดล่าสุดอยู่ระหว่าง CI Build #818 บน head `fb873fc`; Build #805 พบ compile error และ #810 พบ Lint error ซึ่งมี commit แก้ไขแล้ว; OV-07 ใช้ Android DownloadManager ต่อสำหรับ direct MP4/WebM ตามมติ CEO ล่าสุด; PR ยัง Draft/unmerged
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
