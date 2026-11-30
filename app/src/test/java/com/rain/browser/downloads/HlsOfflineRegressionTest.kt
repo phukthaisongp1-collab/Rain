@@ -331,7 +331,7 @@ class HlsOfflineRegressionTest {
             assertEquals(checksum, repository.updateChecksumSha256(queued.id, checksum, now = 7L)!!.checksumSha256)
             assertTrue(repository.like(queued.id, now = 8L)!!.expiresAt == null)
             val unliked = repository.unlike(queued.id, now = 9L)!!
-            assertEquals(9L + 30L * 24L * 60L * 60L * 1000L, unliked.expiresAt)
+            assertEquals(9L + 7L * 24L * 60L * 60L * 1000L, unliked.expiresAt)
 
             val resumed = repository.updatePlaybackState(queued.id, 4_000L, now = 10L)!!
             assertEquals(4_000L, resumed.playbackPositionMs)
@@ -342,30 +342,28 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
-    fun repositoryRejectsHlsProgressAboveSharedFourGigabyteLimit() {
-        val root = Files.createTempDirectory("rain-hls-cap").toFile()
+    fun repositoryAcceptsHlsProgressAboveFourGigabytes() {
+        val root = Files.createTempDirectory("rain-hls-large-progress").toFile()
         val repository = VideoRepository(InMemoryStorage(), root)
         try {
             val record = repository.enqueue(
                 url = "https://media.example/master.m3u8",
-                title = "Cap regression",
+                title = "Large HLS progress",
                 mimeType = HLS_MEDIA_MIME_TYPE,
                 userConfirmedPermission = true,
                 now = 1L
             )
             repository.startHlsTransfer(record.id, now = 2L)
 
-            assertNull(
-                repository.updateHlsProgress(
-                    record.id,
-                    VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES + 1L,
-                    now = 3L
-                )
+            val progressBytes = 4L * 1024L * 1024L * 1024L + 1L
+            val updated = repository.updateHlsProgress(
+                record.id,
+                progressBytes,
+                now = 3L
             )
-            assertEquals(
-                4L * 1024L * 1024L * 1024L,
-                VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES
-            )
+
+            assertNotNull(updated)
+            assertEquals(progressBytes, updated!!.bytesDownloaded)
         } finally {
             root.deleteRecursively()
         }
