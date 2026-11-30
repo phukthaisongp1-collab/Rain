@@ -215,9 +215,6 @@ class HlsMediaRemuxer(
                 muxer.writeSampleData(trackMap[sourceTrack], buffer, bufferInfo)
                 lastPresentationTimes[sourceTrack] = presentationTimeUs
                 sampleCount++
-                require(outputFile.length() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-                    "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-                }
                 extractor.advance()
             }
 
@@ -233,9 +230,6 @@ class HlsMediaRemuxer(
 
     private fun validateOutput(file: File) {
         require(isManagedNonEmptyFile(file)) { "HLS MP4 output is missing or empty." }
-        require(file.length() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-        }
         val prefix = FileInputStream(file).use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
         require(VideoContainerValidator.detect(prefix) == VideoContainerValidator.Container.MP4) {
             "HLS remux output does not have a valid MP4 container signature."
