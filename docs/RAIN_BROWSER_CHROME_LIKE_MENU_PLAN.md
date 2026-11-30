@@ -538,3 +538,14 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Implementation branch: `fix/google-search-homepage-0.1.7-20261201`. Source implementation commit: `e242406b9e912ad2ed08109064451930fa15e27a`. Exact-head CI and PR review are pending.
 - Target: RAIN 0.1.7 follow-up. This work does not authorize PR merge or creation/publication of a 0.1.7 APK/Release.
 - Physical-device verification must occur only after the authorized 0.1.7 update is installed. Keep it separate from GitHub development progress.
+
+
+## 19. CEO-approved Neon Kawaii visual refinement — 2026-12-01 (VR-01)
+
+- The CEO approved using the supplied single-file HTML/CSS/JS cyber-neon UI sample as the primary visual reference for a further RAIN visual refinement. The sample demonstrates the desired composition: dark navy atmosphere, restrained cyan/violet/pink neon, subtle rain and circuit-grid texture, a cute mascot, two-column tab cards, a compact browser bar, and a centered confirmation dialog.
+- This is a visual refinement of the existing Neon Cyberpunk Kawaii system (P3-07–P3-11), not a new browser architecture or feature scope. Implement natively in the existing Android/Kotlin UI; do not embed the sample HTML as the browser UI or replace the existing WebView/browser shell.
+- Apply the visual language consistently to RAIN-owned screens and popups. Start with the browser shell, tab overview, and shared app-owned dialog surfaces, then propagate the same shared components/tokens to the remaining app-owned screens already covered by the Neon specification.
+- Use the existing local mascot/vector asset where suitable; do not use emoji as a substitute for final mascot artwork. Rain/grid decoration must remain subtle, performant, non-interactive, and must never overlay or alter website-rendered WebView content or Android system-owned UI.
+- Do not add decorative controls that have no real action. Existing actions, tab/session behavior, address-bar behavior, navigation guards, repositories, security policy, localization, accessibility, and persistence must remain unchanged.
+- User acceptance is explicitly visual and remains pending: a passing build/CI or PR merge does not mean the CEO has accepted the appearance. After the authorized update is installed, the CEO will review the actual app; if the appearance is not satisfactory, record the feedback and revise the visual implementation before calling the design accepted.
+- Implementation branch: `design/neon-kawaii-visual-refresh-0.1.7`. No PR merge, Official APK, GitHub Release, Keystore/signing change, or Release workflow change is authorized by this task.
