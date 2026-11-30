@@ -90,6 +90,7 @@ Run independent batches in parallel where the device and test data permit. Keep 
 | C — Tabs/session | Not run | — | — | — |
 | D — Data/storage | Not run | — | — | — |
 | E — RAIN integrations | Not run | — | — | — |
+| F — Search Homepage | Not run | — | — | — |
 
 ## Acceptance and release gate
 
