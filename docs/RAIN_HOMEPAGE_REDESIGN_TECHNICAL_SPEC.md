@@ -229,15 +229,14 @@ The following are hard gates; they must not be silently resolved by scraping or 
 - Adding a translation service, paid data subscription, server/backend or new dependency without approval.
 - Merging PRs, publishing an Official APK or creating a GitHub Release.
 
-## 11. Owner decisions still required
+## 11. Owner decisions and confirmations
 
-1. Approve the proposed dashboard ordering and combined slot-5 presentation.
-2. Select/approve Windy integration only after reviewing the actual license and price; website-only is the safe fallback.
-3. Select a translation provider and approve any cost/data transfer, or accept original-language fallback.
-4. Confirm which stock market/instruments and chart timeframe Investing.com should show.
-5. Approve proposed refresh intervals and card limits, or provide alternatives.
+1. **Confirmed 2026-11-30:** RAIN is strictly non-commercial: no advertising, paid features, subscriptions or other monetization. Non-commercial data licenses may be considered, subject to their remaining attribution, redistribution and embedding terms.
+2. **Open:** Confirm which stock market/instruments to show (Thailand SET, US indices, or both). A chart timeframe can be user-selectable if the approved free source supports it.
+3. Approve the proposed native dashboard integration plan and final source shortlist before source-code implementation.
+4. Proposed dashboard ordering, combined slot-5 presentation, refresh intervals and card limits remain proposals unless separately approved.
 
-**Implementation status:** Not started. This is a planning/specification document only. No application source code, manifest, dependencies, release settings, Keystore, Signing Certificate or Release workflow were changed.
+**Implementation status:** Not started. Strictly non-commercial distribution is confirmed; source selection and file-level plan approval remain pending. This is a planning/specification document only. No application source code, manifest, dependencies, release settings, Keystore, Signing Certificate or Release workflow were changed.
 
 
 ## 13. Initial free-source research outcome (2026-11-30)
