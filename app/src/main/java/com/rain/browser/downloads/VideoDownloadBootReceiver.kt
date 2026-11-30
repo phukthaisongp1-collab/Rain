@@ -22,7 +22,13 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-                    ?: return@Thread
+                    ?: run {
+                        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                            .edit()
+                            .putStringSet(PENDING_RESUME_IDS, emptySet())
+                            .apply()
+                        return@Thread
+                    }
                 val managedDirectory = File(moviesDirectory, "RAIN")
                 val storage = SqliteStorage(context)
                 try {
@@ -40,12 +46,10 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                         if (stopped?.status == VideoStatus.CANCELED) interruptedIds += record.id
                     }
 
-                    if (interruptedIds.isNotEmpty()) {
-                        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-                            .edit()
-                            .putStringSet(PENDING_RESUME_IDS, interruptedIds)
-                            .apply()
-                    }
+                    context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                        .edit()
+                        .putStringSet(PENDING_RESUME_IDS, interruptedIds)
+                        .apply()
                 } finally {
                     storage.close()
                 }
