@@ -53,8 +53,9 @@ internal class BrowserMenuSheet(
             setPadding(dp(20), dp(10), dp(20), dp(12))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFFFFF9F0.toInt(), 0xFFFFF2E8.toInt())
+                intArrayOf(0xFF111A38.toInt(), 0xFF070B20.toInt())
             ).apply {
+                setStroke(dp(2), 0xFF49F2FF.toInt())
                 cornerRadii = floatArrayOf(
                     dp(22).toFloat(), dp(22).toFloat(),
                     dp(22).toFloat(), dp(22).toFloat(),
@@ -65,7 +66,7 @@ internal class BrowserMenuSheet(
 
         val handle = View(context).apply {
             background = GradientDrawable().apply {
-                setColor(0xFFE6B9C5.toInt())
+                setColor(0xFFFF59D6.toInt())
                 cornerRadius = dp(3).toFloat()
             }
         }
@@ -75,10 +76,10 @@ internal class BrowserMenuSheet(
         })
 
         val decorationRow = TextView(context).apply {
-            text = "☁   ♡   ✦   ♡   ☁"
+            text = "✦   ◇   ✧   ◇   ✦"
             textSize = 15f
             gravity = Gravity.CENTER
-            setTextColor(0xFFCD97AA.toInt())
+            setTextColor(0xFFFF59D6.toInt())
         }
         root.addView(decorationRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -100,7 +101,7 @@ internal class BrowserMenuSheet(
         }
         header.addView(TextView(context).apply {
             text = title
-            setTextColor(0xFF392B2F.toInt())
+            setTextColor(0xFFECF7FF.toInt())
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             contentDescription = title
@@ -143,6 +144,12 @@ internal class BrowserMenuSheet(
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     minimumHeight = dp(62)
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    background = GradientDrawable().apply {
+                        setColor(0xFF182449.toInt())
+                        setStroke(dp(1), 0xFF4C9EFF.toInt())
+                        cornerRadius = dp(12).toFloat()
+                    }
                     isEnabled = action.enabled
                     alpha = if (action.enabled) 1f else 0.38f
                     isClickable = action.enabled
@@ -157,7 +164,7 @@ internal class BrowserMenuSheet(
                 }
                 val icon = ImageView(context).apply {
                     setImageResource(action.iconRes)
-                    imageTintList = android.content.res.ColorStateList.valueOf(0xFF70A6DA.toInt())
+                    imageTintList = android.content.res.ColorStateList.valueOf(0xFF49F2FF.toInt())
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
@@ -185,7 +192,7 @@ internal class BrowserMenuSheet(
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(6) })
 
-        val divider = View(context).apply { setBackgroundColor(0x55E6B9C5.toInt()) }
+        val divider = View(context).apply { setBackgroundColor(0xCCFF59D6.toInt()) }
         root.addView(divider, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             dp(1)
@@ -199,7 +206,7 @@ internal class BrowserMenuSheet(
         sections.forEach { section ->
             content.addView(TextView(context).apply {
                 text = section.title.uppercase()
-                setTextColor(0xFF719FC8.toInt())
+                setTextColor(0xFF49F2FF.toInt())
                 textSize = 11f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER_VERTICAL
