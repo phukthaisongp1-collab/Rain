@@ -318,11 +318,11 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 | Task | Area | Scope | Status | Acceptance / evidence |
 |---|---|---|---|---|
 | OV-20 | Source/engine audit | Inspect RainPlayerView, PlayerEngine, MediaPlayerEngine, bridge, source validator, HLS registry, Online/Offline lifecycle and current dependencies | **Source review completed 2026-12-01** | Baseline and gaps recorded in RAIN_VIDEO_PLAYER_SPEC.md |
-| OV-21 | Detection/resolution | Improve HTML5 video and safe network media detection; dynamic video elements; separate playback validation from download authorization | Planned | VP-AC-01, 02, 06, 13 |
-| OV-22 | Playback Takeover | Pause website video, show download choice, route both choices into the same RAIN Player, prevent duplicate/overlapping playback, restore correctly on close | Planned | VP-AC-03, 04, 05 |
-| OV-23 | Online formats/engine | Verify MP4/WebM and implement supported public HLS VOD playback/track handling behind PlayerEngine; select minimum reliable engine | Planned | VP-AC-06, 07, 08, 09 |
-| OV-24 | Shared Player UX | Refine shared Online/Offline Player layout, overlays, controls, responsive behavior, accessibility and Neon styling; preserve current gestures and controls | Planned | VP-AC-10, 11, 12, 14 |
-| OV-25 | Automated verification | Unit/instrumentation tests for detection, source resolution, handoff lifecycle, engine states and regressions; exact-head Android CI | Planned | VP-AC-15, 16 |
+| OV-21 | Detection/resolution | Improve HTML5 video and safe network media detection; dynamic video elements; separate playback validation from download authorization | **Implementation in progress** | VP-AC-01, 02, 06, 13 |
+| OV-22 | Playback Takeover | Pause website video, show download choice, route both choices into the same RAIN Player, prevent duplicate/overlapping playback, restore correctly on close | **Implementation in progress** | VP-AC-03, 04, 05 |
+| OV-23 | Online formats/engine | Verify MP4/WebM and implement supported public HLS VOD/live playback/track handling behind PlayerEngine; select minimum reliable engine | **Implementation in progress** | VP-AC-06, 07, 08, 09 |
+| OV-24 | Shared Player UX | Refine shared Online/Offline Player layout, overlays, controls, responsive behavior, accessibility and Neon styling; preserve current gestures and controls | **Implementation in progress** | VP-AC-10, 11, 12, 14 |
+| OV-25 | Automated verification | Unit/instrumentation tests for detection, source resolution, handoff lifecycle, engine states and regressions; exact-head Android CI | **Tests added; exact-head CI pending** | VP-AC-15, 16 |
 | OV-19 extension | Device acceptance | Add Player/takeover cases to consolidated Phase 6; run only after authorized update is installed | **Not run — mandatory post-update gate** | VP-AC-17 and Phase 6 Batch E cases |
 
 ### 15.3 Required playback flow
@@ -358,3 +358,14 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 9 for VP-AC-01 through VP-AC-17. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
 
 **Progress accounting:** OV-20 source audit is complete. OV-21–OV-25 are approved development scope and are not yet implemented. OV-19/Phase 6 physical-device acceptance remains separate and Not run until the authorized update is installed.
+
+
+### 15.7 Implementation progress — PR #83
+
+- Draft PR #83 is open on `feature/youtube-like-player-takeover-0.1.7`; source implementation is underway.
+- Media3 1.11.1 is integrated behind the shared PlayerEngine; secure OkHttp playback transport reuses RAIN's existing HLS DNS/socket and URL checks without a fixed total-call timeout for streaming.
+- Shared Player overlays and track/quality controls have been refined; current gestures and Offline Player reuse remain.
+- Playback source resolver and HLS playback validator are implemented on the branch. HLS playback accepts live/VOD playlist forms and separate audio/subtitle renditions where Media3 supports them; Offline HLS download remains governed by the existing stricter VOD parser.
+- The website bridge now reports same-document PerformanceResourceTiming media candidates for MP4/WebM/HLS. Opaque Blob sources are handed off only when exactly one safe underlying source can be identified.
+- Both download-choice actions now route supported sources to RAIN Player; cancel restores the website video. Download rights confirmation and download flow remain unchanged.
+- Unit tests were added for HLS playback validation and source resolution boundaries. Android Build #920 was pending on an earlier PR head; current latest-head CI and all device tests remain unverified.
