@@ -36,10 +36,9 @@ object HlsPlaybackPlaylistValidator {
             lines.drop(1).forEach { line ->
                 when {
                     line.startsWith("#EXT-X-STREAM-INF:", true) -> awaitingVariantUri = true
-                    line.startsWith("#EXT-X-MEDIA:", true) ||
-                        line.startsWith("#EXT-X-I-FRAME-STREAM-INF:", true) -> {
+                    line.startsWith("#EXT-X-MEDIA:", true) -> validateUriAttribute(baseUrl, line)
+                    line.startsWith("#EXT-X-I-FRAME-STREAM-INF:", true) ->
                         validateUriAttribute(baseUrl, line, required = true)
-                    }
                     line.startsWith("#EXT-X-KEY:", true) -> validateKey(baseUrl, line)
                     awaitingVariantUri && !line.startsWith("#") -> {
                         HlsPlaylistUrlPolicy.resolveHttpUrl(baseUrl, line)
