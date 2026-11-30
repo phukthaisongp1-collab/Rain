@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadataRetriever
@@ -147,7 +148,7 @@ class RainPlayerView(
         controls = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(6), dp(10), dp(8))
-            setBackgroundColor(0x99000000.toInt())
+            setBackgroundColor(0xEE101A38.toInt())
         }
         val top = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(textButton("×") { closePlayer() }, LinearLayout.LayoutParams(dp(40), dp(42)))
@@ -172,8 +173,8 @@ class RainPlayerView(
         total = timeLabel("00:00")
         seek = SeekBar(host).apply {
             max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.RED)
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.RED)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 89, 214))
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(bar: SeekBar?) {
@@ -222,7 +223,7 @@ class RainPlayerView(
 
         preview = ImageView(host).apply { visibility = View.GONE; scaleType = ImageView.ScaleType.CENTER_CROP }
         previewTime = timeLabel("").apply {
-            visibility = View.GONE; gravity = Gravity.CENTER; setBackgroundColor(0xCC202020.toInt())
+            visibility = View.GONE; gravity = Gravity.CENTER; setBackgroundColor(0xEE182449.toInt())
         }
         addView(preview, LayoutParams(dp(144), dp(82), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(110) })
         addView(previewTime, LayoutParams(dp(144), dp(24), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(86) })
@@ -236,7 +237,7 @@ class RainPlayerView(
             textSize = 18f
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            setBackgroundColor(0xCC101010.toInt())
+            setBackgroundColor(0xEE101A38.toInt())
         }
         addView(seekIndicator, LayoutParams(dp(150), dp(48), Gravity.CENTER))
         attachGestures()
@@ -623,11 +624,18 @@ class RainPlayerView(
 
     private fun imageButton(icon: Int, description: String, action: () -> Unit) = ImageButton(host).apply {
         setImageResource(icon); contentDescription = description; setBackgroundColor(Color.TRANSPARENT)
-        setColorFilter(Color.WHITE); setOnClickListener { action() }
+        setColorFilter(Color.rgb(73, 242, 255)); setOnClickListener { action() }
     }
 
     private fun textButton(label: String, action: () -> Unit) = TextView(host).apply {
-        text = label; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE)
+        text = label; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.rgb(236, 247, 255))
+        background = GradientDrawable().apply {
+            setColor(Color.rgb(24, 36, 73))
+            setStroke(dp(1), Color.rgb(255, 89, 214))
+            cornerRadius = dp(10).toFloat()
+        }
+        isClickable = true
+        isFocusable = true
         setOnClickListener { action() }
     }
 

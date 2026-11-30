@@ -14,14 +14,20 @@ import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Bundle
+import android.os.Parcel
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.LocaleList
 import android.os.Environment
 import android.provider.Settings
+import android.print.PrintManager
+import android.print.PrintAttributes
 import android.view.KeyEvent
 import android.util.Rational
+import android.util.Base64
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -32,6 +38,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
 import android.content.ClipData
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import android.speech.RecognizerIntent
 import android.widget.LinearLayout
 import org.json.JSONArray
@@ -39,6 +47,8 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import android.content.Intent
+import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.PermissionRequest
@@ -66,10 +76,25 @@ import com.rain.browser.network.WebProtectionManager
 import com.rain.browser.network.WebProtectionPresentation
 import com.rain.browser.permissions.PermissionManager
 import com.rain.browser.data.BookmarkRepository
+import com.rain.browser.data.DownloadRepository
+import com.rain.browser.data.DownloadEntry
 import com.rain.browser.data.HistoryRepository
 import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
+import com.rain.browser.data.RecentlyClosedRepository
+import com.rain.browser.data.TabSessionRepository
+import com.rain.browser.data.TabGroupRepository
+import com.rain.browser.data.TabGroup
+import com.rain.browser.data.TabSessionEntry
+import com.rain.browser.data.SavedPageRepository
 import com.rain.browser.data.VideoRepository
+import com.rain.browser.player.VideoPlayerActivity
+import com.rain.browser.downloads.VideoDownloadErrorSanitizer
+import com.rain.browser.downloads.VideoDownloadBootReceiver
+import com.rain.browser.downloads.VideoContainerValidator
+import com.rain.browser.downloads.ManagedVideoPathPolicy
+import com.rain.browser.data.VideoStatus
+import com.rain.browser.data.VideoRecord
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.library.VideoLibraryActivity
 import com.rain.browser.player.RainPlayerView
@@ -82,6 +107,7 @@ import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.security.MessageDigest
 import com.rain.browser.data.SqliteStorage
@@ -107,12 +133,18 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var historyRepository: HistoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var resumeRepository: ResumeRepository
+    private lateinit var tabSessionRepository: TabSessionRepository
+    private lateinit var recentlyClosedRepository: RecentlyClosedRepository
+    private lateinit var downloadRepository: DownloadRepository
+    private lateinit var tabGroupRepository: TabGroupRepository
+    private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
     private var pendingVideoDownload: PendingVideoDownload? = null
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private val hlsExecutor = Executors.newSingleThreadExecutor()
     private val hlsPlaylistRegistries = ConcurrentHashMap<WebView, HlsPlaylistRegistry>()
+    private val pendingAllowedNavigationUrls = WeakHashMap<WebView, String>()
     private val systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
     private var fullscreenCustomView: View? = null
     private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -138,7 +170,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var lastWebProtectionPageUrl: String? = null
     private var lastWebProtectionView: WebView? = null
     private var lastWebProtectionDecision: WebProtectionManager.Decision? = null
-    private var searchEngine = SearchEngine.DUCKDUCKGO
+    private var searchEngine = SearchEngine.GOOGLE
 
     private data class HomeShortcut(val name: String, val url: String)
 
@@ -168,8 +200,9 @@ class MainActivity : Activity(), WebViewCallbacks {
     private enum class VideoFitMode { FIT, CROP }
 
     private var videoFitMode = VideoFitMode.FIT
+    private var pendingCameraImageUri: Uri? = null
+    private var pendingCameraImageFile: File? = null
     private val playerValidationExecutor = Executors.newSingleThreadExecutor()
-    private val promptedMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
@@ -183,8 +216,8 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.rgb(15, 23, 42)
+        window.statusBarColor = Color.rgb(7, 11, 32)
+        window.navigationBarColor = Color.rgb(7, 11, 32)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         setContentView(R.layout.activity_main)
@@ -193,13 +226,18 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         tabManager = TabManager()
         desktopModeManager = DesktopModeManager(this)
-        webViewFactory = WebViewFactory(this)
         permissionManager = PermissionManager(this)
         val storage = SqliteStorage(this)
+        savedPageRepository = SavedPageRepository(this, storage)
+        webViewFactory = WebViewFactory(this)
         bookmarkRepository = BookmarkRepository(storage)
         historyRepository = HistoryRepository(storage)
         settingsRepository = SettingsRepository(storage)
         resumeRepository = ResumeRepository(storage)
+        tabSessionRepository = TabSessionRepository(storage)
+        recentlyClosedRepository = RecentlyClosedRepository(storage)
+        downloadRepository = DownloadRepository(storage, contentResolver)
+        tabGroupRepository = TabGroupRepository(storage)
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
             videoRepository = VideoRepository(storage, managedVideoDirectory)
@@ -209,18 +247,57 @@ class MainActivity : Activity(), WebViewCallbacks {
                 managedVideoDirectory
             )
         }
+        val bootPreferences = getSharedPreferences(
+            VideoDownloadBootReceiver.PREFERENCES,
+            MODE_PRIVATE
+        )
+        val pendingRebootResumeIds = bootPreferences
+            .getStringSet(VideoDownloadBootReceiver.PENDING_RESUME_IDS, emptySet())
+            .orEmpty()
+            .toList()
         videoDownloadCoordinator?.let { coordinator ->
             storageExecutor.execute {
+                // Reconcile direct DownloadManager requests on every startup, even when
+                // HLS transfers also need an explicit resume prompt.
                 runCatching { coordinator.reconcileAll() }
-                val hasRecoverableHls = videoRepository?.list()?.any {
+
+                val bootInterruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
+                    videoRepository?.get(id)?.takeIf {
+                        it.status == VideoStatus.CANCELED
+                    }
+                }
+                val pausedHlsRecords = videoRepository?.list().orEmpty().filter {
                     it.mimeType == HLS_MEDIA_MIME_TYPE &&
                         it.status in setOf(
-                            com.rain.browser.data.VideoStatus.QUEUED,
-                            com.rain.browser.data.VideoStatus.DOWNLOADING,
-                            com.rain.browser.data.VideoStatus.VERIFYING
+                            VideoStatus.QUEUED,
+                            VideoStatus.DOWNLOADING,
+                            VideoStatus.VERIFYING
                         )
-                } == true
-                if (hasRecoverableHls) runCatching { HlsDownloadService.recover(this@MainActivity) }
+                }
+                if (pausedHlsRecords.isNotEmpty() && !HlsDownloadService.isRunning()) {
+                    pausedHlsRecords.forEach { record ->
+                        videoRepository?.markHlsCanceled(record.id)
+                    }
+                }
+                val interruptedHlsRecords = pausedHlsRecords.mapNotNull { record ->
+                    videoRepository?.get(record.id)?.takeIf {
+                        it.status == VideoStatus.CANCELED
+                    }
+                }
+                val interruptedRecords = (bootInterruptedRecords + interruptedHlsRecords)
+                    .distinctBy { it.id }
+
+                if (interruptedRecords.isNotEmpty()) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            showRebootResumePrompt(interruptedRecords)
+                        }
+                    }
+                } else {
+                    bootPreferences.edit()
+                        .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
+                        .apply()
+                }
             }
         }
         videoFitMode = runCatching {
@@ -230,17 +307,48 @@ class MainActivity : Activity(), WebViewCallbacks {
                     .orEmpty()
             )
         }.getOrDefault(VideoFitMode.FIT)
-        searchEngine = runCatching { SearchEngine.valueOf(settingsRepository.searchEngine) }.getOrDefault(SearchEngine.DUCKDUCKGO)
+        searchEngine = runCatching { SearchEngine.valueOf(settingsRepository.searchEngine) }.getOrDefault(SearchEngine.GOOGLE)
+        pendingCameraImageUri = savedInstanceState?.getString(STATE_PENDING_CAMERA_URI)?.let(Uri::parse)
+        pendingCameraImageFile = savedInstanceState?.getString(STATE_PENDING_CAMERA_FILE)?.let(::File)
         applyAutomaticHistoryRetention()
         cleanupExpiredResumeEntries()
         bindViews()
         bindActions()
-        restoreTabs(savedInstanceState)
+        restoreTabs()
         handleVideoNotificationIntent(intent)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,
             systemBackCallback
         )
+    }
+
+    private fun showRebootResumePrompt(records: List<VideoRecord>) {
+        getSharedPreferences(VideoDownloadBootReceiver.PREFERENCES, MODE_PRIVATE)
+            .edit()
+            .remove(VideoDownloadBootReceiver.PENDING_RESUME_IDS)
+            .apply()
+        if (records.isEmpty()) return
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.offline_resume_after_reboot_title)
+            .setMessage(getString(R.string.offline_resume_after_reboot_message, records.size))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.offline_resume_after_reboot_action) { _, _ ->
+                storageExecutor.execute {
+                    records.forEach { record ->
+                        runCatching {
+                            if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+                                val queued = videoRepository?.resetForRetry(record.id)
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับดาวน์โหลดต่อได้")
+                                HlsDownloadService.start(this@MainActivity, queued.id)
+                            } else {
+                                videoDownloadCoordinator?.retry(record.id)
+                                    ?: throw IllegalStateException("บริการดาวน์โหลดวิดีโอไม่พร้อมใช้งาน")
+                            }
+                        }
+                    }
+                }
+            }
+            .show()
     }
 
     private fun bindViews() {
@@ -409,7 +517,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
 
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("เลือกแหล่งวิดีโอหรือ HLS Playlist")
                 .setItems(options.map { it.label }.toTypedArray()) { _, which ->
                     options.getOrNull(which)?.let { selected ->
@@ -423,7 +531,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showHlsDownloadConfirmation(url: String, pageTitle: String) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด HLS")
             .setMessage(
                 "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลด Playlist นี้ RAIN จะดึง Playlist หลังจากคุณเลือกเท่านั้น " +
@@ -437,7 +545,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun fetchAndParseHlsPlaylist(url: String, pageTitle: String) {
-        val progress = AlertDialog.Builder(this)
+        val progress = RainAlertDialogBuilder(this)
             .setTitle("กำลังตรวจสอบ HLS Playlist")
             .setMessage("กำลังดึง Playlist โดยไม่ใช้ข้อมูลเข้าสู่ระบบจากเว็บไซต์")
             .setCancelable(false)
@@ -461,7 +569,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         )
                     }
                 }.onFailure { error ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle("ไม่สามารถอ่าน HLS Playlist ได้")
                         .setMessage(error.message ?: "ไม่สามารถตรวจสอบ Playlist นี้ได้")
                         .setPositiveButton(R.string.dialog_close, null)
@@ -475,7 +583,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val labels = variants.mapIndexed { index, variant ->
             "${index + 1}. ${variant.label}\n${variant.url}"
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("เลือกคุณภาพ HLS")
             .setItems(labels) { _, which ->
                 variants.getOrNull(which)?.let { fetchAndParseHlsPlaylist(it.url, pageTitle) }
@@ -502,7 +610,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             appendLine()
             append("ตรวจสอบโครงสร้าง HLS สำเร็จ พร้อมเริ่มดาวน์โหลดหลังยืนยัน")
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("HLS Playlist พร้อมดาวน์โหลด")
             .setMessage(details)
             .setPositiveButton("ยืนยันและดาวน์โหลด") { _, _ ->
@@ -513,19 +621,43 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
                 storageExecutor.execute {
                     val created = runCatching {
-                        repository.enqueue(
-                            url = playlistUrl,
-                            title = pageTitle.ifBlank { "HLS Video" },
-                            mimeType = HLS_MEDIA_MIME_TYPE,
-                            userConfirmedPermission = true
-                        )
+                        val existing = findExistingVideo(repository, playlistUrl)
+                        if (existing != null) {
+                            Triple(existing, false, false)
+                        } else {
+                            val retryable = repository.findByUrl(playlistUrl).firstOrNull {
+                                it.status in RETRYABLE_VIDEO_STATUSES
+                            }
+                            if (retryable != null) {
+                                val queued = repository.resetForRetry(retryable.id)
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์ HLS เดิมสำหรับดาวน์โหลดทดแทนได้")
+                                Triple(queued, true, true)
+                            } else {
+                                val queued = repository.enqueue(
+                                    url = playlistUrl,
+                                    title = pageTitle.ifBlank { "HLS Video" },
+                                    mimeType = HLS_MEDIA_MIME_TYPE,
+                                    userConfirmedPermission = true
+                                )
+                                Triple(queued, true, false)
+                            }
+                        }
                     }
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
-                        created.onSuccess { record ->
+                        created.onSuccess { (record, shouldStart, isReplacement) ->
+                            if (!shouldStart) {
+                                showExistingVideoStatus(record)
+                                return@onSuccess
+                            }
                             runCatching { HlsDownloadService.start(this, record.id) }
                                 .onSuccess {
-                                    Toast.makeText(this, "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(
+                                        this,
+                                        if (isReplacement) "เริ่มดาวน์โหลด HLS ใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                                        else "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
@@ -569,7 +701,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             "${index + 1}. ${quality} · ${source.mimeType.removePrefix("video/")}\n${source.url}"
         }.toTypedArray()
 
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(
                 if (hasDistinctQualityVariants) "เลือกคุณภาพวิดีโอ"
                 else "เลือกแหล่งวิดีโอ"
@@ -601,7 +733,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         source: DetectedVideoSource,
         webView: WebView
     ) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด")
             .setMessage(
                 "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลดและเก็บวิดีโอนี้ไว้ใช้งาน " +
@@ -650,23 +782,180 @@ class MainActivity : Activity(), WebViewCallbacks {
             .show()
     }
 
+    private fun showExistingVideoOrContinue(sourceUrl: String, onNoExisting: () -> Unit) {
+        val repository = videoRepository
+        if (repository == null) {
+            onNoExisting()
+            return
+        }
+        storageExecutor.execute {
+            val lookup = runCatching { findExistingVideo(repository, sourceUrl) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                lookup.onSuccess { existing ->
+                    if (existing == null) onNoExisting() else showExistingVideoStatus(existing)
+                }.onFailure { error ->
+                    RainAlertDialogBuilder(this)
+                        .setTitle("ตรวจสอบรายการวิดีโอไม่สำเร็จ")
+                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการดาวน์โหลดเดิมได้")
+                        .setPositiveButton(R.string.dialog_close, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    /** Must run on storageExecutor so the final duplicate check and enqueue stay serialized. */
+    private fun findExistingVideo(repository: VideoRepository, sourceUrl: String): VideoRecord? {
+        val matches = repository.findByUrl(sourceUrl)
+        val active = matches.firstOrNull {
+            it.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
+        }
+        if (active != null) return active
+
+        val managedDirectory = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+            ?.let { File(it, "RAIN") }
+            ?: throw IllegalStateException("RAIN video storage is unavailable.")
+
+        matches.filter { it.status == VideoStatus.READY }.forEach { record ->
+            val file = File(record.filePath)
+            val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)
+            val fileIsPresent = file.isFile && file.length() > 0L
+            val sizeMatches = fileIsPresent && file.length() == record.sizeBytes
+            val containerIsValid = if (sizeMatches && pathIsManaged) {
+                runCatching {
+                    file.inputStream().use {
+                        VideoContainerValidator.detect(it.readNBytes(32)) !=
+                            VideoContainerValidator.Container.UNKNOWN
+                    }
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+
+            if (pathIsManaged && sizeMatches && containerIsValid) return record
+            if (!file.exists()) {
+                repository.markMissing(record.id, "ไม่พบไฟล์วิดีโอในพื้นที่จัดเก็บของ RAIN")
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(
+                            this,
+                            "ไม่พบไฟล์ออฟไลน์เดิม สามารถดาวน์โหลดวิดีโอนี้ใหม่ได้",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            } else {
+                repository.markReadyCorrupted(
+                    record.id,
+                    "ไฟล์วิดีโอไม่ผ่านการตรวจสอบความสมบูรณ์เบื้องต้น"
+                )
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(
+                            this,
+                            "พบไฟล์ออฟไลน์เดิมที่เสียหาย จะดาวน์โหลดไฟล์ใหม่และแทนที่เมื่อผ่านการตรวจสอบ",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun showExistingVideoStatus(record: VideoRecord) {
+        val active = record.status in setOf(
+            VideoStatus.QUEUED,
+            VideoStatus.DOWNLOADING,
+            VideoStatus.VERIFYING
+        )
+        if (active) {
+            val downloaded = android.text.format.Formatter.formatShortFileSize(
+                this,
+                record.bytesDownloaded.coerceAtLeast(0L)
+            )
+            val total = if (record.sizeBytes > 0L) {
+                android.text.format.Formatter.formatShortFileSize(this, record.sizeBytes)
+            } else {
+                "ยังไม่ทราบขนาดทั้งหมด"
+            }
+            val state = when (record.status) {
+                VideoStatus.QUEUED -> "กำลังรอเริ่มดาวน์โหลด"
+                VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
+                else -> "กำลังดาวน์โหลด"
+            }
+            RainAlertDialogBuilder(this)
+                .setTitle("วิดีโอนี้อยู่ในรายการดาวน์โหลดแล้ว")
+                .setMessage("$state\nความคืบหน้า: $downloaded / $total")
+                .setPositiveButton("ดูความคืบหน้า") { _, _ -> launchVideoLibrary() }
+                .setNegativeButton(R.string.dialog_close, null)
+                .show()
+            return
+        }
+
+        RainAlertDialogBuilder(this)
+            .setTitle("มีวิดีโอนี้แบบออฟไลน์แล้ว")
+            .setMessage("พบไฟล์วิดีโอที่ดาวน์โหลดเสร็จและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
+            .setPositiveButton("เปิดวิดีโอออฟไลน์") { _, _ -> openExistingOfflineVideo(record) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun openExistingOfflineVideo(record: VideoRecord) {
+        val file = File(record.filePath)
+        if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
+            videoRepository?.markMissing(record.id, "ไม่พบไฟล์วิดีโอหรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
+            RainAlertDialogBuilder(this)
+                .setTitle("ไม่พบไฟล์วิดีโอ")
+                .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อดาวน์โหลดใหม่")
+                .setPositiveButton(R.string.dialog_close, null)
+                .show()
+            return
+        }
+        startActivity(Intent(this, VideoPlayerActivity::class.java).apply {
+            putExtra(VideoPlayerActivity.EXTRA_PATH, file.absolutePath)
+            putExtra(VideoPlayerActivity.EXTRA_TITLE, record.title)
+            putExtra(VideoPlayerActivity.EXTRA_VIDEO_ID, record.id)
+        })
+    }
+
     private fun startConfirmedVideoDownload(pending: PendingVideoDownload) {
         val repository = videoRepository ?: return
         val coordinator = videoDownloadCoordinator ?: return
         storageExecutor.execute {
             try {
-                val record = repository.enqueue(
-                    url = pending.url,
-                    title = pending.title,
-                    mimeType = pending.mimeType,
-                    userConfirmedPermission = true
-                )
+                val existing = findExistingVideo(repository, pending.url)
+                if (existing != null) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) showExistingVideoStatus(existing)
+                    }
+                    return@execute
+                }
+                val retryableRecord = repository.findByUrl(pending.url).firstOrNull {
+                    it.status in RETRYABLE_VIDEO_STATUSES
+                }
+                val record = if (retryableRecord != null) {
+                    repository.resetForRetry(retryableRecord.id)
+                        ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับดาวน์โหลดทดแทนได้")
+                } else {
+                    repository.enqueue(
+                        url = pending.url,
+                        title = pending.title,
+                        mimeType = pending.mimeType,
+                        userConfirmedPermission = true
+                    )
+                }
                 coordinator.enqueue(record, pending.userAgent)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "เพิ่มวิดีโอลงในรายการดาวน์โหลดแล้ว",
+                            if (retryableRecord != null) {
+                                "เริ่มดาวน์โหลดใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                            } else {
+                                "เพิ่มวิดีโอลงในรายการดาวน์โหลดแล้ว"
+                            },
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -674,9 +963,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             } catch (error: Exception) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
-                        AlertDialog.Builder(this)
+                        RainAlertDialogBuilder(this)
                             .setTitle("ไม่สามารถเริ่มดาวน์โหลดได้")
-                            .setMessage(error.message ?: "แหล่งวิดีโอไม่ผ่านการตรวจสอบ")
+                            .setMessage(VideoDownloadErrorSanitizer.sanitize(error))
                             .setPositiveButton(R.string.dialog_close, null)
                             .show()
                     }
@@ -709,98 +998,549 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showBrowserMenu() {
-        val popupMenu = PopupMenu(this, findViewById(R.id.menu_button))
         val activeTab = tabManager.activeTab
-        val actions = listOf(
-            R.id.back_button to getString(R.string.action_back),
-            R.id.forward_button to getString(R.string.action_forward),
-            R.id.reload_button to if (activeTab?.isLoading == true) {
-                getString(R.string.status_stop)
-            } else {
-                getString(R.string.action_reload)
-            },
-            R.id.home_button to getString(R.string.action_home),
-            R.id.new_tab_button to getString(R.string.action_new_tab),
-            R.id.tabs_button to getString(R.string.tabs_count, tabManager.tabs.size),
-            R.id.bookmarks_button to getString(R.string.action_bookmarks),
-            R.id.history_button to getString(R.string.action_history),
-            R.id.resume_button to getString(R.string.action_resume),
-            R.id.search_engine_button to getString(R.string.search_button, searchEngineLabel()),
-            R.id.private_button to getString(R.string.action_private),
-            R.id.protection_button to getString(R.string.action_protection),
-            R.id.permissions_button to getString(R.string.action_permissions),
-            R.id.desktop_button to getString(R.string.action_display_mode),
-            R.id.zoom_out_button to getString(R.string.action_zoom_out),
-            R.id.zoom_in_button to getString(R.string.action_zoom_in),
-            R.id.text_out_button to getString(R.string.action_text_out),
-            R.id.text_in_button to getString(R.string.action_text_in),
-            R.id.settings_button to getString(R.string.action_settings)
+        val quickActions = listOf(
+            BrowserMenuSheet.QuickAction(
+                id = R.id.back_button.toString(),
+                label = getString(R.string.action_back),
+                iconRes = R.drawable.ic_menu_back,
+                enabled = activeTab?.webView?.canGoBack() == true
+            ),
+            BrowserMenuSheet.QuickAction(
+                id = R.id.forward_button.toString(),
+                label = getString(R.string.action_forward),
+                iconRes = R.drawable.ic_menu_forward,
+                enabled = activeTab?.webView?.canGoForward() == true
+            ),
+            BrowserMenuSheet.QuickAction(
+                id = "share",
+                label = getString(R.string.menu_quick_share),
+                iconRes = R.drawable.ic_menu_share,
+                enabled = activeTab != null && !activeTab.webView.url.isNullOrBlank()
+            ),
+            BrowserMenuSheet.QuickAction(
+                id = "bookmark",
+                label = getString(R.string.menu_quick_bookmark),
+                iconRes = R.drawable.ic_menu_bookmark,
+                enabled = activeTab != null && !activeTab.webView.url.isNullOrBlank()
+            )
         )
 
-        actions.forEachIndexed { order, action ->
-            popupMenu.menu.add(android.view.Menu.NONE, action.first, order, action.second)
-        }
-        popupMenu.menu.add(
-            android.view.Menu.NONE,
-            MENU_DETECT_VIDEO,
-            actions.size,
-            "ตรวจหาวิดีโอเพื่อดาวน์โหลด"
+        val sections = listOf(
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_tabs),
+                listOf(
+                    BrowserMenuSheet.MenuItem(R.id.new_tab_button.toString(), getString(R.string.action_new_tab)),
+                    BrowserMenuSheet.MenuItem(R.id.private_button.toString(), getString(R.string.action_private)),
+                    BrowserMenuSheet.MenuItem(R.id.tabs_button.toString(), getString(R.string.tabs_count, tabManager.tabs.size)),
+                    BrowserMenuSheet.MenuItem("recently_closed", getString(R.string.menu_recently_closed)),
+                    BrowserMenuSheet.MenuItem("tab_groups", getString(R.string.menu_tab_groups))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_browser),
+                listOf(
+                    BrowserMenuSheet.MenuItem(R.id.bookmarks_button.toString(), getString(R.string.action_bookmarks)),
+                    BrowserMenuSheet.MenuItem(R.id.history_button.toString(), getString(R.string.action_history)),
+                    BrowserMenuSheet.MenuItem("downloads", getString(R.string.menu_downloads)),
+                    BrowserMenuSheet.MenuItem(R.id.resume_button.toString(), getString(R.string.action_resume)),
+                    BrowserMenuSheet.MenuItem("saved_pages", getString(R.string.menu_saved_pages))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_page_tools),
+                listOf(
+                    BrowserMenuSheet.MenuItem(
+                        R.id.reload_button.toString(),
+                        if (activeTab?.isLoading == true) getString(R.string.status_stop) else getString(R.string.action_reload)
+                    ),
+                    BrowserMenuSheet.MenuItem("find_in_page", getString(R.string.menu_find_in_page)),
+                    BrowserMenuSheet.MenuItem(R.id.desktop_button.toString(), getString(R.string.action_display_mode)),
+                    BrowserMenuSheet.MenuItem(R.id.zoom_out_button.toString(), getString(R.string.action_zoom_out)),
+                    BrowserMenuSheet.MenuItem(R.id.zoom_in_button.toString(), getString(R.string.action_zoom_in)),
+                    BrowserMenuSheet.MenuItem(R.id.text_out_button.toString(), getString(R.string.action_text_out)),
+                    BrowserMenuSheet.MenuItem(R.id.text_in_button.toString(), getString(R.string.action_text_in)),
+                    BrowserMenuSheet.MenuItem("save_page", getString(R.string.menu_save_page)),
+                    BrowserMenuSheet.MenuItem("print_page", getString(R.string.menu_print_page)),
+                    BrowserMenuSheet.MenuItem("share", getString(R.string.menu_quick_share)),
+                    BrowserMenuSheet.MenuItem(R.id.home_button.toString(), getString(R.string.action_home))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_site_privacy),
+                listOf(
+                    BrowserMenuSheet.MenuItem("site_info", getString(R.string.menu_site_information)),
+                    BrowserMenuSheet.MenuItem("site_permissions", getString(R.string.action_permissions)),
+                    BrowserMenuSheet.MenuItem("clear_data", getString(R.string.menu_clear_browsing_data)),
+                    BrowserMenuSheet.MenuItem(R.id.protection_button.toString(), getString(R.string.action_protection))
+                )
+            ),
+            BrowserMenuSheet.Section(
+                getString(R.string.menu_section_rain),
+                listOf(
+                    BrowserMenuSheet.MenuItem("video_detect", getString(R.string.menu_detect_video)),
+                    BrowserMenuSheet.MenuItem("video_downloads", getString(R.string.menu_video_downloads)),
+                    BrowserMenuSheet.MenuItem(R.id.search_engine_button.toString(), getString(R.string.search_button, searchEngineLabel())),
+                    BrowserMenuSheet.MenuItem(R.id.settings_button.toString(), getString(R.string.action_settings))
+                )
+            )
         )
-        popupMenu.menu.add(
-            android.view.Menu.NONE,
-            MENU_VIDEO_DOWNLOADS,
-            actions.size + 1,
-            "รายการดาวน์โหลดวิดีโอ"
-        )
-        popupMenu.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                MENU_DETECT_VIDEO -> detectVideosOnCurrentPage()
-                MENU_VIDEO_DOWNLOADS -> launchVideoLibrary()
-                else -> findViewById<View>(item.itemId).performClick()
+
+        BrowserMenuSheet(
+            context = this,
+            title = getString(R.string.menu_title),
+            quickActions = quickActions,
+            sections = sections
+        ) { actionId ->
+            when (actionId) {
+                "site_permissions" -> showCurrentSitePermissions()
+                "clear_data" -> showClearBrowsingDataDialog()
+                "save_page" -> saveCurrentPage()
+                "saved_pages" -> showSavedPagesDialog()
+                "downloads" -> showDownloadsDialog()
+                "recently_closed" -> showRecentlyClosedDialog()
+                "tab_groups" -> showTabGroupsDialog()
+                "print_page" -> printCurrentPage()
+                "find_in_page" -> showFindInPageDialog()
+                "site_info" -> showSiteInformationDialog()
+                "share" -> shareCurrentPage()
+                "bookmark" -> addCurrentBookmark()
+                "video_detect" -> detectVideosOnCurrentPage()
+                "video_downloads" -> launchVideoLibrary()
+                else -> actionId.toIntOrNull()?.let { viewId ->
+                    findViewById<View>(viewId)?.performClick()
+                }
             }
-            true
-        }
-        popupMenu.show()
+        }.show()
     }
 
-    private fun restoreTabs(savedInstanceState: Bundle?) {
-        val savedTabs = savedInstanceState?.getParcelableArrayList<Bundle>(STATE_TABS)
-        if (savedTabs.isNullOrEmpty()) {
-            restorePersistedTabs()
+    private fun showDownloadsDialog() {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as? DownloadManager
+        if (manager == null) {
+            RainAlertDialogBuilder(this)
+                .setTitle(R.string.menu_downloads)
+                .setMessage(R.string.download_service_unavailable)
+                .setPositiveButton(R.string.dialog_ok, null)
+                .show()
             return
         }
 
-        savedTabs.forEach { savedTab ->
-            val webView = createTrackedWebView()
-            val tab = tabManager.add(webView)
-            tab.title = savedTab.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
-            tab.url = savedTab.getString(STATE_URL).orEmpty()
-            tab.isDesktopMode = savedTab.getBoolean(STATE_DESKTOP, false)
-            val restored = runCatching { webView.restoreState(savedTab) }.getOrNull()
-            if (tab.url.isBlank()) {
-                showWelcomePage(webView)
-            } else if (restored == null) {
-                loadUrlInTab(tab, tab.url)
+        val entries = downloadRepository.list(manager)
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_downloads)
+            .setNegativeButton(R.string.dialog_close, null)
+
+        if (entries.isEmpty()) {
+            builder.setMessage(R.string.downloads_empty)
+        } else {
+            builder.setItems(entries.map { entry ->
+                val progress = if (entry.totalBytes > 0L) {
+                    "${android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)} / ${android.text.format.Formatter.formatFileSize(this, entry.totalBytes)}"
+                } else {
+                    android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)
+                }
+                "${entry.title.ifBlank { getString(R.string.download_unknown_file) }}\n${downloadStatusLabel(entry.status, entry.fileAvailable)} · $progress"
+            }.toTypedArray()) { _, index ->
+                showDownloadActions(entries[index], manager)
             }
         }
-        tabManager.selectAt(savedInstanceState.getInt(STATE_ACTIVE_INDEX, 0))
-        showActiveTab()
+        builder.show()
+    }
+
+    private fun showDownloadActions(entry: DownloadEntry, manager: DownloadManager) {
+        val actions = buildList {
+            if (entry.status == DownloadManager.STATUS_SUCCESSFUL && entry.fileAvailable) {
+                add(getString(R.string.downloads_action_open))
+            }
+            add(getString(R.string.downloads_action_details))
+            if (entry.status == DownloadManager.STATUS_RUNNING ||
+                entry.status == DownloadManager.STATUS_PENDING ||
+                entry.status == DownloadManager.STATUS_PAUSED
+            ) {
+                add(getString(R.string.downloads_action_cancel))
+            }
+            add(getString(R.string.downloads_action_remove_entry))
+            if (entry.status == DownloadManager.STATUS_SUCCESSFUL && entry.fileAvailable) {
+                add(getString(R.string.downloads_action_delete_file))
+            }
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(entry.title.ifBlank { getString(R.string.download_unknown_file) })
+            .setItems(actions.toTypedArray()) { _, index ->
+                when (actions[index]) {
+                    getString(R.string.downloads_action_open) -> openDownloadedFile(entry, manager)
+                    getString(R.string.downloads_action_details) -> showDownloadDetails(entry)
+                    getString(R.string.downloads_action_cancel) -> confirmCancelDownload(entry, manager)
+                    getString(R.string.downloads_action_remove_entry) -> {
+                        if (downloadRepository.dismiss(entry.id)) {
+                            Handler(Looper.getMainLooper()).post { showDownloadsDialog() }
+                        } else {
+                            Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    getString(R.string.downloads_action_delete_file) -> confirmDeleteDownloadedFile(entry, manager)
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showDownloadDetails(entry: DownloadEntry) {
+        val downloaded = android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)
+        val total = if (entry.totalBytes > 0L) {
+            android.text.format.Formatter.formatFileSize(this, entry.totalBytes)
+        } else {
+            getString(R.string.download_unknown_size)
+        }
+        val details = buildString {
+            appendLine(getString(R.string.downloads_details_status, downloadStatusLabel(entry.status, entry.fileAvailable)))
+            appendLine(getString(R.string.downloads_details_source, entry.sourceUrl))
+            appendLine(getString(R.string.downloads_details_type, entry.mimeType ?: getString(R.string.download_unknown_type)))
+            appendLine(getString(R.string.downloads_details_progress, downloaded, total))
+            if (entry.reason != 0) appendLine(getString(R.string.downloads_details_reason, entry.reason))
+            if (entry.lastModified > 0L) {
+                append(getString(R.string.downloads_details_date, android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", entry.lastModified)))
+            }
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.downloads_action_details)
+            .setMessage(details)
+            .setPositiveButton(R.string.dialog_ok, null)
+            .show()
+    }
+
+    private fun confirmCancelDownload(entry: DownloadEntry, manager: DownloadManager) {
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.downloads_action_cancel)
+            .setMessage(R.string.downloads_cancel_confirm)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.downloads_action_cancel) { _, _ ->
+                val removed: Int = runCatching { manager.remove(entry.id) }.getOrDefault(0)
+                if (removed > 0) {
+                    Toast.makeText(this, R.string.downloads_cancelled, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDeleteDownloadedFile(entry: DownloadEntry, manager: DownloadManager) {
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.downloads_action_delete_file)
+            .setMessage(getString(R.string.downloads_delete_file_confirm, entry.title))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.downloads_action_delete_file) { _, _ ->
+                if (downloadRepository.deleteFile(manager, entry.id)) {
+                    Toast.makeText(this, R.string.downloads_file_deleted, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, R.string.downloads_action_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun openDownloadedFile(entry: DownloadEntry, manager: DownloadManager) {
+        if (!entry.fileAvailable) {
+            Toast.makeText(this, R.string.downloads_file_missing, Toast.LENGTH_LONG).show()
+            return
+        }
+        val uri = runCatching { manager.getUriForDownloadedFile(entry.id) }.getOrNull()
+        if (uri == null) {
+            Toast.makeText(this, R.string.downloads_open_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        val mimeType = runCatching { manager.getMimeTypeForDownloadedFile(entry.id) }.getOrNull()
+            ?: entry.mimeType
+            ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            Toast.makeText(this, R.string.downloads_open_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun downloadStatusLabel(status: Int, fileAvailable: Boolean = true): String = when {
+        status == DownloadManager.STATUS_SUCCESSFUL && !fileAvailable -> getString(R.string.downloads_status_missing)
+        status == DownloadManager.STATUS_PENDING -> getString(R.string.downloads_status_pending)
+        status == DownloadManager.STATUS_RUNNING -> getString(R.string.downloads_status_running)
+        status == DownloadManager.STATUS_PAUSED -> getString(R.string.downloads_status_paused)
+        status == DownloadManager.STATUS_SUCCESSFUL -> getString(R.string.downloads_status_successful)
+        status == DownloadManager.STATUS_FAILED -> getString(R.string.downloads_status_failed)
+        else -> getString(R.string.downloads_status_unknown)
+    }
+
+    private fun showClearBrowsingDataDialog() {
+        val categories = arrayOf(
+            getString(R.string.menu_clear_history),
+            getString(R.string.menu_clear_cache),
+            getString(R.string.menu_clear_cookies),
+            getString(R.string.menu_clear_website_storage)
+        )
+        val selected = booleanArrayOf(false, false, false, false)
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_clear_browsing_data)
+            .setMultiChoiceItems(categories, selected) { _, which, isChecked ->
+                selected[which] = isChecked
+            }
+            .setMessage(R.string.menu_clear_data_warning)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.menu_clear_action) { _, _ ->
+                if (selected.none { it }) {
+                    Toast.makeText(this, R.string.menu_clear_nothing_selected, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+
+                val completed = mutableListOf<String>()
+                val failures = mutableListOf<String>()
+                if (selected[0]) {
+                    runCatching { historyRepository.clear() }
+                        .onSuccess { completed.add(categories[0]) }
+                        .onFailure { failures.add(categories[0]) }
+                }
+                if (selected[1]) {
+                    runCatching {
+                        tabManager.tabs.forEach { it.webView.clearCache(true) }
+                    }.onSuccess { completed.add(categories[1]) }
+                        .onFailure { failures.add(categories[1]) }
+                }
+                if (selected[2]) {
+                    runCatching {
+                        CookieManager.getInstance().removeAllCookies {
+                            completed.add(categories[2])
+                            if (!isFinishing && !isDestroyed) {
+                                showClearBrowsingDataResult(completed, failures)
+                            }
+                        }
+                    }.onFailure { failures.add(categories[2]) }
+                }
+                if (selected[3]) {
+                    runCatching { WebStorage.getInstance().deleteAllData() }
+                        .onSuccess { completed.add(categories[3]) }
+                        .onFailure { failures.add(categories[3]) }
+                }
+
+                if (!selected[2] || categories[2] in failures) {
+                    showClearBrowsingDataResult(completed, failures)
+                }
+            }
+            .show()
+    }
+
+    private fun showClearBrowsingDataResult(
+        completed: List<String>,
+        failures: List<String>
+    ) {
+        val message = buildList {
+            if (completed.isNotEmpty()) {
+                add(getString(R.string.menu_clear_completed, completed.joinToString(", ")))
+            }
+            if (failures.isNotEmpty()) {
+                add(getString(R.string.menu_clear_failed, failures.joinToString(", ")))
+            }
+        }.joinToString("\n")
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_clear_result_title)
+            .setMessage(message.ifBlank { getString(R.string.menu_clear_no_result) })
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun printCurrentPage() {
+        val tab = tabManager.activeTab
+        val webView = tab?.webView
+        if (webView == null || webView.url.isNullOrBlank()) {
+            Toast.makeText(this, R.string.menu_print_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val printManager = getSystemService(Context.PRINT_SERVICE) as? PrintManager
+        if (printManager == null) {
+            Toast.makeText(this, R.string.menu_print_service_unavailable, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        runCatching {
+            val jobName = getString(
+                R.string.menu_print_job_name,
+                tab.title.ifBlank { getString(R.string.app_name) }.take(64)
+            )
+            val adapter = webView.createPrintDocumentAdapter(jobName)
+            printManager.print(jobName, adapter, PrintAttributes.Builder().build())
+        }.onFailure {
+            Toast.makeText(this, R.string.menu_print_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showFindInPageDialog() {
+        val webView = tabManager.activeTab?.webView ?: return
+        val density = resources.displayMetrics.density
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * density).toInt(), (8 * density).toInt(), (20 * density).toInt(), 0)
+        }
+        val queryInput = EditText(this).apply {
+            hint = getString(R.string.menu_find_in_page_hint)
+            isSingleLine = true
+            isSingleLine = true
+        }
+        val matchCount = TextView(this).apply {
+            text = getString(R.string.menu_find_in_page_count, 0, 0)
+            setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+        }
+        val navigationRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val previousButton = Button(this).apply { text = getString(R.string.menu_find_previous) }
+        val nextButton = Button(this).apply { text = getString(R.string.menu_find_next) }
+        navigationRow.addView(previousButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        navigationRow.addView(nextButton, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        container.addView(queryInput, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(matchCount, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        container.addView(navigationRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        val dialog = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_find_in_page)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_close, null)
+            .create()
+
+        webView.setFindListener { activeMatchOrdinal, numberOfMatches, isDoneCounting ->
+            if (isDoneCounting && !isFinishing && !isDestroyed) {
+                matchCount.text = getString(
+                    R.string.menu_find_in_page_count,
+                    if (numberOfMatches == 0) 0 else activeMatchOrdinal + 1,
+                    numberOfMatches
+                )
+                val hasMatches = numberOfMatches > 0
+                previousButton.isEnabled = hasMatches
+                nextButton.isEnabled = hasMatches
+            }
+        }
+        queryInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString().orEmpty()
+                if (query.isBlank()) {
+                    webView.clearMatches()
+                    matchCount.text = getString(R.string.menu_find_in_page_count, 0, 0)
+                    previousButton.isEnabled = false
+                    nextButton.isEnabled = false
+                } else {
+                    webView.findAllAsync(query)
+                }
+            }
+
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        previousButton.isEnabled = false
+        nextButton.isEnabled = false
+        previousButton.setOnClickListener { webView.findNext(false) }
+        nextButton.setOnClickListener { webView.findNext(true) }
+        dialog.setOnDismissListener {
+            webView.setFindListener(null)
+            webView.clearMatches()
+        }
+        dialog.show()
+    }
+
+    private fun showSiteInformationDialog() {
+        val webView = tabManager.activeTab?.webView
+        val pageUrl = webView?.url.orEmpty().ifBlank { tabManager.activeTab?.url.orEmpty() }
+        if (pageUrl.isBlank()) {
+            Toast.makeText(this, R.string.menu_site_information_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val uri = Uri.parse(pageUrl)
+        val isHttps = uri.scheme.equals("https", ignoreCase = true)
+        val certificate = webView?.certificate
+        val connectionLabel = if (isHttps) {
+            getString(R.string.menu_site_connection_https)
+        } else {
+            getString(R.string.menu_site_connection_not_https)
+        }
+        val certificateDetails = certificate?.let {
+            getString(
+                R.string.menu_site_certificate_details,
+                it.issuedTo.cName.orEmpty().ifBlank { getString(R.string.menu_site_unknown) },
+                it.issuedBy.cName.orEmpty().ifBlank { getString(R.string.menu_site_unknown) }
+            )
+        } ?: getString(R.string.menu_site_certificate_unavailable)
+
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_site_information)
+            .setMessage(
+                getString(R.string.menu_site_url, pageUrl) +
+                    "\n\n" + connectionLabel +
+                    "\n\n" + certificateDetails +
+                    "\n\n" + getString(R.string.menu_site_security_note)
+            )
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun shareCurrentPage() {
+        val tab = tabManager.activeTab
+        val webView = tab?.webView
+        val pageUrl = webView?.url.orEmpty().ifBlank { tab?.url.orEmpty() }
+        if (pageUrl.isBlank()) {
+            Toast.makeText(this, R.string.menu_share_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, pageUrl)
+            putExtra(Intent.EXTRA_SUBJECT, tab?.title.orEmpty().ifBlank { pageUrl })
+        }
+        runCatching {
+            startActivity(Intent.createChooser(shareIntent, getString(R.string.menu_share_title)))
+        }.onFailure {
+            Toast.makeText(this, R.string.menu_share_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun restoreTabs() {
+        // The persisted session is the source of truth. Bundle snapshots can be stale
+        // after tabs are closed while the Activity remains in the background.
+        restorePersistedTabs()
     }
 
     private fun restorePersistedTabs() {
-        val entries = resumeRepository.list()
-        if (entries.isEmpty()) {
+        val snapshot = tabSessionRepository.restore()
+        if (snapshot.tabs.isEmpty()) {
             createTab()
             return
         }
-        entries.forEach { entry ->
+        snapshot.tabs.forEach { entry ->
             val webView = createTrackedWebView()
             val tab = tabManager.add(webView)
-            tab.title = entry.title.ifBlank { entry.url }
+            tab.title = entry.title.ifBlank { entry.url.ifBlank { "New Tab" } }
             tab.url = entry.url
-            loadUrlInTab(tab, entry.url)
+            tab.isDesktopMode = entry.isDesktopMode
+            tab.groupId = entry.groupId
+            applyDesktopSettings(webView, entry.isDesktopMode)
+            val restoredState = entry.webViewState?.let(::decodeWebViewState)
+                ?.let { state -> runCatching { webView.restoreState(state) }.getOrNull() }
+            if (restoredState == null) {
+                if (entry.url.isBlank()) showWelcomePage(webView)
+                else loadUrlInTab(tab, entry.url)
+            }
         }
-        tabManager.selectAt(0)
+        tabManager.selectAt(snapshot.activeIndex)
         showActiveTab()
     }
 
@@ -816,15 +1556,16 @@ class MainActivity : Activity(), WebViewCallbacks {
         showActiveTab()
         showWelcomePage(tab.webView)
         updateBrowserControls()
+        saveTabSession()
     }
 
     private fun showWelcomePage(webView: WebView) {
         tabManager.findByWebView(webView)?.apply {
-            url = GOOGLE_HOME_URL
-            title = "Google"
+            url = ""
+            title = "RAIN Search"
         }
         updateBrowserControls()
-        webView.loadUrl(GOOGLE_HOME_URL)
+        webView.loadDataWithBaseURL(null, WELCOME_PAGE, "text/html", "UTF-8", null)
     }
 
     private fun escapeHtml(value: String): String = value
@@ -893,6 +1634,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             onSelectTab = { tab ->
                 tabManager.select(tab.id)
                 showActiveTab()
+                saveTabSession()
             },
             onCloseTab = { tab -> closeTabById(tab.id) },
             onNewTab = { createTab() }
@@ -902,22 +1644,26 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun closeTabById(tabId: Long) {
         val wasActive = tabManager.activeTab?.id == tabId
         val removed = tabManager.close(tabId) ?: return
+        recordRecentlyClosed(removed)
         destroyWebView(removed.webView)
         if (wasActive) {
             if (tabManager.activeTab == null) createTab() else showActiveTab()
         } else {
             updateBrowserControls()
         }
+        saveTabSession()
     }
 
     private fun closeCurrentTab() {
         val removed = tabManager.closeActive() ?: return
+        recordRecentlyClosed(removed)
         destroyWebView(removed.webView)
         if (tabManager.activeTab == null) {
             createTab()
         } else {
             showActiveTab()
         }
+        saveTabSession()
     }
 
     private fun openHomeSearch(query: String) {
@@ -940,10 +1686,26 @@ class MainActivity : Activity(), WebViewCallbacks {
             startActivityForResult(intent, REQUEST_VOICE_SEARCH)
         } catch (_: android.content.ActivityNotFoundException) {
             Toast.makeText(this, "No speech recognition service is available on this device", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Speech recognition is not permitted on this device", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun launchVisualSearch() {
+        val options = arrayOf("Take a photo", "Choose from gallery")
+        RainAlertDialogBuilder(this)
+            .setTitle("Search by image")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> launchCameraCapture()
+                    1 -> launchImagePicker()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun launchImagePicker() {
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "image/*"
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -952,7 +1714,55 @@ class MainActivity : Activity(), WebViewCallbacks {
             startActivityForResult(Intent.createChooser(intent, "Choose an image"), REQUEST_IMAGE_PICKER)
         } catch (_: android.content.ActivityNotFoundException) {
             Toast.makeText(this, "No image picker is available on this device", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Image access is unavailable on this device", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun launchCameraCapture() {
+        val imageDirectory = File(cacheDir, VISUAL_SEARCH_CACHE_DIRECTORY)
+        if (!imageDirectory.exists() && !imageDirectory.mkdirs()) {
+            Toast.makeText(this, "Could not prepare camera storage", Toast.LENGTH_LONG).show()
+            return
+        }
+        imageDirectory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > VISUAL_SEARCH_CACHE_MAX_AGE_MS }
+            ?.forEach { it.delete() }
+
+        val imageFile = runCatching {
+            File.createTempFile("rain_image_", ".jpg", imageDirectory)
+        }.getOrElse {
+            Toast.makeText(this, "Could not prepare a temporary image file", Toast.LENGTH_LONG).show()
+            return
+        }
+        val imageUri = runCatching {
+            FileProvider.getUriForFile(this, "$packageName.fileprovider", imageFile)
+        }.getOrElse {
+            imageFile.delete()
+            Toast.makeText(this, "Could not prepare secure camera access", Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, imageUri)
+            clipData = ClipData.newUri(contentResolver, "RAIN camera image", imageUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        pendingCameraImageUri = imageUri
+        pendingCameraImageFile = imageFile
+        try {
+            startActivityForResult(intent, REQUEST_CAMERA_CAPTURE)
+        } catch (_: android.content.ActivityNotFoundException) {
+            clearPendingCameraImage(deleteFile = true)
+            Toast.makeText(this, "No camera app is available on this device", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            clearPendingCameraImage(deleteFile = true)
+            Toast.makeText(this, "Camera access was denied by the system", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun clearPendingCameraImage(deleteFile: Boolean) {
+        if (deleteFile) pendingCameraImageFile?.delete()
+        pendingCameraImageUri = null
+        pendingCameraImageFile = null
     }
 
     private fun shareImageForVisualSearch(imageUri: Uri) {
@@ -966,6 +1776,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             startActivity(Intent.createChooser(shareIntent, "Search image with Google Lens or another app"))
         } catch (_: android.content.ActivityNotFoundException) {
             Toast.makeText(this, "No app can receive the selected image", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "The selected image cannot be shared", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -985,7 +1797,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             addView(nameInput)
             addView(urlInput)
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Add website shortcut")
             .setView(content)
             .setPositiveButton("Save") { _, _ ->
@@ -1050,14 +1862,33 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || data == null) return
         when (requestCode) {
             REQUEST_VOICE_SEARCH -> {
+                if (resultCode != RESULT_OK || data == null) return
                 val spokenText = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                     ?.firstOrNull().orEmpty()
-                if (spokenText.isNotBlank()) openHomeSearch(spokenText)
+                if (spokenText.isBlank()) {
+                    Toast.makeText(this, "No speech was recognized", Toast.LENGTH_SHORT).show()
+                } else {
+                    openHomeSearch(spokenText)
+                }
             }
-            REQUEST_IMAGE_PICKER -> data.data?.let(::shareImageForVisualSearch)
+            REQUEST_IMAGE_PICKER -> {
+                if (resultCode == RESULT_OK) {
+                    data?.data?.let(::shareImageForVisualSearch)
+                        ?: Toast.makeText(this, "No image was selected", Toast.LENGTH_SHORT).show()
+                }
+            }
+            REQUEST_CAMERA_CAPTURE -> {
+                val imageUri = pendingCameraImageUri
+                val imageFile = pendingCameraImageFile
+                clearPendingCameraImage(deleteFile = resultCode != RESULT_OK)
+                if (resultCode == RESULT_OK && imageUri != null && imageFile?.isFile == true && imageFile.length() > 0L) {
+                    shareImageForVisualSearch(imageUri)
+                } else if (resultCode == RESULT_OK) {
+                    Toast.makeText(this, "The camera did not return an image", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
@@ -1138,8 +1969,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
 
-        val currentUrl = tab.webView.url.orEmpty().ifBlank { tab.url }
-        val isGoogleHome = BrowserUrlResolver.isGoogleHomePage(currentUrl)
+        // tab.url is the last committed page URL; WebView.url may expose a pending navigation.
+        val isGoogleHome = BrowserUrlResolver.isGoogleHomePage(tab.url)
         statusText.visibility = if (isGoogleHome) View.GONE else View.VISIBLE
 
         if (!addressInput.hasFocus()) {
@@ -1162,33 +1993,206 @@ class MainActivity : Activity(), WebViewCallbacks {
 
 
     private fun cleanupExpiredResumeEntries() {
-        storageExecutor.execute { runCatching { resumeRepository.clearExpired() } }
+        storageExecutor.execute {
+            runCatching { resumeRepository.clearExpired() }
+            runCatching { recentlyClosedRepository.clearExpired() }
+        }
     }
 
-    private fun saveResumeSession() {
-        val tabs = tabManager.tabs
+    private fun recordRecentlyClosed(tab: BrowserTab) {
+        val url = tab.webView.url.orEmpty().ifBlank { tab.url }
+        val title = tab.webView.title.orEmpty().ifBlank { tab.title }
+        storageExecutor.execute {
+            runCatching { recentlyClosedRepository.record(url, title) }
+        }
+    }
+
+    private fun encodeWebViewState(webView: WebView): String? {
+        val state = Bundle()
+        if (runCatching { webView.saveState(state) }.getOrNull() == null) return null
+        val parcel = Parcel.obtain()
+        return try {
+            state.writeToParcel(parcel, 0)
+            val bytes = parcel.marshall()
+            if (bytes.isEmpty() || bytes.size > MAX_WEBVIEW_STATE_BYTES) null
+            else Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: RuntimeException) {
+            null
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun decodeWebViewState(encoded: String): Bundle? {
+        val bytes = runCatching { Base64.decode(encoded, Base64.NO_WRAP) }.getOrNull() ?: return null
+        if (bytes.isEmpty() || bytes.size > MAX_WEBVIEW_STATE_BYTES) return null
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.unmarshall(bytes, 0, bytes.size)
+            parcel.setDataPosition(0)
+            Bundle.CREATOR.createFromParcel(parcel).apply {
+                classLoader = WebView::class.java.classLoader
+            }
+        } catch (_: RuntimeException) {
+            null
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    private fun saveTabSession() {
+        val browserTabs = tabManager.tabs
         val activeTab = tabManager.activeTab
         val baseTimestamp = System.currentTimeMillis()
-        val snapshots = tabs.mapIndexedNotNull { index, tab ->
-            val url = tab.webView.url.orEmpty().ifBlank { tab.url }
-            if (url.startsWith("https://") || url.startsWith("http://")) {
-                val priority = if (tab == activeTab) tabs.size + 1L else (tabs.size - index).toLong()
-                Triple(url, tab.title, baseTimestamp + priority)
+        val tabs = browserTabs.map { tab ->
+            // Persist only the last committed page URL. WebView.url can expose a
+            // pending redirect/navigation that the security guard has not allowed.
+            val committedUrl = tab.url
+            val webViewUrl = tab.webView.url.orEmpty()
+            val webViewState = if (
+                webViewUrl == committedUrl &&
+                (committedUrl.startsWith("https://") || committedUrl.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(committedUrl)
+            ) {
+                encodeWebViewState(tab.webView)
+            } else null
+            TabSessionEntry(
+                url = committedUrl,
+                title = tab.title.ifBlank { tab.webView.title.orEmpty() },
+                isDesktopMode = tab.isDesktopMode,
+                webViewState = webViewState,
+                groupId = tab.groupId
+            )
+        }
+        val resumeEntries = browserTabs.mapIndexedNotNull { index, tab ->
+            val committedUrl = tab.url
+            if ((committedUrl.startsWith("https://") || committedUrl.startsWith("http://")) &&
+                !SavedPageRepository.isSavedPageUrl(committedUrl)
+            ) {
+                val priority = if (tab == activeTab) browserTabs.size + 1L else (browserTabs.size - index).toLong()
+                Triple(committedUrl, tab.title.ifBlank { tab.webView.title.orEmpty() }, baseTimestamp + priority)
             } else null
         }
-        if (snapshots.isNotEmpty()) {
-            storageExecutor.execute {
-                snapshots.forEach { (url, title, updatedAt) ->
-                    runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
-                }
+        val activeIndex = tabManager.activeIndex
+        val activeGroupIds = tabs.mapNotNull { it.groupId }.toSet()
+        // Persist the exact open-tab set before returning so a later process
+        // recreation cannot resurrect an older Bundle snapshot.
+        runCatching { tabSessionRepository.save(tabs, activeIndex) }
+        storageExecutor.execute {
+            runCatching { tabGroupRepository.prune(activeGroupIds) }
+            resumeEntries.forEach { (url, title, updatedAt) ->
+                runCatching { resumeRepository.save(url, title, 0L, updatedAt) }
             }
         }
+    }
+
+    private fun saveCurrentPage() {
+        val tab = tabManager.activeTab
+        val webView = tab?.webView
+        val sourceUrl = webView?.url.orEmpty().ifBlank { tab?.url.orEmpty() }
+        if (webView == null || !com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(sourceUrl) ||
+            SavedPageRepository.isSavedPageUrl(sourceUrl)
+        ) {
+            Toast.makeText(this, R.string.saved_page_open_web_first, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val target = runCatching { savedPageRepository.createArchiveTarget() }.getOrElse {
+            Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        val pageTitle = tab.title.ifBlank { sourceUrl }
+        runCatching {
+            webView.saveWebArchive(target.file.absolutePath, false) { savedPath ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        target.file.delete()
+                        return@runOnUiThread
+                    }
+                    if (savedPath.isNullOrBlank()) {
+                        target.file.delete()
+                        Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                    storageExecutor.execute {
+                        val result = runCatching {
+                            savedPageRepository.registerArchive(
+                                target.id,
+                                pageTitle,
+                                sourceUrl,
+                                savedPath
+                            )
+                        }
+                        if (result.isFailure) target.file.delete()
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            result.onSuccess {
+                                Toast.makeText(this, R.string.saved_page_saved, Toast.LENGTH_SHORT).show()
+                            }.onFailure {
+                                Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            }
+        }.onFailure {
+            target.file.delete()
+            Toast.makeText(this, R.string.saved_page_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showSavedPagesDialog() {
+        val pages = savedPageRepository.list()
+        val labels = pages.map { "${it.title}\n${it.sourceUrl}" }.toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_saved_pages)
+            .setItems(labels) { _, which ->
+                pages.getOrNull(which)?.let { page ->
+                    RainAlertDialogBuilder(this)
+                        .setTitle(page.title)
+                        .setItems(arrayOf(
+                            getString(R.string.saved_page_open),
+                            getString(R.string.saved_page_delete)
+                        )) { _, action ->
+                            when (action) {
+                                0 -> openSavedPage(page.id)
+                                1 -> RainAlertDialogBuilder(this)
+                                    .setTitle(R.string.saved_page_delete)
+                                    .setMessage(R.string.saved_page_delete_confirm)
+                                    .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                                        savedPageRepository.delete(page.id)
+                                        showSavedPagesDialog()
+                                    }
+                                    .setNegativeButton(R.string.dialog_cancel, null)
+                                    .show()
+                            }
+                        }
+                        .setNegativeButton(R.string.dialog_cancel, null)
+                        .show()
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (pages.isEmpty()) builder.setMessage(R.string.saved_page_empty)
+        builder.show()
+    }
+
+    private fun openSavedPage(id: String) {
+        val page = savedPageRepository.get(id)
+        val archiveUri = savedPageRepository.contentUri(id)
+        if (page == null || archiveUri == null) {
+            Toast.makeText(this, R.string.saved_page_missing, Toast.LENGTH_LONG).show()
+            return
+        }
+        startActivity(
+            Intent(this, com.rain.browser.library.SavedPageViewerActivity::class.java)
+                .putExtra(com.rain.browser.library.SavedPageViewerActivity.EXTRA_SAVED_PAGE_ID, id)
+        )
     }
 
     private fun showResumeDialog() {
         val entries = resumeRepository.list()
         val labels = entries.map { it.title.ifBlank { it.url } + "\n" + it.url }.toTypedArray()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle(R.string.resume_title)
             .setItems(labels) { _, which -> entries.getOrNull(which)?.let { openSavedUrl(it.url) } }
             .setNegativeButton("Close", null)
@@ -1196,6 +2200,228 @@ class MainActivity : Activity(), WebViewCallbacks {
         builder.show()
     }
 
+
+    private fun showRecentlyClosedDialog() {
+        val entries = recentlyClosedRepository.list()
+        val labels = entries.map { it.title.ifBlank { it.url } + "\n" + it.url }.toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_recently_closed)
+            .setItems(labels) { _, which ->
+                entries.getOrNull(which)?.let { entry ->
+                    openSavedUrl(entry.url)
+                    recentlyClosedRepository.delete(entry.id)
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (entries.isEmpty()) {
+            builder.setMessage(R.string.menu_recently_closed_empty)
+        } else {
+            builder.setNeutralButton(R.string.menu_recently_closed_clear) { _, _ ->
+                recentlyClosedRepository.clearAll()
+            }
+        }
+        builder.show()
+    }
+
+
+    private fun showTabGroupsDialog() {
+        val groups = tabGroupRepository.list()
+        val labels = groups.map { group ->
+            val count = tabManager.tabs.count { it.groupId == group.id }
+            getString(R.string.tab_group_label, group.name, count)
+        }.toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(R.string.menu_tab_groups)
+            .setPositiveButton(R.string.tab_group_create) { _, _ -> promptCreateTabGroup() }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (groups.isEmpty()) {
+            builder.setMessage(R.string.tab_groups_empty)
+        } else {
+            builder.setItems(labels) { _, which ->
+                groups.getOrNull(which)?.let { group ->
+                    Handler(Looper.getMainLooper()).post { showTabGroupActions(group) }
+                }
+            }
+        }
+        builder.show()
+    }
+
+    private fun promptCreateTabGroup() {
+        val nameInput = EditText(this).apply {
+            hint = getString(R.string.tab_group_name_hint)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_create)
+            .setView(nameInput)
+            .setPositiveButton(R.string.dialog_continue) { _, _ ->
+                val name = nameInput.text.toString().trim()
+                if (name.isBlank()) {
+                    Toast.makeText(this, R.string.tab_group_name_required, Toast.LENGTH_SHORT).show()
+                } else {
+                    Handler(Looper.getMainLooper()).post { showTabGroupMemberPicker(name, null) }
+                }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showTabGroupMemberPicker(groupName: String, existingGroup: TabGroup?) {
+        val candidates = tabManager.tabs.filter { it.groupId != existingGroup?.id }
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, R.string.tab_group_no_tabs_available, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = BooleanArray(candidates.size)
+        if (existingGroup == null) {
+            candidates.indexOfFirst { it == tabManager.activeTab }.takeIf { it >= 0 }?.let { selected[it] = true }
+        }
+        val labels = candidates.map { tab ->
+            tab.title.ifBlank { tab.url.ifBlank { getString(R.string.tab_group_new_tab) } }
+        }.toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(if (existingGroup == null) R.string.tab_group_select_tabs else R.string.tab_group_add_tabs)
+            .setMultiChoiceItems(labels, selected) { _, which, checked ->
+                selected[which] = checked
+            }
+            .setPositiveButton(R.string.dialog_save) { _, _ ->
+                val chosenTabs = candidates.filterIndexed { index, _ -> selected[index] }
+                if (chosenTabs.isEmpty()) {
+                    Toast.makeText(this, R.string.tab_group_select_at_least_one, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val group = if (existingGroup == null) {
+                    runCatching { tabGroupRepository.create(groupName) }.getOrElse {
+                        Toast.makeText(this, R.string.tab_group_save_failed, Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                } else {
+                    existingGroup
+                }
+                chosenTabs.forEach { it.groupId = group.id }
+                saveTabSession()
+                Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+        builder.show()
+    }
+
+    private fun showTabGroupActions(group: TabGroup) {
+        val actions = arrayOf(
+            getString(R.string.tab_group_view_tabs),
+            getString(R.string.tab_group_add_tabs),
+            getString(R.string.tab_group_rename),
+            getString(R.string.tab_group_ungroup),
+            getString(R.string.tab_group_close)
+        )
+        RainAlertDialogBuilder(this)
+            .setTitle(group.name)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> Handler(Looper.getMainLooper()).post { showTabGroupTabs(group) }
+                    1 -> Handler(Looper.getMainLooper()).post { showTabGroupMemberPicker(group.name, group) }
+                    2 -> Handler(Looper.getMainLooper()).post { promptRenameTabGroup(group) }
+                    3 -> Handler(Looper.getMainLooper()).post { confirmUngroupTabs(group) }
+                    4 -> Handler(Looper.getMainLooper()).post { confirmCloseTabGroup(group) }
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showTabGroupTabs(group: TabGroup) {
+        val tabs = tabManager.tabs.filter { it.groupId == group.id }
+        val labels = tabs.map { it.title.ifBlank { it.url.ifBlank { getString(R.string.tab_group_new_tab) } } }
+            .toTypedArray()
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(group.name)
+            .setItems(labels) { _, which ->
+                tabs.getOrNull(which)?.let { tab ->
+                    Handler(Looper.getMainLooper()).post { showTabGroupMemberActions(group, tab) }
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (tabs.isEmpty()) builder.setMessage(R.string.tab_group_no_tabs_available)
+        builder.show()
+    }
+
+    private fun showTabGroupMemberActions(group: TabGroup, tab: BrowserTab) {
+        val actions = arrayOf(
+            getString(R.string.tab_group_open_tab),
+            getString(R.string.tab_group_remove_tab)
+        )
+        RainAlertDialogBuilder(this)
+            .setTitle(tab.title.ifBlank { tab.url.ifBlank { getString(R.string.tab_group_new_tab) } })
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> {
+                        tabManager.select(tab.id)
+                        showActiveTab()
+                        saveTabSession()
+                    }
+                    1 -> {
+                        tab.groupId = null
+                        saveTabSession()
+                        Handler(Looper.getMainLooper()).post { showTabGroupTabs(group) }
+                    }
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun confirmCloseTabGroup(group: TabGroup) {
+        val members = tabManager.tabs.filter { it.groupId == group.id }
+        if (members.isEmpty()) {
+            tabGroupRepository.delete(group.id)
+            Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
+            return
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_close)
+            .setMessage(getString(R.string.tab_group_close_confirm, group.name, members.size))
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .setPositiveButton(R.string.tab_group_close) { _, _ ->
+                members.forEach { tab -> closeTabById(tab.id) }
+                tabGroupRepository.delete(group.id)
+                Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
+            }
+            .show()
+    }
+
+    private fun promptRenameTabGroup(group: TabGroup) {
+        val nameInput = EditText(this).apply {
+            setText(group.name)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_rename)
+            .setView(nameInput)
+            .setPositiveButton(R.string.dialog_save) { _, _ ->
+                val renamed = runCatching { tabGroupRepository.rename(group.id, nameInput.text.toString()) }
+                    .getOrDefault(false)
+                if (renamed) Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
+                else Toast.makeText(this, R.string.tab_group_save_failed, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun confirmUngroupTabs(group: TabGroup) {
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.tab_group_ungroup)
+            .setMessage(getString(R.string.tab_group_ungroup_confirm, group.name))
+            .setPositiveButton(R.string.tab_group_ungroup) { _, _ ->
+                tabManager.tabs.filter { it.groupId == group.id }.forEach { it.groupId = null }
+                tabGroupRepository.delete(group.id)
+                saveTabSession()
+                Handler(Looper.getMainLooper()).post { showTabGroupsDialog() }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
 
     private fun showSettingsDialog() {
         val options = arrayOf(
@@ -1205,7 +2431,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.settings_history_retention, settingsRepository.autoClearHistoryDays),
             getString(R.string.settings_video_display, getString(if (videoFitMode == VideoFitMode.FIT) R.string.video_fit else R.string.video_crop))
         )
-        AlertDialog.Builder(this).setTitle(R.string.settings_title).setItems(options) { _, which ->
+        RainAlertDialogBuilder(this).setTitle(R.string.settings_title).setItems(options) { _, which ->
             when (which) {
                 0 -> chooseLanguage()
                 1 -> chooseSearchEngine()
@@ -1221,7 +2447,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.video_fit_description),
             getString(R.string.video_crop_description)
         )
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.settings_video_display_title)
             .setSingleChoiceItems(options, videoFitMode.ordinal) { dialog, which ->
                 videoFitMode = if (which == 0) VideoFitMode.FIT else VideoFitMode.CROP
@@ -1257,7 +2483,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun chooseLanguage() {
         val values = SettingsRepository.Language.values()
-        AlertDialog.Builder(this).setTitle(R.string.language_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.language_title)
             .setItems(arrayOf(getString(R.string.language_system), getString(R.string.language_thai), getString(R.string.language_english))) { _, which ->
                 val selected = values[which]
                 settingsRepository.language = selected
@@ -1273,7 +2499,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun chooseSearchEngine() {
-        AlertDialog.Builder(this).setTitle(R.string.search_engine_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.search_engine_title)
             .setItems(arrayOf("DuckDuckGo", "Google")) { _, which ->
                 settingsRepository.searchEngine = if (which == 0) "DUCKDUCKGO" else "GOOGLE"
                 searchEngine = if (which == 0) SearchEngine.DUCKDUCKGO else SearchEngine.GOOGLE
@@ -1282,7 +2508,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun chooseDefaultDisplayMode() {
-        AlertDialog.Builder(this).setTitle(R.string.display_mode_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.display_mode_title)
             .setItems(arrayOf(getString(R.string.mode_mobile), getString(R.string.mode_desktop))) { _, which ->
                 settingsRepository.defaultDisplayMode = if (which == 0) {
                     SettingsRepository.DefaultDisplayMode.MOBILE
@@ -1297,7 +2523,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.retention_seven_days), getString(R.string.retention_thirty_days),
             getString(R.string.retention_ninety_days)
         )
-        AlertDialog.Builder(this).setTitle(R.string.history_retention_title)
+        RainAlertDialogBuilder(this).setTitle(R.string.history_retention_title)
             .setItems(labels) { _, which ->
                 settingsRepository.autoClearHistoryDays = days[which]
                 applyAutomaticHistoryRetention()
@@ -1312,32 +2538,38 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showBookmarksDialog(query: String = "") {
-        val bookmarks = bookmarkRepository.search(query)
+    private fun showBookmarksDialog(query: String = "", folder: String? = null) {
+        val bookmarks = bookmarkRepository.search(query, folder)
         val labels = bookmarks.map { "${it.title}\n${it.url}" }.toTypedArray()
-        val builder = AlertDialog.Builder(this)
-            .setTitle(if (query.isBlank()) "Bookmarks" else "Bookmarks: $query")
+        val title = if (folder == null) getString(R.string.action_bookmarks) else getString(R.string.bookmark_folder_title, folder)
+        val builder = RainAlertDialogBuilder(this)
+            .setTitle(title)
             .setItems(labels) { _, which ->
                 bookmarks.getOrNull(which)?.let { bookmark ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle(bookmark.title)
-                        .setItems(arrayOf("Open", "Delete")) { _, action ->
+                        .setItems(arrayOf(
+                            getString(R.string.bookmark_open),
+                            getString(R.string.bookmark_edit),
+                            getString(R.string.bookmark_delete)
+                        )) { _, action ->
                             when (action) {
                                 0 -> openSavedUrl(bookmark.url)
-                                1 -> {
+                                1 -> showBookmarkEditor(bookmark)
+                                2 -> {
                                     bookmarkRepository.delete(bookmark.id)
-                                    showBookmarksDialog(query)
+                                    showBookmarksDialog(query, folder)
                                 }
                             }
                         }
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(R.string.dialog_cancel, null)
                         .show()
                 }
             }
-            .setPositiveButton("Add current page") { _, _ -> addCurrentBookmark() }
-            .setNeutralButton("Search") { _, _ -> promptDataSearch("Search bookmarks") { showBookmarksDialog(it) } }
-            .setNegativeButton("Close", null)
-        if (bookmarks.isEmpty()) builder.setMessage("No bookmarks found.")
+            .setPositiveButton(R.string.bookmark_add_current) { _, _ -> addCurrentBookmark() }
+            .setNeutralButton(R.string.bookmark_folders) { _, _ -> showBookmarkFoldersDialog(query) }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (bookmarks.isEmpty()) builder.setMessage(R.string.bookmark_empty)
         builder.show()
     }
 
@@ -1345,22 +2577,133 @@ class MainActivity : Activity(), WebViewCallbacks {
         val tab = tabManager.activeTab ?: return
         val url = tab.webView.url.orEmpty().ifBlank { tab.url }
         if (url.isBlank()) {
-            Toast.makeText(this, "Open a website before bookmarking", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.bookmark_open_page_first, Toast.LENGTH_SHORT).show()
             return
         }
-        runCatching { bookmarkRepository.add(url, tab.title) }
-            .onSuccess { Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(this, "This page cannot be bookmarked", Toast.LENGTH_LONG).show() }
+        showBookmarkEditor(null, url, tab.title)
+    }
+
+    private fun showBookmarkEditor(bookmark: com.rain.browser.data.Bookmark?, initialUrl: String = "", initialTitle: String = "") {
+        val titleInput = EditText(this).apply {
+            hint = getString(R.string.bookmark_title_hint)
+            setText(bookmark?.title ?: initialTitle)
+            isSingleLine = true
+        }
+        val urlInput = EditText(this).apply {
+            hint = getString(R.string.bookmark_url_hint)
+            setText(bookmark?.url ?: initialUrl)
+            isSingleLine = true
+        }
+        val folderInput = EditText(this).apply {
+            hint = getString(R.string.bookmark_folder_hint)
+            setText(bookmark?.folder ?: "Bookmarks")
+            isSingleLine = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val horizontalPadding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(horizontalPadding, 0, horizontalPadding, 0)
+            addView(titleInput)
+            addView(urlInput)
+            addView(folderInput)
+        }
+        val dialog = RainAlertDialogBuilder(this)
+            .setTitle(if (bookmark == null) R.string.bookmark_add_title else R.string.bookmark_edit_title)
+            .setView(content)
+            .setPositiveButton(R.string.dialog_ok, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val titleValue = titleInput.text.toString()
+                val urlValue = urlInput.text.toString().trim()
+                val folderValue = folderInput.text.toString().trim().ifBlank { "Bookmarks" }
+                runCatching {
+                    if (bookmark == null) {
+                        bookmarkRepository.add(urlValue, titleValue, folderValue)
+                    } else {
+                        bookmarkRepository.update(bookmark.id, urlValue, titleValue, folderValue)
+                            ?: error("Bookmark no longer exists")
+                    }
+                }.onSuccess {
+                    dialog.dismiss()
+                    Toast.makeText(this, R.string.bookmark_saved, Toast.LENGTH_SHORT).show()
+                    showBookmarksDialog()
+                }.onFailure {
+                    Toast.makeText(this, R.string.bookmark_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showBookmarkFoldersDialog(query: String = "") {
+        val folders = bookmarkRepository.folders()
+        val labels = (listOf(getString(R.string.bookmark_all_folders)) + folders).toTypedArray()
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.bookmark_folders)
+            .setItems(labels) { _, which ->
+                if (which == 0) showBookmarksDialog(query)
+                else folders.getOrNull(which - 1)?.let { folder ->
+                    RainAlertDialogBuilder(this)
+                        .setTitle(folder)
+                        .setItems(arrayOf(
+                            getString(R.string.bookmark_open_folder),
+                            getString(R.string.bookmark_rename_folder)
+                        )) { _, action ->
+                            when (action) {
+                                0 -> showBookmarksDialog(query, folder)
+                                1 -> promptBookmarkFolderRename(folder, query)
+                            }
+                        }
+                        .setNegativeButton(R.string.dialog_cancel, null)
+                        .show()
+                }
+            }
+            .setPositiveButton(R.string.bookmark_create_folder) { _, _ -> promptBookmarkFolderCreate(query) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun promptBookmarkFolderCreate(query: String) {
+        val input = EditText(this).apply { hint = getString(R.string.bookmark_folder_hint) }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.bookmark_create_folder)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                runCatching { bookmarkRepository.createFolder(input.text.toString()) }
+                    .onSuccess { showBookmarkFoldersDialog(query) }
+                    .onFailure { Toast.makeText(this, R.string.bookmark_folder_save_failed, Toast.LENGTH_LONG).show() }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun promptBookmarkFolderRename(folder: String, query: String) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.bookmark_folder_hint)
+            setText(folder)
+        }
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.bookmark_rename_folder)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                runCatching { bookmarkRepository.renameFolder(folder, input.text.toString()) }
+                    .onSuccess { showBookmarkFoldersDialog(query) }
+                    .onFailure { Toast.makeText(this, R.string.bookmark_folder_save_failed, Toast.LENGTH_LONG).show() }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
     }
 
     private fun showHistoryDialog(query: String = "") {
         val entries = historyRepository.search(query)
         val labels = entries.map { "${it.title.ifBlank { it.url }}\n${it.url}" }.toTypedArray()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle(if (query.isBlank()) "History" else "History: $query")
             .setItems(labels) { _, which ->
                 entries.getOrNull(which)?.let { entry ->
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle(entry.title.ifBlank { entry.url })
                         .setItems(arrayOf("Open", "Delete")) { _, action ->
                             when (action) {
@@ -1376,7 +2719,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
             }
             .setPositiveButton("Clear all") { _, _ ->
-                AlertDialog.Builder(this)
+                RainAlertDialogBuilder(this)
                     .setTitle("Clear browsing history?")
                     .setMessage("This removes normal browsing history from this device. Private Browsing data is stored separately.")
                     .setPositiveButton("Clear") { _, _ ->
@@ -1397,7 +2740,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             hint = "Enter search text"
             setSingleLine(true)
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(title)
             .setView(input)
             .setPositiveButton("Search") { _, _ -> onSearch(input.text.toString().trim()) }
@@ -1437,7 +2780,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             localizedProtectionMessage(reportUrl, decision) +
                 "\n\nFalse-positive reports are shared through Android's share sheet. RAIN does not upload reports automatically."
         }
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(localizedProtectionTitle(decision))
             .setMessage(message)
             .setPositiveButton(R.string.protection_report) { _, _ ->
@@ -1490,10 +2833,49 @@ class MainActivity : Activity(), WebViewCallbacks {
         return "$scheme://$host$port"
     }
 
+    private fun showCurrentSitePermissions() {
+        val pageUrl = tabManager.activeTab?.webView?.url.orEmpty()
+            .ifBlank { tabManager.activeTab?.url.orEmpty() }
+        val pageUri = Uri.parse(pageUrl)
+        val pageHost = pageUri.host?.takeIf { it.isNotBlank() }
+        val pagePort = pageUri.port.takeIf { it != -1 && it != 443 }?.let { ":$it" }.orEmpty()
+        val origin = if (
+            pageUri.scheme.equals("https", ignoreCase = true) &&
+            pageUri.encodedAuthority?.contains("@") != true &&
+            pageHost != null
+        ) {
+            PermissionManager.normalizeOrigin("https://$pageHost$pagePort")
+        } else {
+            null
+        }
+        if (origin == null) {
+            RainAlertDialogBuilder(this)
+                .setTitle(R.string.action_permissions)
+                .setMessage(R.string.menu_site_permissions_https_only)
+                .setPositiveButton(R.string.dialog_close, null)
+                .show()
+            return
+        }
+
+        val grants = permissionManager.getSiteGrants()[origin].orEmpty()
+        if (grants.isEmpty()) {
+            RainAlertDialogBuilder(this)
+                .setTitle(R.string.action_permissions)
+                .setMessage(R.string.menu_site_permissions_empty)
+                .setPositiveButton(R.string.dialog_close, null)
+                .setNeutralButton(R.string.menu_site_permissions_manage_all) { _, _ ->
+                    showSitePermissionManager()
+                }
+                .show()
+            return
+        }
+        showSitePermissionActions(origin)
+    }
+
     private fun showSitePermissionManager() {
         val grants = permissionManager.getSiteGrants()
         val origins = grants.keys.toList()
-        val builder = AlertDialog.Builder(this)
+        val builder = RainAlertDialogBuilder(this)
             .setTitle("Site permissions")
             .setPositiveButton("App notifications") { _, _ -> showAppNotificationPermission() }
             .setNegativeButton("Close", null)
@@ -1523,7 +2905,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
         val labels = grants.map { "Revoke ${it.label}" }.toTypedArray()
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(origin)
             .setItems(labels) { _, which ->
                 grants.getOrNull(which)?.let { permission ->
@@ -1552,6 +2934,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             state.putString(STATE_TITLE, tab.title)
             state.putString(STATE_URL, tab.url)
             state.putBoolean(STATE_DESKTOP, tab.isDesktopMode)
+            state.putString(STATE_GROUP_ID, tab.groupId)
             state
         }
         tabManager.clear().forEach { destroyWebView(it.webView) }
@@ -1565,6 +2948,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             tab.title = state.getString(STATE_TITLE).orEmpty().ifBlank { "New Tab" }
             tab.url = state.getString(STATE_URL).orEmpty()
             tab.isDesktopMode = state.getBoolean(STATE_DESKTOP, false)
+            tab.groupId = state.getString(STATE_GROUP_ID)
             val restored = runCatching { webView.restoreState(state) }.getOrNull()
             if (restored == null) {
                 if (tab.url.isBlank()) showWelcomePage(webView) else loadUrlInTab(tab, tab.url)
@@ -1578,13 +2962,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             tabManager.selectAt(activeIndex)
             showActiveTab()
         }
+        saveTabSession()
     }
 
     private fun showAppNotificationPermission() {
         val appNotificationsAllowed =
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val status = if (appNotificationsAllowed) "allowed" else "not allowed"
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Notification permissions")
             .setMessage(
                 "Website Notification.requestPermission is not supported by the current Android WebView, so RAIN cannot grant website notifications per origin. RAIN app notifications are currently $status; this is a separate Android app-level setting."
@@ -1610,6 +2995,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     override fun onWebPermissionRequested(view: WebView, request: PermissionRequest) {
+        if (SavedPageRepository.isSavedPageAssetOrigin(request.origin.toString())) {
+            request.deny()
+            return
+        }
         val origin = PermissionManager.normalizeOrigin(request.origin.toString())
         if (origin == null) {
             request.deny()
@@ -1652,7 +3041,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
 
         val labels = mapped.map { it.label }.distinct().joinToString(" and ")
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Website permission")
             .setMessage("$origin requests access to $labels. Allow this origin to use these device features?")
             .setPositiveButton("Allow") { _, _ ->
@@ -1679,6 +3068,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         origin: String,
         callback: GeolocationPermissions.Callback
     ) {
+        if (SavedPageRepository.isSavedPageAssetOrigin(origin)) {
+            callback.invoke(origin, false, false)
+            return
+        }
         val normalizedOrigin = PermissionManager.normalizeOrigin(origin)
         if (normalizedOrigin == null) {
             callback.invoke(origin, false, false)
@@ -1694,7 +3087,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
 
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("Location permission")
             .setMessage("$normalizedOrigin wants to access your device location. Allow this site?")
             .setPositiveButton("Allow") { _, _ ->
@@ -1761,7 +3154,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
             val decision = DownloadPolicy.evaluate(url, guessedName, mimeType)
             if (decision.action == DownloadPolicy.Action.BLOCK) {
-                AlertDialog.Builder(this)
+                RainAlertDialogBuilder(this)
                     .setTitle(R.string.download_blocked)
                     .setMessage(decision.fileName + "\n\n" + localizedDownloadReason(decision.reason))
                     .setPositiveButton(R.string.dialog_ok, null)
@@ -1777,7 +3170,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 appendLine()
                 append(localizedDownloadReason(decision.reason))
             }
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle(if (decision.isApk) R.string.download_apk_confirm else R.string.download_confirm)
                 .setMessage(message)
                 .setPositiveButton(R.string.download_action) { _, _ ->
@@ -1905,6 +3298,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
         val tab = tabManager.findByWebView(view) ?: return
+        pendingAllowedNavigationUrls[view] = url
         val desktop = isDesktopForUrl(url)
         applyDesktopSettings(view, desktop)
         tab.isDesktopMode = desktop
@@ -1916,13 +3310,14 @@ class MainActivity : Activity(), WebViewCallbacks {
         ) return
 
         val destinationHost = Uri.parse(url).host ?: "another website"
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.navigation_leave_title)
             .setMessage(getString(R.string.navigation_leave_message, destinationHost))
             .setPositiveButton(R.string.navigation_continue) { _, _ ->
                 if (tabManager.findByWebView(view) != null &&
                     com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(url)
                 ) {
+                    pendingAllowedNavigationUrls[view] = url
                     view.loadUrl(url)
                 }
             }
@@ -1939,7 +3334,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val uri = Uri.parse(url)
         val scheme = uri.scheme.orEmpty().lowercase()
         val externalIntent = Intent(Intent.ACTION_VIEW, uri)
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle(R.string.external_open_title)
             .setMessage(getString(R.string.external_open_message, scheme))
             .setPositiveButton(R.string.navigation_open) { _, _ ->
@@ -2044,7 +3439,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         )
         updateOnlinePlayerBounds(webView, payload)
 
-        if (promptedMediaUrls.add(source)) {
+                showExistingVideoOrContinue(source) {
+            if (onlinePlayerWebView !== webView || onlinePlayerSource != source) return@showExistingVideoOrContinue
             val detected = DetectedVideoSource(
                 url = source,
                 title = tab.title.ifBlank { "วิดีโอออนไลน์" },
@@ -2054,7 +3450,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
                 qualityLabel = ""
             )
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
                 .setMessage(
                     "แหล่งวิดีโอ: " + (Uri.parse(source).host.orEmpty() + Uri.parse(source).path.orEmpty()) +
@@ -2062,7 +3458,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                 )
                 .setPositiveButton("ดาวน์โหลด") { _, _ -> showVideoDownloadConfirmation(detected, webView) }
                 .setNegativeButton("ไม่ดาวน์โหลด", null)
-                .setOnCancelListener { }
                 .show()
         }
     }
@@ -2211,7 +3606,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             val uri = Uri.parse(url)
             (index + 1).toString() + ". " + uri.host.orEmpty() + uri.path.orEmpty()
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("เลือกแหล่งวิดีโอ HLS")
             .setItems(labels) { _, index ->
                 showAutoHlsDownloadPrompt(candidates[index], pageTitle)
@@ -2221,17 +3616,18 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showAutoHlsDownloadPrompt(playlistUrl: String, pageTitle: String) {
-        if (!promptedMediaUrls.add(playlistUrl)) return
-        val uri = Uri.parse(playlistUrl)
-        AlertDialog.Builder(this)
-            .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-            .setMessage(
-                "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
-                    "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
-            )
-            .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
-            .setNegativeButton("ไม่ดาวน์โหลด", null)
-            .show()
+        showExistingVideoOrContinue(playlistUrl) {
+            val uri = Uri.parse(playlistUrl)
+            RainAlertDialogBuilder(this)
+                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setMessage(
+                    "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
+                        "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
+                )
+                .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
+                .setNegativeButton("ไม่ดาวน์โหลด", null)
+                .show()
+        }
     }
 
     override fun onHlsPlaylistCandidate(view: WebView, url: String) {
@@ -2246,26 +3642,48 @@ class MainActivity : Activity(), WebViewCallbacks {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = true
             tab.progress = 0
-            if (url.startsWith("http://") || url.startsWith("https://")) tab.url = url
+            // Do not replace the committed address while a navigation is only starting.
+            // onPageFinished commits the URL after WebView completes the navigation.
             tab.isDesktopMode = isDesktopForUrl(url)
+            saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
         }
     }
 
     override fun onPageFinished(view: WebView, url: String) {
         runOnUiThread {
-            view.evaluateJavascript(ONLINE_PLAYER_BRIDGE_SCRIPT, null)
-            applyVideoFitMode(view)
+            val isSavedPage = SavedPageRepository.isSavedPageUrl(url)
+            if (!isSavedPage) {
+                view.evaluateJavascript(ONLINE_PLAYER_BRIDGE_SCRIPT, null)
+                applyVideoFitMode(view)
+            }
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = false
             tab.progress = 100
-            if (url.startsWith("http://") || url.startsWith("https://")) {
+            val requestedUrl = pendingAllowedNavigationUrls.remove(view)
+            val guardDecision = NavigationGuardPolicy.evaluate(
+                currentUrl = tab.url,
+                destinationUrl = url,
+                isMainFrame = true,
+                hasGesture = false
+            )
+            val navigationWasAllowed = url == tab.url ||
+                requestedUrl == url ||
+                (requestedUrl != null && NavigationGuardPolicy.isSameSite(requestedUrl, url)) ||
+                guardDecision == NavigationGuardPolicy.Decision.ALLOW_WEB
+            val webViewStillDisplaysFinishedUrl = view.url == url
+            if ((url.startsWith("http://") || url.startsWith("https://")) &&
+                navigationWasAllowed && webViewStillDisplaysFinishedUrl
+            ) {
                 tab.url = url
                 tab.isDesktopMode = isDesktopForUrl(url)
-                historyRepository.record(url, tab.title)
-            } else {
+                if (!isSavedPage) historyRepository.record(url, tab.title)
+            } else if (!url.startsWith("http://") && !url.startsWith("https://") &&
+                webViewStillDisplaysFinishedUrl
+            ) {
                 tab.url = ""
             }
+            saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
         }
     }
@@ -2283,23 +3701,15 @@ class MainActivity : Activity(), WebViewCallbacks {
         runOnUiThread {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             if (title.isNotBlank()) tab.title = title
+            saveTabSession()
             if (tab == tabManager.activeTab) updateBrowserControls()
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        val states = ArrayList<Bundle>()
-        tabManager.tabs.forEach { tab ->
-            val state = Bundle()
-            tab.webView.saveState(state)
-            state.putString(STATE_TITLE, tab.title)
-            state.putString(STATE_URL, tab.url)
-            state.putBoolean(STATE_DESKTOP, tab.isDesktopMode)
-            states.add(state)
-        }
-        outState.putParcelableArrayList(STATE_TABS, states)
-        outState.putInt(STATE_ACTIVE_INDEX, tabManager.activeIndex)
         outState.putString(STATE_SEARCH_ENGINE, searchEngine.name)
+        outState.putString(STATE_PENDING_CAMERA_URI, pendingCameraImageUri?.toString())
+        outState.putString(STATE_PENDING_CAMERA_FILE, pendingCameraImageFile?.absolutePath)
         super.onSaveInstanceState(outState)
     }
 
@@ -2307,12 +3717,12 @@ class MainActivity : Activity(), WebViewCallbacks {
         super.onRestoreInstanceState(savedInstanceState)
         searchEngine = runCatching {
             SearchEngine.valueOf(savedInstanceState.getString(STATE_SEARCH_ENGINE).orEmpty())
-        }.getOrDefault(SearchEngine.DUCKDUCKGO)
+        }.getOrDefault(SearchEngine.GOOGLE)
         updateSearchEngineButton()
     }
 
     override fun onPause() {
-        saveResumeSession()
+        saveTabSession()
         if (!isInPictureInPictureMode) {
             resumeOnlinePlayerOnReturn = onlinePlayerView?.shouldResumePlayback() == true
             onlinePlayerView?.pausePlayback()
@@ -2492,20 +3902,34 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        val RETRYABLE_VIDEO_STATUSES = setOf(
+            VideoStatus.FAILED,
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.CANCELED,
+            VideoStatus.MISSING,
+            VideoStatus.PAUSED_STORAGE
+        )
+
+        const val MAX_WEBVIEW_STATE_BYTES = 512 * 1024
         const val STATE_TABS = "rain_state_tabs"
         const val STATE_ACTIVE_INDEX = "rain_state_active_index"
         const val STATE_SEARCH_ENGINE = "rain_state_search_engine"
+        const val STATE_PENDING_CAMERA_URI = "rain_state_pending_camera_uri"
+        const val STATE_PENDING_CAMERA_FILE = "rain_state_pending_camera_file"
         const val STATE_TITLE = "rain_state_title"
         const val STATE_URL = "rain_state_url"
         const val STATE_DESKTOP = "rain_state_desktop"
+        const val STATE_GROUP_ID = "rain_state_group_id"
         const val REQUEST_SITE_PERMISSION = 4101
         const val REQUEST_GEOLOCATION = 4102
         const val REQUEST_VOICE_SEARCH = 4103
         const val REQUEST_IMAGE_PICKER = 4104
         const val REQUEST_VIDEO_NOTIFICATION = 4105
+        const val REQUEST_CAMERA_CAPTURE = 4106
         const val EXTRA_SHOW_VIDEO_DOWNLOADS = "rain_extra_show_video_downloads"
         const val HISTORY_DAY_MILLIS = 24L * 60 * 60 * 1000
-        const val GOOGLE_HOME_URL = "https://www.google.com/"
+        const val VISUAL_SEARCH_CACHE_DIRECTORY = "rain_visual_search"
+        const val VISUAL_SEARCH_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
         const val HOME_SHORTCUTS_PREFS = "rain_home_shortcuts"
         const val VIDEO_DISPLAY_PREFS = "rain_video_display_preferences"
         const val ACTION_PLAY_ONLINE_PLAYER = "com.rain.browser.player.ONLINE_PIP_PLAY"
@@ -2676,182 +4100,96 @@ class MainActivity : Activity(), WebViewCallbacks {
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-                <meta name="theme-color" content="#d9efff">
-                <title>RAIN Browser</title>
+                <meta name="theme-color" content="#070b1c">
+                <title>RAIN Search</title>
                 <style>
                     * { box-sizing: border-box; }
-                    html, body { margin: 0; min-height: 100%; }
+                    html, body { width: 100%; min-height: 100%; margin: 0; }
                     body {
                         min-height: 100vh;
                         overflow-x: hidden;
-                        color: #092b58;
+                        color: #eef8ff;
                         font-family: Roboto, "Arial", sans-serif;
                         background:
-                            radial-gradient(ellipse at 50% 28%, rgba(255,255,255,.95) 0, rgba(255,255,255,.42) 32%, transparent 58%),
-                            linear-gradient(180deg, #8dcfff 0%, #d8efff 48%, #7bbbe9 75%, #d6f2ff 100%);
+                            radial-gradient(ellipse at 50% 38%, rgba(17, 63, 103, .42), transparent 58%),
+                            radial-gradient(ellipse at 12% 12%, rgba(0, 226, 255, .09), transparent 34%),
+                            radial-gradient(ellipse at 90% 85%, rgba(255, 0, 170, .10), transparent 38%),
+                            #070b1c;
                     }
-                    .scene { position: relative; min-height: 100vh; padding: 22px 5vw 28px; isolation: isolate; }
-                    .scene:before, .scene:after {
-                        content: ""; position: absolute; z-index: -1; left: -8%; right: -8%;
-                        pointer-events: none;
-                    }
+                    .scene { min-height: 100vh; padding: 12vh 18px 24px; position: relative; isolation: isolate; }
                     .scene:before {
-                        bottom: 19%; height: 43%;
-                        background:
-                            linear-gradient(165deg, transparent 0 40%, rgba(15,91,171,.82) 40.2% 100%),
-                            linear-gradient(18deg, transparent 0 38%, rgba(48,139,207,.9) 38.2% 100%);
-                        clip-path: polygon(0 62%, 8% 49%, 15% 60%, 25% 25%, 34% 56%, 43% 43%, 52% 65%, 63% 29%, 72% 57%, 82% 17%, 91% 53%, 100% 36%, 100% 100%, 0 100%);
-                        filter: drop-shadow(0 12px 16px rgba(20,100,170,.16));
+                        content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+                        opacity: .22;
+                        background-image: linear-gradient(rgba(40, 211, 255, .07) 1px, transparent 1px),
+                            linear-gradient(90deg, rgba(40, 211, 255, .07) 1px, transparent 1px);
+                        background-size: 34px 34px;
+                        mask-image: linear-gradient(to bottom, black, transparent 85%);
                     }
-                    .scene:after {
-                        bottom: 0; height: 31%;
-                        background:
-                            linear-gradient(174deg, transparent 0 25%, rgba(255,255,255,.76) 25.5% 31%, transparent 32%),
-                            linear-gradient(180deg, rgba(72,169,226,.88), rgba(202,239,255,.95) 62%, rgba(255,255,255,.92));
-                        clip-path: polygon(0 24%, 14% 15%, 27% 26%, 41% 12%, 54% 25%, 68% 10%, 82% 22%, 100% 7%, 100% 100%, 0 100%);
-                        filter: blur(1px);
+                    main { width: min(100%, 820px); margin: 0 auto; }
+                    .search-frame {
+                        position: relative; padding: 2px; border-radius: 19px;
+                        background: linear-gradient(110deg, #00eaff, #466bff 48%, #ff38c7);
+                        box-shadow: 0 0 9px rgba(0, 234, 255, .75), 0 0 24px rgba(0, 234, 255, .28),
+                            0 0 38px rgba(255, 56, 199, .20);
                     }
-                    .clouds {
-                        position: absolute; z-index: -1; inset: 13% -5% 18%;
-                        opacity: .88; pointer-events: none;
-                        background:
-                            radial-gradient(ellipse at 5% 48%, rgba(255,255,255,.98) 0 4%, transparent 13%),
-                            radial-gradient(ellipse at 13% 43%, rgba(255,255,255,.96) 0 6%, transparent 16%),
-                            radial-gradient(ellipse at 20% 53%, rgba(255,255,255,.88) 0 5%, transparent 15%),
-                            radial-gradient(ellipse at 78% 48%, rgba(255,255,255,.94) 0 5%, transparent 15%),
-                            radial-gradient(ellipse at 88% 42%, rgba(255,255,255,.98) 0 7%, transparent 17%),
-                            radial-gradient(ellipse at 96% 53%, rgba(255,255,255,.88) 0 5%, transparent 15%),
-                            radial-gradient(ellipse at 50% 13%, rgba(255,255,255,.8) 0 7%, transparent 24%);
-                    }
-                    .weather {
-                        position: absolute; top: 22px; right: 5vw; display: flex; align-items: center; gap: 10px;
-                        padding: 9px 14px; border-radius: 16px; color: #08366e;
-                        background: rgba(235,248,255,.62); border: 1px solid rgba(255,255,255,.65);
-                        box-shadow: 0 8px 24px rgba(22,94,160,.08); font-size: 13px;
-                    }
-                    .weather-icon { font-size: 25px; }
-                    .weather strong { display: block; font-size: 16px; }
-                    main { width: min(100%, 980px); margin: 0 auto; position: relative; z-index: 1; padding-top: clamp(26px, 7vh, 78px); }
-                    .brand { display: flex; justify-content: center; margin: 0 auto 24px; }
-                    .brand svg { display: block; width: min(72vw, 440px); height: auto; overflow: visible; filter: drop-shadow(0 8px 15px rgba(10,75,140,.12)); }
                     .search {
-                        display: flex; align-items: center; gap: 12px; width: min(100%, 820px); height: 62px;
-                        margin: 0 auto 28px; padding: 6px 8px 6px 20px; border-radius: 40px;
-                        background: rgba(255,255,255,.94); border: 1px solid rgba(255,255,255,.9);
-                        box-shadow: 0 10px 30px rgba(18,83,145,.16);
+                        display: flex; align-items: center; gap: 9px; min-height: 62px; width: 100%;
+                        padding: 7px 9px 7px 18px; border-radius: 17px;
+                        background: linear-gradient(110deg, rgba(8, 17, 39, .99), rgba(15, 18, 47, .99));
                     }
-                    .search-icon { font-size: 25px; color: #164d86; }
-                    .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #16395f; font-size: 17px; }
-                    .search input::placeholder { color: #647b96; }
-                    .mic { display: grid; place-items: center; border: 0; background: transparent; color: #164d86; font-size: 22px; padding: 8px; text-decoration: none; }
-                    .search-submit { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #0877df; color: white; font-size: 22px; }
-                    .shortcuts { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 0 auto 28px; }
-                    .shortcut {
-                        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
-                        width: 112px; min-height: 112px; padding: 12px 8px; border-radius: 22px;
-                        color: #082e61; text-decoration: none; font-size: 13px; font-weight: 600;
-                        background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.72);
-                        box-shadow: 0 8px 22px rgba(20,88,145,.11); backdrop-filter: blur(8px);
+                    .search-icon { flex: 0 0 auto; color: #39eaff; font-size: 26px; line-height: 1; }
+                    .search input {
+                        flex: 1; min-width: 0; height: 44px; border: 0; outline: 0;
+                        background: transparent; color: #f4fbff; font-size: 17px;
                     }
-                    .shortcut-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: white; font-size: 31px; font-weight: 800; }
-                    .google { color: #4285f4; } .youtube { color: #f00; } .facebook { color: #1877f2; } .xbrand { color: #111; } .instagram { color: #d62976; }
-                    .add { color: #0a65bd; font-size: 38px; font-weight: 400; }
-                    .features {
-                        display: grid; grid-template-columns: repeat(5, 1fr); width: min(100%, 920px); margin: 0 auto;
-                        padding: 14px 4px; border-radius: 28px; background: rgba(232,247,255,.74);
-                        border: 1px solid rgba(255,255,255,.78); box-shadow: 0 10px 28px rgba(17,84,143,.12);
-                        backdrop-filter: blur(10px);
+                    .search input::placeholder { color: #8b9cb8; opacity: 1; }
+                    .tool {
+                        display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 42px;
+                        border: 0; border-radius: 12px; background: transparent; color: #45eaff;
+                        text-decoration: none; font-size: 21px; cursor: pointer;
                     }
-                    .feature { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 72px; padding: 4px 7px; text-align: center; color: #07366e; font-size: 12px; font-weight: 700; }
-                    .feature + .feature { border-left: 1px solid rgba(20,82,142,.35); }
-                    .feature-icon { display: grid; place-items: center; width: 30px; height: 30px; line-height: 1; }
-                    .feature-icon svg { display: block; width: 28px; height: 28px; }
-                    @media (max-width: 600px) {
-                        .scene { padding: 18px 14px 22px; }
-                        .weather { top: 12px; right: 14px; padding: 6px 9px; font-size: 10px; }
-                        .weather-icon { font-size: 19px; }
-                        .weather strong { font-size: 12px; }
-                        main { padding-top: 88px; }
-                        .brand { margin-bottom: 18px; }
-                        .brand svg { width: min(84vw, 360px); }
-                        .search { height: 54px; padding-left: 14px; gap: 7px; margin-bottom: 22px; }
-                        .search input { font-size: 14px; }
-                        .search-submit { width: 42px; height: 42px; }
-                        .shortcuts { gap: 9px; margin-bottom: 20px; }
-                        .shortcut { width: calc(33.333% - 8px); min-height: 92px; border-radius: 17px; font-size: 11px; }
-                        .shortcut-icon { width: 42px; height: 42px; font-size: 26px; }
-                        .features { grid-template-columns: repeat(5, 1fr); border-radius: 18px; padding: 8px 2px; }
-                        .feature { font-size: 9px; min-height: 66px; padding: 3px 2px; }
-                        .feature-icon { width: 24px; height: 24px; }
-                        .feature-icon svg { width: 22px; height: 22px; }
+                    .tool:focus-visible, .search-submit:focus-visible, .search input:focus-visible {
+                        outline: 2px solid #ff55cf; outline-offset: 2px;
                     }
-
-                    /* Compact layout for phones rotated to landscape. */
+                    .tool:hover { background: rgba(0, 234, 255, .12); }
+                    .search-submit {
+                        display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
+                        border: 1px solid rgba(0, 234, 255, .8); border-radius: 13px;
+                        background: linear-gradient(135deg, #0aa9d4, #6848c9); color: white;
+                        font-size: 22px; cursor: pointer; box-shadow: 0 0 12px rgba(0, 234, 255, .25);
+                    }
+                    .reserved { min-height: 48vh; }
+                    @media (max-width: 480px) {
+                        .scene { padding: 15vh 13px 20px; }
+                        .search { min-height: 56px; gap: 4px; padding: 6px 7px 6px 12px; }
+                        .search input { font-size: 15px; }
+                        .tool { flex-basis: 34px; width: 34px; font-size: 19px; }
+                        .search-submit { flex-basis: 40px; width: 40px; height: 40px; }
+                    }
                     @media (orientation: landscape) and (max-height: 520px) {
-                        .scene { min-height: 100vh; padding: 8px 3vw 12px; }
-                        .weather { top: 8px; right: 3vw; gap: 7px; padding: 5px 8px; font-size: 10px; }
-                        .weather-icon { font-size: 18px; }
-                        .weather strong { font-size: 12px; }
-                        main { width: min(100%, 920px); padding-top: 8px; }
-                        .brand { margin-bottom: 10px; }
-                        .brand svg { width: min(38vw, 250px); max-height: 27vh; }
-                        .search { width: min(100%, 760px); height: 46px; margin-bottom: 12px; padding: 4px 7px 4px 14px; gap: 8px; }
-                        .search-icon { font-size: 21px; }
-                        .search input { font-size: 14px; }
-                        .search-submit { width: 36px; height: 36px; }
-                        .mic { padding: 5px; font-size: 18px; }
-                        .shortcuts { gap: 8px; margin-bottom: 12px; }
-                        .shortcut { width: 86px; min-height: 76px; padding: 6px; gap: 4px; border-radius: 14px; font-size: 10px; }
-                        .shortcut-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 23px; }
-                        .add { font-size: 29px; }
-                        .features { width: min(100%, 860px); padding: 5px 3px; border-radius: 16px; }
-                        .feature { min-height: 48px; gap: 3px; padding: 2px 4px; font-size: 9px; }
-                        .feature-icon { font-size: 18px; }
+                        .scene { padding-top: 8vh; }
+                        .reserved { min-height: 35vh; }
                     }
                 </style>
             </head>
             <body>
                 <div class="scene">
-                    <div class="clouds"></div>
-                    <aside class="weather" aria-label="Weather location">
-                        <span class="weather-icon" aria-hidden="true">🌦️</span>
-                        <span><strong>Bangkok</strong>Local weather</span>
-                    </aside>
                     <main>
-                        <div class="brand" aria-label="RAIN Browser">
-                            <svg viewBox="0 0 1296 967" role="img" aria-label="RAIN Browser logo">
-                                <defs><linearGradient id="rain" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#064da9"/><stop offset=".52" stop-color="#079bdc"/><stop offset="1" stop-color="#4ce5ad"/></linearGradient></defs>
-                                <path d="M 1116,274 L 1040,413 L 972,565 L 1040,446 L 1105,306 Z M 866,280 L 806,384 L 729,552 L 667,552 L 665,547 L 731,426 L 765,355 L 798,273 L 734,386 L 660,552 L 557,552 L 556,604 L 559,608 L 726,608 L 736,611 L 748,622 L 754,642 L 751,656 L 598,656 L 572,662 L 546,678 L 533,692 L 522,715 L 519,757 L 535,797 L 562,820 L 595,831 L 672,832 L 694,828 L 724,811 L 730,805 L 740,778 L 599,777 L 578,760 L 574,749 L 575,736 L 581,724 L 600,711 L 715,711 L 734,702 L 751,682 L 754,686 L 754,830 L 809,831 L 807,615 L 797,591 L 785,577 L 765,563 L 737,553 L 735,549 L 799,432 Z M 1038,252 L 972,372 L 892,549 L 888,552 L 853,551 L 857,555 L 858,832 L 913,831 L 913,553 L 895,549 L 970,408 Z M 3,210 L 2,321 L 5,323 L 312,323 L 348,337 L 375,363 L 390,396 L 390,428 L 374,464 L 346,490 L 309,503 L 141,503 L 140,506 L 362,813 L 402,831 L 512,832 L 511,824 L 357,615 L 359,610 L 400,593 L 436,569 L 465,537 L 492,489 L 504,438 L 503,383 L 492,338 L 478,310 L 455,277 L 417,243 L 386,227 L 349,214 L 321,210 Z M 979,190 L 869,399 L 807,542 L 866,438 L 899,371 Z M 1229,121 L 1177,216 L 1113,366 L 1174,254 Z M 1287,107 L 1143,383 L 1140,396 L 1079,525 L 1074,544 L 1067,552 L 1048,553 L 1014,565 L 990,582 L 972,605 L 959,647 L 961,832 L 1016,831 L 1016,651 L 1024,631 L 1042,612 L 1060,608 L 1137,608 L 1155,612 L 1171,625 L 1180,656 L 1180,831 L 1239,830 L 1239,646 L 1229,610 L 1204,577 L 1173,559 L 1146,552 L 1075,552 L 1072,548 L 1141,422 Z M 1162,81 L 1108,181 L 1042,334 L 1106,217 Z M 986,79 L 915,214 L 869,324 L 935,202 Z M 834,58 L 802,113 L 697,320 L 600,539 L 695,360 Z M 1093,46 L 972,283 L 858,541 L 1003,253 L 1073,99 Z M 926,5 L 851,148 L 810,247 L 868,141 L 901,70 Z" fill="url(#rain)" fill-rule="evenodd"/>
-                                <path d="M 583,890 L 605,962 L 618,960 L 635,910 L 653,961 L 666,960 L 687,895 L 686,889 L 675,891 L 661,944 L 657,942 L 640,889 L 629,890 L 611,943 L 595,891 Z M 1072,888 L 1052,895 L 1047,889 L 1036,890 L 1038,962 L 1046,962 L 1048,958 L 1048,914 L 1057,904 L 1073,900 Z M 906,890 L 893,903 L 889,913 L 888,931 L 892,945 L 902,957 L 916,963 L 933,963 L 945,958 L 955,947 L 955,940 L 946,940 L 935,950 L 921,952 L 904,943 L 902,932 L 958,930 L 959,916 L 954,903 L 945,893 L 933,888 Z M 902,913 L 913,901 L 930,899 L 943,910 L 945,917 L 906,919 Z M 769,890 L 759,901 L 761,919 L 770,927 L 798,935 L 802,945 L 793,952 L 781,952 L 766,942 L 758,942 L 758,948 L 767,959 L 777,963 L 802,961 L 815,948 L 814,933 L 802,924 L 776,916 L 770,906 L 779,899 L 793,899 L 802,909 L 811,910 L 813,903 L 807,894 L 795,888 Z M 465,889 L 449,901 L 443,914 L 442,932 L 447,945 L 460,960 L 486,963 L 500,957 L 511,945 L 515,933 L 513,911 L 508,901 L 492,889 Z M 472,899 L 490,901 L 501,916 L 499,940 L 485,951 L 472,951 L 458,942 L 457,912 Z M 373,888 L 359,890 L 353,895 L 347,889 L 336,891 L 338,962 L 349,960 L 349,914 L 358,903 L 373,900 Z M 249,870 L 237,866 L 190,866 L 192,962 L 239,962 L 250,958 L 257,949 L 260,931 L 249,911 L 258,898 L 259,887 Z M 202,922 L 209,917 L 236,918 L 246,926 L 248,942 L 233,951 L 206,951 L 202,947 Z M 203,879 L 240,879 L 247,887 L 247,894 L 238,906 L 207,908 L 202,904 Z M 3,503 L 2,830 L 79,831 L 93,825 L 112,809 L 119,786 L 119,503 Z" fill="#123f72" fill-rule="evenodd"/>
-                            </svg>
+                        <div class="search-frame">
+                            <form class="search" action="rain://search" method="get" role="search">
+                                <span class="search-icon" aria-hidden="true">⌕</span>
+                                <input name="q" type="search" autocomplete="off" enterkeyhint="search"
+                                    placeholder="Search or enter website" aria-label="Search or enter website">
+                                <a class="tool" href="rain://voice" aria-label="Voice search" title="Voice search">🎙</a>
+                                <a class="tool" href="rain://visual-search" aria-label="Search by image" title="Search by image">▧</a>
+                                <button class="search-submit" type="submit" aria-label="Search" title="Search">⌕</button>
+                            </form>
                         </div>
-                        <form class="search" action="rain://search" method="get" role="search">
-                            <span class="search-icon" aria-hidden="true">⌕</span>
-                            <input name="q" type="search" autocomplete="off" placeholder="Search the web..." aria-label="Search the web">
-                            <a class="mic" href="rain://voice" aria-label="Voice search">🎙</a>
-                            <a class="mic" href="rain://visual-search" aria-label="Search by image">▧</a>
-                            <button class="search-submit" type="submit" aria-label="Search">⌕</button>
-                        </form>
-                        <nav class="shortcuts" aria-label="Favorite websites">
-                            <a class="shortcut" href="https://www.google.com/"><span class="shortcut-icon google">G</span><span>Google</span></a>
-                            <a class="shortcut" href="https://www.youtube.com/"><span class="shortcut-icon youtube">▶</span><span>YouTube</span></a>
-                            <a class="shortcut" href="https://www.facebook.com/"><span class="shortcut-icon facebook">f</span><span>Facebook</span></a>
-                            <a class="shortcut" href="https://x.com/"><span class="shortcut-icon xbrand">𝕏</span><span>X</span></a>
-                            <a class="shortcut" href="https://www.instagram.com/"><span class="shortcut-icon instagram">◎</span><span>Instagram</span></a>
-                            {{CUSTOM_SHORTCUTS}}
-                            <a class="shortcut" href="rain://add-shortcut" aria-label="Add shortcut"><span class="shortcut-icon add">+</span><span>Add</span></a>
-                        </nav>
-                        <section class="features" aria-label="RAIN Browser features">
-                            <div class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0756a8" d="M13.4 1.5 4.8 13h5.8l-.8 9.5L19.2 9h-6.1z"/></svg></span><span>Fast<br>Browsing</span></div>
-                            <div class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0756a8" d="M12 1.5 21 5v6.2c0 5.4-3.7 9.2-9 11.3-5.3-2.1-9-5.9-9-11.3V5z"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m7.5 11.8 3 3 6-6"/></svg></span><span>Secure<br>&amp; Private</span></div>
-                            <div class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#31a95b" d="M20.8 2.5C11 2.8 5.2 5.5 4.2 11.3c-.6 3.4 1.6 5.7 4.5 5.2 5.5-.9 9.6-6.5 12.1-14z"/><path fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" d="M3 21c3.5-5.3 7.2-8.7 13.4-12.4"/></svg></span><span>Lightweight<br>&amp; Eco-Friendly</span></div>
-                            <div class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0756a8" d="M8 2a2 2 0 1 0 0 4H3v5h4a2 2 0 1 1 0 4H3v7h7v-4a2 2 0 1 1 4 0v4h7v-7h-4a2 2 0 1 1 0-4h4V6h-5a2 2 0 1 0-4 0H8z"/></svg></span><span>Extensions<br>Support</span></div>
-                            <div class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0756a8" d="m19.4 13.5 2-1.5-2-1.5.2-2.4-2.5-.5-1-2.2-2.2 1L12 4.8l-1.9 1.6-2.5-.5-.8 2.4-2.3 1 1.1 2.2-1 2.2 2.3 1 .8 2.4 2.5-.5 1.9 1.6 1.9-1.6 2.5.5 1-2.2 2.5-.5z"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg></span><span>Customize<br>Your Way</span></div>
-                        </section>
                     </main>
+                    <div class="reserved" aria-hidden="true"></div>
                 </div>
             </body>
             </html>
-        """
+        """"
     }
 }

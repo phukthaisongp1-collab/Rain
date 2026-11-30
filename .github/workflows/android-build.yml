@@ -2,9 +2,9 @@ name: Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/rain-search-homepage]
   pull_request:
-    branches: [main]
+    branches: [main, feature/chrome-like-menu-implementation]
   workflow_dispatch:
 
 permissions:

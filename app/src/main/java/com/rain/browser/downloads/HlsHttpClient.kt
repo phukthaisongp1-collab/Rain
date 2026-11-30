@@ -7,12 +7,16 @@ import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.URI
 import java.util.concurrent.TimeUnit
+
+class RetryableHlsHttpException(val statusCode: Int) :
+    IOException("HLS server returned a temporary HTTP error ($statusCode).")
 
 /**
  * Credential-free HLS transport. DNS answers are screened before connect and
@@ -94,8 +98,13 @@ object HlsHttpClient {
                     ) { "ไม่อนุญาตให้ HLS Redirect ลดระดับจาก HTTPS เป็น HTTP" }
                     currentUrl = nextUrl
                 } else {
-                    require(response.code == 200) {
-                        "ไม่สามารถดึง HLS resource ได้ (HTTP ${response.code})"
+                    if (response.code != 200) {
+                        if (response.code in RETRYABLE_HTTP_CODES) {
+                            throw RetryableHlsHttpException(response.code)
+                        }
+                        throw IllegalArgumentException(
+                            "ไม่สามารถดึง HLS resource ได้ (HTTP ${response.code})"
+                        )
                     }
                     val body = response.body
                         ?: throw IllegalArgumentException("HLS response ไม่มีข้อมูล")
@@ -186,14 +195,19 @@ object HlsHttpClient {
                         ) { "ไม่อนุญาตให้ HLS Redirect ลดระดับจาก HTTPS เป็น HTTP" }
                         currentUrl = nextUrl
                     } else {
-                        require(response.code == 200) {
-                            "ไม่สามารถดึง HLS resource ได้ (HTTP ${response.code})"
+                        if (response.code != 200) {
+                            if (response.code in RETRYABLE_HTTP_CODES) {
+                                throw RetryableHlsHttpException(response.code)
+                            }
+                            throw IllegalArgumentException(
+                                "ไม่สามารถดึง HLS resource ได้ (HTTP ${response.code})"
+                            )
                         }
                         val body = response.body
                             ?: throw IllegalArgumentException("HLS response ไม่มีข้อมูล")
                         val declaredLength = body.contentLength()
                         require(declaredLength < 0L || declaredLength <= maximumBytes) {
-                            "HLS resource มีขนาดเกินขีดจำกัด 4 GB"
+                            "HLS resource exceeds the supported 64-bit size range."
                         }
                         var total = 0L
                         FileOutputStream(destination, false).use { output ->
@@ -203,7 +217,7 @@ object HlsHttpClient {
                                     val count = input.read(buffer)
                                     if (count < 0) break
                                     require(count.toLong() <= maximumBytes - total) {
-                                        "HLS resource มีขนาดเกินขีดจำกัด 4 GB"
+                                        "HLS resource exceeds the supported 64-bit size range."
                                     }
                                     onBytesRead(count.toLong())
                                     output.write(buffer, 0, count)
@@ -280,4 +294,5 @@ object HlsHttpClient {
     private const val MAX_REDIRECTS = 5
     private const val USER_AGENT = "RAIN Browser HLS"
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+    private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429) + (500..599)
 }

@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -36,7 +37,21 @@
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".downloads.VideoDownloadBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <activity android:name=".library.VideoLibraryActivity" android:exported="false" />
+        <activity android:name=".library.SavedPageViewerActivity" android:exported="false" />
+        <provider
+            android:name=".data.SavedPageContentProvider"
+            android:authorities="com.rain.browser.savedpages"
+            android:exported="false"
+            android:grantUriPermissions="false" />
         <activity android:name=".player.VideoPlayerActivity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="false" android:resizeableActivity="true" android:supportsPictureInPicture="true" />
         <provider
             android:name="androidx.core.content.FileProvider"

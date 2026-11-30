@@ -57,10 +57,6 @@ class VideoDownloadCoordinator(
         val source = sourceAndMime.first
         val mime = sourceAndMime.second
         val preflightSize = validatedSource?.contentLength ?: -1L
-        if (preflightSize > MAX_VIDEO_SIZE_BYTES) {
-            repository.markFailed(record.id, "วิดีโอมีขนาดเกินขีดจำกัด 4 GB")
-            throw IllegalArgumentException("Video exceeds the 4 GB download limit.")
-        }
         val extension = if (mime == "video/webm") "webm" else "mp4"
         val fileName = "rain-video-${record.id}.$extension"
 
@@ -70,7 +66,11 @@ class VideoDownloadCoordinator(
         }
         check(managedDirectory.isDirectory) { "RAIN video storage is not a directory." }
         val requiredStorageBytes = if (preflightSize >= 0L) {
-            preflightSize + STORAGE_SAFETY_MARGIN_BYTES
+            if (preflightSize > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
+                Long.MAX_VALUE
+            } else {
+                preflightSize + STORAGE_SAFETY_MARGIN_BYTES
+            }
         } else {
             UNKNOWN_SIZE_MINIMUM_FREE_BYTES
         }
@@ -96,8 +96,17 @@ class VideoDownloadCoordinator(
         }
 
         val destination = File(managedDirectory, fileName)
-        check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination)) {
+        val stagingFile = ManagedVideoFileReplacement.stagingFile(destination)
+        check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination) &&
+            ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingFile)
+        ) {
             "Video destination is outside RAIN-managed storage."
+        }
+        check(ManagedVideoFileReplacement.restoreBackupIfNeeded(destination, managedDirectory)) {
+            "Unable to recover the previous managed video file."
+        }
+        check(ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)) {
+            "Unable to remove an incomplete temporary video file."
         }
         if (repository.setDestination(record.id, destination) == null) {
             repository.markFailed(record.id, "Unable to persist the video destination.")
@@ -115,7 +124,7 @@ class VideoDownloadCoordinator(
             setDestinationInExternalFilesDir(
                 appContext,
                 Environment.DIRECTORY_MOVIES,
-                "RAIN/$fileName"
+                "RAIN/${stagingFile.name}"
             )
             if (userAgent.isNotBlank() && userAgent.length <= MAX_USER_AGENT_LENGTH &&
                 userAgent.none { it == '\r' || it == '\n' }
@@ -169,10 +178,10 @@ class VideoDownloadCoordinator(
         val snapshot = query(requestId) ?: run {
             if (record.status in ACTIVE_STATUSES) {
                 val staleFile = record.filePath.takeIf { it.isNotBlank() }?.let(::File)
-                if (staleFile != null && staleFile.exists() &&
-                    ManagedVideoPathPolicy.isManagedFile(managedDirectory, staleFile)
-                ) {
-                    runCatching { staleFile.delete() }
+                if (staleFile != null) {
+                    runCatching {
+                        ManagedVideoFileReplacement.deleteStagingFile(staleFile, managedDirectory)
+                    }
                 }
                 repository.markFailed(recordId, "Android DownloadManager no longer has this request.")
             }
@@ -185,17 +194,17 @@ class VideoDownloadCoordinator(
             DownloadManager.STATUS_PAUSED -> {
                 val downloadedBytes = snapshot.bytesDownloaded.coerceAtLeast(0L)
                 val reportedTotal = snapshot.totalBytes
-                if (downloadedBytes > MAX_VIDEO_SIZE_BYTES || reportedTotal > MAX_VIDEO_SIZE_BYTES) {
+                if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
+                    val message = "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
                     downloadManager.remove(requestId)
-                    val partial = record.filePath.takeIf { it.isNotBlank() }?.let(::File)
-                    if (partial != null && partial.exists() &&
-                        ManagedVideoPathPolicy.isManagedFile(managedDirectory, partial)
-                    ) {
-                        runCatching { partial.delete() }
-                    }
-                    repository.markFailed(recordId, "วิดีโอมีขนาดเกินขีดจำกัด 4 GB")
-                    return TransferSnapshot(VideoStatus.FAILED, downloadedBytes, reportedTotal,
-                        "วิดีโอมีขนาดเกินขีดจำกัด 4 GB")
+                    deleteManagedPartial(record.filePath)
+                    repository.markPausedForStorage(recordId, message)
+                    return TransferSnapshot(
+                        VideoStatus.PAUSED_STORAGE,
+                        downloadedBytes,
+                        reportedTotal,
+                        message
+                    )
                 }
                 repository.updateTransfer(
                     id = recordId,
@@ -229,9 +238,13 @@ class VideoDownloadCoordinator(
                     downloadManager.remove(requestId)
                     deleteManagedPartial(record.filePath)
                 }
-                repository.markFailed(recordId, failureMessage)
+                if (insufficientSpace) {
+                    repository.markPausedForStorage(recordId, failureMessage)
+                } else {
+                    repository.markFailed(recordId, failureMessage)
+                }
                 return TransferSnapshot(
-                    VideoStatus.FAILED,
+                    if (insufficientSpace) VideoStatus.PAUSED_STORAGE else VideoStatus.FAILED,
                     snapshot.bytesDownloaded,
                     snapshot.totalBytes,
                     failureMessage
@@ -247,17 +260,19 @@ class VideoDownloadCoordinator(
                     now = System.currentTimeMillis()
                 )
                 repository.markVerifying(recordId)
-                val completedFile = File(record.filePath)
+                val finalFile = File(record.filePath)
+                val stagingFile = ManagedVideoFileReplacement.stagingFile(finalFile)
                 val durationMs = if (allowLoopbackForTests) {
                     0L
                 } else {
-                    runCatching { VideoMediaInspector.inspect(completedFile).durationMs }
+                    runCatching { VideoMediaInspector.inspect(stagingFile).durationMs }
                         .getOrElse { error ->
                             val corrupted = repository.markCorrupted(
                                 recordId,
-                                completedFile,
+                                finalFile,
                                 safeError(error)
                             )
+                            ManagedVideoFileReplacement.deleteStagingFile(finalFile, managedDirectory)
                             return TransferSnapshot(
                                 VideoStatus.FAILED_CORRUPTED,
                                 snapshot.bytesDownloaded,
@@ -266,9 +281,35 @@ class VideoDownloadCoordinator(
                             )
                         }
                 }
+                val checksum = runCatching { VideoChecksum.sha256(stagingFile) }.getOrElse { error ->
+                    val corrupted = repository.markCorrupted(
+                        recordId,
+                        finalFile,
+                        "Unable to calculate video SHA-256: ${safeError(error)}"
+                    )
+                    ManagedVideoFileReplacement.deleteStagingFile(finalFile, managedDirectory)
+                    return TransferSnapshot(
+                        VideoStatus.FAILED_CORRUPTED,
+                        snapshot.bytesDownloaded,
+                        snapshot.totalBytes,
+                        corrupted?.lastError ?: "Unable to calculate video SHA-256."
+                    )
+                }
+                try {
+                    ManagedVideoFileReplacement.promote(stagingFile, finalFile, managedDirectory)
+                } catch (error: Exception) {
+                    repository.markFailed(recordId, safeError(error))
+                    ManagedVideoFileReplacement.deleteStagingFile(finalFile, managedDirectory)
+                    return TransferSnapshot(
+                        VideoStatus.FAILED,
+                        snapshot.bytesDownloaded,
+                        snapshot.totalBytes,
+                        safeError(error)
+                    )
+                }
                 val ready = repository.markReady(
                     id = recordId,
-                    file = completedFile,
+                    file = finalFile,
                     durationMs = durationMs
                 )
                 if (ready == null) {
@@ -286,18 +327,6 @@ class VideoDownloadCoordinator(
                         snapshot.bytesDownloaded,
                         snapshot.totalBytes,
                         ready.lastError
-                    )
-                }
-                val checksum = runCatching { VideoChecksum.sha256(completedFile) }.getOrElse { error ->
-                    val corrupted = repository.markReadyCorrupted(
-                        recordId,
-                        "Unable to calculate video SHA-256: ${safeError(error)}"
-                    )
-                    return TransferSnapshot(
-                        VideoStatus.FAILED_CORRUPTED,
-                        snapshot.bytesDownloaded,
-                        snapshot.totalBytes,
-                        corrupted?.lastError ?: "Unable to calculate video SHA-256."
                     )
                 }
                 if (repository.updateChecksumSha256(recordId, checksum) == null) {
@@ -347,11 +376,9 @@ class VideoDownloadCoordinator(
             "Only failed or canceled videos can be retried."
         }
         if (record.filePath.isNotBlank()) {
-            val partial = File(record.filePath)
-            if (partial.exists()) {
-                check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, partial) && partial.delete()) {
-                    "Unable to safely remove the previous partial video file."
-                }
+            val finalFile = File(record.filePath)
+            check(ManagedVideoFileReplacement.deleteStagingFile(finalFile, managedDirectory)) {
+                "Unable to safely remove the previous temporary video file."
             }
         }
         val queued = repository.resetForRetry(recordId)
@@ -397,11 +424,14 @@ class VideoDownloadCoordinator(
     private fun removeOrphanedManagedFiles() {
         val records = repository.list()
         val knownPaths = records
-            .mapNotNull { record ->
+            .flatMap { record ->
                 record.filePath.takeIf { it.isNotBlank() }?.let { path ->
-                    runCatching { File(path).canonicalPath }.getOrNull()
-                }
+                    val finalFile = File(path)
+                    listOf(finalFile, ManagedVideoFileReplacement.stagingFile(finalFile),
+                        ManagedVideoFileReplacement.backupFile(finalFile))
+                }.orEmpty()
             }
+            .mapNotNull { file -> runCatching { file.canonicalPath }.getOrNull() }
             .toMutableSet()
         records.filter {
             it.mimeType == HLS_MEDIA_MIME_TYPE && it.status in ACTIVE_STATUSES
@@ -421,9 +451,9 @@ class VideoDownloadCoordinator(
 
     private fun deleteManagedPartial(path: String) {
         if (path.isBlank()) return
-        val partial = runCatching { File(path) }.getOrNull() ?: return
-        if (partial.exists() && ManagedVideoPathPolicy.isManagedFile(managedDirectory, partial)) {
-            runCatching { partial.delete() }
+        val finalFile = runCatching { File(path) }.getOrNull() ?: return
+        runCatching {
+            ManagedVideoFileReplacement.deleteStagingFile(finalFile, managedDirectory)
         }
     }
 
@@ -520,7 +550,7 @@ class VideoDownloadCoordinator(
     }
 
     private fun safeError(error: Throwable): String =
-        (error.message ?: error.javaClass.simpleName).take(256)
+        VideoDownloadErrorSanitizer.sanitize(error, 256)
 
     private fun Cursor.intOrDefault(column: String, fallback: Int): Int =
         getColumnIndex(column).takeIf { it >= 0 }?.let(::getInt) ?: fallback
@@ -536,8 +566,8 @@ class VideoDownloadCoordinator(
     )
 
     companion object {
-        const val MAX_VIDEO_SIZE_BYTES = 4L * 1024L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 100L * 1024L * 1024L
+        const val LOW_STORAGE_RESERVE_BYTES = 100L * 1024L * 1024L
         const val UNKNOWN_SIZE_MINIMUM_FREE_BYTES = 500L * 1024L * 1024L
         private const val WAITING_FOR_NETWORK = "WAITING_FOR_NETWORK"
         const val MAX_USER_AGENT_LENGTH = 512

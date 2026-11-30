@@ -17,6 +17,21 @@ record() {
   printf '[%s] %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*" | tee -a "$result_file"
 }
 
+get_app_pids() {
+  local pids
+  pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$pids" ]; then
+    printf '%s\n' "$pids"
+    return 0
+  fi
+
+  # pidof can briefly miss a just-started package process on a freshly booted emulator.
+  # Confirm through Android's process table before treating that observation as an exit.
+  adb shell ps -A -o PID,NAME 2>/dev/null |
+    awk -v package="$package_name" '$2 == package { print $1 }' |
+    tr -d '\r' || true
+}
+
 capture_diagnostics() {
   {
     echo "=== UTC timestamp ==="
@@ -32,7 +47,13 @@ capture_diagnostics() {
     adb shell getprop ro.build.version.release 2>&1 || true
   } > "$devices_file"
   adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || true
-  adb logcat -d -v threadtime > "$logcat_file" 2>&1 || true
+  adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
+  {
+    echo "=== ActivityManager process exit info ==="
+    adb shell dumpsys activity exit-info "$package_name" 2>&1 || true
+    echo "=== Activity/task state ==="
+    adb shell dumpsys activity activities 2>&1 || true
+  } >> "$logcat_file"
   record "Diagnostics saved: $devices_file $provider_file $process_file $logcat_file"
 }
 
@@ -113,7 +134,7 @@ initial_pid=""
 for attempt in 1 2 3; do
   state="$(adb get-state 2>/dev/null || true)"
   [ "$state" = "device" ] || fail "ADB_DEVICE_FAILURE" "ADB became unavailable during launch verification (state: ${state:-unknown})."
-  pid="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  pid="$(get_app_pids)"
   if [ -n "$pid" ]; then
     initial_pid="$pid"
     record "Initial app process detected: pid=$initial_pid on check $attempt."
@@ -133,7 +154,7 @@ while [ "$(date +%s)" -lt "$end_epoch" ]; do
   state="$(adb get-state 2>/dev/null || true)"
   [ "$state" = "device" ] || fail "ADB_DEVICE_FAILURE" "ADB became unavailable during the 30-second observation."
 
-  current_pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  current_pids="$(get_app_pids)"
   timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
   if [ -z "$current_pids" ]; then
     printf '[%s] sample=%s pid=NONE status=NOT_RUNNING\n' "$timestamp" "$sample" | tee -a "$process_file"
@@ -149,7 +170,7 @@ while [ "$(date +%s)" -lt "$end_epoch" ]; do
   sleep 2
 done
 
-final_pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+final_pids="$(get_app_pids)"
 [ -n "$final_pids" ] || fail "PROCESS_EXITED_AT_WINDOW_END" "RAIN process was not alive at the end of the 30-second observation."
 if [ "$final_pids" != "$initial_pid" ]; then
   fail "PROCESS_RESTARTED" "RAIN process PID changed during the 30-second window (initial=$initial_pid final=$final_pids)."

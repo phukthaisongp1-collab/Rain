@@ -331,7 +331,7 @@ class HlsOfflineRegressionTest {
             assertEquals(checksum, repository.updateChecksumSha256(queued.id, checksum, now = 7L)!!.checksumSha256)
             assertTrue(repository.like(queued.id, now = 8L)!!.expiresAt == null)
             val unliked = repository.unlike(queued.id, now = 9L)!!
-            assertEquals(9L + 30L * 24L * 60L * 60L * 1000L, unliked.expiresAt)
+            assertEquals(9L + 7L * 24L * 60L * 60L * 1000L, unliked.expiresAt)
 
             val resumed = repository.updatePlaybackState(queued.id, 4_000L, now = 10L)!!
             assertEquals(4_000L, resumed.playbackPositionMs)
@@ -342,30 +342,28 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
-    fun repositoryRejectsHlsProgressAboveSharedFourGigabyteLimit() {
-        val root = Files.createTempDirectory("rain-hls-cap").toFile()
+    fun repositoryAcceptsHlsProgressAboveFourGigabytes() {
+        val root = Files.createTempDirectory("rain-hls-large-progress").toFile()
         val repository = VideoRepository(InMemoryStorage(), root)
         try {
             val record = repository.enqueue(
                 url = "https://media.example/master.m3u8",
-                title = "Cap regression",
+                title = "Large HLS progress",
                 mimeType = HLS_MEDIA_MIME_TYPE,
                 userConfirmedPermission = true,
                 now = 1L
             )
             repository.startHlsTransfer(record.id, now = 2L)
 
-            assertNull(
-                repository.updateHlsProgress(
-                    record.id,
-                    VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES + 1L,
-                    now = 3L
-                )
+            val progressBytes = 4L * 1024L * 1024L * 1024L + 1L
+            val updated = repository.updateHlsProgress(
+                record.id,
+                progressBytes,
+                now = 3L
             )
-            assertEquals(
-                4L * 1024L * 1024L * 1024L,
-                VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES
-            )
+
+            assertNotNull(updated)
+            assertEquals(progressBytes, updated!!.bytesDownloaded)
         } finally {
             root.deleteRecursively()
         }
@@ -422,7 +420,7 @@ class HlsOfflineRegressionTest {
 
             val retry = repository.resetForRetry(queued.id, now = 6L)!!
             assertEquals(VideoStatus.QUEUED, retry.status)
-            assertEquals("", retry.filePath)
+            assertEquals(output.canonicalPath, retry.filePath)
             assertNull(retry.downloadId)
         } finally {
             root.deleteRecursively()
@@ -458,4 +456,95 @@ class HlsOfflineRegressionTest {
             }
         }
     }
+
+    @Test
+    fun validatedReplacementKeepsPreviousFileUntilAtomicPromotion() {
+        val root = Files.createTempDirectory("rain-safe-replacement").toFile()
+        try {
+            val finalFile = root.resolve("video.mp4")
+            val stagingFile = ManagedVideoFileReplacement.stagingFile(finalFile)
+            val previousBytes = byteArrayOf(1, 2, 3, 4)
+            val replacementBytes = byteArrayOf(5, 6, 7, 8)
+            finalFile.writeBytes(previousBytes)
+            stagingFile.writeBytes(replacementBytes)
+
+            assertTrue(finalFile.readBytes().contentEquals(previousBytes))
+            assertTrue(stagingFile.readBytes().contentEquals(replacementBytes))
+
+            val promoted = ManagedVideoFileReplacement.promote(stagingFile, finalFile, root)
+
+            assertEquals(finalFile.canonicalPath, promoted.canonicalPath)
+            assertTrue(finalFile.readBytes().contentEquals(replacementBytes))
+            assertFalse(stagingFile.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidReplacementDoesNotRemovePreviousFile() {
+        val root = Files.createTempDirectory("rain-safe-replacement-invalid").toFile()
+        try {
+            val finalFile = root.resolve("video.mp4")
+            val stagingFile = ManagedVideoFileReplacement.stagingFile(finalFile)
+            val previousBytes = byteArrayOf(1, 2, 3, 4)
+            finalFile.writeBytes(previousBytes)
+            stagingFile.createNewFile()
+
+            assertThrows(IllegalArgumentException::class.java) {
+                ManagedVideoFileReplacement.promote(stagingFile, finalFile, root)
+            }
+
+            assertTrue(finalFile.readBytes().contentEquals(previousBytes))
+            assertTrue(stagingFile.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun replacementRejectsStagingFileOutsideManagedDirectory() {
+        val root = Files.createTempDirectory("rain-safe-replacement-root").toFile()
+        val outside = Files.createTempDirectory("rain-safe-replacement-outside").toFile()
+        try {
+            val finalFile = root.resolve("video.mp4")
+            val outsideStage = outside.resolve("video.mp4.part")
+            finalFile.writeBytes(byteArrayOf(1, 2, 3, 4))
+            outsideStage.writeBytes(byteArrayOf(5, 6, 7, 8))
+
+            assertThrows(IllegalArgumentException::class.java) {
+                ManagedVideoFileReplacement.promote(outsideStage, finalFile, root)
+            }
+            assertTrue(finalFile.readBytes().contentEquals(byteArrayOf(1, 2, 3, 4)))
+        } finally {
+            root.deleteRecursively()
+            outside.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun hlsRetryPolicyRetriesOnlyTransientNetworkAndServerErrors() {
+        assertTrue(isRetryableHlsFailure(RetryableHlsHttpException(503)))
+        assertTrue(isRetryableHlsFailure(java.net.SocketTimeoutException("connection timed out")))
+        assertFalse(isRetryableHlsFailure(IllegalArgumentException("HTTP 403")))
+        assertFalse(isRetryableHlsFailure(IllegalStateException("พื้นที่จัดเก็บเหลือน้อย")))
+        assertFalse(isRetryableHlsFailure(InsufficientVideoStorageException("No space left on device")))
+        assertFalse(isRetryableHlsFailure(java.io.IOException("No space left on device")))
+    }
+
+
+    @Test
+    fun downloadErrorNotificationsDoNotExposeUrlsOrCredentials() {
+        val sanitized = VideoDownloadErrorSanitizer.sanitize(
+            "Request failed https://media.example/video.mp4?token=secret Bearer private-token"
+        )
+
+        assertFalse(sanitized.contains("media.example"))
+        assertFalse(sanitized.contains("secret"))
+        assertFalse(sanitized.contains("private-token"))
+        assertTrue(sanitized.contains("[source]"))
+        assertTrue(sanitized.contains("[redacted]"))
+    }
+
 }

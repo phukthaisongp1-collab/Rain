@@ -1,4 +1,5 @@
 package com.rain.browser.update
+import com.rain.browser.RainAlertDialogBuilder
 
 import com.rain.browser.MainActivity
 
@@ -58,9 +59,13 @@ class UpdateGateActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
             setPadding(32, 32, 32, 32)
-            addView(ProgressBar(this@UpdateGateActivity))
+            addView(ProgressBar(this@UpdateGateActivity).apply {
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(73, 242, 255))
+            })
             addView(TextView(this@UpdateGateActivity).apply {
                 text = "กำลังตรวจสอบการอัปเดต RAIN"
+                setTextColor(android.graphics.Color.rgb(236, 247, 255))
+                textSize = 16f
                 setPadding(0, 20, 0, 0)
             })
         }
@@ -172,7 +177,7 @@ class UpdateGateActivity : Activity() {
     }
 
     private fun showUpdatePrompt(update: UpdateInfo) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("มี RAIN เวอร์ชันใหม่")
             .setMessage(
                 "เวอร์ชัน ${update.versionName} พร้อมใช้งาน\n\n" +
@@ -188,7 +193,7 @@ class UpdateGateActivity : Activity() {
     private fun requestInstallPermissionOrDownload(update: UpdateInfo) {
         pendingUpdate = update
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canInstallPackages()) {
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("อนุญาตให้ RAIN ติดตั้งการอัปเดต")
                 .setMessage("Android ต้องให้สิทธิ์ RAIN เปิดตัวติดตั้ง APK ที่คุณเลือกดาวน์โหลด สิทธิ์นี้ใช้เพื่อการอัปเดต RAIN เท่านั้น และคุณสามารถปฏิเสธได้")
                 .setPositiveButton("ไปที่การตั้งค่า") { _, _ ->
@@ -227,7 +232,7 @@ class UpdateGateActivity : Activity() {
                 setPadding(0, 24, 0, 0)
             })
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = RainAlertDialogBuilder(this)
             .setTitle("กำลังอัปเดต RAIN")
             .setView(layout)
             .setCancelable(false)
@@ -241,7 +246,7 @@ class UpdateGateActivity : Activity() {
                 val apk = result.getOrNull()
                 if (apk == null) {
                     pendingUpdate = null
-                    AlertDialog.Builder(this)
+                    RainAlertDialogBuilder(this)
                         .setTitle("อัปเดตไม่สำเร็จ")
                         .setMessage("RAIN ตรวจสอบหรือดาวน์โหลดไฟล์ไม่ผ่าน แอปเดิมยังใช้งานได้ตามปกติ")
                         .setPositiveButton("ตกลง") { _, _ -> launchBrowser() }
@@ -330,7 +335,7 @@ class UpdateGateActivity : Activity() {
         waitingForInstaller = true
         runCatching { startActivity(intent) }.onFailure {
             waitingForInstaller = false
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("เปิดตัวติดตั้งไม่ได้")
                 .setMessage("Android ไม่สามารถเปิด Package Installer ได้ แอปเดิมยังใช้งานได้")
                 .setPositiveButton("ตกลง") { _, _ -> launchBrowser() }
@@ -346,7 +351,7 @@ class UpdateGateActivity : Activity() {
     }
 
     companion object {
-        private const val AUTO_UPDATE_ENABLED = false
+        private const val AUTO_UPDATE_ENABLED = true
         private const val RELEASES_API = "https://api.github.com/repos/phukthaisongp1-collab/Rain/releases"
         private const val UPDATE_METADATA_ASSET = "rain-update.json"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"

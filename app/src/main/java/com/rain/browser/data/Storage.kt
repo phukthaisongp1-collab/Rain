@@ -22,6 +22,12 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         db.execSQL("CREATE TABLE resume (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, position_ms INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE settings (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
         createVideosTable(db)
+        createBookmarkFoldersTable(db)
+        createSavedPagesTable(db)
+        createRecentlyClosedTable(db)
+        createTabSessionTable(db)
+        createDismissedDownloadsTable(db)
+        createTabGroupsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -32,6 +38,49 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         if (oldVersion < 3) {
             createVideosTable(db)
         }
+        if (oldVersion < 4) {
+            createBookmarkFoldersTable(db)
+        }
+        if (oldVersion < 5) {
+            createSavedPagesTable(db)
+        }
+        if (oldVersion < 6) {
+            createRecentlyClosedTable(db)
+        }
+        if (oldVersion < 7) {
+            createTabSessionTable(db)
+        }
+        if (oldVersion < 8) {
+            createDismissedDownloadsTable(db)
+        }
+        if (oldVersion < 9) {
+            createTabGroupsTable(db)
+        }
+    }
+
+    private fun createSavedPagesTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS saved_pages (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, source_url TEXT NOT NULL, saved_at INTEGER NOT NULL)")
+    }
+
+    private fun createRecentlyClosedTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS recently_closed (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, closed_at INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS recently_closed_closed_at_idx ON recently_closed(closed_at DESC)")
+    }
+
+    private fun createTabSessionTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS tab_session (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)")
+    }
+
+    private fun createDismissedDownloadsTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS dismissed_downloads (id TEXT PRIMARY KEY NOT NULL, dismissed_at INTEGER NOT NULL)")
+    }
+
+    private fun createTabGroupsTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS tab_groups (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL)")
+    }
+
+    private fun createBookmarkFoldersTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS bookmark_folders (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)")
     }
 
     private fun createVideosTable(db: SQLiteDatabase) {
@@ -110,7 +159,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
-        const val DATABASE_VERSION = 3
-        val ALLOWED_TABLES = setOf("bookmarks", "history", "resume", "settings", "videos")
+        const val DATABASE_VERSION = 9
+        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed", "tab_session", "dismissed_downloads", "tab_groups")
     }
 }

@@ -3,6 +3,7 @@ package com.rain.browser.downloads
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.Properties
@@ -16,6 +17,52 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+
+class InsufficientVideoStorageException(message: String) : IOException(message)
+
+internal fun isInsufficientVideoStorage(error: Throwable): Boolean {
+    if (error is InsufficientVideoStorageException) return true
+    val message = error.message.orEmpty().lowercase()
+    return listOf("no space left", "enospc", "disk full").any(message::contains)
+}
+
+internal fun isRetryableHlsFailure(error: Throwable): Boolean {
+    if (isInsufficientVideoStorage(error)) return false
+    if (error is RetryableHlsHttpException) return true
+    if (error !is IOException) return false
+
+    val message = error.message.orEmpty().lowercase()
+    val permanentStorageErrors = listOf(
+        "no space left",
+        "enospc",
+        "disk full",
+        "permission denied",
+        "read-only file system",
+        "not a directory"
+    )
+    return permanentStorageErrors.none(message::contains)
+}
+
+internal fun <T> retryHlsNetworkOperation(
+    cancellation: HlsDownloadCancellation? = null,
+    operation: () -> T
+): T {
+    var lastError: Exception? = null
+    repeat(3) { attempt ->
+        cancellation?.throwIfCancelled()
+        try {
+            return operation()
+        } catch (error: Exception) {
+            if (error is CancellationException || !isRetryableHlsFailure(error)) throw error
+            lastError = error
+            if (attempt < 2) {
+                Thread.sleep(500L * (1L shl attempt))
+                cancellation?.throwIfCancelled()
+            }
+        }
+    }
+    throw lastError ?: IllegalStateException("HLS network retry failed without an error.")
+}
 
 class HlsDownloadCancellation {
     private val cancelled = AtomicBoolean(false)
@@ -78,8 +125,10 @@ class HlsSegmentDownloader(
             "HLS Playlist มีจำนวน segment เกินขีดจำกัด 20,000"
         }
         ensureManagedDirectory()
-        require(managedDirectory.usableSpace >= VideoDownloadCoordinator.UNKNOWN_SIZE_MINIMUM_FREE_BYTES) {
-            "พื้นที่จัดเก็บไม่เพียงพอ ต้องมีพื้นที่ว่างอย่างน้อย 500 MiB"
+        if (managedDirectory.usableSpace < VideoDownloadCoordinator.UNKNOWN_SIZE_MINIMUM_FREE_BYTES) {
+            throw InsufficientVideoStorageException(
+                "พื้นที่จัดเก็บไม่เพียงพอ ต้องมีพื้นที่ว่างอย่างน้อย 500 MiB"
+            )
         }
 
         val temporaryDirectory = File(managedDirectory, "hls-$recordId")
@@ -121,9 +170,6 @@ class HlsSegmentDownloader(
                 properties.remove(segmentBytesProperty(index))
             }
         }
-        require(byteCount.get() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-        }
         onProgress(
             Progress(
                 completedSegments = completedSegments.get().toInt(),
@@ -142,9 +188,12 @@ class HlsSegmentDownloader(
             val hash = properties.getProperty(mapHashProperty(mapId))
             val savedBytes = properties.getProperty(mapBytesProperty(mapId))?.toLongOrNull()
             if (isVerifiedChunk(mapFile, hash) && savedBytes != null && savedBytes > 0L) {
-                val updated = byteCount.addAndGet(savedBytes)
-                require(updated <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-                    "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
+                synchronized(budgetLock) {
+                    val currentBytes = byteCount.get()
+                    require(savedBytes <= Long.MAX_VALUE - currentBytes) {
+                        "HLS download size exceeds the supported 64-bit byte range."
+                    }
+                    byteCount.set(currentBytes + savedBytes)
                 }
             } else {
                 mapFile.delete()
@@ -162,7 +211,7 @@ class HlsSegmentDownloader(
                     byteCount = byteCount,
                     budgetLock = budgetLock,
                     keyCache = keyCache,
-                    maximumBytes = VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES
+                    maximumBytes = Long.MAX_VALUE
                 )
                 properties.setProperty(mapHashProperty(mapId), sha256(mapFile))
                 properties.setProperty(mapBytesProperty(mapId), downloadedBytes.toString())
@@ -194,7 +243,7 @@ class HlsSegmentDownloader(
                         byteCount = byteCount,
                         budgetLock = budgetLock,
                         keyCache = keyCache,
-                        maximumBytes = VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES
+                        maximumBytes = Long.MAX_VALUE
                     )
                     synchronized(properties) {
                         properties.setProperty(segmentHashProperty(index), sha256(destination))
@@ -227,9 +276,6 @@ class HlsSegmentDownloader(
 
         require(segmentFiles.all { it.isFile && it.length() > 0L }) {
             "HLS segment download did not produce every media chunk."
-        }
-        require(byteCount.get() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
         }
         onProgress(
             Progress(
@@ -289,20 +335,30 @@ class HlsSegmentDownloader(
                     maximumBytes = maximumBytes
                 ) { delta ->
                     cancellation.throwIfCancelled()
+                    if (managedDirectory.usableSpace < MINIMUM_FREE_SPACE_RESERVE_BYTES) {
+                        throw InsufficientVideoStorageException(
+                            "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดชั่วคราวเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
+                        )
+                    }
                     synchronized(budgetLock) {
-                        val next = byteCount.get() + delta
-                        require(next <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-                            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
+                        val currentBytes = byteCount.get()
+                        require(delta >= 0L && delta <= Long.MAX_VALUE - currentBytes) {
+                            "HLS download size exceeds the supported 64-bit byte range."
                         }
+                        val currentAttemptBytes = attemptBytes.get()
+                        require(delta <= Long.MAX_VALUE - currentAttemptBytes) {
+                            "HLS retry byte count exceeds the supported 64-bit byte range."
+                        }
+                        val next = currentBytes + delta
                         byteCount.set(next)
-                        attemptBytes.addAndGet(delta)
+                        attemptBytes.set(currentAttemptBytes + delta)
                     }
                 }
                 require(response.bytesWritten > 0L) { "HLS resource is empty." }
                 cancellation.throwIfCancelled()
 
                 if (encryptionKey != null) {
-                    val key = resolveKey(encryptionKey, keyCache)
+                    val key = resolveKey(encryptionKey, keyCache, cancellation)
                     val iv = encryptionKey.iv ?: sequenceIv(sequence)
                     decryptAes128(encryptedFile, destination, key, iv)
                     check(encryptedFile.delete()) { "Unable to remove encrypted HLS temporary data." }
@@ -325,6 +381,7 @@ class HlsSegmentDownloader(
                 runCatching { encryptedFile.delete() }
                 runCatching { destination.delete() }
                 if (error is CancellationException || Thread.currentThread().isInterrupted) throw error
+                if (!isRetryableHlsFailure(error)) throw error
                 lastError = error
                 if (attempt + 1 < MAX_ATTEMPTS) {
                     try {
@@ -344,7 +401,8 @@ class HlsSegmentDownloader(
 
     private fun resolveKey(
         encryptionKey: HlsEncryptionKey,
-        keyCache: ConcurrentHashMap<String, ByteArray>
+        keyCache: ConcurrentHashMap<String, ByteArray>,
+        cancellation: HlsDownloadCancellation
     ): ByteArray {
         require(encryptionKey.method == "AES-128") {
             "ไม่รองรับ HLS encryption method: \${encryptionKey.method}"
@@ -354,7 +412,9 @@ class HlsSegmentDownloader(
         val keyId = sha256(keyUrl.toByteArray(Charsets.UTF_8))
         return keyCache[keyId] ?: synchronized(keyCache) {
             keyCache[keyId] ?: run {
-                val bytes = HlsHttpClient.get(keyUrl, AES_KEY_BYTES).body
+                val bytes = retryHlsNetworkOperation(cancellation) {
+                    HlsHttpClient.get(keyUrl, AES_KEY_BYTES).body
+                }
                 require(bytes.size == AES_KEY_BYTES) {
                     "HLS AES-128 key ต้องมีขนาด 16 bytes"
                 }
@@ -509,6 +569,7 @@ class HlsSegmentDownloader(
         const val MAX_PARALLELISM = 4
         const val MAX_ATTEMPTS = 3
         const val RETRY_BASE_DELAY_MILLIS = 500L
+        const val MINIMUM_FREE_SPACE_RESERVE_BYTES = 100L * 1024L * 1024L
         const val AES_KEY_BYTES = 16
         const val RESUME_MANIFEST = "resume.properties"
         val RECORD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")

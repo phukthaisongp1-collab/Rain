@@ -52,7 +52,10 @@ interface WebViewCallbacks {
     )
 }
 
-class WebViewFactory(private val context: Context) {
+class WebViewFactory(
+    private val context: Context
+) {
+
     fun create(callbacks: WebViewCallbacks): WebView {
         return WebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(
