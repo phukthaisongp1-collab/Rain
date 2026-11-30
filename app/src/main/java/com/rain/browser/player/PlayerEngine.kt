@@ -24,6 +24,7 @@ interface PlayerEngine {
     fun deselectTrack(index: Int)
     fun selectedTrack(type: Int): Int?
     fun setAutoVideoQuality() = Unit
+    fun isAutoVideoQuality(): Boolean = true
     fun position(): Long
     fun duration(): Long
     fun isPlaying(): Boolean
