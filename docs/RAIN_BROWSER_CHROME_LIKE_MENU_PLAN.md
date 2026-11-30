@@ -363,10 +363,10 @@ This CEO-approved follow-up is tracked separately from the Chrome-like Menu P1�
 | Task ID | Phase | Task | Status | Completion evidence / notes |
 |---|---|---|---|---|
 | H-01 | Homepage | Implement the RAIN neon search homepage with working text, voice, and image search | Shipped in RAIN 0.1.6; historical scope | The custom RAIN search page was included in the 0.1.6 release. Its physical-device Batch F acceptance remains pending until 0.1.6 is installed. On 2026-12-01 the CEO superseded the homepage presentation with H-02; preserve this row as the historical H-01 record. |
-| H-02 | Homepage | Restore Google Search website as the forced homepage regardless of the selected Search Engine setting | In progress — implementation branch created | CEO confirmed Google Search must always open for new tabs and Home navigation, even when DuckDuckGo is selected in Settings. Keep Google/DuckDuckGo selection and persistence; the selection continues to affect plain-text searches typed in RAIN's address field only. Restore saved tabs unchanged. Technical spec updated; implementation branch `fix/google-search-homepage-0.1.7-20261201`. CI and PR review pending. |
+| H-02 | Homepage | Restore Google Search website as the forced homepage regardless of the selected Search Engine setting | Merged to main; automated verification passed; 0.1.7 device acceptance pending | CEO-approved PR #81 merged at `00202832098118a1fc3550c27456175de77980c3`. Post-merge Android Build #880 and Signed Release Verification #881 passed on the exact main commit. Google remains the forced New Tab/Home destination; the selected Google/DuckDuckGo provider continues to control plain-text address-bar searches and persists across restart. No 0.1.7 Official APK or Release has been created. |
 
 - **Homepage implementation scope:** See [RAIN_SEARCH_HOMEPAGE_SPEC.md](RAIN_SEARCH_HOMEPAGE_SPEC.md), including the CEO-approved H-02 follow-up dated 2026-12-01.
-- **Homepage next gate:** Complete exact-head CI and PR review for H-02. Physical-device H-02 acceptance is deferred until the authorized 0.1.7 update is installed; do not merge or publish without separate explicit CEO approval.
+- **Homepage next gate:** H-02 is merged and post-merge CI is green. Physical-device H-02 acceptance is deferred until the authorized 0.1.7 update is installed; no 0.1.7 Official APK or Release is authorized by this status update.
 
 
 ## 6. RAIN Offline Video — follow-up workstream
@@ -538,3 +538,24 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Implementation branch: `fix/google-search-homepage-0.1.7-20261201`. Source implementation commit: `e242406b9e912ad2ed08109064451930fa15e27a`. Exact-head CI and PR review are pending.
 - Target: RAIN 0.1.7 follow-up. This work does not authorize PR merge or creation/publication of a 0.1.7 APK/Release.
 - Physical-device verification must occur only after the authorized 0.1.7 update is installed. Keep it separate from GitHub development progress.
+
+
+## 19. CEO-approved Neon Kawaii visual refinement — 2026-12-01 (VR-01)
+
+- The CEO approved using the supplied single-file HTML/CSS/JS cyber-neon UI sample as the primary visual reference for a further RAIN visual refinement. The sample demonstrates the desired composition: dark navy atmosphere, restrained cyan/violet/pink neon, subtle rain and circuit-grid texture, a cute mascot, two-column tab cards, a compact browser bar, and a centered confirmation dialog.
+- This is a visual refinement of the existing Neon Cyberpunk Kawaii system (P3-07–P3-11), not a new browser architecture or feature scope. Implement natively in the existing Android/Kotlin UI; do not embed the sample HTML as the browser UI or replace the existing WebView/browser shell.
+- Apply the visual language consistently to RAIN-owned screens and popups. Start with the browser shell, tab overview, and shared app-owned dialog surfaces, then propagate the same shared components/tokens to the remaining app-owned screens already covered by the Neon specification.
+- Use the existing local mascot/vector asset where suitable; do not use emoji as a substitute for final mascot artwork. Rain/grid decoration must remain subtle, performant, non-interactive, and must never overlay or alter website-rendered WebView content or Android system-owned UI.
+- Do not add decorative controls that have no real action. Existing actions, tab/session behavior, address-bar behavior, navigation guards, repositories, security policy, localization, accessibility, and persistence must remain unchanged.
+- User acceptance is explicitly visual and remains pending: a passing build/CI or PR merge does not mean the CEO has accepted the appearance. After the authorized update is installed, the CEO will review the actual app; if the appearance is not satisfactory, record the feedback and revise the visual implementation before calling the design accepted.
+- Implementation branch: `design/neon-kawaii-visual-refresh-0.1.7`. No PR merge, Official APK, GitHub Release, Keystore/signing change, or Release workflow change is authorized by this task.
+
+
+### VR-01 implementation update — PR #82 (2026-12-01)
+
+- Draft PR [#82](https://github.com/phukthaisongp1-collab/Rain/pull/82) is open from `design/neon-kawaii-visual-refresh-0.1.7` to `main`.
+- Source commit at PR creation: `6fccecc570ab2fcb69d733d50abac7edb9bce922`.
+- Initial native UI refinement covers `activity_main.xml`, `TabOverviewDialog.kt`, `BrowserMenuSheet.kt`, `RainAlertDialogBuilder.kt`, and shared toolbar/address/status/popup drawable resources. Existing tab selection, swipe-to-close, close/new-tab callbacks, menu action callbacks, and dialog button callbacks are preserved in the reviewed diff.
+- Exact-head Android Build #888 (run `46526889274`) passed on latest PR head `6f1bb0f750cf220e894dff8a2f71ced672b92d01`; all steps passed, including lint, debug APK assembly, unit tests, KVM verification, Android 16 instrumentation and install/launch smoke. PR #82 remains Draft and unmerged pending CEO merge approval. Do not treat physical-device or visual design acceptance as complete.
+- PR #81 H-02 was merged by CEO approval as `00202832098118a1fc3550c27456175de77980c3`. Post-merge Android Build #880 and Android Signed Release Verification #881 both completed successfully on that exact main commit. No 0.1.7 Official APK or GitHub Release was created.
+- VR-01 full app-owned UI coverage audit completed on 2026-12-01 against all six Activities in the manifest, browser management/dialog surfaces, menu/tab panels, and app-owned player/update controls. PR #82 includes the Saved Pages viewer chrome correction and routes player speed/track selection dialogs through the shared Neon dialog builder. The source-level coverage matrix is recorded in `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md` Section 10. Exact-head Android Build #888 passed on latest PR head `6f1bb0f750cf220e894dff8a2f71ced672b92d01` (run `46526889274`), including lint, debug build, unit tests, KVM, Android 16 instrumentation and install/launch smoke. PR #82 remains Draft/unmerged pending explicit CEO merge approval; no 0.1.7 Official APK or Release is created. Physical-device acceptance and CEO visual acceptance remain pending after an authorized update is installed.

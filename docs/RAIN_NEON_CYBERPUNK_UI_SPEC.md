@@ -90,3 +90,50 @@ On 2026-11-30, CEO explicitly confirmed that the Neon Cyberpunk Kawaii theme rep
 - Android Build run #702 (`46339866982`) passed for source head `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke.
 - This is GitHub/source and automated verification evidence only. Visual contrast, TalkBack, font-scale, responsive layout, and actual device popup acceptance remain pending the mandatory consolidated Phase 6 after the authorized app update.
 - PR #71 remains Draft and unmerged. No Official APK, signing, Keystore, or Release workflow change is authorized by this status update.
+
+
+## 9. CEO-approved visual refinement VR-01 — 2026-12-01
+
+The CEO approved the supplied HTML/CSS/JS sample as the primary composition reference for the next visual refinement. Preserve the existing Neon Cyberpunk Kawaii design tokens and apply the following refinements using native Android Views/resources:
+
+- **Atmosphere:** deep navy layered surfaces with controlled cyan, violet, and magenta light; subtle rain streaks and circuit/grid motifs may decorate RAIN-owned backgrounds only. Avoid dense repeating patterns, excessive glow, and low-contrast text.
+- **Mascot:** use the existing locally packaged RAIN mascot/vector asset or a specifically approved local illustration. Do not ship emoji as final character artwork and do not fetch runtime assets from the network.
+- **Tab overview:** retain the existing two-column tab grid but improve visual hierarchy, spacing, card proportions, preview framing, active-tab indication, and close/new-tab affordances to follow the supplied sample. Preserve tab selection, swipe-to-close, close button, and session behavior.
+- **Browser shell:** refine the existing compact top toolbar, address field, new-tab/tab-count/menu controls, progress and status surfaces. Do not add decorative controls without a real existing action. Preserve all current IDs/callback wiring unless a reviewed implementation requires a compatible change.
+- **Dialogs:** refine shared app-owned dialogs into a balanced centered neon panel with clear title/body/action hierarchy and the existing mascot treatment. Keep button labels, callbacks, cancelability, and confirmation semantics unchanged.
+- **Consistency:** propagate the same spacing, border, corner, typography, surface, and state language to all app-owned screens already listed in Section 3. Do not introduce a separate theme for one screen.
+
+The supplied HTML is a visual reference only. Do not embed it in WebView, replace Kotlin/native screen implementations with a web UI, add external font/runtime dependencies, or modify website content. Existing Android system-owned UI remains native and untouched. Decorative effects must be lightweight, non-interactive, and must not sit over active website content.
+
+**Acceptance gate:** automated checks prove code/build integrity only. Final visual acceptance is reserved to the CEO after installing and reviewing the authorized update on the real device. If the appearance is rejected, revise the implementation from the CEO's feedback; do not mark visual acceptance complete solely because CI passed or a PR merged.
+
+
+### VR-01 implementation status — 2026-12-01
+
+- Draft PR [#82](https://github.com/phukthaisongp1-collab/Rain/pull/82) contains the first native refinement slice for the main browser toolbar, tab overview, browser menu, shared alert dialogs, and common drawable surfaces.
+- The branch is `design/neon-kawaii-visual-refresh-0.1.7`; implementation commit before tracker synchronization: `6fccecc570ab2fcb69d733d50abac7edb9bce922`.
+- Exact-head CI is pending after the final documentation synchronization. No merge or release is authorized by this work item.
+- Remaining app-owned Activity/screen surfaces still require an implementation coverage audit. The CEO's visual acceptance remains pending real-device review after an authorized update.
+
+## 10. VR-01 full app-owned UI coverage audit — 2026-12-01
+
+The source inventory was checked against every Activity declared in `app/src/main/AndroidManifest.xml`, the app-owned custom dialogs/sheets, and the browser's programmatically built management screens. The audit confirms the following coverage and the final gaps addressed by the VR-01 refinement:
+
+| Surface | Source / UI owner | Neon coverage and VR-01 action |
+|---|---|---|
+| Main browser shell and toolbars | `MainActivity.kt`, `activity_main.xml`, shared toolbar/address/status drawables | Shared deep-navy surfaces, cyan/pink controls, address frame, progress/status colors and compact toolbar; refined in PR #82. |
+| Browser menu and quick actions | `BrowserMenuSheet.kt` | Neon sheet, separators, icon/action states and responsive layout; refined in PR #82. |
+| Tabs, Recently Closed and Tab Groups | `TabOverviewDialog.kt`, `MainActivity.kt` | Two-column tab cards, active state, close/new-tab affordances and shared themed management dialogs; refined in PR #82. |
+| Bookmarks, History, Downloads, Saved Pages library, Settings, Protection, Site Information/Permissions, Find in Page, Clear Data, Resume and shortcut management | `MainActivity.kt` | App-owned dialogs use `RainAlertDialogBuilder` and the shared Neon dialog/input/action styles; existing data operations and callbacks remain unchanged. |
+| Private Browsing | `PrivateBrowsingActivity.kt`, `activity_private_browsing.xml` | Uses the shared dark background, toolbar/address/button resources, local mascot, Thai/English labels and minimum-size controls. Website content remains untouched. |
+| Saved Pages isolated viewer | `SavedPageViewerActivity.kt` | VR-01 closes the prior light/white chrome gap: the viewer shell/header/title/back action now use the shared dark-navy and cyan/magenta language. The archived website is still rendered unchanged inside its isolated WebView. |
+| Offline Video Library | `VideoLibraryActivity.kt` | Existing dark-neon list/cards, status hierarchy and cyan/pink action controls retained; app-owned confirmation/details dialogs use the shared builder. |
+| Online/offline Video Player | `RainPlayerView.kt`, `VideoPlayerActivity.kt` | Existing dark player surface and control states retained; speed and audio/video/subtitle selection dialogs now use the shared Neon dialog builder. Playback, gestures, PiP and media behavior are unchanged. |
+| Update Gate | `UpdateGateActivity.kt` | Existing dark-neon update surface and shared app-owned confirmation/progress dialogs retained. |
+| Shared dialogs, inputs and menu/tab panels | `RainAlertDialogBuilder.kt`, `BrowserMenuSheet.kt`, `TabOverviewDialog.kt` | Shared mascot, panel, action, input and state styling; content, labels, callbacks and confirmation semantics remain owned by the original callers. |
+
+The manifest inventory contains six app Activities: MainActivity, PrivateBrowsingActivity, SavedPageViewerActivity, VideoLibraryActivity, VideoPlayerActivity and UpdateGateActivity. All are accounted for above. App-owned screens and popups are in scope; Android-owned permission prompts, file pickers, print UI, Sharesheet, and website-rendered UI remain intentionally native/site-controlled.
+
+**Source-level coverage result:** all identified app-owned Activity, toolbar, menu, tab, management, library, player, update, dialog and popup surfaces have a defined Neon treatment. The two final consistency gaps addressed in this refinement were Saved Pages viewer chrome and player selection dialogs.
+
+**Verification gate:** this audit is a source-level implementation review only. Exact-head lint, unit tests, build and Android instrumentation CI must pass before code-level completion. Physical-device layout, contrast, font scaling, touch targets, TalkBack and CEO visual acceptance remain pending the authorized update and consolidated Phase 6 review.

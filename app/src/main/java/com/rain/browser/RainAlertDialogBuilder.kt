@@ -67,12 +67,13 @@ internal class RainAlertDialogBuilder(
         val header = LinearLayout(appContext).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(12), dp(18), dp(4))
+            setPadding(dp(16), dp(10), dp(16), dp(6))
         }
 
         val decorations = TextView(appContext).apply {
-            text = "✦   ◇   ✧   ◇   ✦"
-            textSize = 15f
+            text = "✦  R A I N  •  C Y B E R  ✦"
+            textSize = 10f
+            letterSpacing = 0.12f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(255, 89, 214))
         }
@@ -81,9 +82,9 @@ internal class RainAlertDialogBuilder(
             setImageResource(R.drawable.ic_popup_mascot)
             contentDescription = appContext.getString(R.string.app_name)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(76), dp(68)).apply {
-                topMargin = dp(2)
-                bottomMargin = dp(2)
+            layoutParams = LinearLayout.LayoutParams(dp(70), dp(64)).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(4)
             }
         }
 
@@ -92,6 +93,7 @@ internal class RainAlertDialogBuilder(
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
         header.addView(mascot)
+        header.addView(View(appContext).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(73, 242, 255), Color.rgb(169, 139, 255), Color.rgb(255, 89, 214))) }, LinearLayout.LayoutParams(dp(92), dp(2)).apply { bottomMargin = dp(8) })
         header.addView(titleView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -102,20 +104,15 @@ internal class RainAlertDialogBuilder(
     private fun styleActionButton(dialog: AlertDialog, which: Int) {
         dialog.getButton(which)?.apply {
             val isNegative = which == AlertDialog.BUTTON_NEGATIVE
-            val fillColor = if (isNegative) Color.rgb(53, 19, 63) else Color.rgb(18, 60, 86)
+            val fillColors = if (isNegative) intArrayOf(Color.rgb(82, 24, 91), Color.rgb(53, 19, 63)) else intArrayOf(Color.rgb(23, 91, 119), Color.rgb(18, 60, 86))
             val strokeColor = if (isNegative) Color.rgb(255, 89, 214) else Color.rgb(73, 242, 255)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(fillColor)
-                setStroke(dp(1), strokeColor)
-                cornerRadius = dp(14).toFloat()
-            }
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, fillColors).apply { shape = GradientDrawable.RECTANGLE; setStroke(dp(1), strokeColor); cornerRadius = dp(16).toFloat() }
             setTextColor(if (isNegative) Color.rgb(255, 229, 250) else Color.rgb(236, 247, 255))
             textSize = 14f
             typeface = Typeface.create(typeface, Typeface.BOLD)
             isAllCaps = false
             setPadding(dp(16), dp(9), dp(16), dp(9))
-            minHeight = dp(46)
+            minHeight = dp(48)
             minWidth = dp(104)
         }
     }

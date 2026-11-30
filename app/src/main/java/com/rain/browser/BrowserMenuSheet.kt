@@ -53,9 +53,9 @@ internal class BrowserMenuSheet(
             setPadding(dp(20), dp(10), dp(20), dp(12))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFF111A38.toInt(), 0xFF070B20.toInt())
+                intArrayOf(0xFF172449.toInt(), 0xFF101A38.toInt(), 0xFF070B20.toInt())
             ).apply {
-                setStroke(dp(2), 0xFF49F2FF.toInt())
+                setStroke(dp(1), 0xFF4C9EFF.toInt())
                 cornerRadii = floatArrayOf(
                     dp(22).toFloat(), dp(22).toFloat(),
                     dp(22).toFloat(), dp(22).toFloat(),
@@ -146,9 +146,9 @@ internal class BrowserMenuSheet(
                     minimumHeight = dp(62)
                     setPadding(dp(6), dp(6), dp(6), dp(6))
                     background = GradientDrawable().apply {
-                        setColor(0xFF182449.toInt())
-                        setStroke(dp(1), 0xFF4C9EFF.toInt())
-                        cornerRadius = dp(12).toFloat()
+                        setColor(0xFF17213F.toInt())
+                        setStroke(dp(1), 0xFF3F6F9C.toInt())
+                        cornerRadius = dp(14).toFloat()
                     }
                     isEnabled = action.enabled
                     alpha = if (action.enabled) 1f else 0.38f

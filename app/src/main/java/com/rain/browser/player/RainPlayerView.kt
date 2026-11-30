@@ -1,7 +1,7 @@
 package com.rain.browser.player
 
 import android.app.Activity
-import android.app.AlertDialog
+import com.rain.browser.RainAlertDialogBuilder
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -404,7 +404,7 @@ class RainPlayerView(
     private fun chooseSpeed() {
         val labels = arrayOf("0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x")
         val values = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-        AlertDialog.Builder(host).setTitle("ความเร็วในการเล่น")
+        RainAlertDialogBuilder(host).setTitle("ความเร็วในการเล่น")
             .setItems(labels) { _, index ->
                 runCatching { engine?.setSpeed(values[index]) }
                     .onSuccess { speed = values[index]; showMessage("ความเร็ว ${labels[index]}") }
@@ -429,7 +429,7 @@ class RainPlayerView(
         } else {
             -1
         }
-        AlertDialog.Builder(host).setTitle("แทร็กวิดีโอ เสียง และคำบรรยาย")
+        RainAlertDialogBuilder(host).setTitle("แทร็กวิดีโอ เสียง และคำบรรยาย")
             .setItems(labels.toTypedArray()) { _, index ->
                 if (index == subtitleOffIndex) {
                     val selectedSubtitleTypes = listOf(
