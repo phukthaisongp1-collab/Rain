@@ -205,6 +205,8 @@ Preserve and refine existing behavior:
 - **VP-AC-15:** No regression to download prompt, explicit download confirmation, URL deduplication, background download, storage, retry, retention, or Like/Unlike behavior.
 - **VP-AC-16:** Automated tests, lint, build, Android 16 instrumentation, install/launch smoke, and exact-head CI pass.
 - **VP-AC-17:** Physical-device acceptance is completed only after an authorized update is installed, and remains a separate workstream.
+- **VP-AC-18:** Opaque-source candidates are collected from the active document's own PerformanceResourceTiming entries; no inaccessible cross-origin iframe resources are attributed to the main-frame video, and ambiguous candidate sets fail closed.
+- **VP-AC-19:** Media3 HTTP playback uses RAIN's credential-free checked transport for every media/playlist/key request; private destinations, sensitive tokenized URLs, DRM/session keys, and unsupported encryption fail without bypass.
 
 ## 10. Implementation sequence
 
