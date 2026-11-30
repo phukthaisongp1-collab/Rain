@@ -40,6 +40,35 @@ class VideoPlaybackSourceResolverTest {
     }
 
     @Test
+    fun rejectsAmbiguousDirectMediaCandidatesInsteadOfChoosingAnUnrelatedResource() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                directCandidates = listOf(
+                    "https://media.example/one/video.mp4",
+                    "https://media.example/two/video.webm"
+                )
+            )
+        }
+    }
+
+    @Test
+    fun ignoresNonDirectSegmentsAndRejectsPrivateNetworkCandidates() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                directCandidates = listOf("https://media.example/segments/001.m4s")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                directCandidates = listOf("http://127.0.0.1/video.mp4")
+            )
+        }
+    }
+
+    @Test
     fun rejectsCredentialAndTokenizedHlsSourcesBeforeNetworkAccess() {
         assertThrows(IllegalArgumentException::class.java) {
             VideoPlaybackSourceResolver.resolve(
