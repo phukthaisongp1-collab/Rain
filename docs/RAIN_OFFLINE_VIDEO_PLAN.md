@@ -355,7 +355,7 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 
 ### 15.6 Acceptance criteria
 
-See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 9 for VP-AC-01 through VP-AC-17. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
+See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 9 for VP-AC-01 through VP-AC-19. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
 
 **Progress accounting:** OV-20 source audit is complete. OV-21–OV-25 are approved development scope and are not yet implemented. OV-19/Phase 6 physical-device acceptance remains separate and Not run until the authorized update is installed.
 
