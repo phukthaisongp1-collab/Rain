@@ -21,7 +21,6 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /** Offline library host for the shared RAIN player component. */
-@androidx.media3.common.util.UnstableApi
 class VideoPlayerActivity : Activity() {
     private var playerView: RainPlayerView? = null
     private var videoId = ""
