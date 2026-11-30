@@ -4,9 +4,9 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 candidate PR #77 was merged as `57552e322087b18ba638d82ff9bc4a1ee91558ec`; CI process-detection hotfix PR #78 was merged as `225a1acda3cc18021ca69ea45efa97d73d723c34`; documentation PR #79 was merged as `76b180b5c187e7cc68f7a269465b02affb9ae984`. Android Build #874 passed on that exact `main` commit, including Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation, install-launch smoke test, and diagnostics upload. Physical-device acceptance remains pending; Phase 6 has not started.
+- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. Release workflow #46513955202 completed successfully on `53cda984e55b6577e23765a0de87ecbfa90a6ebc`; signed APK, SHA-256, and update metadata are uploaded. The APK certificate SHA-256 matches the preserved certificate. Physical-device acceptance of 0.1.6 remains pending user installation and Phase 6 execution. RAIN 0.1.7 homepage follow-up H-02 is in implementation on a separate branch/PR; no merge or 0.1.7 release is authorized by this task.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
-- **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77; original source PRs #52 and #69 are closed without merge. The candidate has `AUTO_UPDATE_ENABLED = true`, application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Its `android-release.yml` blob is identical to `main`; no Official APK or GitHub Release has been created.
+- **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77. The published 0.1.6 APK has application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Release workflow #46513955202 verified the original certificate and published the APK plus `.sha256` and `rain-update.json`. The Release workflow remains unchanged.
 - **Last updated:** 2026-12-01
 
 > **CEO visual direction (2026-11-30):** Replace the previously approved cream/pastel Popup visual system with the Cyberpunk Neon Kawaii theme from the CEO's three supplied reference screenshots. Apply it to every RAIN-owned screen, menu, dialog, popup, card, and app-owned control surface. Preserve all behavior, website rendering, platform-owned dialogs, security boundaries, architecture, and release constraints. Full specification: [RAIN_NEON_CYBERPUNK_UI_SPEC.md](https://github.com/phukthaisongp1-collab/Rain/blob/feature/chrome-like-menu-implementation/docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md).
@@ -362,10 +362,11 @@ This CEO-approved follow-up is tracked separately from the Chrome-like Menu P1�
 
 | Task ID | Phase | Task | Status | Completion evidence / notes |
 |---|---|---|---|---|
-| H-01 | Homepage | Implement the RAIN neon search homepage with working text, voice, and image search | Implemented; consolidated in PR #77 | Homepage implementation is consolidated in PR #77. Exact-head CI is governed by the latest PR #77 checks before merge readiness. It includes the centered RAIN search field, blank reserved area, Google default with saved DuckDuckGo choice, voice search, and camera/gallery image handoff. Physical-device Batch F remains pending after app update. |
+| H-01 | Homepage | Implement the RAIN neon search homepage with working text, voice, and image search | Shipped in RAIN 0.1.6; historical scope | The custom RAIN search page was included in the 0.1.6 release. Its physical-device Batch F acceptance remains pending until 0.1.6 is installed. On 2026-12-01 the CEO superseded the homepage presentation with H-02; preserve this row as the historical H-01 record. |
+| H-02 | Homepage | Restore Google Search website as the forced homepage regardless of the selected Search Engine setting | In progress — implementation branch created | CEO confirmed Google Search must always open for new tabs and Home navigation, even when DuckDuckGo is selected in Settings. Keep Google/DuckDuckGo selection and persistence; the selection continues to affect plain-text searches typed in RAIN's address field only. Restore saved tabs unchanged. Technical spec updated; implementation branch `fix/google-search-homepage-0.1.7-20261201`. CI and PR review pending. |
 
-- **Homepage implementation scope:** See [RAIN_SEARCH_HOMEPAGE_SPEC.md](https://github.com/phukthaisongp1-collab/Rain/blob/feature/rain-search-homepage/docs/RAIN_SEARCH_HOMEPAGE_SPEC.md) on `feature/rain-search-homepage`.
-- **Homepage next gate:** Automated CI is verified green on branch head `d3d9caf3d796aec26758abf2f2d724688589c73e` (runs #721 and #722). Execute Batch F (F01–F11) on a physical Android device and record device/OS/WebView evidence. Do not merge or publish without explicit CEO approval.
+- **Homepage implementation scope:** See [RAIN_SEARCH_HOMEPAGE_SPEC.md](RAIN_SEARCH_HOMEPAGE_SPEC.md), including the CEO-approved H-02 follow-up dated 2026-12-01.
+- **Homepage next gate:** Complete exact-head CI and PR review for H-02. Physical-device H-02 acceptance is deferred until the authorized 0.1.7 update is installed; do not merge or publish without separate explicit CEO approval.
 
 
 ## 6. RAIN Offline Video — follow-up workstream
@@ -525,3 +526,15 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Post-merge Android Build #874 (run `46504713963`) completed with conclusion **success** on the exact merge commit. All job steps passed: Lint, Debug APK build, Unit Tests, KVM validation, Android 16 instrumentation and install-launch smoke test, and diagnostics upload.
 - This PR changes project documentation only. No app runtime source, application ID, Keystore, Signing Certificate, or Release workflow was changed.
 - No Official APK or GitHub Release has been published. Physical-device acceptance remains **pending** until the authorized 0.1.6 update is installed over the existing app; only then may Phase 6 Batches A–F begin.
+
+
+## 18. CEO-approved Google Search homepage follow-up — 2026-12-01
+
+- The CEO reviewed the RAIN 0.1.6 custom homepage and directed that the app return to the live Google Search website as the homepage. The CEO selected the explicit behavior: Google is always the homepage, even when DuckDuckGo is selected in Settings.
+- Approved scope: newly created tabs, Home button, and RAIN logo load `https://www.google.com/`; the RAIN custom HTML homepage is no longer used as the active homepage.
+- Preserve the Google/DuckDuckGo setting and saved preference. DuckDuckGo remains selectable and continues to control plain-text searches entered through RAIN's address field. Homepage navigation itself always uses Google.
+- Preserve exact persisted-tab restoration: existing saved tabs and active index must be restored, not forcibly replaced with Google at app startup. A blank or invalid restored tab falls back to Google.
+- No changes are authorized to app identity, architecture, WebView security/navigation policy, Keystore, Signing Certificate, or Release workflow.
+- Implementation branch: `fix/google-search-homepage-0.1.7-20261201`. Source implementation commit: `e242406b9e912ad2ed08109064451930fa15e27a`. Exact-head CI and PR review are pending.
+- Target: RAIN 0.1.7 follow-up. This work does not authorize PR merge or creation/publication of a 0.1.7 APK/Release.
+- Physical-device verification must occur only after the authorized 0.1.7 update is installed. Keep it separate from GitHub development progress.
