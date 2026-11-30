@@ -121,9 +121,6 @@ class HlsSegmentDownloader(
                 properties.remove(segmentBytesProperty(index))
             }
         }
-        require(byteCount.get() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-        }
         onProgress(
             Progress(
                 completedSegments = completedSegments.get().toInt(),
@@ -143,9 +140,6 @@ class HlsSegmentDownloader(
             val savedBytes = properties.getProperty(mapBytesProperty(mapId))?.toLongOrNull()
             if (isVerifiedChunk(mapFile, hash) && savedBytes != null && savedBytes > 0L) {
                 val updated = byteCount.addAndGet(savedBytes)
-                require(updated <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-                    "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-                }
             } else {
                 mapFile.delete()
                 properties.remove(mapHashProperty(mapId))
@@ -162,7 +156,7 @@ class HlsSegmentDownloader(
                     byteCount = byteCount,
                     budgetLock = budgetLock,
                     keyCache = keyCache,
-                    maximumBytes = VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES
+                    maximumBytes = Long.MAX_VALUE
                 )
                 properties.setProperty(mapHashProperty(mapId), sha256(mapFile))
                 properties.setProperty(mapBytesProperty(mapId), downloadedBytes.toString())
@@ -194,7 +188,7 @@ class HlsSegmentDownloader(
                         byteCount = byteCount,
                         budgetLock = budgetLock,
                         keyCache = keyCache,
-                        maximumBytes = VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES
+                        maximumBytes = Long.MAX_VALUE
                     )
                     synchronized(properties) {
                         properties.setProperty(segmentHashProperty(index), sha256(destination))
@@ -227,9 +221,6 @@ class HlsSegmentDownloader(
 
         require(segmentFiles.all { it.isFile && it.length() > 0L }) {
             "HLS segment download did not produce every media chunk."
-        }
-        require(byteCount.get() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
         }
         onProgress(
             Progress(
@@ -290,10 +281,11 @@ class HlsSegmentDownloader(
                 ) { delta ->
                     cancellation.throwIfCancelled()
                     synchronized(budgetLock) {
-                        val next = byteCount.get() + delta
-                        require(next <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-                            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
+                        val currentBytes = byteCount.get()
+                        require(delta >= 0L && delta <= Long.MAX_VALUE - currentBytes) {
+                            "HLS download size exceeds the supported 64-bit byte range."
                         }
+                        val next = currentBytes + delta
                         byteCount.set(next)
                         attemptBytes.addAndGet(delta)
                     }
