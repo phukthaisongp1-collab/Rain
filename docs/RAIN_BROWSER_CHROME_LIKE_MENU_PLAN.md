@@ -359,3 +359,22 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - Provider choices must remain replaceable; source changes must not require redesigning the dashboard or changing the agreed information shown.
 - Before implementation, research and compare free sources for accuracy, freshness, reliability, mobile compatibility, terms, attribution and privacy. If no qualifying source exists for a category, report the limitation and use a transparent fallback rather than incurring cost or scraping restricted content.
 - This clarification updates the homepage specification only; Chrome-like Menu progress and its denominator remain unchanged. No app source code or release settings are authorized by this clarification.
+
+
+---
+
+## 12. RAIN Homepage — free-source research and integration gate (2026-11-30)
+
+**Status:** Initial source research completed; provider selection and implementation remain awaiting owner decisions. This is a separate workstream and does not change the Chrome-like Menu denominator.
+
+- Research report: `docs/RAIN_HOMEPAGE_FREE_SOURCE_RESEARCH.md`.
+- Updated product rule: the six information categories are fixed; websites/providers are replaceable examples only. Total operating cost must remain zero.
+- Weather: TMD publishes free 7-day province forecasts and public RSS/API resources. Its own terms permit non-commercial public display with attribution; commercial redistribution needs permission. TMD's high-resolution coordinate API requires OAuth and must not expose private tokens in the APK. Open-Meteo is also free only for non-commercial API use. See research report.
+- Technology news: Blognone is a qualifying Thai-language candidate under CC BY 3.0, requiring author username and original-link attribution. Avoid images until their rights are verified.
+- Sports/football: no Thai-language feed has yet been confirmed as licensed for in-app republication. Sanook's official RSS terms restrict reuse to websites; Thairath requires written permission; Thai PBS and GOAL terms restrict copying/republication or scraping. Do not scrape or display copied headlines without permission.
+- Lottery: GLO has official latest/date-specific API resources, but the dataset license is Creative Commons Non-Commercial (Any); current schema/access details need confirmation with GLO.
+- Stocks: SET official market-data API is paid; TradingView widgets are free but their terms restrict commercial use and require attribution, and their remote widget scripts conflict with the current dashboard no-third-party-script constraint. No provider is approved yet.
+- Current source baseline inspection: `MainActivity.showWelcomePage()` directly loads `GOOGLE_HOME_URL`; the large `WELCOME_PAGE` HTML constant is not referenced elsewhere in the inspected MainActivity file. `WebViewFactory` enables JavaScript and injects `RainNativeBridge` into browser WebViews, so the dashboard must not expose that bridge to third-party content.
+- Open decisions before implementation: confirm RAIN's non-commercial status; confirm stock market/instruments; review whether a separately isolated official widget is acceptable if required. No paid source or secret key is allowed.
+- Repository correction: latest comparison of `main` to `feature/chrome-like-menu-implementation` is 199 commits ahead, 0 behind, 49 files changed (supersedes the earlier historical note of 43 changed files). PR #71 remains open/Draft/unmerged; CI #702 passed; physical-device acceptance remains separate.
+- No application source code, manifest, dependency, Keystore, Signing Certificate, Release workflow, Official APK or GitHub Release was changed by this research.
