@@ -194,6 +194,17 @@ class VideoDownloadCoordinator(
             DownloadManager.STATUS_PAUSED -> {
                 val downloadedBytes = snapshot.bytesDownloaded.coerceAtLeast(0L)
                 val reportedTotal = snapshot.totalBytes
+                if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
+                    val message = "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
+                    downloadManager.remove(requestId)
+                    repository.markFailed(recordId, message)
+                    return TransferSnapshot(
+                        VideoStatus.FAILED,
+                        downloadedBytes,
+                        reportedTotal,
+                        message
+                    )
+                }
                 repository.updateTransfer(
                     id = recordId,
                     downloadId = requestId,
@@ -551,6 +562,7 @@ class VideoDownloadCoordinator(
 
     companion object {
         const val STORAGE_SAFETY_MARGIN_BYTES = 100L * 1024L * 1024L
+        const val LOW_STORAGE_RESERVE_BYTES = 100L * 1024L * 1024L
         const val UNKNOWN_SIZE_MINIMUM_FREE_BYTES = 500L * 1024L * 1024L
         private const val WAITING_FOR_NETWORK = "WAITING_FOR_NETWORK"
         const val MAX_USER_AGENT_LENGTH = 512
