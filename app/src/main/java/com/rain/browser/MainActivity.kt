@@ -161,7 +161,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var lastWebProtectionPageUrl: String? = null
     private var lastWebProtectionView: WebView? = null
     private var lastWebProtectionDecision: WebProtectionManager.Decision? = null
-    private var searchEngine = SearchEngine.DUCKDUCKGO
+    private var searchEngine = SearchEngine.GOOGLE
 
     private data class HomeShortcut(val name: String, val url: String)
 
@@ -261,6 +261,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             )
         }.getOrDefault(VideoFitMode.FIT)
         searchEngine = runCatching { SearchEngine.valueOf(settingsRepository.searchEngine) }.getOrDefault(SearchEngine.GOOGLE)
+        pendingCameraImageUri = savedInstanceState?.getString(STATE_PENDING_CAMERA_URI)?.let(Uri::parse)
+        pendingCameraImageFile = savedInstanceState?.getString(STATE_PENDING_CAMERA_FILE)?.let(::File)
         applyAutomaticHistoryRetention()
         cleanupExpiredResumeEntries()
         bindViews()
@@ -3465,6 +3467,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         outState.putParcelableArrayList(STATE_TABS, states)
         outState.putInt(STATE_ACTIVE_INDEX, tabManager.activeIndex)
         outState.putString(STATE_SEARCH_ENGINE, searchEngine.name)
+        outState.putString(STATE_PENDING_CAMERA_URI, pendingCameraImageUri?.toString())
+        outState.putString(STATE_PENDING_CAMERA_FILE, pendingCameraImageFile?.absolutePath)
         super.onSaveInstanceState(outState)
     }
 
@@ -3661,6 +3665,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         const val STATE_TABS = "rain_state_tabs"
         const val STATE_ACTIVE_INDEX = "rain_state_active_index"
         const val STATE_SEARCH_ENGINE = "rain_state_search_engine"
+        const val STATE_PENDING_CAMERA_URI = "rain_state_pending_camera_uri"
+        const val STATE_PENDING_CAMERA_FILE = "rain_state_pending_camera_file"
         const val STATE_TITLE = "rain_state_title"
         const val STATE_URL = "rain_state_url"
         const val STATE_DESKTOP = "rain_state_desktop"
