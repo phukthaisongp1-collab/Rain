@@ -1,6 +1,223 @@
-# Completed — implementation/source audit and CI; Phase 6 verification pending| Task ID | Phase | Task | Initial status | Completion evidence / notes |
+# RAIN Browser Chrome-like Menu
+## Project Plan and Master Task Tracker
+
+- **Repository:** `phukthaisongp1-collab/Rain`
+- **Target:** Android
+- **Reference:** Google Chrome for Android (current behavior to be verified during research)
+- **Project status:** GitHub development complete — 35/35 current applicable tasks (100%). Search Homepage H-01 source implementation and CI are complete (tracked separately). Physical-device acceptance remains pending; Phase 6 has not started.
+- **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
+- **Last updated:** 2026-11-30
+
+> **CEO visual direction (2026-11-30):** Replace the previously approved cream/pastel Popup visual system with the Cyberpunk Neon Kawaii theme from the CEO's three supplied reference screenshots. Apply it to every RAIN-owned screen, menu, dialog, popup, card, and app-owned control surface. Preserve all behavior, website rendering, platform-owned dialogs, security boundaries, architecture, and release constraints. Full specification: `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md`.
+
+> **CEO direction (2026-11-30):** Complete all approved implementation work first. Do not pause for physical-device acceptance after individual features. Continue source review, automated tests, builds, and CI during development; consolidate all physical-device/manual acceptance into Phase 6 after implementation is complete. Phase 6 remains mandatory and is not waived.
+
+---
+
+## 1. Project objective
+
+Upgrade the existing RAIN Browser three-line menu (`☰`) into a practical browser menu inspired by Google Chrome for Android. The scope includes menu presentation, navigation shortcuts, existing RAIN feature integration, and genuinely implemented new capabilities that are approved in the Technical Specification.
+
+This project is not limited to visual changes. Every menu item included in the approved scope must perform its stated action, expose a clear unavailable state where platform limitations apply, or be excluded until its dependencies and behavior are approved.
+
+Chrome is a behavioral reference, not a promise of exact feature parity. The current Chrome version and its device-dependent features must be researched before the final specification is approved.
+
+## 2. Scope
+
+### 2.1 Menu and quick actions
+
+Research and specify:
+- Back and Forward
+- Reload / Stop
+- Bookmark
+- Download
+- Site information / site controls
+- Context-sensitive enabled and disabled states
+- Scrollable menu behavior and Android screen-size support
+
+The final placement and exact set of shortcuts will be confirmed in the Technical Specification.
+
+### 2.2 Tabs and browsing
+
+- New Tab
+- New Incognito / Private Tab
+- Tabs Manager and tab count
+- Switch and close tabs
+- Restore recently closed tabs, only if supported by the approved design and existing architecture
+
+Integrate with the existing tab and private-browsing implementation.
+
+### 2.3 Bookmarks and history
+
+- Add, edit, remove, and manage bookmarks
+- View and search browsing history
+- Clear browsing history
+
+Prefer existing `BookmarkRepository` and `HistoryRepository` where suitable. Do not create duplicate persistence layers without an approved technical reason.
+
+### 2.4 Downloads
+
+- Download list and details
+- Open downloaded files
+- Remove download entries and handle download states
+
+Inspect the existing download implementation and distinguish general file downloads from video-specific functionality. Do not treat `VideoRepository` as a general download repository unless source inspection confirms that role.
+
+### 2.5 Page tools
+
+Evaluate and specify:
+- Find in Page
+- Translate Page
+- Reading Mode
+- Desktop / Mobile Site
+- Zoom and text zoom
+- Share Page
+- Print Page
+- Save Page
+
+Each feature requires a real implementation path compatible with the app's Android and WebView versions.
+
+### 2.6 Site controls, privacy, and protection
+
+Evaluate and specify:
+- Current-site information and connection security details
+- Website permissions (camera, microphone, location, notifications where supported)
+- Site-specific data controls
+- Clear cache, cookies, and browsing data
+- Existing protection controls and private browsing
+
+Permission state must reflect actual Android/WebView capabilities. The UI must not claim that a permission or setting changed when the platform rejected or cannot perform the operation.
+
+### 2.7 Existing RAIN features to preserve
+
+The existing menu includes or exposes functionality such as:
+- Resume
+- Search Engine
+- Protection
+- Permissions
+- Desktop Mode
+- Video Detection
+- Video Downloads
+- Settings
+- Existing navigation actions
+
+The research phase must verify the current source and inventory every existing action. Do not remove or silently change existing functionality merely because Chrome uses a different menu.
+
+### 2.8 External services and dependencies
+
+Translation and any other service-dependent feature must document:
+- Provider/API choice
+- Cost and usage limits, if any
+- Network requirements
+- Privacy and data handling implications
+- Failure and offline behavior
+- Required dependencies and configuration
+
+Do not create a mock feature or represent an unsupported operation as working. If no suitable implementation is available, record the limitation and submit alternatives for approval.
+
+## 3. Delivery phases
+
+### Phase 1 — Research and gap analysis
+1. Survey the current Chrome for Android menu and relevant feature behavior.
+2. Inspect the current RAIN source code and manifest.
+3. Inventory existing RAIN menu actions and their real implementations.
+4. Classify each candidate feature as Existing, Missing, Needs Extension, Platform-Limited, or External-Service-Dependent.
+5. Check relevant Android, WebView, and dependency constraints.
+6. Produce a concise gap-analysis report.
+
+**Deliverable:** Research findings and Existing/Missing/Needs-Extension matrix.
+
+### Phase 2 — Technical Specification and approval
+1. Define menu structure, ordering, labels, icons, and states.
+2. Define each action's behavior and navigation destination.
+3. Specify submenus and supporting screens.
+4. Identify affected existing files/classes and integration points.
+5. Document dependencies, permissions, data handling, and platform limitations.
+6. Define acceptance criteria for each approved feature.
+7. Submit the complete specification to CEO/PM.
+
+**Deliverable:** Approved Technical Specification. No implementation begins before approval.
+
+### Phase 3 — Menu UI
+1. Implement the approved menu container and layout.
+2. Implement quick-action row and menu items.
+3. Implement approved submenu/navigation behavior.
+4. Support relevant Android screen sizes and accessibility needs.
+
+**Deliverable:** Approved menu UI connected to the app.
+
+### Phase 4 — Existing feature integration
+1. Integrate tab actions.
+2. Integrate bookmarks.
+3. Integrate history.
+4. Integrate downloads.
+5. Integrate protection and permissions.
+6. Integrate settings and RAIN-specific actions.
+
+**Deliverable:** Existing RAIN features accessible through the new menu without unintended regressions.
+
+### Phase 5 — New feature implementation
+Implement only features explicitly included in the approved Technical Specification, such as Find in Page, Reading Mode, Translate Page, Site Controls, Print, Save, and Share.
+
+**Deliverable:** New features that meet their approved behavior and acceptance criteria.
+
+### Phase 6 — Consolidated verification and handoff
+
+**Mandatory order and entry gates — do not skip or reorder these stages.** Physical-device testing is the final acceptance activity, not an activity performed during feature development.
+
+1. **Complete implementation (entry gate 1).**
+   - Finish every approved implementation and integration task in the applicable scope.
+   - Update the master tracker and confirm there are no unfinished implementation tasks being deferred merely to start device testing.
+   - Do not run physical-device acceptance after individual features.
+
+2. **Complete automated verification (entry gate 2).**
+   - Review the integrated source and run all required unit tests, lint, debug/build checks, Android emulator/instrumentation tests, and GitHub Actions CI.
+   - Verify the results belong to the exact integrated candidate commit.
+   - Resolve blocking failures and rerun the affected checks before preparing the device update.
+   - Automated/emulator success is not physical-device acceptance.
+
+3. **Prepare the authorized update candidate (entry gate 3).**
+   - Confirm the candidate app version/build, application ID, package identity, and compatibility with the installed app.
+   - Preserve the existing Android Keystore and Signing Certificate. Preserve existing user data and the Release workflow.
+   - Use only the established, authorized build/update path. This plan does not authorize creating or publishing an Official APK or GitHub Release; explicit CEO approval remains required.
+
+4. **Update the app on the physical Android device (entry gate 4).**
+   - Install the authorized candidate as an update over the existing RAIN installation, using the same approved signing identity and package.
+   - Confirm and record the installed version/build before executing any Phase 6 test.
+   - Do not uninstall the existing app, clear its data, change the signing identity, or substitute another package to bypass an upgrade failure. Stop, record the blocker, and resolve it through the approved process.
+
+5. **Execute consolidated physical-device acceptance.**
+   - Only after entry gates 1–4 are satisfied, execute the applicable batches in `docs/RAIN_PHASE_6_VERIFICATION_CHECKLIST.md` (A–F, including the H-01 Search Homepage follow-up).
+   - Verify each changed or newly added action against its acceptance criteria.
+   - Verify existing integrations only where affected by changes, and keep destructive/data-clearing tests isolated from session-restoration and saved-content checks.
+   - Record actual results, device model, Android version, WebView version, installed app version/build, evidence, defect IDs, and tester/date. Never mark a case passed based on source review, emulator tests, instrumentation, or CI alone.
+
+6. **Fix, retest, and hand off.**
+   - Fix defects through the approved branch/PR process without bypassing repository or release constraints.
+   - Install the corrected authorized candidate when required, then perform focused physical-device retests of affected cases.
+   - Record final outcomes and attach the acceptance report to the master tracker. Keep GitHub development progress and physical-device acceptance status separate.
+
+**Stop conditions:** If implementation is incomplete, exact-candidate CI is not green, the authorized update cannot be installed over the existing app, or device/version details cannot be verified, do not start or mark Phase 6 batches as passed. Record the blocker and resume from the failed gate.
+
+Do not create redundant per-feature physical-device test cycles or retest untouched functionality without a concrete risk/change that justifies it. This does not remove or waive the final consolidated device acceptance.
+
+**Deliverable:** Concise verification report and handoff summary covering both the exact candidate's automated evidence and the post-update physical-device acceptance results.
+ 
+## 4. Master Task Tracker
+
+The table below is the single source of truth for task status. Task IDs are stable and must be reused in reports, commits, PR descriptions, and follow-up work.
+
+Status definitions:
+- **Not started** — no work completed.
+- **In progress** — work is actively underway.
+- **Blocked** — work cannot proceed; record the reason.
+- **Awaiting approval** — requires CEO/PM decision.
+- **Completed** — deliverable has been produced and its completion is verified.
+- **On hold** — intentionally paused.
+
+| Task ID | Phase | Task | Initial status | Completion evidence / notes |
 |---|---|---|---|---|
-| P1-01 | Research | Survey current Chrome Android menu and behavior | Completed — implementation and CI; Phase 6 verification pending — implementation and CI; Phase 6 verification pending — implementation and CI; Phase 6 verification pending | Chromium Android menu strings and Google Chrome Android Help reviewed 2026-11-29; see research report |
+| P1-01 | Research | Survey current Chrome Android menu and behavior | Completed | Chromium Android menu strings and Google Chrome Android Help reviewed 2026-11-29; see research report |
 | P1-02 | Research | Inspect RAIN source, manifest, and current menu actions | Completed | Relevant MainActivity, menu/layout, tab, repository, permission, download, manifest, and Gradle sources inspected; see research report |
 | P1-03 | Research | Build Existing / Missing / Needs-Extension matrix | Completed | Initial matrix recorded in docs/RAIN_BROWSER_CHROME_LIKE_MENU_RESEARCH.md |
 | P1-04 | Research | Check Android, WebView, permissions, and dependencies | Completed | Initial feasibility checked against compileSdk/minSdk/targetSdk 36 and Android/WebView APIs; see research report |
@@ -24,22 +241,22 @@
 | P4-04 | Integration | Integrate downloads | Completed — implementation and CI; Phase 6 verification pending | Normal web downloads use Android DownloadManager and remain separate from VideoRepository/VideoLibrary. `DownloadRepository` queries entries and persists dismissed IDs in additive `dismissed_downloads` (SQLite v7→v8). Downloads menu provides list/details/open, status/source/type/progress/reason/date, missing-file detection, confirmed cancellation, metadata-only Remove Entry (file preserved), and separately confirmed Delete File. File open uses content URI read grant. Thai/English resources and migration/repository tests included. Source commits include `e100aa9f`, `fd087fe8`, `7e6e4b1e`. Android Build run #666 (`46331362145`) passed Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and install-launch smoke. Physical-device DownloadManager/file-provider checks remain in consolidated Phase 6.
 | P4-05 | Integration | Integrate protection and permissions | Completed — integration and CI; Phase 6 verification pending | Source review 2026-11-30: Protection routes to the existing protection dialog; Site Permissions opens the current-origin supported-permission flow, while the separate all-site permissions manager remains reachable through its existing action. Unsupported website notifications are not presented as functional controls. Android Build run #608 (`46322410459`) passed all CI stages for this implementation branch. Device acceptance is deferred to consolidated Phase 6. |
 | P4-06 | Integration | Integrate settings and RAIN-specific actions | Completed — integration and CI; Phase 6 verification pending | Source review 2026-11-30: Settings, Search Engine, Video Detection, and Video Downloads route to their existing RAIN handlers/destinations. Video Library remains distinct from general browser Downloads. Android Build run #608 (`46322410459`) passed all CI stages for this implementation branch. Device acceptance is deferred to consolidated Phase 6. |
-| P5-01 | New features | Implement Find in Page, if approved | Completed | Implemented query field, asynchronous match count, previous/next navigation, and match cleanup on close; source implementation recorded in P3-03. Build/runtime verification pending. |
+| P5-01 | New features | Implement Find in Page, if approved | Completed — implementation and CI; Phase 6 verification pending | Implemented query field, asynchronous match count, previous/next navigation, and match cleanup on close; source implementation recorded in P3-03. Build/runtime verification pending. |
 | P5-02 | New features | Implement Translate Page | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
 | P5-03 | New features | Implement Reading Mode | On hold | Explicitly deferred by CEO on 2026-11-29; no implementation or placeholder in this project scope |
 | P5-04 | New features | Implement Site Controls, if approved | Completed — implemented under P3-03/P4-05; Phase 6 verification pending | Site Information and current-site supported permission controls (camera, microphone, location, revoke, unsupported-state handling) are implemented under P3-03 and integrated under P4-05. No separate duplicate Site Controls screen is being added. |
-| P5-05 | New features | Implement Print Page, if approved | Completed | WebView print adapter integrated with Android PrintManager; unavailable service and failure paths handled; source implementation recorded in P3-03. Build/runtime verification pending. |
+| P5-05 | New features | Implement Print Page, if approved | Completed — implementation and CI; Phase 6 verification pending | WebView print adapter integrated with Android PrintManager; unavailable service and failure paths handled; source implementation recorded in P3-03. Build/runtime verification pending. |
 | P5-06 | New features | Implement Save Page, if approved | Completed — implementation and CI; Phase 6 MHTML/provider verification pending | CEO approved investigation of A. Implemented isolated Viewer Activity and non-exported read-only ContentProvider; SavedPageRepository creates content:// URIs only for registered UUIDs and canonical app-private archive files. Provider rejects non-read modes, unknown paths/IDs, query/fragment, directory listing, and mutation. Viewer has JavaScript/DOM storage disabled, allowFileAccess=false, allowContentAccess=true only on this Viewer, mixed content blocked, Safe Browsing enabled, network loads blocked, all navigation denied, and only the exact archive URI is allowed through request interception. Normal WebViewFactory no longer handles MHTML through WebViewAssetLoader; normal BrowserSecurityPolicy remains unchanged. Static source review on 2026-11-30 confirmed provider/repository path checks and reviewed MainActivity save/open flow; WebViewFactory call sites remain MainActivity and PrivateBrowsingActivity. Android Build run #551 (`46308651751`) passed Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke. These CI checks do not prove target-provider MHTML rendering or embedded-resource behavior; device acceptance is deferred to consolidated Phase 6. Source commits: 2678851a6f1c10fa4130830c559181a13bc82f18, 12db3102f665603163c5870afb9302626aa2e42a, e919751b1d1f22d1ad24cbcc7099cd813a8f2db6, a4df35df9c88d55e7c09e2191fb2901d13d616d4, ee10f32bfde4acb9b8a13bdad9853fc333d17117, 75527c0880576e3e88ebeed09518575a35cc9069, 50ebdf0e4a1342822ba8f874afbbe78dba5ea83b, a400ffc2962e390cf8ba1230ce1e60e72e70c66d, 0325fb6253bdec057d317464e47dc75e8479d4dc, 4ed4a1b54404980423f5e90243d3ba08c66f26be. Test/cleanup commits: bba7bbc3c9036c89a781726ec539a099dc32c45b, 4776cf9c81384d996c68ff8a7408077e1526d4a1, b690e8d32ca5478c0c7dd66a0d25feb057e0bd3b. Draft PR #71 opened for validation only (not merged). Existing Android Build workflow run `46307857379` completed with failure on 2026-11-29: `:app:compileDebugKotlin` reported four unresolved `singleLine` references in `MainActivity.kt` at lines 942, 1775, 1780, and 1785. Unit tests and Android 16 instrumentation were skipped because compilation failed. Fixed all four assignments by using `isSingleLine = true` in commit `f697f79c1015482634f83e487cad35e590c108c3`; Android Build run #551 (`46308651751`) subsequently passed all CI stages after the earlier compile failure was fixed. Physical-device MHTML/provider verification remains pending. The signed-release workflow does not listen to pull_request events. No Official APK was created or published. Initial CI compile failed due to four invalid `singleLine` assignments; fixed in `f697f79c1015482634f83e487cad35e590c108c3`. Android Build run #551 (`46308651751`) passed Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke; target WebView MHTML/provider validation remains pending. Physical-device provider access, MHTML rendering, embedded resources, offline behavior, and negative-access cases remain pending. MHTML compatibility, embedded-resource behavior, navigation/request filtering, and provider access must pass on target Android WebView before acceptance.
-| P5-07 | New features | Implement Share Page, if approved | Completed | Current page title and URL shared through Android Sharesheet; source implementation recorded in P3-03. Build/runtime verification pending. |
+| P5-07 | New features | Implement Share Page, if approved | Completed — implementation and CI; Phase 6 verification pending | Current page title and URL shared through Android Sharesheet; source implementation recorded in P3-03. Build/runtime verification pending. |
 | P5-08 | New features | Implement other specifically approved features | Not applicable — no additional features approved | No additional feature beyond the approved Technical Specification has been authorized under this placeholder task. Do not invent or add scope. |
 | P5-09 | New features | Implement Recently Closed Tabs | Completed — implementation and CI; Phase 6 verification pending | CEO approved retention of 10 entries / 30 days, explicit normal-tab closes only, no Private Browsing, separate RecentlyClosedRepository; source and tests are on feature branch; Android Build run #564 (`46310373912`) completed successfully, including lint, Debug APK build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke tests. Device UI acceptance is deferred to consolidated Phase 6 |
 | P5-10 | New features | Implement Tab Groups | Completed — implementation and CI; Phase 6 verification pending | Persistent `TabGroupRepository` and SQLite v8→v9 migration; `groupId` in `BrowserTab`/`TabSessionEntry` persists membership with session restoration. UI supports create, add/move tabs, view/open members, remove from group, rename, ungroup without closing tabs, and close whole group with confirmation; closing group members records normal tabs in Recently Closed. Empty groups are pruned. Thai/English resources and repository/session/migration tests are included. Source commits include `64212a07`, `aa08fd98`, `5defe888`, `8478de58`, `f548ed5a`, `45d18ae7`, `bc29eb73`. Android Build run #666 (`46331362145`) passed Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and install-launch smoke. Physical-device UI/process-restoration checks remain in consolidated Phase 6.
 | P5-11 | Reliability | Restore the exact open-tab session like Chrome | Completed — implementation and CI; Phase 6 verification pending | User explicitly requested Chrome-like tab behavior. Added dedicated TabSessionRepository separate from ResumeRepository and RecentlyClosedRepository; exact snapshots replace the previous snapshot and preserve active tab, desktop mode and serialized WebView back/forward state (bounded to 512 KiB per tab), while excluding non-web/credential URLs. MainActivity saves after tab creation/selection/closure, navigation start/finish, title changes, permission-driven WebView recreation and onPause; restoration first attempts WebView.restoreState and falls back to the saved URL if state is absent or rejected. Restored desktop settings are applied before WebView.restoreState in both persisted-session and savedInstanceState restoration paths (follow-up commit `5d838488ce20a019c7f779f07ee566c4d41554da`). SQLite v6→v7 migration adds tab_session. Android Build run #605 (`46321286168`) passed Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke tests on commit `b058989af79b721cc9d1c55906d7411f14bb7f0f`. Follow-up Android Build run #608 (`46322410459`) passed all stages for commit `5d838488ce20a019c7f779f07ee566c4d41554da`: lint, Debug APK build, Unit Tests, KVM, Android 16 Instrumentation, and install-launch smoke. Source review confirms persistence tasks are serialized through a single-thread executor and queued writes are allowed to drain on Activity destruction. Device verification is deferred to consolidated Phase 6; the consolidated checklist retains process/app removal from Recent Apps, closing a tab without it reappearing, active tab, desktop mode, Back/Forward history, and Private Browsing exclusion. |
-| P3-07 | UI | Implement shared Neon visual foundation and replace cream Popup/Dialog system | Completed — implementation and CI; Phase 6 verification pending | Shared Neon color tokens and dialog theme replace the previous cream/pastel popup system. Added cyan/pink action styling and mascot vector; applied `RainNeonEditText` through the AlertDialog theme so dialog inputs use readable Neon text, hint, tint and minimum height. Existing dialogs retain their content/callbacks. Android Build run #693 (`46335214556`) passed all CI stages for the pre-input-style revision; the new input-style revision is included in the current CI validation. Phase 6 visual/device acceptance remains pending. Source commits: `6f0fa4eb686161bd0e21511f2959421f9cafe21e`, `de6ee330336087f1ea0b729b5d11def16e63f0d7`.
-| P3-08 | UI | Restyle browser shell, menu, tabs, Recently Closed Tabs, and Tab Groups | Completed — implementation and CI; Phase 6 verification pending | Main browser chrome/address field, menu Bottom Sheet, tab overview cards, Recently Closed Tabs and Tab Groups use the shared Neon system; Recently Closed/Tab Groups use the shared Neon AlertDialog theme while preserving actions and data behavior. Private Browsing shell now includes local mascot artwork, responsive header, themed address input and controls with Thai/English resources. Android Build run #693 (`46335214556`) passed all stages for the earlier shell revision; latest Private Browsing updates are included in current CI validation. Phase 6 visual/device acceptance remains pending. Source commits include `6f0fa4eb686161bd0e21511f2959421f9cafe21e`, `906d89c92d0af59bffa11022b5bb62be6b2537be`, `a07e1d003e8128d6d42dfaa75d4f8dc0eded8218`, and `5b40aa82cc5f4deacc3c7e1ec37506e75547d145`.
-| P3-09 | UI | Restyle Bookmarks, History, Downloads, and Saved Pages screens | Completed — implementation and CI; Phase 6 verification pending | Bookmarks, History, Downloads, and Saved Pages library/action/confirmation/empty-state surfaces are implemented through `MainActivity.kt` AlertDialogs and inherit the shared Neon theme. Dialog text inputs use the new `RainNeonEditText` theme style. Repository operations, download semantics, Saved Pages provider isolation, and confirmations are unchanged. Phase 6 visual/device acceptance remains pending; latest style revision is included in current CI validation.
-| P3-10 | UI | Restyle remaining app-owned screens and dialogs | Completed — implementation and CI; Phase 6 verification pending | Source inventory covered MainActivity browser/settings/dialogs, PrivateBrowsingActivity, VideoLibraryActivity, VideoPlayerActivity/RainPlayerView, UpdateGateActivity, TabOverviewDialog and SavedPageViewerActivity. App-owned controls use Neon colors/styles; Settings and feature management use shared dialogs. SavedPageViewer renders archived website content and remains unchanged by design; Android system dialogs and website-rendered content are excluded by spec. Phase 6 visual/device acceptance remains pending; current CI validates latest Private Browsing/dialog style changes.
-| P3-11 | UI | Integrate local artwork and complete cross-app visual/accessibility audit | Completed — source audit; Phase 6 verification pending | Reused locally packaged mascot vector in shared app-owned popup/menu surfaces and Private Browsing header; Neon toolbar/address/button/popup drawables provide the angular cyan/magenta frame language without external runtime dependencies. Source audit covered all app-owned Activities and custom Views identified in the implementation tree, shared dialogs, feature lists/empty states, and browser/tab surfaces. Dialog inputs inherit readable Neon text/hint/tint and minimum height; existing controls retain touch sizing and scroll containers. Website-rendered content and Android system-owned UI remain untouched. Android Build run #702 (`46339866982`) passed all stages for source commit `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and install-launch smoke. Phase 6 device/accessibility acceptance remains pending. Phase 6 remains mandatory for actual visual contrast, TalkBack, font-scale and device layout acceptance.
+| P3-07 | UI | Implement shared Neon visual foundation and replace cream Popup/Dialog system | Completed — implementation/source audit and CI; Phase 6 verification pending | Shared Neon color tokens and dialog theme replace the previous cream/pastel popup system. Added cyan/pink action styling and mascot vector; applied `RainNeonEditText` through the AlertDialog theme so dialog inputs use readable Neon text, hint, tint and minimum height. Existing dialogs retain their content/callbacks. Android Build run #693 (`46335214556`) passed all CI stages for the pre-input-style revision; the new input-style revision is included in the current CI validation. Phase 6 visual/device acceptance remains pending. Source commits: `6f0fa4eb686161bd0e21511f2959421f9cafe21e`, `de6ee330336087f1ea0b729b5d11def16e63f0d7`.
+| P3-08 | UI | Restyle browser shell, menu, tabs, Recently Closed Tabs, and Tab Groups | Completed — implementation/source audit and CI; Phase 6 verification pending | Main browser chrome/address field, menu Bottom Sheet, tab overview cards, Recently Closed Tabs and Tab Groups use the shared Neon system; Recently Closed/Tab Groups use the shared Neon AlertDialog theme while preserving actions and data behavior. Private Browsing shell now includes local mascot artwork, responsive header, themed address input and controls with Thai/English resources. Android Build run #693 (`46335214556`) passed all stages for the earlier shell revision; latest Private Browsing updates are included in current CI validation. Phase 6 visual/device acceptance remains pending. Source commits include `6f0fa4eb686161bd0e21511f2959421f9cafe21e`, `906d89c92d0af59bffa11022b5bb62be6b2537be`, `a07e1d003e8128d6d42dfaa75d4f8dc0eded8218`, and `5b40aa82cc5f4deacc3c7e1ec37506e75547d145`.
+| P3-09 | UI | Restyle Bookmarks, History, Downloads, and Saved Pages screens | Completed — implementation/source audit and CI; Phase 6 verification pending | Bookmarks, History, Downloads, and Saved Pages library/action/confirmation/empty-state surfaces are implemented through `MainActivity.kt` AlertDialogs and inherit the shared Neon theme. Dialog text inputs use the new `RainNeonEditText` theme style. Repository operations, download semantics, Saved Pages provider isolation, and confirmations are unchanged. Phase 6 visual/device acceptance remains pending; latest style revision is included in current CI validation.
+| P3-10 | UI | Restyle remaining app-owned screens and dialogs | Completed — implementation/source audit and CI; Phase 6 verification pending | Source inventory covered MainActivity browser/settings/dialogs, PrivateBrowsingActivity, VideoLibraryActivity, VideoPlayerActivity/RainPlayerView, UpdateGateActivity, TabOverviewDialog and SavedPageViewerActivity. App-owned controls use Neon colors/styles; Settings and feature management use shared dialogs. SavedPageViewer renders archived website content and remains unchanged by design; Android system dialogs and website-rendered content are excluded by spec. Phase 6 visual/device acceptance remains pending; current CI validates latest Private Browsing/dialog style changes.
+| P3-11 | UI | Integrate local artwork and complete cross-app visual/accessibility audit | Completed — implementation/source audit and CI; Phase 6 verification pending | Reused locally packaged mascot vector in shared app-owned popup/menu surfaces and Private Browsing header; Neon toolbar/address/button/popup drawables provide the angular cyan/magenta frame language without external runtime dependencies. Source audit covered all app-owned Activities and custom Views identified in the implementation tree, shared dialogs, feature lists/empty states, and browser/tab surfaces. Dialog inputs inherit readable Neon text/hint/tint and minimum height; existing controls retain touch sizing and scroll containers. Website-rendered content and Android system-owned UI remain untouched. Android Build run #702 (`46339866982`) passed all stages for source commit `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and install-launch smoke. Phase 6 device/accessibility acceptance remains pending. Phase 6 remains mandatory for actual visual contrast, TalkBack, font-scale and device layout acceptance.
 | P6-01 | Verification | Verify changed/new actions against acceptance criteria | Prepared — not executed | Execute independent Phase 6 batches A–E from `docs/RAIN_PHASE_6_VERIFICATION_CHECKLIST.md`; do not infer device acceptance from CI. |
 | P6-02 | Verification | Verify affected existing integrations | Prepared — not executed | Includes tabs/session, bookmarks/history, DownloadManager, permissions, print/share/find-in-page and RAIN video integrations. See consolidated checklist. |
 | P6-03 | Verification | Check relevant build output and high-impact error paths | CI passed; device error-path checks prepared | Android Build #702 passed Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and install-launch smoke. Physical checks for redirects/popups, missing downloads, provider denial, MHTML and process restoration remain unexecuted. |
