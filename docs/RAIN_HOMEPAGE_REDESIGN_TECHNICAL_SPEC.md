@@ -22,7 +22,7 @@ Mandatory requirements:
 4. GLO remains the authoritative source of lottery-result correctness, but the app may use any suitable official free data/publication channel rather than depending on one particular GLO webpage.
 5. Technology and football news must be presented in Thai. Prefer sources that publish in Thai. Translation is permitted only when the method is fully free, lawful for the source content, privacy-safe and does not create hidden costs. If no such method exists, choose a suitable Thai-language source.
 6. Weather must show the user's local weather, today's forecast first and the following 7 days. Windy is optional; do not use its paid production API or randomized/test tier.
-7. Stock information must include a market board and charts from a suitable free and permitted source. Instrument selection and chart timeframe remain to be confirmed.
+7. Stock information must cover **both Thailand SET and US markets**, displayed as separate panels because their trading sessions occur at different local times. Each panel must show its own open/closed status, last-update timestamp and data-delay label. Include a market board and charts only when a zero-cost source explicitly permits display in a public non-commercial Android app. Exact indices/stocks/watchlist and chart range remain to be confirmed.
 8. Provider-specific code must be replaceable. Changing a source must not require changing the agreed dashboard categories or redesigning the UI.
 9. If no qualifying free source exists for a category, show a transparent unavailable/source-link state and report the limitation. Never incur cost or use an unauthorized workaround.
 
@@ -43,7 +43,7 @@ The six areas and owner-selected content are:
 |---|---|---|
 | 1 | Search | Normal search/home entry. Google is an initial example, not a mandatory provider; preserve the user's search-engine preference. |
 | 2 | Sports news | Latest updated sports-news headlines from a free, permitted source. |
-| 3 | Stocks and markets | Stock-market board and stock charts from a free, permitted source. |
+| 3 | Stocks and markets | Separate Thailand SET and US market boards/charts from free, permitted sources; independent market-session status and timestamps. |
 | 4 | Local weather | Weather for the user's current area; today's forecast first, followed by a 7-day forecast. |
 | 5A | Lottery results | Official GLO lottery results during the specified Thailand date windows. GLO remains the authority for result correctness; the data-delivery channel may vary if officially permitted. |
 | 5B | Technology news | Latest technology news presented in Thai from a free, permitted source. |
@@ -190,6 +190,10 @@ The following are hard gates; they must not be silently resolved by scraping or 
 
 ## 8. Acceptance criteria
 
+- HP-STOCK-01: Dashboard contains separate SET and US market panels; each uses its own exchange timezone/session schedule and does not reuse the other market's open/closed state.
+- HP-STOCK-02: Each quote/chart clearly shows source, last update time and any delay; stale/closed-session data is never labeled live.
+- HP-STOCK-03: Only use data sources whose terms permit display in a public non-commercial Android app at zero operating cost; no scraping, paid APIs or embedded personal secrets.
+
 - HP-01: New normal tabs and Home show the RAIN dashboard; Google remains available as the normal Google search/home panel.
 - HP-02: Existing search-engine preference remains unchanged and independent of the dashboard.
 - HP-03: SIAMSPORT panel displays only successfully retrieved, attributable latest sports headlines and opens canonical source URLs.
@@ -248,4 +252,4 @@ The following are hard gates; they must not be silently resolved by scraping or 
 - **Sports/football news:** No Thai-language feed has yet been verified as both free and licensed for republication inside a native app. Sanook's official RSS terms limit republication to websites; Thairath requires written permission for external use; Thai PBS and GOAL terms restrict copying/republication or scraping. Do not use these sources for app cards without explicit permission.
 - **No-cost rule:** No paid fallback is permitted. If a category has no qualifying source, the dashboard must disclose the limitation and offer a source-navigation fallback.
 - **Open decision:** Confirm whether RAIN will be distributed strictly as a non-commercial app (no advertising, paid features, subscription, or commercial promotion). This materially affects TMD, GLO, Open-Meteo and TradingView licensing eligibility.
-- **Open decision:** Confirm the stock market/instruments to show. Chart timeframe can be a user-selectable widget control if the approved source supports it.
+- **Confirmed decision (2026-11-30):** Both Thailand SET and US markets are required, shown in separate panels with independent trading status/timestamps because their sessions differ. Exact instruments/watchlist and chart range remain open pending a qualifying source.
