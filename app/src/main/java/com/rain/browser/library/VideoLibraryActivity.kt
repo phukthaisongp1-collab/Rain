@@ -1,10 +1,14 @@
 package com.rain.browser.library
 
+import com.rain.browser.R
+import com.rain.browser.RainAlertDialogBuilder
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
@@ -78,8 +82,8 @@ class VideoLibraryActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(15, 23, 42)
-        window.navigationBarColor = Color.rgb(15, 23, 42)
+        window.statusBarColor = Color.rgb(7, 11, 32)
+        window.navigationBarColor = Color.rgb(7, 11, 32)
 
         val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
         if (movies == null) {
@@ -92,13 +96,13 @@ class VideoLibraryActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(7, 11, 32))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(Color.rgb(15, 23, 42))
+            setBackgroundColor(Color.rgb(17, 26, 56))
         }
         val back = TextView(this).apply {
             text = "‹"
@@ -119,7 +123,8 @@ class VideoLibraryActivity : Activity() {
         searchInput = EditText(this).apply {
             hint = "ค้นหาชื่อวิดีโอ"
             setSingleLine(true)
-            setTextColor(Color.BLACK)
+            setTextColor(Color.rgb(236, 247, 255))
+            background = getDrawable(R.drawable.rain_address_background)
             setPadding(dp(16), dp(8), dp(16), dp(8))
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -187,7 +192,7 @@ class VideoLibraryActivity : Activity() {
         content.addView(TextView(this).apply {
             text = "พื้นที่วิดีโอที่ใช้: ${formatBytes(totalLibraryBytes)}"
             textSize = 13f
-            setTextColor(Color.DKGRAY)
+            setTextColor(Color.rgb(167, 184, 216))
             setPadding(0, 0, 0, dp(12))
         })
         val query = searchQuery.trim()
@@ -202,7 +207,7 @@ class VideoLibraryActivity : Activity() {
                     "ไม่พบวิดีโอที่ตรงกับคำค้นหา"
                 }
                 textSize = 15f
-                setTextColor(Color.DKGRAY)
+                setTextColor(Color.rgb(167, 184, 216))
                 setPadding(0, dp(24), 0, dp(24))
             })
             return
@@ -215,7 +220,7 @@ class VideoLibraryActivity : Activity() {
             }
             val thumbnail = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.rgb(226, 232, 240))
+                setBackgroundColor(Color.rgb(24, 36, 73))
                 contentDescription = "ภาพตัวอย่างวิดีโอจากไฟล์ในเครื่อง"
                 layoutParams = LinearLayout.LayoutParams(dp(112), dp(72))
             }
@@ -230,7 +235,7 @@ class VideoLibraryActivity : Activity() {
             details.addView(TextView(this).apply {
                 text = record.title
                 textSize = 15f
-                setTextColor(Color.BLACK)
+                setTextColor(Color.rgb(236, 247, 255))
                 maxLines = 2
             })
             val downloaded = record.bytesDownloaded.coerceAtLeast(0L)
@@ -248,16 +253,18 @@ class VideoLibraryActivity : Activity() {
                     "$status · ${formatBytes(downloaded)}"
                 }
                 textSize = 12f
-                setTextColor(Color.DKGRAY)
+                setTextColor(Color.rgb(167, 184, 216))
             })
             if (record.status != VideoStatus.READY) {
                 details.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100
                     progress = percent
+                    progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
                     isIndeterminate = total <= 0L && record.status in ACTIVE_STATUSES
                 })
             }
             val info = Button(this).apply {
+                styleNeonButton(this)
                 text = "รายละเอียด"
                 textSize = 11f
                 setOnClickListener { showDetails(record) }
@@ -268,6 +275,7 @@ class VideoLibraryActivity : Activity() {
                 record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
             ) {
                 row.addView(Button(this).apply {
+                    styleNeonButton(this)
                     text = "ยกเลิก"
                     textSize = 11f
                     setOnClickListener {
@@ -280,6 +288,7 @@ class VideoLibraryActivity : Activity() {
             }
             if (record.status in RETRY_STATUSES) {
                 row.addView(Button(this).apply {
+                    styleNeonButton(this)
                     text = "ลองอีกครั้ง"
                     textSize = 11f
                     setOnClickListener {
@@ -307,6 +316,7 @@ class VideoLibraryActivity : Activity() {
             }
             if (record.status == VideoStatus.READY) {
                 val heart = Button(this).apply {
+                    styleNeonButton(this)
                     text = if (record.isLiked) "♥" else "♡"
                     textSize = 20f
                     contentDescription = if (record.isLiked) "นำออกจากรายการถูกใจ" else "เพิ่มรายการถูกใจ"
@@ -329,6 +339,7 @@ class VideoLibraryActivity : Activity() {
                 row.addView(heart)
             }
             val deleteButton = Button(this).apply {
+                styleNeonButton(this, Color.rgb(255, 89, 214))
                 text = "ลบ"
                 textSize = 11f
                 setOnClickListener { confirmDelete(record) }
@@ -340,7 +351,7 @@ class VideoLibraryActivity : Activity() {
             }
             content.addView(row)
             content.addView(View(this).apply {
-                setBackgroundColor(Color.LTGRAY)
+                setBackgroundColor(Color.rgb(255, 89, 214))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
                 )
@@ -390,7 +401,7 @@ class VideoLibraryActivity : Activity() {
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
         if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
-            AlertDialog.Builder(this)
+            RainAlertDialogBuilder(this)
                 .setTitle("ไฟล์วิดีโอเสียหายหรือไม่สมบูรณ์")
                 .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
                 .setPositiveButton("ตกลง", null)
@@ -405,7 +416,7 @@ class VideoLibraryActivity : Activity() {
     }
 
     private fun confirmDelete(record: VideoRecord) {
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("ลบวิดีโอ")
             .setMessage("ต้องการลบ \"${record.title}\" พร้อมไฟล์ที่จัดเก็บใน RAIN ใช่หรือไม่?")
             .setNegativeButton("ยกเลิก", null)
@@ -460,7 +471,7 @@ class VideoLibraryActivity : Activity() {
                         handler.removeCallbacks(refreshTask)
                         handler.post(refreshTask)
                     }.onFailure { error ->
-                        AlertDialog.Builder(this)
+                        RainAlertDialogBuilder(this)
                             .setTitle("ลบวิดีโอไม่สำเร็จ")
                             .setMessage(error.message ?: "เกิดข้อผิดพลาดระหว่างลบวิดีโอ")
                             .setPositiveButton("ตกลง", null)
@@ -491,7 +502,7 @@ class VideoLibraryActivity : Activity() {
             "วันหมดอายุ: $expiresAt",
             "สถานะ: ${statusLabel(record.status)}"
         ).joinToString("\n")
-        AlertDialog.Builder(this)
+        RainAlertDialogBuilder(this)
             .setTitle("รายละเอียดวิดีโอ")
             .setMessage(message)
             .setPositiveButton("ปิด", null)
@@ -537,6 +548,18 @@ class VideoLibraryActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(24), dp(24), dp(24))
         })
+    }
+
+    private fun styleNeonButton(button: Button, accentColor: Int = Color.rgb(73, 242, 255)) {
+        button.background = GradientDrawable().apply {
+            setColor(Color.rgb(17, 26, 56))
+            setStroke(dp(1), accentColor)
+            cornerRadius = dp(10).toFloat()
+        }
+        button.setTextColor(Color.rgb(236, 247, 255))
+        button.isAllCaps = false
+        button.minimumHeight = dp(44)
+        button.setPadding(dp(10), dp(6), dp(10), dp(6))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
