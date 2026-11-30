@@ -29,7 +29,7 @@ get_app_pids() {
   # Confirm through Android's process table before treating that observation as an exit.
   adb shell ps -A -o PID,NAME 2>/dev/null |
     awk -v package="$package_name" '$2 == package { print $1 }' |
-    tr -d '\r'
+    tr -d '\r' || true
 }
 
 capture_diagnostics() {
