@@ -222,4 +222,23 @@
     <string name="downloads_details_progress">Downloaded: %1$s / %2$s</string>
     <string name="downloads_details_reason">System reason code: %1$d</string>
     <string name="downloads_details_date">Last updated: %1$s</string>
+
+    <string name="menu_tab_groups">Tab Groups</string>
+    <string name="tab_groups_empty">No tab groups yet.</string>
+    <string name="tab_group_create">Create tab group</string>
+    <string name="tab_group_name_hint">Group name</string>
+    <string name="tab_group_name_required">Enter a name for this group.</string>
+    <string name="tab_group_no_tabs_available">There are no tabs available to add.</string>
+    <string name="tab_group_label">%1$s (%2$d tabs)</string>
+    <string name="tab_group_new_tab">New Tab</string>
+    <string name="tab_group_select_tabs">Select tabs for this group</string>
+    <string name="tab_group_select_at_least_one">Select at least one tab.</string>
+    <string name="tab_group_save_failed">Could not save the tab group. The name may be empty or already in use.</string>
+    <string name="tab_group_view_tabs">View tabs</string>
+    <string name="tab_group_add_tabs">Add tabs</string>
+    <string name="tab_group_rename">Rename group</string>
+    <string name="tab_group_ungroup">Ungroup tabs</string>
+    <string name="tab_group_ungroup_confirm">Remove the group “%1$s” and keep its tabs open?</string>
+    <string name="dialog_continue">Continue</string>
+    <string name="dialog_save">Save</string>
 </resources>
