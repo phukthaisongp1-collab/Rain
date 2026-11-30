@@ -19,7 +19,7 @@ record() {
 
 get_app_pids() {
   local pids
-  pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\\r' || true)"
+  pids="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
   if [ -n "$pids" ]; then
     printf '%s\n' "$pids"
     return 0
