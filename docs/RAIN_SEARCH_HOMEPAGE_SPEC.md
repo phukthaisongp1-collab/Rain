@@ -1,0 +1,77 @@
+# RAIN Browser — Search Homepage Specification
+
+- Status: CEO-approved implementation scope
+- Approved: 2026-11-30
+- Implementation branch: `feature/rain-search-homepage`
+- Base: `feature/chrome-like-menu-implementation`
+- Related rules: `docs/RAIN_WORKING_RULES_AND_TRACKING.md`
+- Related visual system: `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md`
+
+## 1. Objective
+
+Replace the current start/new-tab page with a RAIN-owned search page inspired by the supplied neon cyberpunk reference. This is a search entry page only, not an information dashboard.
+
+## 2. Approved UI
+
+1. Use the existing RAIN Cyberpunk Neon Kawaii visual system: dark navy surface with cyan and magenta neon frame/glow accents.
+2. Show one prominent search field centered in the page.
+3. Do not display the Google logo, Google wordmark, or Google-branded visual assets.
+4. Do not display the three reference shortcut buttons or any website shortcut tiles.
+5. Do not display the old home-page feature cards, weather label, news, market, lottery, product, or advertising content.
+6. Keep the area below the search field empty/reserved for possible future use. Do not implement monetization or advertising.
+7. The search field includes text entry, a voice-search action, an image-search action, and submit/search action. These are controls within the single search field, not shortcut buttons.
+
+## 3. Search behavior
+
+- Text search must use the currently selected search engine and render the results in the active RAIN browser tab.
+- Google is the default for new installations/settings with no stored provider selection.
+- DuckDuckGo remains selectable through the existing search-engine setting.
+- Preserve a previously stored provider selection; do not overwrite existing user preferences during upgrade.
+- URL/domain input must continue through the existing browser URL resolver and navigate normally.
+- Empty submissions must not navigate to an empty query.
+
+## 4. Voice search
+
+- Use Android's installed speech-recognition activity via `RecognizerIntent.ACTION_RECOGNIZE_SPEECH`.
+- Pass recognized text into the same search/address resolver as typed input.
+- Handle unavailable recognizer, cancellation, empty result, and launch failure without crashing.
+- Do not add a paid speech API, SDK, backend, or new dependency.
+- Android/system recognizer UI remains system-owned.
+
+## 5. Image search
+
+- User can choose an existing image from Android's system photo picker/content picker.
+- User can capture a new image using the Android camera app.
+- Forward the selected/captured image through Android's Sharesheet with read permission so the user can choose Google Lens or another compatible receiver.
+- Do not claim Lens is embedded in RAIN; no public free Lens API is assumed.
+- Handle no camera/receiver, cancellation, URI permission, and file cleanup safely.
+- Do not add a paid image-search API, backend, or dependency.
+- Android camera, picker, and Sharesheet surfaces remain system/app-provider owned.
+
+## 6. Compatibility and constraints
+
+- Preserve existing browser toolbar, tabs, WebView navigation, URL resolver, history/session behavior, search-engine preference persistence, navigation/security policy, and private-browsing boundaries.
+- Keep all new-tab and home entry paths consistent.
+- Do not expose privileged native bridges to dashboard HTML.
+- Keep the existing Android application identity, package, Keystore, Signing Certificate, Release workflow, and dependencies unchanged unless separately approved.
+- Do not change `main`, merge any PR, or publish an APK/release.
+
+## 7. Acceptance criteria
+
+- AC-01: New tab/home displays only the RAIN search field and empty reserved area.
+- AC-02: No Google logo/wordmark or old shortcut/feature cards are displayed.
+- AC-03: Typed search performs a real search in the active tab.
+- AC-04: URL/domain input navigates using the existing resolver.
+- AC-05: New install defaults to Google; an existing stored Google or DuckDuckGo choice is preserved.
+- AC-06: Voice action launches Android speech recognition and searches recognized text.
+- AC-07: Image action supports both selecting an existing image and capturing a new image.
+- AC-08: Selected/captured image is shared to compatible apps, including Google Lens where installed; no embedded-Lens claim.
+- AC-09: Cancelled/unavailable voice, camera, picker, or receiver paths show a recoverable state and do not crash.
+- AC-10: Existing browser navigation, tabs, session persistence, and security boundaries remain unchanged.
+- AC-11: No paid service, API key, backend, or new dependency is introduced.
+- AC-12: Lint, unit tests, debug build, and applicable automated instrumentation pass before code completion is reported.
+- AC-13: Physical-device acceptance remains a separate Phase 6 workstream.
+
+## 8. Implementation status
+
+Not started at specification creation. Source implementation and automated verification must be recorded in the project tracker as evidence becomes available.
