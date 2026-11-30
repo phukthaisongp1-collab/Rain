@@ -368,24 +368,50 @@ This CEO-approved follow-up is tracked separately from the Chrome-like Menu P1�
 
 ## 6. RAIN Offline Video — follow-up workstream
 
-This workstream is tracked separately from the Chrome-like Menu and Search Homepage denominators. It reuses the existing RAIN player, video download, library, and storage components; it must not create duplicate systems.
+Offline Video เป็น workstream แยกจาก Chrome-like Menu และ Search Homepage โดยใช้ Player, Repository, DownloadManager, HLS components, Video Library และ app-specific storage เดิม ห้ามสร้างระบบซ้ำ
 
-- **Dedicated plan and progress table:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
-- **Current status:** Source audit of the existing implementation is complete. New changes are not yet authorized for implementation.
-- **Verified existing baseline:** PR #48 (shared Online/Offline RAIN Player and playback-start download prompt) and PR #65 (player track/subtitle improvements) are merged into `main`. Current source includes `RainPlayerView`, `VideoPlayerActivity`, `VideoLibraryActivity`, `VideoRepository`, `VideoDownloadCoordinator`, and `HlsDownloadService`.
-- **Known gaps against the latest discussion:** current retention is 30 days, not 7; `FLAG_SECURE` was not found on the offline Player Activity; the existing prompt suppresses duplicate prompts for the same source during a session; the current menu entry is labelled “รายการดาวน์โหลดวิดีโอ”.
-- **Neon dependency:** Video Library/Player restyling is already included in PR #71 (Draft; CI #702 passed). Do not implement a second theme or popup system.
-- **Implementation gate:** clarify the remaining decisions in the dedicated plan and obtain explicit implementation approval before source changes. Device acceptance remains after the authorized app update and is never waived.
+- **Technical plan and task tracker:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
+- **Last updated:** 2026-11-30 — ปรับแผนตามข้อสรุป CEO ล่าสุดและเพิ่ม acceptance criteria/task breakdown
+- **Source audit:** เสร็จแล้ว 1/1; ตรวจ MainActivity, RainPlayerView, VideoPlayerActivity, VideoLibraryActivity, VideoRepository, VideoDownloadCoordinator, HlsDownloadService และ HlsSegmentDownloader
+- **Implementation:** 0/18 implementation tasks complete ตามข้อกำหนดล่าสุด; ยังไม่เริ่มแก้ source codeจากเอกสารฉบับนี้เพียงอย่างเดียว
+- **Physical-device acceptance:** Not run; ต้องทำหลังติดตั้งแอป update ที่ได้รับอนุมัติเท่านั้น
 
-### 6.1 Current master progress accounting
+### 6.1 ข้อกำหนดสำคัญที่ยืนยันแล้ว
 
-| Workstream | Current result | Separate remaining gate |
+- ปฏิเสธ prompt แล้วถามใหม่ทุกครั้งเมื่อเริ่มเล่นวิดีโอเดิมรอบถัดไป
+- Duplicate detection ใช้ Source URL เท่านั้น: URL เดิมที่กำลังโหลดแสดง progress เดิม; URL เดิมที่ valid แล้วเสนอเปิดไฟล์เดิม; URL ต่างกันเป็นคนละรายการ
+- ไฟล์เสีย/ไม่สมบูรณ์ต้องแจ้งและดาวน์โหลดแทนที่ผ่าน temporary file + validation ก่อน replace
+- ใช้ชื่อวิดีโอต้นฉบับที่ sanitize แล้ว ไม่แสดง internal ID/domain
+- แจ้งเหตุการณ์สำคัญทั้งหมด; progress ใช้ notification เดิม update ไม่ spam
+- Retry transient network errors สูงสุด 3 attempts พร้อม backoff; permanent errors ไม่ retry
+- Background download ทำต่อเท่าที่ Android อนุญาต; หลัง reboot ไม่ auto-resume แต่แจ้งเมื่อเปิด RAIN; Force Stop หยุดตามข้อจำกัดระบบ
+- ยกเลิก application-level 4 GB cap; ไม่ตั้ง arbitrary cap ใหม่; ใช้ 64-bit size handling และ free-space checks ก่อน/ระหว่างดาวน์โหลด
+- Retention 7 วันหลัง verified completion; Like ไม่หมดอายุ; Unlike เริ่มนับ 7 วันใหม่
+- เปลี่ยนเมนูเดิมเป็น “วิดีโอออฟไลน์” / “Offline Videos”; ใช้ shared Player, Neon UI, private storage เดิม; เพิ่ม FLAG_SECURE
+- ไม่ bypass DRM, authentication, token, paywall, Cloudflare หรือข้อจำกัดของเว็บไซต์; ไม่ส่ง credentials ไปยัง downloader
+
+### 6.2 Task breakdown และสถานะ
+
+| Task group | Task IDs | สถานะ |
 |---|---|---|
-| Chrome-like Menu + Neon UI GitHub development | 35/35 applicable tasks complete (100%) | Physical-device Phase 6 acceptance pending |
-| Search Homepage H-01 | Source implementation and CI complete (1/1) | Physical-device Batch F pending |
-| Offline Video | Existing-system source audit complete; new changes not started/authorized | Close decisions, approve implementation, then CI and post-update device acceptance |
+| Source audit | OV-01 | Completed (1/1) |
+| Prompt, dedupe, naming, integrity | OV-02–OV-05 | Existing/Not started — ต้องปรับตาม acceptance criteria |
+| Notifications, retry, background, reboot | OV-06–OV-09 | Existing/Not started — ต้องตรวจและขยาย |
+| Storage, size, retention, Like | OV-10–OV-13 | Not started/Existing — ต้องปรับตามข้อกำหนด |
+| Menu, Player, Neon, privacy | OV-14–OV-17 | Existing/Not started — reuse และปรับเฉพาะส่วนจำเป็น |
+| Automated verification | OV-18 | Not started |
+| Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
-**Denominator rule:** 35 current tasks = P1 (5) + P2 (7) + current P3 (9: P3-01–04 and P3-07–11) + P4 (6) + applicable P5 (8). P3-05 and P3-06 are historical cream/pastel implementation steps and are superseded by P3-07 through P3-11; exclude them. Translate Page and Reading Mode remain deferred; P5-08 remains not applicable. P6-01 through P6-04 are physical-device acceptance/handoff tasks and are tracked separately, not deducted from GitHub development progress. H-01 and Offline Video use their own workstream records.
+**Progress accounting:** Source audit 1/1 completed; implementation 0/18; physical-device acceptance tracked separately and excluded from GitHub development percentage. รายละเอียดสถานะราย Task และเกณฑ์ตรวจรับอยู่ในเอกสาร Offline Video โดยตรง
 
+### 6.3 Dependency และข้อจำกัด
+
+- Neon styling ของ Video Library/Player ใช้ implementation ใน PR #71 (Draft/unmerged); ห้ามสร้าง theme/dialog system ซ้ำ
+- PR #48 และ #65 เป็น baseline ที่ merge เข้า main แล้ว; PR/branch Phase 2 เก่าเป็นประวัติ ต้องตรวจ source ปัจจุบันก่อนนำโค้ดกลับมาใช้
+- Android background/battery/OEM/force-stop/network/source constraints อาจทำให้งานหยุดได้ ห้ามรับประกันการทำงานต่อทุกกรณี
+- Offline Video progress ไม่รวมใน denominator 35/35 ของ Chrome-like Menu และไม่รวม H-01 Search Homepage
+- เอกสารแผนนี้ไม่ใช่การอนุมัติ source implementation, PR merge, Official APK หรือ GitHub Release
+
+---
 
 **End of document**
