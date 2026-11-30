@@ -175,7 +175,7 @@
 ### การนับความคืบหน้า
 
 - Source audit: **1/1 completed**
-- Implementation tasks: **14/17 completed and CI-verified** (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); **1/17 source-reviewed with device acceptance pending** (OV-08); **OV-15 implementation added, CI pending in PR #76**; **OV-18 integrated-candidate CI running in Build #839**. OV-19 device acceptance remains a separate mandatory post-update gate.
+- Implementation tasks: **16/17 completed and CI-verified** (OV-02–OV-07, OV-09–OV-18); **1/17 source-reviewed with physical-device acceptance pending** (OV-08). OV-19 device acceptance remains a separate mandatory post-update gate.
 - Physical-device acceptance: **Not run** และไม่รวมในเปอร์เซ็นต์ GitHub development
 - OV-19 จะเริ่มได้หลัง implementation และ automated verification เสร็จ และติดตั้งแอปอัปเดตที่ได้รับอนุมัติแล้วเท่านั้น
 - งาน Offline Video แยก denominator จาก Chrome-like Menu 35/35 และ Search Homepage H-01 โดยเด็ดขาด
