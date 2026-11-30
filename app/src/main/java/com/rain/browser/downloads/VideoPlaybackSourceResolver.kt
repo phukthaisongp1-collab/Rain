@@ -63,17 +63,59 @@ object VideoPlaybackSourceResolver {
         )
     }
 
+    private fun validateHlsPlaybackPlaylist(baseUrl: String, content: String) {
+        val lines = content.removePrefix("\uFEFF")
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        require(lines.firstOrNull() == "#EXTM3U") {
+            "HLS playlist is not valid."
+        }
+        require(lines.none { it.startsWith("#EXT-X-SESSION-KEY:", true) }) {
+            "HLS session keys and DRM are not supported."
+        }
+        require(lines.none { it.startsWith("#EXT-X-CONTENT-STEERING:", true) }) {
+            "HLS content steering is not supported."
+        }
+
+        val isMaster = lines.any { it.startsWith("#EXT-X-STREAM-INF:", true) }
+        if (isMaster) {
+            var awaitingVariantUri = false
+            var variantCount = 0
+            lines.drop(1).forEach { line ->
+                when {
+                    line.startsWith("#EXT-X-STREAM-INF:", true) -> awaitingVariantUri = true
+                    line.startsWith("#EXT-X-I-FRAME-STREAM-INF:", true) ->
+                        throw IllegalArgumentException("HLS I-frame playlists are not supported.")
+                    line.startsWith("#EXT-X-MEDIA:", true) -> {
+                        val reference = URI_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                        if (!reference.isNullOrBlank()) {
+                            HlsPlaylistUrlPolicy.resolveHttpUrl(baseUrl, reference)
+                        }
+                    }
+                    awaitingVariantUri && !line.startsWith("#") -> {
+                        HlsPlaylistUrlPolicy.resolveHttpUrl(baseUrl, line)
+                        variantCount += 1
+                        awaitingVariantUri = false
+                    }
+                }
+            }
+            require(!awaitingVariantUri && variantCount > 0) {
+                "HLS master playlist has no valid variant URI."
+            }
+            return
+        }
+
+        val parsed = HlsPlaylistParser.parse(baseUrl, content)
+        require(parsed is HlsParsedPlaylist.Media && parsed.segments.isNotEmpty()) {
+            "HLS media playlist is empty or unsupported."
+        }
+    }
+
     private fun resolveHls(source: String): ResolvedVideoPlaybackSource {
         val fetched = HlsPlaylistFetcher.fetch(source)
-        val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
-        when (parsed) {
-            is HlsParsedPlaylist.Master -> require(parsed.variants.isNotEmpty()) {
-                "HLS master playlist does not contain a supported variant."
-            }
-            is HlsParsedPlaylist.Media -> require(parsed.endList && parsed.segments.isNotEmpty()) {
-                "RAIN supports HLS VOD playlists only."
-            }
-        }
+        validateHlsPlaybackPlaylist(fetched.finalUrl, fetched.content)
         val uri = URI(fetched.finalUrl)
         require(uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) {
             "HLS source must use HTTP(S)."
@@ -84,4 +126,6 @@ object VideoPlaybackSourceResolver {
             format = VideoPlaybackFormat.HLS
         )
     }
+
+    private val URI_ATTRIBUTE = Regex("""URI="([^"]+)"""")
 }
