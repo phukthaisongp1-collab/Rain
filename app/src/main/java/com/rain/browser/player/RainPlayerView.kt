@@ -44,7 +44,7 @@ internal fun normalizePersistedPlaybackPosition(positionMs: Long, durationMs: Lo
 
 
 /** One reusable RAIN player UI for both website playback and offline library videos. */
-@androidx.media3.common.util.UnstableApi
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class RainPlayerView(
     private val host: Activity,
     private val source: String,
