@@ -139,7 +139,13 @@ class HlsSegmentDownloader(
             val hash = properties.getProperty(mapHashProperty(mapId))
             val savedBytes = properties.getProperty(mapBytesProperty(mapId))?.toLongOrNull()
             if (isVerifiedChunk(mapFile, hash) && savedBytes != null && savedBytes > 0L) {
-                val updated = byteCount.addAndGet(savedBytes)
+                synchronized(budgetLock) {
+                    val currentBytes = byteCount.get()
+                    require(savedBytes <= Long.MAX_VALUE - currentBytes) {
+                        "HLS download size exceeds the supported 64-bit byte range."
+                    }
+                    byteCount.set(currentBytes + savedBytes)
+                }
             } else {
                 mapFile.delete()
                 properties.remove(mapHashProperty(mapId))
@@ -285,9 +291,13 @@ class HlsSegmentDownloader(
                         require(delta >= 0L && delta <= Long.MAX_VALUE - currentBytes) {
                             "HLS download size exceeds the supported 64-bit byte range."
                         }
+                        val currentAttemptBytes = attemptBytes.get()
+                        require(delta <= Long.MAX_VALUE - currentAttemptBytes) {
+                            "HLS retry byte count exceeds the supported 64-bit byte range."
+                        }
                         val next = currentBytes + delta
                         byteCount.set(next)
-                        attemptBytes.addAndGet(delta)
+                        attemptBytes.set(currentAttemptBytes + delta)
                     }
                 }
                 require(response.bytesWritten > 0L) { "HLS resource is empty." }
