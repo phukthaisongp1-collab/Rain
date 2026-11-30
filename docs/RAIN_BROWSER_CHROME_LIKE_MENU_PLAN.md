@@ -355,7 +355,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - The homepage requirement is defined by the six agreed information categories, not by fixed websites. SIAMSPORT, Investing.com, Windy and The Verge are examples/candidates only; suitable free and permitted alternatives may be selected. Slot 6 is gold prices and currency, not football news.
 - Total operating cost must be zero. No paid plan, subscription, paid API, metered service, paid translation or hidden-cost dependency may be added.
 - GLO remains the authority for lottery results, but the presentation/data access path may use any suitable official free channel.
-- Technology and football news must be shown in Thai; prefer Thai-language sources and use translation only if a fully free, lawful and privacy-safe method is available.
+- Technology and sports news must be shown in Thai; prefer Thai-language sources and use translation only if a fully free, lawful and privacy-safe method is available.
 - Provider choices must remain replaceable; source changes must not require redesigning the dashboard or changing the agreed information shown.
 - Before implementation, research and compare free sources for accuracy, freshness, reliability, mobile compatibility, terms, attribution and privacy. If no qualifying source exists for a category, report the limitation and use a transparent fallback rather than incurring cost or scraping restricted content.
 - This clarification updates the homepage specification only; Chrome-like Menu progress and its denominator remain unchanged. No app source code or release settings are authorized by this clarification.
