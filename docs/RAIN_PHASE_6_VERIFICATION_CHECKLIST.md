@@ -29,11 +29,12 @@ Run independent batches in parallel where the device and test data permit. Keep 
 - [ ] A02 Bottom-sheet menu opens/closes, scrolls, and retains approved item order.
 - [ ] A03 Quick Actions enable/disable correctly for navigation state.
 - [ ] A04 Tab overview, Recently Closed Tabs, Tab Groups and all app-owned dialogs use the same visual language.
-- [ ] A05 Bookmarks, History, Downloads, Saved Pages, Settings, Protection, Site Information and Site Permissions surfaces are themed and readable.
-- [ ] A06 Private Browsing, Video Library, Video Player and Update Gate app-owned controls are themed.
+- [ ] A05 Bookmarks, History, Downloads, Saved Pages library and isolated viewer chrome, Settings, Protection, Site Information, Site Permissions, Find in Page and Clear Data surfaces are themed and readable.
+- [ ] A06 Private Browsing, Video Library, Video Player controls and speed/track selection dialogs, and Update Gate app-owned controls are themed.
 - [ ] A07 Check normal and large system font scale, narrow screen, landscape, scrolling and 48dp minimum touch targets.
 - [ ] A08 TalkBack announces each action once with meaningful labels; focus order is logical; focus/pressed/disabled states remain legible.
 - [ ] A09 Android-owned permission dialogs and website-rendered content remain platform/site controlled (not expected to use RAIN theme).
+- [ ] A10 Verify every Activity, app-owned dialog, popup, sheet, toolbar and management surface in the manifest/source inventory uses the shared Neon visual language; no RAIN-owned surface is left with the former light/white theme.
 
 ### Batch B — Navigation, redirects, popups and security
 - [ ] B01 Open a normal HTTPS page; address bar and displayed page URL agree.
