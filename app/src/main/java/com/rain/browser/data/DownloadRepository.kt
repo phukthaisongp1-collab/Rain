@@ -2,6 +2,7 @@ package com.rain.browser.data
 
 import android.app.DownloadManager
 import android.database.Cursor
+import android.content.ContentResolver
 
 data class DownloadEntry(
     val id: Long,
@@ -13,10 +14,14 @@ data class DownloadEntry(
     val reason: Int,
     val bytesDownloaded: Long,
     val totalBytes: Long,
-    val lastModified: Long
+    val lastModified: Long,
+    val fileAvailable: Boolean
 )
 
-class DownloadRepository(private val storage: Storage) {
+class DownloadRepository(
+    private val storage: Storage,
+    private val contentResolver: ContentResolver? = null
+) {
 
     fun list(manager: DownloadManager): List<DownloadEntry> {
         val hiddenIds = storage.query("dismissed_downloads").mapNotNull { it["id"]?.toLongOrNull() }.toSet()
@@ -26,6 +31,8 @@ class DownloadRepository(private val storage: Storage) {
                 while (it.moveToNext()) {
                     val id = it.getLongColumn(DownloadManager.COLUMN_ID) ?: continue
                     if (id in hiddenIds) continue
+                    val status = it.getLongColumn(DownloadManager.COLUMN_STATUS)?.toInt()
+                        ?: DownloadManager.STATUS_FAILED
                     add(
                         DownloadEntry(
                             id = id,
@@ -33,12 +40,12 @@ class DownloadRepository(private val storage: Storage) {
                             sourceUrl = it.getStringColumn(DownloadManager.COLUMN_URI).orEmpty(),
                             localUri = it.getStringColumn(DownloadManager.COLUMN_LOCAL_URI),
                             mimeType = it.getStringColumn(DownloadManager.COLUMN_MEDIA_TYPE),
-                            status = it.getLongColumn(DownloadManager.COLUMN_STATUS)?.toInt()
-                                ?: DownloadManager.STATUS_FAILED,
+                            status = status,
                             reason = it.getLongColumn(DownloadManager.COLUMN_REASON)?.toInt() ?: 0,
                             bytesDownloaded = it.getLongColumn(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR) ?: 0L,
                             totalBytes = it.getLongColumn(DownloadManager.COLUMN_TOTAL_SIZE_BYTES) ?: -1L,
-                            lastModified = it.getLongColumn(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP) ?: 0L
+                            lastModified = it.getLongColumn(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP) ?: 0L,
+                            fileAvailable = status != DownloadManager.STATUS_SUCCESSFUL || isFileAvailable(manager, id)
                         )
                     )
                 }
@@ -56,6 +63,14 @@ class DownloadRepository(private val storage: Storage) {
         val removed: Int = runCatching { manager.remove(id) }.getOrDefault(0)
         if (removed > 0L) dismiss(id)
         return removed > 0L
+    }
+
+    private fun isFileAvailable(manager: DownloadManager, id: Long): Boolean {
+        val resolver = contentResolver ?: return false
+        val uri = runCatching { manager.getUriForDownloadedFile(id) }.getOrNull() ?: return false
+        return runCatching {
+            resolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+        }.getOrDefault(false)
     }
 
     private fun Cursor.getStringColumn(name: String): String? {
