@@ -12,7 +12,7 @@ data class PlayerTrack(
     val trackIndex: Int = -1
 )
 
-@androidx.media3.common.util.UnstableApi
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 interface PlayerEngine {
     fun play()
     fun pause()
