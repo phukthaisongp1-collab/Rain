@@ -420,7 +420,7 @@ class HlsOfflineRegressionTest {
 
             val retry = repository.resetForRetry(queued.id, now = 6L)!!
             assertEquals(VideoStatus.QUEUED, retry.status)
-            assertEquals("", retry.filePath)
+            assertEquals(output.absolutePath, retry.filePath)
             assertNull(retry.downloadId)
         } finally {
             root.deleteRecursively()
