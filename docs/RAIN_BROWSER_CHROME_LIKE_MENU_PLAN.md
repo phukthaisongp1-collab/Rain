@@ -398,7 +398,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Prompt, dedupe, naming, integrity | OV-02–OV-05 | Existing/Not started — ต้องปรับตาม acceptance criteria |
 | Notifications, retry, background, reboot | OV-06–OV-09 | Existing/Not started — ต้องตรวจและขยาย |
 | Storage, size, retention, Like | OV-10–OV-13 | Not started/Existing — ต้องปรับตามข้อกำหนด |
-| Menu, Player, Neon, privacy | OV-14–OV-17 | Existing/Not started — reuse และปรับเฉพาะส่วนจำเป็น |
+| Menu, Player, Neon, privacy | OV-14–OV-17 | OV-14 localized menu implemented in PR #75 (CI pending); OV-15 shared player completed / Neon dependency PR #71; OV-16–OV-17 pending |
 | Automated verification | OV-18 | Not started |
 | Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
