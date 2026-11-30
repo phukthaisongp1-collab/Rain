@@ -12,7 +12,7 @@
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
-- [ ] **Gate 1 — Implementation complete:** all approved implementation/integration tasks for this candidate are complete and the master tracker is updated. No per-feature physical-device test cycle is required during development.
+- [x] **Gate 1 — Implementation complete:** all approved implementation/integration tasks for this candidate are complete and the master tracker is updated. No per-feature physical-device test cycle is required during development.
 - [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI have passed for the exact integrated candidate commit. Record the commit and CI run IDs.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
@@ -129,3 +129,10 @@ Run independent batches in parallel where the device and test data permit. Keep 
 ## Candidate CI revalidation note — 2026-11-30
 
 Build #858 logs showed Android ActivityManager still listed UpdateGateActivity as resumed under PID 4592, while the immediate pidof sample returned empty. No RAIN fatal-exception or process-death event was found in the captured log. The smoke script now checks Android process table with ps -A -o PID,NAME as a fallback, without removing the 30-second stable-PID requirement. Keep Gate 2 unchecked until a new CI run passes on the exact latest candidate commit. All physical-device rows A–F remain Not run until the authorized 0.1.6 update is installed and identified.
+
+
+## Latest candidate CI evidence — 2026-11-30
+
+- Android Build #866 (run `46432454375`) passed on exact candidate SHA `f7d121474c07ff0c401b7df4bbf5f1edb7e9a5a5`, including lint, Debug APK build, Unit Tests, KVM, Android 16 instrumentation, and 30-second install/launch smoke verification.
+- This CI result applies only to that exact SHA. A new exact-head CI run is required after this checklist/tracker synchronization commit.
+- Device acceptance remains Not run. Gates 3–5 remain incomplete until an authorized update is prepared, installed over the existing app, and the installed build/device details are recorded.
