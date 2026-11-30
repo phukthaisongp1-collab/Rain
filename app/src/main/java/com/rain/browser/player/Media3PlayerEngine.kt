@@ -24,6 +24,7 @@ class Media3PlayerEngine(
     context: Context,
     surface: Surface,
     source: String,
+    mimeType: String? = null,
     private val onPrepared: () -> Unit,
     private val onCompleted: () -> Unit,
     private val onFailure: (String) -> Unit,
@@ -80,7 +81,11 @@ class Media3PlayerEngine(
         })
 
         val uri = source.toMediaUri()
-        player.setMediaItem(MediaItem.fromUri(uri))
+        val mediaItem = MediaItem.Builder()
+            .setUri(uri)
+            .apply { mimeType?.takeIf { it.isNotBlank() }?.let(::setMimeType) }
+            .build()
+        player.setMediaItem(mediaItem)
         player.prepare()
     }
 
