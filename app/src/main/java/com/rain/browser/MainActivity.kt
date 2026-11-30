@@ -1509,11 +1509,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             clipData = ClipData.newUri(contentResolver, "RAIN camera image", imageUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         }
-        if (intent.resolveActivity(packageManager) == null) {
-            imageFile.delete()
-            Toast.makeText(this, "No camera app is available on this device", Toast.LENGTH_LONG).show()
-            return
-        }
         pendingCameraImageUri = imageUri
         pendingCameraImageFile = imageFile
         try {
