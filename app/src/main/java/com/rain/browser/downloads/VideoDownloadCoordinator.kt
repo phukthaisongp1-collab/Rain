@@ -57,10 +57,6 @@ class VideoDownloadCoordinator(
         val source = sourceAndMime.first
         val mime = sourceAndMime.second
         val preflightSize = validatedSource?.contentLength ?: -1L
-        if (preflightSize > MAX_VIDEO_SIZE_BYTES) {
-            repository.markFailed(record.id, "วิดีโอมีขนาดเกินขีดจำกัด 4 GB")
-            throw IllegalArgumentException("Video exceeds the 4 GB download limit.")
-        }
         val extension = if (mime == "video/webm") "webm" else "mp4"
         val fileName = "rain-video-${record.id}.$extension"
 
@@ -70,7 +66,11 @@ class VideoDownloadCoordinator(
         }
         check(managedDirectory.isDirectory) { "RAIN video storage is not a directory." }
         val requiredStorageBytes = if (preflightSize >= 0L) {
-            preflightSize + STORAGE_SAFETY_MARGIN_BYTES
+            if (preflightSize > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
+                Long.MAX_VALUE
+            } else {
+                preflightSize + STORAGE_SAFETY_MARGIN_BYTES
+            }
         } else {
             UNKNOWN_SIZE_MINIMUM_FREE_BYTES
         }
@@ -185,18 +185,6 @@ class VideoDownloadCoordinator(
             DownloadManager.STATUS_PAUSED -> {
                 val downloadedBytes = snapshot.bytesDownloaded.coerceAtLeast(0L)
                 val reportedTotal = snapshot.totalBytes
-                if (downloadedBytes > MAX_VIDEO_SIZE_BYTES || reportedTotal > MAX_VIDEO_SIZE_BYTES) {
-                    downloadManager.remove(requestId)
-                    val partial = record.filePath.takeIf { it.isNotBlank() }?.let(::File)
-                    if (partial != null && partial.exists() &&
-                        ManagedVideoPathPolicy.isManagedFile(managedDirectory, partial)
-                    ) {
-                        runCatching { partial.delete() }
-                    }
-                    repository.markFailed(recordId, "วิดีโอมีขนาดเกินขีดจำกัด 4 GB")
-                    return TransferSnapshot(VideoStatus.FAILED, downloadedBytes, reportedTotal,
-                        "วิดีโอมีขนาดเกินขีดจำกัด 4 GB")
-                }
                 repository.updateTransfer(
                     id = recordId,
                     downloadId = requestId,
@@ -536,7 +524,6 @@ class VideoDownloadCoordinator(
     )
 
     companion object {
-        const val MAX_VIDEO_SIZE_BYTES = 4L * 1024L * 1024L * 1024L
         const val STORAGE_SAFETY_MARGIN_BYTES = 100L * 1024L * 1024L
         const val UNKNOWN_SIZE_MINIMUM_FREE_BYTES = 500L * 1024L * 1024L
         private const val WAITING_FOR_NETWORK = "WAITING_FOR_NETWORK"
