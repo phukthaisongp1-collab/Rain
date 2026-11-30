@@ -529,6 +529,7 @@ class HlsOfflineRegressionTest {
         assertTrue(isRetryableHlsFailure(java.net.SocketTimeoutException("connection timed out")))
         assertFalse(isRetryableHlsFailure(IllegalArgumentException("HTTP 403")))
         assertFalse(isRetryableHlsFailure(IllegalStateException("พื้นที่จัดเก็บเหลือน้อย")))
+        assertFalse(isRetryableHlsFailure(InsufficientVideoStorageException("No space left on device")))
         assertFalse(isRetryableHlsFailure(java.io.IOException("No space left on device")))
     }
 
