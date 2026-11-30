@@ -324,7 +324,9 @@ class HlsDownloadService : Service() {
         val message = error.message ?: error.javaClass.simpleName
         return if (message.contains("401") || message.contains("403")) {
             "เว็บนี้จำกัดการดาวน์โหลด ไม่รองรับ"
-        } else message.take(512)
+        } else {
+            VideoDownloadErrorSanitizer.sanitize(message, 512)
+        }
     }
 
     private fun formatBytes(bytes: Long): String = when {
