@@ -32,7 +32,13 @@ capture_diagnostics() {
     adb shell getprop ro.build.version.release 2>&1 || true
   } > "$devices_file"
   adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || true
-  adb logcat -d -v threadtime > "$logcat_file" 2>&1 || true
+  adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
+  {
+    echo "=== ActivityManager process exit info ==="
+    adb shell dumpsys activity exit-info "$package_name" 2>&1 || true
+    echo "=== Activity/task state ==="
+    adb shell dumpsys activity activities 2>&1 || true
+  } >> "$logcat_file"
   record "Diagnostics saved: $devices_file $provider_file $process_file $logcat_file"
 }
 
