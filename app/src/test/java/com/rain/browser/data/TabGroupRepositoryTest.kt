@@ -56,6 +56,16 @@ class TabGroupRepositoryTest {
     }
 
     @Test
+    fun pruneRemovesOnlyGroupsWithoutOpenTabs() {
+        val retained = repository.create("Retained")
+        val empty = repository.create("Empty")
+
+        assertEquals(1, repository.prune(setOf(retained.id)))
+        assertEquals(listOf(retained.id), repository.list().map { it.id })
+        assertFalse(repository.delete(empty.id))
+    }
+
+    @Test
     fun missingGroupCannotBeRenamedOrDeleted() {
         assertFalse(repository.rename("missing", "New name"))
         assertFalse(repository.delete("missing"))
