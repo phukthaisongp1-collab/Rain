@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** Chrome-like implementation baseline is 35/35 applicable tasks; latest PR #71 head `db6ab3` passed Android Build #829 all stages. PR #71 remains Draft/unmerged. Search Homepage PR #73 head `0bb1b38` includes inherited tab/navigation safeguards but is 18 commits ahead and 7 behind PR #71 base; GitHub reports it is not mergeable pending branch synchronization. Offline Video PR #75 head `0a4389` passed Android Build #830 all stages. Docs PR #70's latest update is being rechecked; no PR was merged. Physical-device acceptance remains pending; Phase 6 has not started.
+- **Project status:** Chrome-like implementation baseline is 35/35 applicable tasks; PR #71 head `db6ab3` passed Android Build #829. Search Homepage PR #73 head `f5976793` passed Android Build #836 and is now mergeable against PR #71's branch. Offline Video PR #75 head `5a6076f` passed Android Build #838. Offline Video Neon integration is in Draft PR #76; integrated-candidate Build #839 is running. PRs #71, #73, #75 and #76 remain unmerged; docs PR #70 remains open. Physical-device acceptance remains pending; Phase 6 has not started.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater re-enable is ready in PR #52 (`chore/pause-in-app-updater-manual-release-20261129`), CI Build #509 passed; simplified update-policy documentation is in PR #69, CI Build #510 passed. Updater validates GitHub Release metadata, app ID/version, SHA-256 and signing certificate, then requires user confirmation before Android package installation. Both PRs remain open/unmerged; no Official APK or GitHub Release was created; original Keystore, Signing Certificate and Release workflow remain unchanged.
 - **Last updated:** 2026-11-30
@@ -375,7 +375,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - **Technical plan and task tracker:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Last updated:** 2026-11-30 — ปรับแผนตามข้อสรุป CEO ล่าสุดและเพิ่ม acceptance criteria/task breakdown
 - **Source audit:** เสร็จแล้ว 1/1; ตรวจ MainActivity, RainPlayerView, VideoPlayerActivity, VideoLibraryActivity, VideoRepository, VideoDownloadCoordinator, HlsDownloadService และ HlsSegmentDownloader
-- **Implementation:** 14/17 Offline Video implementation tasks completed and CI-verified (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); OV-08 source-reviewed with device acceptance pending; OV-15 Neon integration pending; OV-18 integrated-candidate CI pending.
+- **Implementation:** 14/17 Offline Video implementation tasks completed and CI-verified (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); OV-08 source-reviewed with device acceptance pending; OV-15 implementation added in PR #76 with integrated CI pending; OV-18 integrated-candidate Build #839 running.
 - **Physical-device acceptance:** Not run; ต้องทำหลังติดตั้งแอป update ที่ได้รับอนุมัติเท่านั้น
 
 ### 6.1 ข้อกำหนดสำคัญที่ยืนยันแล้ว
@@ -400,16 +400,17 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 | Prompt, dedupe, naming, integrity | OV-02–OV-05 | OV-02/OV-03 CI verified in Build #755; OV-04 CI verified in Build #758; OV-05 safe replacement CI verified in Build #830 |
 | Notifications, retry, background, reboot | OV-06 notification/error redaction and OV-07 retry policy CI verified in Build #830; direct MP4/WebM retains DownloadManager per CEO decision; OV-08 source-reviewed/device pending; OV-09 reboot stop + explicit resume CI verified in Build #830 |
 | Storage, size, retention, Like | OV-10 low-storage pause/checks CI verified in Build #830; OV-11–OV-13 CI verified in Build #748 |
-| Menu, Player, Neon, privacy | OV-14 localized menu CI verified in Build #748; OV-15 shared player exists / Neon integration awaits synchronized branches; OV-16 FLAG_SECURE and OV-17 managed-path/SQLite lifecycle hardening CI verified in Build #830 |
-| Automated verification | OV-18 individual PR #71 Build #829 and PR #75 Build #830 passed; integrated-candidate CI remains pending because PR #73 is not mergeable with its current base |
+| Menu, Player, Neon, privacy | OV-14 localized menu CI verified in Build #748; OV-15 Neon styling implemented in PR #76 (Build #839 pending); OV-16 FLAG_SECURE and OV-17 managed-path/SQLite lifecycle hardening CI verified in Build #830/#838 |
+| Automated verification | OV-18 PR #71 Build #829, PR #73 Build #836, and PR #75 Build #838 passed individually; integrated PR #76 Build #839 is running on a main-based candidate |
 | Physical-device acceptance | OV-19 | Not run — mandatory after app update |
 
-**Progress accounting:** Source audit 1/1 completed; Offline Video implementation 14/17 CI-verified (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); OV-08 source-reviewed/device acceptance pending; OV-15 cross-branch Neon integration pending; OV-18 integrated-candidate CI pending. Physical-device acceptance is tracked separately and excluded from GitHub development percentage.
+**Progress accounting:** Source audit 1/1 completed; Offline Video implementation 14/17 CI-verified (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); OV-08 source-reviewed/device acceptance pending; OV-15 implementation added in PR #76 with CI pending; OV-18 integrated-candidate Build #839 running. Physical-device acceptance is tracked separately and excluded from GitHub development percentage.
 
 ### 6.2.1 Implementation update — 2026-11-30
 
 - First Offline Video implementation slice is in Draft [PR #75](https://github.com/phukthaisongp1-collab/Rain/pull/75), branch `feature/offline-video-storage-policy`, based on `main`.
-- PR #75 current head `0a4389ff06925def1f652f0aff3548b68d190c11` passed Android Build #830 (`46410170839`) all stages: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and Install/Launch Smoke. This verifies OV-05–OV-07, OV-09–OV-10, OV-16–OV-17 on the Offline Video branch. OV-11–OV-14 remain CI-verified by Build #748; OV-02/OV-03 by Build #755; OV-04 by Build #758. The direct downloader retains Android DownloadManager per CEO decision. PR #75 is still Draft/unmerged; integrated-candidate CI remains pending until PR #73's base divergence is resolved.
+- PR #75 current head `5a6076fd4fbda8187ad3dae0faa40df329550dfd` passed Android Build #838 (`46411923550`) all stages: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and Install/Launch Smoke. OV-11–OV-14 remain covered by Build #748; OV-02/OV-03 by Build #755; OV-04 by Build #758; the current head revalidates the PR #75 Offline Video code. Direct MP4/WebM retains Android DownloadManager per CEO decision. PR #75 remains Draft/unmerged.
+- OV-15 Neon integration is implemented in Draft [PR #76](https://github.com/phukthaisongp1-collab/Rain/pull/76), based on `main` and containing PR #75's Offline Video changes plus the approved Neon dialog builder, resources, Video Library and shared Player styling. Android Build #839 (`46415391216`) is running; OV-15/OV-18 remain pending until it completes successfully.
 - PR #75 changes only Offline Video source/tests. It does not alter signing, Keystore, application ID, Release workflow, or main; no APK/release was created and no merge is authorized.
 
 ### 6.3 Dependency และข้อจำกัด
