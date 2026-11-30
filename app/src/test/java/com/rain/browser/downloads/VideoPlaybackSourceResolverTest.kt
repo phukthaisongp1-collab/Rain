@@ -25,6 +25,16 @@ class VideoPlaybackSourceResolverTest {
     }
 
     @Test
+    fun rejectsBlankCurrentSourceEvenWhenUnrelatedMediaResourcesExist() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "",
+                hlsCandidates = listOf("https://media.example/master.m3u8")
+            )
+        }
+    }
+
+    @Test
     fun rejectsBlobSourceWhenNoUnderlyingPlaylistWasObserved() {
         assertThrows(IllegalArgumentException::class.java) {
             VideoPlaybackSourceResolver.resolve("blob:https://media.example/opaque-id")
