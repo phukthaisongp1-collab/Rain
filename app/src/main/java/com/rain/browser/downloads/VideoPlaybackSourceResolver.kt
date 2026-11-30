@@ -64,7 +64,7 @@ object VideoPlaybackSourceResolver {
     }
 
     private fun validateHlsPlaybackPlaylist(baseUrl: String, content: String) {
-        val lines = content.removePrefix("\\uFEFF")
+        val lines = content.removePrefix("\uFEFF")
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
