@@ -98,8 +98,13 @@ object HlsHttpClient {
                     ) { "ไม่อนุญาตให้ HLS Redirect ลดระดับจาก HTTPS เป็น HTTP" }
                     currentUrl = nextUrl
                 } else {
-                    require(response.code == 200) {
-                        "ไม่สามารถดึง HLS resource ได้ (HTTP ${response.code})"
+                    if (response.code != 200) {
+                        if (response.code in RETRYABLE_HTTP_CODES) {
+                            throw RetryableHlsHttpException(response.code)
+                        }
+                        throw IllegalArgumentException(
+                            "ไม่สามารถดึง HLS resource ได้ (HTTP ${response.code})"
+                        )
                     }
                     val body = response.body
                         ?: throw IllegalArgumentException("HLS response ไม่มีข้อมูล")
