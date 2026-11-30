@@ -34,7 +34,7 @@
 | Player Online/Offline | `RainPlayerView` เป็น Player component ร่วม; `VideoPlayerActivity` ใช้เล่นไฟล์ Offline; Online player ถูกสร้างจาก MainActivity | มีอยู่แล้ว — ห้ามสร้าง Player ซ้ำ |
 | Popup ขอดาวน์โหลด | MainActivity แสดงคำถามเมื่อเริ่มเล่นแหล่ง MP4/WebM ที่ตรวจสอบได้ และมี prompt สำหรับ HLS candidate | มีอยู่แล้วบางส่วน — ต้องตรวจนโยบายการแสดงซ้ำ |
 | การยืนยันสิทธิ์ | หลังเลือกดาวน์โหลด มีขั้นตอนยืนยันสิทธิ์/ตรวจสอบ source ก่อนเริ่ม transfer | คงไว้ตามขอบเขตความปลอดภัยเดิม จนกว่าจะมีการอนุมัติเปลี่ยน |
-| Direct MP4/WebM | ใช้ `VideoDownloadCoordinator` และ Android `DownloadManager` พร้อม source validation และพื้นที่จัดเก็บเฉพาะแอป | มีอยู่แล้ว — ต้องตรวจ regression เมื่อปรับงาน |
+| Direct MP4/WebM | ใช้ `VideoDownloadCoordinator` และ Android `DownloadManager` พร้อม source validation และพื้นที่จัดเก็บเฉพาะแอป; source ปัจจุบันจำกัดขนาดสูงสุด 4 GB | มีอยู่แล้ว — ต้องยืนยันว่าเพดาน 4 GB นี้สอดคล้องกับข้อกำหนดก่อนปรับ; ห้ามสมมติว่าไม่จำกัดขนาด |
 | HLS | มี `HlsDownloadService` และ `HlsSegmentDownloader`; มี recovery path ใน MainActivity | มีอยู่แล้วสำหรับรูปแบบที่รองรับ; ห้ามเหมารวมว่า HLS ทุกแบบใช้ได้ |
 | Offline Library | มี `VideoLibraryActivity`, `VideoRepository`, สถานะ transfer และการเล่นไฟล์ READY | มีอยู่แล้ว — ปรับต่อจากของเดิม |
 | เมนูคลังวิดีโอ | มีรายการเมนูเดิมชื่อ “รายการดาวน์โหลดวิดีโอ” | มีอยู่แล้ว — ปรับชื่อ/ข้อความให้ตรงกับ Offline Videos และภาษาไทย |
@@ -75,7 +75,7 @@
 
 - รองรับเฉพาะ source/format ที่ตรวจสอบได้และเว็บไซต์อนุญาตให้ดาวน์โหลด; การเล่นได้ไม่ได้แปลว่าดาวน์โหลดได้
 - ไม่ bypass/decrypt DRM, Widevine/PlayReady, paywall, authentication, token, Cloudflare หรือข้อจำกัดของเว็บไซต์
-- Direct validator ปัจจุบันรองรับ MP4/WebM ที่เข้าถึงได้โดยตรง; HLS ใช้เส้นทางเฉพาะที่มีอยู่และยังมีข้อจำกัดตาม playlist/encryption/codec; ไม่อ้างว่ารองรับ DASH หรือทุกเว็บไซต์
+- Direct validator ปัจจุบันรองรับ MP4/WebM ที่เข้าถึงได้โดยตรงและมีเพดานขนาด 4 GB; HLS ใช้เส้นทางเฉพาะที่มีอยู่และยังมีข้อจำกัดตาม playlist/encryption/codec; ไม่อ้างว่ารองรับ DASH หรือทุกเว็บไซต์
 - ไม่ส่ง WebView cookies, Authorization headers หรือ credential ข้ามไปยัง media downloader
 - Android อาจหยุดงานเมื่อผู้ใช้ Force Stop, ระบบจำกัด background/battery, OEM จัดการ process, เครือข่ายขาด หรือ URL/token หมดอายุ; ห้ามรับประกันว่าจะทำงานต่อได้ทุกสถานการณ์
 - `FLAG_SECURE` ช่วยลด screenshot/screen recording ผ่าน Android API แต่ไม่ป้องกันกล้องภายนอกหรือทุกวิธีการคัดลอก
@@ -87,6 +87,7 @@
 1. เมื่อผู้ใช้เลือก “ไม่ดาวน์โหลด” สำหรับ source เดิม ต้องถามอีกครั้งเมื่อเริ่มเล่น source เดิมรอบถัดไปหรือไม่? ปัจจุบันระบบกัน prompt ซ้ำต่อ URL ใน session
 2. เมื่อผู้ใช้กด Unlike วิดีโอที่เคย Like ให้เริ่มนับ 7 วันใหม่จากเวลาที่ Unlike ใช่หรือไม่? ปัจจุบันเริ่มนับใหม่จาก Unlike แต่ใช้ค่า 30 วัน
 3. ต้องการให้ข้อความเมนูแสดงเป็น “Offline Videos” ทุกภาษา หรือแปลเป็น “วิดีโอออฟไลน์” เมื่อเลือกภาษาไทย?
+4. เพดานดาวน์โหลด 4 GB ที่มีอยู่ใน source ปัจจุบันยอมรับได้หรือไม่? ก่อนหน้านี้ระบุว่าไม่ต้องการจำกัด 30 นาที/1 GB แต่ยังไม่ได้กำหนดเพดานขนาดสูงสุดใหม่
 
 ห้ามเดาคำตอบหรือเริ่ม implementation ในข้อที่ยังไม่ชัดเจน
 
