@@ -70,9 +70,14 @@ import com.rain.browser.data.HistoryRepository
 import com.rain.browser.data.SettingsRepository
 import com.rain.browser.data.ResumeRepository
 import com.rain.browser.data.VideoRepository
+import com.rain.browser.data.VideoRecord
+import com.rain.browser.data.VideoStatus
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
+import com.rain.browser.downloads.ManagedVideoPathPolicy
+import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.library.VideoLibraryActivity
 import com.rain.browser.player.RainPlayerView
+import com.rain.browser.player.VideoPlayerActivity
 import com.rain.browser.downloads.VideoSourceValidator
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
@@ -169,7 +174,6 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private var videoFitMode = VideoFitMode.FIT
     private val playerValidationExecutor = Executors.newSingleThreadExecutor()
-    private val promptedMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
@@ -513,16 +517,25 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
                 storageExecutor.execute {
                     val created = runCatching {
-                        repository.enqueue(
-                            url = playlistUrl,
-                            title = pageTitle.ifBlank { "HLS Video" },
-                            mimeType = HLS_MEDIA_MIME_TYPE,
-                            userConfirmedPermission = true
-                        )
+                        val existing = findExistingVideo(repository, playlistUrl)
+                        if (existing != null) {
+                            existing to false
+                        } else {
+                            repository.enqueue(
+                                url = playlistUrl,
+                                title = pageTitle.ifBlank { "HLS Video" },
+                                mimeType = HLS_MEDIA_MIME_TYPE,
+                                userConfirmedPermission = true
+                            ) to true
+                        }
                     }
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
-                        created.onSuccess { record ->
+                        created.onSuccess { (record, isNew) ->
+                            if (!isNew) {
+                                showExistingVideoStatus(record)
+                                return@onSuccess
+                            }
                             runCatching { HlsDownloadService.start(this, record.id) }
                                 .onSuccess {
                                     Toast.makeText(this, "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว", Toast.LENGTH_LONG).show()
@@ -650,11 +663,138 @@ class MainActivity : Activity(), WebViewCallbacks {
             .show()
     }
 
+    private fun showExistingVideoOrContinue(sourceUrl: String, onNoExisting: () -> Unit) {
+        val repository = videoRepository
+        if (repository == null) {
+            onNoExisting()
+            return
+        }
+        storageExecutor.execute {
+            val lookup = runCatching { findExistingVideo(repository, sourceUrl) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                lookup.onSuccess { existing ->
+                    if (existing == null) onNoExisting() else showExistingVideoStatus(existing)
+                }.onFailure { error ->
+                    AlertDialog.Builder(this)
+                        .setTitle("ตรวจสอบรายการวิดีโอไม่สำเร็จ")
+                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการดาวน์โหลดเดิมได้")
+                        .setPositiveButton(R.string.dialog_close, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    /** Must run on storageExecutor so the final duplicate check and enqueue stay serialized. */
+    private fun findExistingVideo(repository: VideoRepository, sourceUrl: String): VideoRecord? {
+        val matches = repository.findByUrl(sourceUrl)
+        val active = matches.firstOrNull {
+            it.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
+        }
+        if (active != null) return active
+
+        val managedDirectory = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+            ?.let { File(it, "RAIN") }
+            ?: throw IllegalStateException("RAIN video storage is unavailable.")
+
+        matches.filter { it.status == VideoStatus.READY }.forEach { record ->
+            val file = File(record.filePath)
+            val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)
+            val fileIsPresent = file.isFile && file.length() > 0L
+            val sizeMatches = fileIsPresent && file.length() == record.sizeBytes
+            val containerIsValid = if (sizeMatches && pathIsManaged) {
+                runCatching {
+                    file.inputStream().use {
+                        VideoContainerValidator.detect(it.readNBytes(32)) !=
+                            VideoContainerValidator.Container.UNKNOWN
+                    }
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+
+            if (pathIsManaged && sizeMatches && containerIsValid) return record
+            if (!file.exists()) {
+                repository.markMissing(record.id, "ไม่พบไฟล์วิดีโอในพื้นที่จัดเก็บของ RAIN")
+            } else {
+                repository.markReadyCorrupted(
+                    record.id,
+                    "ไฟล์วิดีโอไม่ผ่านการตรวจสอบความสมบูรณ์เบื้องต้น"
+                )
+            }
+        }
+        return null
+    }
+
+    private fun showExistingVideoStatus(record: VideoRecord) {
+        val active = record.status in setOf(
+            VideoStatus.QUEUED,
+            VideoStatus.DOWNLOADING,
+            VideoStatus.VERIFYING
+        )
+        if (active) {
+            val downloaded = android.text.format.Formatter.formatShortFileSize(
+                this,
+                record.bytesDownloaded.coerceAtLeast(0L)
+            )
+            val total = if (record.sizeBytes > 0L) {
+                android.text.format.Formatter.formatShortFileSize(this, record.sizeBytes)
+            } else {
+                "ยังไม่ทราบขนาดทั้งหมด"
+            }
+            val state = when (record.status) {
+                VideoStatus.QUEUED -> "กำลังรอเริ่มดาวน์โหลด"
+                VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
+                else -> "กำลังดาวน์โหลด"
+            }
+            AlertDialog.Builder(this)
+                .setTitle("วิดีโอนี้อยู่ในรายการดาวน์โหลดแล้ว")
+                .setMessage("$state\nความคืบหน้า: $downloaded / $total")
+                .setPositiveButton("ดูความคืบหน้า") { _, _ -> launchVideoLibrary() }
+                .setNegativeButton(R.string.dialog_close, null)
+                .show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("มีวิดีโอนี้แบบออฟไลน์แล้ว")
+            .setMessage("พบไฟล์วิดีโอที่ดาวน์โหลดเสร็จและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
+            .setPositiveButton("เปิดวิดีโอออฟไลน์") { _, _ -> openExistingOfflineVideo(record) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun openExistingOfflineVideo(record: VideoRecord) {
+        val file = File(record.filePath)
+        if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
+            videoRepository?.markMissing(record.id, "ไม่พบไฟล์วิดีโอหรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
+            AlertDialog.Builder(this)
+                .setTitle("ไม่พบไฟล์วิดีโอ")
+                .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อดาวน์โหลดใหม่")
+                .setPositiveButton(R.string.dialog_close, null)
+                .show()
+            return
+        }
+        startActivity(Intent(this, VideoPlayerActivity::class.java).apply {
+            putExtra(VideoPlayerActivity.EXTRA_PATH, file.absolutePath)
+            putExtra(VideoPlayerActivity.EXTRA_TITLE, record.title)
+            putExtra(VideoPlayerActivity.EXTRA_VIDEO_ID, record.id)
+        })
+    }
+
     private fun startConfirmedVideoDownload(pending: PendingVideoDownload) {
         val repository = videoRepository ?: return
         val coordinator = videoDownloadCoordinator ?: return
         storageExecutor.execute {
             try {
+                val existing = findExistingVideo(repository, pending.url)
+                if (existing != null) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) showExistingVideoStatus(existing)
+                    }
+                    return@execute
+                }
                 val record = repository.enqueue(
                     url = pending.url,
                     title = pending.title,
@@ -2044,7 +2184,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         )
         updateOnlinePlayerBounds(webView, payload)
 
-        if (promptedMediaUrls.add(source)) {
+        showExistingVideoOrContinue(source) {
+            if (onlinePlayerWebView !== webView || onlinePlayerSource != source) return@showExistingVideoOrContinue
             val detected = DetectedVideoSource(
                 url = source,
                 title = tab.title.ifBlank { "วิดีโอออนไลน์" },
@@ -2062,7 +2203,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                 )
                 .setPositiveButton("ดาวน์โหลด") { _, _ -> showVideoDownloadConfirmation(detected, webView) }
                 .setNegativeButton("ไม่ดาวน์โหลด", null)
-                .setOnCancelListener { }
                 .show()
         }
     }
@@ -2221,17 +2361,18 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showAutoHlsDownloadPrompt(playlistUrl: String, pageTitle: String) {
-        if (!promptedMediaUrls.add(playlistUrl)) return
-        val uri = Uri.parse(playlistUrl)
-        AlertDialog.Builder(this)
-            .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-            .setMessage(
-                "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
-                    "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
-            )
-            .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
-            .setNegativeButton("ไม่ดาวน์โหลด", null)
-            .show()
+        showExistingVideoOrContinue(playlistUrl) {
+            val uri = Uri.parse(playlistUrl)
+            AlertDialog.Builder(this)
+                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setMessage(
+                    "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
+                        "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
+                )
+                .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
+                .setNegativeButton("ไม่ดาวน์โหลด", null)
+                .show()
+        }
     }
 
     override fun onHlsPlaylistCandidate(view: WebView, url: String) {
