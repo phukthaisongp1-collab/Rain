@@ -98,6 +98,7 @@ import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.security.MessageDigest
 import com.rain.browser.data.SqliteStorage
@@ -134,6 +135,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private val hlsExecutor = Executors.newSingleThreadExecutor()
     private val hlsPlaylistRegistries = ConcurrentHashMap<WebView, HlsPlaylistRegistry>()
+    private val pendingAllowedNavigationUrls = WeakHashMap<WebView, String>()
     private val systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
     private var fullscreenCustomView: View? = null
     private var fullscreenCustomViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -2946,6 +2948,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
         val tab = tabManager.findByWebView(view) ?: return
+        pendingAllowedNavigationUrls[view] = url
         val desktop = isDesktopForUrl(url)
         applyDesktopSettings(view, desktop)
         tab.isDesktopMode = desktop
@@ -2964,6 +2967,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 if (tabManager.findByWebView(view) != null &&
                     com.rain.browser.network.NetworkPolicyManager.isAllowedWebUrl(url)
                 ) {
+                    pendingAllowedNavigationUrls[view] = url
                     view.loadUrl(url)
                 }
             }
@@ -3305,11 +3309,26 @@ class MainActivity : Activity(), WebViewCallbacks {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = false
             tab.progress = 100
-            if (url.startsWith("http://") || url.startsWith("https://")) {
+            val requestedUrl = pendingAllowedNavigationUrls.remove(view)
+            val guardDecision = NavigationGuardPolicy.evaluate(
+                currentUrl = tab.url,
+                destinationUrl = url,
+                isMainFrame = true,
+                hasGesture = false
+            )
+            val navigationWasAllowed = url == tab.url ||
+                requestedUrl == url ||
+                guardDecision == NavigationGuardPolicy.Decision.ALLOW_WEB
+            val webViewStillDisplaysFinishedUrl = view.url == url
+            if ((url.startsWith("http://") || url.startsWith("https://")) &&
+                navigationWasAllowed && webViewStillDisplaysFinishedUrl
+            ) {
                 tab.url = url
                 tab.isDesktopMode = isDesktopForUrl(url)
                 if (!isSavedPage) historyRepository.record(url, tab.title)
-            } else {
+            } else if (!url.startsWith("http://") && !url.startsWith("https://") &&
+                webViewStillDisplaysFinishedUrl
+            ) {
                 tab.url = ""
             }
             saveTabSession()
