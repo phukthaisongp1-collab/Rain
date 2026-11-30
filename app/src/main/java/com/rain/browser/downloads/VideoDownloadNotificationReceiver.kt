@@ -75,9 +75,13 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
                     .setContentTitle(
                         if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
+                        else if (refreshed.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
                         else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
                     )
-                    .setContentText(refreshed.title.take(120))
+                    .setContentText(
+                        if (succeeded) refreshed.title.take(120)
+                        else refreshed.lastError.ifBlank { refreshed.title }.take(160)
+                    )
                     .setContentIntent(contentIntent)
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(true)
@@ -101,7 +105,8 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
         val FINAL_STATUSES = setOf(
             VideoStatus.READY,
             VideoStatus.FAILED,
-            VideoStatus.FAILED_CORRUPTED
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.PAUSED_STORAGE
         )
     }
 }
