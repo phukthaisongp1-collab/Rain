@@ -241,17 +241,30 @@ class MainActivity : Activity(), WebViewCallbacks {
                         }
                     }
                 } else {
-                    runCatching { coordinator.reconcileAll() }
-                    val hasRecoverableHls = videoRepository?.list()?.any {
+                    val pausedHlsRecords = videoRepository?.list().orEmpty().filter {
                         it.mimeType == HLS_MEDIA_MIME_TYPE &&
                             it.status in setOf(
                                 VideoStatus.QUEUED,
                                 VideoStatus.DOWNLOADING,
                                 VideoStatus.VERIFYING
                             )
-                    } == true
-                    if (hasRecoverableHls) runCatching {
-                        HlsDownloadService.recover(this@MainActivity)
+                    }
+                    if (pausedHlsRecords.isNotEmpty() && !HlsDownloadService.isRunning()) {
+                        pausedHlsRecords.forEach { record ->
+                            videoRepository?.markHlsCanceled(record.id)
+                        }
+                        val interruptedRecords = pausedHlsRecords.mapNotNull { record ->
+                            videoRepository?.get(record.id)?.takeIf {
+                                it.status == VideoStatus.CANCELED
+                            }
+                        }
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                showRebootResumePrompt(interruptedRecords)
+                            }
+                        }
+                    } else {
+                        runCatching { coordinator.reconcileAll() }
                     }
                 }
             }
