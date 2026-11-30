@@ -37,17 +37,19 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
                 val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
                     ?: return@Thread
                 val managedDirectory = File(moviesDirectory, "RAIN")
-                val repository = VideoRepository(SqliteStorage(context), managedDirectory)
-                val record = repository.list().firstOrNull { it.downloadId == downloadId }
-                    ?: return@Thread
-                val coordinator = VideoDownloadCoordinator(context, repository, managedDirectory)
-                val snapshot = coordinator.refresh(record.id) ?: return@Thread
-                if (snapshot.status !in FINAL_STATUSES) return@Thread
+                val storage = SqliteStorage(context)
+                try {
+                    val repository = VideoRepository(storage, managedDirectory)
+                    val record = repository.list().firstOrNull { it.downloadId == downloadId }
+                        ?: return@Thread
+                    val coordinator = VideoDownloadCoordinator(context, repository, managedDirectory)
+                    val snapshot = coordinator.refresh(record.id) ?: return@Thread
+                    if (snapshot.status !in FINAL_STATUSES) return@Thread
 
-                val refreshed = repository.get(record.id) ?: return@Thread
-                val succeeded = refreshed.status == VideoStatus.READY
-                val notificationManager =
-                    context.getSystemService(NotificationManager::class.java) ?: return@Thread
+                    val refreshed = repository.get(record.id) ?: return@Thread
+                    val succeeded = refreshed.status == VideoStatus.READY
+                    val notificationManager =
+                        context.getSystemService(NotificationManager::class.java) ?: return@Thread
                 notificationManager.createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_ID,
@@ -81,7 +83,10 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
                     .setOnlyAlertOnce(true)
                     .setCategory(Notification.CATEGORY_STATUS)
                     .build()
-                notificationManager.notify(refreshed.id.hashCode(), notification)
+                    notificationManager.notify(refreshed.id.hashCode(), notification)
+                } finally {
+                    storage.close()
+                }
             } catch (_: Exception) {
                 // Notification failures must not affect the persisted download result.
             } finally {
