@@ -28,6 +28,8 @@ class HlsDownloadService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private val cancellations = ConcurrentHashMap<String, HlsDownloadCancellation>()
     private lateinit var repository: VideoRepository
+    private lateinit var storage: SqliteStorage
+    @Volatile private var shuttingDown = false
     private lateinit var managedDirectory: File
     private lateinit var notificationManager: NotificationManager
 
@@ -36,9 +38,11 @@ class HlsDownloadService : Service() {
         val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
             ?: throw IllegalStateException("พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน")
         managedDirectory = File(movies, "RAIN")
-        repository = VideoRepository(SqliteStorage(this), managedDirectory)
+        storage = SqliteStorage(this)
+        repository = VideoRepository(storage, managedDirectory)
         notificationManager = getSystemService(NotificationManager::class.java)
         createNotificationChannel()
+        serviceRunning = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,44 +97,48 @@ class HlsDownloadService : Service() {
     }
 
     private fun processRecord(recordId: String) {
+        if (shuttingDown) return
         val initial = repository.get(recordId) ?: return
         if (initial.mimeType != HLS_MEDIA_MIME_TYPE ||
             initial.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
         ) return
 
         val finalOutput = File(managedDirectory, "rain-video-$recordId.mp4")
-        if (initial.status == VideoStatus.VERIFYING && finalOutput.isFile &&
-            ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)
-        ) {
-            val recovered = runCatching {
-                val duration = VideoMediaInspector.inspect(finalOutput).durationMs
-                repository.markReady(recordId, finalOutput, duration)
-            }.getOrNull()
-            if (recovered?.status == VideoStatus.READY) {
-                val checksum = runCatching { VideoChecksum.sha256(finalOutput) }.getOrNull()
-                if (checksum != null && repository.updateChecksumSha256(recordId, checksum) != null) {
+        val stagingOutput = ManagedVideoFileReplacement.stagingFile(finalOutput)
+        if (initial.status == VideoStatus.VERIFYING) {
+            val recoveryCandidate = when {
+                stagingOutput.isFile &&
+                    ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingOutput) -> stagingOutput
+                finalOutput.isFile &&
+                    ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput) -> finalOutput
+                else -> null
+            }
+            if (recoveryCandidate != null) {
+                val recovered = runCatching {
+                    val duration = VideoMediaInspector.inspect(recoveryCandidate).durationMs
+                    val checksum = VideoChecksum.sha256(recoveryCandidate)
+                    if (recoveryCandidate == stagingOutput) {
+                        ManagedVideoFileReplacement.promote(stagingOutput, finalOutput, managedDirectory)
+                    }
+                    val ready = repository.markReady(recordId, finalOutput, duration)
+                        ?: throw IllegalStateException("ไม่สามารถกู้คืนข้อมูลวิดีโอ HLS ได้")
+                    check(ready.status == VideoStatus.READY) {
+                        ready.lastError.ifBlank { "ตรวจสอบไฟล์ HLS ที่กู้คืนไม่สำเร็จ" }
+                    }
+                    check(repository.updateChecksumSha256(recordId, checksum) != null) {
+                        "ไม่สามารถกู้คืน SHA-256 ของไฟล์ HLS ได้"
+                    }
+                }
+                if (recovered.isSuccess) {
                     publishRecordState(recordId)
                     return
                 }
-                repository.markReadyCorrupted(recordId, "ไม่สามารถกู้คืน SHA-256 ของไฟล์ HLS ได้")
-                if (ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)) finalOutput.delete()
-                publishRecordState(recordId)
-                return
-            }
-            if (repository.get(recordId)?.status == VideoStatus.FAILED_CORRUPTED) {
-                if (ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)) finalOutput.delete()
-                publishRecordState(recordId)
-                return
-            }
-            if (finalOutput.exists() &&
-                ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput)
-            ) {
                 repository.markCorrupted(
                     recordId,
                     finalOutput,
                     "ไฟล์ HLS ที่กู้คืนหลัง process หยุดทำงานไม่ผ่านการตรวจสอบ"
                 )
-                runCatching { finalOutput.delete() }
+                ManagedVideoFileReplacement.deleteStagingFile(finalOutput, managedDirectory)
                 publishRecordState(recordId)
                 return
             }
@@ -146,7 +154,9 @@ class HlsDownloadService : Service() {
         try {
             cancellation.throwIfCancelled()
             publishProgress(record, record.bytesDownloaded, 0, 0)
-            val fetched = HlsPlaylistFetcher.fetch(record.url)
+            val fetched = retryHlsNetworkOperation(cancellation) {
+                HlsPlaylistFetcher.fetch(record.url)
+            }
             val playlist = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
             require(playlist is HlsParsedPlaylist.Media) {
                 "HLS Master Playlist ต้องเลือกคุณภาพก่อนเริ่มดาวน์โหลด"
@@ -176,16 +186,17 @@ class HlsDownloadService : Service() {
                 download = downloaded
             )
             cancellation.throwIfCancelled()
+            val checksum = VideoChecksum.sha256(remuxed.file)
+            ManagedVideoFileReplacement.promote(remuxed.file, finalOutput, managedDirectory)
             val ready = repository.markReady(
                 id = recordId,
-                file = remuxed.file,
+                file = finalOutput,
                 durationMs = remuxed.durationMs
             ) ?: throw IllegalStateException("ไม่สามารถบันทึกสถานะวิดีโอที่ดาวน์โหลดเสร็จแล้วได้")
             if (ready.status != VideoStatus.READY) {
                 throw IllegalStateException(ready.lastError.ifBlank { "ตรวจสอบไฟล์วิดีโอไม่สำเร็จ" })
             }
 
-            val checksum = VideoChecksum.sha256(remuxed.file)
             if (repository.updateChecksumSha256(recordId, checksum) == null) {
                 repository.markReadyCorrupted(recordId, "ไม่สามารถบันทึก SHA-256 ของวิดีโอได้")
                 throw IllegalStateException("ไม่สามารถบันทึก SHA-256 ของวิดีโอได้")
@@ -194,15 +205,12 @@ class HlsDownloadService : Service() {
         } catch (error: Exception) {
             if (cancellation.isCancelled()) {
                 repository.markHlsCanceled(recordId)
+            } else if (isInsufficientVideoStorage(error)) {
+                repository.markPausedForStorage(recordId, safeError(error))
             } else {
                 repository.markFailed(recordId, safeError(error))
             }
-            if (finalOutput.exists() &&
-                ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalOutput) &&
-                repository.get(recordId)?.status != VideoStatus.READY
-            ) {
-                runCatching { finalOutput.delete() }
-            }
+            ManagedVideoFileReplacement.deleteStagingFile(finalOutput, managedDirectory)
             publishRecordState(recordId)
         } finally {
             cancellations.remove(recordId, cancellation)
@@ -283,6 +291,7 @@ class HlsDownloadService : Service() {
             .setContentTitle(
                 if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
                 else if (record.status == VideoStatus.CANCELED) "ยกเลิกการดาวน์โหลดแล้ว"
+                else if (record.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
                 else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
             )
             .setContentText(
@@ -319,7 +328,9 @@ class HlsDownloadService : Service() {
         val message = error.message ?: error.javaClass.simpleName
         return if (message.contains("401") || message.contains("403")) {
             "เว็บนี้จำกัดการดาวน์โหลด ไม่รองรับ"
-        } else message.take(512)
+        } else {
+            VideoDownloadErrorSanitizer.sanitize(message, 512)
+        }
     }
 
     private fun formatBytes(bytes: Long): String = when {
@@ -331,12 +342,22 @@ class HlsDownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        shuttingDown = true
         cancellations.values.forEach(HlsDownloadCancellation::cancel)
-        worker.shutdownNow()
+        worker.execute {
+            if (::storage.isInitialized) runCatching { storage.close() }
+        }
+        worker.shutdown()
+        serviceRunning = false
         super.onDestroy()
     }
 
     companion object {
+        @Volatile
+        private var serviceRunning = false
+
+        fun isRunning(): Boolean = serviceRunning
+
         private const val CHANNEL_ID = "rain_hls_downloads"
         private const val FOREGROUND_NOTIFICATION_ID = 3701
         private const val ACTION_START = "com.rain.browser.action.HLS_START"
@@ -345,7 +366,13 @@ class HlsDownloadService : Service() {
         private const val ACTION_RECOVER = "com.rain.browser.action.HLS_RECOVER"
         private const val EXTRA_RECORD_ID = "rain_extra_hls_record_id"
         private val ACTIVE_STATUSES = setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
-        private val FINAL_STATUSES = setOf(VideoStatus.READY, VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED)
+        private val FINAL_STATUSES = setOf(
+            VideoStatus.READY,
+            VideoStatus.FAILED,
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.CANCELED,
+            VideoStatus.PAUSED_STORAGE
+        )
 
         fun start(context: Context, recordId: String) {
             val intent = Intent(context, HlsDownloadService::class.java)
