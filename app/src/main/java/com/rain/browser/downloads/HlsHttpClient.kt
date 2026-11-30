@@ -193,7 +193,7 @@ object HlsHttpClient {
                             ?: throw IllegalArgumentException("HLS response ไม่มีข้อมูล")
                         val declaredLength = body.contentLength()
                         require(declaredLength < 0L || declaredLength <= maximumBytes) {
-                            "HLS resource มีขนาดเกินขีดจำกัด 4 GB"
+                            "HLS resource exceeds the supported 64-bit size range."
                         }
                         var total = 0L
                         FileOutputStream(destination, false).use { output ->
@@ -203,7 +203,7 @@ object HlsHttpClient {
                                     val count = input.read(buffer)
                                     if (count < 0) break
                                     require(count.toLong() <= maximumBytes - total) {
-                                        "HLS resource มีขนาดเกินขีดจำกัด 4 GB"
+                                        "HLS resource exceeds the supported 64-bit size range."
                                     }
                                     onBytesRead(count.toLong())
                                     output.write(buffer, 0, count)
