@@ -2749,7 +2749,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             VideoStatus.FAILED,
             VideoStatus.FAILED_CORRUPTED,
             VideoStatus.CANCELED,
-            VideoStatus.MISSING
+            VideoStatus.MISSING,
+            VideoStatus.PAUSED_STORAGE
         )
 
         const val STATE_TABS = "rain_state_tabs"
