@@ -68,29 +68,21 @@ class HlsMediaRemuxer(
         require(ManagedVideoPathPolicy.isManagedFile(managedDirectory, outputPart) &&
             ManagedVideoPathPolicy.isManagedFile(managedDirectory, outputFile)
         ) { "HLS MP4 output path is outside RAIN storage." }
-        require(!outputFile.exists()) { "HLS MP4 destination already exists." }
-
         try {
             assembleInput(download, assembledInput, isFragmentedMp4)
             remuxWithPlatformExtractor(assembledInput, outputPart)
             validateOutput(outputPart)
-            check(outputPart.renameTo(outputFile)) {
-                "Unable to finalize the HLS MP4 output file."
-            }
             check(HlsSegmentDownloader(managedDirectory).deleteTemporaryFiles(recordId)) {
                 "Unable to safely clean up completed HLS temporary files."
             }
             return RemuxResult(
-                file = outputFile,
-                durationMs = VideoMediaInspector.inspect(outputFile).durationMs,
-                sizeBytes = outputFile.length()
+                file = outputPart,
+                durationMs = VideoMediaInspector.inspect(outputPart).durationMs,
+                sizeBytes = outputPart.length()
             )
         } catch (error: Exception) {
             if (outputPart.exists() && ManagedVideoPathPolicy.isManagedFile(managedDirectory, outputPart)) {
                 outputPart.delete()
-            }
-            if (outputFile.exists() && ManagedVideoPathPolicy.isManagedFile(managedDirectory, outputFile)) {
-                outputFile.delete()
             }
             throw if (error is IllegalArgumentException || error is IllegalStateException) {
                 error
@@ -215,9 +207,6 @@ class HlsMediaRemuxer(
                 muxer.writeSampleData(trackMap[sourceTrack], buffer, bufferInfo)
                 lastPresentationTimes[sourceTrack] = presentationTimeUs
                 sampleCount++
-                require(outputFile.length() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-                    "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-                }
                 extractor.advance()
             }
 
@@ -233,9 +222,6 @@ class HlsMediaRemuxer(
 
     private fun validateOutput(file: File) {
         require(isManagedNonEmptyFile(file)) { "HLS MP4 output is missing or empty." }
-        require(file.length() <= VideoDownloadCoordinator.MAX_VIDEO_SIZE_BYTES) {
-            "วิดีโอมีขนาดเกินขีดจำกัด 4 GB"
-        }
         val prefix = FileInputStream(file).use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
         require(VideoContainerValidator.detect(prefix) == VideoContainerValidator.Container.MP4) {
             "HLS remux output does not have a valid MP4 container signature."
