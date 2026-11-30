@@ -175,3 +175,7 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - [ ] E28 Confirm download behavior is unchanged: explicit confirmation, no duplicate transfer, background behavior, retry/storage policy, retention and Like/Unlike.
 
 **Player acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md). These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+
+
+- [ ] E29 Verify source candidates are read only from the active document's PerformanceResourceTiming list; inaccessible cross-origin iframe resources are not attributed to the main-frame video.
+- [ ] E30 Verify HLS live and VOD playback where supported; confirm AES-128 identity works when source supports it, and DRM/session keys, SAMPLE-AES, tokenized/private URLs, Low-Latency/delta playlists fail safely.
