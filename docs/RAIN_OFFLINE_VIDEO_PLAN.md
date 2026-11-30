@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** Draft PR #75 head `0a4389` passed Android Build #830 end-to-end: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation and Install/Launch Smoke. OV-02–OV-07, OV-09–OV-14 and OV-16–OV-17 are CI-verified across Builds #748/#755/#758/#830. OV-08 source-reviewed with platform constraints; OV-15 awaits Neon integration from PR #71; OV-18 integrated-candidate CI remains pending because PR #73 is behind its PR #71 base and not mergeable. PR #75 remains Draft/unmerged.
+- **Implementation status:** PR #75 head `5a6076f` passed Android Build #838 end-to-end. Integrated Draft PR #76 head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed Android Build #843 end-to-end: Lint, Debug APK Build, Unit Tests (first attempt), KVM, Android 16 Instrumentation, and Install/Launch Smoke with stable PID for 30 seconds. OV-15 Neon integration and OV-18 integrated CI are verified. OV-08 remains source-reviewed with physical-device acceptance pending. PRs #75 and #76 remain Draft/unmerged.
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -166,16 +166,16 @@
 | OV-12 | Retention | เปลี่ยน retention จาก 30 เป็น 7 วัน | **Implemented + CI verified** — PR #75 / Build #748 | นับจาก verified completion; cleanup และ tests ใช้ค่าเดียวกัน |
 | OV-13 | Like | Like ยกเว้น auto-delete; Unlike เริ่ม 7 วันใหม่ | **Existing behavior retained + regression tests CI verified** — PR #75 / Build #748 | Like ไม่มี expiry; Unlike ใช้ timestamp ใหม่; cleanup ไม่ลบ active/liked |
 | OV-14 | Menu | เปลี่ยน label ไทย/อังกฤษเป็น วิดีโอออฟไลน์ / Offline Videos | **Implemented + CI verified** — PR #75 / Build #748 | ใช้ menu entry เดิม, localized string resources และเปิด VideoLibraryActivity เดิม |
-| OV-15 | Player/UI | ใช้ shared Player และ Neon UI/Popup เดิม | **Player completed; Neon UI CI verified in PR #71 / Build #829; cross-branch integration pending** | ไม่มี Player/theme/dialog ซ้ำ; behavior เดิมไม่ถดถอย |
+| OV-15 | Player/UI | ใช้ shared Player และ Neon UI/Popup เดิม | **Implemented + CI verified — PR #76 / Build #843** | Reuse the approved Neon dialog builder, theme resources and existing shared RainPlayerView; preserve Offline Video behavior, storage and security safeguards. Physical-device visual/player acceptance remains in Phase 6. |
 | OV-16 | Privacy | เพิ่ม FLAG_SECURE ใน Offline Player | **Implemented + CI verified — PR #75 / Build #830** | Flag applies to the RAIN offline playback window; broader capture limitations remain documented |
 | OV-17 | Storage privacy | ยืนยัน app-private storage, no external player/export, uninstall cleanup | **Implemented + CI verified — PR #75 / Build #830** | Offline player enforces managed-path containment; HLS service and offline player close SQLite storage handles; no public export/share; app-specific storage lifecycle documented |
-| OV-18 | Automated verification | Unit tests, lint, build, instrumentation และ CI บน integrated candidate | **Per-branch CI passed; integrated-candidate CI pending** | PR #75 Build #830 and PR #71 Build #829 passed individually; PR #73 is 18 commits ahead/7 behind PR #71 base and GitHub reports mergeable=false; synchronize branches and run one integrated CI before completion |
+| OV-18 | Automated verification | Unit tests, lint, build, instrumentation และ CI บน integrated candidate | **PR #76 integrated CI passed — Build #843; consolidated 0.1.6 candidate CI pending** | PR #75 Build #838 and PR #76 Build #843 passed on their exact heads. PR #76 diagnostic head `022976b4f0e5f254f0b603c354adf7077ef88dd7` passed all stages including 30-second stable-process smoke. The separate `integration/rain-0.1.6-candidate` branch still requires its own exact-head CI run before final integration closure. |
 | OV-19 | Device acceptance | ทดสอบจริงหลังติดตั้งแอปอัปเดตที่ได้รับอนุมัติ | **Not run — mandatory post-update gate** | ทดสอบ flow ที่เกี่ยวข้องบนโทรศัพท์จริง บันทึก device/OS/WebView/app version/evidence/defects/retest |
 
 ### การนับความคืบหน้า
 
 - Source audit: **1/1 completed**
-- Implementation tasks: **14/17 completed and CI-verified** (OV-02–OV-07, OV-09–OV-14, OV-16–OV-17); **1/17 source-reviewed with device acceptance pending** (OV-08); **1/17 cross-branch UI integration pending** (OV-15); **1/17 integrated-candidate CI pending** (OV-18). OV-19 device acceptance remains a separate mandatory post-update gate.
+- Implementation tasks: **16/17 completed and CI-verified** (OV-02–OV-07, OV-09–OV-18); **1/17 source-reviewed with physical-device acceptance pending** (OV-08). OV-19 device acceptance remains a separate mandatory post-update gate.
 - Physical-device acceptance: **Not run** และไม่รวมในเปอร์เซ็นต์ GitHub development
 - OV-19 จะเริ่มได้หลัง implementation และ automated verification เสร็จ และติดตั้งแอปอัปเดตที่ได้รับอนุมัติแล้วเท่านั้น
 - งาน Offline Video แยก denominator จาก Chrome-like Menu 35/35 และ Search Homepage H-01 โดยเด็ดขาด
@@ -190,7 +190,8 @@
 - `VideoRepository.findByUrl` uses exact URL equality (query parameters remain significant); regression coverage confirms distinct URLs remain separate.
 - Android Build #755 (`46401870966`) passed all stages on commit `7c91c8007ad4cb7739938039dcbbe11d7dde84e1`; OV-02/OV-03 are CI-verified. Android Build #758 (`46404393823`) also passed all stages on commit `b224cc80cef95fb8401ccde1b0893fed4bd20d7b`, verifying OV-04 title sanitization and regression tests.
 - OV-04 implementation: display titles are sanitized, source URLs are never used as display-title fallback, and duplicate display titles remain distinct records through existing UUID-backed internal storage. The internal storage filename remains private and is not shown in the library/player/notification title.
-- PR #75 current head `0a4389ff06925def1f652f0aff3548b68d190c11` passed Android Build #830 (`46410170839`) all stages: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and Install/Launch Smoke. The batch includes safe staged replacement, recoverable `PAUSED_STORAGE`, boot receiver + explicit resume prompt, HLS retry up to 3 attempts per transient resource, notification error redaction, `FLAG_SECURE`, managed-path validation and SQLite lifecycle cleanup. Build #805 compilation, #810 lint, and #818 regression-test failures were corrected before #830; none of those failures remain on the current head. Direct MP4/WebM retains Android DownloadManager per CEO decision.
+- PR #75 current head `5a6076fd4fbda8187ad3dae0faa40df329550dfd` passed Android Build #838 (`46411923550`) all stages: Lint, Debug APK Build, Unit Tests, KVM, Android 16 Instrumentation, and Install/Launch Smoke. This includes the final 64-bit/no-4GB-cap and 7-day retention work plus the prior safe replacement, recoverable `PAUSED_STORAGE`, reboot-resume prompt, HLS retry, notification redaction, `FLAG_SECURE`, managed-path validation and SQLite lifecycle safeguards. Direct MP4/WebM retains Android DownloadManager per CEO decision.
+- OV-15 Neon integration is implemented in Draft [PR #76](https://github.com/phukthaisongp1-collab/Rain/pull/76), branch `feature/offline-video-neon-integration`, diagnostic head `022976b4f0e5f254f0b603c354adf7077ef88dd7`. It ports the shared `RainAlertDialogBuilder`, Neon resources, Video Library styling and shared `RainPlayerView` styling while preserving PR #75's `PAUSED_STORAGE`, managed-path, replacement, and `FLAG_SECURE` behavior. Initial Build #839 failed the 30-second process-stability smoke; diagnostic follow-up Build #843 (`46418576742`) passed all required stages, with stable PID `4595` for 30 seconds and artifact `15378655080`. OV-15 and PR #76's integrated verification OV-18 are CI-verified; the separate consolidated 0.1.6 candidate still needs exact-head CI.
 - Android Build #760 (`46404498931`) passed all stages on the documentation PR #70 branch; PR #70 remains open/unmerged.
 - No application update, Official APK, Release, merge, signing, or Keystore changes were made.
 
@@ -204,7 +205,7 @@
 - **OV-AC-06:** ไฟล์เสีย/ไม่สมบูรณ์แจ้งผู้ใช้และแทนที่ได้โดยไม่ทำลายไฟล์เดิมก่อนตรวจไฟล์ใหม่ผ่าน
 - **OV-AC-07:** ชื่อที่แสดงใช้ชื่อวิดีโอต้นฉบับที่ sanitize แล้ว ไม่มี internal ID/domain
 - **OV-AC-08:** แจ้ง start/success/failure/duplicate/corrupt/retry/replacement; progress ไม่ spam notification
-- **OV-AC-09:** network failure ชั่วคราว retry ไม่เกิน 3 ครั้งพร้อม backoff; permanent failure ไม่วน retry
+- **OV-AC-09:** HLS transient failures retry สูงสุด 3 attempts พร้อม backoff และ permanent failures ไม่วน retry; direct MP4/WebM ใช้ Android DownloadManager ตามมติ CEO โดย retry count เป็น Android-controlled และไม่รับประกันเพดาน 3 attempts
 - **OV-AC-10:** background behavior เป็นไปตาม Android constraints; force-stop/reboot behavior ตรงข้อกำหนด
 - **OV-AC-11:** reboot ไม่ auto-resume; เมื่อเปิด RAIN แจ้งงานที่หยุดและเสนอ Resume
 - **OV-AC-12:** free-space check ก่อน/ระหว่างดาวน์โหลด; insufficient space pause safely และไม่ auto-delete วิดีโอเก่า
@@ -238,3 +239,23 @@
 - เอกสารนี้อนุมัติการจัดทำแผนและตารางติดตามเท่านั้น ไม่ใช่การอนุมัติให้แก้ source code หรือเผยแพร่แอป
 
 **End of Offline Video Technical Plan**
+
+
+## 8. Integrated Neon CI verification — 2026-11-30
+
+- Draft PR #76 `feature/offline-video-neon-integration` diagnostic head: `022976b4f0e5f254f0b603c354adf7077ef88dd7`.
+- Android Build #843 (`46418576742`) passed all required stages: Lint, Debug APK Build, Unit Tests on attempt 1, KVM acceleration, Android 16 Instrumentation, and Install/Launch Smoke.
+- Smoke evidence: APK installed successfully; RAIN launched; process PID `4595` was detected on check 1 and remained stable for the complete 30-second observation; `SMOKE_RESULT=PASS`.
+- Diagnostics/build artifact `rain-android-build` ID `15378655080` uploaded successfully.
+- The preceding Build #839 smoke failure is resolved at the verification level by this successful follow-up. No app behavior was changed and no smoke assertion was weakened.
+- This is automated Android 16 emulator/CI evidence only. Physical-device acceptance remains pending until the authorized app update is installed and Phase 6 is executed.
+- PR #76 remains Draft and unmerged. No Official APK/GitHub Release was created; Keystore, Signing Certificate, application ID, and Release workflow remain unchanged.
+
+
+## 10. Consolidated RAIN 0.1.6 candidate — 2026-11-30
+
+- Candidate branch `integration/rain-0.1.6-candidate`, head `a4abbe0a7b245826bb7e7fd0102f05a6a8de8944`, is 241 commits ahead and 0 behind `main`.
+- Source inspection confirms the candidate includes Offline Video prompt/reboot reconciliation, exact-URL deduplication, safe replacement staging, `PAUSED_STORAGE`, HLS retry/storage safeguards, 7-day retention, app-private storage, localized menu entry, shared Neon dialogs/Video Library/Player styling and `FLAG_SECURE`.
+- PR #75 Build #838 and PR #76 Build #843 passed on their exact source heads. The candidate's own integrated CI has not yet run; OV-18 remains open specifically for that exact-candidate CI gate.
+- PR #76's diagnostic-only smoke-script enhancement (all-buffer Logcat and ActivityManager exit-info/activity-state capture) must be synchronized into the candidate before its CI run.
+- OV-08 and OV-19 remain physical-device acceptance items and must not be started until the authorized 0.1.6 update is installed on the existing RAIN app.
