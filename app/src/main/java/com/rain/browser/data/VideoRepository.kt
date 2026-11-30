@@ -106,6 +106,10 @@ class VideoRepository(
             .mapNotNull { it.toRecord() }
             .filter { status == null || it.status == status }
 
+    /** Returns records whose source URL matches exactly; query parameters are significant. */
+    fun findByUrl(url: String): List<VideoRecord> =
+        list().filter { it.url == url }
+
     fun updateTransfer(
         id: String,
         downloadId: Long,
