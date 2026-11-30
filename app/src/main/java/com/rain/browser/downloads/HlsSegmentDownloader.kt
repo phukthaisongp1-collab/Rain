@@ -18,7 +18,16 @@ import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
+class InsufficientVideoStorageException(message: String) : IOException(message)
+
+internal fun isInsufficientVideoStorage(error: Throwable): Boolean {
+    if (error is InsufficientVideoStorageException) return true
+    val message = error.message.orEmpty().lowercase()
+    return listOf("no space left", "enospc", "disk full").any(message::contains)
+}
+
 internal fun isRetryableHlsFailure(error: Throwable): Boolean {
+    if (isInsufficientVideoStorage(error)) return false
     if (error is RetryableHlsHttpException) return true
     if (error !is IOException) return false
 
@@ -116,8 +125,10 @@ class HlsSegmentDownloader(
             "HLS Playlist มีจำนวน segment เกินขีดจำกัด 20,000"
         }
         ensureManagedDirectory()
-        require(managedDirectory.usableSpace >= VideoDownloadCoordinator.UNKNOWN_SIZE_MINIMUM_FREE_BYTES) {
-            "พื้นที่จัดเก็บไม่เพียงพอ ต้องมีพื้นที่ว่างอย่างน้อย 500 MiB"
+        if (managedDirectory.usableSpace < VideoDownloadCoordinator.UNKNOWN_SIZE_MINIMUM_FREE_BYTES) {
+            throw InsufficientVideoStorageException(
+                "พื้นที่จัดเก็บไม่เพียงพอ ต้องมีพื้นที่ว่างอย่างน้อย 500 MiB"
+            )
         }
 
         val temporaryDirectory = File(managedDirectory, "hls-$recordId")
@@ -325,7 +336,7 @@ class HlsSegmentDownloader(
                 ) { delta ->
                     cancellation.throwIfCancelled()
                     if (managedDirectory.usableSpace < MINIMUM_FREE_SPACE_RESERVE_BYTES) {
-                        throw IllegalStateException(
+                        throw InsufficientVideoStorageException(
                             "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดชั่วคราวเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
                         )
                     }
