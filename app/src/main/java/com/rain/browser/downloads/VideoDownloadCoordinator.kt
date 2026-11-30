@@ -197,6 +197,7 @@ class VideoDownloadCoordinator(
                 if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
                     val message = "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
                     downloadManager.remove(requestId)
+                    deleteManagedPartial(record.filePath)
                     repository.markFailed(recordId, message)
                     return TransferSnapshot(
                         VideoStatus.FAILED,
