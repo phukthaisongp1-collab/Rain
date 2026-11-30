@@ -550,7 +550,7 @@ class VideoDownloadCoordinator(
     }
 
     private fun safeError(error: Throwable): String =
-        (error.message ?: error.javaClass.simpleName).take(256)
+        VideoDownloadErrorSanitizer.sanitize(error, 256)
 
     private fun Cursor.intOrDefault(column: String, fallback: Int): Int =
         getColumnIndex(column).takeIf { it >= 0 }?.let(::getInt) ?: fallback
