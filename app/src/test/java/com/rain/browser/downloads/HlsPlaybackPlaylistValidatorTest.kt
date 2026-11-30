@@ -50,6 +50,20 @@ class HlsPlaybackPlaylistValidatorTest {
     }
 
     @Test
+    fun rejectsAes128KeyWithoutUri() {
+        val content = """
+            #EXTM3U
+            #EXT-X-KEY:METHOD=AES-128
+            #EXTINF:4.0,
+            segment.ts
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaybackPlaylistValidator.validate("https://media.example/list.m3u8", content)
+        }
+    }
+
+    @Test
     fun rejectsDrmSessionKeysSampleAesAndNonIdentityKeyFormats() {
         val rejected = listOf(
             """
