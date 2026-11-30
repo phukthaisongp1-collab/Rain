@@ -161,7 +161,7 @@ class Media3PlayerEngine(
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(entry.type, false)
-            .setOverrideForType(override)
+            .addOverride(override)
             .build()
     }
 
