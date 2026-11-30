@@ -108,7 +108,7 @@ The download choice must never decide which Player is used. Both choices use RAI
 
 - Public, directly accessible MP4.
 - Public, directly accessible WebM.
-- HLS VOD playlists when the selected engine/device supports the playlist, codec, and encryption profile.
+- HLS VOD and live playlists when the selected engine/device supports the playlist, codec, and encryption profile. Offline HLS download remains VOD-only under the existing downloader policy.
 - DASH/MPD, DRM/Widevine/PlayReady, protected/paywalled streams, and credential-dependent sources are out of scope.
 
 ### 5.2 Playback validation is not download authorization
@@ -194,7 +194,7 @@ Preserve and refine existing behavior:
 - **VP-AC-04:** Website playback is paused during handoff; there is no simultaneous audio/video playback.
 - **VP-AC-05:** Closing RAIN Player restores the original website video state according to the defined close/resume behavior.
 - **VP-AC-06:** Public MP4/WebM playback works through the shared RAIN Player without requiring download authorization.
-- **VP-AC-07:** Supported HLS VOD playback works through the shared RAIN Player; unavailable/unsupported codecs or encryption fail clearly without claiming success.
+- **VP-AC-07:** Supported HLS VOD/live playback works through the shared RAIN Player; unavailable/unsupported codecs or encryption fail clearly without claiming success. Offline HLS downloads remain VOD-only.
 - **VP-AC-08:** HLS quality selection lists only actual available renditions and supports Auto where available.
 - **VP-AC-09:** Audio/subtitle selection reflects actual engine/source tracks; subtitles can be turned off when supported.
 - **VP-AC-10:** Existing gestures, seek, speed, fit/crop, mute, fullscreen, PiP, audio focus, and resume behavior remain functional.
