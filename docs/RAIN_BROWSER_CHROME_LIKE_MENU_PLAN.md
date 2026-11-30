@@ -549,3 +549,13 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Do not add decorative controls that have no real action. Existing actions, tab/session behavior, address-bar behavior, navigation guards, repositories, security policy, localization, accessibility, and persistence must remain unchanged.
 - User acceptance is explicitly visual and remains pending: a passing build/CI or PR merge does not mean the CEO has accepted the appearance. After the authorized update is installed, the CEO will review the actual app; if the appearance is not satisfactory, record the feedback and revise the visual implementation before calling the design accepted.
 - Implementation branch: `design/neon-kawaii-visual-refresh-0.1.7`. No PR merge, Official APK, GitHub Release, Keystore/signing change, or Release workflow change is authorized by this task.
+
+
+### VR-01 implementation update — PR #82 (2026-12-01)
+
+- Draft PR [#82](https://github.com/phukthaisongp1-collab/Rain/pull/82) is open from `design/neon-kawaii-visual-refresh-0.1.7` to `main`.
+- Source commit at PR creation: `6fccecc570ab2fcb69d733d50abac7edb9bce922`.
+- Initial native UI refinement covers `activity_main.xml`, `TabOverviewDialog.kt`, `BrowserMenuSheet.kt`, `RainAlertDialogBuilder.kt`, and shared toolbar/address/status/popup drawable resources. Existing tab selection, swipe-to-close, close/new-tab callbacks, menu action callbacks, and dialog button callbacks are preserved in the reviewed diff.
+- Exact-head Android Build CI for PR #82 is pending. PR remains Draft and unmerged. Do not treat visual design acceptance as complete.
+- PR #81 H-02 was merged by CEO approval as `00202832098118a1fc3550c27456175de77980c3`. Post-merge Android Build #880 and Android Signed Release Verification #881 both completed successfully on that exact main commit. No 0.1.7 Official APK or GitHub Release was created.
+- VR-01 still requires remaining app-owned surfaces to be audited/refined against the shared visual language. Physical-device acceptance and CEO visual acceptance remain pending after an authorized update is installed.
