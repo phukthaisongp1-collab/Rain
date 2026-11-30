@@ -33,7 +33,7 @@ class TabOverviewDialog(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(12), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(255, 249, 240))
+            setBackgroundColor(Color.rgb(7, 11, 32))
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -41,7 +41,7 @@ class TabOverviewDialog(
         }
         val countLabel = TextView(context).apply {
             textSize = 18f
-            setTextColor(Color.rgb(32, 33, 36))
+            setTextColor(Color.rgb(73, 242, 255))
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
         }
@@ -51,7 +51,7 @@ class TabOverviewDialog(
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             contentDescription = context.getString(R.string.action_new_tab)
-            background = rounded(Color.rgb(112, 166, 218), dp(24))
+            background = neonButton()
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
         header.addView(countLabel)
@@ -158,11 +158,11 @@ class TabOverviewDialog(
     private fun createCard(tab: BrowserTab, isActive: Boolean): View {
         val card = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(Color.rgb(17, 26, 56))
                 cornerRadius = dp(14).toFloat()
                 setStroke(
                     dp(if (isActive) 2 else 1),
-                    if (isActive) Color.rgb(112, 166, 218) else Color.rgb(241, 210, 216)
+                    if (isActive) Color.rgb(73, 242, 255) else Color.rgb(169, 139, 255)
                 )
             }
             isClickable = true
@@ -174,7 +174,7 @@ class TabOverviewDialog(
         }
         val preview = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.rgb(232, 234, 237))
+            setBackgroundColor(Color.rgb(24, 36, 73))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(142)
@@ -192,7 +192,7 @@ class TabOverviewDialog(
         val url = TextView(context).apply {
             text = tab.url
             textSize = 11f
-            setTextColor(Color.rgb(95, 99, 104))
+            setTextColor(Color.rgb(167, 184, 216))
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(dp(9), 0, dp(9), dp(9))
@@ -209,8 +209,8 @@ class TabOverviewDialog(
             text = "×"
             textSize = 21f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(60, 64, 67))
-            background = rounded(Color.WHITE, dp(18))
+            setTextColor(Color.rgb(255, 89, 214))
+            background = rounded(Color.rgb(17, 26, 56), dp(18)).apply { setStroke(dp(1), Color.rgb(255, 89, 214)) }
             elevation = dp(3).toFloat()
             contentDescription = context.getString(R.string.dialog_close)
             layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.TOP).apply {
@@ -229,7 +229,7 @@ class TabOverviewDialog(
         val bitmapHeight = dp(180)
         val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.RGB_565)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
+        canvas.drawColor(Color.rgb(7, 11, 32))
         val scale = min(bitmapWidth.toFloat() / sourceWidth, bitmapHeight.toFloat() / sourceHeight)
         val offsetX = (bitmapWidth - sourceWidth * scale) / 2f
         val offsetY = (bitmapHeight - sourceHeight * scale) / 2f
@@ -240,6 +240,13 @@ class TabOverviewDialog(
         canvas.restore()
         bitmap
     }.getOrNull()
+
+    private fun neonButton() = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(Color.rgb(18, 60, 86))
+        setStroke(dp(2), Color.rgb(73, 242, 255))
+        cornerRadius = dp(24).toFloat()
+    }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
