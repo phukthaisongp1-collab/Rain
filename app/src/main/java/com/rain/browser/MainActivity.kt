@@ -3318,6 +3318,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             )
             val navigationWasAllowed = url == tab.url ||
                 requestedUrl == url ||
+                (requestedUrl != null && NavigationGuardPolicy.isSameSite(requestedUrl, url)) ||
                 guardDecision == NavigationGuardPolicy.Decision.ALLOW_WEB
             val webViewStillDisplaysFinishedUrl = view.url == url
             if ((url.startsWith("http://") || url.startsWith("https://")) &&
