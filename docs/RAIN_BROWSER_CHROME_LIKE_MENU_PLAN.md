@@ -579,5 +579,22 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 - Task breakdown: OV-20 source/engine audit (source review completed); OV-21 detection and playback-source resolution; OV-22 safe Playback Takeover and download-choice flow; OV-23 supported online MP4/WebM/HLS engine integration; OV-24 YouTube-like shared Player UI/controls; OV-25 automated regression tests and exact-head CI. OV-19/Phase 6 is extended for final physical-device acceptance.
 - Required flow: detect a supported source, pause the website player, ask whether to download, and use RAIN Player for either choice. Download confirmation and all existing download safety rules remain separate from playback.
 - Scope excludes DASH/MPD, DRM/protected streams, access-control bypass, credential forwarding, and unsupported cross-origin iframe/blob extraction. Unsupported sources must fail honestly and leave website playback recoverable.
-- Implementation branch: `feature/youtube-like-player-takeover-0.1.7`, based on main commit `1014f153728ffd18a9a4497d9fdc02b617a795d4`. Specification/tracker baseline is being recorded before source implementation.
+- Implementation branch: `feature/youtube-like-player-takeover-0.1.7`, based on main commit `1014f153728ffd18a9a4497d9fdc02b617a795d4`. Specification/tracker baseline is committed; source implementation is in progress on PR #83. Android Build #920 is pending on the current PR head.
 - No 0.1.7 Official APK/Release is authorized. Preserve the existing Keystore, Signing Certificate, application ID, Release workflow, browser security policy, and user data.
+
+
+## 22. PR #83 implementation progress — YouTube-like Player / Playback Takeover
+
+- PR: [#83](https://github.com/phukthaisongp1-collab/Rain/pull/83) — Draft, open, not merged.
+- Branch: `feature/youtube-like-player-takeover-0.1.7`.
+- Latest recorded CI at this update: Android Build #920, run `46538725605`, pending/queued on head `31a2406ccd3b0e46444dcfa8daffa8e0bb91be0e`. This run predates the latest source commits; exact latest-head CI must be checked again before marking implementation complete.
+- Implemented on branch so far:
+  - Added AndroidX Media3/ExoPlayer 1.11.1 behind the existing `PlayerEngine` and shared `RainPlayerView`.
+  - Added Media3 HLS and OkHttp data-source modules; Media3 network requests reuse RAIN's credential-free, DNS/socket-screened HTTP client and URL policy. Playback uses a separate streaming client without the downloader's fixed total-call timeout.
+  - Upgraded the shared Player UI to video-first translucent top/bottom overlays, responsive compact controls, timeline, quality/audio/subtitle selection, buffering indicator, and accessibility labels. Existing gestures, speed, Fit/Crop, mute, fullscreen, PiP and Offline Player reuse are retained.
+  - Added a dedicated playback source resolver for public MP4/WebM/HLS; HLS playback playlist validation is separate from the stricter Offline download parser, supports HLS live/VOD and separate audio/subtitle renditions, and rejects DRM/session keys, tokenized/private URLs, Low-Latency/delta playlists and ambiguous sources.
+  - Added active-document PerformanceResourceTiming candidates for same-frame MP4/WebM/HLS source discovery. Blob URLs are only handed off when exactly one safe underlying media candidate can be identified; ambiguous or inaccessible sources remain on the website player.
+  - Reworked the handoff so the supported website video pauses, the user receives the download-choice popup, both Download and Do not download start RAIN Player, and canceling the popup resumes the website video. Download confirmation and download permission remain separate.
+  - Added unit coverage for HLS playback playlist security and source-resolution ambiguity/unsupported schemes.
+- Not yet verified: latest exact-head Android Build, Android 16 instrumentation, actual MP4/WebM/HLS playback on device, visual acceptance, cross-site compatibility, fullscreen/PiP lifecycle.
+- OV-21–OV-25 remain In progress until exact-head CI and required automated verification pass. OV-19/Phase 6 device acceptance remains Not run until the authorized update is installed.
