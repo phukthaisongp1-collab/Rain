@@ -21,11 +21,14 @@ class HlsPlaylistRegistry(
 
     fun add(rawUrl: String) {
         val normalized = rawUrl.trim()
-        if (!HlsPlaylistUrlPolicy.isCandidate(normalized)) return
+        val safeUrl = runCatching {
+            HlsPlaylistUrlPolicy.validateHttpUrl(normalized)
+        }.getOrNull() ?: return
+        if (!HlsPlaylistUrlPolicy.isCandidate(safeUrl)) return
 
         synchronized(lock) {
-            if (normalized in urls || urls.size >= maximumEntries) return
-            urls[normalized] = normalized
+            if (safeUrl in urls || urls.size >= maximumEntries) return
+            urls[safeUrl] = safeUrl
         }
     }
 
