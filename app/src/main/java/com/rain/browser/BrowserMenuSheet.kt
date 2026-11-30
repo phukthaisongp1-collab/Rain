@@ -104,58 +104,85 @@ internal class BrowserMenuSheet(
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             contentDescription = title
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            maxLines = 2
+            minHeight = dp(48)
+            setPadding(0, dp(8), dp(8), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(TextView(context).apply {
             text = "×"
             textSize = 28f
             gravity = Gravity.CENTER
             setTextColor(0xFF392B2F.toInt())
             contentDescription = context.getString(R.string.dialog_close)
+            minWidth = dp(48)
+            minHeight = dp(48)
             isClickable = true
             isFocusable = true
             setOnClickListener { dialog.dismiss() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(header)
 
-        val quickRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        val quickActionsContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        quickActions.forEach { action ->
-            val cell = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
+        val availableWidthDp = context.resources.configuration.screenWidthDp - 40
+        val fontScale = context.resources.configuration.fontScale
+        val actionsPerRow = if (
+            quickActions.isNotEmpty() &&
+            (availableWidthDp / quickActions.size < 76 || fontScale >= 1.3f)
+        ) 2 else maxOf(1, quickActions.size)
+
+        quickActions.chunked(actionsPerRow).forEach { rowActions ->
+            val quickRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                isEnabled = action.enabled
-                alpha = if (action.enabled) 1f else 0.38f
-                isClickable = action.enabled
-                isFocusable = action.enabled
-                contentDescription = action.label
-                setOnClickListener {
-                    if (action.enabled) {
-                        dialog.dismiss()
-                        onAction(action.id)
+            }
+            rowActions.forEach { action ->
+                val cell = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    minHeight = dp(62)
+                    isEnabled = action.enabled
+                    alpha = if (action.enabled) 1f else 0.38f
+                    isClickable = action.enabled
+                    isFocusable = action.enabled
+                    contentDescription = action.label
+                    setOnClickListener {
+                        if (action.enabled) {
+                            dialog.dismiss()
+                            onAction(action.id)
+                        }
                     }
                 }
+                val icon = ImageView(context).apply {
+                    setImageResource(action.iconRes)
+                    imageTintList = android.content.res.ColorStateList.valueOf(0xFF70A6DA.toInt())
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }
+                cell.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
+                cell.addView(TextView(context).apply {
+                    text = action.label
+                    setTextColor(0xFF392B2F.toInt())
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+                quickRow.addView(cell, LinearLayout.LayoutParams(0, dp(64), 1f))
             }
-            val icon = ImageView(context).apply {
-                setImageResource(action.iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(0xFF70A6DA.toInt())
-                contentDescription = action.label
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-            }
-            cell.addView(icon, LinearLayout.LayoutParams(dp(25), dp(25)))
-            cell.addView(TextView(context).apply {
-                text = action.label
-                setTextColor(0xFF392B2F.toInt())
-                textSize = 11f
-                gravity = Gravity.CENTER
-                maxLines = 1
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(25)))
-            quickRow.addView(cell, LinearLayout.LayoutParams(0, dp(62), 1f))
+            quickActionsContainer.addView(quickRow, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
         }
-        root.addView(quickRow, LinearLayout.LayoutParams(
+        root.addView(quickActionsContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(68)
+            ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(6) })
 
         val divider = View(context).apply { setBackgroundColor(0x55E6B9C5.toInt()) }
@@ -177,8 +204,12 @@ internal class BrowserMenuSheet(
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER_VERTICAL
                 letterSpacing = 0.06f
+                minHeight = dp(34)
                 setPadding(dp(2), dp(12), dp(2), dp(5))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
 
             section.items.forEach { item ->
                 val row = TextView(context).apply {
@@ -186,8 +217,9 @@ internal class BrowserMenuSheet(
                     textSize = 15f
                     setTextColor(0xFF392B2F.toInt())
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), 0, dp(12), 0)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
                     minHeight = dp(48)
+                    maxLines = 3
                     isEnabled = item.enabled
                     alpha = if (item.enabled) 1f else 0.38f
                     contentDescription = item.label
