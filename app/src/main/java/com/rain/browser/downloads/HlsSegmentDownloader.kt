@@ -3,6 +3,7 @@ package com.rain.browser.downloads
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.Properties
@@ -16,6 +17,22 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+
+internal fun isRetryableHlsFailure(error: Throwable): Boolean {
+    if (error is RetryableHlsHttpException) return true
+    if (error !is IOException) return false
+
+    val message = error.message.orEmpty().lowercase()
+    val permanentStorageErrors = listOf(
+        "no space left",
+        "enospc",
+        "disk full",
+        "permission denied",
+        "read-only file system",
+        "not a directory"
+    )
+    return permanentStorageErrors.none(message::contains)
+}
 
 class HlsDownloadCancellation {
     private val cancelled = AtomicBoolean(false)
@@ -286,6 +303,11 @@ class HlsSegmentDownloader(
                     maximumBytes = maximumBytes
                 ) { delta ->
                     cancellation.throwIfCancelled()
+                    if (managedDirectory.usableSpace < MINIMUM_FREE_SPACE_RESERVE_BYTES) {
+                        throw IllegalStateException(
+                            "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดชั่วคราวเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
+                        )
+                    }
                     synchronized(budgetLock) {
                         val currentBytes = byteCount.get()
                         require(delta >= 0L && delta <= Long.MAX_VALUE - currentBytes) {
@@ -327,6 +349,7 @@ class HlsSegmentDownloader(
                 runCatching { encryptedFile.delete() }
                 runCatching { destination.delete() }
                 if (error is CancellationException || Thread.currentThread().isInterrupted) throw error
+                if (!isRetryableHlsFailure(error)) throw error
                 lastError = error
                 if (attempt + 1 < MAX_ATTEMPTS) {
                     try {
@@ -511,6 +534,7 @@ class HlsSegmentDownloader(
         const val MAX_PARALLELISM = 4
         const val MAX_ATTEMPTS = 3
         const val RETRY_BASE_DELAY_MILLIS = 500L
+        const val MINIMUM_FREE_SPACE_RESERVE_BYTES = 100L * 1024L * 1024L
         const val AES_KEY_BYTES = 16
         const val RESUME_MANIFEST = "resume.properties"
         val RECORD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
