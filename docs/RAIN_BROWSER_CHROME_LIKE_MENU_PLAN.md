@@ -365,7 +365,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 
 ## 12. RAIN Homepage — free-source research and integration gate (2026-11-30)
 
-**Status:** Initial source research completed; provider selection and implementation remain awaiting owner decisions. This is a separate workstream and does not change the Chrome-like Menu denominator.
+**Status:** Initial source research completed; strictly non-commercial distribution confirmed by owner (2026-11-30); remaining provider/source and implementation decisions are pending. This is a separate workstream and does not change the Chrome-like Menu denominator.
 
 - Research report: `docs/RAIN_HOMEPAGE_FREE_SOURCE_RESEARCH.md`.
 - Updated product rule: the six information categories are fixed; websites/providers are replaceable examples only. Total operating cost must remain zero.
@@ -376,6 +376,7 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - Stocks: SET official market-data API is paid; TradingView widgets are free but their terms restrict commercial use and require attribution, and their remote widget scripts conflict with the current dashboard no-third-party-script constraint. No provider is approved yet.
 - Current source baseline inspection: `MainActivity.showWelcomePage()` directly loads `GOOGLE_HOME_URL`; the large `WELCOME_PAGE` HTML constant is not referenced elsewhere in the inspected MainActivity file. `WebViewFactory` enables JavaScript and injects `RainNativeBridge` into browser WebViews, so the dashboard must not expose that bridge to third-party content.
 - Proposed file-level integration plan is recorded in `docs/RAIN_HOMEPAGE_FREE_SOURCE_RESEARCH.md` Section 6. Candidate approach: native dashboard view inside the existing `webview_container`; keep normal browser WebViews and `RainNativeBridge` isolated; reuse existing OkHttp and Android XML parsing; add provider adapters only after licensing approval.
-- Open decisions before implementation: confirm RAIN's non-commercial status; confirm stock market/instruments; approve the file-level plan and final free-source shortlist. No paid source or secret key is allowed.
+- **Confirmed by owner (2026-11-30):** RAIN is strictly non-commercial, with no advertising, paid features, subscriptions or other monetization. This makes non-commercial-only data sources eligible for further review, but does not waive attribution, redistribution or embedding restrictions.
+- Open decisions before implementation: confirm stock market/instruments; approve the file-level integration plan and final source shortlist. No paid source, secret key or unauthorized scraping is allowed.
 - Repository correction: latest comparison of `main` to `feature/chrome-like-menu-implementation` is 199 commits ahead, 0 behind, 49 files changed (supersedes the earlier historical note of 43 changed files). PR #71 remains open/Draft/unmerged; CI #702 passed; physical-device acceptance remains separate.
 - No application source code, manifest, dependency, Keystore, Signing Certificate, Release workflow, Official APK or GitHub Release was changed by this research.
