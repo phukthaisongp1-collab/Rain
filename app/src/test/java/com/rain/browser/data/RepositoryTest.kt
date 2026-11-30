@@ -149,6 +149,82 @@ class RepositoryTest {
         assertEquals("New", repository.list().single().title)
     }
 
+    @Test fun videoLookupMatchesExactSourceUrlAndKeepsSeparateRecords() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-url-lookup").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val sourceUrl = "https://video.example/movie.mp4?quality=720"
+            val first = repository.enqueue(
+                url = sourceUrl,
+                title = "First",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            val second = repository.enqueue(
+                url = sourceUrl,
+                title = "Second",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 200L
+            )
+            repository.enqueue(
+                url = "https://video.example/movie.mp4?quality=1080",
+                title = "Different URL",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 300L
+            )
+
+            assertEquals(listOf(second.id, first.id), repository.findByUrl(sourceUrl).map { it.id })
+            assertTrue(repository.findByUrl("https://video.example/movie.mp4").isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun offlineVideoDisplayTitleIsSanitizedAndNeverFallsBackToSourceUrl() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-title").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val sourceUrl = "https://cdn.example/private/video.mp4?token=secret"
+            val urlTitle = repository.enqueue(
+                url = sourceUrl,
+                title = sourceUrl,
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+            val sanitizedTitle = repository.enqueue(
+                url = "https://cdn.example/movie.mp4",
+                title = "  My / Movie:\u0000 Final?  ",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+            val sameName = repository.enqueue(
+                url = "https://cdn.example/another-movie.mp4",
+                title = "My Movie Final",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+            val blankTitle = repository.enqueue(
+                url = "https://cdn.example/untitled.mp4",
+                title = "   ",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true
+            )
+
+            assertEquals("วิดีโอออนไลน์", urlTitle.title)
+            assertFalse(urlTitle.title.contains("cdn.example"))
+            assertFalse(urlTitle.title.contains("secret"))
+            assertEquals("My Movie Final", sanitizedTitle.title)
+            assertEquals(sanitizedTitle.title, sameName.title)
+            assertNotEquals(sanitizedTitle.id, sameName.id)
+            assertEquals("วิดีโอออนไลน์", blankTitle.title)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun settingsUseSafeDefaultsAndPersistChanges() {
         val repository = SettingsRepository(MemoryStorage())
         assertEquals(SettingsRepository.Language.SYSTEM, repository.language)
@@ -174,4 +250,161 @@ class RepositoryTest {
         assertThrows(IllegalArgumentException::class.java) { repository.searchEngine = "UNKNOWN" }
         assertThrows(IllegalArgumentException::class.java) { repository.autoClearHistoryDays = 14 }
     }
+    @Test fun offlineVideoRetentionStartsSevenDaysAfterVerifiedCompletion() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-retention").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://video.example/movie.mp4",
+                title = "Movie",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            assertNotNull(repository.updateTransfer(record.id, 1L, 0L, -1L, now = 100L))
+            val file = java.io.File(directory, "movie.mp4")
+            val header = ByteArray(32)
+            header[4] = 'f'.code.toByte()
+            header[5] = 't'.code.toByte()
+            header[6] = 'y'.code.toByte()
+            header[7] = 'p'.code.toByte()
+            file.writeBytes(header)
+
+            val completedAt = 500L
+            val ready = repository.markReady(record.id, file, now = completedAt)
+            assertNotNull(ready)
+            assertEquals(completedAt + 7L * 24L * 60L * 60L * 1000L, ready!!.expiresAt)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun likedOfflineVideoDoesNotExpireAndUnlikeStartsSevenDayRetentionAgain() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-like").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://video.example/liked.mp4",
+                title = "Liked",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            repository.updateTransfer(record.id, 2L, 0L, -1L, now = 100L)
+            val file = java.io.File(directory, "liked.mp4")
+            val header = ByteArray(32)
+            header[4] = 'f'.code.toByte()
+            header[5] = 't'.code.toByte()
+            header[6] = 'y'.code.toByte()
+            header[7] = 'p'.code.toByte()
+            file.writeBytes(header)
+            assertNotNull(repository.markReady(record.id, file, now = 200L))
+
+            val liked = repository.like(record.id, now = 300L)
+            assertNotNull(liked)
+            assertNull(liked!!.expiresAt)
+
+            val unlikedAt = 900L
+            val unliked = repository.unlike(record.id, now = unlikedAt)
+            assertNotNull(unliked)
+            assertEquals(unlikedAt + 7L * 24L * 60L * 60L * 1000L, unliked!!.expiresAt)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun hlsProgressAcceptsSizesAboveFourGigabytes() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-large-hls").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://video.example/playlist.m3u8",
+                title = "Large HLS",
+                mimeType = HLS_MEDIA_MIME_TYPE,
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            assertNotNull(repository.startHlsTransfer(record.id, now = 101L))
+
+            val bytesAboveFourGiB = 4L * 1024L * 1024L * 1024L + 123L
+            val updated = repository.updateHlsProgress(record.id, bytesAboveFourGiB, now = 102L)
+            assertNotNull(updated)
+            assertEquals(bytesAboveFourGiB, updated!!.bytesDownloaded)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun retryKeepsExistingManagedFileUntilReplacementIsReady() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-safe-retry").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val queued = repository.enqueue(
+                url = "https://video.example/movie.mp4",
+                title = "Movie",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            repository.updateTransfer(queued.id, 7L, 32L, 32L, now = 101L)
+            val previousFile = java.io.File(directory, "rain-video-${queued.id}.mp4")
+            val previousBytes = ByteArray(32).also {
+                it[4] = 'f'.code.toByte()
+                it[5] = 't'.code.toByte()
+                it[6] = 'y'.code.toByte()
+                it[7] = 'p'.code.toByte()
+            }
+            previousFile.writeBytes(previousBytes)
+            assertEquals(VideoStatus.READY, repository.markReady(queued.id, previousFile, now = 102L)!!.status)
+            assertNotNull(repository.markReadyCorrupted(queued.id, "Corrupt media", now = 103L))
+
+            val retry = repository.resetForRetry(queued.id, now = 104L)
+
+            assertNotNull(retry)
+            assertEquals(VideoStatus.QUEUED, retry!!.status)
+            assertEquals(previousFile.canonicalPath, retry.filePath)
+            assertTrue(previousFile.isFile)
+            assertTrue(previousFile.readBytes().contentEquals(previousBytes))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun lowStoragePausePreservesManagedFileAndCanBeRetried() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-storage-pause").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val queued = repository.enqueue(
+                url = "https://video.example/low-space.mp4",
+                title = "Low space",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 200L
+            )
+            val previousFile = java.io.File(directory, "rain-video-${queued.id}.mp4")
+            val previousBytes = byteArrayOf(1, 2, 3, 4)
+            previousFile.writeBytes(previousBytes)
+            repository.setDestination(queued.id, previousFile, now = 201L)
+
+            val paused = repository.markPausedForStorage(
+                queued.id,
+                "Insufficient free storage",
+                now = 202L
+            )
+            assertEquals(VideoStatus.PAUSED_STORAGE, paused!!.status)
+
+            val retry = repository.resetForRetry(queued.id, now = 203L)
+
+            assertEquals(VideoStatus.QUEUED, retry!!.status)
+            assertEquals(previousFile.canonicalPath, retry.filePath)
+            assertTrue(previousFile.readBytes().contentEquals(previousBytes))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
