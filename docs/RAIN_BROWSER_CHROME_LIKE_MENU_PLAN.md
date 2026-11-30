@@ -346,3 +346,16 @@ This approach reduces redundant effort; it does not waive checks needed to confi
 - Before implementation: obtain explicit decisions on provider/licensing gates, translation provider, stock instruments/timeframe, proposed layout/order, and refresh/card limits; inspect exact current source integration points.
 - GitHub implementation progress for the existing Chrome-like Menu project is unchanged by this new planning work. Physical-device acceptance remains a separate workstream. Do not alter the existing percentage denominator without reconciling the tracker.
 - No source code, manifest, dependencies, app identity, Keystore, Signing Certificate, release workflow, PR merge, Official APK or GitHub Release was changed/authorized by this planning task.
+
+
+---
+
+## 11. CEO clarification — RAIN Homepage provider independence and zero-cost rule (2026-11-30)
+
+- The homepage requirement is defined by the six agreed information categories, not by fixed websites. SIAMSPORT, Investing.com, Windy, The Verge and GOAL are examples/candidates only; suitable free and permitted alternatives may be selected.
+- Total operating cost must be zero. No paid plan, subscription, paid API, metered service, paid translation or hidden-cost dependency may be added.
+- GLO remains the authority for lottery results, but the presentation/data access path may use any suitable official free channel.
+- Technology and football news must be shown in Thai; prefer Thai-language sources and use translation only if a fully free, lawful and privacy-safe method is available.
+- Provider choices must remain replaceable; source changes must not require redesigning the dashboard or changing the agreed information shown.
+- Before implementation, research and compare free sources for accuracy, freshness, reliability, mobile compatibility, terms, attribution and privacy. If no qualifying source exists for a category, report the limitation and use a transparent fallback rather than incurring cost or scraping restricted content.
+- This clarification updates the homepage specification only; Chrome-like Menu progress and its denominator remain unchanged. No app source code or release settings are authorized by this clarification.
