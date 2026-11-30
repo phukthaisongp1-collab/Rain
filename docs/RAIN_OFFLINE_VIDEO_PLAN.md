@@ -205,7 +205,7 @@
 - **OV-AC-06:** ไฟล์เสีย/ไม่สมบูรณ์แจ้งผู้ใช้และแทนที่ได้โดยไม่ทำลายไฟล์เดิมก่อนตรวจไฟล์ใหม่ผ่าน
 - **OV-AC-07:** ชื่อที่แสดงใช้ชื่อวิดีโอต้นฉบับที่ sanitize แล้ว ไม่มี internal ID/domain
 - **OV-AC-08:** แจ้ง start/success/failure/duplicate/corrupt/retry/replacement; progress ไม่ spam notification
-- **OV-AC-09:** network failure ชั่วคราว retry ไม่เกิน 3 ครั้งพร้อม backoff; permanent failure ไม่วน retry
+- **OV-AC-09:** HLS transient failures retry สูงสุด 3 attempts พร้อม backoff และ permanent failures ไม่วน retry; direct MP4/WebM ใช้ Android DownloadManager ตามมติ CEO โดย retry count เป็น Android-controlled และไม่รับประกันเพดาน 3 attempts
 - **OV-AC-10:** background behavior เป็นไปตาม Android constraints; force-stop/reboot behavior ตรงข้อกำหนด
 - **OV-AC-11:** reboot ไม่ auto-resume; เมื่อเปิด RAIN แจ้งงานที่หยุดและเสนอ Resume
 - **OV-AC-12:** free-space check ก่อน/ระหว่างดาวน์โหลด; insufficient space pause safely และไม่ auto-delete วิดีโอเก่า
