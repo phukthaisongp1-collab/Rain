@@ -456,4 +456,70 @@ class HlsOfflineRegressionTest {
             }
         }
     }
+
+    @Test
+    fun validatedReplacementKeepsPreviousFileUntilAtomicPromotion() {
+        val root = Files.createTempDirectory("rain-safe-replacement").toFile()
+        try {
+            val finalFile = root.resolve("video.mp4")
+            val stagingFile = ManagedVideoFileReplacement.stagingFile(finalFile)
+            val previousBytes = byteArrayOf(1, 2, 3, 4)
+            val replacementBytes = byteArrayOf(5, 6, 7, 8)
+            finalFile.writeBytes(previousBytes)
+            stagingFile.writeBytes(replacementBytes)
+
+            assertTrue(finalFile.readBytes().contentEquals(previousBytes))
+            assertTrue(stagingFile.readBytes().contentEquals(replacementBytes))
+
+            val promoted = ManagedVideoFileReplacement.promote(stagingFile, finalFile, root)
+
+            assertEquals(finalFile.canonicalPath, promoted.canonicalPath)
+            assertTrue(finalFile.readBytes().contentEquals(replacementBytes))
+            assertFalse(stagingFile.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidReplacementDoesNotRemovePreviousFile() {
+        val root = Files.createTempDirectory("rain-safe-replacement-invalid").toFile()
+        try {
+            val finalFile = root.resolve("video.mp4")
+            val stagingFile = ManagedVideoFileReplacement.stagingFile(finalFile)
+            val previousBytes = byteArrayOf(1, 2, 3, 4)
+            finalFile.writeBytes(previousBytes)
+            stagingFile.createNewFile()
+
+            assertThrows(IllegalArgumentException::class.java) {
+                ManagedVideoFileReplacement.promote(stagingFile, finalFile, root)
+            }
+
+            assertTrue(finalFile.readBytes().contentEquals(previousBytes))
+            assertTrue(stagingFile.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun replacementRejectsStagingFileOutsideManagedDirectory() {
+        val root = Files.createTempDirectory("rain-safe-replacement-root").toFile()
+        val outside = Files.createTempDirectory("rain-safe-replacement-outside").toFile()
+        try {
+            val finalFile = root.resolve("video.mp4")
+            val outsideStage = outside.resolve("video.mp4.part")
+            finalFile.writeBytes(byteArrayOf(1, 2, 3, 4))
+            outsideStage.writeBytes(byteArrayOf(5, 6, 7, 8))
+
+            assertThrows(IllegalArgumentException::class.java) {
+                ManagedVideoFileReplacement.promote(outsideStage, finalFile, root)
+            }
+            assertTrue(finalFile.readBytes().contentEquals(byteArrayOf(1, 2, 3, 4)))
+        } finally {
+            root.deleteRecursively()
+            outside.deleteRecursively()
+        }
+    }
+
 }
