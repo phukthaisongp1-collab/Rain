@@ -137,4 +137,89 @@ class RepositoryTest {
         assertThrows(IllegalArgumentException::class.java) { repository.searchEngine = "UNKNOWN" }
         assertThrows(IllegalArgumentException::class.java) { repository.autoClearHistoryDays = 14 }
     }
+    @Test fun offlineVideoRetentionStartsSevenDaysAfterVerifiedCompletion() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-retention").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://video.example/movie.mp4",
+                title = "Movie",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            assertNotNull(repository.updateTransfer(record.id, 1L, 0L, -1L, now = 100L))
+            val file = java.io.File(directory, "movie.mp4")
+            val header = ByteArray(32)
+            header[4] = 'f'.code.toByte()
+            header[5] = 't'.code.toByte()
+            header[6] = 'y'.code.toByte()
+            header[7] = 'p'.code.toByte()
+            file.writeBytes(header)
+
+            val completedAt = 500L
+            val ready = repository.markReady(record.id, file, now = completedAt)
+            assertNotNull(ready)
+            assertEquals(completedAt + 7L * 24L * 60L * 60L * 1000L, ready!!.expiresAt)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun likedOfflineVideoDoesNotExpireAndUnlikeStartsSevenDayRetentionAgain() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-like").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://video.example/liked.mp4",
+                title = "Liked",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            repository.updateTransfer(record.id, 2L, 0L, -1L, now = 100L)
+            val file = java.io.File(directory, "liked.mp4")
+            val header = ByteArray(32)
+            header[4] = 'f'.code.toByte()
+            header[5] = 't'.code.toByte()
+            header[6] = 'y'.code.toByte()
+            header[7] = 'p'.code.toByte()
+            file.writeBytes(header)
+            assertNotNull(repository.markReady(record.id, file, now = 200L))
+
+            val liked = repository.like(record.id, now = 300L)
+            assertNotNull(liked)
+            assertNull(liked!!.expiresAt)
+
+            val unlikedAt = 900L
+            val unliked = repository.unlike(record.id, now = unlikedAt)
+            assertNotNull(unliked)
+            assertEquals(unlikedAt + 7L * 24L * 60L * 60L * 1000L, unliked!!.expiresAt)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test fun hlsProgressAcceptsSizesAboveFourGigabytes() {
+        val directory = java.nio.file.Files.createTempDirectory("rain-video-large-hls").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://video.example/playlist.m3u8",
+                title = "Large HLS",
+                mimeType = HLS_MEDIA_MIME_TYPE,
+                userConfirmedPermission = true,
+                now = 100L
+            )
+            assertNotNull(repository.startHlsTransfer(record.id, now = 101L))
+
+            val bytesAboveFourGiB = 4L * 1024L * 1024L * 1024L + 123L
+            val updated = repository.updateHlsProgress(record.id, bytesAboveFourGiB, now = 102L)
+            assertNotNull(updated)
+            assertEquals(bytesAboveFourGiB, updated!!.bytesDownloaded)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
