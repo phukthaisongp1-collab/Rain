@@ -1,6 +1,6 @@
 # RAIN Browser — Search Homepage Specification
 
-- Status: CEO-approved implementation scope
+- Status: CEO-approved scope; source implementation and Android Build CI #721/#722 passed; physical-device acceptance pending
 - Approved: 2026-11-30
 - Implementation branch: `feature/rain-search-homepage`
 - Base: `feature/chrome-like-menu-implementation`
@@ -74,7 +74,7 @@ Replace the current start/new-tab page with a RAIN-owned search page inspired by
 
 ## 8. Implementation status
 
-Implementation is committed on 2026-11-30; automated verification is running.
+Implementation is committed on 2026-11-30. Android Build runs #721 (46358138071) and #722 (46358143854) passed on head d3d9caf3d796aec26758abf2f2d724688589c73e: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, and install-launch smoke. Physical-device Batch F remains pending and must be run only after the authorized app update.
 
 - `MainActivity.kt`: replaced the forced Google homepage and legacy dashboard with the centered neon search field and empty reserved area; text search and URL entry continue through `BrowserUrlResolver`.
 - Voice search: uses Android speech recognition and handles unavailable service, cancellation, empty result, and launch errors.
