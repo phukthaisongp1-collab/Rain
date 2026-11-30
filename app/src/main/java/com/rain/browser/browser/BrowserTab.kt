@@ -9,5 +9,6 @@ data class BrowserTab(
     var url: String = "",
     var isLoading: Boolean = false,
     var progress: Int = 0,
-    var isDesktopMode: Boolean = false
+    var isDesktopMode: Boolean = false,
+    var groupId: String? = null
 )
