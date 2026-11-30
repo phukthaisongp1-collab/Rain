@@ -587,7 +587,7 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
 
 - PR: [#83](https://github.com/phukthaisongp1-collab/Rain/pull/83) — Draft, open, not merged.
 - Branch: `feature/youtube-like-player-takeover-0.1.7`.
-- Latest recorded CI at this update: Android Build #920, run `46538725605`, pending/queued on head `31a2406ccd3b0e46444dcfa8daffa8e0bb91be0e`. This run predates the latest source commits; exact latest-head CI must be checked again before marking implementation complete.
+- Earlier Android Build runs #920 and #932–#937 were cancelled/superseded by rapid branch updates. Android Build #938 (run `46539504723`) was pending on source commit `495a9e47c8e09476b190b713c05ec029d7942f60` at this tracker update. Final exact-head CI must be checked after this tracker commit before implementation can be marked complete.
 - Implemented on branch so far:
   - Added AndroidX Media3/ExoPlayer 1.11.1 behind the existing `PlayerEngine` and shared `RainPlayerView`.
   - Added Media3 HLS and OkHttp data-source modules; Media3 network requests reuse RAIN's credential-free, DNS/socket-screened HTTP client and URL policy. Playback uses a separate streaming client without the downloader's fixed total-call timeout.
@@ -596,5 +596,5 @@ Offline Video เป็น workstream แยกจาก Chrome-like Menu แล
   - Added active-document PerformanceResourceTiming candidates for same-frame MP4/WebM/HLS source discovery. Blob URLs are only handed off when exactly one safe underlying media candidate can be identified; ambiguous or inaccessible sources remain on the website player.
   - Reworked the handoff so the supported website video pauses, the user receives the download-choice popup, both Download and Do not download start RAIN Player, and canceling the popup resumes the website video. Download confirmation and download permission remain separate.
   - Added unit coverage for HLS playback playlist security and source-resolution ambiguity/unsupported schemes.
-- Not yet verified: latest exact-head Android Build, Android 16 instrumentation, actual MP4/WebM/HLS playback on device, visual acceptance, cross-site compatibility, fullscreen/PiP lifecycle.
+- Not yet verified: final exact-head Android Build, Android 16 instrumentation, actual MP4/WebM/HLS playback on device, visual acceptance, cross-site compatibility, fullscreen/PiP lifecycle.
 - OV-21–OV-25 remain In progress until exact-head CI and required automated verification pass. OV-19/Phase 6 device acceptance remains Not run until the authorized update is installed.
