@@ -522,4 +522,14 @@ class HlsOfflineRegressionTest {
         }
     }
 
+
+    @Test
+    fun hlsRetryPolicyRetriesOnlyTransientNetworkAndServerErrors() {
+        assertTrue(isRetryableHlsFailure(RetryableHlsHttpException(503)))
+        assertTrue(isRetryableHlsFailure(java.net.SocketTimeoutException("connection timed out")))
+        assertFalse(isRetryableHlsFailure(IllegalArgumentException("HTTP 403")))
+        assertFalse(isRetryableHlsFailure(IllegalStateException("พื้นที่จัดเก็บเหลือน้อย")))
+        assertFalse(isRetryableHlsFailure(java.io.IOException("No space left on device")))
+    }
+
 }
