@@ -799,11 +799,29 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (pathIsManaged && sizeMatches && containerIsValid) return record
             if (!file.exists()) {
                 repository.markMissing(record.id, "ไม่พบไฟล์วิดีโอในพื้นที่จัดเก็บของ RAIN")
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(
+                            this,
+                            "ไม่พบไฟล์ออฟไลน์เดิม สามารถดาวน์โหลดวิดีโอนี้ใหม่ได้",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             } else {
                 repository.markReadyCorrupted(
                     record.id,
                     "ไฟล์วิดีโอไม่ผ่านการตรวจสอบความสมบูรณ์เบื้องต้น"
                 )
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(
+                            this,
+                            "พบไฟล์ออฟไลน์เดิมที่เสียหาย จะดาวน์โหลดไฟล์ใหม่และแทนที่เมื่อผ่านการตรวจสอบ",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             }
         }
         return null
