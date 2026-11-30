@@ -37,51 +37,60 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
                 val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
                     ?: return@Thread
                 val managedDirectory = File(moviesDirectory, "RAIN")
-                val repository = VideoRepository(SqliteStorage(context), managedDirectory)
-                val record = repository.list().firstOrNull { it.downloadId == downloadId }
-                    ?: return@Thread
-                val coordinator = VideoDownloadCoordinator(context, repository, managedDirectory)
-                val snapshot = coordinator.refresh(record.id) ?: return@Thread
-                if (snapshot.status !in FINAL_STATUSES) return@Thread
+                val storage = SqliteStorage(context)
+                try {
+                    val repository = VideoRepository(storage, managedDirectory)
+                    val record = repository.list().firstOrNull { it.downloadId == downloadId }
+                        ?: return@Thread
+                    val coordinator = VideoDownloadCoordinator(context, repository, managedDirectory)
+                    val snapshot = coordinator.refresh(record.id) ?: return@Thread
+                    if (snapshot.status !in FINAL_STATUSES) return@Thread
 
-                val refreshed = repository.get(record.id) ?: return@Thread
-                val succeeded = refreshed.status == VideoStatus.READY
-                val notificationManager =
-                    context.getSystemService(NotificationManager::class.java) ?: return@Thread
-                notificationManager.createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        "RAIN video downloads",
-                        NotificationManager.IMPORTANCE_DEFAULT
-                    ).apply {
-                        description = "Completion and failure updates for RAIN video downloads"
-                    }
-                )
-
-                val openDownloadsIntent = Intent(context, MainActivity::class.java).apply {
-                    action = ACTION_OPEN_DOWNLOADS
-                    putExtra("rain_extra_show_video_downloads", true)
-                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-                val contentIntent = PendingIntent.getActivity(
-                    context,
-                    refreshed.id.hashCode(),
-                    openDownloadsIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val notification = Notification.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle(
-                        if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
-                        else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
+                    val refreshed = repository.get(record.id) ?: return@Thread
+                    val succeeded = refreshed.status == VideoStatus.READY
+                    val notificationManager =
+                        context.getSystemService(NotificationManager::class.java) ?: return@Thread
+                    notificationManager.createNotificationChannel(
+                        NotificationChannel(
+                            CHANNEL_ID,
+                            "RAIN video downloads",
+                            NotificationManager.IMPORTANCE_DEFAULT
+                        ).apply {
+                            description = "Completion and failure updates for RAIN video downloads"
+                        }
                     )
-                    .setContentText(refreshed.title.take(120))
-                    .setContentIntent(contentIntent)
-                    .setAutoCancel(true)
-                    .setOnlyAlertOnce(true)
-                    .setCategory(Notification.CATEGORY_STATUS)
-                    .build()
-                notificationManager.notify(refreshed.id.hashCode(), notification)
+    
+                    val openDownloadsIntent = Intent(context, MainActivity::class.java).apply {
+                        action = ACTION_OPEN_DOWNLOADS
+                        putExtra("rain_extra_show_video_downloads", true)
+                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                    val contentIntent = PendingIntent.getActivity(
+                        context,
+                        refreshed.id.hashCode(),
+                        openDownloadsIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val notification = Notification.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle(
+                            if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
+                            else if (refreshed.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
+                            else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
+                        )
+                        .setContentText(
+                            if (succeeded) refreshed.title.take(120)
+                            else refreshed.lastError.ifBlank { refreshed.title }.take(160)
+                        )
+                        .setContentIntent(contentIntent)
+                        .setAutoCancel(true)
+                        .setOnlyAlertOnce(true)
+                        .setCategory(Notification.CATEGORY_STATUS)
+                        .build()
+                    notificationManager.notify(refreshed.id.hashCode(), notification)
+                } finally {
+                    storage.close()
+                }
             } catch (_: Exception) {
                 // Notification failures must not affect the persisted download result.
             } finally {
@@ -96,7 +105,8 @@ class VideoDownloadNotificationReceiver : BroadcastReceiver() {
         val FINAL_STATUSES = setOf(
             VideoStatus.READY,
             VideoStatus.FAILED,
-            VideoStatus.FAILED_CORRUPTED
+            VideoStatus.FAILED_CORRUPTED,
+            VideoStatus.PAUSED_STORAGE
         )
     }
 }
