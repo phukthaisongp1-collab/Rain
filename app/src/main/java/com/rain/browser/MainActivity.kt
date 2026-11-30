@@ -3471,7 +3471,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         super.onRestoreInstanceState(savedInstanceState)
         searchEngine = runCatching {
             SearchEngine.valueOf(savedInstanceState.getString(STATE_SEARCH_ENGINE).orEmpty())
-        }.getOrDefault(SearchEngine.DUCKDUCKGO)
+        }.getOrDefault(SearchEngine.GOOGLE)
         updateSearchEngineButton()
     }
 
