@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#F5C99A"
+        android:strokeColor="#FF49F2FF"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M16,37 Q16,20 32,17 Q48,10 65,18 Q82,23 82,40 L80,69 Q77,86 60,88 L35,88 Q17,85 15,68 Z" />
+    <path
+        android:fillColor="#E98B42"
+        android:strokeColor="#FFFF59D6"
+        android:strokeWidth="2"
+        android:pathData="M13,39 Q10,16 31,10 Q53,1 72,14 Q85,22 83,39 L73,31 Q52,24 31,31 L19,43 Z" />
+    <path
+        android:fillColor="#182449"
+        android:strokeColor="#FF49F2FF"
+        android:strokeWidth="2.6"
+        android:pathData="M19,34 Q19,27 27,27 L43,27 Q49,27 49,34 L49,47 Q49,53 43,53 L27,53 Q19,53 19,46 Z M49,34 Q49,27 56,27 L71,27 Q79,27 79,34 L79,46 Q79,53 71,53 L56,53 Q49,53 49,46 Z" />
+    <path
+        android:fillColor="#49F2FF"
+        android:pathData="M24,33 L42,33 L42,46 L24,46 Z M55,33 L74,33 L74,46 L55,46 Z" />
+    <path
+        android:fillColor="#A98BFF"
+        android:pathData="M27,35 L34,35 L27,43 Z M58,35 L66,35 L58,43 Z" />
+    <path
+        android:fillColor="#FF59D6"
+        android:pathData="M12,35 Q5,35 5,45 L5,58 Q5,67 14,67 L19,64 L19,39 Z M82,35 Q91,35 91,45 L91,58 Q91,67 82,67 L77,64 L77,39 Z" />
+    <path
+        android:fillColor="#182449"
+        android:pathData="M29,62 Q34,58 39,62 L38,69 Q33,73 29,68 Z M57,62 Q62,58 67,62 L67,68 Q62,73 58,69 Z" />
+    <path
+        android:fillColor="#FF8BBE"
+        android:pathData="M20,68 Q26,64 31,69 Q30,75 24,75 Q19,74 20,68 Z M66,69 Q72,64 77,68 Q78,74 72,75 Q66,75 66,69 Z" />
+    <path
+        android:fillColor="#604B4B"
+        android:pathData="M43,72 Q48,76 53,72 Q53,79 48,79 Q43,79 43,72 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,34 L30,32 L31,36 Z M58,34 L61,32 L62,36 Z" />
+</vector>
