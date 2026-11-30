@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** ปรับปรุงตามข้อสรุป CEO ล่าสุด; ใช้เป็นแผนและตารางติดตามงานของ Offline Video
-- **Implementation status:** ยังไม่มีการอนุมัติเริ่มแก้ไข source code จากเอกสารฉบับนี้เพียงอย่างเดียว
+- **Implementation status:** เริ่ม implementation slice แรกแล้วใน Draft PR #75; automated CI #738 กำลังทำงาน
 - **Last updated:** 2026-11-30
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -160,9 +160,9 @@
 | OV-08 | Background | ทำงานต่อเมื่อเปลี่ยน Tab/ออกจาก Player/ปิดแอปตามปกติ/ปัดออกจาก Recent Apps เมื่อ OS อนุญาต | Existing — ต้องตรวจ/ขยาย | Direct/HLS lifecycle และข้อจำกัดอธิบายชัด; ไม่มีการรับประกันเกินจริง |
 | OV-09 | Reboot | หลัง reboot ไม่ auto-resume; แจ้งเมื่อเปิด RAIN | Not started — ต้องเพิ่ม/ยืนยัน | ตรวจ paused/interrupted jobs ตอนเปิดแอปและแสดง Resume action |
 | OV-10 | Storage | ตรวจพื้นที่ก่อนและระหว่างดาวน์โหลด; pause อย่างปลอดภัย | Not started — ต้องเพิ่ม/ขยาย | แจ้งพื้นที่; เก็บ partial ที่ recover ได้; ไม่ลบไฟล์เก่าอัตโนมัติ |
-| OV-11 | Size | ยกเลิกเพดานแอป 4 GB และใช้ 64-bit size handling | Not started — ต้องแก้ | ไม่มี arbitrary app cap; ไม่มี integer overflow; ตรวจ platform/source/storage limits |
-| OV-12 | Retention | เปลี่ยน retention จาก 30 เป็น 7 วัน | Not started — ต้องแก้ | นับจาก verified completion; cleanup และ tests ใช้ค่าเดียวกัน |
-| OV-13 | Like | Like ยกเว้น auto-delete; Unlike เริ่ม 7 วันใหม่ | Existing — ต้องปรับ/ยืนยัน | Like ไม่มี expiry; Unlike ใช้ timestamp ใหม่; cleanup ไม่ลบ active/liked |
+| OV-11 | Size | ยกเลิกเพดานแอป 4 GB และใช้ 64-bit size handling | Implemented in PR #75 — CI pending | ไม่มี arbitrary app cap; ไม่มี integer overflow; ตรวจ platform/source/storage limits |
+| OV-12 | Retention | เปลี่ยน retention จาก 30 เป็น 7 วัน | Implemented in PR #75 — CI pending | นับจาก verified completion; cleanup และ tests ใช้ค่าเดียวกัน |
+| OV-13 | Like | Like ยกเว้น auto-delete; Unlike เริ่ม 7 วันใหม่ | Existing behavior retained; tests added in PR #75 — CI pending | Like ไม่มี expiry; Unlike ใช้ timestamp ใหม่; cleanup ไม่ลบ active/liked |
 | OV-14 | Menu | เปลี่ยน label ไทย/อังกฤษเป็น วิดีโอออฟไลน์ / Offline Videos | Existing — ต้องปรับ | ใช้ menu entry เดิมและเปิด VideoLibraryActivity เดิม |
 | OV-15 | Player/UI | ใช้ shared Player และ Neon UI/Popup เดิม | **Player completed; Neon dependency in PR #71** | ไม่มี Player/theme/dialog ซ้ำ; behavior เดิมไม่ถดถอย |
 | OV-16 | Privacy | เพิ่ม FLAG_SECURE ใน Offline Player | Not started | Flag ใช้ในขอบเขตหน้าจอเล่น RAIN; ทดสอบ lifecycle/ผลข้างเคียง |
@@ -177,6 +177,14 @@
 - Physical-device acceptance: **Not run** และไม่รวมในเปอร์เซ็นต์ GitHub development
 - OV-19 จะเริ่มได้หลัง implementation และ automated verification เสร็จ และติดตั้งแอปอัปเดตที่ได้รับอนุมัติแล้วเท่านั้น
 - งาน Offline Video แยก denominator จาก Chrome-like Menu 35/35 และ Search Homepage H-01 โดยเด็ดขาด
+
+## 6.1 Implementation activity — 2026-11-30
+
+- Draft PR [#75](https://github.com/phukthaisongp1-collab/Rain/pull/75) created from `main` on branch `feature/offline-video-storage-policy`.
+- Source changes: removed the application-level 4 GB limit from direct MP4/WebM and HLS transfer accounting; retained 64-bit byte counters with overflow guards; made free-space safety-margin addition overflow-safe; changed retention to 7 days after verified completion.
+- Tests added for 7-day retention after verified completion, Like/Unlike expiry behavior, and HLS progress greater than 4 GiB.
+- Android Build CI #738 is running. These tasks remain **pending verification** until the complete workflow passes; no implementation completion is claimed yet.
+- No application update, Official APK, Release, merge, signing, or Keystore changes were made.
 
 ## 7. Acceptance criteria สำหรับ Offline Video
 
