@@ -205,7 +205,10 @@ The following are hard gates; they must not be silently resolved by scraping or 
 - HP-06: Denied/unavailable location offers manual location selection and leaves other dashboard panels usable.
 - HP-07: GLO result display follows the exact Thailand date windows and only shows results confirmed by the official source.
 - HP-08: The Verge displays permitted latest headlines with Thai headline/summary only when an approved translation path is available; original source and URL remain accessible.
-- HP-09: GOAL displays latest Thai football headlines; English-only items are translated only through an approved provider.
+- HP-GOLD-01: Slot 6 displays Thai gold prices and US-market gold prices as clearly distinguished values with source, unit and currency labels.
+- HP-GOLD-02: Slot 6 displays the THB/USD exchange rate with source and update timestamp.
+- HP-GOLD-03: Gold and currency values use only free sources explicitly permitting display in RAIN's public non-commercial Android app; no scraping, paid services or embedded personal secrets.
+- HP-GOLD-04: Delayed, indicative, stale or closed-market values are labeled accurately and never presented as live.
 - HP-10: Each panel has loading, empty, stale, retry and error states; one provider failure does not break the rest of the dashboard.
 - HP-11: No undocumented scraping, paywall bypass, private endpoint reverse engineering, secret embedded in APK, or unauthorized full-article republication.
 - HP-12: Dashboard uses the existing Neon design system and remains accessible at supported screen sizes/font scales.
@@ -213,10 +216,6 @@ The following are hard gates; they must not be silently resolved by scraping or 
 - HP-14: Existing tab/session restoration, bookmarks, downloads, private browsing, menu, update gate and release behavior are not regressed.
 - HP-15: Tests cover date-window boundaries/month rollover, feed parsing, malformed/oversized responses, stale cache, translation failure, location denied, and provider/network errors.
 - HP-16: Documentation records provider terms, attribution, credentials/configuration, data freshness and limitations.
-- HP-GOLD-01: Slot 6 displays Thai gold prices and US-market gold prices as clearly distinguished values with source, unit and currency labels.
-- HP-GOLD-02: Slot 6 displays the THB/USD exchange rate with source and update timestamp.
-- HP-GOLD-03: Gold and currency values use only free sources explicitly permitting display in RAIN's public non-commercial Android app; no scraping, paid services or embedded personal secrets.
-- HP-GOLD-04: Delayed, indicative, stale or closed-market values are labeled accurately and never presented as live.
 
 ## 9. Required implementation research before coding
 
