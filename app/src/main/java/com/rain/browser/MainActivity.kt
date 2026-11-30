@@ -224,7 +224,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         resumeRepository = ResumeRepository(storage)
         tabSessionRepository = TabSessionRepository(storage)
         recentlyClosedRepository = RecentlyClosedRepository(storage)
-        downloadRepository = DownloadRepository(storage)
+        downloadRepository = DownloadRepository(storage, contentResolver)
         tabGroupRepository = TabGroupRepository(storage)
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
@@ -876,7 +876,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 } else {
                     android.text.format.Formatter.formatFileSize(this, entry.bytesDownloaded)
                 }
-                "${entry.title.ifBlank { getString(R.string.download_unknown_file) }}\n${downloadStatusLabel(entry.status)} · $progress"
+                "${entry.title.ifBlank { getString(R.string.download_unknown_file) }}\n${downloadStatusLabel(entry.status, entry.fileAvailable)} · $progress"
             }.toTypedArray()) { _, index ->
                 showDownloadActions(entries[index], manager)
             }
@@ -886,7 +886,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun showDownloadActions(entry: DownloadEntry, manager: DownloadManager) {
         val actions = buildList {
-            if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
+            if (entry.status == DownloadManager.STATUS_SUCCESSFUL && entry.fileAvailable) {
                 add(getString(R.string.downloads_action_open))
             }
             add(getString(R.string.downloads_action_details))
@@ -897,7 +897,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 add(getString(R.string.downloads_action_cancel))
             }
             add(getString(R.string.downloads_action_remove_entry))
-            if (entry.status == DownloadManager.STATUS_SUCCESSFUL) {
+            if (entry.status == DownloadManager.STATUS_SUCCESSFUL && entry.fileAvailable) {
                 add(getString(R.string.downloads_action_delete_file))
             }
         }
@@ -927,7 +927,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.download_unknown_size)
         }
         val details = buildString {
-            appendLine(getString(R.string.downloads_details_status, downloadStatusLabel(entry.status)))
+            appendLine(getString(R.string.downloads_details_status, downloadStatusLabel(entry.status, entry.fileAvailable)))
             appendLine(getString(R.string.downloads_details_source, entry.sourceUrl))
             appendLine(getString(R.string.downloads_details_type, entry.mimeType ?: getString(R.string.download_unknown_type)))
             appendLine(getString(R.string.downloads_details_progress, downloaded, total))
@@ -976,6 +976,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun openDownloadedFile(entry: DownloadEntry, manager: DownloadManager) {
+        if (!entry.fileAvailable) {
+            Toast.makeText(this, R.string.downloads_file_missing, Toast.LENGTH_LONG).show()
+            return
+        }
         val uri = runCatching { manager.getUriForDownloadedFile(entry.id) }.getOrNull()
         if (uri == null) {
             Toast.makeText(this, R.string.downloads_open_failed, Toast.LENGTH_LONG).show()
@@ -993,12 +997,13 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun downloadStatusLabel(status: Int): String = when (status) {
-        DownloadManager.STATUS_PENDING -> getString(R.string.downloads_status_pending)
-        DownloadManager.STATUS_RUNNING -> getString(R.string.downloads_status_running)
-        DownloadManager.STATUS_PAUSED -> getString(R.string.downloads_status_paused)
-        DownloadManager.STATUS_SUCCESSFUL -> getString(R.string.downloads_status_successful)
-        DownloadManager.STATUS_FAILED -> getString(R.string.downloads_status_failed)
+    private fun downloadStatusLabel(status: Int, fileAvailable: Boolean = true): String = when {
+        status == DownloadManager.STATUS_SUCCESSFUL && !fileAvailable -> getString(R.string.downloads_status_missing)
+        status == DownloadManager.STATUS_PENDING -> getString(R.string.downloads_status_pending)
+        status == DownloadManager.STATUS_RUNNING -> getString(R.string.downloads_status_running)
+        status == DownloadManager.STATUS_PAUSED -> getString(R.string.downloads_status_paused)
+        status == DownloadManager.STATUS_SUCCESSFUL -> getString(R.string.downloads_status_successful)
+        status == DownloadManager.STATUS_FAILED -> getString(R.string.downloads_status_failed)
         else -> getString(R.string.downloads_status_unknown)
     }
 
