@@ -205,6 +205,8 @@ class Media3PlayerEngine(
 
     override fun isSeekable(): Boolean = !released && !failed && player.isCurrentMediaItemSeekable
 
+    override fun isLiveStream(): Boolean = !released && !failed && player.isCurrentMediaItemLive
+
     override fun position(): Long =
         if (released || player.currentPosition == C.TIME_UNSET) 0L else player.currentPosition.coerceAtLeast(0L)
 
