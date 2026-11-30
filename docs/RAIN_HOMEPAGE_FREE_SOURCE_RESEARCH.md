@@ -96,13 +96,15 @@ References:
 - https://gdcatalog.glo.or.th/dataset/dataset_c4-9_01/resource/0846af20-af93-498c-91d9-644a885733f7
 - https://gdcatalog.glo.or.th/dataset/dataset_c4-9_01/resource/a4d750a4-f8a0-41f3-b62f-99ad97cd680a
 
-### 2.6 Stocks and charts — no qualifying provider approved yet
+### 2.6 Stocks and charts — both Thailand SET and US markets are required
+
+**Owner decision (2026-11-30):** Display both Thailand's SET market and the US stock market. The two markets must be presented as separate sections because their trading sessions occur at different local times. Show each market's own status (open, closed, pre-market/after-hours only when the source provides it), last update timestamp and data-delay label. Never imply that a stale/closed-market quote is live.
 
 Findings:
-- SET's official API market-data services, including 15-minute delayed data, have published monthly service fees (the current official page lists THB 15,000/month for personal/internal use for its market-data API).
-- TradingView offers free embeddable widgets for charts, market overview and stock-market lists.
-- TradingView's terms limit content/market data to display-only use, require attribution, and state that commercial use of its services/APIs is not permitted without a separate agreement.
-- The current dashboard specification prohibits third-party scripts/remote executable code in the dashboard. TradingView's embeddable widgets rely on externally hosted widget code, so they do not currently meet that constraint without a separately approved isolated integration.
+- SET's official API market-data services require an API key and paid service; the current official pricing research lists THB 15,000/month for personal/internal use. SET's own website offers some market data free to view, but this research has not established a license permitting extraction and redistribution of that data inside RAIN. Treat the official website as a safe navigation fallback unless SET confirms in-app display rights.
+- TradingView offers free embeddable widgets for charts, market overview and stock-market lists. Its display-only/attribution restrictions and embed terms must be checked against native-app use, even though RAIN is confirmed non-commercial. The widgets rely on externally hosted JavaScript and do not meet the current native-dashboard no-third-party-script security constraint without a separately reviewed isolated surface.
+- Twelve Data advertises a free Basic tier with US real-time quotes and a daily request allowance, but current plan/licensing research indicates the free tier is restricted to internal non-display use; it is not cleared for displaying quotes in a public app.
+- Other free API tiers commonly restrict display or redistribution, provide only end-of-day data, or require credentials that must not be embedded in a public APK. A technically callable free endpoint is not sufficient proof of display rights.
 - No undocumented stock-data endpoint or scraping fallback is allowed.
 
 **Recommendation**
@@ -145,7 +147,7 @@ Inspected on `feature/chrome-like-menu-implementation` at `7f55a22f27f9ffd2bb14b
 ## 5. Decisions required before final provider selection/implementation
 
 1. **Confirmed:** RAIN will be strictly non-commercial: no advertising, paid features, subscriptions or other monetization. Confirmed by the owner on 2026-11-30. This permits evaluation of non-commercial-only sources but does not waive any source-specific restrictions.
-2. **Open:** Confirm the stock market/instruments to show (Thailand SET, US indices, or both).
+2. **Confirmed:** Show both Thailand SET and US stock markets in separate panels because their trading hours differ. Exact instruments/watchlist and chart range remain open until data-source rights and coverage are verified.
 3. **Open:** Approve the final source shortlist and any separately isolated official market-widget approach, if a widget is still the only qualifying free chart source.
 
 Implementation remains blocked only on the unresolved category/source and technical approvals above; do not add paid services, secret keys or unauthorized scraping.
