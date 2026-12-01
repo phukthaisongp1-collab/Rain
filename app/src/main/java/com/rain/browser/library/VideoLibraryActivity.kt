@@ -31,6 +31,7 @@ import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
+import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsSegmentDownloader
 import com.rain.browser.downloads.HlsPackageDownloader
