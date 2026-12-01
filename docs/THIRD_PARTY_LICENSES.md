@@ -24,7 +24,7 @@ Upstream notices and license texts:
 - FFmpeg legal considerations: https://www.ffmpeg.org/legal.html
 - FlowVid build notice: https://github.com/flow-vid/flowvid-ffmpeg-android/blob/main/NOTICE
 
-The exact AAR checksum is enforced by `gradle/verification-metadata.xml`. The AAR is retrieved from its immutable versioned release; builds must fail if the artifact checksum does not match.
+The exact AAR checksum is enforced by the `verifyPinnedFfmpegArtifact` Gradle task in `app/build.gradle.kts`. The AAR is retrieved from its immutable versioned release; Android builds must fail if the artifact checksum does not match.
 
 ## Codec patent notice
 
