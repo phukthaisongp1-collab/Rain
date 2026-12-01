@@ -38,3 +38,8 @@ This dependency does not change RAIN's application ID, Android Keystore, Signing
 ## In-app license access
 
 The complete FFmpeg LGPL 2.1 text, AndroidX Media Apache 2.0 text and FlowVid build notice are packaged in `app/src/main/assets/licenses/`. Users can open them from **Settings → Open-source licenses**. The app presents the full texts in a selectable, scrollable dialog.
+
+
+## FlowVid build tooling license
+
+The FlowVid build scripts and documentation are MIT-licensed. The bundled FFmpeg library and AndroidX Media wrapper remain under their respective LGPL 2.1-or-later and Apache 2.0 licenses. The MIT license text is packaged at `app/src/main/assets/licenses/FlowVid-MIT-LICENSE.txt`.
