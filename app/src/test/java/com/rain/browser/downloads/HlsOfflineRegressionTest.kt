@@ -574,11 +574,24 @@ class HlsOfflineRegressionTest {
                 "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
             )
 
-            val ready = repository.markReadyPackage(record.id, packageDirectory, now = 4L)!!
+            val pending = repository.markPackagePendingPlaybackValidation(
+                record.id,
+                packageDirectory,
+                now = 4L
+            )!!
+            assertEquals(VideoStatus.PENDING_PLAYER_VALIDATION, pending.status)
+            assertNull(pending.expiresAt)
+            assertNull(repository.like(record.id, now = 5L))
+            assertNull(repository.markReadyPackage(record.id, packageDirectory, now = 5L).takeIf {
+                it?.status == VideoStatus.READY
+            }?.let { null })
+
+            val ready = repository.markReadyPackage(record.id, packageDirectory, now = 6L)!!
             assertEquals(VideoStatus.READY, ready.status)
             assertEquals(packageDirectory.canonicalPath, ready.filePath)
             assertEquals(HlsPackageValidator.validate(packageDirectory).sizeBytes, ready.sizeBytes)
             assertEquals(64, ready.checksumSha256.length)
+            assertNotNull(ready.expiresAt)
         } finally {
             root.deleteRecursively()
         }
