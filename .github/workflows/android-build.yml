@@ -119,7 +119,6 @@ jobs:
         with:
           name: rain-android-build
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
             app/build/reports/lint-results-debug.html
             app/build/test-results/testDebugUnitTest/*.xml
             app/build/outputs/androidTest-results/connected/**/*.xml
