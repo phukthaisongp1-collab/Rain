@@ -3515,9 +3515,14 @@ class MainActivity : Activity(), WebViewCallbacks {
                             candidate.url,
                             candidate.mimeType ?: "video/*",
                             pending.payload,
-                            pending.handoffKey,
-                            complete
-                        )
+                            pending.handoffKey
+                        ) { started ->
+                            complete(started)
+                            if (started) {
+                                onlinePipelineSessions.remove(session.id)
+                                pendingOnlineHandoffs.remove(pending.handoffKey)
+                            }
+                        }
                     }
                 }
 
