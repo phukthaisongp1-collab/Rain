@@ -4,6 +4,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URI
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.LinkedHashMap
 import java.util.Locale
@@ -606,7 +607,10 @@ object HlsPackageValidator {
             }
             totalBytes = Math.addExact(totalBytes, file.length())
             val relative = file.relativeTo(root).invariantSeparatorsPath
-            digest.update(relative.toByteArray(Charsets.UTF_8))
+            val relativeBytes = relative.toByteArray(Charsets.UTF_8)
+            digest.update(ByteBuffer.allocate(Long.SIZE / Byte.SIZE).putLong(relativeBytes.size.toLong()).array())
+            digest.update(relativeBytes)
+            digest.update(ByteBuffer.allocate(Long.SIZE / Byte.SIZE).putLong(file.length()).array())
             FileInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
