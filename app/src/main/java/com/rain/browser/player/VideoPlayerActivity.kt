@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.app.RemoteAction
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.net.Uri
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Icon
@@ -50,8 +51,13 @@ class VideoPlayerActivity : Activity() {
         window.statusBarColor = Color.rgb(7, 11, 32)
         window.navigationBarColor = Color.rgb(7, 11, 32)
 
-        val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "วิดีโอ" }
+        val selectedUri = intent.getStringExtra(EXTRA_CONTENT_URI)
+        if (!selectedUri.isNullOrBlank()) {
+            startSelectedMedia(selectedUri, title, intent.getStringExtra(EXTRA_MIME_TYPE).orEmpty())
+            return
+        }
+        val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
         videoId = intent.getStringExtra(EXTRA_VIDEO_ID).orEmpty()
         val asset = File(path)
         val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
@@ -161,6 +167,57 @@ class VideoPlayerActivity : Activity() {
                 startPlayerWhenResumed(asset, playbackSource, title, record, isHlsPackage)
             }
         }
+    }
+
+    private fun startSelectedMedia(rawUri: String, title: String, declaredMimeType: String) {
+        val uri = runCatching { Uri.parse(rawUri) }.getOrNull()
+        if (uri == null || !uri.scheme.equals("content", true)) {
+            showSelectedMediaError()
+            return
+        }
+        val prefix = runCatching {
+            contentResolver.openInputStream(uri)?.use { it.readNBytes(376) }
+        }.getOrNull()
+        if (prefix == null) {
+            showSelectedMediaError()
+            return
+        }
+        val container = VideoContainerValidator.detect(prefix)
+        val providerMime = runCatching { contentResolver.getType(uri).orEmpty() }.getOrDefault("")
+        val mimeType = VideoContainerValidator.normalizeMimeType(declaredMimeType)
+            ?: VideoContainerValidator.normalizeMimeType(providerMime)
+            ?: VideoContainerValidator.mimeTypeForContainer(container)
+        if (container == VideoContainerValidator.Container.UNKNOWN ||
+            mimeType == null ||
+            !VideoContainerValidator.matchesMime(mimeType, container)
+        ) {
+            showSelectedMediaError()
+            return
+        }
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        hideSystemBars()
+        playerView = RainPlayerView(
+            host = this,
+            source = uri.toString(),
+            mimeType = mimeType,
+            title = title,
+            onClose = { finish() },
+            onPlaybackError = { reason ->
+                Toast.makeText(this, "เล่นไฟล์นี้ไม่ได้: $reason", Toast.LENGTH_LONG).show()
+                finish()
+            }
+        )
+        setContentView(playerView)
+    }
+
+    private fun showSelectedMediaError() {
+        Toast.makeText(
+            this,
+            getString(R.string.video_local_file_unsupported),
+            Toast.LENGTH_LONG
+        ).show()
+        finish()
     }
 
     private fun showValidationLoading() {
@@ -408,6 +465,8 @@ class VideoPlayerActivity : Activity() {
         const val EXTRA_PATH = "com.rain.browser.player.FILE_PATH"
         const val EXTRA_TITLE = "com.rain.browser.player.TITLE"
         const val EXTRA_VIDEO_ID = "com.rain.browser.player.VIDEO_ID"
+        const val EXTRA_CONTENT_URI = "com.rain.browser.player.CONTENT_URI"
+        const val EXTRA_MIME_TYPE = "com.rain.browser.player.MIME_TYPE"
         private const val ACTION_PLAY = "com.rain.browser.player.PIP_PLAY"
         private const val ACTION_PAUSE = "com.rain.browser.player.PIP_PAUSE"
     }
