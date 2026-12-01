@@ -130,7 +130,7 @@ class VideoPlayerActivity : Activity() {
                     directFileValid
                 }
 
-            if (!valid || record == null) {
+            if (!valid) {
                 when (record?.status) {
                     VideoStatus.PENDING_PLAYER_VALIDATION ->
                         repository?.markCorrupted(
