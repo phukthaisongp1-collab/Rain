@@ -40,14 +40,14 @@ class Media3PlayerEngine(
 
     private val trackSelector = DefaultTrackSelector(context.applicationContext)
     private val loadControl = DefaultLoadControl.Builder()
-        // Keep a useful ahead-buffer while paused without attempting to cache an entire movie in RAM.
+        // Allow useful ahead-buffering while respecting Media3's track-based memory target.
         .setBufferDurationsMs(
             MIN_BUFFER_DURATION_MS,
             MAX_BUFFER_DURATION_MS,
             BUFFER_FOR_PLAYBACK_MS,
             BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
         )
-        .setPrioritizeTimeOverSizeThresholds(true)
+        .setPrioritizeTimeOverSizeThresholds(false)
         .build()
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
         .setTrackSelector(trackSelector)
