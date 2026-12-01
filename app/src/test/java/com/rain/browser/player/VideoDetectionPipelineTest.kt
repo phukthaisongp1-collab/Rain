@@ -124,6 +124,32 @@ class VideoDetectionPipelineTest {
     }
 
     @Test
+    fun cancellingExternalPlayerPromptContinuesAtMethodSix() {
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                callback(
+                    when (method) {
+                        VideoDetectionPipeline.Method.HTML5_VIDEO -> VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/consented.mp4")
+                        )
+                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER -> VideoDetectionPipeline.Result.UserActionRequired
+                        else -> VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onUserAction = { _, _, _, complete ->
+                complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
+            }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("tab-video-6", 6L))
+
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
+    @Test
     fun ignoresLateCallbacksAfterSessionCancellation() {
         lateinit var lateCallback: (VideoDetectionPipeline.Result) -> Unit
         val attempted = mutableListOf<VideoDetectionPipeline.Method>()
