@@ -29,6 +29,8 @@ import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.HlsPackageValidator
 import com.rain.browser.downloads.ManagedVideoPathPolicy
+import com.rain.browser.downloads.VideoChecksum
+import com.rain.browser.downloads.VideoContainerValidator
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -71,6 +73,8 @@ class VideoPlayerActivity : Activity() {
             val record = runCatching { repository?.get(videoId) }.getOrNull()
             val isHlsRecord = record?.mimeType == HLS_MEDIA_MIME_TYPE
             val isHlsPackage = isHlsRecord && asset.isDirectory
+            val isPendingFileValidation = !isHlsRecord &&
+                record?.status == VideoStatus.PENDING_PLAYER_VALIDATION
             val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, asset)
             val recordPathMatches = record != null &&
                 runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false)
@@ -82,6 +86,26 @@ class VideoPlayerActivity : Activity() {
                 null
             }
             val playbackSource = if (isHlsPackage) File(asset, "master.m3u8") else asset
+            val directFileValid = if (record != null && asset.isFile) {
+                val prefix = runCatching {
+                    asset.inputStream().use { it.readNBytes(376) }
+                }.getOrNull()
+                val container = prefix?.let(VideoContainerValidator::detect)
+                    ?: VideoContainerValidator.Container.UNKNOWN
+                val checksumValid = if (record.checksumSha256.isBlank()) {
+                    record.status == VideoStatus.READY
+                } else {
+                    runCatching {
+                        VideoChecksum.sha256(asset).equals(record.checksumSha256, ignoreCase = true)
+                    }.getOrDefault(false)
+                }
+                asset.length() > 0L &&
+                    record.sizeBytes == asset.length() &&
+                    VideoContainerValidator.matchesMime(record.mimeType, container) &&
+                    checksumValid
+            } else {
+                false
+            }
             val valid = pathIsManaged && record != null && statusAllowed && recordPathMatches &&
                 if (isHlsPackage) {
                     validation != null &&
@@ -89,7 +113,7 @@ class VideoPlayerActivity : Activity() {
                         validation.checksumSha256 == record.checksumSha256 &&
                         playbackSource.isFile
                 } else {
-                    asset.isFile && asset.length() > 0L && record.sizeBytes == asset.length()
+                    directFileValid
                 }
 
             if (!valid || record == null) {
@@ -98,7 +122,11 @@ class VideoPlayerActivity : Activity() {
                         repository?.markCorrupted(
                             videoId,
                             asset,
-                            "HLS package is missing or failed integrity validation."
+                            if (isHlsPackage) {
+                                "HLS package is missing or failed integrity validation."
+                            } else {
+                                "Video file is missing or failed container/checksum validation."
+                            }
                         )
                     VideoStatus.READY ->
                         repository?.markReadyCorrupted(
@@ -209,15 +237,20 @@ class VideoPlayerActivity : Activity() {
                 persistenceWorker.execute { repository?.updatePlaybackState(videoId, position) }
             },
             onPlaybackPrepared = {
-                if (isHlsPackage && record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                if (record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                    val preparedDurationMs = playerView?.duration() ?: 0L
                     persistenceWorker.execute {
-                        val ready = repository?.markReadyPackage(videoId, asset)
+                        val ready = if (isHlsPackage) {
+                            repository?.markReadyPackage(videoId, asset)
+                        } else {
+                            repository?.markReadyFile(videoId, asset, preparedDurationMs)
+                        }
                         if (ready?.status != VideoStatus.READY) {
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
                                     Toast.makeText(
                                         this,
-                                        "ตรวจสอบแพ็กเกจไม่สำเร็จ จึงยังไม่ทำเครื่องหมายพร้อมใช้งาน",
+                                        "ตรวจสอบไฟล์ด้วย RAIN Player ไม่สำเร็จ จึงยังไม่ทำเครื่องหมายพร้อมใช้งาน",
                                         Toast.LENGTH_LONG
                                     ).show()
                                 }
