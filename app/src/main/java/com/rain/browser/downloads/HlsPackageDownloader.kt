@@ -141,9 +141,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 }
             }
         }
-        var totalBytes = 0L
-        var completed = 0
-        var totalObserved = 0
+        var completed = captured.values.sumOf { it.size }
+        var totalObserved = completed
+        var totalBytes = directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
         var pollMillis = 2_000L
 
         while (true) {
@@ -159,6 +159,12 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 pollMillis = (parsed.targetDurationSeconds * 500.0).toLong().coerceIn(1_000L, 10_000L)
                 val known = captured.getValue(stream.key)
                 val newSegments = parsed.segments.filter { it.sequence !in known }
+                val lastCapturedSequence = known.keys.maxOrNull()
+                if (lastCapturedSequence != null && newSegments.isNotEmpty()) {
+                    require(newSegments.first().sequence <= lastCapturedSequence + 1L) {
+                        "HLS Live playlist window skipped uncaptured media; RAIN will not finalize an incomplete capture."
+                    }
+                }
                 totalObserved = safeIntAdd(totalObserved, newSegments.size)
                 if (newSegments.isNotEmpty()) {
                     val finiteBatch = parsed.copy(
@@ -301,7 +307,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             "HLS initialization map package is incomplete."
         }
         return maps.mapIndexed { index, map ->
-            val name = "init-map-%02d.bin".format(Locale.ROOT, index)
+            val name = "init-map-${resourceKey(map.url, map.key).take(20)}.bin"
             copyManaged(download.initializationMapFiles[index], File(destination, name), destination.parentFile!!)
             resourceKey(map.url, map.key) to name
         }.toMap()
