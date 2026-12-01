@@ -775,6 +775,7 @@ class RainPlayerView(
     }
 
     fun isPlaying(): Boolean = engine?.isPlaying() == true
+    fun duration(): Long = engine?.duration() ?: 0L
     fun shouldResumePlayback(): Boolean = shouldPlayWhenReady
 
     fun setPlaybackFromPip(playing: Boolean) {
