@@ -989,3 +989,37 @@ This section supersedes prior PR #87 open/unmerged and exact-head-CI-pending sna
 - PR #86 remains open/unmerged; no approval to merge it is implied.
 - No version metadata, Keystore, Signing Certificate, application ID or Release workflow changes were made by PR #87.
 - No Official APK or GitHub Release was published.
+
+
+## 43. Android Release corresponding-source assets — impact and rollback plan — 2026-12-02
+
+**Owner approval:** Prepare documentation assessing the impact and rollback path for a possible future LGPL corresponding-source asset addition to the Android Release process.
+
+| Item | Status | Evidence / next action |
+|---|---|---|
+| Current workflow inspected | Complete | `.github/workflows/android-release.yml`, blob SHA `77f5f42bc93f6a8e3bab256ea4ffbd6d21b3bb8a` on main commit `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`. |
+| Impact report | Written | `docs/ANDROID_RELEASE_SOURCE_ASSETS_IMPACT_REPORT_2026-12-02.md`. |
+| Rollback plan | Written | `docs/ANDROID_RELEASE_SOURCE_ASSETS_ROLLBACK_PLAN_2026-12-02.md`. |
+| Workflow implementation | Not started / not authorized | Requires a separate implementation specification and approval. |
+| Keystore / Signing Certificate / app ID | Unchanged | Preserve original Keystore, certificate SHA-256, and `com.rain.browser`. |
+| APK version metadata | Unchanged | Current workflow baseline checks versionCode 8 / versionName 0.1.7; no metadata edits in this documentation task. |
+| Release workflow | Unchanged | No YAML edits and no production workflow dispatch. |
+| Official APK / GitHub Release | Not created | No tag pushed and no Release publication. |
+| PR / merge | Documentation is in PR #88 | PR #88 remains open/unmerged; no merge approval is implied. |
+
+### Current workflow facts captured
+
+The existing workflow is a single `signed-release` job. It restores the configured signing key from GitHub Actions secrets, builds and verifies the signed APK, checks the pinned certificate and app identity/version, prepares APK/checksum/update metadata on `v*` tags, publishes or updates the GitHub Release for tags, uploads a 14-day signed APK Actions artifact, and removes the temporary keystore.
+
+### Design direction and unresolved decisions
+
+- Keep APK build/signing and all protected identity checks unchanged.
+- Add only the approved source archive, manifest and checksum preparation/validation.
+- Do not expose signing secrets to source-packaging logic.
+- Recommended safety policy: block public Release publication if required source assets are absent, corrupt or inconsistent with the APK candidate.
+- Decide in a separate spec whether source assets apply to tag Releases only or also manual signed artifacts; how source archives are assembled; the exact asset/manifest schema; source-offer location/retention; and the required reproducibility standard.
+- A source checksum alone is not a source rebuild and does not establish LGPL compliance. Qualified LGPL Section 6, notices/terms and codec-patent review remain necessary.
+
+### Next action
+
+Review the impact and rollback documents. Only after the open design decisions are resolved and the owner separately approves implementation may a workflow PR be prepared. Do not merge or publish without the relevant separate approvals.
