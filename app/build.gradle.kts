@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -89,11 +91,11 @@ val ffmpegArtifactVerification = configurations.create("ffmpegArtifactVerificati
 
 dependencies.add(ffmpegArtifactVerification.name, libs.media3.ffmpeg)
 
-val verifyPinnedFfmpegArtifact by tasks.registering {
+val verifyPinnedFfmpegArtifact = tasks.register("verifyPinnedFfmpegArtifact") {
     inputs.files(ffmpegArtifactVerification)
     doLast {
         val artifact = ffmpegArtifactVerification.singleFile
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = MessageDigest.getInstance("SHA-256")
             .digest(artifact.readBytes())
             .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         val expected = "358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c"
