@@ -326,3 +326,18 @@ Run these in the consolidated physical-device Phase 6 pass only after an authori
 - Regression test `persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode` is included.
 - Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI after this documentation update remains required.
 - HLS-L11 and all other device tests remain Not run until the authorized 0.1.7 update is installed and its version/build recorded.
+
+### Fullscreen source timer restart — target 0.1.7
+
+- [ ] E63 During website fullscreen, change the active source before the five-second prompt timer expires. Confirm the previous timer is canceled and the new source receives a full five-second interval; no early or duplicate prompt appears. Exit fullscreen before the new interval expires and confirm the prompt is canceled.
+
+**Reference:** RAIN_VIDEO_PLAYER_SPEC.md Section 19 / VP-AC-54. Run only after an authorized 0.1.7 update is installed and its installed version/build is recorded.
+
+## Final PR #83 handoff correction — 2026-12-01
+
+- Fixed the fullscreen source-session timer behavior in MainActivity.kt commit 7439d04766f5ce0ceb30558e494abba1fb622151.
+- Set candidate app metadata to versionName 0.1.7 / versionCode 8 in commit 25cd01578d27ad5a267adb44a899bd7419165822.
+- Updated README configuration and protected signing/security notes in commit b3329ad3bbbf49388342abad9a4947febc346185.
+- Android Build #1144 (run 46625756364) was cancelled during lint/build and does not satisfy Gate 2. Keep Gate 2 unchecked until a new Android Build passes on the exact final PR #83 head.
+- Gate 1 is complete after implementation and documentation synchronization. Gates 3–5 and all physical-device acceptance cases remain Not run until the authorized 0.1.7 update is prepared, installed over the existing app, and its installed version/build are recorded.
+- PR #83 remains Draft/open/unmerged. No PR merge, Official APK/GitHub Release, signing identity or Release workflow change is authorized.
