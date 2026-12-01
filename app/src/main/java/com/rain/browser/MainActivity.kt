@@ -3472,7 +3472,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
                 .setMessage(
                     "วิดีโอจะเล่นผ่าน RAIN Player ไม่ว่าคุณจะเลือกเก็บไว้ออฟไลน์หรือไม่" +
-                        if (host.isNotBlank()) "\\nแหล่งวิดีโอ: $host$path" else ""
+                        if (host.isNotBlank()) "\nแหล่งวิดีโอ: $host$path" else ""
                 )
                 .setPositiveButton("เก็บไว้ดูออฟไลน์") { _, _ ->
                     pendingOnlineHandoffs.remove(handoffKey)
