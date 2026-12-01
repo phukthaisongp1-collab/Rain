@@ -426,18 +426,18 @@ Do not mark a video Offline-ready while only partially captured. If RAIN can pla
 
 | Task | Area | Scope | Status | Acceptance |
 |---|---|---|---|---|
-| OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Not yet implemented / source audit required** | VP-AC-22, 26, 31 |
-| OV-28 | Full-source MP4/WebM and HLS VOD | Verify complete-source acquisition independent of watched position; HLS Master/rendition/audio/subtitle parity; integrity and finalization | **Not yet implemented / source audit required** | VP-AC-23, 24, 25, 28 |
-| OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not yet implemented / technical design required** | VP-AC-27 |
-| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Specification approved; implementation pending** | VP-AC-30 |
-| OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **Specification approved; tests pending** | VP-AC-28, 29 |
-| OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Specification added; implementation/source audit pending** | VP-AC-32, 33, 34 |
+| OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Existing DownloadManager + foreground HLS service architecture source-audited; lifecycle acceptance pending** | VP-AC-22, 26, 31 |
+| OV-28 | Full-source MP4/WebM and HLS VOD | Acquire full MP4/WebM source; save selected finite HLS media playlist; complete HLS Master/separate audio/subtitle rendition parity; integrity and finalization | **MP4/WebM full-source path and selected HLS media-playlist path exist; separate audio/subtitle rendition parity remains open; acceptance pending** | VP-AC-23, 24, 25, 28 |
+| OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not implemented; Live playback works where supported, but Offline capture/finalization remains open** | VP-AC-27 |
+| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; CI pending** | VP-AC-30 |
+| OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **State boundaries and honest unsupported-source handling documented; end-to-end parity tests pending** | VP-AC-28, 29 |
+| OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Implemented in PlayerEngine/Media3/RainPlayerView; unit tests added; exact-head CI and device acceptance pending** | VP-AC-32, 33, 34 |
 
 These are additions to OV-20–OV-26, not replacements. Do not mark any new task complete based only on documentation or CI.
 
 ### 16.6 Acceptance and test requirements
 
-See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-AC-22 through VP-AC-31. Add corresponding real-device cases to Phase 6 Batch E, but execute them only after the authorized update is installed and its version recorded.
+See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-AC-22 through VP-AC-36. Add corresponding real-device cases to Phase 6 Batch E, but execute them only after the authorized update is installed and its version recorded.
 
 ### 16.7 Scope and safety
 
@@ -479,3 +479,44 @@ See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-A
 - **OV-32 / VP-AC-34:** Buffer state and persistent Save Offline progress/readiness remain separate; full buffer alone never marks a video Offline-ready.
 
 **Implementation status:** Documentation/specification only. OV-32 is not implemented or source-verified by this update.
+
+
+## 18. Integrated RAIN Player implementation update — 2026-12-01
+
+The CEO authorized the combined Player + Offline Save work to be handled as one integrated delivery. Source changes below are committed to PR #83's working branch; this section does not claim all parity tasks are complete.
+
+### 18.1 Implemented source changes on the current branch
+
+- Shared Player exposes actual buffered position from Media3 and renders the classic two-layer timeline: red played progress and gray buffered-ahead progress.
+- Media3 LoadControl is bounded to a 120-second maximum ahead-buffer. Pause may continue loading until the configured target or source/network limit; full-movie RAM buffering is not attempted.
+- Timeline math is clamped and overflow-safe, with unit tests for progress separation, clamping, unknown duration, and large values.
+- HLS playback follows at most five safe redirects; each destination is checked for URL policy, HTTPS downgrade, DNS, and connected socket safety.
+- Native takeover no longer uses page-wide PerformanceResourceTiming candidates to guess a Blob source. Only exact supported media URLs are eligible; unresolved Blob/opaque sources remain on the website player.
+- Save Offline wording has been applied to player prompts, confirmations, Video Library labels/status, reboot-resume strings, and HLS foreground notifications. Generic browser file downloads remain unchanged.
+- HLS playback may support Master playlists and separate tracks through Media3, but Offline Save currently uses a selected finite media playlist. Master playlists with separate audio/subtitle renditions and HLS Live capture remain unsupported for Offline Save and must be shown as parity limitations.
+
+### 18.2 Background and complete-source behavior audit
+
+- Direct MP4/WebM uses Android DownloadManager to acquire the complete source independently of the Player position and continues independently of the Activity/WebView lifecycle under Android's own execution policy.
+- HLS VOD uses the existing foreground HLS service and segment downloader, separate from the Player lifecycle. Process-death/reboot behavior remains subject to the existing explicit-resume policy and platform restrictions.
+- A completed item is only marked READY after file/container/media inspection, checksum calculation, and managed-file promotion. The shared Offline Player checks the managed path and saved record before opening.
+- This does **not** establish a guarantee against Force Stop, OEM battery restrictions, network/source loss, expired URLs, Android foreground-service limits, or storage exhaustion.
+
+### 18.3 Remaining work before GitHub development can be declared complete
+
+1. Exact-head Android CI for all latest code and documentation commits.
+2. Source review of the integrated branch and correction of any CI/runtime findings.
+3. Close the supported Offline Save parity gap for HLS separate audio/subtitle renditions or retain an explicit, user-visible limitation and scope decision.
+4. Design/implement HLS Live capture and finalization if it remains in the approved 0.1.7 acceptance scope; it is not implemented by this update.
+5. Add/complete automated tests for background recovery and supported-source parity where testable without a physical device.
+6. Update all task statuses only against actual source and CI evidence.
+
+### 18.4 Acceptance boundary
+
+- OV-32 is implemented in source but remains CI/device unverified until the exact candidate CI passes and Phase 6 is run after an authorized update install.
+- OV-27 and OV-28 are partially supported by existing code and require integrated acceptance; they are not marked fully complete.
+- OV-29 remains not implemented for Offline Save.
+- OV-30 source copy is updated; CI remains pending.
+- OV-31 remains open pending end-to-end parity evidence.
+- Physical-device acceptance remains a separate workstream and must wait until the authorized 0.1.7 update is installed.
+- PR #83 remains Draft/open/unmerged. No Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow, or main-branch change is authorized by this update.
