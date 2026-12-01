@@ -765,4 +765,4 @@ This section supersedes the Section 26 planning-only statement following the own
 - Container signature and MIME validation covers MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS. ASF/WMV remain outside the verified set.
 - HLS package READY gating, Offline authorization, managed storage validation, DNS/redirect checks, token restrictions and DRM/authentication/paywall protections remain unchanged.
 - Third-party LGPL/Apache/MIT texts are packaged in app assets and accessible from Settings. Final LGPL relinking/source compliance and codec patent review remain required before public distribution.
-- See Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the implementation record and FC-AC-01–FC-AC-13 acceptance criteria.
+- See Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the implementation record and FC-AC-01–FC-AC-18 acceptance criteria.
