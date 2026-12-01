@@ -691,3 +691,32 @@ This update supersedes any earlier wording that implied recovery could skip miss
 - GitHub source implementation and automated verification for this lifecycle change are complete. Add/execute the physical-device case only after the authorized 0.1.7 update is installed: open an offline asset while validation is still pending; verify exactly one Player start after resume; separately leave/destroy before validation completes and verify no delayed Player start occurs.
 - HLS-P01–P12, HLS-L01–L11, Phase 6 and visual/device acceptance remain Not run until the installed candidate version/build is recorded.
 - PR #83 remains Draft/open/unmerged. No Official APK/GitHub Release, merge, signing identity, application ID or Release workflow change is authorized.
+
+## 36. Offline Video GitHub implementation closeout — 2026-12-01
+
+This section supersedes older task-table entries above that say exact-head CI is pending for the integrated PR #83 candidate. Historical statuses remain as records of earlier implementation stages.
+
+| Task | Current GitHub development status | Remaining physical-device acceptance |
+|---|---|---|
+| OV-20 | Source/engine audit complete | None beyond consolidated acceptance |
+| OV-21 | Detection, source resolution and exact-source checks implemented | Cross-site compatibility |
+| OV-22 | Fullscreen prompt, Accept/Decline and shared Player takeover implemented | Takeover/restore behavior |
+| OV-23 | Media3 MP4/WebM/HLS playback path implemented | Codec/source/device compatibility |
+| OV-24 | Shared Player UX, Neon controls and responsive source implementation complete | Visual/accessibility review |
+| OV-25 | Regression tests included; Android Build #1161 passed on exact reviewed source head | No outstanding GitHub CI task on that source head |
+| OV-26 | Format/codec support survey documented; decoder expansion not approved | No expansion authorized |
+| OV-27 | Persistent task lifecycle, foreground HLS service, recovery and explicit Resume implemented | Background/reboot/OEM behavior |
+| OV-28 | Full-source MP4/WebM and supported HLS VOD package/rendition implementation complete | Actual source, rendition and offline playback |
+| OV-29 | Consent-based HLS Live package capture, sequence-safe recovery and Stop/end finalization implemented | Live capture/recovery device scenarios |
+| OV-30 | Save Offline wording and consent behavior implemented | UI/device wording review |
+| OV-31 | Source-state separation and acceptance mapping implemented | Unified Online/Offline end-to-end parity remains a Phase 6 acceptance item |
+| OV-32 | Red played / gray buffered timeline and bounded Pause buffering implemented with regression coverage | Real-device buffer behavior |
+| OV-33 | Per-source handoff identity and source replacement observation implemented | Real-device ad-to-content transition cases |
+| VP-AC-54 / E63 | Five-second timer is source-session scoped and restarts for a changed source before prompt display | Real-device timing/source-change case |
+| VP-AC-55 / E64 | Offline Player start is deferred until Activity resume and discarded on destroy | Real-device lifecycle case |
+
+**GitHub implementation and automated verification:** complete for the approved PR #83 0.1.7 scope on source head 5c832ef43bb9144d8371fe7f85ed0816a48e713b. Android Build #1161 (run 46628478957), latest successful job 142578135728, passed lint, debug APK build, unit tests, KVM, Android 16 instrumentation and install/launch smoke.
+
+**Physical-device acceptance:** OV-08, OV-19, OV-31 end-to-end parity, VP-AC-17 onward, HLS-P01–P12, HLS-L01–L11 and Phase 6 remain Not run until the authorized 0.1.7 update is installed over the existing app and the installed version/build are recorded. CI success is not a substitute for those tests.
+
+PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, signing identity, application ID or Release workflow change is authorized.
