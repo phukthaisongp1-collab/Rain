@@ -9,6 +9,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -38,8 +39,19 @@ class Media3PlayerEngine(
     )
 
     private val trackSelector = DefaultTrackSelector(context.applicationContext)
+    private val loadControl = DefaultLoadControl.Builder()
+        // Keep a useful ahead-buffer while paused without attempting to cache an entire movie in RAM.
+        .setBufferDurationsMs(
+            MIN_BUFFER_DURATION_MS,
+            MAX_BUFFER_DURATION_MS,
+            BUFFER_FOR_PLAYBACK_MS,
+            BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+        )
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .build()
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
         .setTrackSelector(trackSelector)
+        .setLoadControl(loadControl)
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
                 DefaultDataSource.Factory(
@@ -214,6 +226,13 @@ class Media3PlayerEngine(
     override fun duration(): Long =
         if (released || player.duration == C.TIME_UNSET) 0L else player.duration.coerceAtLeast(0L)
 
+    override fun bufferedPosition(): Long =
+        if (released || failed || player.bufferedPosition == C.TIME_UNSET) {
+            position()
+        } else {
+            player.bufferedPosition.coerceAtLeast(position())
+        }
+
     override fun isPlaying(): Boolean = !released && player.isPlaying
 
     override fun release() {
@@ -228,6 +247,13 @@ class Media3PlayerEngine(
         if (language == "und") "ไม่ระบุภาษา"
         else Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag("th"))
             .ifBlank { language }
+
+    companion object {
+        private const val MIN_BUFFER_DURATION_MS = 30_000
+        private const val MAX_BUFFER_DURATION_MS = 120_000
+        private const val BUFFER_FOR_PLAYBACK_MS = 1_000
+        private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
+    }
 
     private fun String.toMediaUri(): Uri {
         val parsed = Uri.parse(this)
