@@ -112,8 +112,8 @@ class HlsDownloadService : Service() {
         if (initial.status == VideoStatus.VERIFYING && packageDirectory.isDirectory) {
             val recovered = runCatching { HlsPackageValidator.validate(packageDirectory) }
             if (recovered.isSuccess) {
-                val ready = repository.markReadyPackage(recordId, packageDirectory)
-                if (ready?.status == VideoStatus.READY) {
+                val pending = repository.markPackagePendingPlaybackValidation(recordId, packageDirectory)
+                if (pending?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
                     publishRecordState(recordId)
                     return
                 }
@@ -155,10 +155,10 @@ class HlsDownloadService : Service() {
             cancellation.throwIfCancelled()
             repository.markVerifying(recordId)
             publishProgress(record, result.sizeBytes, result.totalSegments, result.totalSegments)
-            val ready = repository.markReadyPackage(recordId, result.directory)
-                ?: throw IllegalStateException("Unable to save the validated HLS package.")
-            check(ready.status == VideoStatus.READY) {
-                ready.lastError.ifBlank { "HLS package validation failed." }
+            val pending = repository.markPackagePendingPlaybackValidation(recordId, result.directory)
+                ?: throw IllegalStateException("Unable to save the structurally validated HLS package.")
+            check(pending.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                pending.lastError.ifBlank { "HLS package validation failed." }
             }
             val legacyFile = File(managedDirectory, "rain-video-$recordId.mp4")
             if (legacyFile.exists() && ManagedVideoPathPolicy.isManagedFile(managedDirectory, legacyFile)) {
@@ -290,20 +290,27 @@ class HlsDownloadService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val succeeded = record.status == VideoStatus.READY
+        val pendingPlayerValidation = record.status == VideoStatus.PENDING_PLAYER_VALIDATION
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(
-                if (succeeded) android.R.drawable.stat_sys_download_done
+                if (succeeded || pendingPlayerValidation) android.R.drawable.stat_sys_download_done
                 else android.R.drawable.stat_notify_error
             )
             .setContentTitle(
-                if (succeeded) "เก็บวิดีโอออฟไลน์เสร็จแล้ว"
-                else if (record.status == VideoStatus.CANCELED) "ยกเลิกการเก็บวิดีโอแล้ว"
-                else if (record.status == VideoStatus.PAUSED_STORAGE) "หยุดเก็บวิดีโอชั่วคราว: พื้นที่ไม่เพียงพอ"
-                else "เก็บวิดีโอออฟไลน์ไม่สำเร็จ"
+                when {
+                    succeeded -> "เก็บวิดีโอออฟไลน์พร้อมใช้งานแล้ว"
+                    pendingPlayerValidation -> "เก็บแพ็กเกจแล้ว · รอตรวจสอบการเล่น"
+                    record.status == VideoStatus.CANCELED -> "ยกเลิกการเก็บวิดีโอแล้ว"
+                    record.status == VideoStatus.PAUSED_STORAGE -> "หยุดเก็บวิดีโอชั่วคราว: พื้นที่ไม่เพียงพอ"
+                    else -> "เก็บวิดีโอออฟไลน์ไม่สำเร็จ"
+                }
             )
             .setContentText(
-                if (succeeded) record.title.take(120)
-                else record.lastError.ifBlank { record.title }.take(160)
+                when {
+                    succeeded -> record.title.take(120)
+                    pendingPlayerValidation -> "เปิดวิดีโอใน RAIN Player เพื่อตรวจสอบครั้งแรก"
+                    else -> record.lastError.ifBlank { record.title }.take(160)
+                }
             )
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
@@ -376,6 +383,7 @@ class HlsDownloadService : Service() {
         private val ACTIVE_STATUSES = setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
         private val FINAL_STATUSES = setOf(
             VideoStatus.READY,
+            VideoStatus.PENDING_PLAYER_VALIDATION,
             VideoStatus.FAILED,
             VideoStatus.FAILED_CORRUPTED,
             VideoStatus.CANCELED,
