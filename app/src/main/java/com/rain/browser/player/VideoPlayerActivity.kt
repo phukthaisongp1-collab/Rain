@@ -304,7 +304,7 @@ class VideoPlayerActivity : Activity() {
             },
             onPlaybackPrepared = {
                 if (record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
-                    val preparedDurationMs = playerView?.duration() ?: 0L
+                    val preparedDurationMs = (playerView?.duration() ?: 0L).coerceAtLeast(0L)
                     persistenceWorker.execute {
                         val ready = if (isHlsPackage) {
                             repository?.markReadyPackage(videoId, asset)
