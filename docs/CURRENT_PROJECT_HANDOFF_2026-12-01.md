@@ -167,3 +167,21 @@ Preserve those historical records for auditability. For future status changes, a
 ## 8. Quick continuation instruction for the next GPT
 
 > You are continuing the RAIN Browser project in repository phukthaisongp1-collab/Rain. The owner has installed RAIN Browser 0.1.7 (versionCode 8, applicationId com.rain.browser). PRs #78–#83 are merged; latest merge commit is 551fe5a141daa0fd3caa764bcd4c89ae64cb64bf. Android Build #1176 and Signed Release Verification #29 passed on that commit. The signed 0.1.7 APK was delivered as a GitHub Actions artifact, not an Official GitHub Release; v0.1.7 was not published as an Official Release at handoff time. GitHub development through PR #83 is complete, but physical-device acceptance is not fully evidenced. Read this handoff, docs/RAIN_WORKING_RULES_AND_TRACKING.md, the master tracker, and the relevant feature spec before continuing. Ask for or use the owner's latest post-update bug list. Work only on approved scope, use a branch/PR, and do not merge, publish, change signing identity, application ID, or Release workflow without explicit approval. Do not repeat the entire historical audit unless the requested task requires it.
+
+
+---
+
+## 9. Owner-approved RAIN Player fullscreen handoff correction — 2026-12-01 21:32 ICT
+
+This section supersedes older statements in this handoff and the Player specification that require a five-second Save Offline prompt before Online fullscreen takeover.
+
+- Current development branch: `fix/player-fullscreen-handoff-0.1.8`.
+- Base: `main` at `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- Online inline playback remains in the website player. Entering native WebView fullscreen immediately attempts to hand off supported media to the existing shared RAIN Player.
+- Both event orders are handled: an already-known source is handed off when fullscreen starts; a source message received after fullscreen starts triggers the same handoff.
+- No five-second wait or Save Offline prompt is part of playback takeover. Offline saving remains a separate explicit user action.
+- The exact source is still validated and the website video must confirm it has paused before the native Player replaces it. Unsupported sources remain in website playback.
+- Offline playback continues to use the existing shared RainPlayerView / PlayerEngine / Media3 implementation.
+- MainActivity implementation and the Player spec/offline plan have been updated on the branch. Exact-head CI, PR review and physical-device acceptance are pending.
+- PR #86 is a separate documentation PR and remains open/unmerged at the time of this handoff. Do not merge any PR without explicit approval.
+- Preserve the Android Keystore, Signing Certificate, application ID, Release workflow and existing architecture. Do not publish an Official APK/GitHub Release without separate explicit approval.
