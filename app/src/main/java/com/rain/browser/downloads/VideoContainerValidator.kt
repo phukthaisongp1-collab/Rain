@@ -4,7 +4,7 @@ import java.util.Locale
 
 /** Bounded signature checks for the video containers supported by Media3 extractors. */
 object VideoContainerValidator {
-    enum class Container { MP4, EBML, AVI, FLV, MPEG_TS, MPEG_PS, ASF, UNKNOWN }
+    enum class Container { MP4, EBML, AVI, FLV, MPEG_TS, MPEG_PS, UNKNOWN }
 
     fun detect(prefix: ByteArray): Container = when {
         hasMp4FtypBox(prefix) -> Container.MP4
@@ -13,7 +13,6 @@ object VideoContainerValidator {
         hasFlvSignature(prefix) -> Container.FLV
         hasTransportStreamSignature(prefix) -> Container.MPEG_TS
         hasProgramStreamSignature(prefix) -> Container.MPEG_PS
-        hasAsfSignature(prefix) -> Container.ASF
         else -> Container.UNKNOWN
     }
 
@@ -26,7 +25,6 @@ object VideoContainerValidator {
             Container.FLV -> mime == "video/x-flv"
             Container.MPEG_TS -> mime in MPEG_TS_MIME_TYPES
             Container.MPEG_PS -> mime in MPEG_PS_MIME_TYPES
-            Container.ASF -> mime in ASF_MIME_TYPES
             Container.UNKNOWN -> false
         }
     }
@@ -56,8 +54,6 @@ object VideoContainerValidator {
             "flv" -> "video/x-flv"
             "ts", "mts", "m2ts", "m2t" -> "video/mp2t"
             "mpg", "mpeg", "mpe", "vob" -> "video/mpeg"
-            "asf" -> "video/x-ms-asf"
-            "wmv" -> "video/x-ms-wmv"
             else -> null
         }
     }
@@ -69,7 +65,6 @@ object VideoContainerValidator {
         Container.FLV -> "video/x-flv"
         Container.MPEG_TS -> "video/mp2t"
         Container.MPEG_PS -> "video/mpeg"
-        Container.ASF -> "video/x-ms-asf"
         Container.UNKNOWN -> null
     }
 
@@ -85,8 +80,6 @@ object VideoContainerValidator {
         "video/x-flv" -> "flv"
         "video/mp2t" -> "ts"
         "video/mpeg", "video/mp2p" -> "mpg"
-        "video/x-ms-asf" -> "asf"
-        "video/x-ms-wmv" -> "wmv"
         else -> null
     }
 
@@ -123,14 +116,6 @@ object VideoContainerValidator {
             bytes[2] == 0x01.toByte() &&
             bytes[3] == 0xBA.toByte()
 
-    private fun hasAsfSignature(bytes: ByteArray): Boolean {
-        val signature = byteArrayOf(
-            0x30, 0x26, 0xB2.toByte(), 0x75, 0x8E.toByte(), 0x66, 0xCF.toByte(), 0x11,
-            0xA6.toByte(), 0xD9.toByte(), 0x00, 0xAA.toByte(), 0x00, 0x62, 0xCE.toByte(), 0x6C
-        )
-        return bytes.startsWith(signature)
-    }
-
     private fun ByteArray.startsWith(signature: ByteArray): Boolean =
         size >= signature.size && signature.indices.all { this[it] == signature[it] }
 
@@ -145,7 +130,6 @@ object VideoContainerValidator {
     private val AVI_MIME_TYPES = setOf("video/x-msvideo")
     private val MPEG_TS_MIME_TYPES = setOf("video/mp2t")
     private val MPEG_PS_MIME_TYPES = setOf("video/mpeg", "video/mp2p")
-    private val ASF_MIME_TYPES = setOf("video/x-ms-asf", "video/x-ms-wmv")
     private val ALL_VIDEO_MIME_TYPES = MP4_MIME_TYPES + EBML_MIME_TYPES + AVI_MIME_TYPES +
-        setOf("video/x-flv") + MPEG_TS_MIME_TYPES + MPEG_PS_MIME_TYPES + ASF_MIME_TYPES
+        setOf("video/x-flv") + MPEG_TS_MIME_TYPES + MPEG_PS_MIME_TYPES
 }
