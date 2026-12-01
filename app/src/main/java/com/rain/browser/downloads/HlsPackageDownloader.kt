@@ -175,6 +175,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         onProgress: (Progress) -> Unit = {}
     ): Result {
         val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation)
+        markVodCaptureIntent(recordId)
         require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
         var bytes = 0L
         var completed = 0
@@ -212,16 +213,31 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val directory = File(managedDirectory, "rain-hls-$recordId").canonicalFile
         if (!directory.exists()) return false
         require(directory.isDirectory && ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
-            "Existing HLS Live capture directory is unsafe."
+            "Existing HLS capture directory is unsafe."
         }
         val stateFile = File(directory, "capture.properties")
         val temporaryFile = File(directory, "capture.properties.part")
-        return listOf(stateFile, temporaryFile).any { file ->
-            file.exists() && file.isFile && ManagedVideoPathPolicy.isManagedFile(directory, file)
+        val committedMode = readCaptureMode(directory, stateFile)
+        val temporaryMode = readCaptureMode(directory, temporaryFile)
+        require(committedMode == null || temporaryMode == null || committedMode == temporaryMode) {
+            "HLS capture mode metadata conflicts; RAIN will not guess the task type."
         }
+        if (committedMode == "live" || temporaryMode == "live") return true
+        if (committedMode == "vod" || temporaryMode == "vod") return false
+        // A pre-mode capture.properties file is a legacy Live capture marker.
+        // An interrupted temporary state is treated conservatively as Live.
+        return stateFile.exists() || temporaryFile.exists()
     }
 
     fun markLiveCaptureIntent(recordId: String) {
+        markCaptureIntent(recordId, "live")
+    }
+
+    fun markVodCaptureIntent(recordId: String) {
+        markCaptureIntent(recordId, "vod")
+    }
+
+    private fun markCaptureIntent(recordId: String, expectedMode: String) {
         require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
         require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
             "RAIN video storage is not writable."
@@ -229,19 +245,36 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val directory = File(managedDirectory, "rain-hls-$recordId")
         ensurePackageDirectory(managedDirectory, directory)
         val stateFile = File(directory, "capture.properties")
+        val temporaryFile = File(directory, "capture.properties.part")
+        val committedMode = readCaptureMode(directory, stateFile)
+        val temporaryMode = readCaptureMode(directory, temporaryFile)
+        require(committedMode == null || committedMode == expectedMode) {
+            "HLS package capture mode changed; RAIN will not switch an existing task."
+        }
+        require(temporaryMode == null || temporaryMode == expectedMode) {
+            "HLS package temporary capture mode conflicts; RAIN will not switch an existing task."
+        }
+        require(committedMode == null || temporaryMode == null || committedMode == temporaryMode) {
+            "HLS package capture mode metadata conflicts; RAIN will not guess the task type."
+        }
         val state = Properties()
-        if (stateFile.exists()) {
-            require(ManagedVideoPathPolicy.isManagedFile(directory, stateFile)) {
-                "HLS Live capture state is outside the managed package."
-            }
-            FileInputStream(stateFile).use(state::load)
-        }
-        val mode = state.getProperty("mode")
-        require(mode == null || mode == "live") {
-            "HLS package capture mode changed; RAIN will not switch an existing task to Live."
-        }
-        state.setProperty("mode", "live")
+        if (stateFile.exists()) FileInputStream(stateFile).use(state::load)
+        state.setProperty("mode", expectedMode)
         saveCaptureState(directory, stateFile, state)
+    }
+
+    private fun readCaptureMode(directory: File, file: File): String? {
+        if (!file.exists()) return null
+        require(file.isFile && ManagedVideoPathPolicy.isManagedFile(directory, file)) {
+            "HLS capture mode metadata is missing or outside the managed package."
+        }
+        val state = Properties()
+        FileInputStream(file).use(state::load)
+        val mode = state.getProperty("mode")
+        require(mode == null || mode == "live" || mode == "vod") {
+            "HLS capture mode metadata is corrupt."
+        }
+        return mode
     }
 
     fun captureLive(
