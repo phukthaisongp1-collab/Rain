@@ -105,6 +105,12 @@ object HlsPlaylistParser {
                 line.startsWith("#EXT-X-CONTENT-STEERING:", ignoreCase = true) ->
                     throw IllegalArgumentException("ไม่รองรับ HLS Content Steering")
 
+                line.startsWith("#EXT-X-DEFINE:", ignoreCase = true) ->
+                    throw IllegalArgumentException("ไม่รองรับ HLS variable substitution")
+
+                line.startsWith("#EXT-X-IMAGE-STREAM-INF:", ignoreCase = true) ->
+                    throw IllegalArgumentException("ไม่รองรับ HLS image stream")
+
                 line.startsWith("#EXT-X-MEDIA:", ignoreCase = true) -> {
                     val attributes = parseAttributes(line.substringAfter(':'))
                     val type = attributes["TYPE"]?.uppercase(Locale.ROOT)
@@ -164,6 +170,16 @@ object HlsPlaylistParser {
             index++
         }
         require(variants.isNotEmpty()) { "HLS Master Playlist ไม่มี variant ที่รองรับ" }
+        val audioGroups = renditions.filter { it.type == "AUDIO" }.map { it.groupId }.toSet()
+        val subtitleGroups = renditions.filter { it.type == "SUBTITLES" }.map { it.groupId }.toSet()
+        variants.forEach { variant ->
+            require(variant.audioGroup == null || variant.audioGroup in audioGroups) {
+                "HLS variant อ้างถึง AUDIO group ที่ไม่มีอยู่ใน Master Playlist"
+            }
+            require(variant.subtitleGroup == null || variant.subtitleGroup in subtitleGroups) {
+                "HLS variant อ้างถึง SUBTITLES group ที่ไม่มีอยู่ใน Master Playlist"
+            }
+        }
         return HlsParsedPlaylist.Master(variants, renditions)
     }
 
