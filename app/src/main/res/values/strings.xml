@@ -259,4 +259,7 @@
     <string name="offline_resume_after_reboot_action">Resume saving</string>
     <string name="offline_videos_menu">Offline Videos</string>
     <string name="settings_open_source_licenses">Open-source licenses</string>
+    <string name="video_open_local_file">Open local video</string>
+    <string name="video_open_local_file_failed">Could not open the video picker.</string>
+    <string name="video_local_file_unsupported">This file is not a supported or readable video container.</string>
 </resources>
