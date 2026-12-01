@@ -117,7 +117,20 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             FileInputStream(captureStateFile).use(captureState::load)
         }
         streams.forEach { stream ->
+            val sourceStateKey = "source.${stream.key}"
+            val sourceFingerprint = sha256(stream.sourceUrl.toByteArray(Charsets.UTF_8))
+            val savedSourceFingerprint = captureState.getProperty(sourceStateKey)
             val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
+            require(savedSourceFingerprint == null || savedSourceFingerprint == sourceFingerprint) {
+                "HLS Live source rendition changed; RAIN will not mix segments from different sources."
+            }
+            if (savedSourceFingerprint == null) {
+                require(!existingPlaylist.exists()) {
+                    "HLS Live package cannot safely resume without a saved source fingerprint."
+                }
+                captureState.setProperty(sourceStateKey, sourceFingerprint)
+                saveCaptureState(directory, captureStateFile, captureState)
+            }
             if (existingPlaylist.isFile &&
                 ManagedVideoPathPolicy.isManagedFile(directory, existingPlaylist)
             ) {
