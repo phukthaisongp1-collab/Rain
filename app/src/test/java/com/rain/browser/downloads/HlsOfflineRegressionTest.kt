@@ -634,6 +634,22 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun liveInitializationRejectsPartialOrCorruptRenditionBaselines() {
+        validateHlsLiveInitializationState(initialized = null, hasPartialInitialization = false)
+        validateHlsLiveInitializationState(initialized = "true", hasPartialInitialization = true)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            validateHlsLiveInitializationState(initialized = null, hasPartialInitialization = true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validateHlsLiveInitializationState(initialized = "false", hasPartialInitialization = false)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validateHlsLiveInitializationState(initialized = "corrupt", hasPartialInitialization = false)
+        }
+    }
+
+    @Test
     fun persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode() {
         val root = Files.createTempDirectory("rain-hls-live-intent").toFile()
         val downloader = HlsPackageDownloader(root)
