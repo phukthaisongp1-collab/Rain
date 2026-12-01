@@ -52,7 +52,7 @@ RAIN Player uses AndroidX Media3 1.11.1 with the platform decoders preferred. It
 
 The FFmpeg extension is a fallback audio renderer. Android platform decoders remain preferred. It does not provide universal video decoding or add container demuxers. Exact container/codec/profile/device support remains conditional on Media3 extractors and Android decoder capabilities.
 
-The AAR is fetched from a versioned immutable GitHub release and pinned with Gradle dependency verification. See `docs/THIRD_PARTY_LICENSES.md` for attribution, source, license and checksum details. Codec patent rights are separate from copyright licenses and are not granted by this dependency.
+The AAR is fetched from a versioned immutable GitHub release and checked by a pre-build SHA-256 verification task in `app/build.gradle.kts`. See `docs/THIRD_PARTY_LICENSES.md` for attribution, source, license and checksum details. Codec patent rights are separate from copyright licenses and are not granted by this dependency.
 
 
 ## Local video compatibility
