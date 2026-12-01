@@ -269,3 +269,14 @@ This section is the latest status snapshot and supersedes earlier pending/runnin
 - Neon UI boundary: PR #82 was squash-merged with CEO approval as 1014f153728ffd18a9a4497d9fdc02b617a795d4. Automated/source coverage is separate from CEO visual acceptance, which remains pending the authorized device update.
 - Protected constraints remain active: no PR #83 merge, no Official APK/GitHub Release, no Android Keystore or Signing Certificate replacement, no application ID change, no Release workflow change, and no direct main modification is authorized by this status update.
 - PR #83 remains Draft/open/unmerged. Physical-device acceptance is a separate workstream and is not counted against GitHub development completion.
+
+
+## 17. CEO-approved 0.1.7 update preparation — 2026-12-01
+
+- CEO explicitly approved the narrowly scoped update to `.github/workflows/android-release.yml` on `feature/youtube-like-player-takeover-0.1.7`: expected `versionName` changes from `0.1.6` to `0.1.7`, expected `versionCode` from `7` to `8`, and generated APK / checksum / Release title and notes are aligned to `0.1.7`.
+- Workflow change commit: `7043d5dcdd537fb8e57b26b0cda508bbedae65ae`.
+- No workflow trigger, permission, concurrency, signing-secret, Keystore restoration, certificate SHA-256 verification, APK signing, identity verification, artifact upload, or publish condition was changed. Release publication still occurs only for `refs/tags/v*`.
+- Existing in-app updater is present and enabled in the candidate: `UpdateGateActivity` is the manifest Launcher Activity and `AUTO_UPDATE_ENABLED = true`. It checks the latest published GitHub Release, reads `rain-update.json`, downloads the named APK, verifies SHA-256, application ID, version code/name and the pinned Signing Certificate SHA-256, then invokes Android Package Installer for user confirmation.
+- Auto Update implementation was inspected and not otherwise modified. This work only aligns the existing release asset naming/metadata with the 0.1.7 candidate.
+- Exact-head CI is required after these workflow/documentation commits. No signed APK has been built or published by this change. No GitHub Release, Official APK, PR merge, `main` change, Keystore replacement, Signing Certificate replacement or application ID change is authorized.
+- Physical-device update acceptance remains Not run. After a separately authorized 0.1.7 installation is available, record the installed version/build and test both manual installation over 0.1.6 and the in-app update path without uninstalling the existing app.
