@@ -488,7 +488,7 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 ### 18.1 Implemented source changes on the current branch
 
 - Shared Player exposes actual buffered position from Media3 and renders the classic two-layer timeline: red played progress and gray buffered-ahead progress.
-- Media3 LoadControl is bounded to a 120-second maximum ahead-buffer. Pause may continue loading until the configured target or source/network limit; full-movie RAM buffering is not attempted.
+- Media3 LoadControl is bounded to a 120-second maximum ahead-buffer and respects its track-based byte target. Pause may continue loading until the time target, memory target, or source/network limit; high-bitrate media may stop earlier to protect memory.
 - Timeline math is clamped and overflow-safe, with unit tests for progress separation, clamping, unknown duration, and large values.
 - HLS playback follows at most five safe redirects; each destination is checked for URL policy, HTTPS downgrade, DNS, and connected socket safety.
 - Native takeover no longer uses page-wide PerformanceResourceTiming candidates to guess a Blob source. Only exact supported media URLs are eligible; unresolved Blob/opaque sources remain on the website player.
