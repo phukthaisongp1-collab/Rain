@@ -235,7 +235,8 @@ class VideoRepository(
             !checksumSha256.matches(SHA256_PATTERN)
         ) return null
         if (!file.isFile || file.length() <= 0L ||
-            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file) ||
+            !runCatching { File(current.filePath).canonicalFile == file.canonicalFile }.getOrDefault(false)
         ) {
             return failCorrupted(current, "Video file is missing or outside RAIN storage.", now, file)
         }
