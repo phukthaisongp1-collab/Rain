@@ -157,7 +157,8 @@ class VideoDownloadCoordinator(
             bytesDownloaded = 0L,
             totalBytes = validatedSource?.contentLength ?: -1L,
             etag = validatedSource?.etag.orEmpty(),
-            lastModified = validatedSource?.lastModified.orEmpty()
+            lastModified = validatedSource?.lastModified.orEmpty(),
+            mimeType = mime
         )
         if (persisted == null) {
             downloadManager.remove(requestId)
