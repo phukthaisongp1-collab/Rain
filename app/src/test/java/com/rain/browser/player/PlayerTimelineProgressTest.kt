@@ -53,7 +53,7 @@ class PlayerTimelineProgressTest {
             750,
             playerBufferedTimelineProgress(
                 Long.MAX_VALUE / 2L,
-                Long.MAX_VALUE / 4L * 3L,
+                Long.MAX_VALUE - Long.MAX_VALUE / 4L,
                 Long.MAX_VALUE
             )
         )
