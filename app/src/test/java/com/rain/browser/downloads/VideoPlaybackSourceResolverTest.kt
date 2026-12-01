@@ -42,6 +42,22 @@ class VideoPlaybackSourceResolverTest {
     }
 
     @Test
+    fun rejectsSinglePageWideBlobCandidateBecauseItIsNotAssociatedWithTheVideoElement() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                hlsCandidates = listOf("https://media.example/master.m3u8")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoPlaybackSourceResolver.resolve(
+                "blob:https://media.example/opaque-id",
+                directCandidates = listOf("https://media.example/video.mp4")
+            )
+        }
+    }
+
+    @Test
     fun rejectsAmbiguousBlobSourcesInsteadOfSelectingAnUnrelatedStream() {
         assertThrows(IllegalArgumentException::class.java) {
             VideoPlaybackSourceResolver.resolve(
