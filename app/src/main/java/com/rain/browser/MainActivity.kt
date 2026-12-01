@@ -3575,7 +3575,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             pendingOnlineHandoffs.remove(handoffKey)
             startOnlinePlayer(view, elementId, source, mimeType, payload)
             if (saveOffline) {
-                startOfflineSaveForOnlineSource(view, payload, source, format, tab.title)
+                startOfflineSaveForOnlineSource(view, payload, source, format, tab.title, mimeType)
             }
         }
     }
@@ -3585,7 +3585,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         payload: JSONObject,
         source: String,
         knownFormat: VideoPlaybackFormat? = null,
-        pageTitle: String? = null
+        pageTitle: String? = null,
+        resolvedMimeType: String? = null
     ) {
         val tab = tabManager.findByWebView(webView) ?: return
         val title = pageTitle ?: tab.title.ifBlank { "วิดีโอออนไลน์" }
@@ -3597,7 +3598,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                 val detected = DetectedVideoSource(
                     url = source,
                     title = title,
-                    mimeType = payload.optString("mimeType").ifBlank { "video/mp4" },
+                    mimeType = resolvedMimeType
+                        ?: payload.optString("mimeType").ifBlank {
+                            if (source.substringBefore('?').endsWith(".webm", true)) "video/webm"
+                            else "video/mp4"
+                        },
                     videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
                     width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
                     height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
