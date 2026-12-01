@@ -4249,13 +4249,46 @@ class MainActivity : Activity(), WebViewCallbacks {
                     if (resume) video.play().catch(function () {});
                 };
 
-                document.querySelectorAll('video').forEach(function (video) {
+                function observeVideo(video) {
+                    if (!(video instanceof HTMLVideoElement)) return;
                     if (!video.paused) notifyActiveSource(video);
+                }
+
+                function inspectAddedNode(node) {
+                    if (!node || node.nodeType !== Node.ELEMENT_NODE) return;
+                    if (node instanceof HTMLVideoElement) observeVideo(node);
+                    if (node.querySelectorAll) {
+                        node.querySelectorAll('video').forEach(observeVideo);
+                    }
+                }
+
+                // Dynamic players often create or replace their <video> element only
+                // after a user presses Play. Observe DOM/source changes without polling
+                // the whole document or attempting to enter iframe documents.
+                var videoMutationObserver = new MutationObserver(function (records) {
+                    records.forEach(function (record) {
+                        if (record.type === 'childList') {
+                            record.addedNodes.forEach(inspectAddedNode);
+                            return;
+                        }
+                        var target = record.target;
+                        if (!(target instanceof HTMLVideoElement)) return;
+                        notifiedSourceByVideo.delete(target);
+                        notifyActiveSource(target, activeVideo === target);
+                    });
                 });
+                videoMutationObserver.observe(document.documentElement || document, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['src']
+                });
+
+                document.querySelectorAll('video').forEach(observeVideo);
 
                 window.setInterval(function () {
                     if (activeVideo && activeVideo.isConnected) {
-                        // Also catches source URL replacement when a site reuses its video element.
+                        // Also catches currentSrc changes made without a src attribute mutation.
                         notifyActiveSource(activeVideo, true);
                         send('geometry', activeVideo);
                     } else {
