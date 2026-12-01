@@ -248,3 +248,51 @@ This section is the latest verified handoff checkpoint for continuity across Cha
 ### Continuity/reporting rule
 
 Because the ChatGPT mobile app may freeze or a conversation may be resumed by another GPT, every substantial work session must leave a durable GitHub handoff update before stopping. At the beginning of a resumed session, the next GPT must read the latest handoff and verify live GitHub state. Never infer that work was completed merely because a previous assistant said it was; use repository commits, PR state and CI evidence.
+
+
+## 13. PR #87 merged — current Player and licensing checkpoint — 2026-12-02
+
+This section supersedes the pending/open/unmerged PR #87 statements in Sections 9–12 above. Preserve those earlier sections as historical snapshots.
+
+### Merge and exact-head CI evidence
+
+- PR #87: https://github.com/phukthaisongp1-collab/Rain/pull/87
+- Title: feat(player): expand shared RAIN Player compatibility and fullscreen handoff.
+- Owner explicitly approved the merge on 2026-12-02.
+- Squash merge commit: `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
+- The merged PR head was `a4334cb0b7ae947b774698fb3d1524f31ae144b6`.
+- Android Build #1294 / run `46724898697` passed on that exact PR head. Job `142920047824` passed lint, Debug APK assembly, unit tests, KVM verification, Android 16 instrumentation and install/launch smoke tests; all recorded job steps succeeded.
+- GitHub confirmed PR #87 closed with `merged=true`; `main` points to merge commit `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4` at this checkpoint.
+
+### Current source-level result and limits
+
+- PR #87 implementation is integrated: immediate supported Online fullscreen handoff, shared Player seeking, pinned FFmpeg audio fallback, broader direct container handling, local video picker, offline file validation gate and license notices.
+- The FFmpeg extension remains audio-only for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. No FFmpeg video decoder or general FFmpeg demuxer is included. Do not claim universal format support.
+- Exact-head CI success is not physical-device acceptance. Device testing remains separate and must follow the authorized update-install sequence in the working rules.
+- No APK was generated or published by this merge. No Official GitHub Release was created. No signing identity, application ID, version metadata or Release workflow change was made by this merge.
+
+### Licensing review — source-based engineering findings, not legal clearance
+
+- Upstream release `v1.11.1-1` exists as an immutable GitHub Release. Release target commit: `0df8c0b216e73382d2c7216af07da36e03aee68a`.
+- Upstream release AAR SHA-256 matches the RAIN Gradle pin: `358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c`. The upstream build-manifest asset digest matches the value recorded in `docs/THIRD_PARTY_LICENSES.md`.
+- The release workflow pins Media3 commit `8c6678b657ede1e7883fc164ef73ed483c7796c3`, FFmpeg commit `3f92512fd1fd6f5e6d6eb45a156c352835314d69`, NDK `28.2.13676358`, the five audio decoders and four ABIs. It publishes an AAR, build manifest, checksums and invokes GitHub build-provenance attestation.
+- Source review of Media3 `build_ffmpeg.sh` and `CMakeLists.txt` confirms FFmpeg static archives (`avutil`, `swresample`, `avcodec`) are linked into the shared JNI wrapper `libffmpegJNI.so`. This is not a separately replaceable FFmpeg shared-library arrangement; do not assume LGPL Section 6(b) is satisfied.
+- The apparent technical compliance route is to satisfy LGPL 2.1 Section 6(a) or another applicable Section 6 alternative. Exact corresponding source must include the pinned FFmpeg source, Media3 JNI wrapper and Java/Kotlin module source, build scripts/configuration and the RAIN work that uses the library, with a usable modify/rebuild/relink path.
+- RAIN CI verifies the prebuilt AAR checksum and decoder availability; it does not independently rebuild the upstream AAR from source. A checksum match is provenance/integrity evidence, not proof of corresponding-source or relinking compliance.
+- Existing in-app license texts and attribution are present, but a user-facing, release-location source offer and a tested end-user relinking procedure have not been evidenced as complete. The current public distribution gate therefore remains OPEN.
+- Codec patent obligations for AC-3, E-AC-3, DTS, MLP and TrueHD remain un-cleared and jurisdiction/use dependent. Open-source copyright licenses do not grant codec patent rights.
+- This engineering review is not legal advice. Do not claim legal compliance, patent clearance or public-distribution approval until a qualified review confirms the exact Android package/signing/relinking arrangement and distribution materials.
+
+### Next required work
+
+1. Complete and document the exact corresponding-source package and a reproducible end-user rebuild/relink procedure for the pinned AAR and RAIN app.
+2. Verify the LGPL notices are sufficiently prominent in the distributed app and that no terms or technical controls prohibit modification/reverse engineering as required for the applicable LGPL path.
+3. Ensure the corresponding source is offered from the same distribution location as any future APK, with equivalent access, before publishing.
+4. Obtain a separate codec-patent review for intended distribution jurisdictions and use.
+5. Keep Official APK/GitHub Release publication blocked until those gates are resolved and separately approved.
+
+### Other open PRs and device acceptance
+
+- PR #86 (PR #85 UI redesign report) remains open/unmerged at this checkpoint. Do not merge it without explicit approval.
+- Physical-device acceptance for the merged Player/UI candidate remains separate and not evidenced by CI.
+- Preserve all existing signing, package identity, release workflow, website security and Player architecture boundaries.
