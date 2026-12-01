@@ -629,6 +629,55 @@ The CEO confirmed that the requirements discussed in this conversation describe 
 - **Authorization scope:** Keep all existing source eligibility, validation, and security checks for this version. A broader source-rights/permission workflow and enhanced authorization UX are deferred to a later version; this does not permit DRM decryption or bypass of authentication, paywalls, tokens, Cloudflare, or other access controls.
 - **Honest compatibility:** No promise that every website/source works. Unsupported sources remain recoverable in the website player; do not claim takeover, buffering, or Offline Save succeeded when it did not.
 
-**Tracking:** OV-32 covers the two-layer timeline, bounded Pause buffering, and separation from Save Offline state. VP-AC-32–VP-AC-34 and Phase 6 cases E41–E43 verify the requirements. Implementation/source verification remains pending.
+**Tracking:** OV-32 covers the two-layer timeline, bounded Pause buffering, and separation from Save Offline state. VP-AC-32–VP-AC-34 and Phase 6 cases E41–E43 verify the requirements. The dual timeline, bounded Pause buffering, safe HLS redirects, exact-source Blob fail-closed behavior, and Save Offline product wording are now implemented in source on the PR #83 branch; exact-head CI and physical-device verification remain pending. HLS Live Offline capture and separate HLS audio/subtitle Offline parity remain open.
 
 **Current PR status:** PR #83 remains Draft/open/unmerged. This documentation update does not authorize PR merge, 0.1.7 Official APK/Release, or changes to Keystore, Signing Certificate, application ID, Release workflow, or main.
+
+
+## 26. Integrated Player + Offline Save implementation batch — 2026-12-01
+
+The CEO authorized the related Player and Offline Save work to be consolidated and implemented as one integrated delivery. This batch continues on the existing PR #83 branch and preserves the approved architecture.
+
+### 26.1 Source changes committed
+
+- **Player timeline:** `PlayerEngine.bufferedPosition()` exposes Media3's actual buffered position. `RainPlayerView` displays red played progress and gray buffered-ahead progress using separate SeekBar progress layers.
+- **Pause buffering:** Media3 LoadControl now uses a bounded 120-second maximum ahead-buffer. On Pause, the played position stops while loading may continue until the buffer target/source/network limit. No unbounded full-movie RAM buffering is attempted.
+- **Timeline tests:** added unit tests for played/buffered separation, clamping, unknown duration, and large 64-bit values.
+- **HLS redirect safety:** Media3's OkHttp playback client follows at most five validated redirects, rejects HTTPS downgrade and unsafe/tokenized destinations, and retains DNS/connected-socket screening.
+- **Source attribution:** removed page-wide PerformanceResourceTiming candidates from the native-player bridge. Blob/opaque sources are rejected unless a future implementation can prove the exact underlying source; the website player remains available rather than guessing.
+- **Save Offline language:** updated the in-player choice, direct/HLS confirmation, Video Library menu/status, reboot-resume copy, and HLS foreground notifications. Generic browser file downloads are unchanged.
+- **Honest HLS limitation:** Media3 HLS playback can support live and separate renditions, but Offline Save remains finite-media-playlist based. HLS Live capture and Master playlists requiring separate audio/subtitle renditions remain open and are not represented as Offline-supported.
+
+### 26.2 Integrated implementation commits
+
+- PlayerEngine buffered-position API: `e133491cee7d6f91c6bfdbc8f9a1f7bd9d41d406`
+- Media3 bounded Pause buffer: `a160c70be6e0eff7d232a24321c6569d4fc733a5`
+- Red/gray Player timeline: `c0e1f22dc0668377d36d41164428c565f5c9ebcb`
+- Timeline unit tests: `fa9c171f693996ab442f028f4d4c659148ee620b`
+- Save Offline copy and UI strings: commits recorded in PR #83 history.
+- Safe HLS playback redirect policy/tests and exact-source Blob fail-closed changes: commits recorded in PR #83 history.
+
+### 26.3 Current task status
+
+| Task | Current status |
+|---|---|
+| OV-20 source/engine audit | Complete |
+| OV-21 source detection/resolution | In progress; exact-source handoff and Blob fail-closed behavior implemented; broader website compatibility remains conditional |
+| OV-22 Playback Takeover/Save Offline choice | In progress; UI wording updated, consent flow preserved |
+| OV-23 MP4/WebM/HLS playback | In progress; Media3 and safe HLS redirects implemented; exact device compatibility pending |
+| OV-24 shared Player UX | In progress; red/gray timeline and bounded Pause buffering implemented; visual acceptance pending |
+| OV-25 automated verification | Tests added; exact-head CI after the latest commits pending |
+| OV-26 global format survey | Research/matrix documented; decoder expansion remains unapproved |
+| OV-27 persistent Save Offline lifecycle | Existing DownloadManager + foreground HLS service audited; full lifecycle acceptance pending |
+| OV-28 complete-source Offline Save | MP4/WebM and selected finite HLS media playlists supported by existing paths; separate audio/subtitle rendition parity remains open |
+| OV-29 HLS Live Offline capture | Not implemented |
+| OV-30 Save Offline product language | Source copy updated; exact-head CI pending |
+| OV-31 unified parity verification | End-to-end automated/device evidence pending |
+| OV-32 red/gray timeline and Pause buffering | Source implemented; exact-head CI and device acceptance pending |
+
+### 26.4 Verification and release boundary
+
+- Android Build #966 (run `46553770619`) passed on exact earlier head `ce14892032a5dcd6e444df30356e5f52c793485d`. It does not verify the source commits listed above or the latest documentation commits.
+- A new Android Build must pass on the final exact PR head before GitHub development can be considered verified.
+- Phase 6 physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and its version is recorded.
+- PR #83 remains Draft/open/unmerged. This batch does not authorize PR merge, Official APK/Release, Keystore/Signing Certificate/application ID/Release workflow changes, or direct modification of `main`.
