@@ -24,6 +24,8 @@ data class HlsRendition(
     val language: String?,
     val isDefault: Boolean,
     val autoselect: Boolean,
+    val forced: Boolean,
+    val characteristics: String?,
     val channels: String?
 )
 
@@ -128,6 +130,8 @@ object HlsPlaylistParser {
                         language = attributes["LANGUAGE"],
                         isDefault = attributes["DEFAULT"].equals("YES", true),
                         autoselect = attributes["AUTOSELECT"].equals("YES", true),
+                        forced = attributes["FORCED"].equals("YES", true),
+                        characteristics = attributes["CHARACTERISTICS"],
                         channels = attributes["CHANNELS"]
                     )
                 }
