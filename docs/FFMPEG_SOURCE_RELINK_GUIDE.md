@@ -37,10 +37,10 @@ The FlowVid release workflow is the build recipe. It checks out the pinned Media
 
 The upstream workflow supports a manual build-only run when no version input is supplied. To reproduce the pinned build without publishing a release:
 
-1. Open the FlowVid repository's Actions page.
-2. Select **Build LGPL FFmpeg Media3 audio decoder**.
-3. Run the workflow with ref `v1.11.1-1`.
-4. Leave the optional `version` input empty. This selects the build-only path; it must not publish a new release.
+1. Fork the FlowVid repository or use a controlled clone with Actions enabled.
+2. Create a temporary branch pointing exactly to recipe commit `0df8c0b216e73382d2c7216af07da36e03aee68a`; do not dispatch from the tag itself, because a tag-triggered run sets the release path.
+3. Open the Actions page on that branch and select **Build LGPL FFmpeg Media3 audio decoder**.
+4. Run the workflow with that temporary branch as the ref and leave the optional `version` input empty. The workflow then selects its build-only path and does not publish a release.
 5. Retain the workflow artifact containing the AAR, build manifest and SHA256SUMS.
 6. Verify the AAR SHA-256 against the pinned value above. Record the workflow run URL, source ref, artifact name, digest and build result.
 
