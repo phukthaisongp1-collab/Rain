@@ -359,6 +359,9 @@ class UpdateGateActivity : Activity() {
         finish()
     }
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
     companion object {
         private const val AUTO_UPDATE_ENABLED = true
         private const val RELEASES_API = "https://api.github.com/repos/phukthaisongp1-collab/Rain/releases"
