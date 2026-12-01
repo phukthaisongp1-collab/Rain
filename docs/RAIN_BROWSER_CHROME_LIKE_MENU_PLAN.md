@@ -641,7 +641,7 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 ### 26.1 Source changes committed
 
 - **Player timeline:** `PlayerEngine.bufferedPosition()` exposes Media3's actual buffered position. `RainPlayerView` displays red played progress and gray buffered-ahead progress using separate SeekBar progress layers.
-- **Pause buffering:** Media3 LoadControl now uses a bounded 120-second maximum ahead-buffer. On Pause, the played position stops while loading may continue until the buffer target/source/network limit. No unbounded full-movie RAM buffering is attempted.
+- **Pause buffering:** Media3 LoadControl now uses a bounded 120-second maximum ahead-buffer while respecting its track-based byte target. On Pause, the played position stops while loading may continue until the time target, memory target, or source/network limit. High-bitrate media may stop earlier; no unbounded full-movie RAM buffering is attempted.
 - **Timeline tests:** added unit tests for played/buffered separation, clamping, unknown duration, and large 64-bit values.
 - **HLS redirect safety:** Media3's OkHttp playback client follows at most five validated redirects, rejects HTTPS downgrade and unsafe/tokenized destinations, and retains DNS/connected-socket screening.
 - **Source attribution:** removed page-wide PerformanceResourceTiming candidates from the native-player bridge. Blob/opaque sources are rejected unless a future implementation can prove the exact underlying source; the website player remains available rather than guessing.
