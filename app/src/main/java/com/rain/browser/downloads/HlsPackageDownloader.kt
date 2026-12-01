@@ -222,6 +222,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         require(committedMode == null || temporaryMode == null || committedMode == temporaryMode) {
             "HLS capture mode metadata conflicts; RAIN will not guess the task type."
         }
+        // Before explicit mode markers existed, capture.properties was only
+        // written by Live capture. Preserve that identity during upgrades.
+        if (stateFile.exists() && committedMode == null) return true
         if (committedMode == "live" || temporaryMode == "live") return true
         if (committedMode == "vod" || temporaryMode == "vod") return false
         // A pre-mode capture.properties file is a legacy Live capture marker.
@@ -248,6 +251,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val temporaryFile = File(directory, "capture.properties.part")
         val committedMode = readCaptureMode(directory, stateFile)
         val temporaryMode = readCaptureMode(directory, temporaryFile)
+        require(!(stateFile.exists() && committedMode == null && expectedMode == "vod")) {
+            "Legacy HLS capture state is treated as Live; RAIN will not reclassify it as VOD."
+        }
         require(committedMode == null || committedMode == expectedMode) {
             "HLS package capture mode changed; RAIN will not switch an existing task."
         }
