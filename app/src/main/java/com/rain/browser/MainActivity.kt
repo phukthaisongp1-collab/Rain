@@ -3398,7 +3398,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 val snapshot = JSONObject(payload.toString())
                 fullscreenVideoPayloads[view] = snapshot
                 if (fullscreenOwner === view && tabManager.activeTab?.webView === view) {
-                    validateAndStartOnlinePlayer(view, snapshot, saveOffline = false)
+                    validateAndStartOnlinePlayer(view, snapshot)
                 }
             }
             "geometry" -> {
@@ -3416,7 +3416,6 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun validateAndStartOnlinePlayer(
         view: WebView,
         payload: JSONObject,
-        saveOffline: Boolean
     ) {
         val rawSource = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
@@ -3426,12 +3425,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         ) return
 
         if (onlinePlayerWebView === view && onlinePlayerElementId == elementId) {
-            if (onlinePlayerRawSource == rawSource) {
-                if (saveOffline) {
-                    startOfflineSaveForOnlineSource(view, payload, onlinePlayerSource ?: rawSource)
-                }
-                return
-            }
+            if (onlinePlayerRawSource == rawSource) return
             closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
         }
 
@@ -3463,10 +3457,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                     rawSource,
                     resolved.url,
                     resolved.mimeType,
-                    resolved.format,
                     payload,
-                    handoffKey,
-                    saveOffline
+                    handoffKey
                 )
             }
         }
@@ -3478,10 +3470,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         rawSource: String,
         source: String,
         mimeType: String,
-        format: VideoPlaybackFormat,
         payload: JSONObject,
-        handoffKey: String,
-        saveOffline: Boolean
+        handoffKey: String
     ) {
         val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
             JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
@@ -3506,9 +3496,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = true)
             pendingOnlineHandoffs.remove(handoffKey)
             startOnlinePlayer(view, elementId, source, mimeType, payload)
-            if (saveOffline) {
-                startOfflineSaveForOnlineSource(view, payload, source, format, tab.title, mimeType)
-            }
         }
     }
 
@@ -3976,7 +3963,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
         fullscreenVideoPayloads[view]?.let { payload ->
-            validateAndStartOnlinePlayer(view, payload, saveOffline = false)
+            validateAndStartOnlinePlayer(view, payload)
         }
     }
 
