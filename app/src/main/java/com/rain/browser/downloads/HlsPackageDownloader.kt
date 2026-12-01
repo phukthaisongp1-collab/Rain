@@ -148,17 +148,24 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                         line.startsWith("#EXTINF:", true) ->
                             duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull()
                         line.isNotBlank() && !line.startsWith("#") && duration != null -> {
+                            val segmentDuration = duration!!
+                            require(segmentDuration > 0.0 && segmentDuration.isFinite()) {
+                                "HLS Live recovery playlist has an invalid segment duration."
+                            }
                             val segmentFile = File(localDirectory, line).canonicalFile
                             val match = Regex("segment-(-?[0-9]+)\\.").find(line)
                             val savedSequence = match?.groupValues?.get(1)?.toLongOrNull() ?: sequence
+                            require(savedSequence >= 0L) {
+                                "HLS Live recovery playlist has an invalid media sequence."
+                            }
                             if (ManagedVideoPathPolicy.isManagedFile(directory, segmentFile) &&
                                 segmentFile.isFile && segmentFile.length() > 0L
                             ) {
                                 captured.getValue(stream.key)[savedSequence] = LocalSegment(
-                                    savedSequence, duration!!, line, mapName
+                                    savedSequence, segmentDuration, line, mapName
                                 )
                             }
-                            sequence = savedSequence + 1L
+                            sequence = Math.addExact(savedSequence, 1L)
                             duration = null
                         }
                     }
@@ -189,11 +196,15 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                     saveCaptureState(directory, captureStateFile, captureState)
                 }
                 val lastCapturedSequence = known.keys.maxOrNull() ?: baseline
+                require(parsed.segments.maxOf { it.sequence } >= lastCapturedSequence) {
+                    "HLS Live media sequence regressed; RAIN will not mix restarted stream segments."
+                }
                 val newSegments = parsed.segments.filter {
                     it.sequence > lastCapturedSequence && it.sequence !in known
                 }
                 if (newSegments.isNotEmpty()) {
-                    require(newSegments.first().sequence <= lastCapturedSequence + 1L) {
+                    val nextExpectedSequence = Math.addExact(lastCapturedSequence, 1L)
+                    require(newSegments.first().sequence <= nextExpectedSequence) {
                         "HLS Live playlist window skipped uncaptured media; RAIN will not finalize an incomplete capture."
                     }
                 }
