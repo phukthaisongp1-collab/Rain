@@ -2,6 +2,7 @@ package com.rain.browser.data
 
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoContainerValidator
+import com.rain.browser.downloads.HlsPackageValidator
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -12,6 +13,7 @@ enum class VideoStatus {
     QUEUED,
     DOWNLOADING,
     VERIFYING,
+    PENDING_PLAYER_VALIDATION,
     READY,
     FAILED,
     FAILED_CORRUPTED,
@@ -211,6 +213,87 @@ class VideoRepository(
         return updated
     }
 
+    /**
+     * Stores a structurally validated HLS package but keeps it non-READY until
+     * the existing shared RAIN Player successfully prepares the local master.
+     */
+    fun markPackagePendingPlaybackValidation(
+        id: String,
+        directory: File,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != HLS_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING) ||
+            now < 0L
+        ) return null
+        if (!directory.isDirectory || !ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
+            return failCorrupted(current, "HLS package is missing or outside RAIN storage.", now, directory)
+        }
+        val validation = runCatching { HlsPackageValidator.validate(directory) }
+            .getOrElse { error ->
+                return failCorrupted(
+                    current,
+                    error.message?.take(MAX_ERROR_LENGTH) ?: "HLS package validation failed.",
+                    now,
+                    directory
+                )
+            }
+        return current.copy(
+            filePath = directory.canonicalPath,
+            durationMs = validation.durationMs,
+            sizeBytes = validation.sizeBytes,
+            bytesDownloaded = validation.sizeBytes,
+            checksumSha256 = validation.checksumSha256,
+            status = VideoStatus.PENDING_PLAYER_VALIDATION,
+            downloadedAt = 0L,
+            expiresAt = null,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    /**
+     * Marks an HLS package READY only after its local graph/integrity is checked
+     * again from the shared Player's successful Media3 prepare callback.
+     */
+    fun markReadyPackage(
+        id: String,
+        directory: File,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != HLS_MEDIA_MIME_TYPE ||
+            current.status != VideoStatus.PENDING_PLAYER_VALIDATION ||
+            now < 0L ||
+            !directory.isDirectory ||
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory) ||
+            !runCatching { File(current.filePath).canonicalFile == directory.canonicalFile }.getOrDefault(false)
+        ) return null
+        val validation = runCatching { HlsPackageValidator.validate(directory) }
+            .getOrElse { error ->
+                return failCorrupted(
+                    current,
+                    error.message?.take(MAX_ERROR_LENGTH) ?: "HLS package validation failed.",
+                    now,
+                    directory
+                )
+            }
+        if (validation.sizeBytes != current.sizeBytes ||
+            validation.checksumSha256 != current.checksumSha256
+        ) {
+            return failCorrupted(current, "HLS package changed before shared-player validation.", now, directory)
+        }
+        return current.copy(
+            durationMs = validation.durationMs,
+            status = VideoStatus.READY,
+            downloadedAt = now,
+            expiresAt = if (current.isLiked) null else now + VIDEO_RETENTION_MILLIS,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
     fun like(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         if (now < 0L) return null
         val current = get(id) ?: return null
@@ -305,9 +388,12 @@ class VideoRepository(
         now: Long = System.currentTimeMillis()
     ): VideoRecord? {
         val current = get(id) ?: return null
-        if (current.status !in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING) || now < 0L) {
-            return null
-        }
+        if (current.status !in setOf(
+                VideoStatus.DOWNLOADING,
+                VideoStatus.VERIFYING,
+                VideoStatus.PENDING_PLAYER_VALIDATION
+            ) || now < 0L
+        ) return null
         return failCorrupted(current, reason.trim().take(MAX_ERROR_LENGTH), now, file)
     }
 

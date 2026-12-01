@@ -113,3 +113,178 @@ The master tracker is the source of truth for GitHub development tasks. The Phas
 **Before starting a new plan, read this agreement and the latest master tracker again.**
 
 ---
+
+
+## 8. CEO-confirmed RAIN Player + Offline Save objective
+
+The complete product objective for the 0.1.7 Player follow-up is:
+
+- RAIN takes over supported website video playback through the single shared native Player **inside the RAIN app only**, as often as technically and safely possible. Do not describe this as an Android-wide player takeover.
+- The shared Player timeline uses **red = played position** and **gray = actual buffered-ahead media**. Both values must come from PlayerEngine/Media3 state.
+- On Pause, red stops; gray may continue while the source/network and bounded Media3 load-control policy permit. Never fake progress or attempt unbounded full-movie RAM buffering.
+- Gray Buffer is temporary playback data and is **not** a saved offline file. When the user accepts **Save Offline / เก็บไว้ดูออฟไลน์**, the existing Offline Video pipeline must acquire the complete finite source independently of playback position and continue after normal Player/tab/app exit where Android permits.
+- A video is Offline-ready only after complete-source/segment validation and successful playback in the shared Offline Player. Buffer completion is not Offline Save completion.
+- Declining Save Offline must not prevent supported Playback Takeover. Keep the existing explicit consent/source-validation/security gates; a broader rights/permission workflow is deferred to a later version, not bypassed.
+- Reuse `RainPlayerView`, `PlayerEngine`, Media3, `VideoRepository`, `VideoDownloadCoordinator`, Android DownloadManager, `HlsDownloadService`, and `HlsSegmentDownloader`. Do not add a second Player, repository/database, or transfer manager without a separately approved architecture change.
+- Do not guess Blob/MediaStream ownership from page-wide resource timing. Unsupported sources remain on the website player with an honest limitation state.
+- HLS Live Offline capture and HLS separate audio/subtitle rendition Offline parity are distinct open tasks until implemented and tested. Do not claim they are complete merely because Media3 can play those streams.
+- Track GitHub implementation/CI and post-update physical-device acceptance separately. Physical-device Phase 6 starts only after the authorized update is installed and its version is recorded.
+
+PR #83 remains Draft/open/unmerged unless the CEO separately approves a merge. Official APK/Release publication and changes to Keystore, Signing Certificate, application ID, or Release workflow require their existing explicit approval gates.
+
+
+### PR #83 integrated Player + Offline Save — verification update (2026-12-01)
+
+- Current implementation branch: `feature/youtube-like-player-takeover-0.1.7`.
+- Latest verified source head: `8055eb5e78474e4213e710ec022cd6ada41445b3`.
+- Android Build #1017 (run `46563631248`) passed all stages on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- The batch includes the red/gray timeline, bounded Pause buffering, exact-source handoff, safe HLS redirects, direct MP4/WebM tokenized-redirect rejection, Save Offline terminology cleanup, and live playback state/seekability.
+- Live playback improvements do not implement Live Offline capture. HLS Live capture and separate HLS audio/subtitle Offline parity remain open.
+- HLS Live Offline capture and separate HLS audio/subtitle Offline parity remain open and must not be reported complete.
+- PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, or Release workflow change is authorized. Physical-device acceptance remains separate and pending until an authorized 0.1.7 update is installed.
+
+
+## 9. Latest CEO clarification — RAIN Player fullscreen behavior and visual scope (2026-12-01)
+
+This section supersedes any older generic statement in Section 8 that could be read as taking over every inline play event.
+
+- Online inline/small video remains in the website player. A play event alone does not trigger RAIN Player takeover or a Save Offline prompt.
+- On website fullscreen entry, start a 5-second timer for the active video source. If fullscreen ends before expiry, cancel the pending prompt.
+- When the timer expires, show one modal Save Offline prompt. Keep website playback running behind it. The prompt cannot time out, close via Back/outside tap, or be replaced by another prompt; it remains until explicit Accept/Decline.
+- If source changes while the prompt is open, keep the same dialog and apply the eventual choice to the latest active source observed. Apply the same rule to advertisements and movies; do not build ad/content classification.
+- Accept starts the existing Save Offline flow and attempts shared RAIN Player takeover. Decline attempts shared RAIN Player takeover without creating a save task. Unsupported sources stay recoverable in the website player.
+- Offline playback always uses the shared RAIN Player in compact and fullscreen layouts.
+- Keep the UI restrained and familiar: primary playback/timeline controls remain visible; secondary actions are grouped under More. Reuse the existing shared RainPlayerView and PlayerEngine; no second Player or engine.
+- The prompt and Player behavior are defined in docs/RAIN_VIDEO_PLAYER_SPEC.md Section 14. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed.
+
+
+## 10. PR #83 exact-head automated verification — 2026-12-01
+
+- Latest PR #83 implementation head: `cc2acfe04a0c52aecea7c77f6498d51362043f18`.
+- Android Build #1034 (run `46593455166`) completed with **success** on that exact commit.
+- All workflow stages passed: lint, Debug APK assembly, unit tests, KVM acceleration, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- The compile issue in Build #1033 was one stale `fitButton` reference in `RainPlayerView.kt`; it was removed in `cc2acfe`, and exact-head Build #1034 passed.
+- This automated result does not establish physical-device playback, popup behavior, visual acceptance, or cross-site compatibility. Phase 6 remains Not run until an authorized 0.1.7 update is installed and its version is recorded.
+- HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity remain explicit implementation gaps. Do not report the entire Offline Video parity scope as complete.
+- PR #83 remains Draft/open/unmerged. No Official APK/Release, merge, Keystore, Signing Certificate, application ID, Release workflow, or direct `main` change is authorized by this verification update.
+
+
+## 11. CEO approval — hybrid Offline HLS package storage — 2026-12-01
+
+Approved architecture for PR #83:
+- Keep MP4/WebM as single files.
+- Store HLS VOD and Live as managed local HLS packages with playlists, media segments, initialization maps, and supported alternate audio/subtitle renditions.
+- Use the existing VideoRepository, HlsDownloadService, HlsSegmentDownloader, and shared RAIN Player. No parallel Player/database/repository/transfer manager.
+- Live capture begins only after explicit acceptance, includes only subsequently observed segments, de-duplicates overlapping windows, and finalizes on Stop/end.
+- READY requires complete package graph and integrity validation plus successful shared-player open.
+- Preserve all existing URL/DNS/socket security, DRM/authentication/paywall/token restrictions, no-WebView-credential-forwarding rule, retention, Like/Unlike, and explicit post-reboot Resume behavior.
+- Implementation and CI are authorized on PR #83. This does not authorize merge, Official APK/Release, Keystore/signing changes, Release workflow changes, or physical-device testing before the authorized 0.1.7 update is installed.
+
+
+## 12. PR #83 — CEO-approved HLS Package implementation status — 2026-12-01
+
+The CEO approved the hybrid HLS Package architecture and authorized implementation on the existing PR #83 branch.
+
+- MP4/WebM remain single-file assets and keep their existing DownloadManager path.
+- HLS VOD and HLS Live are packaged as managed local HLS playlists and media assets. Supported video variants, separate audio renditions, and subtitle renditions are retained in the local master playlist.
+- HLS Live capture starts only after the existing explicit user confirmation, captures from the accepted start point forward, and exposes a notification action to stop and finalize. Missing sequence windows fail closed rather than silently creating a discontinuous READY package.
+- Package READY requires complete local playlist-reference validation, managed-path validation, non-empty asset checks, and a stored package-tree SHA-256. Offline playback opens the local master playlist in the existing shared Media3/RainPlayerView path.
+- Reuses HlsPlaylistFetcher, HlsHttpClient, HlsSegmentDownloader, HlsDownloadService, VideoRepository, and the existing shared Player. No second Player, repository/database, or transfer manager.
+- Existing AES-128 identity support remains limited to the already-supported non-DRM path. SAMPLE-AES, DRM/session keys, tokenized/private URLs, authentication, paywalls, local/private network destinations, byte ranges, Low-Latency/delta playlists, and HLS discontinuity tags remain unsupported.
+- Existing legacy HLS single-file MP4 records remain playable. Replaced legacy HLS MP4 files are removed only after the new package passes validation.
+- Historical snapshot before the integrated HLS source-review pass: Build #1060 (run 46606689169) was pending on code head `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`. This status is superseded by Section 13.
+- Physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no Official APK/Release or signing/release workflow change is authorized.
+
+
+## 13. PR #83 — HLS Package source review and current verification status — 2026-12-01
+
+This section supersedes the older implementation-status statements in Sections 8, 10 and 12 that described HLS Live Offline capture and separate HLS audio/subtitle Offline rendition parity as not implemented. Those statements remain historical snapshots from before the CEO-approved HLS Package architecture was implemented.
+
+- **Current branch:** `feature/youtube-like-player-takeover-0.1.7`; PR #83 remains Draft/open/unmerged.
+- **Source/document status:** the current PR #83 branch contains the synchronized HLS implementation and project documents. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status.
+- **OV-28 source implementation:** HLS VOD packages preserve parsed supported video variants and separate AUDIO/SUBTITLES renditions with local playlists, verified segments and initialization maps. MP4/WebM remain single-file DownloadManager transfers.
+- **OV-29 source implementation:** HLS Live capture starts only after explicit consent, captures post-consent media windows, de-duplicates by media sequence, resumes from committed local playlists, and finalizes on explicit Stop/end. Sequence gaps, regression/overflow and changed rendition sources fail closed.
+- **Package integrity:** local package master/media playlist roles, rendition groups, subtitle URI presence, finite ENDLIST placement, local references, managed paths, non-empty files and package-tree SHA-256 are checked before the repository READY transition.
+- **Crash safety:** capture state, playlists and copied package assets are written to same-directory temporary files and replaced by rename only after complete writes; the previous committed file is not deleted first.
+- **Source review fixes:** malformed single-media master serialization; malformed/empty/nested playlist acceptance; dangling rendition groups; blank in-band AUDIO URI handling; rendition matching; variable substitution and invalid rendition attributes; live source fingerprint and sequence recovery; non-atomic file replacement.
+- **Regression coverage:** tests added for malformed/empty masters, dangling rendition groups, invalid rendition attributes, nested/unfinished media playlists and missing subtitle playlist URIs.
+- **Reused architecture:** existing `VideoRepository`, `HlsDownloadService`, `HlsSegmentDownloader`, `HlsHttpClient`, `RainPlayerView` and Media3 engine. No second Player, database/repository or transfer manager.
+- **Security boundary:** no DRM/SAMPLE-AES decryption, authentication/paywall/token/private-network/Cloudflare bypass, or WebView cookie/Authorization forwarding. Existing direct MP4/WebM path, app identity, signing and Release workflow remain unchanged.
+- **Verification boundary:** Build #1069 on the older head is historical evidence only. The final docs/code head must pass exact-head CI before GitHub development can be considered complete; check the latest PR #83 status rather than relying on historical runs.
+- **Shared-player READY gate implemented:** HLS package completion first persists `PENDING_PLAYER_VALIDATION`. `VideoLibraryActivity` allows the pending package to be opened through the existing `VideoPlayerActivity` and shared `RainPlayerView`; only the shared Media3 `onPlaybackPrepared` callback invokes `VideoRepository.markReadyPackage`. That method revalidates the managed package graph, size and SHA-256 before transitioning to `READY`. Playback failure marks the pending package corrupted instead of READY. This satisfies the approved ordering without a second Player/engine.
+- **Physical-device acceptance:** still Not run. Do not test until the authorized 0.1.7 update is installed over the existing RAIN installation and installed version/build are recorded; then execute Phase 6 A–F plus HLS-P01–P05/HLS-L01–L08.
+- **Approval boundary:** no PR merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
+
+
+## 14. Shared-player validation gate correction — 2026-12-01
+
+- The earlier Section 13 statement that successful Media3 prepare-before-READY was unresolved is superseded by the current implementation on PR #83.
+- `VideoStatus.PENDING_PLAYER_VALIDATION` is persisted after structural HLS package validation. The pending item is visible and can be opened through the existing shared offline Player.
+- `RainPlayerView` calls `onPlaybackPrepared` only after Media3 reaches `STATE_READY`. `VideoPlayerActivity` then calls `VideoRepository.markReadyPackage`; that repository method rechecks managed path, package size and SHA-256 before setting `READY` and starting the retention clock.
+- If the shared Player reports an error before successful preparation, the pending package is marked corrupted and is not promoted to READY. No second Player, engine, repository, database or transfer manager is introduced.
+- The unit regression `repositoryMarksOnlyValidatedHlsPackageReady` verifies the repository cannot transition directly from a transfer state to READY and must pass through `PENDING_PLAYER_VALIDATION` first. Runtime Media3 and device behavior remain subject to exact-head CI and Phase 6 physical-device acceptance.
+- Latest exact-head CI and source commit must be recorded after this documentation synchronization. Physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and recorded.
+
+## 15. PR #83 — HLS Live recovery and package graph hardening — 2026-12-01
+
+This update extends Sections 13–14 and preserves their historical implementation/verification records.
+
+- **Reviewed implementation source head:** `6d632b5e3930fde86505478f601fb7a0a244a67f` on `feature/youtube-like-player-takeover-0.1.7`.
+- **Live recovery integrity:** committed local media playlists are now reconstructed only when every segment filename matches the expected contiguous media-sequence number, every segment exists inside the managed package, every referenced initialization map exists, the playlist header/media-sequence are valid, and ENDLIST (when present) is final. Missing/out-of-order assets fail closed instead of being silently skipped.
+- **Recovery state integrity:** a malformed persisted per-rendition baseline is rejected. A previously committed rendition playlist cannot be resumed if its capture baseline is absent or invalid.
+- **Package graph integrity:** HlsPackageValidator now rejects any package file not reachable from the local master/media playlist graph, except the known `capture.properties` metadata file. This prevents stale rendition folders and orphan media assets from being included as if they belonged to the completed package.
+- **Regression coverage:** added tests for missing and out-of-order Live segments, missing initialization maps, trailing ENDLIST entries, and unreferenced package assets. Earlier malformed-master, dangling-group, invalid-rendition, nested-playlist and READY-gate tests remain.
+- **CI history:** Build #1102 failed because the package digest used the unavailable `java.lang.Long.SIZE` constant. The implementation now uses `java.lang.Long.BYTES`. Build #1123 (run `46623137885`) was queued for source head `6d632b5e3930fde86505478f601fb7a0a244a67f`; no pass is claimed until its result is confirmed. Documentation changes require a new exact-head CI run.
+- **Scope and safety:** MP4/WebM DownloadManager behavior, existing player/repository architecture, URL/DNS/socket security, DRM/authentication/paywall/private-source restrictions, Keystore, Signing Certificate, application ID and Release workflow remain unchanged.
+- **Acceptance separation:** GitHub source review and documentation work do not count as physical-device acceptance. HLS-P01–P11/HLS-L01–L10 and Phase 6 A–F remain Not run until the authorized 0.1.7 update is installed and its installed version/build is recorded.
+- **Approval boundary:** PR #83 remains Draft/open/unmerged. No merge, Official APK or GitHub Release is authorized.
+
+
+### Exact-head CI correction — 2026-12-01
+
+- Build #1123 (run `46623137885`) failed at Kotlin compilation because the baseline check referenced `existingPlaylist` outside its scope.
+- Fixed by defining the rendition-local playlist path inside the Live polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`.
+- Build #1129 (run `46623953842`) was queued on that corrected source head. The later documentation commits require the final exact-head run to pass before Gate 2 can be checked.
+
+### Persisted Live-mode recovery correction — 2026-12-01
+
+- A further integration review found that a Live HLS source can become a finite VOD playlist while RAIN is closed. Re-detecting only the current playlist type could then switch a previously accepted Live capture into full VOD download and include pre-consent history.
+- Fixed on PR #83: persist `mode=live` atomically in managed `capture.properties` before Live package preparation; `HlsDownloadService` checks the persisted marker before current-source classification. A Live task remains a Live capture after stream end and resumes only from its committed post-consent sequence baseline.
+- A conflicting/corrupt mode fails closed. A task cannot silently switch between Live and VOD capture modes.
+- Regression test `persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode` verifies the marker and mode guard.
+- Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; the final exact-head CI after documentation synchronization remains required. Physical-device acceptance remains separate and Not run.
+
+## 16. PR #83 — lifecycle correction, synchronized project status, and exact-head CI — 2026-12-01
+
+This section is the latest status snapshot and supersedes earlier pending/running/cancelled CI statements in Sections 8–15 where they refer to earlier commits or runs. Historical records are retained.
+
+- Current candidate: RAIN Browser 0.1.7, versionCode 8, branch feature/youtube-like-player-takeover-0.1.7.
+- Latest source head: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Offline Player lifecycle correction: VideoPlayerActivity defers Player creation/start until the Activity enters onResume. If validation finishes earlier, one pending start is retained and consumed on resume. If the Activity is destroyed first, the pending start is cleared. The existing shared RainPlayerView / Media3 path and HLS PENDING_PLAYER_VALIDATION → READY integrity gate remain unchanged. Source commit: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Exact-head CI: Android Build #1161, run 46628478957, completed successfully on the exact source head after rerunning the failed job. Successful latest-attempt job 142578135728 reports every step successful: JDK/SDK setup, Robolectric runtime preparation, lint + debug APK build, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke, and diagnostics upload. The first attempt's Maven Central HTTP 429 was transient dependency rate limiting; the rerun passed. Gate 2 is passed for this exact source head.
+- Branch integration: comparison with main reports ahead_by=335, behind_by=0. The candidate is based on main commit 1014f153728ffd18a9a4497d9fdc02b617a795d4.
+- Candidate identity: app/build.gradle.kts declares application ID com.rain.browser, versionName 0.1.7, and versionCode 8. README records Android 16/API 36, JDK 17, AGP 9.5.2 and Gradle 9.6.0.
+- Gate status: GitHub implementation/source review (Gate 1) and exact-head automated verification (Gate 2) are complete for the reviewed candidate head. Gates 3–5 and consolidated Phase 6 physical-device acceptance remain Not run until an authorized 0.1.7 update is installed over the existing app and its installed version/build are recorded.
+- Saved Pages boundary: P5-06's dedicated isolated Viewer/ContentProvider implementation is present and covered by the passing automated candidate workflow. Actual target-device WebView-provider MHTML rendering, embedded-resource fidelity, and provider/security behavior remain physical-device acceptance items; this is not a device/security sign-off.
+- Neon UI boundary: PR #82 was squash-merged with CEO approval as 1014f153728ffd18a9a4497d9fdc02b617a795d4. Automated/source coverage is separate from CEO visual acceptance, which remains pending the authorized device update.
+- Protected constraints remain active: no PR #83 merge, no Official APK/GitHub Release, no Android Keystore or Signing Certificate replacement, no application ID change, no Release workflow change, and no direct main modification is authorized by this status update.
+- PR #83 remains Draft/open/unmerged. Physical-device acceptance is a separate workstream and is not counted against GitHub development completion.
+
+
+## 17. CEO-approved 0.1.7 update preparation — 2026-12-01
+
+- CEO explicitly approved the narrowly scoped update to `.github/workflows/android-release.yml` on `feature/youtube-like-player-takeover-0.1.7`: expected `versionName` changes from `0.1.6` to `0.1.7`, expected `versionCode` from `7` to `8`, and generated APK / checksum / Release title and notes are aligned to `0.1.7`.
+- Workflow change commit: `7043d5dcdd537fb8e57b26b0cda508bbedae65ae`.
+- No workflow trigger, permission, concurrency, signing-secret, Keystore restoration, certificate SHA-256 verification, APK signing, identity verification, artifact upload, or publish condition was changed. Release publication still occurs only for `refs/tags/v*`.
+- Existing in-app updater is present and enabled in the candidate: `UpdateGateActivity` is the manifest Launcher Activity and `AUTO_UPDATE_ENABLED = true`. It checks the latest published GitHub Release, reads `rain-update.json`, downloads the named APK, verifies SHA-256, application ID, version code/name and the pinned Signing Certificate SHA-256, then invokes Android Package Installer for user confirmation.
+- Auto Update implementation was inspected and not otherwise modified. This work only aligns the existing release asset naming/metadata with the 0.1.7 candidate.
+- Exact-head CI is required after these workflow/documentation commits. No signed APK has been built or published by this change. No GitHub Release, Official APK, PR merge, `main` change, Keystore replacement, Signing Certificate replacement or application ID change is authorized.
+- Physical-device update acceptance remains Not run. After a separately authorized 0.1.7 installation is available, record the installed version/build and test both manual installation over 0.1.6 and the in-app update path without uninstalling the existing app.
+
+
+### Auto Update download reliability correction — 2026-12-01
+
+- Review of `UpdateGateActivity` found that the shared OkHttp client applied a 15-second total call timeout to APK downloads. This could abort a valid APK download on slower mobile connections even though the updater allows APKs up to 512 MiB.
+- Added a dedicated APK download client with a 30-second idle-read timeout and no short total call timeout. The metadata/release client retains its existing short timeouts.
+- Existing APK maximum-size enforcement, SHA-256 verification, package/version identity checks, pinned Signing Certificate SHA-256 check, and Android Package Installer confirmation remain unchanged.
+- Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`; documentation commit follows. Exact-head CI and physical-device update acceptance are still required.

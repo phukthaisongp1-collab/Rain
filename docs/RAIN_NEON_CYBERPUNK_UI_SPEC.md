@@ -115,6 +115,14 @@ The supplied HTML is a visual reference only. Do not embed it in WebView, replac
 - Exact-head CI is pending after the final documentation synchronization. No merge or release is authorized by this work item.
 - Remaining app-owned Activity/screen surfaces still require an implementation coverage audit. The CEO's visual acceptance remains pending real-device review after an authorized update.
 
+### Player timeline semantic colors — CEO requirement (2026-12-01)
+
+The RAIN Player timeline has semantic colors that intentionally override the general Neon accent palette:
+- Red is the played position.
+- Gray is actual buffered-ahead media.
+- These colors must remain distinguishable and must not be recolored cyan/magenta by shared theme styling.
+- Player buffer progress remains separate from Save Offline task progress.
+
 ## 10. VR-01 full app-owned UI coverage audit — 2026-12-01
 
 The source inventory was checked against every Activity declared in `app/src/main/AndroidManifest.xml`, the app-owned custom dialogs/sheets, and the browser's programmatically built management screens. The audit confirms the following coverage and the final gaps addressed by the VR-01 refinement:
@@ -137,3 +145,18 @@ The manifest inventory contains six app Activities: MainActivity, PrivateBrowsin
 **Source-level coverage result:** all identified app-owned Activity, toolbar, menu, tab, management, library, player, update, dialog and popup surfaces have a defined Neon treatment. The two final consistency gaps addressed in this refinement were Saved Pages viewer chrome and player selection dialogs.
 
 **Verification gate:** this audit is a source-level implementation review only. Exact-head lint, unit tests, build and Android instrumentation CI must pass before code-level completion. Physical-device layout, contrast, font scaling, touch targets, TalkBack and CEO visual acceptance remain pending the authorized update and consolidated Phase 6 review.
+
+
+## 11. Player experience follow-up — 2026-12-01
+
+The existing Neon styling for Video Library and shared Player remains the baseline. The CEO has separately approved a YouTube-like usability refinement for the shared Player and Playback Takeover. The detailed behavior/layout requirements are maintained in [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md). This refinement must reuse `RainPlayerView`, retain the Neon visual language, and preserve Online/Offline behavior. It does not authorize a second Player component or changes to website-rendered UI beyond safe pause/hide/restore during a supported playback handoff.
+
+## 12. PR #82 integration and 0.1.7 candidate status — 2026-12-01
+
+This section supersedes earlier Section 9/VR-01 statements that PR #82 was still Draft or that its exact-head CI was pending. Historical implementation notes remain intact.
+
+- PR #82 was squash-merged with CEO approval. The merge commit and resulting main HEAD are 1014f153728ffd18a9a4497d9fdc02b617a795d4.
+- The 0.1.7 candidate branch feature/youtube-like-player-takeover-0.1.7 is based on that current main commit and includes the Neon UI implementation/refinement.
+- Candidate exact-head Android Build #1161 (run 46628478957) passed on 5c832ef43bb9144d8371fe7f85ed0816a48e713b, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke.
+- Source coverage and CI do not equal final visual acceptance. CEO review of contrast, Thai/English typography, font scaling, touch targets, TalkBack, responsive layout, popup/dialog appearance and mascot treatment remains pending until the authorized 0.1.7 update is installed on the physical device.
+- No PR #83 merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID or Release workflow change is authorized by this status update.

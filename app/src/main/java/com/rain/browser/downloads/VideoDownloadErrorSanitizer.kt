@@ -18,7 +18,7 @@ object VideoDownloadErrorSanitizer {
             .replace(domainPattern, "[source]")
             .replace(Regex("[\\r\\n\\t]+"), " ")
             .trim()
-        return redacted.take(maxLength).ifBlank { "ดาวน์โหลดวิดีโอไม่สำเร็จ" }
+        return redacted.take(maxLength).ifBlank { "เก็บวิดีโอออฟไลน์ไม่สำเร็จ" }
     }
 
     fun sanitize(error: Throwable, maxLength: Int = 256): String =

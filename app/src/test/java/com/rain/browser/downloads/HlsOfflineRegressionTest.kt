@@ -46,6 +46,112 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun treatsBlankAudioUriAsInBandAndRejectsBlankSubtitleUri() {
+        val master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Embedded",URI=""
+            #EXT-X-STREAM-INF:BANDWIDTH=1280000,AUDIO="audio"
+            video.m3u8
+        """.trimIndent()
+        val parsed = HlsPlaylistParser.parse(
+            "https://media.example/master.m3u8",
+            master
+        ) as HlsParsedPlaylist.Master
+        assertNull(parsed.renditions.single().url)
+        assertEquals("audio", parsed.variants.single().audioGroup)
+
+        val invalidSubtitles = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI=""
+            #EXT-X-STREAM-INF:BANDWIDTH=1280000,SUBTITLES="subs"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", invalidSubtitles)
+        }
+    }
+
+    @Test
+    fun rejectsInvalidHlsRenditionAttributes() {
+        val invalidForcedAudio = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",URI="audio.m3u8",FORCED=YES
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", invalidForcedAudio)
+        }
+
+        val invalidSubtitleChannels = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="subs.m3u8",CHANNELS="2"
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,SUBTITLES="subs"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", invalidSubtitleChannels)
+        }
+    }
+
+    @Test
+    fun rejectsMasterVariantsWithMissingRenditionGroupsAndVariableSubstitution() {
+        val missingAudio = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="missing"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", missingAudio)
+        }
+
+        val missingSubtitles = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,SUBTITLES="missing"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", missingSubtitles)
+        }
+
+        val variableSubstitution = """
+            #EXTM3U
+            #EXT-X-DEFINE:NAME="host",VALUE="media"
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000
+            https://example.com/video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", variableSubstitution)
+        }
+    }
+
+    @Test
+    fun rejectsMediaPlaylistEntriesAfterEndListAndDiscontinuitySequence() {
+        val trailingEndList = """
+            #EXTM3U
+            #EXTINF:4,
+            segment-1.ts
+            #EXT-X-ENDLIST
+            #EXTINF:4,
+            segment-2.ts
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/live.m3u8", trailingEndList)
+        }
+
+        val discontinuitySequence = """
+            #EXTM3U
+            #EXT-X-DISCONTINUITY-SEQUENCE:2
+            #EXTINF:4,
+            segment-1.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/vod.m3u8", discontinuitySequence)
+        }
+    }
+
+    @Test
     fun parsesMediaSequenceAes128AndInitializationMap() {
         val content = """
             #EXTM3U
@@ -108,9 +214,11 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
-    fun rejectsLivePlaylistWithoutEndList() {
+    fun livePlaylistIsOnlyAcceptedWhenExplicitlyEnabled() {
         val content = """
             #EXTM3U
+            #EXT-X-TARGETDURATION:4
+            #EXT-X-MEDIA-SEQUENCE:12
             #EXTINF:4,
             segment.ts
         """.trimIndent()
@@ -119,6 +227,15 @@ class HlsOfflineRegressionTest {
             HlsPlaylistParser.parse("https://media.example/live.m3u8", content)
         }
         assertTrue(error.message.orEmpty().contains("EXT-X-ENDLIST"))
+
+        val live = HlsPlaylistParser.parse(
+            "https://media.example/live.m3u8",
+            content,
+            allowLive = true
+        ) as HlsParsedPlaylist.Media
+        assertFalse(live.endList)
+        assertEquals(12L, live.mediaSequence)
+        assertEquals(4.0, live.targetDurationSeconds, 0.0)
     }
 
     @Test
@@ -143,6 +260,31 @@ class HlsOfflineRegressionTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             HlsPlaylistParser.parse("https://media.example/list.m3u8", drmKeyFormat)
+        }
+    }
+
+    @Test
+    fun rejectsNegativeAndOverflowingHlsMediaSequences() {
+        val negativeSequence = """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:-1
+            #EXTINF:4,
+            segment.ts
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/live.m3u8", negativeSequence, allowLive = true)
+        }
+
+        val overflowingSequence = """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:9223372036854775807
+            #EXTINF:4,
+            segment.ts
+            #EXTINF:4,
+            next.ts
+        """.trimIndent()
+        assertThrows(ArithmeticException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/live.m3u8", overflowingSequence, allowLive = true)
         }
     }
 
@@ -172,7 +314,7 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
-    fun rejectsSeparateAudioRenditionsAndLowLatencyParts() {
+    fun parsesSeparateAudioRenditionsAndRejectsLowLatencyParts() {
         val separateAudio = """
             #EXTM3U
             #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",URI="audio.m3u8"
@@ -187,9 +329,14 @@ class HlsOfflineRegressionTest {
             #EXT-X-ENDLIST
         """.trimIndent()
 
-        assertThrows(IllegalArgumentException::class.java) {
-            HlsPlaylistParser.parse("https://media.example/master.m3u8", separateAudio)
-        }
+        val master = HlsPlaylistParser.parse(
+            "https://media.example/master.m3u8",
+            separateAudio
+        ) as HlsParsedPlaylist.Master
+        assertEquals(1, master.renditions.size)
+        assertEquals("AUDIO", master.renditions.single().type)
+        assertEquals("English", master.renditions.single().name)
+        assertEquals("https://media.example/audio.m3u8", master.renditions.single().url)
         assertThrows(IllegalArgumentException::class.java) {
             HlsPlaylistParser.parse("https://media.example/media.m3u8", lowLatency)
         }
@@ -339,6 +486,324 @@ class HlsOfflineRegressionTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun packageValidatorChecksEveryLocalPlaylistReferenceAndRejectsNetworkUrls() {
+        val root = Files.createTempDirectory("rain-hls-package").toFile()
+        try {
+            val stream = root.resolve("video-v0")
+            assertTrue(stream.mkdirs())
+            stream.resolve("segment.ts").writeBytes(byteArrayOf(1, 2, 3))
+            stream.resolve("index.m3u8").writeText(
+                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
+            )
+            root.resolve("master.m3u8").writeText(
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
+            )
+            val valid = HlsPackageValidator.validate(root)
+            assertEquals(3L + stream.resolve("index.m3u8").length() +
+                root.resolve("master.m3u8").length(), valid.sizeBytes)
+            assertEquals(4_000L, valid.durationMs)
+
+            val orphan = root.resolve("orphan.ts")
+            orphan.writeBytes(byteArrayOf(9, 8, 7))
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+            assertTrue(orphan.delete())
+
+            stream.resolve("index.m3u8").writeText(
+                "#EXTM3U\n#EXTINF:4,\nhttps://media.example/segment.ts\n#EXT-X-ENDLIST\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun packageValidatorRejectsEscapedNewlinesEmptyNestedAndUnfinishedPlaylists() {
+        val root = Files.createTempDirectory("rain-hls-invalid-master").toFile()
+        try {
+            val stream = root.resolve("video-v0")
+            assertTrue(stream.mkdirs())
+            val segment = stream.resolve("segment.ts")
+            segment.writeBytes(byteArrayOf(1, 2, 3))
+            val mediaPlaylist = stream.resolve("index.m3u8")
+            val validMedia = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
+            mediaPlaylist.writeText(validMedia)
+            val master = root.resolve("master.m3u8")
+            val validMaster = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
+
+            master.writeText("#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n")
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            master.writeText("#EXTM3U\n")
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            master.writeText(validMaster)
+            assertEquals(4_000L, HlsPackageValidator.validate(root).durationMs)
+
+            master.writeText(
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100,AUDIO=\"missing\"\nvideo-v0/index.m3u8\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            master.writeText(validMaster)
+            mediaPlaylist.writeText(
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=50\nsegment.ts\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            mediaPlaylist.writeText(
+                "#EXTM3U\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n#EXTINF:4,\nsegment.ts\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            mediaPlaylist.writeText(validMedia)
+            master.writeText(
+                "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\"\n" +
+                    "#EXT-X-STREAM-INF:BANDWIDTH=100,SUBTITLES=\"subs\"\nvideo-v0/index.m3u8\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun repositoryMarksOnlyValidatedHlsPackageReady() {
+        val root = Files.createTempDirectory("rain-hls-package-repository").toFile()
+        val repository = VideoRepository(InMemoryStorage(), root)
+        try {
+            val record = repository.enqueue(
+                url = "https://media.example/master.m3u8",
+                title = "HLS Package",
+                mimeType = HLS_MEDIA_MIME_TYPE,
+                userConfirmedPermission = true,
+                now = 1L
+            )
+            repository.startHlsTransfer(record.id, now = 2L)
+            repository.markVerifying(record.id, now = 3L)
+            val packageDirectory = root.resolve("rain-hls-${record.id}")
+            val stream = packageDirectory.resolve("video-v0")
+            assertTrue(stream.mkdirs())
+            stream.resolve("segment.ts").writeBytes(byteArrayOf(1, 2, 3, 4))
+            stream.resolve("index.m3u8").writeText(
+                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
+            )
+            packageDirectory.resolve("master.m3u8").writeText(
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
+            )
+
+            assertNull(repository.markReadyPackage(record.id, packageDirectory, now = 4L))
+
+            val pending = repository.markPackagePendingPlaybackValidation(
+                record.id,
+                packageDirectory,
+                now = 5L
+            )!!
+            assertEquals(VideoStatus.PENDING_PLAYER_VALIDATION, pending.status)
+            assertNull(pending.expiresAt)
+            assertNull(repository.like(record.id, now = 6L))
+
+            val ready = repository.markReadyPackage(record.id, packageDirectory, now = 7L)!!
+            assertEquals(VideoStatus.READY, ready.status)
+            assertEquals(packageDirectory.canonicalPath, ready.filePath)
+            assertEquals(HlsPackageValidator.validate(packageDirectory).sizeBytes, ready.sizeBytes)
+            assertEquals(64, ready.checksumSha256.length)
+            assertNotNull(ready.expiresAt)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun liveInitializationRejectsPartialOrCorruptRenditionBaselines() {
+        validateHlsLiveInitializationState(initialized = null, hasPartialInitialization = false)
+        validateHlsLiveInitializationState(initialized = "true", hasPartialInitialization = true)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            validateHlsLiveInitializationState(initialized = null, hasPartialInitialization = true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validateHlsLiveInitializationState(initialized = "false", hasPartialInitialization = false)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validateHlsLiveInitializationState(initialized = "corrupt", hasPartialInitialization = false)
+        }
+    }
+
+    @Test
+    fun persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode() {
+        val root = Files.createTempDirectory("rain-hls-live-intent").toFile()
+        val downloader = HlsPackageDownloader(root)
+        try {
+            assertFalse(downloader.hasPersistedLiveCapture("live-record"))
+
+            downloader.markLiveCaptureIntent("live-record")
+            assertTrue(downloader.hasPersistedLiveCapture("live-record"))
+
+            val stateFile = root.resolve("rain-hls-live-record/capture.properties")
+            val state = java.util.Properties()
+            stateFile.inputStream().use(state::load)
+            assertEquals("live", state.getProperty("mode"))
+
+            state.setProperty("mode", "vod")
+            stateFile.outputStream().use { state.store(it, "test") }
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markLiveCaptureIntent("live-record")
+            }
+            assertFalse(downloader.hasPersistedLiveCapture("live-record"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun persistedVodCaptureIntentCannotSwitchToLive() {
+        val root = Files.createTempDirectory("rain-hls-vod-intent").toFile()
+        val downloader = HlsPackageDownloader(root)
+        try {
+            downloader.markVodCaptureIntent("vod-record")
+            assertFalse(downloader.hasPersistedLiveCapture("vod-record"))
+
+            val state = java.util.Properties()
+            root.resolve("rain-hls-vod-record/capture.properties").inputStream().use(state::load)
+            assertEquals("vod", state.getProperty("mode"))
+
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markLiveCaptureIntent("vod-record")
+            }
+            assertFalse(downloader.hasPersistedLiveCapture("vod-record"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun legacyCaptureStateRemainsLiveDuringModeMigration() {
+        val root = Files.createTempDirectory("rain-hls-legacy-live").toFile()
+        val downloader = HlsPackageDownloader(root)
+        try {
+            val directory = root.resolve("rain-hls-legacy-record")
+            assertTrue(directory.mkdirs())
+            val state = java.util.Properties().apply {
+                setProperty("baseline.video-v0", "100")
+            }
+            directory.resolve("capture.properties").outputStream().use {
+                state.store(it, "legacy live capture")
+            }
+
+            assertTrue(downloader.hasPersistedLiveCapture("legacy-record"))
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markVodCaptureIntent("legacy-record")
+            }
+            downloader.markLiveCaptureIntent("legacy-record")
+
+            val migrated = java.util.Properties()
+            directory.resolve("capture.properties").inputStream().use(migrated::load)
+            assertEquals("live", migrated.getProperty("mode"))
+            assertEquals("100", migrated.getProperty("baseline.video-v0"))
+
+            val temporaryDirectory = root.resolve("rain-hls-legacy-temp")
+            assertTrue(temporaryDirectory.mkdirs())
+            val temporaryState = java.util.Properties().apply {
+                setProperty("baseline.video-v0", "200")
+            }
+            temporaryDirectory.resolve("capture.properties.part").outputStream().use {
+                temporaryState.store(it, "interrupted legacy live state")
+            }
+            assertTrue(downloader.hasPersistedLiveCapture("legacy-temp"))
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markVodCaptureIntent("legacy-temp")
+            }
+            downloader.markLiveCaptureIntent("legacy-temp")
+            val recoveredTemporary = java.util.Properties()
+            temporaryDirectory.resolve("capture.properties").inputStream().use(recoveredTemporary::load)
+            assertEquals("live", recoveredTemporary.getProperty("mode"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun liveRecoveryRejectsMissingOutOfOrderSegmentsAndMaps() {
+        val root = Files.createTempDirectory("rain-hls-live-recovery").toFile()
+        val stream = root.resolve("video-v0")
+        try {
+            assertTrue(stream.mkdirs())
+            stream.resolve("segment-7.ts").writeBytes(byteArrayOf(1, 2, 3))
+            stream.resolve("segment-8.ts").writeBytes(byteArrayOf(4, 5, 6))
+            stream.resolve("init-map.bin").writeBytes(byteArrayOf(7, 8, 9))
+
+            val valid = """
+                #EXTM3U
+                #EXT-X-MEDIA-SEQUENCE:7
+                #EXTINF:4.0,
+                segment-7.ts
+                #EXT-X-MAP:URI="init-map.bin"
+                #EXTINF:4.0,
+                segment-8.ts
+            """.trimIndent()
+            val recovered = recoverHlsLiveSegments(stream, root, valid)
+            assertEquals(listOf(7L, 8L), recovered.map { it.sequence })
+            assertEquals("init-map.bin", recovered.last().mapFileName)
+
+            val gap = valid.replace("segment-8.ts", "segment-9.ts")
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, gap)
+            }
+
+            assertTrue(stream.resolve("segment-8.ts").delete())
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, valid)
+            }
+            stream.resolve("segment-8.ts").writeBytes(byteArrayOf(4, 5, 6))
+
+            val missingSegment = valid.replace("segment-8.ts", "segment-10.ts")
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, missingSegment)
+            }
+
+            val missingMap = valid.replace("init-map.bin", "missing-map.bin")
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, missingMap)
+            }
+
+            val trailingEndList = valid + "\n#EXT-X-ENDLIST\n#EXTINF:4.0,\nsegment-8.ts"
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, trailingEndList)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun liveStopRequestDoesNotCancelTheCurrentDownloadBatch() {
+        val cancellation = HlsDownloadCancellation()
+        cancellation.requestStop()
+        assertTrue(cancellation.isStopRequested())
+        assertFalse(cancellation.isCancelled())
+        cancellation.throwIfCancelled()
+        cancellation.cancel()
+        assertTrue(cancellation.isCancelled())
     }
 
     @Test

@@ -1,8 +1,8 @@
 # RAIN Browser — Phase 6 Consolidated Verification Checklist
 
-- **Branch under test:** `integration/rain-0.1.6-candidate`
-- **Source commit:** Use the exact candidate SHA shown on the latest PR #77 Android Build check.
-- **Automated CI gate:** Use the latest exact-head Android Build check on PR #77. Gate 2 must remain unchecked until that current-head run is green.
+- **Branch under test:** `feature/youtube-like-player-takeover-0.1.7` (PR #83; Draft/open/unmerged)
+- **Source commit:** Use the exact latest PR #83 head after final code and documentation synchronization.
+- **Automated CI gate:** Use the latest exact-head Android Build check on PR #83. Gate 2 must remain unchecked until that current-head run is green.
 - **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
 - **Status:** Prepared; physical-device execution has not started.
 - **Execution order:** Complete implementation → pass automated verification on the exact integrated candidate → prepare an authorized update → update the existing app on the physical Android device → run batches A–F.
@@ -12,13 +12,13 @@
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
-- [x] **Gate 1 — Implementation complete:** all approved implementation/integration tasks for this candidate are complete and the master tracker is updated. No per-feature physical-device test cycle is required during development.
-- [x] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact integrated candidate commit. Exact candidate SHA: `3599d437afcc4aa6afcb0f16f42232f07730371f`; Android Build #868 (run `46434442287`) passed all job steps, including lint/build, unit tests, KVM, Android 16 instrumentation, and install/launch smoke verification.
+- [x] **Gate 1 — Implementation complete:** approved 0.1.7 GitHub implementation/source review is complete and the master tracker/specifications/checklist are synchronized. Physical-device acceptance remains a separate gate. No per-feature physical-device test cycle is required during development.
+- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact final PR #83 head. Record the exact candidate SHA and run only after the final documentation commit.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
 - [ ] **Gate 5 — Installed build identified:** record device model, Android version, WebView version, installed RAIN version/build, and candidate commit before running any batch.
 
-**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing.
+**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing. The previous checked Gate 1/Gate 2 values and PR #77 candidate SHA applied to the earlier 0.1.6 candidate and are superseded for the 0.1.7 PR #83 candidate.
 
 ## Parallel test batches
 
@@ -157,3 +157,214 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - All workflow steps passed, including lint and Debug APK build, Unit Tests, KVM, Android 16 instrumentation, and install/launch smoke verification.
 - Gate 2 is satisfied for that SHA. This documentation update itself creates a new candidate commit and therefore requires a fresh exact-head CI run before Gate 2 can be considered satisfied for the updated head.
 - Gates 3–5 and all physical-device batches A–F remain pending until the authorized update is prepared and installed over the existing app.
+
+
+### Batch E — Player and Playback Takeover acceptance extension (target 0.1.7)
+
+- [ ] E17 Supported HTML5 MP4/WebM play events are detected once, including dynamically inserted/replaced video elements on the active page.
+- [ ] E18 The download-choice popup appears for supported sources; choosing either Download or Do not download starts the same RAIN Player.
+- [ ] E19 Website playback pauses during handoff; confirm there is no duplicate audio/video and the correct website element is hidden only after successful handoff.
+- [ ] E20 Close RAIN Player; verify the original website element is restored and resumes only according to the approved close behavior.
+- [ ] E21 Verify public MP4 and WebM sources play in RAIN Player without requiring the user to authorize a download.
+- [ ] E22 Verify supported HLS VOD plays in RAIN Player; test Auto and only the actual available quality/audio/subtitle tracks. Record unsupported codec/encryption behavior.
+- [ ] E23 Verify unsupported Blob/MediaStream, cross-origin iframe, DASH, DRM, tokenized or protected sources fail honestly and leave website playback recoverable; no bypass or credential forwarding.
+- [ ] E24 Verify Player overlay controls in portrait/landscape: play/pause, timeline, time labels, auto-hide, touch targets, Thai/English, large font and TalkBack.
+- [ ] E25 Verify double-tap seek, long-press 2x, brightness/volume swipes, speed, track selection, Fit/Crop, mute, fullscreen and PiP.
+- [ ] E26 Verify buffering, playback errors, retry, resume position, tab switch/navigation/close lifecycle and no leaked Surface/player instance.
+- [ ] E27 Confirm Online and Offline use the same Player UI/engine contract; Offline FLAG_SECURE, managed-path validation, playback-position persistence and library behavior remain intact.
+- [ ] E28 Confirm download behavior is unchanged: explicit confirmation, no duplicate transfer, background behavior, retry/storage policy, retention and Like/Unlike.
+
+**Player acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md). These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+
+
+- [ ] E29 Verify source candidates are read only from the active document's PerformanceResourceTiming list; inaccessible cross-origin iframe resources are not attributed to the main-frame video.
+- [ ] E30 Verify HLS live and VOD playback where supported; confirm AES-128 identity works when source supports it, and DRM/session keys, SAMPLE-AES, tokenized/private URLs, Low-Latency/delta playlists fail safely.
+
+### Batch E — Complete Offline Save / background completion acceptance extension (target 0.1.7)
+
+- [ ] E31 Accept Save Offline for a finite MP4/WebM, watch only a short portion, close RAIN Player and the originating tab, then verify the task continues independently and completes the full source.
+- [ ] E32 Accept Save Offline for a finite HLS VOD, watch only a short portion, leave the page/app normally, and verify all required segments are acquired and the final offline item plays from beginning to end.
+- [ ] E33 Verify HLS Master playlist handling: selected/appropriate video rendition and supported alternate audio/subtitle renditions are captured completely; no partial rendition is marked Offline-ready.
+- [ ] E34 Verify closing Player, closing tab, navigation, Activity recreation, and ordinary app process lifecycle changes do not cancel an accepted save task; verify task progress/state is reconciled on next launch.
+- [ ] E35 Verify reboot follows the existing rule: no silent auto-resume; pending task is shown and explicit Resume is offered after RAIN is opened.
+- [ ] E36 Verify Force Stop, network loss, source URL expiry, insufficient storage and OEM background restrictions produce truthful states, preserve recoverable partial data where safe, and never falsely mark a task complete.
+- [ ] E37 Verify HLS Live capture stores the available window from accepted start until user stop or stream end, finalizes it, and does not claim pre-capture history.
+- [ ] E38 Verify Offline-ready is set only after full-source/segment integrity checks and successful playback in the shared Offline Player.
+- [ ] E39 Verify choosing Not now / Do not Save Offline still starts RAIN Player for supported sources and does not enqueue a capture task.
+- [ ] E40 Verify user-facing prompt and status use Save Offline / เก็บไว้ดูออฟไลน์ language, while generic file downloads remain a separate feature.
+- [ ] E41 Verify the shared Player timeline shows **red played progress** and **gray actual buffered-ahead progress**; both positions match the real PlayerEngine/Media3 state and do not use estimated values.
+- [ ] E42 Press Pause on supported progressive MP4/WebM and HLS samples; verify red stops while gray continues to advance only when the source/network and bounded Player load-control policy permit, then stops accurately at the buffer target/source limit. Confirm no unbounded RAM buffering or fake progress.
+- [ ] E43 Verify Buffer (gray) and Save Offline task progress/readiness are distinct. A fully gray timeline must not mark the item Offline-ready. Accept Save Offline on Wi-Fi, leave RAIN normally, then after full validation verify the video opens and plays offline without Wi-Fi; separately verify incomplete/failed tasks are not presented as ready.
+- [ ] E44 Verify Blob/MediaStream and inaccessible cross-origin iframe sources are not incorrectly attributed to unrelated page-wide network requests. RAIN must leave unsupported website playback recoverable and must not claim native takeover.
+- [ ] E45 Verify supported HLS redirects follow no more than five safe hops, reject HTTPS-to-HTTP downgrade and tokenized/private destinations, and retain DNS/connected-socket screening for each redirect target.
+- [ ] E46 Verify Live playback shows the correct live state; seeking is enabled only when Media3 reports a seekable DVR window, and live/DVR positions are not persisted/restored as ordinary finite VOD resume positions.
+- [ ] E47 During a pending takeover, switch away from or close the source tab; verify cleanup removes the pending handoff and resumes the website video when required, without leaving two players playing.
+- [ ] E48 For HLS Master sources with alternate audio/subtitle renditions, verify Online Player lists only source/engine-reported tracks. If Offline capture cannot package all required renditions, the app must state the limitation and must not mark a video-only result READY as full Offline parity.
+- [ ] E49 (Historical wording superseded by HLS Live package implementation) Verify Online playback remains available when supported; after explicit consent, Live capture includes only post-consent segments and finalizes a valid package on Stop/end. Verify unsupported or incomplete capture never becomes Offline-ready. See HLS-L01–L08.
+- [ ] E46 Verify direct MP4/WebM redirects reject tokenized/signed query parameters on every hop, including encoded aliases and custom token/signature suffixes, before handing the final URL to RAIN Player or Android DownloadManager.
+
+**Offline Save acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 16. These cases remain part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+
+
+
+**Player timeline acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) VP-AC-32 through VP-AC-37 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 17. These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+
+
+### Batch E — Per-source ad-to-movie handoff acceptance extension (target 0.1.7)
+
+- [ ] E50 Open a supported movie page with a pre-roll advertisement where the website reuses the same HTMLVideoElement but changes its media source URL for the movie. Verify RAIN offers one Save Offline choice for the ad source and a separate new choice when the actual movie source begins. Confirm the movie prompt appears even though the element ID is unchanged.
+- [ ] E51 Verify duplicate play, playing, and loadedmetadata events, Pause/Play on the same source, and geometry polling do not show duplicate prompts. Change source while validation is pending and confirm the stale source is not offered; only the currently active source may be handed off.
+- [ ] E52 If the site uses an unchanged opaque Blob/MediaSource URL while replacing internal buffered content, verify RAIN does not guess that the movie is a new source or claim a successful handoff; unsupported source behavior remains recoverable on the website player.
+
+**Reference:** VP-AC-38 in RAIN_VIDEO_PLAYER_SPEC.md and OV-33 in RAIN_OFFLINE_VIDEO_PLAN.md. These are Phase 6 cases and must not start until an authorized 0.1.7 update is installed and its version recorded.
+
+
+### Batch E — CEO-approved fullscreen Player behavior and persistent prompt (target 0.1.7)
+
+The following cases supersede earlier E17/E18 wording where those cases imply inline takeover or a prompt before fullscreen.
+
+- [ ] E53 Play supported and unsupported videos inline in a webpage. Confirm website playback remains active and no RAIN takeover or Save Offline prompt appears.
+- [ ] E54 Enter website fullscreen. Confirm the website video continues playing and no prompt appears before five seconds.
+- [ ] E55 Exit fullscreen before five seconds. Confirm the pending prompt is canceled and no delayed prompt appears.
+- [ ] E56 Remain fullscreen for five seconds. Confirm exactly one Save Offline prompt appears for the active video, including advertisement videos.
+- [ ] E57 While the prompt is visible, verify video playback continues behind it. Tap Back, tap outside, wait, pause/play, and rotate the device; confirm the prompt remains until Accept or Decline.
+- [ ] E58 While the prompt is visible, change the active source on the same HTMLVideoElement (for example, advertisement to movie). Confirm the same dialog remains visible with no duplicate/stacked dialog, and the final choice applies to the latest observed source.
+- [ ] E59 Choose Accept. Confirm the existing Save Offline eligibility/confirmation flow runs and supported playback transfers to the shared RAIN Player. Choose Decline in a separate run; confirm playback transfers without creating an Offline Save task.
+- [ ] E60 Verify every fullscreen video uses the same behavior without ad/content classification. Unsupported/unsafe sources remain recoverable on the website player.
+- [ ] E61 Verify RAIN Player primary controls are simple and readable; secondary speed, tracks, Fit/Crop, mute, and PiP actions are available under More and remain functional.
+- [ ] E62 Verify Offline videos use the same shared RAIN Player in compact and fullscreen layouts, with no second player UI or engine.
+
+**Reference:** RAIN_VIDEO_PLAYER_SPEC.md Section 14, VP-AC-39 through VP-AC-48. Run only after an authorized 0.1.7 update is installed and its version recorded.
+
+
+## Exact-head automated verification update — 2026-12-01
+
+- Android Build #1034 (run `46593455166`) passed on PR #83 implementation head `cc2acfe04a0c52aecea7c77f6498d51362043f18`.
+- Lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload all passed.
+- This is automated/emulator evidence only. All physical-device cases, including E53–E62, remain Not run until the authorized 0.1.7 update is installed and the installed version/build is recorded.
+
+
+## HLS package physical-device acceptance additions — approved 2026-12-01
+
+Run only after the authorized 0.1.7 update is installed and its version/build recorded.
+
+- [ ] HLS-P01 VOD with multiple quality variants opens offline; every offered quality is local and playable.
+- [ ] HLS-P02 Alternate audio renditions are selectable offline and remain synchronized.
+- [ ] HLS-P03 Subtitle renditions are selectable offline; missing/unsupported subtitle formats are not falsely offered.
+- [ ] HLS-P04 Airplane mode confirms the package has no network dependency.
+- [ ] HLS-P05 Interrupt VOD package capture at several points; recovery validates existing chunks and never marks an incomplete package READY.
+- [ ] HLS-L01 Accept Live capture and verify only segments observed after acceptance are included.
+- [ ] HLS-L02 Overlapping live playlist windows do not duplicate segments.
+- [ ] HLS-L03 Stop capture finalizes a finite package that opens and seeks as supported.
+- [ ] HLS-L04 Stream end finalizes safely; network loss/expired source reports a recoverable incomplete state.
+- [ ] HLS-L05 Low storage, cancellation, app process death, and reboot do not produce a false READY package or damage existing videos.
+- [ ] HLS-L06 DRM/SAMPLE-AES, LL-HLS unsupported constructs, protected/tokenized/authenticated sources remain blocked without bypass.
+- [ ] HLS-L07 Live recovery rejects changed rendition sources, media-sequence regression/overflow and skipped windows without mixing segments or marking an incomplete package READY.
+- [ ] HLS-L08 Interrupt package asset, playlist and capture-state writes; verify the previous committed file remains intact or the incomplete temporary file is safely discarded during recovery.
+- [ ] HLS-P06 Malformed/empty/nested master playlists, dangling rendition groups, invalid rendition attributes and missing subtitle playlist URIs are rejected before READY.
+
+
+## PR #83 / RAIN 0.1.7 latest gate status — 2026-12-01
+
+- This checklist now targets PR #83 / branch `feature/youtube-like-player-takeover-0.1.7`, not the historical PR #77 / 0.1.6 candidate.
+- Source and documentation are synchronized on the current PR #83 branch. Gate 2 remains unchecked until the latest exact-head Android Build is green; check PR #83 for live status.
+- Gate 1 and Gate 2 are intentionally unchecked until final implementation/source review and exact-head CI pass. Gates 3–5 remain unchecked until an authorized 0.1.7 update is ready and installed.
+- HLS-P06 and HLS-L07–L08 add physical checks for package graph validation, live sequence recovery and atomic commit/recovery behavior.
+- No physical-device testing has been performed for PR #83. Run Phase 6 A–F and HLS-P01–P06/HLS-L01–L08 only after the authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
+- PR #83 remains Draft/open/unmerged. This checklist does not authorize merge, Official APK/Release, Keystore, Signing Certificate, application ID or Release workflow changes.
+
+
+## Shared-player READY validation acceptance — target 0.1.7
+
+- [ ] HLS-P07 A completed HLS package first appears as `PENDING_PLAYER_VALIDATION`, not READY, and is excluded from Like/retention READY-only actions.
+- [ ] HLS-P08 Open the pending package from the library. Confirm the existing shared RAIN Player reaches Media3 `STATE_READY`; only then does the record become READY and its 7-day retention period begin (unless liked).
+- [ ] HLS-P09 Force a media preparation failure or corrupt/missing package asset before preparation. Confirm the package is not promoted to READY and receives a recoverable corrupted/error state.
+- [ ] HLS-P10 Close/recreate the app while a package is pending first-open validation. Confirm it remains pending until a successful shared-player prepare occurs; no background or transfer-completion shortcut marks it READY.
+
+These checks are part of the consolidated physical-device Phase 6 pass and must run only after the authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
+
+
+## Documentation synchronization note — 2026-12-01
+
+The HLS Live limitation in E49 is retained only as historical wording and is superseded by HLS-L01–L08. The shared-player READY gate is now implemented as PENDING_PLAYER_VALIDATION -> successful shared Media3 prepare -> repository revalidation -> READY. Exact-head CI must be rerun after this documentation update; all physical-device items remain Not run until the authorized update is installed.
+
+## HLS recovery / package graph acceptance additions — 2026-12-01
+
+Run these in the consolidated physical-device Phase 6 pass only after an authorized 0.1.7 update is installed and its version/build is recorded.
+
+- [ ] HLS-L09 Interrupt Live capture after several committed segments, remove/corrupt one committed local segment in a controlled test build, then resume. Confirm RAIN refuses to skip the missing sequence or mark/finalize an incomplete package READY.
+- [ ] HLS-L10 Corrupt/remove a committed initialization map or the persisted per-rendition capture baseline. Confirm recovery fails closed and does not guess a new baseline or mix unrelated media.
+- [ ] HLS-P11 Add an unreferenced media asset or stale rendition folder to a controlled package fixture. Confirm package graph validation rejects it and the library does not promote the package to READY.
+
+### Current GitHub gate snapshot
+
+- Source review and implementation hardening were completed through source commit `6d632b5e3930fde86505478f601fb7a0a244a67f`; the strict recovery and reachability regression tests are included.
+- Gate 1 can be considered complete after this tracker/spec/checklist synchronization is committed.
+- Gate 2 remains unchecked until Android Build #1123 and a final exact-head Android Build after documentation synchronization pass on the current PR #83 head.
+- Gates 3–5 and every physical-device test remain Not run. No 0.1.7 APK/Release, PR merge, signing or Release workflow change is authorized by this checklist.
+
+
+### Build failure and source correction — 2026-12-01
+
+- Build #1123 failed during Kotlin compilation on an out-of-scope `existingPlaylist` reference in HLS Live baseline validation.
+- The source fix is commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`; Build #1129 (run `46623953842`) was queued on that corrected source.
+- Gate 2 remains unchecked until a passing Android Build completes on the exact final PR #83 head after this documentation synchronization.
+
+
+## Gate 1 completion / final exact-head build — 2026-12-01
+
+- Gate 1 is complete for GitHub implementation and documentation: integrated source review fixes are committed and all five project tracking/specification documents are synchronized.
+- Build #1123's failed `existingPlaylist` scope reference was fixed in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`.
+- Build #1133 (run `46624119433`) is the exact PR head before this Gate 1 status-only checklist update. A final Android Build must pass on the resulting latest PR head before Gate 2 is checked.
+- Gate 2 remains unchecked. Gates 3–5 and all physical-device test rows remain Not run.
+
+- [ ] HLS-L11 Start an accepted Live capture, close/stop RAIN long enough for the source to end and expose ENDLIST, then reopen and explicitly Resume. Confirm RAIN keeps the persisted Live capture mode, includes only segments after the original consent baseline, and never switches to full VOD history.
+
+### Persisted Live-mode recovery source gate — 2026-12-01
+
+- Source implementation now persists `mode=live` and checks it before current-source reclassification on service recovery.
+- Regression test `persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode` is included.
+- Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI after this documentation update remains required.
+- HLS-L11 and all other device tests remain Not run until the authorized 0.1.7 update is installed and its version/build recorded.
+
+### Fullscreen source timer restart — target 0.1.7
+
+- [ ] E63 During website fullscreen, change the active source before the five-second prompt timer expires. Confirm the previous timer is canceled and the new source receives a full five-second interval; no early or duplicate prompt appears. Exit fullscreen before the new interval expires and confirm the prompt is canceled.
+
+**Reference:** RAIN_VIDEO_PLAYER_SPEC.md Section 19 / VP-AC-54. Run only after an authorized 0.1.7 update is installed and its installed version/build is recorded.
+
+## Final PR #83 handoff correction — 2026-12-01
+
+- Fixed the fullscreen source-session timer behavior in MainActivity.kt commit 7439d04766f5ce0ceb30558e494abba1fb622151.
+- Set candidate app metadata to versionName 0.1.7 / versionCode 8 in commit 25cd01578d27ad5a267adb44a899bd7419165822.
+- Updated README configuration and protected signing/security notes in commit b3329ad3bbbf49388342abad9a4947febc346185.
+- Android Build #1144 (run 46625756364) was cancelled during lint/build and does not satisfy Gate 2. Keep Gate 2 unchecked until a new Android Build passes on the exact final PR #83 head.
+- Gate 1 is complete after implementation and documentation synchronization. Gates 3–5 and all physical-device acceptance cases remain Not run until the authorized 0.1.7 update is prepared, installed over the existing app, and its installed version/build are recorded.
+- PR #83 remains Draft/open/unmerged. No PR merge, Official APK/GitHub Release, signing identity or Release workflow change is authorized.
+
+## Final PR #83 exact-head verification — 2026-12-01
+
+This status supersedes earlier statements in this checklist that Gate 2 was waiting for Build #1123, #1129, #1133, #1140, #1144, #1159 or #1160. Those runs are historical snapshots; the following result is the current exact-head evidence.
+
+- Candidate branch: feature/youtube-like-player-takeover-0.1.7.
+- Exact source head: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Android Build #1161 (run 46628478957), latest rerun job 142578135728: completed / success. Every job step passed, including JDK/SDK setup, Robolectric runtime preparation, lint + debug APK build, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke and diagnostics upload.
+- The initial Build #1161 attempt failed during Maven Central dependency resolution with HTTP 429 for Robolectric nativeruntime-dist-compat:1.0.18; the rerun passed. This is not an outstanding source/build failure.
+- Gate 1 — implementation/source review: complete. Gate 2 — exact-head automated verification: passed.
+- Gates 3–5 and all physical-device cases remain Not run. The CI emulator smoke test does not replace the required real-device update/install and Phase 6 acceptance.
+- No PR #83 merge, Official APK/GitHub Release, signing identity change or Release workflow change is authorized.
+
+### Offline Player lifecycle acceptance — target 0.1.7
+
+- [ ] E64 / VP-AC-55: Start opening an offline asset while package/file validation is still pending. Confirm the Player starts exactly once and only after VideoPlayerActivity reaches onResume.
+- [ ] In a separate run, finish/destroy the Player Activity before validation completes. Confirm the pending start is discarded and no Player UI is created after destruction.
+- [ ] Confirm the existing shared Player and HLS PENDING_PLAYER_VALIDATION → READY behavior remain intact.
+
+Reference: RAIN_VIDEO_PLAYER_SPEC.md Section 21 / VP-AC-55. Run only after an authorized 0.1.7 update is installed and its installed version/build is recorded.
+
+### Gate snapshot after exact-head CI
+
+- [x] Gate 1 — approved source implementation and source-level review.
+- [x] Gate 2 — Android Build #1161 passed on exact source head 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- [ ] Gates 3–5 — consolidated physical-device acceptance after update installation.
+- [ ] Phase 6 A–F, E63/E64, HLS-P01–P12 and HLS-L01–L11 — not run; retain until real-device evidence is recorded.

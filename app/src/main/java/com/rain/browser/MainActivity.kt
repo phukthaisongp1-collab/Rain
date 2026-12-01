@@ -99,6 +99,9 @@ import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.library.VideoLibraryActivity
 import com.rain.browser.player.RainPlayerView
 import com.rain.browser.downloads.VideoSourceValidator
+import com.rain.browser.downloads.VideoPlaybackSourceResolver
+import com.rain.browser.downloads.VideoPlaybackFormat
+import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
@@ -204,10 +207,18 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var pendingCameraImageFile: File? = null
     private val playerValidationExecutor = Executors.newSingleThreadExecutor()
     private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
+    private val pendingOnlineHandoffs = ConcurrentHashMap.newKeySet<String>()
+    private val fullscreenVideoPayloads = WeakHashMap<WebView, JSONObject>()
+    private val fullscreenPromptHandler = Handler(Looper.getMainLooper())
+    private var fullscreenPromptRunnable: Runnable? = null
+    private var fullscreenPromptOwner: WebView? = null
+    private var fullscreenPromptSourceKey: String? = null
+    private var fullscreenPromptDialog: AlertDialog? = null
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
     private var onlinePlayerSource: String? = null
+    private var onlinePlayerRawSource: String? = null
     private var onlinePlayerFullscreen = false
     private var onlinePlayerPip = false
     private var onlinePlayerLastGeometry: JSONObject? = null
@@ -338,11 +349,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                         runCatching {
                             if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
                                 val queued = videoRepository?.resetForRetry(record.id)
-                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับดาวน์โหลดต่อได้")
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับเก็บต่อได้")
                                 HlsDownloadService.start(this@MainActivity, queued.id)
                             } else {
                                 videoDownloadCoordinator?.retry(record.id)
-                                    ?: throw IllegalStateException("บริการดาวน์โหลดวิดีโอไม่พร้อมใช้งาน")
+                                    ?: throw IllegalStateException("บริการเก็บวิดีโอออฟไลน์ไม่พร้อมใช้งาน")
                             }
                         }
                     }
@@ -532,9 +543,9 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun showHlsDownloadConfirmation(url: String, pageTitle: String) {
         RainAlertDialogBuilder(this)
-            .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด HLS")
+            .setTitle("ยืนยันสิทธิ์ในการเก็บ HLS ไว้ดูออฟไลน์")
             .setMessage(
-                "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลด Playlist นี้ RAIN จะดึง Playlist หลังจากคุณเลือกเท่านั้น " +
+                "โปรดยืนยันว่าคุณมีสิทธิ์เก็บวิดีโอนี้ไว้ดูออฟไลน์ RAIN จะตรวจสอบ Playlist หลังจากคุณเลือกเท่านั้น " +
                     "โดยไม่ส่ง Cookie, Authorization หรือ Referer จากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและตรวจสอบ Playlist") { _, _ ->
@@ -554,14 +565,14 @@ class MainActivity : Activity(), WebViewCallbacks {
         hlsExecutor.execute {
             val result = runCatching {
                 val playlist = HlsPlaylistFetcher.fetch(url)
-                playlist to HlsPlaylistParser.parse(playlist.finalUrl, playlist.content)
+                playlist to HlsPlaylistParser.parse(playlist.finalUrl, playlist.content, allowLive = true)
             }
             runOnUiThread {
                 progress.dismiss()
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { (playlist, parsed) ->
                     when (parsed) {
-                        is HlsParsedPlaylist.Master -> showHlsVariantOptions(parsed.variants, pageTitle)
+                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(playlist.finalUrl, pageTitle, parsed)
                         is HlsParsedPlaylist.Media -> showHlsMediaPlaylistSummary(
                             playlist.finalUrl,
                             pageTitle,
@@ -569,9 +580,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                         )
                     }
                 }.onFailure { error ->
+                    val reason = error.message.orEmpty()
+                    val message = when {
+                        reason.contains("Live Playlist", ignoreCase = true) ->
+                            "RAIN Player สามารถเล่น Live นี้ได้ แต่การเก็บ Live ไว้ดูออฟไลน์ยังไม่รองรับในรุ่นนี้"
+                        reason.contains("rendition", ignoreCase = true) ->
+                            "RAIN Player สามารถเล่นแหล่งนี้ได้ แต่ Offline Save ยังไม่รองรับ HLS ที่แยกแทร็กเสียงหรือคำบรรยายออกจากวิดีโอ"
+                        else -> reason.ifBlank { "ไม่สามารถตรวจสอบ Playlist นี้ได้" }
+                    }
                     RainAlertDialogBuilder(this)
-                        .setTitle("ไม่สามารถอ่าน HLS Playlist ได้")
-                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบ Playlist นี้ได้")
+                        .setTitle("ไม่สามารถเก็บ HLS นี้ไว้ออฟไลน์ได้")
+                        .setMessage(message)
                         .setPositiveButton(R.string.dialog_close, null)
                         .show()
                 }
@@ -579,17 +598,27 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showHlsVariantOptions(variants: List<HlsVariant>, pageTitle: String) {
-        val labels = variants.mapIndexed { index, variant ->
-            "${index + 1}. ${variant.label}\n${variant.url}"
-        }.toTypedArray()
-        RainAlertDialogBuilder(this)
-            .setTitle("เลือกคุณภาพ HLS")
-            .setItems(labels) { _, which ->
-                variants.getOrNull(which)?.let { fetchAndParseHlsPlaylist(it.url, pageTitle) }
+    private fun showHlsMasterPlaylistSummary(
+        playlistUrl: String,
+        pageTitle: String,
+        playlist: HlsParsedPlaylist.Master
+    ) {
+        val details = buildString {
+            appendLine("หน้า: $pageTitle")
+            appendLine("คุณภาพวิดีโอ: ${playlist.variants.size} ระดับ")
+            playlist.variants.forEach { variant ->
+                appendLine("• ${variant.label}")
             }
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .show()
+            val audio = playlist.renditions.filter { it.type == "AUDIO" }
+            val subtitles = playlist.renditions.filter { it.type == "SUBTITLES" }
+            appendLine("แทร็กเสียงแยก: ${audio.size}")
+            audio.forEach { appendLine("• ${it.name} · ${it.language ?: "ไม่ระบุภาษา"}") }
+            appendLine("คำบรรยายแยก: ${subtitles.size}")
+            subtitles.forEach { appendLine("• ${it.name} · ${it.language ?: "ไม่ระบุภาษา"}") }
+            appendLine()
+            append("RAIN จะเก็บคุณภาพและแทร็กที่รองรับทั้งหมดไว้ใน HLS Package")
+        }
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
     }
 
     private fun showHlsMediaPlaylistSummary(
@@ -602,18 +631,30 @@ class MainActivity : Activity(), WebViewCallbacks {
         val initializationSegments = playlist.segments.count { it.initializationMap != null }
         val details = buildString {
             appendLine("หน้า: $pageTitle")
-            appendLine("Playlist: $playlistUrl")
-            appendLine("Segments: ${playlist.segments.size}")
-            appendLine("ระยะเวลารวม: ${String.format(java.util.Locale.ROOT, "%.1f", totalDuration)} วินาที")
+            appendLine(if (playlist.endList) "ประเภท: HLS VOD" else "ประเภท: HLS Live")
+            appendLine("Segments ใน Playlist: ${playlist.segments.size}")
+            appendLine("ระยะเวลาใน Playlist: ${String.format(java.util.Locale.ROOT, "%.1f", totalDuration)} วินาที")
             appendLine("AES-128: $encryptedSegments segments")
             appendLine("fMP4 initialization map: $initializationSegments segments")
             appendLine()
-            append("ตรวจสอบโครงสร้าง HLS สำเร็จ พร้อมเริ่มดาวน์โหลดหลังยืนยัน")
+            if (playlist.endList) {
+                append("RAIN จะจัดเก็บ HLS เป็นแพ็กเกจสำหรับดูออฟไลน์")
+            } else {
+                append("RAIN จะเริ่มเก็บ Live หลังจากคุณยืนยัน และสามารถกด “หยุดและบันทึก” จากการแจ้งเตือนได้")
+            }
         }
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
+    }
+
+    private fun showHlsPackageConfirmation(
+        playlistUrl: String,
+        pageTitle: String,
+        details: String
+    ) {
         RainAlertDialogBuilder(this)
-            .setTitle("HLS Playlist พร้อมดาวน์โหลด")
+            .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
-            .setPositiveButton("ยืนยันและดาวน์โหลด") { _, _ ->
+            .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
                 val repository = videoRepository
                 if (repository == null) {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
@@ -630,7 +671,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                             }
                             if (retryable != null) {
                                 val queued = repository.resetForRetry(retryable.id)
-                                    ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์ HLS เดิมสำหรับดาวน์โหลดทดแทนได้")
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียม HLS Package เดิมสำหรับเก็บใหม่ได้")
                                 Triple(queued, true, true)
                             } else {
                                 val queued = repository.enqueue(
@@ -654,20 +695,20 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 .onSuccess {
                                     Toast.makeText(
                                         this,
-                                        if (isReplacement) "เริ่มดาวน์โหลด HLS ใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
-                                        else "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว",
+                                        if (isReplacement) "เริ่มเก็บ HLS Package ใหม่เพื่อแทนที่รายการเดิมแล้ว"
+                                        else "เพิ่ม HLS Package ลงในรายการเก็บออฟไลน์แล้ว",
                                         Toast.LENGTH_LONG
                                     ).show()
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
-                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่ม HLS download service ได้")
-                                    Toast.makeText(this, "เริ่มดาวน์โหลด HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
+                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่มบริการเก็บ HLS Package ได้")
+                                    Toast.makeText(this, "เริ่มเก็บ HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
                                 }
                         }.onFailure { error ->
                             Toast.makeText(
                                 this,
-                                error.message ?: "ไม่สามารถเพิ่ม HLS ลงในคิวดาวน์โหลดได้",
+                                error.message ?: "ไม่สามารถเพิ่ม HLS ลงในรายการเก็บออฟไลน์ได้",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -734,12 +775,12 @@ class MainActivity : Activity(), WebViewCallbacks {
         webView: WebView
     ) {
         RainAlertDialogBuilder(this)
-            .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด")
+            .setTitle("ยืนยันสิทธิ์ในการเก็บวิดีโอไว้ดูออฟไลน์")
             .setMessage(
-                "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลดและเก็บวิดีโอนี้ไว้ใช้งาน " +
-                    "RAIN จะตรวจสอบแหล่ง MP4/WebM โดยตรงก่อนเริ่มดาวน์โหลด และจะไม่ใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
+                "โปรดยืนยันว่าคุณมีสิทธิ์เก็บวิดีโอนี้ไว้ดูออฟไลน์ " +
+                    "RAIN จะตรวจสอบแหล่ง MP4/WebM โดยตรงก่อนเริ่มเก็บ และจะไม่ใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
             )
-            .setPositiveButton("ยืนยันและดาวน์โหลด") { _, _ ->
+            .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
                 val repository = videoRepository
                 val coordinator = videoDownloadCoordinator
                 if (repository == null || coordinator == null) {
@@ -797,7 +838,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }.onFailure { error ->
                     RainAlertDialogBuilder(this)
                         .setTitle("ตรวจสอบรายการวิดีโอไม่สำเร็จ")
-                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการดาวน์โหลดเดิมได้")
+                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการวิดีโอออฟไลน์เดิมได้")
                         .setPositiveButton(R.string.dialog_close, null)
                         .show()
                 }
@@ -840,7 +881,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "ไม่พบไฟล์ออฟไลน์เดิม สามารถดาวน์โหลดวิดีโอนี้ใหม่ได้",
+                            "ไม่พบไฟล์ออฟไลน์เดิม สามารถเก็บวิดีโอนี้ใหม่ได้",
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -854,7 +895,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "พบไฟล์ออฟไลน์เดิมที่เสียหาย จะดาวน์โหลดไฟล์ใหม่และแทนที่เมื่อผ่านการตรวจสอบ",
+                            "พบไฟล์ออฟไลน์เดิมที่เสียหาย จะเก็บไฟล์ใหม่และแทนที่เมื่อผ่านการตรวจสอบ",
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -881,12 +922,12 @@ class MainActivity : Activity(), WebViewCallbacks {
                 "ยังไม่ทราบขนาดทั้งหมด"
             }
             val state = when (record.status) {
-                VideoStatus.QUEUED -> "กำลังรอเริ่มดาวน์โหลด"
-                VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
-                else -> "กำลังดาวน์โหลด"
+                VideoStatus.QUEUED -> "กำลังรอเริ่มเก็บวิดีโอ"
+                VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์ออฟไลน์"
+                else -> "กำลังเก็บวิดีโอออฟไลน์"
             }
             RainAlertDialogBuilder(this)
-                .setTitle("วิดีโอนี้อยู่ในรายการดาวน์โหลดแล้ว")
+                .setTitle("วิดีโอนี้กำลังถูกเก็บไว้ออฟไลน์แล้ว")
                 .setMessage("$state\nความคืบหน้า: $downloaded / $total")
                 .setPositiveButton("ดูความคืบหน้า") { _, _ -> launchVideoLibrary() }
                 .setNegativeButton(R.string.dialog_close, null)
@@ -896,7 +937,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         RainAlertDialogBuilder(this)
             .setTitle("มีวิดีโอนี้แบบออฟไลน์แล้ว")
-            .setMessage("พบไฟล์วิดีโอที่ดาวน์โหลดเสร็จและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
+            .setMessage("พบวิดีโอออฟไลน์ที่เก็บครบและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
             .setPositiveButton("เปิดวิดีโอออฟไลน์") { _, _ -> openExistingOfflineVideo(record) }
             .setNegativeButton(R.string.dialog_close, null)
             .show()
@@ -908,7 +949,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             videoRepository?.markMissing(record.id, "ไม่พบไฟล์วิดีโอหรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
             RainAlertDialogBuilder(this)
                 .setTitle("ไม่พบไฟล์วิดีโอ")
-                .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อดาวน์โหลดใหม่")
+                .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อเก็บออฟไลน์ใหม่")
                 .setPositiveButton(R.string.dialog_close, null)
                 .show()
             return
@@ -937,7 +978,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
                 val record = if (retryableRecord != null) {
                     repository.resetForRetry(retryableRecord.id)
-                        ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับดาวน์โหลดทดแทนได้")
+                        ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับเก็บออฟไลน์ทดแทนได้")
                 } else {
                     repository.enqueue(
                         url = pending.url,
@@ -952,9 +993,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                         Toast.makeText(
                             this,
                             if (retryableRecord != null) {
-                                "เริ่มดาวน์โหลดใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                                "เริ่มเก็บวิดีโอใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
                             } else {
-                                "เพิ่มวิดีโอลงในรายการดาวน์โหลดแล้ว"
+                                "เพิ่มวิดีโอลงในรายการเก็บออฟไลน์แล้ว"
                             },
                             Toast.LENGTH_SHORT
                         ).show()
@@ -964,7 +1005,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         RainAlertDialogBuilder(this)
-                            .setTitle("ไม่สามารถเริ่มดาวน์โหลดได้")
+                            .setTitle("ไม่สามารถเริ่มเก็บวิดีโอออฟไลน์ได้")
                             .setMessage(VideoDownloadErrorSanitizer.sanitize(error))
                             .setPositiveButton(R.string.dialog_close, null)
                             .show()
@@ -3358,7 +3399,11 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onVideoPlayerMessage(view: WebView, payload: JSONObject) {
         when (payload.optString("type")) {
-            "play" -> validateAndStartOnlinePlayer(view, payload)
+            "play" -> {
+                val snapshot = JSONObject(payload.toString())
+                fullscreenVideoPayloads[view] = snapshot
+                if (fullscreenOwner === view) scheduleFullscreenSavePrompt(view, snapshot)
+            }
             "geometry" -> {
                 if (onlinePlayerWebView === view &&
                     onlinePlayerElementId == payload.optString("id") &&
@@ -3368,29 +3413,223 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun validateAndStartOnlinePlayer(view: WebView, payload: JSONObject) {
-        val source = payload.optString("src").trim()
-        val elementId = payload.optString("id").trim()
-        if (elementId.isBlank() || tabManager.activeTab?.webView !== view ||
-            (source.isNotBlank() && (onlinePlayerSource == source || source in websiteFallbackMediaUrls))
+    private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
+        "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
+
+    private fun fullscreenVideoSessionKey(view: WebView, payload: JSONObject?): String =
+        payload?.let {
+            onlineHandoffKey(view, it.optString("id").trim(), it.optString("src").trim())
+        } ?: "${System.identityHashCode(view)}:fullscreen:unresolved"
+
+    private fun scheduleFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
+        if (fullscreenPromptDialog?.isShowing == true ||
+            fullscreenOwner !== view ||
+            tabManager.activeTab?.webView !== view
         ) return
-        if (onlinePlayerWebView === view && onlinePlayerElementId == elementId &&
-            onlinePlayerSource != null && onlinePlayerSource != source
-        ) closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
-        if (source.isBlank() || !source.startsWith("http://", true) && !source.startsWith("https://", true)) {
-            runOnUiThread { promptHlsDownloadForPlayback(view) }
+
+        val rawSource = payload?.optString("src")?.trim().orEmpty()
+        val elementId = payload?.optString("id")?.trim().orEmpty()
+        if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
+
+        val sessionKey = fullscreenVideoSessionKey(view, payload)
+        // One five-second timer belongs to the fullscreen session. Source changes
+        // update the latest payload but do not restart or delay the pending prompt.
+        if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null) return
+
+        cancelFullscreenSavePromptTimer()
+        fullscreenPromptOwner = view
+        fullscreenPromptSourceKey = sessionKey
+        val task = Runnable {
+            fullscreenPromptRunnable = null
+            if (fullscreenOwner !== view ||
+                tabManager.activeTab?.webView !== view ||
+                fullscreenPromptDialog?.isShowing == true
+            ) return@Runnable
+            showFullscreenSavePrompt(view, fullscreenVideoPayloads[view] ?: payload)
+        }
+        fullscreenPromptRunnable = task
+        fullscreenPromptHandler.postDelayed(task, 5_000L)
+    }
+
+    private fun cancelFullscreenSavePromptTimer() {
+        fullscreenPromptRunnable?.let(fullscreenPromptHandler::removeCallbacks)
+        fullscreenPromptRunnable = null
+        if (fullscreenPromptDialog?.isShowing != true) {
+            fullscreenPromptOwner = null
+            fullscreenPromptSourceKey = null
+        }
+    }
+
+    private fun showFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
+        if (fullscreenPromptDialog?.isShowing == true) return
+        fullscreenPromptOwner = view
+        fullscreenPromptSourceKey = fullscreenVideoSessionKey(view, payload)
+
+        val dialog = RainAlertDialogBuilder(this)
+            .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
+            .setMessage("วิดีโอจะเล่นต่อระหว่างที่คุณตัดสินใจ")
+            .setPositiveButton("ยอมรับ") { _, _ ->
+                resolveFullscreenSavePrompt(view, payload, saveOffline = true)
+            }
+            .setNegativeButton("ไม่ยอมรับ") { _, _ ->
+                resolveFullscreenSavePrompt(view, payload, saveOffline = false)
+            }
+            .setCancelable(false)
+            .show()
+        dialog.setCanceledOnTouchOutside(false)
+        fullscreenPromptDialog = dialog
+    }
+
+    private fun resolveFullscreenSavePrompt(
+        view: WebView,
+        fallbackPayload: JSONObject?,
+        saveOffline: Boolean
+    ) {
+        val payload = fullscreenVideoPayloads[view] ?: fallbackPayload
+        fullscreenPromptDialog = null
+        fullscreenPromptOwner = null
+        fullscreenPromptSourceKey = null
+        cancelFullscreenSavePromptTimer()
+        if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) return
+        if (payload == null) {
+            Toast.makeText(
+                this,
+                "ไม่พบแหล่งวิดีโอที่ RAIN สามารถนำไปเล่นหรือเก็บออฟไลน์ได้",
+                Toast.LENGTH_LONG
+            ).show()
             return
         }
+        validateAndStartOnlinePlayer(view, payload, saveOffline)
+    }
+
+    private fun validateAndStartOnlinePlayer(
+        view: WebView,
+        payload: JSONObject,
+        saveOffline: Boolean
+    ) {
+        val rawSource = payload.optString("src").trim()
+        val elementId = payload.optString("id").trim()
+        if (elementId.isBlank() || rawSource.isBlank() ||
+            tabManager.findByWebView(view) == null ||
+            rawSource in websiteFallbackMediaUrls
+        ) return
+
+        if (onlinePlayerWebView === view && onlinePlayerElementId == elementId) {
+            if (onlinePlayerRawSource == rawSource) {
+                if (saveOffline) {
+                    startOfflineSaveForOnlineSource(view, payload, onlinePlayerSource ?: rawSource)
+                }
+                return
+            }
+            closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
+        }
+
+        val handoffKey = onlineHandoffKey(view, elementId, rawSource)
+        if (!pendingOnlineHandoffs.add(handoffKey)) return
 
         playerValidationExecutor.execute {
-            val validated = runCatching { VideoSourceValidator.validate(source) }.getOrNull()
-            if (validated == null) {
-                runOnUiThread { promptHlsDownloadForPlayback(view) }
-                return@execute
-            }
+            val resolved = runCatching {
+                VideoPlaybackSourceResolver.resolve(rawSource)
+            }.getOrNull()
+
             runOnUiThread {
-                if (isFinishing || isDestroyed || tabManager.activeTab?.webView !== view) return@runOnUiThread
-                startOnlinePlayer(view, elementId, validated.finalUrl, validated.mimeType, payload)
+                if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) {
+                    pendingOnlineHandoffs.remove(handoffKey)
+                    return@runOnUiThread
+                }
+                if (resolved == null) {
+                    pendingOnlineHandoffs.remove(handoffKey)
+                    Toast.makeText(
+                        this,
+                        "แหล่งวิดีโอนี้ยังไม่รองรับ RAIN Player จึงคงการเล่นผ่านเว็บไซต์ไว้",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@runOnUiThread
+                }
+                handoffFullscreenVideoToRainPlayer(
+                    view,
+                    elementId,
+                    rawSource,
+                    resolved.url,
+                    resolved.mimeType,
+                    resolved.format,
+                    payload,
+                    handoffKey,
+                    saveOffline
+                )
+            }
+        }
+    }
+
+    private fun handoffFullscreenVideoToRainPlayer(
+        view: WebView,
+        elementId: String,
+        rawSource: String,
+        source: String,
+        mimeType: String,
+        format: VideoPlaybackFormat,
+        payload: JSONObject,
+        handoffKey: String,
+        saveOffline: Boolean
+    ) {
+        val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
+            JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
+        view.evaluateJavascript(pauseScript) { result ->
+            if (result != "true") {
+                pendingOnlineHandoffs.remove(handoffKey)
+                return@evaluateJavascript
+            }
+            if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) {
+                pendingOnlineHandoffs.remove(handoffKey)
+                view.evaluateJavascript(
+                    "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
+                        JSONObject.quote(elementId) + ");",
+                    null
+                )
+                return@evaluateJavascript
+            }
+            val tab = tabManager.findByWebView(view) ?: run {
+                pendingOnlineHandoffs.remove(handoffKey)
+                return@evaluateJavascript
+            }
+            if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = true)
+            pendingOnlineHandoffs.remove(handoffKey)
+            startOnlinePlayer(view, elementId, source, mimeType, payload)
+            if (saveOffline) {
+                startOfflineSaveForOnlineSource(view, payload, source, format, tab.title, mimeType)
+            }
+        }
+    }
+
+    private fun startOfflineSaveForOnlineSource(
+        webView: WebView,
+        payload: JSONObject,
+        source: String,
+        knownFormat: VideoPlaybackFormat? = null,
+        pageTitle: String? = null,
+        resolvedMimeType: String? = null
+    ) {
+        val tab = tabManager.findByWebView(webView) ?: return
+        val title = pageTitle ?: tab.title.ifBlank { "วิดีโอออนไลน์" }
+        val format = knownFormat ?: VideoPlaybackSourceResolver.resolve(source)?.format ?: return
+        showExistingVideoOrContinue(source) {
+            if (format == VideoPlaybackFormat.HLS) {
+                showHlsDownloadConfirmation(source, title)
+            } else {
+                val detected = DetectedVideoSource(
+                    url = source,
+                    title = title,
+                    mimeType = resolvedMimeType
+                        ?: payload.optString("mimeType").ifBlank {
+                            if (source.substringBefore('?').endsWith(".webm", true)) "video/webm"
+                            else "video/mp4"
+                        },
+                    videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
+                    width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
+                    height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
+                    qualityLabel = ""
+                )
+                showVideoDownloadConfirmation(detected, webView)
             }
         }
     }
@@ -3402,8 +3641,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         mimeType: String,
         payload: JSONObject
     ) {
+        val rawSource = payload.optString("src").trim()
         if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId &&
-            onlinePlayerSource == source
+            onlinePlayerRawSource == rawSource
         ) return
         closeOnlinePlayer(restoreWebVideo = true)
         val tab = tabManager.findByWebView(webView) ?: return
@@ -3415,6 +3655,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val player = RainPlayerView(
             host = this,
             source = source,
+            mimeType = mimeType,
             title = tab.title.ifBlank { "วิดีโอออนไลน์" },
             startPositionMs = resumePosition,
             onClose = { closeOnlinePlayer(restoreWebVideo = true) },
@@ -3425,44 +3666,31 @@ class MainActivity : Activity(), WebViewCallbacks {
             onCompleted = { resumePrefs.edit().remove(resumeKey).apply() },
             onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
             onPipRequested = { enterOnlinePlayerPip() },
-            onPlaybackError = { reason ->
-                websiteFallbackMediaUrls.add(source)
+            onPlaybackError = { _ ->
+                websiteFallbackMediaUrls.add(payload.optString("src").trim())
                 closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
-                Toast.makeText(this, "RAIN Player ใช้แหล่งนี้ไม่ได้ กลับไปใช้เครื่องเล่นเว็บไซต์", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    this,
+                    "RAIN Player เล่นแหล่งนี้ไม่ได้ จึงกลับไปใช้เครื่องเล่นเว็บไซต์",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         )
         onlinePlayerView = player
         onlinePlayerWebView = webView
         onlinePlayerElementId = elementId
         onlinePlayerSource = source
-        webViewContainer.addView(player, FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT))
+        onlinePlayerRawSource = rawSource
+        webViewContainer.addView(
+            player,
+            FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT)
+        )
         webView.evaluateJavascript(
-            "window.__rainNativePlayerHide && window.__rainNativePlayerHide(" + JSONObject.quote(elementId) + ");",
+            "window.__rainNativePlayerHide && window.__rainNativePlayerHide(" +
+                JSONObject.quote(elementId) + ");",
             null
         )
-        updateOnlinePlayerBounds(webView, payload)
-
-                showExistingVideoOrContinue(source) {
-            if (onlinePlayerWebView !== webView || onlinePlayerSource != source) return@showExistingVideoOrContinue
-            val detected = DetectedVideoSource(
-                url = source,
-                title = tab.title.ifBlank { "วิดีโอออนไลน์" },
-                mimeType = mimeType,
-                videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
-                width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
-                height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
-                qualityLabel = ""
-            )
-            RainAlertDialogBuilder(this)
-                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
-                .setMessage(
-                    "แหล่งวิดีโอ: " + (Uri.parse(source).host.orEmpty() + Uri.parse(source).path.orEmpty()) +
-                        "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบแหล่งวิดีโอและขอการยืนยันก่อนเริ่มดาวน์โหลด"
-                )
-                .setPositiveButton("ดาวน์โหลด") { _, _ -> showVideoDownloadConfirmation(detected, webView) }
-                .setNegativeButton("ไม่ดาวน์โหลด", null)
-                .show()
-        }
+        setOnlinePlayerFullscreen(true)
     }
 
     private fun updateOnlinePlayerBounds(webView: WebView, payload: JSONObject) {
@@ -3503,6 +3731,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         onlinePlayerWebView = null
         onlinePlayerElementId = null
         onlinePlayerSource = null
+        onlinePlayerRawSource = null
         onlinePlayerLastGeometry = null
         if (player != null) {
             (player.parent as? ViewGroup)?.removeView(player)
@@ -3622,13 +3851,13 @@ class MainActivity : Activity(), WebViewCallbacks {
         showExistingVideoOrContinue(playlistUrl) {
             val uri = Uri.parse(playlistUrl)
             RainAlertDialogBuilder(this)
-                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
                 .setMessage(
                     "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
-                        "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
+                        "\nหากเลือกเก็บออฟไลน์ ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มเก็บวิดีโอ"
                 )
-                .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
-                .setNegativeButton("ไม่ดาวน์โหลด", null)
+                .setPositiveButton("เก็บไว้ดูออฟไลน์") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
+                .setNegativeButton("ไม่บันทึกตอนนี้", null)
                 .show()
         }
     }
@@ -3640,6 +3869,9 @@ class MainActivity : Activity(), WebViewCallbacks {
     override fun onPageStarted(view: WebView, url: String) {
         if (onlinePlayerWebView === view) closeOnlinePlayer(restoreWebVideo = false)
         hlsPlaylistRegistries[view]?.clear()
+        val pendingPrefix = "${System.identityHashCode(view)}:"
+        pendingOnlineHandoffs.filter { it.startsWith(pendingPrefix) }
+            .forEach { pendingOnlineHandoffs.remove(it) }
         websiteFallbackMediaUrls.clear()
         runOnUiThread {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
@@ -3832,6 +4064,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         progressBar.visibility = View.GONE
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
+        scheduleFullscreenSavePrompt(view, fullscreenVideoPayloads[view])
     }
 
     override fun onHideCustomView(view: WebView) {
@@ -3848,6 +4081,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         fullscreenCustomView = null
         fullscreenCustomViewCallback = null
         fullscreenOwner = null
+        cancelFullscreenSavePromptTimer()
         requestedOrientation = previousRequestedOrientation
 
         if (notifyWebView) callback?.onCustomViewHidden()
@@ -3881,6 +4115,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onDestroy() {
         closeOnlinePlayer(restoreWebVideo = false)
+        pendingOnlineHandoffs.clear()
         playerValidationExecutor.shutdownNow()
         exitVideoFullscreen(notifyWebView = true)
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBackCallback)
@@ -3962,26 +4197,80 @@ class MainActivity : Activity(), WebViewCallbacks {
                     return video.dataset.rainPlayerId;
                 }
 
+
                 function send(type, video) {
                     if (!video || !window.RainNativeBridge || !window.RainNativeBridge.postMessage) return;
                     var rect = video.getBoundingClientRect();
                     var source = video.currentSrc || video.src || '';
+                    var sourceElement = video.querySelector('source[src]');
+                    var mimeType = (sourceElement && sourceElement.getAttribute('type')) ||
+                        video.getAttribute('type') || '';
                     window.RainNativeBridge.postMessage(JSON.stringify({
                         type: type,
                         id: videoId(video),
                         src: source,
+                        mimeType: mimeType,
                         currentTime: Number(video.currentTime) || 0,
                         videoIndex: Array.prototype.indexOf.call(document.querySelectorAll('video'), video),
                         rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
                     }));
                 }
 
-                document.addEventListener('play', function (event) {
-                    var video = event.target;
+                // Track one prompt per actual source session. Ad-to-movie transitions often
+                // reuse the same HTMLVideoElement, so element identity alone is insufficient.
+                var notifiedSourceByVideo = new WeakMap();
+
+                function notifyActiveSource(video, allowPausedActiveSource) {
                     if (!(video instanceof HTMLVideoElement)) return;
-                    activeVideo = video;
+                    var isTrackedActiveVideo = activeVideo === video;
+                    if (video.paused && !allowPausedActiveSource && !isTrackedActiveVideo) return;
+                    var source = video.currentSrc || video.src || '';
+                    if (!source) return;
+                    if (notifiedSourceByVideo.get(video) === source) return;
+                    notifiedSourceByVideo.set(video, source);
+                    if (!video.paused) activeVideo = video;
                     send('play', video);
+                }
+
+                function resetSourceSession(event) {
+                    var video = event.target;
+                    if (video instanceof HTMLVideoElement) {
+                        notifiedSourceByVideo.delete(video);
+                    }
+                }
+
+                document.addEventListener('play', function (event) {
+                    notifyActiveSource(event.target);
                 }, true);
+                document.addEventListener('playing', function (event) {
+                    notifyActiveSource(event.target);
+                }, true);
+                document.addEventListener('loadedmetadata', function (event) {
+                    // A reused fullscreen video element can switch from an ad to the movie
+                    // while paused behind the persistent prompt. Keep the latest URL observed.
+                    notifyActiveSource(event.target, activeVideo === event.target);
+                }, true);
+                document.addEventListener('loadstart', resetSourceSession, true);
+                document.addEventListener('emptied', resetSourceSession, true);
+                document.addEventListener('ended', resetSourceSession, true);
+
+                window.__rainNativePlayerPause = function (id, expectedSource) {
+                    var video = Array.prototype.find.call(document.querySelectorAll('video'), function (item) {
+                        return item.dataset.rainPlayerId === id;
+                    });
+                    if (!video) return false;
+                    var currentSource = video.currentSrc || video.src || '';
+                    if (expectedSource && currentSource !== expectedSource) return false;
+                    video.pause();
+                    return true;
+                };
+
+                window.__rainNativePlayerResume = function (id) {
+                    var video = Array.prototype.find.call(document.querySelectorAll('video'), function (item) {
+                        return item.dataset.rainPlayerId === id;
+                    });
+                    if (video) video.play().catch(function () {});
+                };
 
                 window.__rainNativePlayerHide = function (id) {
                     var video = Array.prototype.find.call(document.querySelectorAll('video'), function (item) {
@@ -4010,15 +4299,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                 };
 
                 document.querySelectorAll('video').forEach(function (video) {
-                    if (!video.paused) {
-                        activeVideo = video;
-                        send('play', video);
-                    }
+                    if (!video.paused) notifyActiveSource(video);
                 });
 
                 window.setInterval(function () {
-                    if (activeVideo && activeVideo.isConnected) send('geometry', activeVideo);
-                    else activeVideo = null;
+                    if (activeVideo && activeVideo.isConnected) {
+                        // Also catches source URL replacement when a site reuses its video element.
+                        notifyActiveSource(activeVideo, true);
+                        send('geometry', activeVideo);
+                    } else {
+                        activeVideo = null;
+                    }
                 }, 250);
             })();
         """.trimIndent()

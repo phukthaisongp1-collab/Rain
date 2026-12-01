@@ -39,7 +39,7 @@ object HlsPlaylistFetcher {
             sample.trimStart().startsWith("<html")
         val isDash = normalizedType.contains("dash+xml") ||
             MPD_TAG.containsMatchIn(sample)
-        if (isDash) return "ไม่รองรับ DASH (MPD) สำหรับการดาวน์โหลดวิดีโอออฟไลน์"
+        if (isDash) return "ไม่รองรับ DASH (MPD) สำหรับการเก็บวิดีโอไว้ดูออฟไลน์"
         if (CLOUDFLARE_MARKERS.any { marker -> sample.contains(marker) }) {
             return "เว็บนี้แสดง Cloudflare Challenge หรือหน้าป้องกันอัตโนมัติ RAIN ไม่สามารถข้ามได้"
         }
@@ -47,7 +47,7 @@ object HlsPlaylistFetcher {
             return "เว็บนี้ต้องเข้าสู่ระบบ RAIN ไม่รองรับการใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
         }
         if (isHtml) {
-            return "เว็บนี้ส่งหน้า HTML แทน HLS Playlist อาจต้องเข้าสู่ระบบหรือถูกจำกัดการดาวน์โหลด"
+            return "เว็บนี้ส่งหน้า HTML แทน HLS Playlist อาจต้องเข้าสู่ระบบหรือถูกจำกัดการเก็บวิดีโอออฟไลน์"
         }
         return "URL นี้ไม่ใช่ HLS Playlist ที่ถูกต้อง"
     }

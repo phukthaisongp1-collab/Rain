@@ -66,16 +66,23 @@ internal fun <T> retryHlsNetworkOperation(
 
 class HlsDownloadCancellation {
     private val cancelled = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
 
     fun cancel() {
         cancelled.set(true)
     }
 
+    fun requestStop() {
+        stopRequested.set(true)
+    }
+
+    fun isStopRequested(): Boolean = stopRequested.get()
+
     fun isCancelled(): Boolean = cancelled.get()
 
     internal fun throwIfCancelled() {
         if (cancelled.get() || Thread.currentThread().isInterrupted) {
-            throw CancellationException("ยกเลิกการดาวน์โหลด HLS แล้ว")
+            throw CancellationException("ยกเลิกการเก็บวิดีโอ HLS แล้ว")
         }
     }
 }
@@ -337,7 +344,7 @@ class HlsSegmentDownloader(
                     cancellation.throwIfCancelled()
                     if (managedDirectory.usableSpace < MINIMUM_FREE_SPACE_RESERVE_BYTES) {
                         throw InsufficientVideoStorageException(
-                            "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดชั่วคราวเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
+                            "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดเก็บวิดีโอชั่วคราวเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
                         )
                     }
                     synchronized(budgetLock) {
@@ -388,13 +395,13 @@ class HlsSegmentDownloader(
                         Thread.sleep(RETRY_BASE_DELAY_MILLIS * (1L shl attempt))
                     } catch (interrupted: InterruptedException) {
                         Thread.currentThread().interrupt()
-                        throw CancellationException("ยกเลิกการดาวน์โหลด HLS แล้ว")
+                        throw CancellationException("ยกเลิกการเก็บวิดีโอ HLS แล้ว")
                     }
                 }
             }
         }
         throw IllegalStateException(
-            "ดาวน์โหลด HLS segment ไม่สำเร็จหลังลองครบ 3 ครั้ง: \${lastError?.message.orEmpty()}",
+            "เก็บ HLS segment ไม่สำเร็จหลังลองครบ 3 ครั้ง: \${lastError?.message.orEmpty()}",
             lastError
         )
     }

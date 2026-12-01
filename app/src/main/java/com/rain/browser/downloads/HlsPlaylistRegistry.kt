@@ -1,6 +1,7 @@
 package com.rain.browser.downloads
 
 import android.net.Uri
+import java.net.InetAddress
 import java.net.URI
 import java.util.LinkedHashMap
 import java.util.Locale
@@ -21,11 +22,14 @@ class HlsPlaylistRegistry(
 
     fun add(rawUrl: String) {
         val normalized = rawUrl.trim()
-        if (!HlsPlaylistUrlPolicy.isCandidate(normalized)) return
+        val safeUrl = runCatching {
+            HlsPlaylistUrlPolicy.validateHttpUrl(normalized)
+        }.getOrNull() ?: return
+        if (!HlsPlaylistUrlPolicy.isCandidate(safeUrl)) return
 
         synchronized(lock) {
-            if (normalized in urls || urls.size >= maximumEntries) return
-            urls[normalized] = normalized
+            if (safeUrl in urls || urls.size >= maximumEntries) return
+            urls[safeUrl] = safeUrl
         }
     }
 
@@ -67,6 +71,12 @@ object HlsPlaylistUrlPolicy {
         require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local")) {
             "ไม่รองรับแหล่งสื่อจากเครือข่ายภายใน"
         }
+        if (IP_LITERAL.matches(host) || host.contains(':')) {
+            val address = runCatching { InetAddress.getByName(host.trim('[', ']')) }.getOrNull()
+            require(address != null && HlsHttpClient.isPublicAddress(address)) {
+                "ไม่รองรับแหล่งสื่อจาก Private หรือ Local IP"
+            }
+        }
     }
 
     private fun containsSensitiveQueryParameter(uri: URI): Boolean {
@@ -87,6 +97,8 @@ object HlsPlaylistUrlPolicy {
                 normalizedName.endsWith("token") || normalizedName.contains("signature")
         }
     }
+
+    private val IP_LITERAL = Regex("[0-9]{1,3}(?:\\.[0-9]{1,3}){3}")
 
     fun isCandidate(rawUrl: String): Boolean {
         if (rawUrl.isBlank()) return false

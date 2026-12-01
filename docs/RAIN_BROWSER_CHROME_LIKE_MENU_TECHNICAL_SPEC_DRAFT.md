@@ -17,7 +17,7 @@
 2. Preserve all currently working RAIN actions and route them to their existing implementations where possible.
 3. Add approved missing browser actions with real Android/WebView behavior.
 4. Make unavailable, disabled, loading, and failure states explicit.
-5. Keep normal browsing, private browsing, general downloads, and RAIN video downloads correctly separated.
+5. Keep normal browsing, private browsing, general file downloads, and RAIN Offline Videos correctly separated.
 
 ### Non-goals
 - Exact pixel-for-pixel reproduction of Chrome or a promise of full Chrome feature parity.
@@ -71,7 +71,7 @@ Translate Page and Reading Mode are deferred and must not appear as active menu 
 
 **E. RAIN features**
 1. Video detection
-2. Video downloads / video library
+2. Offline Videos / video library
 3. Search engine
 4. Settings
 
@@ -106,7 +106,7 @@ Use local Vector Drawables for menu icons. Reuse existing project assets where t
 | M-23 | Clear browsing data | Clear only the explicitly approved data categories with confirmation | Report partial/failed operations; asynchronous completion; no false success | HistoryRepository, CookieManager, WebStorage and cache APIs as approved |
 | M-24 | Protection | Open existing RAIN Safe Browsing/protection information | Accurately describe current protection scope; no external threat-feed claim | Existing protection UI |
 | M-25 | Video detection | Reuse current RAIN video detection action | Preserve current page eligibility and error handling | Existing video tools |
-| M-26 | Video downloads | Open RAIN video library/actions | Must remain separate from general downloads | VideoRepository / VideoLibraryActivity |
+| M-26 | Offline Videos | Open RAIN Offline Videos library/actions | Must remain separate from general file downloads | VideoRepository / VideoLibraryActivity |
 | M-27 | Search engine | Open existing search engine setting/action | Preserve selected engine | SettingsRepository/current UI |
 | M-28 | Settings | Open existing settings UI | Preserve current settings and values | Existing settings UI |
 | M-29 | Recently closed tabs | Show recently closed normal tabs and allow explicit restore; implement before Tab Groups | Do not confuse with Resume; define bounded retention and handle unavailable/invalid restore state | New closed-tab record/restore flow; exact persistence integration to be confirmed before coding |
@@ -394,3 +394,14 @@ Initial source implementation has been committed to `feature/chrome-like-menu-im
 7. Review whether MHTML JavaScript remains disabled as expected and whether any user-visible archive functionality requires a separate threat review.
 
 This is a first implementation, not a security sign-off. Build, tests, and device validation have not run. P5-06 remains In progress.
+
+## Current P5-06 status — Dedicated Saved Pages Viewer — 2026-12-01
+
+This status supersedes the earlier research/design snapshots in Sections 10 and the first-implementation note that described P5-06 as Blocked, In Progress, or awaiting initial compilation. Historical entries are retained.
+
+- The dedicated non-exported SavedPageViewerActivity and private read-only SavedPageContentProvider are implemented on the current integrated candidate. The Viewer uses a narrowly scoped exact content:// archive URI, disables JavaScript/DOM storage/file access/mixed content/network loading, denies navigation outside the archive, and does not reuse a normal browser WebView.
+- The provider remains non-exported with URI grants disabled; it validates the private authority, registered UUID and managed canonical archive path. The normal browser BrowserSecurityPolicy remains unchanged, including allowContentAccess=false and allowFileAccess=false.
+- Automated candidate verification is complete: Android Build #1161 (run 46628478957) passed on exact PR #83 head 5c832ef43bb9144d8371fe7f85ed0816a48e713b, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke.
+- Current status: P5-06 implementation and automated CI are complete for GitHub development. This is not a security sign-off or actual-provider compatibility sign-off.
+- Still required on the physical device after authorized 0.1.7 installation: confirm the installed WebView provider renders the MHTML archive and embedded resources through the private content URI; verify no external network/navigation escape; verify missing/deleted archive behavior, delete-while-open behavior, provider non-accessibility to external packages, and ordinary browser WebView security settings.
+- Do not change normal WebView security policy, use file://, or transport MHTML through WebViewAssetLoader. Any newly discovered provider/security issue must be recorded and reviewed rather than bypassed.

@@ -195,7 +195,7 @@ class VideoDownloadCoordinator(
                 val downloadedBytes = snapshot.bytesDownloaded.coerceAtLeast(0L)
                 val reportedTotal = snapshot.totalBytes
                 if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
-                    val message = "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดดาวน์โหลดเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
+                    val message = "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดเก็บวิดีโอเพื่อป้องกันไฟล์เสียหาย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
                     downloadManager.remove(requestId)
                     deleteManagedPartial(record.filePath)
                     repository.markPausedForStorage(recordId, message)
@@ -230,9 +230,9 @@ class VideoDownloadCoordinator(
             DownloadManager.STATUS_FAILED -> {
                 val insufficientSpace = snapshot.reason == DownloadManager.ERROR_INSUFFICIENT_SPACE
                 val failureMessage = if (insufficientSpace) {
-                    "พื้นที่จัดเก็บไม่เพียงพอ กรุณาเพิ่มพื้นที่ว่างแล้วลองดาวน์โหลดอีกครั้ง"
+                    "พื้นที่จัดเก็บไม่เพียงพอ กรุณาเพิ่มพื้นที่ว่างแล้วลองเก็บวิดีโออีกครั้ง"
                 } else {
-                    "ดาวน์โหลดไม่สำเร็จ (รหัสข้อผิดพลาด: ${snapshot.reason})"
+                    "เก็บวิดีโอไม่สำเร็จ (รหัสข้อผิดพลาด: ${snapshot.reason})"
                 }
                 if (insufficientSpace) {
                     downloadManager.remove(requestId)

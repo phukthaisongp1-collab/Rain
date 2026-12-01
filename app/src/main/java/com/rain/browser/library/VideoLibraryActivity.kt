@@ -33,6 +33,8 @@ import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsSegmentDownloader
+import com.rain.browser.downloads.HlsPackageDownloader
+import com.rain.browser.downloads.HlsPackageValidator
 import com.rain.browser.player.VideoPlayerActivity
 import java.io.File
 import java.net.URI
@@ -175,7 +177,8 @@ class VideoLibraryActivity : Activity() {
                             if (!ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)) {
                                 return@forEach
                             }
-                            if (!file.delete()) return@forEach
+                            val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
+                            if (!deleted) return@forEach
                         }
                     }
                     repository.removeMetadata(record.id)
@@ -202,7 +205,7 @@ class VideoLibraryActivity : Activity() {
         if (records.isEmpty()) {
             content.addView(TextView(this).apply {
                 text = if (query.isEmpty()) {
-                    "ยังไม่มีวิดีโอที่ดาวน์โหลดเสร็จหรือกำลังดาวน์โหลด"
+                    "ยังไม่มีวิดีโอออฟไลน์หรือรายการที่กำลังเก็บ"
                 } else {
                     "ไม่พบวิดีโอที่ตรงกับคำค้นหา"
                 }
@@ -247,6 +250,8 @@ class VideoLibraryActivity : Activity() {
             details.addView(TextView(this).apply {
                 text = if (record.status == VideoStatus.READY) {
                     "${formatDuration(record.durationMs)} · ${formatBytes(total)}"
+                } else if (record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                    "รอตรวจสอบการเล่นครั้งแรก · ${formatBytes(total)}"
                 } else if (total > 0L) {
                     "$status · $percent% · ${formatBytes(downloaded)} / ${formatBytes(total)}"
                 } else {
@@ -255,7 +260,9 @@ class VideoLibraryActivity : Activity() {
                 textSize = 12f
                 setTextColor(Color.rgb(167, 184, 216))
             })
-            if (record.status != VideoStatus.READY) {
+            if (record.status != VideoStatus.READY &&
+                record.status != VideoStatus.PENDING_PLAYER_VALIDATION
+            ) {
                 details.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100
                     progress = percent
@@ -345,7 +352,10 @@ class VideoLibraryActivity : Activity() {
                 setOnClickListener { confirmDelete(record) }
             }
             row.addView(deleteButton)
-            if (record.status == VideoStatus.READY) {
+            if (record.status == VideoStatus.READY ||
+                (record.mimeType == HLS_MEDIA_MIME_TYPE &&
+                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION)
+            ) {
                 row.isClickable = true
                 row.setOnClickListener { openReadyVideo(record) }
             }
@@ -400,10 +410,31 @@ class VideoLibraryActivity : Activity() {
 
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
-        if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
+        val isPendingHlsValidation = record.mimeType == HLS_MEDIA_MIME_TYPE &&
+            record.status == VideoStatus.PENDING_PLAYER_VALIDATION
+        if (record.status != VideoStatus.READY && !isPendingHlsValidation) return
+        val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE && file.isDirectory) {
+            runCatching {
+                val validation = HlsPackageValidator.validate(file)
+                validation.sizeBytes == record.sizeBytes &&
+                    validation.checksumSha256 == record.checksumSha256
+            }.getOrDefault(false)
+        } else {
+            file.isFile && file.length() > 0L && file.length() == record.sizeBytes
+        }
+        if (!valid || !ManagedVideoPathPolicy.isManagedFile(managedDirectory(), file)) {
+            if (isPendingHlsValidation) {
+                repository.markCorrupted(
+                    record.id,
+                    file,
+                    "HLS package is missing or failed integrity validation."
+                )
+                handler.removeCallbacks(refreshTask)
+                handler.post(refreshTask)
+            }
             RainAlertDialogBuilder(this)
                 .setTitle("ไฟล์วิดีโอเสียหายหรือไม่สมบูรณ์")
-                .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
+                .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือข้อมูลแพ็กเกจไม่ผ่านการตรวจสอบ")
                 .setPositiveButton("ตกลง", null)
                 .show()
             return
@@ -444,11 +475,11 @@ class VideoLibraryActivity : Activity() {
                         "การยกเลิก HLS ยังไม่เสร็จ กรุณาลองอีกครั้ง"
                     }
                 } else if (current.status in ACTIVE_STATUSES && !coordinator.cancel(current.id)) {
-                    throw IllegalStateException("ไม่สามารถยกเลิกการดาวน์โหลดได้")
+                    throw IllegalStateException("ไม่สามารถยกเลิกการเก็บวิดีโอได้")
                 }
                 if (current.mimeType == HLS_MEDIA_MIME_TYPE) {
-                    check(HlsSegmentDownloader(managedDirectory()).deleteTemporaryFiles(current.id)) {
-                        "ไม่สามารถลบไฟล์ชั่วคราว HLS ได้อย่างปลอดภัย"
+                    check(HlsPackageDownloader.deleteManagedPackageArtifacts(managedDirectory(), current.id)) {
+                        "ไม่สามารถลบแพ็กเกจหรือไฟล์ชั่วคราว HLS ได้อย่างปลอดภัย"
                     }
                 }
                 val latest = repository.get(record.id)
@@ -460,7 +491,8 @@ class VideoLibraryActivity : Activity() {
                         check(ManagedVideoPathPolicy.isManagedFile(directory, file)) {
                             "ไฟล์อยู่นอกพื้นที่จัดเก็บของ RAIN จึงไม่ลบไฟล์นี้"
                         }
-                        check(file.delete()) { "ไม่สามารถลบไฟล์วิดีโอได้" }
+                        val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
+                        check(deleted) { "ไม่สามารถลบไฟล์วิดีโอได้" }
                     }
                 }
                 check(repository.removeMetadata(latest.id)) { "ไม่สามารถลบข้อมูลวิดีโอได้" }
@@ -490,7 +522,7 @@ class VideoLibraryActivity : Activity() {
 
     private fun showDetails(record: VideoRecord) {
         val domain = runCatching { URI(record.url).host }.getOrNull().orEmpty().ifBlank { "ไม่ทราบโดเมน" }
-        val downloadedAt = if (record.downloadedAt > 0L) formatDate(record.downloadedAt) else "ยังไม่เสร็จสิ้น"
+        val downloadedAt = if (record.downloadedAt > 0L) formatDate(record.downloadedAt) else "ยังเก็บไม่เสร็จ"
         val expiresAt = record.expiresAt?.takeIf { it > 0L }?.let(::formatDate)
             ?: if (record.isLiked) "ไม่หมดอายุ (ถูกใจแล้ว)" else "ยังไม่กำหนด"
         val message = listOf(
@@ -498,7 +530,7 @@ class VideoLibraryActivity : Activity() {
             "โดเมน: $domain",
             "ขนาด: ${formatBytes(record.sizeBytes)}",
             "ระยะเวลา: ${formatDuration(record.durationMs)}",
-            "วันที่ดาวน์โหลด: $downloadedAt",
+            "วันที่เก็บออฟไลน์: $downloadedAt",
             "วันหมดอายุ: $expiresAt",
             "สถานะ: ${statusLabel(record.status)}"
         ).joinToString("\n")
@@ -511,10 +543,11 @@ class VideoLibraryActivity : Activity() {
 
     private fun statusLabel(status: VideoStatus): String = when (status) {
         VideoStatus.READY -> "พร้อมใช้งาน"
-        VideoStatus.QUEUED -> "รอเริ่มดาวน์โหลด"
-        VideoStatus.DOWNLOADING -> "กำลังดาวน์โหลด"
+        VideoStatus.QUEUED -> "รอเริ่มเก็บวิดีโอ"
+        VideoStatus.DOWNLOADING -> "กำลังเก็บวิดีโอออฟไลน์"
         VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
-        VideoStatus.FAILED -> "ดาวน์โหลดไม่สำเร็จ"
+        VideoStatus.PENDING_PLAYER_VALIDATION -> "รอตรวจสอบการเล่นครั้งแรก"
+        VideoStatus.FAILED -> "เก็บวิดีโอออฟไลน์ไม่สำเร็จ"
         VideoStatus.FAILED_CORRUPTED -> "ไฟล์เสียหาย"
         VideoStatus.CANCELED -> "ยกเลิกแล้ว"
         VideoStatus.MISSING -> "ไม่พบไฟล์ในเครื่อง"
@@ -584,7 +617,11 @@ class VideoLibraryActivity : Activity() {
             VideoStatus.MISSING,
             VideoStatus.PAUSED_STORAGE
         )
-        val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(VideoStatus.READY, VideoStatus.MISSING)
+        val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(
+            VideoStatus.READY,
+            VideoStatus.PENDING_PLAYER_VALIDATION,
+            VideoStatus.MISSING
+        )
         const val CANCEL_WAIT_ATTEMPTS = 100
         const val CANCEL_WAIT_INTERVAL_MS = 100L
     }
