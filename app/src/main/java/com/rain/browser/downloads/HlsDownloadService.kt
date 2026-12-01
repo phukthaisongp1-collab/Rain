@@ -110,16 +110,13 @@ class HlsDownloadService : Service() {
 
         val packageDirectory = File(managedDirectory, "rain-hls-$recordId")
         if (initial.status == VideoStatus.VERIFYING && packageDirectory.isDirectory) {
-            val recovered = runCatching {
-                val ready = repository.markReadyPackage(recordId, packageDirectory)
-                    ?: throw IllegalStateException("Unable to recover HLS package metadata.")
-                check(ready.status == VideoStatus.READY) {
-                    ready.lastError.ifBlank { "HLS package recovery validation failed." }
-                }
-            }
+            val recovered = runCatching { HlsPackageValidator.validate(packageDirectory) }
             if (recovered.isSuccess) {
-                publishRecordState(recordId)
-                return
+                val ready = repository.markReadyPackage(recordId, packageDirectory)
+                if (ready?.status == VideoStatus.READY) {
+                    publishRecordState(recordId)
+                    return
+                }
             }
         }
 
@@ -136,6 +133,7 @@ class HlsDownloadService : Service() {
             val live = isLiveSource(record.url, cancellation)
             val packageDownloader = HlsPackageDownloader(managedDirectory)
             val result = if (live) {
+                publishProgress(record, record.bytesDownloaded, 0, 0, liveCapture = true)
                 packageDownloader.captureLive(recordId, record.url, cancellation) { progress ->
                     cancellation.throwIfCancelled()
                     repository.updateHlsProgress(recordId, progress.bytesDownloaded)
@@ -168,7 +166,7 @@ class HlsDownloadService : Service() {
                 repository.markHlsCanceled(recordId)
             } else if (isInsufficientVideoStorage(error)) {
                 repository.markPausedForStorage(recordId, safeError(error))
-            } else {
+            } else if (repository.get(recordId)?.status != VideoStatus.FAILED_CORRUPTED) {
                 repository.markFailed(recordId, safeError(error))
             }
             publishRecordState(recordId)
