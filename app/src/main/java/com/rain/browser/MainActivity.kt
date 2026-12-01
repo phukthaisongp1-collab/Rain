@@ -3549,6 +3549,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                             .setNegativeButton("ยกเลิก") { _, _ ->
                                 complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
                             }
+                            .setOnCancelListener {
+                                complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
+                            }
                             .setPositiveButton("เลือกแอป") { _, _ ->
                                 runCatching {
                                     pendingExternalPlayerSessionId = session.id
@@ -3745,7 +3748,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             startPositionMs = resumePosition,
             onClose = {
                 closeOnlinePlayer(restoreWebVideo = true)
-                onPlaybackResult(false)
+                cancelOnlinePipelineForWebView(webView)
             },
             onPositionChanged = { position ->
                 if (position > 0L) resumePrefs.edit().putLong(resumeKey, position).apply()
