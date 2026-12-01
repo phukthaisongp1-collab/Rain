@@ -429,9 +429,9 @@ Do not mark a video Offline-ready while only partially captured. If RAIN can pla
 | OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Existing DownloadManager + foreground HLS service architecture source-audited; lifecycle acceptance pending** | VP-AC-22, 26, 31 |
 | OV-28 | Full-source MP4/WebM and HLS VOD | Acquire full MP4/WebM source; save selected finite HLS media playlist; complete HLS Master/separate audio/subtitle rendition parity; integrity and finalization | **MP4/WebM full-source path and selected HLS media-playlist path exist; separate audio/subtitle rendition parity remains open; acceptance pending** | VP-AC-23, 24, 25, 28 |
 | OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not implemented; Live playback works where supported, but Offline capture/finalization remains open** | VP-AC-27 |
-| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; Android Build #1016 passed on exact PR #83 head** | VP-AC-30 |
+| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`** | VP-AC-30 |
 | OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **State boundaries and honest unsupported-source handling documented; end-to-end parity tests pending** | VP-AC-28, 29 |
-| OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Implemented in PlayerEngine/Media3/RainPlayerView; unit tests added; Android Build #1008 passed on exact PR #83 head; device acceptance pending** | VP-AC-32, 33, 34 |
+| OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Implemented in PlayerEngine/Media3/RainPlayerView; unit tests added; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`; device acceptance pending** | VP-AC-32, 33, 34 |
 
 These are additions to OV-20–OV-26, not replacements. Do not mark any new task complete based only on documentation or CI.
 
@@ -536,3 +536,27 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 - Direct MP4/WebM validation rejects signed/tokenized query parameter aliases and custom token/signature suffixes on each redirect destination; network-independent unit coverage is included.
 - Android Build #1016 (run `46562496818`) passed all stages on exact PR #83 head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
 - Physical-device background completion and Offline playback remain pending Phase 6 after the authorized update is installed.
+
+
+### 18.7 Latest exact-head CI and Live playback audit — 2026-12-01
+
+- Current PR #83 head at this audit: `8055eb5e78474e4213e710ec022cd6ada41445b3`.
+- Android Build #1017 (run `46563631248`) passed all stages on that exact head: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- Additional source commits expose live state/seekability, avoid saving live/DVR positions as finite resume positions, restore website playback on inactive-tab handoff cleanup, and avoid retaining credential-bearing HLS candidate URLs.
+- These commits improve Online Live playback and source handling. They do **not** implement HLS Live Offline capture.
+
+### 18.8 Explicit engineering blockers for remaining Offline parity
+
+**HLS Live capture (OV-29)**
+- The current finite VOD parser requires `#EXT-X-ENDLIST`; a live playlist without it is rejected.
+- `HlsSegmentDownloader.download()` requires a fixed complete segment list and resets its temporary manifest when the playlist fingerprint changes. A sliding live playlist therefore cannot be repeatedly passed to the current method without losing prior capture state.
+- `HlsMediaRemuxer` requires a complete finite segment set and currently rejects multiple initialization maps. Live capture needs a persistent sequence-indexed segment manifest, duplicate/overlap/gap handling, safe polling, graceful user-stop distinct from Cancel, bounded capture/storage policy, and a verified finalization path.
+- The current notification Cancel action cancels the transfer; it does not finalize a partial live window. Do not relabel Cancel as Stop Live until graceful finalization is implemented and tested.
+
+**HLS alternate audio/subtitle parity (OV-28)**
+- `HlsPlaylistParser` currently rejects separate AUDIO renditions in a Master playlist and does not model audio/subtitle rendition groups for Offline selection.
+- The current remuxer consumes one media playlist and requires a video track; it cannot combine independently downloaded video/audio rendition playlists into a verified single offline item.
+- Separate subtitles need a supported persisted sidecar/track representation and explicit wiring into the shared Offline Player. Merely downloading a subtitle playlist or showing it in Online track selection is not offline parity.
+- Keep the current user-facing limitation until all required tracks are captured, verified, and played Offline. Do not mark video-only output READY when the selected Master rendition requires alternate audio/subtitles.
+
+These are implementation gaps, not merely device-test gaps. OV-28 and OV-29 remain open; Build #1017 does not close them.
