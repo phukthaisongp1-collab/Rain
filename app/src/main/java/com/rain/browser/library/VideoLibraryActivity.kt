@@ -211,9 +211,19 @@ class VideoLibraryActivity : Activity() {
             ).show()
             return
         }
-        val readFlags = (data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (readFlags != 0) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, readFlags) }
+        if ((data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+            android.widget.Toast.makeText(
+                this,
+                getString(R.string.video_local_file_unsupported),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
         }
         val title = runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
