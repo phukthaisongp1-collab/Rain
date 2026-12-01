@@ -709,5 +709,6 @@ The existing Media3 default extractors are used; no custom container parser or s
 - Exact latest-head Android CI must pass, including the FFmpeg native-load instrumentation test, lint, unit tests, Android 16 instrumentation and install/launch smoke tests.
 - Physical-device acceptance is separate and remains pending until an owner-authorized update is installed over the existing app. Record exact app build, device/Android version, ABI, selected decoder, representative sample hash and playback result.
 - Verify each codec/container combination individually; a successful FFmpeg native load is not proof that every media sample plays.
+- The current local picker is for video containers; standalone audio-only file families (MP3/Ogg/WAV/FLAC/AMR) and external subtitle-file import are not included in this implementation. Audio codecs are supported as tracks inside supported video containers where the platform or pinned FFmpeg audio renderer can decode them.
 - Record APK size impact, native library ABI loading, 16 KB page alignment, CPU/memory/battery/thermal behavior and long-playback stability.
 - Do not change Keystore, Signing Certificate, Application ID, version metadata or Release workflow. No PR merge, Official APK or GitHub Release occurs without separate owner approval.
