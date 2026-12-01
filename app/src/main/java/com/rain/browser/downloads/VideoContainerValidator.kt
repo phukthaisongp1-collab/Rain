@@ -37,6 +37,9 @@ object VideoContainerValidator {
             "video/avi" -> "video/x-msvideo"
             "application/mp2t" -> "video/mp2t"
             "application/mpeg" -> "video/mpeg"
+            "application/x-matroska" -> "video/x-matroska"
+            "application/x-msvideo" -> "video/x-msvideo"
+            "application/x-flv" -> "video/x-flv"
             else -> mime.takeIf { it in ALL_VIDEO_MIME_TYPES }
         }
     }
