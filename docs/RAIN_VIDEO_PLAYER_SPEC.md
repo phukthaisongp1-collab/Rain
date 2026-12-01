@@ -2,8 +2,8 @@
 
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
-- **Target:** RAIN 0.1.7 follow-up
-- **Status:** PR #83 contains the CEO-approved HLS VOD/Live Package source implementation and critical-path review fixes. Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Physical-device acceptance remains pending.
+- **Target:** RAIN 0.1.8 Player follow-up
+- **Status:** PR #87 consolidates immediate Online fullscreen takeover, broad Media3 compatibility, FFmpeg audio fallback, local video selection, and the direct-download Player-validation gate. Exact-head Android CI and license/relinking review remain required; physical-device acceptance is separate and pending. PR #87 is open/unmerged; no Official APK or GitHub Release is authorized.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -49,17 +49,20 @@ Source inspection found these existing behaviors:
 
 These are existing source-level capabilities, not physical-device verified claims. Preserve them unless a defect is demonstrated and a replacement behavior is documented.
 
-### 2.3 Current implementation gaps after the integrated branch audit
+### 2.3 Current implementation boundaries after the integrated branch audit
 
-- Playback takeover is limited to same-document HTML5 video whose exact `currentSrc/src` resolves to a supported public HTTP(S) MP4/WebM/HLS source. Cross-origin iframe DOM remains inaccessible and is not claimed as supported.
-- Direct MP4/WebM source checks still enforce public URL, MIME/container, redirect, and network-safety rules. This is source eligibility validation, not Save Offline consent or proof of permission.
+- Playback takeover is limited to same-document HTML5 video whose exact `currentSrc/src` resolves to a supported public HTTP(S) direct-media container or supported HLS source. Cross-origin iframe DOM remains inaccessible and is not claimed as supported.
+- Direct-source checks enforce public URL, MIME/container signature agreement, redirect, and network-safety rules for the implemented MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS paths. This is source eligibility validation, not Save Offline consent or proof of permission.
+- Local video selection uses Android Storage Access Framework and the same shared Player; unsupported containers, codecs, profiles, inaccessible URIs and protected media remain conditional or unsupported.
 - Opaque `blob:`, `data:`, and `MediaStream` sources are not handed off. Page-wide PerformanceResourceTiming entries cannot prove which request belongs to one Blob-backed video, so the bridge no longer uses them to guess a source.
 - HLS playback is routed through Media3 and supports compatible VOD/live playlists, variants, and engine-reported audio/subtitle tracks within the existing no-DRM/no-token security boundary.
 - Historical gap statement superseded by Section 18: supported HLS Master audio/subtitle renditions and consent-based HLS Live capture are now implemented as managed HLS packages on PR #83. Unsupported constructs remain fail-closed; incomplete packages must never be marked READY.
 - Finite direct MP4/WebM Save Offline uses Android DownloadManager to acquire the full source independently of the watched position. HLS VOD uses the existing foreground service and segment downloader.
 - The shared Player now exposes actual buffered position, renders red played progress and gray buffered-ahead progress, and uses a bounded 120-second maximum ahead-buffer. Device behavior still requires physical-device acceptance.
 - Exact-head Android Build #1034 passed on `cc2acfe04a0c52aecea7c77f6498d51362043f18`; no physical-device playback or visual acceptance has been performed.
-## 3. Required playback flow
+## 3. Historical playback flow — superseded by Section 22
+
+The five-second Save Offline prompt and Accept/Decline-gated takeover below are historical requirements. Section 22 is authoritative for the current immediate fullscreen takeover behavior.
 
 1. **Online inline/small video:** leave playback in the website's player. Inline play/playing/metadata events only update the observed source; they do not trigger takeover or a Save Offline prompt.
 2. **Website fullscreen:** when the active WebView enters native fullscreen, start a five-second timer. If fullscreen exits before the timer expires, cancel the pending prompt.
@@ -107,7 +110,7 @@ The Save Offline choice never decides which Player is used. Both choices attempt
 
 The CEO requested the widest practical video-file compatibility. The target is broad, honest compatibility across common, legacy, specialist, and streaming formats—not a promise that every file can play on every Android device. A file extension/container alone does not establish support: the contained video/audio codec, profile, level, bit depth, subtitle type, encryption, extractor, Android decoder, and device capabilities must all be compatible.
 
-**Current implementation baseline:** public MP4/WebM and supported HLS playback are the active implementation target for this 0.1.7 follow-up. The other entries below are a researched compatibility backlog, not claims that the current build already plays them.
+**Current implementation baseline (PR #87):** the shared Media3 path now preflights MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS containers; supported HLS remains on its dedicated path. The pinned FFmpeg extension adds audio-decoder fallback for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. These are capability paths, not universal codec/container guarantees. Remaining matrix entries are investigation backlog until representative samples and device evidence are recorded.
 
 | Area | Formats / technologies surveyed | Compatibility target and current disposition |
 |---|---|---|
@@ -138,6 +141,8 @@ This matrix is a capability roadmap, not a guarantee that every item will be imp
 
 ### 5.3 Engine decision
 
+**Historical baseline:** the original Media3-only dependency decision below is superseded by Sections 23–24, which record the later owner-approved FFmpeg audio extension. The existing shared Media3 architecture remains unchanged.
+
 - **Engine decision — use AndroidX Media3/ExoPlayer 1.11.1 stable** (official stable release as of 2026-12-01). The current platform `MediaPlayer` implementation does not provide the required robust HLS rendition/track selection and unified playback-state model for the approved Player goal.
 - Add only `androidx.media3:media3-exoplayer:1.11.1`, `androidx.media3:media3-exoplayer-hls:1.11.1`, and `androidx.media3:media3-datasource-okhttp:1.11.1`. The OkHttp data source reuses RAIN's existing credential-free HLS HTTP client, DNS/socket checks, redirect checks, and URL policy. Do not add `media3-ui` because RAIN retains its own native Neon Player UI.
 - Implement the engine behind the existing `PlayerEngine` abstraction; keep one shared `RainPlayerView` and one engine contract for Online/Offline playback.
@@ -146,6 +151,8 @@ This matrix is a capability roadmap, not a guarantee that every item will be imp
 - Do not add a backend, API key, paid service, or cloud dependency.
 
 ### 5.4 Decoder and fallback policy
+
+**Historical baseline:** the original prohibition on adding FFmpeg is superseded by Sections 23–24 and the explicit owner approval recorded there. The current approved implementation is limited to the pinned LGPL FFmpeg audio renderer; it is not a universal video decoder.
 
 - Keep AndroidX Media3/ExoPlayer as the primary playback engine behind the existing `PlayerEngine` abstraction and shared `RainPlayerView`.
 - Use Android platform decoders where available; codec support is device-, Android-version-, profile-, level-, and hardware-dependent. A Media3 extractor supporting a container does not guarantee that the contained audio/video streams can be decoded.
