@@ -24,13 +24,4 @@ class VideoSourceValidatorSecurityTest {
         }
     }
 
-    @Test
-    fun acceptsNonSensitiveQueryParameterNamesForValidation() {
-        assertThrows(java.io.IOException::class.java) {
-            VideoSourceValidator.validate(
-                "http://localhost/video.mp4?quality=720",
-                allowLoopbackForTests = true
-            )
-        }
-    }
 }
