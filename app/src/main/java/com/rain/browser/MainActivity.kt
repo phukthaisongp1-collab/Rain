@@ -3776,7 +3776,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 ).show()
             },
             onPlaybackStarted = {
-                if (onlinePlayerView === player) {
+                if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId) {
                     onlinePlayerPlaybackConfirmed = true
                     onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
                     onlinePlayerStartupTimeout = null
@@ -3794,15 +3794,17 @@ class MainActivity : Activity(), WebViewCallbacks {
             FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT)
         )
 
-        val startupTimeout = Runnable {
-            if (onlinePlayerView === player && !onlinePlayerPlaybackConfirmed) {
-                onlinePlayerStartupTimeout = null
-                closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
-                onPlaybackResult(false)
+        if (!onlinePlayerPlaybackConfirmed) {
+            val startupTimeout = Runnable {
+                if (onlinePlayerView === player && !onlinePlayerPlaybackConfirmed) {
+                    onlinePlayerStartupTimeout = null
+                    closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
+                    onPlaybackResult(false)
+                }
             }
+            onlinePlayerStartupTimeout = startupTimeout
+            onlinePlayerHandler.postDelayed(startupTimeout, ONLINE_PLAYER_START_EVIDENCE_TIMEOUT_MS)
         }
-        onlinePlayerStartupTimeout = startupTimeout
-        onlinePlayerHandler.postDelayed(startupTimeout, ONLINE_PLAYER_START_EVIDENCE_TIMEOUT_MS)
         webView.evaluateJavascript(
             "window.__rainNativePlayerHide && window.__rainNativePlayerHide(" +
                 JSONObject.quote(elementId) + ");",
