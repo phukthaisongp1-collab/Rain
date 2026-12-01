@@ -129,7 +129,7 @@ class VideoRepositoryMediaCompatibilityTest {
         val record = repository.enqueue(
             url = "https://media.example/movie.mkv",
             title = "MKV sample",
-            mimeType = "video/x-matroska",
+            mimeType = "application/octet-stream",
             userConfirmedPermission = true,
             now = 1L
         )
@@ -141,7 +141,8 @@ class VideoRepositoryMediaCompatibilityTest {
                 downloadId = 1L,
                 bytesDownloaded = 32L,
                 totalBytes = 32L,
-                now = 3L
+                now = 3L,
+                mimeType = "video/x-matroska"
             )
         )
         assertNotNull(repository.markVerifying(record.id, now = 4L))
