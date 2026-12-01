@@ -3429,7 +3429,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         val rawSource = payload?.optString("src")?.trim().orEmpty()
         val elementId = payload?.optString("id")?.trim().orEmpty()
-        if (rawSource.isBlank() || elementId.isBlank()) return
+        if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
 
         val sessionKey = fullscreenVideoSessionKey(view, payload)
         if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null &&
