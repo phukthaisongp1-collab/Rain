@@ -669,7 +669,57 @@ class HlsOfflineRegressionTest {
             assertThrows(IllegalArgumentException::class.java) {
                 downloader.markLiveCaptureIntent("live-record")
             }
-            assertTrue(downloader.hasPersistedLiveCapture("live-record"))
+            assertFalse(downloader.hasPersistedLiveCapture("live-record"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun persistedVodCaptureIntentCannotSwitchToLive() {
+        val root = Files.createTempDirectory("rain-hls-vod-intent").toFile()
+        val downloader = HlsPackageDownloader(root)
+        try {
+            downloader.markVodCaptureIntent("vod-record")
+            assertFalse(downloader.hasPersistedLiveCapture("vod-record"))
+
+            val state = java.util.Properties()
+            root.resolve("rain-hls-vod-record/capture.properties").inputStream().use(state::load)
+            assertEquals("vod", state.getProperty("mode"))
+
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markLiveCaptureIntent("vod-record")
+            }
+            assertFalse(downloader.hasPersistedLiveCapture("vod-record"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun legacyCaptureStateRemainsLiveDuringModeMigration() {
+        val root = Files.createTempDirectory("rain-hls-legacy-live").toFile()
+        val downloader = HlsPackageDownloader(root)
+        try {
+            val directory = root.resolve("rain-hls-legacy-record")
+            assertTrue(directory.mkdirs())
+            val state = java.util.Properties().apply {
+                setProperty("baseline.video-v0", "100")
+            }
+            directory.resolve("capture.properties").outputStream().use {
+                state.store(it, "legacy live capture")
+            }
+
+            assertTrue(downloader.hasPersistedLiveCapture("legacy-record"))
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markVodCaptureIntent("legacy-record")
+            }
+            downloader.markLiveCaptureIntent("legacy-record")
+
+            val migrated = java.util.Properties()
+            directory.resolve("capture.properties").inputStream().use(migrated::load)
+            assertEquals("live", migrated.getProperty("mode"))
+            assertEquals("100", migrated.getProperty("baseline.video-v0"))
         } finally {
             root.deleteRecursively()
         }
