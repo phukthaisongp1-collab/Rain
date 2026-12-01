@@ -216,6 +216,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var onlinePlayerRawSource: String? = null
     private var onlinePlayerFullscreen = false
     private var onlinePlayerPip = false
+    private var onlinePlayerPlaybackConfirmed = false
     private var onlinePlayerLastGeometry: JSONObject? = null
     private var resumeOnlinePlayerOnReturn = false
 
@@ -3602,6 +3603,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val savedPosition = resumePrefs.getLong(resumeKey, 0L)
         val pagePosition = (payload.optDouble("currentTime", 0.0) * 1000.0).toLong().coerceAtLeast(0L)
         val resumePosition = if (savedPosition > 0L) savedPosition else pagePosition
+        onlinePlayerPlaybackConfirmed = false
         val player = RainPlayerView(
             host = this,
             source = source,
@@ -3617,6 +3619,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
             onPipRequested = { enterOnlinePlayerPip() },
             onPlaybackError = { _ ->
+                onlinePlayerPlaybackConfirmed = false
                 websiteFallbackMediaUrls.add(payload.optString("src").trim())
                 closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
                 Toast.makeText(
@@ -3624,6 +3627,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                     "RAIN Player เล่นแหล่งนี้ไม่ได้ จึงกลับไปใช้เครื่องเล่นเว็บไซต์",
                     Toast.LENGTH_LONG
                 ).show()
+            },
+            onPlaybackStarted = {
+                if (onlinePlayerView === player) onlinePlayerPlaybackConfirmed = true
             }
         )
         onlinePlayerView = player
@@ -3683,6 +3689,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         onlinePlayerSource = null
         onlinePlayerRawSource = null
         onlinePlayerLastGeometry = null
+        onlinePlayerPlaybackConfirmed = false
         if (player != null) {
             (player.parent as? ViewGroup)?.removeView(player)
             player.release()
