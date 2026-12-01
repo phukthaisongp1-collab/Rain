@@ -696,6 +696,7 @@ class VideoLibraryActivity : Activity() {
     }
 
     private companion object {
+        const val REQUEST_OPEN_LOCAL_VIDEO = 7314
         const val REFRESH_INTERVAL_MS = 1_500L
         const val THUMBNAIL_WIDTH = 320
         const val THUMBNAIL_HEIGHT = 180
