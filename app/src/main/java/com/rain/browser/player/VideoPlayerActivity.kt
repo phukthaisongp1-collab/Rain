@@ -55,7 +55,9 @@ class VideoPlayerActivity : Activity() {
         } else null
         val playbackSource = if (isHlsPackage) File(asset, "master.m3u8") else asset
         val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, asset)
-        val valid = pathIsManaged && record != null && record.status == VideoStatus.READY &&
+        val valid = pathIsManaged && record != null &&
+            (record.status == VideoStatus.READY ||
+                (isHlsPackage && record.status == VideoStatus.PENDING_PLAYER_VALIDATION)) &&
             runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false) &&
             if (isHlsPackage) {
                 validation != null &&
@@ -66,7 +68,18 @@ class VideoPlayerActivity : Activity() {
                 asset.isFile && asset.length() > 0L && record.sizeBytes == asset.length()
             }
         if (!valid) {
-            repository?.markReadyCorrupted(videoId, "Offline asset is missing or failed package integrity validation.")
+            if (record?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                repository?.markCorrupted(
+                    videoId,
+                    asset,
+                    "HLS package is missing or failed integrity validation."
+                )
+            } else if (record?.status == VideoStatus.READY) {
+                repository?.markReadyCorrupted(
+                    videoId,
+                    "Offline asset is missing or failed package integrity validation."
+                )
+            }
             Toast.makeText(this, "ไฟล์วิดีโอเสียหายหรือข้อมูลไฟล์ไม่ตรงกัน", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -86,11 +99,37 @@ class VideoPlayerActivity : Activity() {
             onPositionChanged = { position ->
                 persistenceWorker.execute { repository?.updatePlaybackState(videoId, position) }
             },
+            onPlaybackPrepared = {
+                if (isHlsPackage && record?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                    persistenceWorker.execute {
+                        val ready = repository?.markReadyPackage(videoId, asset)
+                        if (ready?.status != VideoStatus.READY) {
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    Toast.makeText(
+                                        this,
+                                        "ตรวจสอบแพ็กเกจไม่สำเร็จ จึงยังไม่ทำเครื่องหมายพร้อมใช้งาน",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             onCompleted = {
                 persistenceWorker.execute { repository?.markPlaybackCompleted(videoId) }
             },
             onPipRequested = { enterPlayerPip() },
             onPlaybackError = { reason ->
+                persistenceWorker.execute {
+                    val current = repository?.get(videoId)
+                    if (current?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                        repository?.markCorrupted(videoId, asset, reason)
+                    } else if (current?.status == VideoStatus.READY) {
+                        repository?.markReadyCorrupted(videoId, reason)
+                    }
+                }
                 Toast.makeText(this, "เล่นวิดีโอไม่ได้: $reason", Toast.LENGTH_LONG).show()
                 finish()
             }
