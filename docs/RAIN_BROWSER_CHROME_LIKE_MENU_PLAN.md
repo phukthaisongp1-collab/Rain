@@ -938,3 +938,15 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 - **Required startup sequence for the next GPT/Developer:** (1) open this handoff document; (2) read docs/RAIN_WORKING_RULES_AND_TRACKING.md; (3) read the current master tracker and the specific feature spec; (4) verify current GitHub main/PR/CI state only if needed for the requested task; (5) continue from the owner's latest issue without redoing the entire historical audit.
 
 **Workstream status at handoff:** GitHub integration through PR #83 and the exact signed 0.1.7 artifact verification are complete. Post-update physical-device acceptance is not yet evidenced as complete. The application must not be described as fully device-accepted or officially released.
+
+
+## 40. CEO-approved 0.1.8 full UI reference match — 2026-12-01
+
+- **Approval:** CEO approved implementation across every file related to RAIN-owned UI, using the three supplied references as the authoritative direction: Main Browser, two-column Tab Overview, and centered confirmation Popup.
+- **Branch:** `feature/ui-reference-match-0.1.8`.
+- **Scope:** all RAIN-owned Activities, layouts, dialogs, menus/sheets, cards, controls, local graphics, loading/empty/error states and shared presentation resources. Screens without a dedicated screenshot inherit the same dark cyberpunk/neon frame, cyan/magenta/violet palette, mascot artwork, spacing and typography language.
+- **Protected boundaries:** preserve browser behavior, callbacks, persistence, security, WebView website content, Android system-owned surfaces, Player timeline red/gray semantics, application ID, original Keystore/Signing Certificate and Release workflow. No direct main changes, PR merge, Official APK or GitHub Release without their separate approval.
+- **Initial implementation slice:** Main browser toolbar and mascot footer/status panel; shared popup/toolbar/status styling; local heart/skull-cat/circuit vector resources; tab overview; shared alert dialog header; browser menu; Private Browsing; Video Library; Video Player loading surface; Saved Pages viewer chrome; Update Gate loading surface.
+- **Current status:** source implementation in progress; full inventory/review, exact-head lint/build/unit/instrumentation CI and documentation synchronization remain required before GitHub development completion. CEO visual acceptance remains pending post-update physical-device review.
+- **Asset limitation:** the current local vector circuit and skull-cat/heart artwork are lightweight structural artwork. They do not yet reproduce the high-detail cityscape/mascot composition at pixel-level fidelity; this must remain visible in the final visual gap report rather than being called 100% matched.
+- **Version/release:** no version metadata or Release workflow change is included in this UI-only work. Any 0.1.8 release alignment must preserve the established protected workflow and receive the required separate approval.
