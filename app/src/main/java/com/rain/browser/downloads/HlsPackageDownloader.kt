@@ -681,6 +681,7 @@ object HlsPackageValidator {
         var totalBytes = 0L
         var durationMs = 0L
         val digest = MessageDigest.getInstance("SHA-256")
+        val referencedFiles = mutableSetOf<File>()
         files.sortedBy { it.relativeTo(root).invariantSeparatorsPath }.forEach { file ->
             require(ManagedVideoPathPolicy.isManagedFile(root, file) && file.length() > 0L) {
                 "HLS package contains a missing, empty, or unsafe file."
@@ -785,8 +786,17 @@ object HlsPackageValidator {
                     require(ManagedVideoPathPolicy.isManagedFile(root, target) &&
                         target.isFile && target.length() > 0L
                     ) { "HLS package playlist references a missing asset." }
+                    referencedFiles += target
                 }
             }
+        }
+        val captureState = File(root, "capture.properties").canonicalFile
+        files.forEach { file ->
+            val canonical = file.canonicalFile
+            require(canonical == master.canonicalFile ||
+                canonical == captureState ||
+                canonical in referencedFiles
+            ) { "HLS package contains an unreferenced asset." }
         }
         require(totalBytes > 0L) { "HLS package is empty." }
         return Validation(master, totalBytes, durationMs, digest.digest().joinToString("") { "%02x".format(it) })
