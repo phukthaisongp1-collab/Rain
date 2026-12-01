@@ -387,6 +387,34 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun packageValidatorRejectsEscapedNewlinesAndMasterWithoutVariants() {
+        val root = Files.createTempDirectory("rain-hls-invalid-master").toFile()
+        try {
+            val stream = root.resolve("video-v0")
+            assertTrue(stream.mkdirs())
+            stream.resolve("segment.ts").writeBytes(byteArrayOf(1, 2, 3))
+            stream.resolve("index.m3u8").writeText(
+                "#EXTM3U\\n#EXT-X-TARGETDURATION:4\\n#EXTINF:4,\\nsegment.ts\\n#EXT-X-ENDLIST\\n"
+            )
+            val master = root.resolve("master.m3u8")
+            master.writeText("#EXTM3U\\\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\\\nvideo-v0/index.m3u8\\\\n")
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            master.writeText("#EXTM3U\\n")
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            master.writeText("#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n")
+            assertEquals(4_000L, HlsPackageValidator.validate(root).durationMs)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun repositoryMarksOnlyValidatedHlsPackageReady() {
         val root = Files.createTempDirectory("rain-hls-package-repository").toFile()
         val repository = VideoRepository(InMemoryStorage(), root)
