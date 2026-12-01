@@ -3398,19 +3398,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         val handoffKey = onlineHandoffKey(view, elementId)
         if (!pendingOnlineHandoffs.add(handoffKey)) return
 
-        val mediaCandidates = payload.optJSONArray("mediaCandidates")?.let { array ->
-            (0 until array.length()).mapNotNull { index ->
-                array.optString(index).takeIf { it.isNotBlank() }
-            }
-        }.orEmpty()
-        val hlsCandidates = mediaCandidates.filter(HlsPlaylistUrlPolicy::isCandidate)
-        val directCandidates = mediaCandidates.filter { candidate ->
-            val path = Uri.parse(candidate).path.orEmpty()
-            path.endsWith(".mp4", true) || path.endsWith(".webm", true)
-        }
         playerValidationExecutor.execute {
             val resolved = runCatching {
-                VideoPlaybackSourceResolver.resolve(rawSource, hlsCandidates, directCandidates)
+                VideoPlaybackSourceResolver.resolve(rawSource)
             }.getOrNull()
 
             runOnUiThread {
@@ -4081,27 +4071,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                     return video.dataset.rainPlayerId;
                 }
 
-                function collectMediaCandidates() {
-                    try {
-                        var entries = window.performance && performance.getEntriesByType
-                            ? performance.getEntriesByType('resource') : [];
-                        var candidates = [];
-                        for (var index = 0; index < entries.length; index += 1) {
-                            var name = entries[index] && entries[index].name;
-                            if (typeof name !== 'string' || !name) continue;
-                            try {
-                                var parsed = new URL(name, document.baseURI);
-                                var path = parsed.pathname.toLowerCase();
-                                if (path.endsWith('.m3u8') || path.endsWith('.mp4') || path.endsWith('.webm')) {
-                                    candidates.push(parsed.href);
-                                }
-                            } catch (error) {}
-                        }
-                        return Array.from(new Set(candidates)).slice(-16);
-                    } catch (error) {
-                        return [];
-                    }
-                }
 
                 function send(type, video) {
                     if (!video || !window.RainNativeBridge || !window.RainNativeBridge.postMessage) return;
@@ -4115,7 +4084,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                         id: videoId(video),
                         src: source,
                         mimeType: mimeType,
-                        mediaCandidates: type === 'play' ? collectMediaCandidates() : [],
                         currentTime: Number(video.currentTime) || 0,
                         videoIndex: Array.prototype.indexOf.call(document.querySelectorAll('video'), video),
                         rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
