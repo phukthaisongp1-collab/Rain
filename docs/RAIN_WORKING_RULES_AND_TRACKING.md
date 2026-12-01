@@ -280,3 +280,11 @@ This section is the latest status snapshot and supersedes earlier pending/runnin
 - Auto Update implementation was inspected and not otherwise modified. This work only aligns the existing release asset naming/metadata with the 0.1.7 candidate.
 - Exact-head CI is required after these workflow/documentation commits. No signed APK has been built or published by this change. No GitHub Release, Official APK, PR merge, `main` change, Keystore replacement, Signing Certificate replacement or application ID change is authorized.
 - Physical-device update acceptance remains Not run. After a separately authorized 0.1.7 installation is available, record the installed version/build and test both manual installation over 0.1.6 and the in-app update path without uninstalling the existing app.
+
+
+### Auto Update download reliability correction — 2026-12-01
+
+- Review of `UpdateGateActivity` found that the shared OkHttp client applied a 15-second total call timeout to APK downloads. This could abort a valid APK download on slower mobile connections even though the updater allows APKs up to 512 MiB.
+- Added a dedicated APK download client with a 30-second idle-read timeout and no short total call timeout. The metadata/release client retains its existing short timeouts.
+- Existing APK maximum-size enforcement, SHA-256 verification, package/version identity checks, pinned Signing Certificate SHA-256 check, and Android Package Installer confirmation remain unchanged.
+- Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`; documentation commit follows. Exact-head CI and physical-device update acceptance are still required.
