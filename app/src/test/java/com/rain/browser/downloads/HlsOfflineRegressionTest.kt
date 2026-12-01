@@ -473,6 +473,21 @@ class HlsOfflineRegressionTest {
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
             }
+
+            master.writeText("#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n")
+            stream.resolve("index.m3u8").writeText(
+                "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=50\\nsegment.ts\\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            stream.resolve("index.m3u8").writeText(
+                "#EXTM3U\\n#EXTINF:4,\\nsegment.ts\\n#EXT-X-ENDLIST\\n#EXTINF:4,\\nsegment.ts\\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
         } finally {
             root.deleteRecursively()
         }
