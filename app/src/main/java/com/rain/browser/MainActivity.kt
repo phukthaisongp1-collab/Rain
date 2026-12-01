@@ -3381,8 +3381,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun onlineHandoffKey(view: WebView, elementId: String): String =
-        "${System.identityHashCode(view)}:$elementId"
+    private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
+        "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
 
     private fun validateAndStartOnlinePlayer(view: WebView, payload: JSONObject) {
         val rawSource = payload.optString("src").trim()
@@ -3395,7 +3395,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
         }
 
-        val handoffKey = onlineHandoffKey(view, elementId)
+        // A single HTMLVideoElement can play an ad and then switch to the movie.
+        // Scope pending handoffs to the exact source, not only the element identity.
+        val handoffKey = onlineHandoffKey(view, elementId, rawSource)
         if (!pendingOnlineHandoffs.add(handoffKey)) return
 
         playerValidationExecutor.execute {
@@ -4090,12 +4092,39 @@ class MainActivity : Activity(), WebViewCallbacks {
                     }));
                 }
 
-                document.addEventListener('play', function (event) {
-                    var video = event.target;
-                    if (!(video instanceof HTMLVideoElement)) return;
+                // Track one prompt per actual source session. Ad-to-movie transitions often
+                // reuse the same HTMLVideoElement, so element identity alone is insufficient.
+                var notifiedSourceByVideo = new WeakMap();
+
+                function notifyActiveSource(video) {
+                    if (!(video instanceof HTMLVideoElement) || video.paused) return;
+                    var source = video.currentSrc || video.src || '';
+                    if (!source) return;
+                    if (notifiedSourceByVideo.get(video) === source) return;
+                    notifiedSourceByVideo.set(video, source);
                     activeVideo = video;
                     send('play', video);
+                }
+
+                function resetSourceSession(event) {
+                    var video = event.target;
+                    if (video instanceof HTMLVideoElement) {
+                        notifiedSourceByVideo.delete(video);
+                    }
+                }
+
+                document.addEventListener('play', function (event) {
+                    notifyActiveSource(event.target);
                 }, true);
+                document.addEventListener('playing', function (event) {
+                    notifyActiveSource(event.target);
+                }, true);
+                document.addEventListener('loadedmetadata', function (event) {
+                    notifyActiveSource(event.target);
+                }, true);
+                document.addEventListener('loadstart', resetSourceSession, true);
+                document.addEventListener('emptied', resetSourceSession, true);
+                document.addEventListener('ended', resetSourceSession, true);
 
                 window.__rainNativePlayerPause = function (id, expectedSource) {
                     var video = Array.prototype.find.call(document.querySelectorAll('video'), function (item) {
@@ -4142,15 +4171,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                 };
 
                 document.querySelectorAll('video').forEach(function (video) {
-                    if (!video.paused) {
-                        activeVideo = video;
-                        send('play', video);
-                    }
+                    if (!video.paused) notifyActiveSource(video);
                 });
 
                 window.setInterval(function () {
-                    if (activeVideo && activeVideo.isConnected) send('geometry', activeVideo);
-                    else activeVideo = null;
+                    if (activeVideo && activeVideo.isConnected) {
+                        // Also catches source URL replacement when a site reuses its video element.
+                        notifyActiveSource(activeVideo);
+                        send('geometry', activeVideo);
+                    } else {
+                        activeVideo = null;
+                    }
                 }, 250);
             })();
         """.trimIndent()
