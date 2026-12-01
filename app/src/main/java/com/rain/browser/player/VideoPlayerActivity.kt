@@ -196,23 +196,28 @@ class VideoPlayerActivity : Activity() {
             return
         }
 
-        window.addFlags(
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                WindowManager.LayoutParams.FLAG_SECURE
-        )
-        hideSystemBars()
-        playerView = RainPlayerView(
-            host = this,
-            source = uri.toString(),
-            mimeType = mimeType,
-            title = title,
-            onClose = { finish() },
-            onPlaybackError = { reason ->
-                Toast.makeText(this, "เล่นไฟล์นี้ไม่ได้: $reason", Toast.LENGTH_LONG).show()
-                finish()
+        val start = {
+            if (!isFinishing && !isDestroyed) {
+                window.addFlags(
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                        WindowManager.LayoutParams.FLAG_SECURE
+                )
+                hideSystemBars()
+                playerView = RainPlayerView(
+                    host = this,
+                    source = uri.toString(),
+                    mimeType = mimeType,
+                    title = title,
+                    onClose = { finish() },
+                    onPlaybackError = { reason ->
+                        Toast.makeText(this, "เล่นไฟล์นี้ไม่ได้: $reason", Toast.LENGTH_LONG).show()
+                        finish()
+                    }
+                )
+                setContentView(playerView)
             }
-        )
-        setContentView(playerView)
+        }
+        if (activityResumed) start() else pendingPlayerStart = start
     }
 
     private fun showSelectedMediaError() {
