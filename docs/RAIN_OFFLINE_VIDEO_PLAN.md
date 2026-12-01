@@ -429,7 +429,7 @@ Do not mark a video Offline-ready while only partially captured. If RAIN can pla
 | OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Existing DownloadManager + foreground HLS service architecture source-audited; lifecycle acceptance pending** | VP-AC-22, 26, 31 |
 | OV-28 | Full-source MP4/WebM and HLS VOD | Acquire full MP4/WebM source; save selected finite HLS media playlist; complete HLS Master/separate audio/subtitle rendition parity; integrity and finalization | **MP4/WebM full-source path and selected HLS media-playlist path exist; separate audio/subtitle rendition parity remains open; acceptance pending** | VP-AC-23, 24, 25, 28 |
 | OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not implemented; Live playback works where supported, but Offline capture/finalization remains open** | VP-AC-27 |
-| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; Android Build #1008 passed on exact PR #83 head** | VP-AC-30 |
+| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; Android Build #1016 passed on exact PR #83 head** | VP-AC-30 |
 | OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **State boundaries and honest unsupported-source handling documented; end-to-end parity tests pending** | VP-AC-28, 29 |
 | OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Implemented in PlayerEngine/Media3/RainPlayerView; unit tests added; Android Build #1008 passed on exact PR #83 head; device acceptance pending** | VP-AC-32, 33, 34 |
 
@@ -516,7 +516,7 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 - OV-32 is implemented in source and Android Build #1008 passed on exact PR #83 head; physical-device acceptance remains pending until Phase 6 after an authorized update install.
 - OV-27 and OV-28 are partially supported by existing code and require integrated acceptance; they are not marked fully complete.
 - OV-29 remains not implemented for Offline Save.
-- OV-30 source copy is updated; Android Build #1008 passed on exact PR #83 head.
+- OV-30 source copy is updated; Android Build #1016 passed on exact PR #83 head.
 - OV-31 remains open pending end-to-end parity evidence.
 - Physical-device acceptance remains a separate workstream and must wait until the authorized 0.1.7 update is installed.
 - PR #83 remains Draft/open/unmerged. No Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow, or main-branch change is authorized by this update.
@@ -528,3 +528,11 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 - Android Build #1008, run `46559026738`, completed with **success** on that exact SHA.
 - Passed steps: Gradle wrapper validation, lint, debug APK build, unit tests (maximum two retries), KVM acceleration, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
 - This is CI/emulator evidence, not physical-device acceptance. The user must install an authorized 0.1.7 candidate before Phase 6 can begin.
+
+
+### 18.6 Save Offline wording and direct-source security follow-up — 2026-12-01
+
+- User-facing video-capture errors in HLS and direct MP4/WebM paths now consistently say เก็บวิดีโอไว้ดูออฟไลน์ / Save Offline. Generic browser file/APK downloads are unchanged.
+- Direct MP4/WebM validation rejects signed/tokenized query parameter aliases and custom token/signature suffixes on each redirect destination; network-independent unit coverage is included.
+- Android Build #1016 (run `46562496818`) passed all stages on exact PR #83 head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- Physical-device background completion and Offline playback remain pending Phase 6 after the authorized update is installed.

@@ -667,14 +667,14 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 | OV-22 Playback Takeover/Save Offline choice | In progress; UI wording updated, consent flow preserved |
 | OV-23 MP4/WebM/HLS playback | In progress; Media3 and safe HLS redirects implemented; exact device compatibility pending |
 | OV-24 shared Player UX | In progress; red/gray timeline and bounded Pause buffering implemented; visual acceptance pending |
-| OV-25 automated verification | Tests added; Android Build #1008 passed on exact current PR head |
+| OV-25 automated verification | Tests added; Android Build #1016 passed on exact PR head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac` |
 | OV-26 global format survey | Research/matrix documented; decoder expansion remains unapproved |
 | OV-27 persistent Save Offline lifecycle | Existing DownloadManager + foreground HLS service audited; full lifecycle acceptance pending |
 | OV-28 complete-source Offline Save | MP4/WebM and selected finite HLS media playlists supported by existing paths; separate audio/subtitle rendition parity remains open |
 | OV-29 HLS Live Offline capture | Not implemented |
-| OV-30 Save Offline product language | Source copy updated; Android Build #1008 passed on exact current PR head |
+| OV-30 Save Offline product language | Source copy updated; Android Build #1016 passed on exact PR head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac` |
 | OV-31 unified parity verification | End-to-end automated/device evidence pending |
-| OV-32 red/gray timeline and Pause buffering | Source implemented; Android Build #1008 passed on exact current PR head; physical-device acceptance pending |
+| OV-32 red/gray timeline and Pause buffering | Source implemented; Android Build #1016 passed on exact PR head; physical-device acceptance pending |
 
 ### 26.4 Verification and release boundary
 

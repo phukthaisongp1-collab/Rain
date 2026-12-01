@@ -132,7 +132,7 @@ object HlsHttpClient {
 
             client.newCall(request).execute().use { response ->
                 if (response.code == 401 || response.code == 403) {
-                    throw IllegalArgumentException("เว็บนี้จำกัดการดาวน์โหลด ไม่รองรับ")
+                    throw IllegalArgumentException("แหล่งนี้จำกัดการเก็บวิดีโอออฟไลน์ RAIN ไม่สามารถข้ามข้อจำกัดได้")
                 }
 
                 if (response.code in REDIRECT_CODES) {
@@ -229,7 +229,7 @@ object HlsHttpClient {
 
                 client.newCall(request).execute().use { response ->
                     if (response.code == 401 || response.code == 403) {
-                        throw IllegalArgumentException("เว็บนี้จำกัดการดาวน์โหลด ไม่รองรับ")
+                        throw IllegalArgumentException("แหล่งนี้จำกัดการเก็บวิดีโอออฟไลน์ RAIN ไม่สามารถข้ามข้อจำกัดได้")
                     }
 
                     if (response.code in REDIRECT_CODES) {
