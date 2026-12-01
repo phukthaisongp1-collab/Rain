@@ -682,7 +682,7 @@ The owner explicitly authorized implementation and edits to every file related t
 - Added a pre-build SHA-256 verification task so a changed or substituted AAR fails the build.
 - Added an Android instrumentation test that loads the native library and verifies the approved audio decoder MIME types while confirming H.264 is not provided by this FFmpeg artifact.
 - Added the LGPL 2.1, Apache 2.0, FlowVid NOTICE and MIT build-tooling license texts to app assets and an in-app Settings → Open-source licenses viewer.
-- Public distribution remains blocked pending final legal review of LGPL Section 6 relinking/source obligations and codec patent exposure. No Official APK or GitHub Release is authorized.
+- Public distribution remains blocked pending final legal review of LGPL Section 6 relinking/source obligations and codec patent exposure. The upstream AAR is pinned by source provenance and SHA-256 but has not been independently rebuilt by RAIN CI. The CI workflow does not upload the debug APK while this distribution gate remains open. No Official APK or GitHub Release is authorized.
 
 ### 24.2 Implemented container and local-file compatibility
 
@@ -701,7 +701,8 @@ The existing Media3 default extractors are used; no custom container parser or s
 - Direct file downloads now finish in `PENDING_PLAYER_VALIDATION`, not READY.
 - The completed file is atomically promoted inside managed storage, and its container, MIME, size and SHA-256 are recorded.
 - The first open must reach Media3 `STATE_READY` through the existing shared Player. The repository then rechecks the managed path, container, size and SHA-256 before promoting to READY.
-- A Media3 prepare failure or changed/malformed file is marked corrupted. Legacy READY records remain readable when their stored MIME is valid; a missing legacy MIME can be inferred from the detected container.
+- A direct-file Media3 prepare failure does not by itself mark the file corrupted, because the failure may be an unsupported codec rather than damaged bytes. The record remains pending and the UI reports that the file may be unsupported or damaged. Container/MIME/path/size/SHA-256 integrity failures still mark it corrupted. Existing HLS pending-package prepare-error handling is unchanged.
+- Legacy READY records remain readable when their stored MIME is valid; a missing legacy MIME can be inferred from the detected container.
 - HLS retains its existing package graph/integrity → pending → shared-player prepare → second integrity check → READY gate.
 
 ### 24.4 Remaining evidence gates
