@@ -4,13 +4,28 @@ import java.net.URI
 import java.util.Locale
 
 sealed interface HlsParsedPlaylist {
-    data class Master(val variants: List<HlsVariant>) : HlsParsedPlaylist
+    data class Master(
+        val variants: List<HlsVariant>,
+        val renditions: List<HlsRendition> = emptyList()
+    ) : HlsParsedPlaylist
     data class Media(
         val mediaSequence: Long,
         val segments: List<HlsSegment>,
-        val endList: Boolean
+        val endList: Boolean,
+        val targetDurationSeconds: Double = 6.0
     ) : HlsParsedPlaylist
 }
+
+data class HlsRendition(
+    val type: String,
+    val groupId: String,
+    val name: String,
+    val url: String?,
+    val language: String?,
+    val isDefault: Boolean,
+    val autoselect: Boolean,
+    val channels: String?
+)
 
 data class HlsVariant(
     val url: String,
@@ -18,7 +33,9 @@ data class HlsVariant(
     val averageBandwidth: Long?,
     val width: Int?,
     val height: Int?,
-    val codecs: String
+    val codecs: String,
+    val audioGroup: String? = null,
+    val subtitleGroup: String? = null
 ) {
     val label: String
         get() = if (width != null && height != null) {
@@ -54,7 +71,7 @@ data class HlsSegment(
 object HlsPlaylistParser {
     const val MAX_SEGMENTS = 20_000
 
-    fun parse(baseUrl: String, content: String): HlsParsedPlaylist {
+    fun parse(baseUrl: String, content: String, allowLive: Boolean = false): HlsParsedPlaylist {
         val normalized = content.removePrefix("\uFEFF")
         require(normalized.startsWith("#EXTM3U")) {
             "URL นี้ไม่ใช่ HLS Playlist ที่ถูกต้อง"
@@ -67,11 +84,12 @@ object HlsPlaylistParser {
         if (lines.any { it.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true) }) {
             return parseMaster(baseUrl, lines)
         }
-        return parseMedia(baseUrl, lines)
+        return parseMedia(baseUrl, lines, allowLive)
     }
 
     private fun parseMaster(baseUrl: String, lines: List<String>): HlsParsedPlaylist.Master {
         val variants = mutableListOf<HlsVariant>()
+        val renditions = mutableListOf<HlsRendition>()
         var index = 1
         while (index < lines.size) {
             val line = lines[index]
@@ -87,9 +105,31 @@ object HlsPlaylistParser {
 
                 line.startsWith("#EXT-X-MEDIA:", ignoreCase = true) -> {
                     val attributes = parseAttributes(line.substringAfter(':'))
-                    if (attributes["TYPE"].equals("AUDIO", true)) {
-                        throw IllegalArgumentException("ไม่รองรับ HLS audio rendition แยก")
+                    val type = attributes["TYPE"]?.uppercase(Locale.ROOT)
+                        ?: throw IllegalArgumentException("HLS rendition ไม่มี TYPE")
+                    require(type in setOf("AUDIO", "SUBTITLES")) {
+                        "ไม่รองรับ HLS rendition ประเภท $type"
                     }
+                    val groupId = attributes["GROUP-ID"]
+                        ?: throw IllegalArgumentException("HLS rendition ไม่มี GROUP-ID")
+                    val name = attributes["NAME"]
+                        ?: throw IllegalArgumentException("HLS rendition ไม่มี NAME")
+                    val reference = attributes["URI"]
+                    if (type == "SUBTITLES") {
+                        require(!reference.isNullOrBlank()) {
+                            "HLS subtitle rendition ไม่มี URI"
+                        }
+                    }
+                    renditions += HlsRendition(
+                        type = type,
+                        groupId = groupId,
+                        name = name,
+                        url = reference?.let { resolveHttpUrl(baseUrl, it) },
+                        language = attributes["LANGUAGE"],
+                        isDefault = attributes["DEFAULT"].equals("YES", true),
+                        autoselect = attributes["AUTOSELECT"].equals("YES", true),
+                        channels = attributes["CHANNELS"]
+                    )
                 }
 
                 line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true) -> {
@@ -110,7 +150,9 @@ object HlsPlaylistParser {
                         averageBandwidth = attributes["AVERAGE-BANDWIDTH"]?.toLongOrNull(),
                         width = resolution?.first,
                         height = resolution?.second,
-                        codecs = attributes["CODECS"].orEmpty()
+                        codecs = attributes["CODECS"].orEmpty(),
+                        audioGroup = attributes["AUDIO"],
+                        subtitleGroup = attributes["SUBTITLES"]
                     )
                     index = uriIndex
                 }
@@ -118,10 +160,10 @@ object HlsPlaylistParser {
             index++
         }
         require(variants.isNotEmpty()) { "HLS Master Playlist ไม่มี variant ที่รองรับ" }
-        return HlsParsedPlaylist.Master(variants)
+        return HlsParsedPlaylist.Master(variants, renditions)
     }
 
-    private fun parseMedia(baseUrl: String, lines: List<String>): HlsParsedPlaylist.Media {
+    private fun parseMedia(baseUrl: String, lines: List<String>, allowLive: Boolean): HlsParsedPlaylist.Media {
         val segments = mutableListOf<HlsSegment>()
         var mediaSequence = 0L
         var currentSequence = 0L
@@ -129,9 +171,18 @@ object HlsPlaylistParser {
         var currentKey: HlsEncryptionKey? = null
         var currentMap: HlsInitializationMap? = null
         var endList = false
+        var targetDurationSeconds = 6.0
 
         lines.drop(1).forEach { line ->
             when {
+                line.startsWith("#EXT-X-TARGETDURATION:", ignoreCase = true) -> {
+                    targetDurationSeconds = line.substringAfter(':').toDoubleOrNull()
+                        ?: throw IllegalArgumentException("HLS target duration ไม่ถูกต้อง")
+                    require(targetDurationSeconds > 0.0 && targetDurationSeconds.isFinite()) {
+                        "HLS target duration ต้องมากกว่าศูนย์"
+                    }
+                }
+
                 line.startsWith("#EXT-X-MEDIA-SEQUENCE:", ignoreCase = true) -> {
                     mediaSequence = line.substringAfter(':').toLongOrNull()
                         ?: throw IllegalArgumentException("HLS media sequence ไม่ถูกต้อง")
@@ -208,9 +259,9 @@ object HlsPlaylistParser {
         }
 
         require(pendingDuration == null) { "HLS Playlist มี EXTINF ที่ไม่มี segment URI" }
-        require(endList) { "ไม่รองรับ HLS Live Playlist ที่ไม่มี EXT-X-ENDLIST" }
+        require(endList || allowLive) { "ไม่รองรับ HLS Live Playlist ที่ไม่มี EXT-X-ENDLIST" }
         require(segments.isNotEmpty()) { "HLS Media Playlist ไม่มี segment" }
-        return HlsParsedPlaylist.Media(mediaSequence, segments, endList)
+        return HlsParsedPlaylist.Media(mediaSequence, segments, endList, targetDurationSeconds)
     }
 
     private fun parseKey(baseUrl: String, value: String): HlsEncryptionKey? {
