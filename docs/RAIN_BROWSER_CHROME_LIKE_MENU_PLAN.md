@@ -677,7 +677,8 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 
 ### 26.4 Verification and release boundary
 
-- Android Build #966 (run `46553770619`) passed on exact earlier head `ce14892032a5dcd6e444df30356e5f52c793485d`. It does not verify the newer source/documentation commits in this PR.
-- Android Build #1000 (run `46558095477`) was queued on source head `069b7841e2f9fcdefda0556c107b721253e22ed3`. This tracker update changes the exact PR head, so a fresh CI run on the new exact head is required before claiming CI verification.
+- Android Build #966 (run `46553770619`) passed on exact earlier head `ce14892032a5dcd6e444df30356e5f52c793485d`; it does not verify the later integrated source changes.
+- Android Build #1005 (run `46558357179`) was queued on exact pre-tracker head `9053d8278059350554ecda29b23d3b7b4be06040`. This tracker update changes the exact PR head, so the final candidate requires a fresh CI run on the resulting head.
+- The bounded Player buffer respects Media3's track-based byte target; the configured 120-second maximum is an upper time limit, not a promise that every stream/device will buffer for 120 seconds.
 - Phase 6 physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and its version is recorded.
 - PR #83 remains Draft/open/unmerged. This batch does not authorize PR merge, Official APK/Release, Keystore/Signing Certificate/application ID/Release workflow changes, or direct modification of `main`.
