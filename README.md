@@ -53,3 +53,12 @@ RAIN Player uses AndroidX Media3 1.11.1 with the platform decoders preferred. It
 The FFmpeg extension is a fallback audio renderer. Android platform decoders remain preferred. It does not provide universal video decoding or add container demuxers. Exact container/codec/profile/device support remains conditional on Media3 extractors and Android decoder capabilities.
 
 The AAR is fetched from a versioned immutable GitHub release and pinned with Gradle dependency verification. See `docs/THIRD_PARTY_LICENSES.md` for attribution, source, license and checksum details. Codec patent rights are separate from copyright licenses and are not granted by this dependency.
+
+
+## Local video compatibility
+
+Open **Offline Videos → Open local video** to choose a local video through Android's document picker. RAIN plays the granted `content://` URI through its existing shared Media3 Player without copying the selected file or requesting broad storage permissions.
+
+The current container preflight covers MP4/QuickTime/3GP-family, WebM/Matroska (MKV), AVI, FLV, MPEG-TS and MPEG-PS. The actual video/audio codec, profile, resolution, HDR and decoder must still be supported by Media3 and the device. ASF/WMV are not currently included in the supported set. FLV and some constant-bitrate formats may not provide accurate seeking.
+
+Direct offline downloads become READY only after the shared RAIN Player successfully prepares the file and verifies its managed path and SHA-256. See `docs/RAIN_VIDEO_PLAYER_SPEC.md` Section 24 for acceptance requirements and limitations.
