@@ -486,3 +486,8 @@ The shared-player open-validation requirement is implemented on PR #83. HLS pack
 - Source review commit before this documentation synchronization: `6d632b5e3930fde86505478f601fb7a0a244a67f`. Build #1123 (run `46623137885`) was queued on that source head; Build #1102's `Long.SIZE` compilation error was corrected to `Long.BYTES`. Final exact-head CI remains a required gate.
 - The two-stage READY contract remains: package graph/integrity validation → `PENDING_PLAYER_VALIDATION` → successful prepare in the existing shared Media3 Player → second managed-path/size/SHA-256 validation → READY. No second Player/engine is permitted.
 - These source and unit-test results do not substitute for HLS-P01–P10/HLS-L01–L08 or Phase 6 physical-device acceptance after an authorized 0.1.7 update.
+
+
+### Exact-head CI correction — 2026-12-01
+
+Build #1123 failed Kotlin compilation because the Live recovery baseline check referenced `existingPlaylist` outside its scope. The path is now declared inside the per-rendition polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`. Build #1129 (run `46623953842`) was queued on that corrected source head; final exact-head CI remains required.
