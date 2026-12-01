@@ -14,13 +14,13 @@
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
-- [x] **Gate 1 — Implementation complete:** approved 0.1.7 GitHub implementation/source review is complete and the master tracker/specifications/checklist are synchronized. Physical-device acceptance remains a separate gate. No per-feature physical-device test cycle is required during development.
-- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact final PR #83 head. Record the exact candidate SHA and run only after the final documentation commit.
+- [x] **Gate 1 — Implementation complete:** approved Chrome-like Menu, H-02 homepage, Neon UI PR #85, and Player/Offline PR #87 source scopes are integrated in the current main baseline. Their historical exact-head CI evidence and current trackers/specifications are recorded. Physical-device acceptance remains a separate gate. No per-feature physical-device test cycle is required during development.
+- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI must pass for the exact final PR #88 head after this documentation synchronization. Current head: `dc6150b34961be037a7055e0fd6c63a0f771786c`; exact-head Android Build #1306 is queued. Do not mark this gate passed until that run succeeds.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
 - [ ] **Gate 5 — Installed build identified:** record device model, Android version, WebView version, installed RAIN version/build, and candidate commit before running any batch.
 
-**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing. The previous checked Gate 1/Gate 2 values and PR #77 candidate SHA applied to the earlier 0.1.6 candidate and are superseded for the 0.1.7 PR #83 candidate.
+**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing. Older PR #77/PR #83 candidate gate snapshots are historical; use the current integrated baseline and exact PR #88 head recorded at the top of this checklist.
 
 ## Parallel test batches
 
@@ -378,14 +378,14 @@ This section supersedes the old PR #83 Draft/open branch label at the top of thi
 
 ### Additional Batch E — PR #87 Player and media compatibility
 
-- [ ] E17 Online fullscreen takeover when the source bridge message is already known: confirm immediate handoff to the shared RAIN Player without a five-second delay or Save Offline prompt.
-- [ ] E18 Online fullscreen takeover when fullscreen occurs before the source bridge message: confirm the later valid source triggers one immediate handoff, with no duplicate Player or overlapping website audio/video.
-- [ ] E19 Unsupported, protected, invalid or unresolvable sources remain in the website player with a truthful recoverable state; confirm no DRM/authentication/token/paywall/security bypass.
-- [ ] E20 Horizontal swipe seeks only on seekable non-live media; vertical brightness/volume gestures and double-tap seeking remain correct; cancellation/vertical movement does not cause an unintended seek.
-- [ ] E21 Open a local video using the Android document picker. Confirm the shared RAIN Player plays the granted `content://` source, no broad storage permission is requested, and cancel/provider failure is recoverable.
-- [ ] E22 Test representative AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD audio tracks inside supported containers. Record sample provenance/hash, codec, profile, selected decoder and result; platform decoders remain preferred. Do not infer universal support from one passing sample.
-- [ ] E23 Record native library load and ABI behavior on the target device, APK size, 16 KB page alignment evidence, long-playback stability, CPU/memory/battery/thermal behavior and any native crash.
-- [ ] E24 Confirm Settings → Open-source licenses opens the full selectable license/notice text. This is a UI check only and does not establish LGPL compliance or codec-patent clearance.
+- [ ] E65 Online fullscreen takeover when the source bridge message is already known: confirm immediate handoff to the shared RAIN Player without a five-second delay or Save Offline prompt.
+- [ ] E66 Online fullscreen takeover when fullscreen occurs before the source bridge message: confirm the later valid source triggers one immediate handoff, with no duplicate Player or overlapping website audio/video.
+- [ ] E67 Unsupported, protected, invalid or unresolvable sources remain in the website player with a truthful recoverable state; confirm no DRM/authentication/token/paywall/security bypass.
+- [ ] E68 Horizontal swipe seeks only on seekable non-live media; vertical brightness/volume gestures and double-tap seeking remain correct; cancellation/vertical movement does not cause an unintended seek.
+- [ ] E69 Open a local video using the Android document picker. Confirm the shared RAIN Player plays the granted `content://` source, no broad storage permission is requested, and cancel/provider failure is recoverable.
+- [ ] E70 Test representative AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD audio tracks inside supported containers. Record sample provenance/hash, codec, profile, selected decoder and result; platform decoders remain preferred. Do not infer universal support from one passing sample.
+- [ ] E71 Record native library load and ABI behavior on the target device, APK size, 16 KB page alignment evidence, long-playback stability, CPU/memory/battery/thermal behavior and any native crash.
+- [ ] E72 Confirm Settings → Open-source licenses opens the full selectable license/notice text. This is a UI check only and does not establish LGPL compliance or codec-patent clearance.
 
 ### Current physical-device gate status
 
