@@ -64,7 +64,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         cancellation: HlsDownloadCancellation,
         onProgress: (Progress) -> Unit = {}
     ): Result {
-        val (directory, streams, master) = prepare(recordId, sourceUrl)
+        val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation)
         require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
         var bytes = 0L
         var completed = 0
@@ -103,13 +103,15 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         cancellation: HlsDownloadCancellation,
         onProgress: (Progress) -> Unit = {}
     ): Result {
-        val (directory, streams, master) = prepare(recordId, sourceUrl, preserveExisting = true)
+        val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation, preserveExisting = true)
         val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
         val ended = mutableSetOf<String>()
         val firstMedia = mutableMapOf<String, HlsParsedPlaylist.Media>()
         streams.forEach { stream ->
             val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
-            if (existingPlaylist.isFile) {
+            if (existingPlaylist.isFile &&
+                ManagedVideoPathPolicy.isManagedFile(directory, existingPlaylist)
+            ) {
                 val localDirectory = existingPlaylist.parentFile!!
                 val text = existingPlaylist.readText()
                 var duration: Double? = null
@@ -225,6 +227,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
     private fun prepare(
         recordId: String,
         sourceUrl: String,
+        cancellation: HlsDownloadCancellation,
         preserveExisting: Boolean = false
     ): Triple<File, List<Stream>, HlsParsedPlaylist.Master?> {
         require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
@@ -234,7 +237,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         require(ManagedVideoPathPolicy.isManagedFile(managedDirectory, managedDirectory.resolve("probe"))) {
             "RAIN package root is outside managed storage."
         }
-        val fetched = retryHlsNetworkOperation { HlsPlaylistFetcher.fetch(sourceUrl) }
+        cancellation.throwIfCancelled()
+        val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(sourceUrl) }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val master = parsed as? HlsParsedPlaylist.Master
         val streams = if (master == null) {
