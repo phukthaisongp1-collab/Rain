@@ -720,3 +720,23 @@ This section supersedes older task-table entries above that say exact-head CI is
 **Physical-device acceptance:** OV-08, OV-19, OV-31 end-to-end parity, VP-AC-17 onward, HLS-P01–P12, HLS-L01–L11 and Phase 6 remain Not run until the authorized 0.1.7 update is installed over the existing app and the installed version/build are recorded. CI success is not a substitute for those tests.
 
 PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, signing identity, application ID or Release workflow change is authorized.
+
+
+## 25. Online fullscreen takeover reliability correction — 2026-12-01 21:32 ICT
+
+**Owner-approved behavior correction**
+
+- Website inline/small video continues using the website player.
+- Entering native WebView fullscreen immediately attempts takeover by the existing shared RAIN Player; the previous five-second Save Offline prompt is removed from the playback path.
+- The source-notification and fullscreen event order are both handled: use the latest source snapshot when fullscreen begins, and also attempt takeover if a source notification arrives after fullscreen has begun.
+- Save Offline is now a separate explicit action. Fullscreen playback takeover does not create a download or HLS package.
+- Keep exact-source validation, pause confirmation, pending-handoff de-duplication, and website fallback. Unsupported sources must remain recoverable in the website player.
+- Offline playback continues through the same shared RainPlayerView / PlayerEngine / Media3 path.
+
+**Implementation status at 2026-12-01 21:32 ICT**
+
+- Source change implemented on branch `fix/player-fullscreen-handoff-0.1.8`, starting from main `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- MainActivity now attempts takeover directly from both the fullscreen callback and a later active-source notification; the five-second prompt/timer code has been removed.
+- Player specification updated with VP-AC-56–VP-AC-62.
+- Exact-head CI and PR review are pending. No merge or Official APK/Release is authorized by this implementation.
+- Physical-device acceptance remains separate and must verify both source-event orderings, supported/unsupported sources, playback continuity and return-to-page behavior.
