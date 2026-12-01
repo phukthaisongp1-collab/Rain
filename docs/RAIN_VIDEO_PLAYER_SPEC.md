@@ -431,3 +431,18 @@ These requirements apply to PR #83 / target 0.1.7. They do not authorize PR merg
 - VP-AC-51: Interrupted package capture resumes only from validated manifest state and never marks incomplete packages READY.
 - VP-AC-52: The shared RAIN Player opens a READY package offline and exposes only tracks actually present in the local package.
 - VP-AC-53: Corrupt/missing package assets prevent READY/playback and produce a recoverable, sanitized error without damaging other saved videos.
+
+
+## 17. HLS Package implementation — PR #83 update — 2026-12-01
+
+The CEO-approved hybrid package architecture is now being implemented:
+
+- MP4/WebM remain single-file downloads.
+- HLS VOD packages retain all parsed video variants and supported external audio/subtitle renditions. Each rendition has a local media playlist and verified local segments/maps; the local master playlist preserves rendition groups, language, default/autoselect, forced-subtitle, channels and variant metadata.
+- HLS Live capture polls the accepted media playlists, de-duplicates by media sequence, stores only segments observed after consent, and finalizes finite local playlists when the user selects “หยุดและบันทึก” in the foreground notification or the source ends.
+- Live capture resume reconstructs previously committed local segments from validated managed playlists. If the playlist window skips uncaptured sequence numbers, capture fails rather than presenting a misleading complete package.
+- HlsPackageValidator checks package containment, every local playlist reference, completed media playlists, non-empty files, and package-tree SHA-256. VideoRepository.markReadyPackage is the only path that marks the package READY.
+- VideoPlayerActivity validates the package and opens master.m3u8 through the existing shared RainPlayerView and Media3 engine. Legacy HLS MP4 entries remain supported.
+- Current known unsupported HLS constructs remain fail-closed: DRM/SAMPLE-AES/session keys, token/private/authenticated sources, unsafe redirects/hosts, byte ranges, LL-HLS/delta playlists, and discontinuity tags. No access-control bypass or WebView credential forwarding is introduced.
+- Code source head before docs synchronization: c7d0585244ed3df5c7adb7c6f3efb133b935b01e; Android Build #1060 (run 46606689169) is pending. CI must be rerun on the final synchronized docs/code head before implementation is considered verified.
+- VP-AC-49–VP-AC-53 and Phase 6 HLS-P01–HLS-L06 are the acceptance targets. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed.
