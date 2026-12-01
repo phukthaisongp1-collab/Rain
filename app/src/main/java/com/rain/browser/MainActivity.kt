@@ -3732,7 +3732,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
                 .setMessage(
                     "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
-                        "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
+                        "\nหากเลือกเก็บออฟไลน์ ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มเก็บวิดีโอ"
                 )
                 .setPositiveButton("เก็บไว้ดูออฟไลน์") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
                 .setNegativeButton("ไม่บันทึกตอนนี้", null)
