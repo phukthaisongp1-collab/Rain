@@ -957,6 +957,19 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 The implementation now also includes the shared `RainPlayerView` top and bottom control panels, preserving the required red played-position and gray buffered-ahead timeline semantics. Exact-head automated verification and post-update device review remain pending.
 
 
+## 41. PR #85 — 0.1.8 Neon Cyberpunk UI implementation, CI and merge result (2026-12-01 20:53 ICT)
+
+This dated section supersedes Section 40's in-progress/pending-CI status for PR #85. Historical entries are retained for auditability.
+
+- **PR status:** PR #85 is closed and merged: https://github.com/phukthaisongp1-collab/Rain/pull/85
+- **Branch/source:** `feature/ui-reference-match-0.1.8`; tested head `7e770a2307a8df60ef2793603936f18115f54a1c`.
+- **CI evidence:** Android Build #1185, run `46659324015`, success on the exact PR head. Lint, Debug APK assembly, unit tests, KVM acceleration, Android 16 instrumentation and install/launch smoke passed. Completed 20:49:32 ICT.
+- **Merge evidence:** squash merge at 20:53:01 ICT; merge commit `aa004b5d5d65d7d9bce4b90864b9dea88cefc0a`. The post-merge `main` branch head was fetched and matched this SHA.
+- **Scope delivered:** 20 files changed (289 additions / 60 deletions), covering BrowserMenuSheet, shared alert dialogs, TabOverviewDialog, Saved Pages viewer, Video Library, RainPlayerView, VideoPlayerActivity, UpdateGateActivity, local vector assets/backgrounds, Main/Private Browsing layouts, shared styles, and synchronized UI documentation.
+- **Protected-boundary review:** changed-file list contains no application ID, Keystore, Signing Certificate, version metadata or Release workflow changes. No Official APK/GitHub Release was created or published.
+- **Acceptance boundary:** source integration and automated CI are complete for this PR. Physical-device visual acceptance remains pending after an authorized update is installed. Current vector art is a structural approximation and does not yet match the reference cityscape/mascot at pixel-level fidelity.
+- **Detailed report:** [RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md](RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md).
+
 ## 42. PR #87 merged and Player licensing gate — 2026-12-02
 
 This section supersedes prior PR #87 open/unmerged and exact-head-CI-pending snapshots. Historical sections remain unchanged for auditability.
@@ -1047,3 +1060,22 @@ This section records the automated verification of the PR #88 documentation cand
 
 The documentation update that records this result creates a new PR head. Do not call PR #88 fully CI-verified until Android Build passes again on that new exact head. No PR merge, Official APK, GitHub Release, tag push, production workflow dispatch, signing change or Release workflow modification is authorized by this tracking update.
 
+
+
+## 45. Consolidated project audit and documentation synchronization — 2026-12-02
+
+This section consolidates the current status after PR #85 and PR #87 integration. It does not replace the separate physical-device or public-distribution gates.
+
+| Workstream | GitHub/source status | Separate remaining gate |
+|---|---|---|
+| Chrome-like Menu P1–P5 | Approved implementation and CI evidence recorded; P5-02 Translate and P5-03 Reading Mode remain On hold by CEO decision | Phase 6 A–E navigation, popup, session, storage and UI acceptance |
+| Homepage H-02 | PR #81 merged; post-merge Android Build #880 and Signed Release Verification #881 passed | Phase 6 Batch F2 on an authorized installed update |
+| Neon Cyberpunk UI | PR #85 merged; Android Build #1185 passed; source-level surface inventory recorded | Physical-device visual/accessibility review; high-detail cityscape/mascot artwork remains a known visual gap |
+| RAIN Player / broad compatibility | PR #87 merged at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; Android Build #1294 passed on exact PR head | Device codec/container, fullscreen takeover, seeking, local picker, lifecycle, ABI/performance and long-playback evidence |
+| Offline Video / HLS | Approved source implementation integrated through PR #87; shared-player READY validation and package integrity remain in place | Phase 6, HLS-P01–P12 and HLS-L01–L11 device acceptance |
+| LGPL/source and codec patents | Source-based engineering review, relinking guide, impact report and rollback plan documented in PR #88 | Qualified LGPL Section 6/relinking, same-location source offer, notices/terms and jurisdiction-specific codec-patent review before public distribution |
+| PR #88 | Documentation-only; preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` passed Android Build #1305 / run `46730466951` | New documentation head must pass exact-head CI; owner approval is required before merge |
+
+**Current code identity:** `com.rain.browser`, versionName `0.1.7`, versionCode `8`. Do not change these values without separate approval. The previously confirmed phone installation predates PR #87; no post-PR #87 physical-device acceptance is claimed.
+
+**Current PR boundary:** do not merge PR #88, close PR #86, publish an Official APK/GitHub Release, push a tag, or change the Release workflow/signing identity without the applicable explicit owner approval.

@@ -1,14 +1,16 @@
 # RAIN Browser — Phase 6 Consolidated Verification Checklist
 
-- **Branch under test:** `feature/youtube-like-player-takeover-0.1.7` (PR #83; Draft/open/unmerged)
-- **Source commit:** Use the exact latest PR #83 head after final code and documentation synchronization.
-- **Automated CI gate:** Use the latest exact-head Android Build check on PR #83. Gate 2 must remain unchecked until that current-head run is green.
-- **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
+- **Current integrated baseline:** `main` at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4` (PR #87 merged).
+- **Latest Player source:** PR #87 tested head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`; Android Build #1294 / run `46724898697` passed on that exact head.
+- **Latest integrated documentation CI before this synchronization:** PR #88 head `72513aa6ef092637dda0892f1ce1748d3dd9499f`; Android Build #1305 / run `46730466951` passed all stages. The new documentation synchronization requires a fresh exact-head CI run.
+- **Target:** Physical Android device; perform one consolidated acceptance pass only after an authorized newer update is installed over the existing app.
 - **Status:** Prepared; physical-device execution has not started.
-- **Execution order:** Complete implementation → pass automated verification on the exact integrated candidate → prepare an authorized update → update the existing app on the physical Android device → run batches A–F.
+- **Execution order:** Complete implementation → pass exact-head automated verification → obtain approval and prepare a newer update candidate → install as an upgrade → record installed version/build → run batches A–F.
+- **Important version gate:** current main metadata remains versionName `0.1.7` / versionCode `8`, and the owner's previously confirmed phone installation predates PR #87. Do not try to install the same versionCode as an update. A higher version/build and any associated version/release preparation require explicit approval; do not change metadata or the Release workflow implicitly.
 - **Rule:** Record actual result, device/OS/WebView version, evidence, and defect ID. Never mark a test passed based on source review or CI alone.
 
 ## Mandatory pre-test gate — complete before Batch A–F
+
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
@@ -368,3 +370,34 @@ Reference: RAIN_VIDEO_PLAYER_SPEC.md Section 21 / VP-AC-55. Run only after an au
 - [x] Gate 2 — Android Build #1161 passed on exact source head 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
 - [ ] Gates 3–5 — consolidated physical-device acceptance after update installation.
 - [ ] Phase 6 A–F, E63/E64, HLS-P01–P12 and HLS-L01–L11 — not run; retain until real-device evidence is recorded.
+
+
+## Current post-PR #87 acceptance additions — 2026-12-02
+
+This section supersedes the old PR #83 Draft/open branch label at the top of this checklist. Earlier exact-head snapshots remain historical. The integrated source is now main at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; PR #87 exact-head Android Build #1294 passed. The documentation candidate's preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` also passed Android Build #1305. None of these CI results is physical-device evidence.
+
+### Additional Batch E — PR #87 Player and media compatibility
+
+- [ ] E17 Online fullscreen takeover when the source bridge message is already known: confirm immediate handoff to the shared RAIN Player without a five-second delay or Save Offline prompt.
+- [ ] E18 Online fullscreen takeover when fullscreen occurs before the source bridge message: confirm the later valid source triggers one immediate handoff, with no duplicate Player or overlapping website audio/video.
+- [ ] E19 Unsupported, protected, invalid or unresolvable sources remain in the website player with a truthful recoverable state; confirm no DRM/authentication/token/paywall/security bypass.
+- [ ] E20 Horizontal swipe seeks only on seekable non-live media; vertical brightness/volume gestures and double-tap seeking remain correct; cancellation/vertical movement does not cause an unintended seek.
+- [ ] E21 Open a local video using the Android document picker. Confirm the shared RAIN Player plays the granted `content://` source, no broad storage permission is requested, and cancel/provider failure is recoverable.
+- [ ] E22 Test representative AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD audio tracks inside supported containers. Record sample provenance/hash, codec, profile, selected decoder and result; platform decoders remain preferred. Do not infer universal support from one passing sample.
+- [ ] E23 Record native library load and ABI behavior on the target device, APK size, 16 KB page alignment evidence, long-playback stability, CPU/memory/battery/thermal behavior and any native crash.
+- [ ] E24 Confirm Settings → Open-source licenses opens the full selectable license/notice text. This is a UI check only and does not establish LGPL compliance or codec-patent clearance.
+
+### Current physical-device gate status
+
+- Gate 1 — approved source implementation/review: complete for the integrated PR #87 source scope.
+- Gate 2 — automated verification: passed for PR #87 exact head by Build #1294 and for the preceding PR #88 documentation head by Build #1305. Re-run on the new PR #88 documentation head before review.
+- Gate 3 — authorized newer update candidate: **Not ready**. Current main metadata is still 0.1.7/versionCode 8; a newer version/build requires separate approval and the established signing process.
+- Gate 4 — install over existing app: **Not run**. Never uninstall or clear data.
+- Gate 5 — record installed build: **Not run**.
+- Batches A–F, E63/E64, HLS-P01–P12 and HLS-L01–L11 remain **Not run** until Gates 3–5 are complete.
+
+### Existing reported browser regressions retained for focused acceptance
+
+- B05: exercise popup/new-window and ad-skip flows; blocked destinations must not replace the last committed page URL or session snapshot.
+- C03/C04: close the unwanted tabs, restart/restore the app, and confirm only the exact still-open tab snapshot returns. Explicitly verify the reported repeated/reappearing tab behavior.
+- These are not marked fixed solely from source review; record actual device evidence and defects if observed.

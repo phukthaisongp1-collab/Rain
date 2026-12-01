@@ -288,3 +288,17 @@ This section is the latest status snapshot and supersedes earlier pending/runnin
 - Added a dedicated APK download client with a 30-second idle-read timeout and no short total call timeout. The metadata/release client retains its existing short timeouts.
 - Existing APK maximum-size enforcement, SHA-256 verification, package/version identity checks, pinned Signing Certificate SHA-256 check, and Android Package Installer confirmation remain unchanged.
 - Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`; documentation commit follows. Exact-head CI and physical-device update acceptance are still required.
+
+
+## 18. Current PR #85 / PR #87 integration and post-update acceptance — 2026-12-02
+
+This section supersedes older statements in this document that PR #87 remains open/unmerged or that the Player implementation and exact-head CI are still pending. Historical records remain unchanged.
+
+- PR #85 Neon UI implementation is merged; Android Build #1185 passed on its exact source head. Physical-device visual acceptance and the documented high-detail mascot/cityscape artwork gap remain separate.
+- PR #87 shared RAIN Player compatibility/fullscreen handoff is merged at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; Android Build #1294 passed on its exact PR head.
+- Supported Online fullscreen takeover is immediate after validated source/pause confirmation; the former five-second Save Offline prompt is not part of takeover. Save Offline remains a separate explicit action.
+- The FFmpeg extension is an audio fallback only; no universal video decoder or general demuxer is added. Follow `docs/RAIN_VIDEO_PLAYER_SPEC.md` Section 25 for limits and evidence.
+- Current app metadata remains 0.1.7/versionCode 8. The previously confirmed phone installation predates PR #87. Do not run Phase 6 until a newer authorized update is prepared, installed over the existing app, and its version/build is recorded.
+- The corresponding-source/relinking, same-location source offer, notices/terms and codec-patent gates remain open for public distribution. They do not authorize changes to the Release workflow.
+- PR #88 is documentation-only. Exact-head Build #1305 passed on its preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f`; any new documentation commit requires fresh exact-head CI.
+- Preserve the existing Keystore, Signing Certificate, application ID, version metadata and Release workflow. No PR merge, Official APK or GitHub Release is authorized by this status update.

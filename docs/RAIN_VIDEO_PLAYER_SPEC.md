@@ -725,3 +725,20 @@ The existing Media3 default extractors are used; no custom container parser or s
 - The current local picker is for video containers; standalone audio-only file families (MP3/Ogg/WAV/FLAC/AMR) and external subtitle-file import are not included in this implementation. Audio codecs are supported as tracks inside supported video containers where the platform or pinned FFmpeg audio renderer can decode them.
 - Record APK size impact, native library ABI loading, 16 KB page alignment, CPU/memory/battery/thermal behavior and long-playback stability.
 - Do not change Keystore, Signing Certificate, Application ID, version metadata or Release workflow. No PR merge, Official APK or GitHub Release occurs without separate owner approval.
+
+
+## 25. PR #87 merge and current Player implementation status — 2026-12-02
+
+This section supersedes earlier statements in this specification that PR #87 is open/unmerged or that its exact-head CI is pending. Historical source-review snapshots are retained.
+
+- **PR:** #87 — `feat(player): expand shared RAIN Player compatibility and fullscreen handoff`.
+- **Tested PR head:** `a4334cb0b7ae947b774698fb3d1524f31ae144b6`.
+- **Merge:** squash merge commit and current main HEAD `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
+- **Exact-head CI:** Android Build #1294 / run `46724898697` passed lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation and install/launch smoke.
+- **Integrated behavior:** supported Online website fullscreen enters the existing shared RAIN Player immediately, regardless of whether the source bridge message arrives before or after fullscreen. The previous five-second Save Offline prompt is removed from takeover; Save Offline remains a separate explicit action. Exact-source validation and website pause confirmation remain required; unsupported sources stay on the website player.
+- **Player controls:** horizontal swipe seeking is available only for seekable, non-live media. Existing double-tap seek, vertical brightness/volume gestures, PiP and shared Online/Offline engine remain.
+- **Media compatibility:** platform decoders remain preferred. The pinned FFmpeg extension is an audio fallback for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD only; it adds no FFmpeg video decoder or general container demuxer. Container preflight covers MP4/QuickTime/3GP, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS. ASF/WMV remain unsupported/unverified.
+- **Local files and Offline readiness:** the SAF picker opens granted `content://` video sources through the existing shared Player. Direct downloads remain `PENDING_PLAYER_VALIDATION` until Media3 reaches `STATE_READY`, then path/container/size/SHA-256 are revalidated before READY. Codec prepare failure alone does not falsely mark an integrity-valid direct file corrupted.
+- **Remaining evidence:** real-device codec/container matrix, takeover event-order/restore, seeking, local picker, ABI/native load, 16 KB alignment, APK size, performance, memory, battery, thermal and long-playback stability remain untested. Do not claim universal format support.
+- **Distribution gate:** LGPL corresponding-source/relinking, same-location source offer, notices/terms and codec-patent review remain OPEN for public distribution. This is not legal clearance and is separate from GitHub merge status.
+- No application ID, Keystore, Signing Certificate, version metadata or Release workflow change was made by PR #87. No Official APK/GitHub Release was created.

@@ -176,7 +176,7 @@ Preserve those historical records for auditability. For future status changes, a
 This section supersedes older statements in this handoff and the Player specification that require a five-second Save Offline prompt before Online fullscreen takeover.
 
 - Current development branch: `fix/player-fullscreen-handoff-0.1.8`.
-- Base: `main` at `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- Base: `main` at `aa004b5d5d65d7d9bce4b90864b9dea88cefc0a`.
 - Online inline playback remains in the website player. Entering native WebView fullscreen immediately attempts to hand off supported media to the existing shared RAIN Player.
 - Both event orders are handled: an already-known source is handed off when fullscreen starts; a source message received after fullscreen starts triggers the same handoff.
 - No five-second wait or Save Offline prompt is part of playback takeover. Offline saving remains a separate explicit user action.
@@ -348,3 +348,37 @@ This is a verification checkpoint for the documentation candidate before the nex
 - **Separate gates:** LGPL corresponding-source/relinking, same-location source offer, notice/terms review and codec-patent review remain open for any future public distribution. They are not represented as completed by this documentation PR.
 - **Physical-device acceptance:** remains separate and is not established by Android CI.
 
+
+
+---
+
+## 16. Consolidated project audit and PR #88 readiness — 2026-12-02
+
+This section supersedes older status snapshots above where they describe PR #85 or PR #87 as unmerged, the Player exact-head CI as pending, or the current project state before the PR #87 merge. Historical records are retained.
+
+### Verified integration state
+
+- **Main HEAD:** `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
+- **PR #85 — Neon Cyberpunk UI reference redesign:** merged. Tested source head `7e770a2307a8df60ef2793603936f18115f54a1c`; Android Build #1185 / run `46659324015` passed; squash merge `aa004b5d5d65d7d9bce4b90864b9dea88cefc0a`. Full changed-file and visual-gap evidence is in `docs/RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md`.
+- **PR #87 — shared RAIN Player compatibility/fullscreen handoff:** merged. Tested PR head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`; Android Build #1294 / run `46724898697` passed; squash merge `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
+- **PR #88 — this documentation PR:** the preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` passed Android Build #1305 / run `46730466951`, including lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload. This synchronization adds documentation files; the new resulting head requires its own exact-head CI.
+- **PR #86:** its PR #85 report and status updates are incorporated into this PR's documentation set. PR #86 remains open/unmerged and has a GitHub merge-conflict state; do not merge it as a prerequisite or silently close it. Its disposition remains a separate repository housekeeping action.
+
+### GitHub development status
+
+- Chrome-like Menu approved implementation tasks P1–P5 are implemented and have recorded CI evidence. Translate Page and Reading Mode remain explicitly deferred. Consolidated Phase 6 device checks are separate.
+- Homepage H-02 (Google Search as forced homepage while the selected Google/DuckDuckGo setting controls address-bar text searches) is merged and recorded in the master tracker.
+- The approved Neon Cyberpunk UI implementation is merged in PR #85. The remaining UI work is physical-device visual/accessibility review and the documented high-detail artwork gap; do not call the vector artwork pixel-perfect.
+- Approved RAIN Player and Offline Video source implementation is integrated through PR #87. The supported FFmpeg extension is an audio fallback only; it does not provide universal video decoding or general container demuxing.
+- No additional GitHub source implementation task was identified in these approved workstream trackers during this audit. This is not a claim that every possible device, codec, website or visual combination has been accepted.
+
+### Separate gates that remain open
+
+- **Physical device:** no post-PR #87 update has been installed or accepted. The phone's previously confirmed 0.1.7/versionCode 8 installation predates PR #87. The current app metadata remains versionName 0.1.7/versionCode 8. A newer upgrade candidate requires a separately approved version/update preparation; do not change version metadata or signing/release configuration implicitly. Keep all Phase 6 rows Not run until an authorized newer build is installed over the existing app and its version/build is recorded.
+- **Visual acceptance:** PR #85 source/CI completion does not replace the owner's review of the real-device screens, typography, contrast, scaling, TalkBack and mascot artwork.
+- **Public distribution:** the LGPL corresponding-source/relinking, same-location source offer, notices/terms and codec-patent gates remain OPEN. These are future public-distribution gates, not blockers to merging this documentation-only PR.
+- **Release workflow:** no workflow implementation is included or authorized by this PR. Preserve the original Keystore, Signing Certificate, application ID, version metadata and Release workflow.
+
+### PR #88 scope and boundary
+
+This PR remains documentation-only. It adds the PR #85 completion evidence and synchronizes the Player, Offline Video, Phase 6, working rules and update-rules status after PR #87. It does not change app source, Gradle/dependencies, version metadata, application ID, signing configuration, Keystore, Signing Certificate or Release workflow. No APK was built or published as an Official APK, no tag was pushed, no GitHub Release was created, and no PR was merged by this documentation update.
