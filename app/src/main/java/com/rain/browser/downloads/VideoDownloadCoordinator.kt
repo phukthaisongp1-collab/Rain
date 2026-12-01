@@ -311,7 +311,7 @@ class VideoDownloadCoordinator(
                 val pending = repository.markFilePendingPlaybackValidation(
                     id = recordId,
                     file = finalFile,
-                    mimeType = mime,
+                    mimeType = record.mimeType,
                     checksumSha256 = checksum,
                     durationMs = durationMs
                 )
