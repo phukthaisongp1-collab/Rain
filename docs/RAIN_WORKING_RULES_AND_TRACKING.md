@@ -238,3 +238,10 @@ This update extends Sections 13–14 and preserves their historical implementati
 - **Scope and safety:** MP4/WebM DownloadManager behavior, existing player/repository architecture, URL/DNS/socket security, DRM/authentication/paywall/private-source restrictions, Keystore, Signing Certificate, application ID and Release workflow remain unchanged.
 - **Acceptance separation:** GitHub source review and documentation work do not count as physical-device acceptance. HLS-P01–P10/HLS-L01–L08 and Phase 6 A–F remain Not run until the authorized 0.1.7 update is installed and its installed version/build is recorded.
 - **Approval boundary:** PR #83 remains Draft/open/unmerged. No merge, Official APK or GitHub Release is authorized.
+
+
+### Exact-head CI correction — 2026-12-01
+
+- Build #1123 (run `46623137885`) failed at Kotlin compilation because the baseline check referenced `existingPlaylist` outside its scope.
+- Fixed by defining the rendition-local playlist path inside the Live polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`.
+- Build #1129 (run `46623953842`) was queued on that corrected source head. The later documentation commits require the final exact-head run to pass before Gate 2 can be checked.
