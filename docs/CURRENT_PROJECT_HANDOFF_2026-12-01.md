@@ -297,3 +297,34 @@ This section supersedes the pending/open/unmerged PR #87 statements in Sections 
 - Documentation follow-up PR #88 contains this merge checkpoint, source-based licensing review and the relinking guide; it remains open/unmerged pending review and any triggered checks.
 - Physical-device acceptance for the merged Player/UI candidate remains separate and not evidenced by CI.
 - Preserve all existing signing, package identity, release workflow, website security and Player architecture boundaries.
+
+
+## 14. Android Release corresponding-source assets — impact and rollback documentation — 2026-12-02
+
+The owner approved preparation of an impact assessment and rollback plan for a possible future addition of LGPL corresponding-source assets to RAIN's Android Release process.
+
+### Documents added
+
+- [Android Release source-assets impact report](ANDROID_RELEASE_SOURCE_ASSETS_IMPACT_REPORT_2026-12-02.md)
+- [Android Release source-assets rollback plan](ANDROID_RELEASE_SOURCE_ASSETS_ROLLBACK_PLAN_2026-12-02.md)
+
+### Current workflow baseline inspected
+
+- Workflow: `.github/workflows/android-release.yml`.
+- Reviewed main commit: `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
+- Workflow blob SHA: `77f5f42bc93f6a8e3bab256ea4ffbd6d21b3bb8a`.
+- Current design is one `signed-release` job: restore existing signing secrets/keystore, build signed APK, verify the pinned certificate, verify application ID/version, prepare APK/checksum/update metadata for `v*` tags, publish/update GitHub Release for tags, upload the signed APK as a 14-day Actions artifact, then remove the temporary keystore.
+- Current identity checks expect application ID `com.rain.browser`, versionCode `8`, versionName `0.1.7`, and certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`.
+
+### Assessment and boundary
+
+- The report explains expected effects on build duration, source/release asset size, workflow permissions, reliability, security, maintenance and legal review.
+- The rollback plan covers containment, a minimal additive revert, release-asset incident handling and validation of the original APK pipeline.
+- Both documents recommend that a future public Release must not be published if required source assets are missing or fail validation. The exact workflow structure and remaining design decisions still require a separate implementation specification and owner approval.
+- This work is documentation only. No workflow YAML, app source, Gradle file, dependency, version metadata, application ID, signing configuration or secret was changed.
+- No production workflow was dispatched, no tag was pushed, no APK was built or published, and no GitHub Release was created.
+- No PR was merged. The documents are included in the existing documentation PR #88 for review.
+
+### Next step
+
+Review the two documents and decide the unresolved items listed in the impact report before authorizing any Release workflow implementation. Public distribution remains blocked by the open LGPL corresponding-source/relinking, source-offer, notice/terms and codec-patent gates.
