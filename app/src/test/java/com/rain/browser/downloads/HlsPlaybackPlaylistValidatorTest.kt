@@ -1,5 +1,6 @@
 package com.rain.browser.downloads
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -9,6 +10,46 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class HlsPlaybackPlaylistValidatorTest {
+
+    @Test
+    fun resolvesRelativePlaybackRedirectsWithoutChangingThePublicOriginPolicy() {
+        assertEquals(
+            "https://cdn.example/video/playlist.m3u8",
+            HlsPlaybackRedirectPolicy.resolve(
+                "https://media.example/video/master.m3u8",
+                "https://cdn.example/video/playlist.m3u8"
+            )
+        )
+        assertEquals(
+            "https://media.example/video/variant.m3u8",
+            HlsPlaybackRedirectPolicy.resolve(
+                "https://media.example/video/master.m3u8",
+                "variant.m3u8"
+            )
+        )
+    }
+
+    @Test
+    fun rejectsHttpsDowngradeAndUnsafePlaybackRedirectDestinations() {
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaybackRedirectPolicy.resolve(
+                "https://media.example/master.m3u8",
+                "http://cdn.example/master.m3u8"
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaybackRedirectPolicy.resolve(
+                "https://media.example/master.m3u8",
+                "http://127.0.0.1/private.m3u8"
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaybackRedirectPolicy.resolve(
+                "https://media.example/master.m3u8",
+                "https://cdn.example/master.m3u8?access_token=secret"
+            )
+        }
+    }
 
     @Test
     fun acceptsMasterPlaylistWithSeparateAudioAndSubtitleRenditions() {
