@@ -955,3 +955,46 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 ### VR-02 implementation update — shared Player
 
 The implementation now also includes the shared `RainPlayerView` top and bottom control panels, preserving the required red played-position and gray buffered-ahead timeline semantics. Exact-head automated verification and post-update device review remain pending.
+
+
+---
+
+## 41. PR #85 — 0.1.8 Neon Cyberpunk UI implementation, CI and merge result (2026-12-01 20:53 ICT)
+
+This dated section supersedes Section 40's in-progress/pending-CI status for PR #85. Historical entries are retained for auditability.
+
+- **PR status:** PR #85 is closed and merged: https://github.com/phukthaisongp1-collab/Rain/pull/85
+- **Branch/source:** `feature/ui-reference-match-0.1.8`; tested head `7e770a2307a8df60ef2793603936f18115f54a1c`.
+- **CI evidence:** Android Build #1185, run `46659324015`, success on the exact PR head. Lint, Debug APK assembly, unit tests, KVM acceleration, Android 16 instrumentation and install/launch smoke passed. Completed 20:49:32 ICT.
+- **Merge evidence:** squash merge at 20:53:01 ICT; merge commit `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`. The post-merge `main` branch head was fetched and matched this SHA.
+- **Scope delivered:** 20 files changed (289 additions / 60 deletions), covering BrowserMenuSheet, shared alert dialogs, TabOverviewDialog, Saved Pages viewer, Video Library, RainPlayerView, VideoPlayerActivity, UpdateGateActivity, local vector assets/backgrounds, Main/Private Browsing layouts, shared styles, and the UI plan/spec documents.
+- **Protected-boundary review:** changed-file list contains no application ID, Keystore, Signing Certificate, version metadata or Release workflow changes. No Official APK/GitHub Release was created or published.
+- **Acceptance boundary:** source integration and automated CI are complete for this PR. Physical-device visual acceptance is still pending after the authorized update is installed. Current vector art is a structural approximation and does not yet match the reference cityscape/mascot at pixel-level fidelity.
+- **Detailed report:** [RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md](RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md).
+
+### PR #85 changed files
+
+1. `app/src/main/java/com/rain/browser/BrowserMenuSheet.kt`
+2. `app/src/main/java/com/rain/browser/RainAlertDialogBuilder.kt`
+3. `app/src/main/java/com/rain/browser/TabOverviewDialog.kt`
+4. `app/src/main/java/com/rain/browser/library/SavedPageViewerActivity.kt`
+5. `app/src/main/java/com/rain/browser/library/VideoLibraryActivity.kt`
+6. `app/src/main/java/com/rain/browser/player/RainPlayerView.kt`
+7. `app/src/main/java/com/rain/browser/player/VideoPlayerActivity.kt`
+8. `app/src/main/java/com/rain/browser/update/UpdateGateActivity.kt`
+9. `app/src/main/res/drawable/ic_rain_heart.xml`
+10. `app/src/main/res/drawable/ic_rain_skull_cat.xml`
+11. `app/src/main/res/drawable/rain_bottom_panel_background.xml`
+12. `app/src/main/res/drawable/rain_cyberpunk_background.xml`
+13. `app/src/main/res/drawable/rain_popup_background.xml`
+14. `app/src/main/res/drawable/rain_status_background.xml`
+15. `app/src/main/res/drawable/rain_toolbar_background.xml`
+16. `app/src/main/res/layout/activity_main.xml`
+17. `app/src/main/res/layout/activity_private_browsing.xml`
+18. `app/src/main/res/values/styles.xml`
+19. `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md`
+20. `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md`
+
+### Follow-up
+
+Keep the consolidated physical-device visual acceptance separate from GitHub development. Record installed version/build and actual phone results before marking visual acceptance complete. Do not publish an Official APK/GitHub Release or change signing/release configuration without separate owner approval.
