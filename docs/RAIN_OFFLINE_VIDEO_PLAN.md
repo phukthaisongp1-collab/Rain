@@ -653,7 +653,7 @@ This update supersedes any earlier wording that implied recovery could skip miss
 - Added unit regression coverage for missing physical segment files, sequence gaps/order, missing initialization maps, trailing ENDLIST entries and unreferenced package assets.
 - Source review commit before this documentation synchronization: `6d632b5e3930fde86505478f601fb7a0a244a67f`. Android Build #1123 (run `46623137885`) was queued on that source head. Build #1102's compile failure from `java.lang.Long.SIZE` was corrected to `java.lang.Long.BYTES`; exact-head CI must pass after the final documentation synchronization before GitHub development is closed.
 - The shared-player READY gate remains mandatory: structural validation stores `PENDING_PLAYER_VALIDATION`; only successful preparation through the existing shared RAIN Player followed by repository path/size/SHA-256 revalidation can set READY.
-- Physical-device Phase 6 A–F and HLS-P01–P10/HLS-L01–L08 remain Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no merge or Official APK/Release is authorized.
+- Physical-device Phase 6 A–F and HLS-P01–P11/HLS-L01–L10 remain Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no merge or Official APK/Release is authorized.
 
 
 ### Exact-head CI correction — 2026-12-01
