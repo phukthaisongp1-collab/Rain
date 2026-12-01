@@ -1943,6 +1943,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                     Toast.makeText(this, "The camera did not return an image", Toast.LENGTH_LONG).show()
                 }
             }
+            externalPlayerRequestCode -> {
+                val sessionId = pendingExternalPlayerSessionId
+                pendingExternalPlayerSessionId = null
+                if (sessionId != null) onlineVideoDetectionPipeline.resume(sessionId)
+            }
         }
     }
 
@@ -4054,16 +4059,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             SearchEngine.valueOf(savedInstanceState.getString(STATE_SEARCH_ENGINE).orEmpty())
         }.getOrDefault(SearchEngine.GOOGLE)
         updateSearchEngineButton()
-    }
-
-    @Deprecated("Deprecated in Android API")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == externalPlayerRequestCode) {
-            val sessionId = pendingExternalPlayerSessionId
-            pendingExternalPlayerSessionId = null
-            if (sessionId != null) onlineVideoDetectionPipeline.resume(sessionId)
-        }
     }
 
     override fun onPause() {
