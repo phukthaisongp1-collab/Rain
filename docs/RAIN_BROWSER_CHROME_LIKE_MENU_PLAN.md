@@ -629,7 +629,7 @@ The CEO confirmed that the requirements discussed in this conversation describe 
 - **Authorization scope:** Keep all existing source eligibility, validation, and security checks for this version. A broader source-rights/permission workflow and enhanced authorization UX are deferred to a later version; this does not permit DRM decryption or bypass of authentication, paywalls, tokens, Cloudflare, or other access controls.
 - **Honest compatibility:** No promise that every website/source works. Unsupported sources remain recoverable in the website player; do not claim takeover, buffering, or Offline Save succeeded when it did not.
 
-**Tracking:** OV-32 covers the two-layer timeline, bounded Pause buffering, and separation from Save Offline state. VP-AC-32–VP-AC-34 and Phase 6 cases E41–E43 verify the requirements. The dual timeline, bounded Pause buffering, safe HLS redirects, exact-source Blob fail-closed behavior, and Save Offline product wording are now implemented in source on the PR #83 branch; exact-head CI and physical-device verification remain pending. HLS Live Offline capture and separate HLS audio/subtitle Offline parity remain open.
+**Tracking:** OV-32 covers the two-layer timeline, bounded Pause buffering, and separation from Save Offline state. VP-AC-32–VP-AC-34 and Phase 6 cases E41–E43 verify the requirements. The dual timeline, bounded Pause buffering, safe HLS redirects, exact-source Blob fail-closed behavior, and Save Offline product wording are implemented in source on PR #83. Android Build #1008 (`46559026738`) passed all stages on exact head `b5b12ae8cf4f5d519c87a447f583eb27d78b66ab`. Physical-device verification remains pending. HLS Live Offline capture and separate HLS audio/subtitle Offline parity remain open.
 
 **Current PR status:** PR #83 remains Draft/open/unmerged. This documentation update does not authorize PR merge, 0.1.7 Official APK/Release, or changes to Keystore, Signing Certificate, application ID, Release workflow, or main.
 
@@ -666,14 +666,14 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 | OV-22 Playback Takeover/Save Offline choice | In progress; UI wording updated, consent flow preserved |
 | OV-23 MP4/WebM/HLS playback | In progress; Media3 and safe HLS redirects implemented; exact device compatibility pending |
 | OV-24 shared Player UX | In progress; red/gray timeline and bounded Pause buffering implemented; visual acceptance pending |
-| OV-25 automated verification | Tests added; exact-head CI after the latest commits pending |
+| OV-25 automated verification | Tests added; Android Build #1008 passed on exact current PR head |
 | OV-26 global format survey | Research/matrix documented; decoder expansion remains unapproved |
 | OV-27 persistent Save Offline lifecycle | Existing DownloadManager + foreground HLS service audited; full lifecycle acceptance pending |
 | OV-28 complete-source Offline Save | MP4/WebM and selected finite HLS media playlists supported by existing paths; separate audio/subtitle rendition parity remains open |
 | OV-29 HLS Live Offline capture | Not implemented |
-| OV-30 Save Offline product language | Source copy updated; exact-head CI pending |
+| OV-30 Save Offline product language | Source copy updated; Android Build #1008 passed on exact current PR head |
 | OV-31 unified parity verification | End-to-end automated/device evidence pending |
-| OV-32 red/gray timeline and Pause buffering | Source implemented; exact-head CI and device acceptance pending |
+| OV-32 red/gray timeline and Pause buffering | Source implemented; Android Build #1008 passed on exact current PR head; physical-device acceptance pending |
 
 ### 26.4 Verification and release boundary
 
