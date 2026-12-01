@@ -500,3 +500,11 @@ Build #1123 failed Kotlin compilation because the Live recovery baseline check r
 - Corrupt/conflicting mode state fails closed; an existing Live task cannot switch to VOD mode.
 - Unit regression coverage verifies the persisted marker and mode-change rejection. HLS-L11 covers the post-update physical-device scenario.
 - Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI remains required after documentation synchronization.
+
+## 19. Fullscreen source-session timer restart — 2026-12-01
+
+- The five-second delay belongs to the active fullscreen video source session, not merely to the WebView fullscreen container.
+- If the active source changes before the prompt becomes visible, cancel the previous pending timer and start a fresh five-second interval for the new source.
+- If the source changes after the prompt is visible, keep the same persistent dialog open without resetting or stacking it; Accept/Decline applies to the latest active source observed by the bridge.
+- If fullscreen exits before the active source's timer expires, cancel the pending prompt.
+- **VP-AC-54:** Change the active video source during the pre-prompt five-second interval. Confirm the previous timer is canceled, the new source receives a full five-second interval, and no early or duplicate prompt appears. Exiting fullscreen before the new interval expires must cancel it.
