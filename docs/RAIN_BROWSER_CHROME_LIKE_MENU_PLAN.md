@@ -1132,7 +1132,7 @@ The owner confirmed that all eight advisor-recommended methods must operate as o
 ## 48.1. Final implementation verification checkpoint — 2026-12-02
 
 - **Coordinator regression coverage:** added a separate test confirming that cancelling the external-player prompt continues with method 6; the existing tests cover exact order, all-method fall-through, native-success stop, native-start failure, external-player suspension/resume and stale callback cancellation.
-- **Current branch commit before documentation synchronization:** `25a1a102f7ef9b91095fd9280e409c0488b38a52`.
-- **Exact-head CI:** pending on the final synchronized documentation/code head. The previous successful run #1346 / run ID `46769826582` passed lint, unit tests, Android 16 instrumentation, and install/launch smoke tests for commit `65c27fef81adb3587ed29233930f598f2afb0b10`; it is not the final head after the added cancellation test and documentation synchronization.
+- **Additional lifecycle hardening:** ignore delayed `onHideCustomView` callbacks once RAIN has already taken over fullscreen, so a stale website callback cannot cancel the active native handoff.
+- **Exact-head CI:** the PR Checks tab for the current head is authoritative. Earlier successful run #1346 passed on an earlier head; earlier runs cancelled when the branch advanced. Do not use those earlier runs as final acceptance.
 - **PR #93:** remains Draft/open/unmerged. No merge approval is implied.
 - **Physical device:** not tested; GitHub CI does not prove website-specific playback acceptance.
