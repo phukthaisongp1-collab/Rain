@@ -333,12 +333,23 @@ class VideoPlayerActivity : Activity() {
                 persistenceWorker.execute {
                     val current = repository?.get(videoId)
                     if (current?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
-                        repository?.markCorrupted(videoId, asset, reason)
+                        if (isHlsPackage) {
+                            repository?.markCorrupted(videoId, asset, reason)
+                        }
+                        // A direct file prepare error can mean an unsupported codec, not corruption.
+                        // Keep it pending so the user can retry or remove it without a false corruption claim.
                     } else if (current?.status == VideoStatus.READY) {
                         repository?.markReadyCorrupted(videoId, reason)
                     }
                 }
-                Toast.makeText(this, "เล่นวิดีโอไม่ได้: $reason", Toast.LENGTH_LONG).show()
+                val message = if (
+                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION && !isHlsPackage
+                ) {
+                    "RAIN Player เปิดไฟล์นี้ไม่ได้ อาจเป็น codec ที่อุปกรณ์ไม่รองรับหรือไฟล์เสียหาย ไฟล์ยังคงอยู่ในคลัง"
+                } else {
+                    "เล่นวิดีโอไม่ได้: $reason"
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 finish()
             }
         )
