@@ -197,6 +197,7 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - [ ] E43 Verify Buffer (gray) and Save Offline task progress/readiness are distinct. A fully gray timeline must not mark the item Offline-ready. Accept Save Offline on Wi-Fi, leave RAIN normally, then after full validation verify the video opens and plays offline without Wi-Fi; separately verify incomplete/failed tasks are not presented as ready.
 - [ ] E44 Verify Blob/MediaStream and inaccessible cross-origin iframe sources are not incorrectly attributed to unrelated page-wide network requests. RAIN must leave unsupported website playback recoverable and must not claim native takeover.
 - [ ] E45 Verify supported HLS redirects follow no more than five safe hops, reject HTTPS-to-HTTP downgrade and tokenized/private destinations, and retain DNS/connected-socket screening for each redirect target.
+- [ ] E46 Verify direct MP4/WebM redirects reject tokenized/signed query parameters on every hop, including encoded aliases and custom token/signature suffixes, before handing the final URL to RAIN Player or Android DownloadManager.
 
 **Offline Save acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 16. These cases remain part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
 
