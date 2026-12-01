@@ -955,3 +955,17 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 ### VR-02 implementation update — shared Player
 
 The implementation now also includes the shared `RainPlayerView` top and bottom control panels, preserving the required red played-position and gray buffered-ahead timeline semantics. Exact-head automated verification and post-update device review remain pending.
+
+
+## 41. PR #85 merged — 0.1.8 Neon Cyberpunk UI implementation status — 2026-12-01
+
+- **PR:** [#85 — ui: align all RAIN screens with neon cyberpunk reference designs](https://github.com/phukthaisongp1-collab/Rain/pull/85).
+- **Branch:** `feature/ui-reference-match-0.1.8`.
+- **Result:** PR #85 was changed from Draft to Ready for Review after verification, then squash-merged with the CEO's conditional approval.
+- **Merge commit / current main HEAD at handoff:** `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`. The GitHub PR state and `main` ref were checked after merge and matched.
+- **Exact-head CI:** Android Build #1185, run `46659324015`, passed on head `7e770a2307a8df60ef2793603936f18115f54a1c`. The job completed successfully, including lint/debug APK build, unit tests, Android 16 instrumentation and install/launch smoke tests.
+- **Change summary:** 20 files changed; 289 additions and 60 deletions. Scope includes browser toolbar/home chrome, tab overview, shared dialogs/menu, Private Browsing, Video Library, Player controls/loading, Saved Pages viewer chrome, Update Gate loading, local vector decorations and the UI specification/tracker.
+- **Protected boundaries:** the PR file list did not include Keystore/signing files, application ID configuration or Release workflow files. No Official APK or GitHub Release was created. No version metadata change was part of this UI-only PR.
+- **Remaining acceptance:** source/CI integration is complete for PR #85, but physical-device visual acceptance is still pending. Install the approved update first, record the installed version/build, then review layout, contrast, Thai/English typography, font scaling, touch targets, TalkBack, responsive behavior, popups and mascot presentation.
+- **Known visual gap:** local vector city/circuit and mascot decorations are structural approximations, not pixel-level reproductions of the supplied high-detail cyberpunk reference art. Keep this limitation visible in the device visual review.
+- **Next step:** proceed with the owner's next approved task or prepare the consolidated physical-device visual acceptance after the update is available. Do not create/publish an Official APK or GitHub Release without separate explicit approval.
