@@ -121,12 +121,16 @@ class VideoRepository(
         totalBytes: Long,
         etag: String = "",
         lastModified: String = "",
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        mimeType: String? = null
     ): VideoRecord? {
         if (downloadId < 0L || bytesDownloaded < 0L || totalBytes < -1L || now < 0L) return null
+        val normalizedMimeType = mimeType?.let(VideoContainerValidator::normalizeMimeType)
+        if (mimeType != null && normalizedMimeType == null) return null
         val current = get(id) ?: return null
         if (current.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)) return null
         val updated = current.copy(
+            mimeType = normalizedMimeType ?: current.mimeType,
             downloadId = downloadId,
             bytesDownloaded = bytesDownloaded,
             sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
