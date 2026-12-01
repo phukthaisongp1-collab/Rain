@@ -50,10 +50,10 @@ object HlsHttpClient {
     private class SafePlaybackRedirectInterceptor : Interceptor {
         override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
             var request = chain.request()
-            repeat(MAX_REDIRECTS + 1) { redirectCount ->
+            repeat(HlsHttpClient.MAX_REDIRECTS + 1) { redirectCount ->
                 val response = chain.proceed(request)
-                if (response.code !in REDIRECT_CODES) return response
-                if (redirectCount >= MAX_REDIRECTS) {
+                if (response.code !in HlsHttpClient.REDIRECT_CODES) return response
+                if (redirectCount >= HlsHttpClient.MAX_REDIRECTS) {
                     response.close()
                     throw IOException("Media source exceeded the safe redirect limit.")
                 }
