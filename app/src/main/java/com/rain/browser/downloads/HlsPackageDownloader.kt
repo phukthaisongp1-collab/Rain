@@ -637,16 +637,18 @@ object HlsPackageValidator {
                 require(hasMediaSegments || hasMasterVariants) {
                     "HLS package playlist contains no playable media entries."
                 }
-                if (hasMediaSegments) {
-                    require(lines.any { it.equals("#EXT-X-ENDLIST", true) }) {
-                        "HLS package contains an unfinished media playlist."
+                if (file.canonicalFile == master.canonicalFile) {
+                    require(hasMasterVariants && !hasMediaSegments) {
+                        "HLS package master playlist must contain variants, not media segments."
+                    }
+                } else {
+                    require(hasMediaSegments && !hasMasterVariants) {
+                        "HLS package rendition must be a media playlist, not a nested master."
+                    }
+                    require(lines.lastOrNull()?.equals("#EXT-X-ENDLIST", true) == true) {
+                        "HLS package media playlist is unfinished or has trailing entries."
                     }
                     durationMs = maxOf(durationMs, playlistDuration(text))
-                }
-                if (file.canonicalFile == master.canonicalFile) {
-                    require(hasMasterVariants) {
-                        "HLS package master playlist contains no playable variants."
-                    }
                 }
                 references.forEach { reference ->
                     require(!reference.contains('?') && !reference.contains('#') &&
