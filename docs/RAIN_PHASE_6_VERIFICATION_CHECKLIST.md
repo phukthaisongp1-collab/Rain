@@ -192,6 +192,12 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - [ ] E38 Verify Offline-ready is set only after full-source/segment integrity checks and successful playback in the shared Offline Player.
 - [ ] E39 Verify choosing Not now / Do not Save Offline still starts RAIN Player for supported sources and does not enqueue a capture task.
 - [ ] E40 Verify user-facing prompt and status use Save Offline / เก็บไว้ดูออฟไลน์ language, while generic file downloads remain a separate feature.
+- [ ] E41 Verify the shared Player timeline shows **red played progress** and **gray actual buffered-ahead progress**; both positions match the real PlayerEngine/Media3 state and do not use estimated values.
+- [ ] E42 Press Pause on supported progressive MP4/WebM and HLS samples; verify red stops while gray continues to advance only when the source/network and bounded Player load-control policy permit, then stops accurately at the buffer target/source limit. Confirm no unbounded RAM buffering or fake progress.
+- [ ] E43 Verify Buffer (gray) and Save Offline task progress/readiness are distinct. A fully gray timeline must not mark the item Offline-ready. Accept Save Offline on Wi-Fi, leave RAIN normally, then after full validation verify the video opens and plays offline without Wi-Fi; separately verify incomplete/failed tasks are not presented as ready.
 
 **Offline Save acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 16. These cases remain part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
 
+
+
+**Player timeline acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) VP-AC-32 through VP-AC-34 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 17. These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
