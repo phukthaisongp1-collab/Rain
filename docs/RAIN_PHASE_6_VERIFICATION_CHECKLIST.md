@@ -208,3 +208,12 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 
 
 **Player timeline acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) VP-AC-32 through VP-AC-37 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 17. These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+
+
+### Batch E — Per-source ad-to-movie handoff acceptance extension (target 0.1.7)
+
+- [ ] E50 Open a supported movie page with a pre-roll advertisement where the website reuses the same HTMLVideoElement but changes its media source URL for the movie. Verify RAIN offers one Save Offline choice for the ad source and a separate new choice when the actual movie source begins. Confirm the movie prompt appears even though the element ID is unchanged.
+- [ ] E51 Verify duplicate play, playing, and loadedmetadata events, Pause/Play on the same source, and geometry polling do not show duplicate prompts. Change source while validation is pending and confirm the stale source is not offered; only the currently active source may be handed off.
+- [ ] E52 If the site uses an unchanged opaque Blob/MediaSource URL while replacing internal buffered content, verify RAIN does not guess that the movie is a new source or claim a successful handoff; unsupported source behavior remains recoverable on the website player.
+
+**Reference:** VP-AC-38 in RAIN_VIDEO_PLAYER_SPEC.md and OV-33 in RAIN_OFFLINE_VIDEO_PLAN.md. These are Phase 6 cases and must not start until an authorized 0.1.7 update is installed and its version recorded.
