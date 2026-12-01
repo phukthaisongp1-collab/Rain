@@ -909,3 +909,12 @@ PR #83 remains Draft/open/unmerged. No Official APK/GitHub Release, Keystore/Sig
 - Existing Auto Update is confirmed enabled in `UpdateGateActivity` (`AUTO_UPDATE_ENABLED = true`) and declared as the Launcher Activity. The existing flow checks GitHub Latest Release and `rain-update.json`, downloads the named APK, validates SHA-256, application ID, versionCode/versionName and pinned Signing Certificate SHA-256, then opens Android Package Installer for user approval.
 - No updater implementation, release trigger, signing procedure, Keystore, certificate pin, application ID or publish condition was changed. No Official APK/GitHub Release was created. `main` remains unchanged; PR #83 remains Draft/open/unmerged.
 - Next verification: run exact-head Android CI after documentation synchronization; then use the protected signing workflow only when authorized, verify the signed APK identity/certificate, and complete real-device update tests after the authorized 0.1.7 installation. Device acceptance is separate from CI.
+
+
+## 38. Auto Update download reliability correction — 2026-12-01
+
+- Reviewed the existing in-app update path and found the APK download shared a 15-second total OkHttp call timeout with small metadata requests. This was too restrictive for APK downloads on slower mobile networks.
+- Added a dedicated download client with a 30-second idle-read timeout and no short total call timeout; metadata checks retain the existing bounded request timeouts.
+- All existing safety gates remain: trusted GitHub Release URL, release metadata, APK size cap, SHA-256, package name, version code/name, pinned Signing Certificate SHA-256, and user-confirmed Android Package Installer.
+- Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`. Documentation commits: `b3d66ddd4a939c8889e58d46a206a87b6e660049`, `e0a267e5926a5d3ceec5709485daf7efb5322ba9`.
+- Exact-head CI and actual update installation on the target phone remain pending. No Official APK/GitHub Release was created; PR #83 remains Draft/open/unmerged.
