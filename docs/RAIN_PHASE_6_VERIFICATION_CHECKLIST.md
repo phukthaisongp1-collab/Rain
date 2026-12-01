@@ -12,7 +12,7 @@
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
-- [ ] **Gate 1 — Implementation complete:** all approved 0.1.7 implementation/integration tasks are complete, critical source review is resolved, and the master tracker/specifications are synchronized. No per-feature physical-device test cycle is required during development.
+- [x] **Gate 1 — Implementation complete:** approved 0.1.7 GitHub implementation/source review is complete and the master tracker/specifications/checklist are synchronized. Physical-device acceptance remains a separate gate. No per-feature physical-device test cycle is required during development.
 - [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact final PR #83 head. Record the exact candidate SHA and run only after the final documentation commit.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
@@ -309,3 +309,11 @@ Run these in the consolidated physical-device Phase 6 pass only after an authori
 - Build #1123 failed during Kotlin compilation on an out-of-scope `existingPlaylist` reference in HLS Live baseline validation.
 - The source fix is commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`; Build #1129 (run `46623953842`) was queued on that corrected source.
 - Gate 2 remains unchecked until a passing Android Build completes on the exact final PR #83 head after this documentation synchronization.
+
+
+## Gate 1 completion / final exact-head build — 2026-12-01
+
+- Gate 1 is complete for GitHub implementation and documentation: integrated source review fixes are committed and all five project tracking/specification documents are synchronized.
+- Build #1123's failed `existingPlaylist` scope reference was fixed in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`.
+- Build #1133 (run `46624119433`) is the exact PR head before this Gate 1 status-only checklist update. A final Android Build must pass on the resulting latest PR head before Gate 2 is checked.
+- Gate 2 remains unchecked. Gates 3–5 and all physical-device test rows remain Not run.
