@@ -208,6 +208,8 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var pendingCameraImageUri: Uri? = null
     private var pendingCameraImageFile: File? = null
     private val playerValidationExecutor = Executors.newSingleThreadExecutor()
+    private val onlinePlayerHandler = Handler(Looper.getMainLooper())
+    private var onlinePlayerStartupTimeout: Runnable? = null
     private lateinit var onlineVideoDetectionPipeline: VideoDetectionPipeline
     private data class PendingOnlinePipelineSession(
         val webView: WebView,
@@ -3701,9 +3703,15 @@ class MainActivity : Activity(), WebViewCallbacks {
         val rawSource = payload.optString("src").trim()
         if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId &&
             onlinePlayerRawSource == rawSource
-        ) return
+        ) {
+            onPlaybackResult(onlinePlayerPlaybackConfirmed)
+            return
+        }
         closeOnlinePlayer(restoreWebVideo = true)
-        val tab = tabManager.findByWebView(webView) ?: return
+        val tab = tabManager.findByWebView(webView) ?: run {
+            onPlaybackResult(false)
+            return
+        }
         val resumeKey = onlineResumeKey(source)
         val resumePrefs = getSharedPreferences(ONLINE_PLAYER_PREFS, MODE_PRIVATE)
         val savedPosition = resumePrefs.getLong(resumeKey, 0L)
@@ -3716,7 +3724,10 @@ class MainActivity : Activity(), WebViewCallbacks {
             mimeType = mimeType,
             title = tab.title.ifBlank { "วิดีโอออนไลน์" },
             startPositionMs = resumePosition,
-            onClose = { closeOnlinePlayer(restoreWebVideo = true) },
+            onClose = {
+                closeOnlinePlayer(restoreWebVideo = true)
+                onPlaybackResult(false)
+            },
             onPositionChanged = { position ->
                 if (position > 0L) resumePrefs.edit().putLong(resumeKey, position).apply()
                 else resumePrefs.edit().remove(resumeKey).apply()
@@ -3725,6 +3736,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
             onPipRequested = { enterOnlinePlayerPip() },
             onPlaybackError = { _ ->
+                onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
+                onlinePlayerStartupTimeout = null
                 onlinePlayerPlaybackConfirmed = false
                 websiteFallbackMediaUrls.add(payload.optString("src").trim())
                 closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
@@ -3738,6 +3751,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             onPlaybackStarted = {
                 if (onlinePlayerView === player) {
                     onlinePlayerPlaybackConfirmed = true
+                    onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
+                    onlinePlayerStartupTimeout = null
                     onPlaybackResult(true)
                 }
             }
@@ -3751,6 +3766,16 @@ class MainActivity : Activity(), WebViewCallbacks {
             player,
             FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT)
         )
+
+        val startupTimeout = Runnable {
+            if (onlinePlayerView === player && !onlinePlayerPlaybackConfirmed) {
+                onlinePlayerStartupTimeout = null
+                closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
+                onPlaybackResult(false)
+            }
+        }
+        onlinePlayerStartupTimeout = startupTimeout
+        onlinePlayerHandler.postDelayed(startupTimeout, ONLINE_PLAYER_START_EVIDENCE_TIMEOUT_MS)
         webView.evaluateJavascript(
             "window.__rainNativePlayerHide && window.__rainNativePlayerHide(" +
                 JSONObject.quote(elementId) + ");",
@@ -3799,6 +3824,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         onlinePlayerSource = null
         onlinePlayerRawSource = null
         onlinePlayerLastGeometry = null
+        onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
+        onlinePlayerStartupTimeout = null
         onlinePlayerPlaybackConfirmed = false
         if (player != null) {
             (player.parent as? ViewGroup)?.removeView(player)
@@ -4223,6 +4250,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        private const val ONLINE_PLAYER_START_EVIDENCE_TIMEOUT_MS = 6_000L
         val RETRYABLE_VIDEO_STATUSES = setOf(
             VideoStatus.FAILED,
             VideoStatus.FAILED_CORRUPTED,
