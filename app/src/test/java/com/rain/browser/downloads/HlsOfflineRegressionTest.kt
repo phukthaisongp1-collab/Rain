@@ -518,16 +518,19 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
-    fun packageValidatorRejectsEscapedNewlinesAndMasterWithoutVariants() {
+    fun packageValidatorRejectsEscapedNewlinesEmptyNestedAndUnfinishedPlaylists() {
         val root = Files.createTempDirectory("rain-hls-invalid-master").toFile()
         try {
             val stream = root.resolve("video-v0")
             assertTrue(stream.mkdirs())
-            stream.resolve("segment.ts").writeBytes(byteArrayOf(1, 2, 3))
-            stream.resolve("index.m3u8").writeText(
-                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
-            )
+            val segment = stream.resolve("segment.ts")
+            segment.writeBytes(byteArrayOf(1, 2, 3))
+            val mediaPlaylist = stream.resolve("index.m3u8")
+            val validMedia = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
+            mediaPlaylist.writeText(validMedia)
             val master = root.resolve("master.m3u8")
+            val validMaster = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
+
             master.writeText("#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n")
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
@@ -538,7 +541,7 @@ class HlsOfflineRegressionTest {
                 HlsPackageValidator.validate(root)
             }
 
-            master.writeText("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n")
+            master.writeText(validMaster)
             assertEquals(4_000L, HlsPackageValidator.validate(root).durationMs)
 
             master.writeText(
@@ -548,21 +551,22 @@ class HlsOfflineRegressionTest {
                 HlsPackageValidator.validate(root)
             }
 
-            master.writeText("#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n")
-            stream.resolve("index.m3u8").writeText(
-                "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=50\\nsegment.ts\\n"
+            master.writeText(validMaster)
+            mediaPlaylist.writeText(
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=50\nsegment.ts\n"
             )
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
             }
 
-            stream.resolve("index.m3u8").writeText(
-                "#EXTM3U\\n#EXTINF:4,\\nsegment.ts\\n#EXT-X-ENDLIST\\n#EXTINF:4,\\nsegment.ts\\n"
+            mediaPlaylist.writeText(
+                "#EXTM3U\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n#EXTINF:4,\nsegment.ts\n"
             )
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
             }
 
+            mediaPlaylist.writeText(validMedia)
             master.writeText(
                 "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\"\n" +
                     "#EXT-X-STREAM-INF:BANDWIDTH=100,SUBTITLES=\"subs\"\nvideo-v0/index.m3u8\n"
