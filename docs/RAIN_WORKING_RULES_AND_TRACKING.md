@@ -156,3 +156,14 @@ This section supersedes any older generic statement in Section 8 that could be r
 - Offline playback always uses the shared RAIN Player in compact and fullscreen layouts.
 - Keep the UI restrained and familiar: primary playback/timeline controls remain visible; secondary actions are grouped under More. Reuse the existing shared RainPlayerView and PlayerEngine; no second Player or engine.
 - The prompt and Player behavior are defined in docs/RAIN_VIDEO_PLAYER_SPEC.md Section 14. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed.
+
+
+## 10. PR #83 exact-head automated verification — 2026-12-01
+
+- Latest PR #83 implementation head: `cc2acfe04a0c52aecea7c77f6498d51362043f18`.
+- Android Build #1034 (run `46593455166`) completed with **success** on that exact commit.
+- All workflow stages passed: lint, Debug APK assembly, unit tests, KVM acceleration, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- The compile issue in Build #1033 was one stale `fitButton` reference in `RainPlayerView.kt`; it was removed in `cc2acfe`, and exact-head Build #1034 passed.
+- This automated result does not establish physical-device playback, popup behavior, visual acceptance, or cross-site compatibility. Phase 6 remains Not run until an authorized 0.1.7 update is installed and its version is recorded.
+- HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity remain explicit implementation gaps. Do not report the entire Offline Video parity scope as complete.
+- PR #83 remains Draft/open/unmerged. No Official APK/Release, merge, Keystore, Signing Certificate, application ID, Release workflow, or direct `main` change is authorized by this verification update.
