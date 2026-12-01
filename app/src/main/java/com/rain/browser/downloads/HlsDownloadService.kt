@@ -130,8 +130,11 @@ class HlsDownloadService : Service() {
         try {
             cancellation.throwIfCancelled()
             publishProgress(record, record.bytesDownloaded, 0, 0)
-            val live = isLiveSource(record.url, cancellation)
             val packageDownloader = HlsPackageDownloader(managedDirectory)
+            val persistedLiveCapture = packageDownloader.hasPersistedLiveCapture(recordId)
+            val live = persistedLiveCapture || isLiveSource(record.url, cancellation).also { detectedLive ->
+                if (detectedLive) packageDownloader.markLiveCaptureIntent(recordId)
+            }
             val result = if (live) {
                 publishProgress(record, record.bytesDownloaded, 0, 0, liveCapture = true)
                 packageDownloader.captureLive(recordId, record.url, cancellation) { progress ->
