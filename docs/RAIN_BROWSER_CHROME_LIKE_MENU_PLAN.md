@@ -765,7 +765,7 @@ PR #83 remains Draft/open/unmerged. This update does not authorize merge or Offi
 PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized by this status update.
 
 
-## 31. CEO-approved HLS Package implementation — PR #83 — 2026-12-01
+## 31. Historical HLS Package implementation snapshot — PR #83 — 2026-12-01 (superseded by Section 32)
 
 ### Architecture and code progress
 
@@ -779,8 +779,8 @@ PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keyst
 
 ### Verification and remaining work
 
-- Source head before documentation synchronization: c7d0585244ed3df5c7adb7c6f3efb133b935b01e.
-- Android Build #1060 (run 46606689169) is pending on that code head. The documentation synchronization in this update requires another exact-head CI run.
+- Historical source head before the integrated source-review pass: `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`.
+- Historical Android Build #1060 (run `46606689169`) was pending on that old code head. This status is superseded by Section 32.
 - Source review and CI must confirm package generation, retry/recovery, live stop/finalize, variant/audio/subtitle playback, and cleanup before OV-28/OV-29 can be marked CI-verified.
 - Physical-device HLS-P01–HLS-L06 and the remaining Phase 6 A–F cases remain Not run until an authorized 0.1.7 update is installed and its version/build recorded.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct main change is authorized.
