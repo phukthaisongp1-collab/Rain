@@ -142,3 +142,17 @@ PR #83 remains Draft/open/unmerged unless the CEO separately approves a merge. O
 - Live playback improvements do not implement Live Offline capture. HLS Live capture and separate HLS audio/subtitle Offline parity remain open.
 - HLS Live Offline capture and separate HLS audio/subtitle Offline parity remain open and must not be reported complete.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, or Release workflow change is authorized. Physical-device acceptance remains separate and pending until an authorized 0.1.7 update is installed.
+
+
+## 9. Latest CEO clarification — RAIN Player fullscreen behavior and visual scope (2026-12-01)
+
+This section supersedes any older generic statement in Section 8 that could be read as taking over every inline play event.
+
+- Online inline/small video remains in the website player. A play event alone does not trigger RAIN Player takeover or a Save Offline prompt.
+- On website fullscreen entry, start a 5-second timer for the active video source. If fullscreen ends before expiry, cancel the pending prompt.
+- When the timer expires, show one modal Save Offline prompt. Keep website playback running behind it. The prompt cannot time out, close via Back/outside tap, or be replaced by another prompt; it remains until explicit Accept/Decline.
+- If source changes while the prompt is open, keep the same dialog and apply the eventual choice to the latest active source observed. Apply the same rule to advertisements and movies; do not build ad/content classification.
+- Accept starts the existing Save Offline flow and attempts shared RAIN Player takeover. Decline attempts shared RAIN Player takeover without creating a save task. Unsupported sources stay recoverable in the website player.
+- Offline playback always uses the shared RAIN Player in compact and fullscreen layouts.
+- Keep the UI restrained and familiar: primary playback/timeline controls remain visible; secondary actions are grouped under More. Reuse the existing shared RainPlayerView and PlayerEngine; no second Player or engine.
+- The prompt and Player behavior are defined in docs/RAIN_VIDEO_PLAYER_SPEC.md Section 14. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed.
