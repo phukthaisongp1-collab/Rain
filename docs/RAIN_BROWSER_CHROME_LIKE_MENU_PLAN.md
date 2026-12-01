@@ -838,3 +838,10 @@ The prior statement that READY-before-player-validation remained unresolved is s
 ### Exact-head CI correction — 2026-12-01
 
 Build #1123 failed because the Live recovery baseline check referenced a rendition playlist variable outside its scope. The fix defines the playlist path within the per-rendition polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`. Build #1129 (run `46623953842`) was queued on that corrected source head; final documentation synchronization still requires a new exact-head build.
+
+### PR #83 — Preserve Live capture identity after stream end — 2026-12-01
+
+- Persisted Live capture mode is now checked before the service reclassifies a source on recovery. If a captured Live stream has ended and its playlist now carries ENDLIST, RAIN resumes Live capture from the saved post-consent baseline rather than switching to full VOD download.
+- The Live mode marker is atomically stored in managed `capture.properties`; conflicting or corrupt mode data fails closed.
+- Added a regression test for persisted Live intent and rejection of a Live-to-VOD mode switch.
+- Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI after this documentation update remains required. Device acceptance remains separate.
