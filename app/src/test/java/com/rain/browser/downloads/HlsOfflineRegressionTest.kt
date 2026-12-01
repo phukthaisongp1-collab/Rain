@@ -126,6 +126,32 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun rejectsMediaPlaylistEntriesAfterEndListAndDiscontinuitySequence() {
+        val trailingEndList = """
+            #EXTM3U
+            #EXTINF:4,
+            segment-1.ts
+            #EXT-X-ENDLIST
+            #EXTINF:4,
+            segment-2.ts
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/live.m3u8", trailingEndList)
+        }
+
+        val discontinuitySequence = """
+            #EXTM3U
+            #EXT-X-DISCONTINUITY-SEQUENCE:2
+            #EXTINF:4,
+            segment-1.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/vod.m3u8", discontinuitySequence)
+        }
+    }
+
+    @Test
     fun parsesMediaSequenceAes128AndInitializationMap() {
         val content = """
             #EXTM3U
