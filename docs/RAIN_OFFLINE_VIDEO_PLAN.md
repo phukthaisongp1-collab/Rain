@@ -753,3 +753,16 @@ The CEO approved a broad compatibility plan using the existing Media3 engine plu
 - Complete LGPL/GPL/nonfree, source/relinking/notice and codec patent review before packaging FFmpeg binaries.
 - Preserve Offline authorization, managed storage validation, HLS safeguards, DRM/authentication/paywall/token restrictions and website fallback.
 - See Section 23 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the compatibility matrix and FC-AC-01–FC-AC-13 acceptance criteria.
+
+
+## 27. Implemented broad-format support and shared-player validation — 2026-12-01
+
+This section supersedes the Section 26 planning-only statement following the owner's explicit authorization to implement all related RAIN Player files.
+
+- The shared Media3 engine now loads the pinned FFmpeg audio decoder extension (AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD) as a fallback renderer; platform decoders remain preferred.
+- Direct-download video files move to `PENDING_PLAYER_VALIDATION` after container/MIME/size/SHA-256 checks. They become READY only after the existing shared Media3 Player reaches `STATE_READY` and the repository revalidates managed path, container, size and SHA-256.
+- Local video files can be selected through Android Storage Access Framework and are played from the granted `content://` URI by the same `VideoPlayerActivity` / `RainPlayerView` / `Media3PlayerEngine`. No broad storage permission or second player is introduced.
+- Container signature and MIME validation covers MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS. ASF/WMV remain outside the verified set.
+- HLS package READY gating, Offline authorization, managed storage validation, DNS/redirect checks, token restrictions and DRM/authentication/paywall protections remain unchanged.
+- Third-party LGPL/Apache/MIT texts are packaged in app assets and accessible from Settings. Final LGPL relinking/source compliance and codec patent review remain required before public distribution.
+- See Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the implementation record and FC-AC-01–FC-AC-13 acceptance criteria.
