@@ -242,3 +242,20 @@ The following cases supersede earlier E17/E18 wording where those cases imply in
 - Android Build #1034 (run `46593455166`) passed on PR #83 implementation head `cc2acfe04a0c52aecea7c77f6498d51362043f18`.
 - Lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload all passed.
 - This is automated/emulator evidence only. All physical-device cases, including E53–E62, remain Not run until the authorized 0.1.7 update is installed and the installed version/build is recorded.
+
+
+## HLS package physical-device acceptance additions — approved 2026-12-01
+
+Run only after the authorized 0.1.7 update is installed and its version/build recorded.
+
+- [ ] HLS-P01 VOD with multiple quality variants opens offline; every offered quality is local and playable.
+- [ ] HLS-P02 Alternate audio renditions are selectable offline and remain synchronized.
+- [ ] HLS-P03 Subtitle renditions are selectable offline; missing/unsupported subtitle formats are not falsely offered.
+- [ ] HLS-P04 Airplane mode confirms the package has no network dependency.
+- [ ] HLS-P05 Interrupt VOD package capture at several points; recovery validates existing chunks and never marks an incomplete package READY.
+- [ ] HLS-L01 Accept Live capture and verify only segments observed after acceptance are included.
+- [ ] HLS-L02 Overlapping live playlist windows do not duplicate segments.
+- [ ] HLS-L03 Stop capture finalizes a finite package that opens and seeks as supported.
+- [ ] HLS-L04 Stream end finalizes safely; network loss/expired source reports a recoverable incomplete state.
+- [ ] HLS-L05 Low storage, cancellation, app process death, and reboot do not produce a false READY package or damage existing videos.
+- [ ] HLS-L06 DRM/SAMPLE-AES, LL-HLS unsupported constructs, protected/tokenized/authenticated sources remain blocked without bypass.
