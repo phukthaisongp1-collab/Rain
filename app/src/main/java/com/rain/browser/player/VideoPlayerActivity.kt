@@ -4,21 +4,30 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.app.RemoteAction
 import android.app.PictureInPictureParams
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
-import android.content.Intent
-import android.graphics.drawable.Icon
 import android.os.Environment
 import android.util.Rational
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
+import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.data.SqliteStorage
+import com.rain.browser.data.VideoRecord
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
-import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.HlsPackageValidator
-import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
+import com.rain.browser.downloads.ManagedVideoPathPolicy
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -33,6 +42,9 @@ class VideoPlayerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(7, 11, 32)
+        window.navigationBarColor = Color.rgb(7, 11, 32)
+
         val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "วิดีโอ" }
         videoId = intent.getStringExtra(EXTRA_VIDEO_ID).orEmpty()
@@ -43,47 +55,122 @@ class VideoPlayerActivity : Activity() {
             finish()
             return
         }
+
         val managed = File(movies, "RAIN")
         val videoStorage = SqliteStorage(this)
         storage = videoStorage
         repository = VideoRepository(videoStorage, managed)
-        val record = runCatching { repository?.get(videoId) }.getOrNull()
-        val isHlsRecord = record?.mimeType == HLS_MEDIA_MIME_TYPE
-        val isHlsPackage = isHlsRecord && asset.isDirectory
-        val validation = if (isHlsPackage) {
-            runCatching { HlsPackageValidator.validate(asset) }.getOrNull()
-        } else null
-        val playbackSource = if (isHlsPackage) File(asset, "master.m3u8") else asset
-        val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, asset)
-        val valid = pathIsManaged && record != null &&
-            (record.status == VideoStatus.READY ||
-                (isHlsPackage && record.status == VideoStatus.PENDING_PLAYER_VALIDATION)) &&
-            runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false) &&
-            if (isHlsPackage) {
-                validation != null &&
-                    validation.sizeBytes == record.sizeBytes &&
-                    validation.checksumSha256 == record.checksumSha256 &&
-                    playbackSource.isFile
+        showValidationLoading()
+
+        // Package validation hashes every managed asset and can take time for large videos.
+        // Keep all database and package I/O off the Activity's main thread.
+        persistenceWorker.execute {
+            val record = runCatching { repository?.get(videoId) }.getOrNull()
+            val isHlsRecord = record?.mimeType == HLS_MEDIA_MIME_TYPE
+            val isHlsPackage = isHlsRecord && asset.isDirectory
+            val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, asset)
+            val recordPathMatches = record != null &&
+                runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false)
+            val statusAllowed = record?.status == VideoStatus.READY ||
+                (isHlsPackage && record?.status == VideoStatus.PENDING_PLAYER_VALIDATION)
+            val validation = if (pathIsManaged && recordPathMatches && statusAllowed && isHlsPackage) {
+                runCatching { HlsPackageValidator.validate(asset) }.getOrNull()
             } else {
-                asset.isFile && asset.length() > 0L && record.sizeBytes == asset.length()
+                null
             }
-        if (!valid) {
-            if (record?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
-                repository?.markCorrupted(
-                    videoId,
-                    asset,
-                    "HLS package is missing or failed integrity validation."
-                )
-            } else if (record?.status == VideoStatus.READY) {
-                repository?.markReadyCorrupted(
-                    videoId,
-                    "Offline asset is missing or failed package integrity validation."
-                )
+            val playbackSource = if (isHlsPackage) File(asset, "master.m3u8") else asset
+            val valid = pathIsManaged && record != null && statusAllowed && recordPathMatches &&
+                if (isHlsPackage) {
+                    validation != null &&
+                        validation.sizeBytes == record.sizeBytes &&
+                        validation.checksumSha256 == record.checksumSha256 &&
+                        playbackSource.isFile
+                } else {
+                    asset.isFile && asset.length() > 0L && record.sizeBytes == asset.length()
+                }
+
+            if (!valid) {
+                when (record?.status) {
+                    VideoStatus.PENDING_PLAYER_VALIDATION ->
+                        repository?.markCorrupted(
+                            videoId,
+                            asset,
+                            "HLS package is missing or failed integrity validation."
+                        )
+                    VideoStatus.READY ->
+                        repository?.markReadyCorrupted(
+                            videoId,
+                            "Offline asset is missing or failed package integrity validation."
+                        )
+                    else -> Unit
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(
+                            this,
+                            "ไฟล์วิดีโอเสียหายหรือข้อมูลไฟล์ไม่ตรงกัน",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        finish()
+                    }
+                }
+                return@execute
             }
-            Toast.makeText(this, "ไฟล์วิดีโอเสียหายหรือข้อมูลไฟล์ไม่ตรงกัน", Toast.LENGTH_LONG).show()
-            finish()
-            return
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                startPlayer(asset, playbackSource, title, record, isHlsPackage)
+            }
         }
+    }
+
+    private fun showValidationLoading() {
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(7, 11, 32))
+            contentDescription = "กำลังตรวจสอบไฟล์วิดีโอออฟไลน์"
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+        val progress = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(Color.rgb(73, 242, 255))
+        }
+        content.addView(
+            progress,
+            LinearLayout.LayoutParams(dp(48), dp(48))
+        )
+        content.addView(TextView(this).apply {
+            text = "กำลังตรวจสอบไฟล์วิดีโอ..."
+            textSize = 15f
+            setTextColor(Color.rgb(236, 247, 255))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(18)
+        })
+        root.addView(
+            content,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        setContentView(root)
+    }
+
+    private fun startPlayer(
+        asset: File,
+        playbackSource: File,
+        title: String,
+        record: VideoRecord,
+        isHlsPackage: Boolean
+    ) {
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                 WindowManager.LayoutParams.FLAG_SECURE
@@ -94,13 +181,13 @@ class VideoPlayerActivity : Activity() {
             source = playbackSource.absolutePath,
             mimeType = if (isHlsPackage) HLS_MEDIA_MIME_TYPE else null,
             title = title,
-            startPositionMs = record?.playbackPositionMs ?: 0L,
+            startPositionMs = record.playbackPositionMs,
             onClose = { finish() },
             onPositionChanged = { position ->
                 persistenceWorker.execute { repository?.updatePlaybackState(videoId, position) }
             },
             onPlaybackPrepared = {
-                if (isHlsPackage && record?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                if (isHlsPackage && record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
                     persistenceWorker.execute {
                         val ready = repository?.markReadyPackage(videoId, asset)
                         if (ready?.status != VideoStatus.READY) {
@@ -136,6 +223,9 @@ class VideoPlayerActivity : Activity() {
         )
         setContentView(playerView)
     }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
