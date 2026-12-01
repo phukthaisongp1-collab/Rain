@@ -208,6 +208,12 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val playerValidationExecutor = Executors.newSingleThreadExecutor()
     private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private val pendingOnlineHandoffs = ConcurrentHashMap.newKeySet<String>()
+    private val fullscreenVideoPayloads = WeakHashMap<WebView, JSONObject>()
+    private val fullscreenPromptHandler = Handler(Looper.getMainLooper())
+    private var fullscreenPromptRunnable: Runnable? = null
+    private var fullscreenPromptOwner: WebView? = null
+    private var fullscreenPromptSourceKey: String? = null
+    private var fullscreenPromptDialog: AlertDialog? = null
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
@@ -3371,7 +3377,11 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onVideoPlayerMessage(view: WebView, payload: JSONObject) {
         when (payload.optString("type")) {
-            "play" -> validateAndStartOnlinePlayer(view, payload)
+            "play" -> {
+                val snapshot = JSONObject(payload.toString())
+                fullscreenVideoPayloads[view] = snapshot
+                if (fullscreenOwner === view) scheduleFullscreenSavePrompt(view, snapshot)
+            }
             "geometry" -> {
                 if (onlinePlayerWebView === view &&
                     onlinePlayerElementId == payload.optString("id") &&
@@ -3384,19 +3394,105 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
         "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
 
-    private fun validateAndStartOnlinePlayer(view: WebView, payload: JSONObject) {
+    private fun fullscreenVideoSessionKey(view: WebView, payload: JSONObject): String =
+        onlineHandoffKey(view, payload.optString("id").trim(), payload.optString("src").trim())
+
+    private fun scheduleFullscreenSavePrompt(view: WebView, payload: JSONObject) {
+        if (fullscreenPromptDialog?.isShowing == true ||
+            fullscreenOwner !== view ||
+            tabManager.activeTab?.webView !== view
+        ) return
+
         val rawSource = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
-        if (elementId.isBlank() || tabManager.activeTab?.webView !== view ||
+        if (rawSource.isBlank() || elementId.isBlank()) return
+
+        val sessionKey = fullscreenVideoSessionKey(view, payload)
+        if (fullscreenPromptOwner === view &&
+            fullscreenPromptSourceKey == sessionKey &&
+            fullscreenPromptRunnable != null
+        ) return
+
+        cancelFullscreenSavePromptTimer()
+        fullscreenPromptOwner = view
+        fullscreenPromptSourceKey = sessionKey
+        val task = Runnable {
+            fullscreenPromptRunnable = null
+            if (fullscreenOwner !== view ||
+                tabManager.activeTab?.webView !== view ||
+                fullscreenPromptDialog?.isShowing == true
+            ) return@Runnable
+            showFullscreenSavePrompt(view, fullscreenVideoPayloads[view] ?: payload)
+        }
+        fullscreenPromptRunnable = task
+        fullscreenPromptHandler.postDelayed(task, 5_000L)
+    }
+
+    private fun cancelFullscreenSavePromptTimer() {
+        fullscreenPromptRunnable?.let(fullscreenPromptHandler::removeCallbacks)
+        fullscreenPromptRunnable = null
+        if (fullscreenPromptDialog?.isShowing != true) {
+            fullscreenPromptOwner = null
+            fullscreenPromptSourceKey = null
+        }
+    }
+
+    private fun showFullscreenSavePrompt(view: WebView, payload: JSONObject) {
+        if (fullscreenPromptDialog?.isShowing == true) return
+        fullscreenPromptOwner = view
+        fullscreenPromptSourceKey = fullscreenVideoSessionKey(view, payload)
+
+        val dialog = RainAlertDialogBuilder(this)
+            .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
+            .setMessage("วิดีโอจะเล่นต่อระหว่างที่คุณตัดสินใจ")
+            .setPositiveButton("ยอมรับ") { _, _ ->
+                resolveFullscreenSavePrompt(view, payload, saveOffline = true)
+            }
+            .setNegativeButton("ไม่ยอมรับ") { _, _ ->
+                resolveFullscreenSavePrompt(view, payload, saveOffline = false)
+            }
+            .setCancelable(false)
+            .show()
+        dialog.setCanceledOnTouchOutside(false)
+        fullscreenPromptDialog = dialog
+    }
+
+    private fun resolveFullscreenSavePrompt(
+        view: WebView,
+        fallbackPayload: JSONObject,
+        saveOffline: Boolean
+    ) {
+        val payload = fullscreenVideoPayloads[view] ?: fallbackPayload
+        fullscreenPromptDialog = null
+        fullscreenPromptOwner = null
+        fullscreenPromptSourceKey = null
+        cancelFullscreenSavePromptTimer()
+        if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) return
+        validateAndStartOnlinePlayer(view, payload, saveOffline)
+    }
+
+    private fun validateAndStartOnlinePlayer(
+        view: WebView,
+        payload: JSONObject,
+        saveOffline: Boolean
+    ) {
+        val rawSource = payload.optString("src").trim()
+        val elementId = payload.optString("id").trim()
+        if (elementId.isBlank() || rawSource.isBlank() ||
+            tabManager.findByWebView(view) == null ||
             rawSource in websiteFallbackMediaUrls
         ) return
+
         if (onlinePlayerWebView === view && onlinePlayerElementId == elementId) {
-            if (onlinePlayerRawSource == rawSource) return
+            if (onlinePlayerRawSource == rawSource) {
+                if (saveOffline) {
+                    startOfflineSaveForOnlineSource(view, payload, onlinePlayerSource ?: rawSource)
+                }
+                return
+            }
             closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
         }
 
-        // A single HTMLVideoElement can play an ad and then switch to the movie.
-        // Scope pending handoffs to the exact source, not only the element identity.
         val handoffKey = onlineHandoffKey(view, elementId, rawSource)
         if (!pendingOnlineHandoffs.add(handoffKey)) return
 
@@ -3406,9 +3502,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             }.getOrNull()
 
             runOnUiThread {
-                if (isFinishing || isDestroyed || tabManager.activeTab?.webView !== view ||
-                    tabManager.findByWebView(view) == null
-                ) {
+                if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) {
                     pendingOnlineHandoffs.remove(handoffKey)
                     return@runOnUiThread
                 }
@@ -3416,99 +3510,91 @@ class MainActivity : Activity(), WebViewCallbacks {
                     pendingOnlineHandoffs.remove(handoffKey)
                     Toast.makeText(
                         this,
-                        "แหล่งวิดีโอนี้ยังไม่รองรับการเล่นผ่าน RAIN Player จึงคงการเล่นผ่านเว็บไซต์ไว้",
+                        "แหล่งวิดีโอนี้ยังไม่รองรับ RAIN Player จึงคงการเล่นผ่านเว็บไซต์ไว้",
                         Toast.LENGTH_LONG
                     ).show()
                     return@runOnUiThread
                 }
-                showOnlinePlaybackChoice(
-                    webView = view,
-                    elementId = elementId,
-                    rawSource = rawSource,
-                    source = resolved.url,
-                    mimeType = resolved.mimeType,
-                    format = resolved.format,
-                    payload = payload,
-                    handoffKey = handoffKey
+                handoffFullscreenVideoToRainPlayer(
+                    view,
+                    elementId,
+                    rawSource,
+                    resolved.url,
+                    resolved.mimeType,
+                    resolved.format,
+                    payload,
+                    handoffKey,
+                    saveOffline
                 )
             }
         }
     }
 
-    private fun showOnlinePlaybackChoice(
-        webView: WebView,
+    private fun handoffFullscreenVideoToRainPlayer(
+        view: WebView,
         elementId: String,
         rawSource: String,
         source: String,
         mimeType: String,
         format: VideoPlaybackFormat,
         payload: JSONObject,
-        handoffKey: String
+        handoffKey: String,
+        saveOffline: Boolean
     ) {
         val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
             JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
-        webView.evaluateJavascript(pauseScript) { result ->
+        view.evaluateJavascript(pauseScript) { result ->
             if (result != "true") {
                 pendingOnlineHandoffs.remove(handoffKey)
                 return@evaluateJavascript
             }
-            if (isFinishing || isDestroyed || tabManager.activeTab?.webView !== webView) {
+            if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) {
                 pendingOnlineHandoffs.remove(handoffKey)
-                webView.evaluateJavascript(
+                view.evaluateJavascript(
                     "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
                         JSONObject.quote(elementId) + ");",
                     null
                 )
                 return@evaluateJavascript
             }
-            val tab = tabManager.findByWebView(webView) ?: run {
+            val tab = tabManager.findByWebView(view) ?: run {
                 pendingOnlineHandoffs.remove(handoffKey)
                 return@evaluateJavascript
             }
-            val title = tab.title.ifBlank { "วิดีโอออนไลน์" }
-            val uri = Uri.parse(source)
-            val host = uri.host.orEmpty()
-            val path = uri.path.orEmpty()
+            if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = true)
+            pendingOnlineHandoffs.remove(handoffKey)
+            startOnlinePlayer(view, elementId, source, mimeType, payload)
+            if (saveOffline) {
+                startOfflineSaveForOnlineSource(view, payload, source, format, tab.title)
+            }
+        }
+    }
 
-            RainAlertDialogBuilder(this)
-                .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
-                .setMessage(
-                    "วิดีโอจะเล่นผ่าน RAIN Player ไม่ว่าคุณจะเลือกเก็บไว้ออฟไลน์หรือไม่" +
-                        if (host.isNotBlank()) "\nแหล่งวิดีโอ: $host$path" else ""
+    private fun startOfflineSaveForOnlineSource(
+        webView: WebView,
+        payload: JSONObject,
+        source: String,
+        knownFormat: VideoPlaybackFormat? = null,
+        pageTitle: String? = null
+    ) {
+        val tab = tabManager.findByWebView(webView) ?: return
+        val title = pageTitle ?: tab.title.ifBlank { "วิดีโอออนไลน์" }
+        val format = knownFormat ?: VideoPlaybackSourceResolver.resolve(source)?.format ?: return
+        showExistingVideoOrContinue(source) {
+            if (format == VideoPlaybackFormat.HLS) {
+                showHlsDownloadConfirmation(source, title)
+            } else {
+                val detected = DetectedVideoSource(
+                    url = source,
+                    title = title,
+                    mimeType = payload.optString("mimeType").ifBlank { "video/mp4" },
+                    videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
+                    width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
+                    height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
+                    qualityLabel = ""
                 )
-                .setPositiveButton("เก็บไว้ดูออฟไลน์") { _, _ ->
-                    pendingOnlineHandoffs.remove(handoffKey)
-                    startOnlinePlayer(webView, elementId, source, mimeType, payload)
-                    showExistingVideoOrContinue(source) {
-                        if (format == VideoPlaybackFormat.HLS) {
-                            showHlsDownloadConfirmation(source, title)
-                        } else {
-                            val detected = DetectedVideoSource(
-                                url = source,
-                                title = title,
-                                mimeType = mimeType,
-                                videoIndex = payload.optInt("videoIndex", 0).coerceAtLeast(0),
-                                width = payload.optJSONObject("rect")?.optInt("width", 0) ?: 0,
-                                height = payload.optJSONObject("rect")?.optInt("height", 0) ?: 0,
-                                qualityLabel = ""
-                            )
-                            showVideoDownloadConfirmation(detected, webView)
-                        }
-                    }
-                }
-                .setNegativeButton("ไม่บันทึกตอนนี้") { _, _ ->
-                    pendingOnlineHandoffs.remove(handoffKey)
-                    startOnlinePlayer(webView, elementId, source, mimeType, payload)
-                }
-                .setOnCancelListener {
-                    pendingOnlineHandoffs.remove(handoffKey)
-                    webView.evaluateJavascript(
-                        "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
-                            JSONObject.quote(elementId) + ");",
-                        null
-                    )
-                }
-                .show()
+                showVideoDownloadConfirmation(detected, webView)
+            }
         }
     }
 
@@ -3568,7 +3654,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 JSONObject.quote(elementId) + ");",
             null
         )
-        updateOnlinePlayerBounds(webView, payload)
+        setOnlinePlayerFullscreen(true)
     }
 
     private fun updateOnlinePlayerBounds(webView: WebView, payload: JSONObject) {
@@ -3942,6 +4028,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         progressBar.visibility = View.GONE
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
+        fullscreenVideoPayloads[view]?.let { scheduleFullscreenSavePrompt(view, it) }
     }
 
     override fun onHideCustomView(view: WebView) {
@@ -3958,6 +4045,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         fullscreenCustomView = null
         fullscreenCustomViewCallback = null
         fullscreenOwner = null
+        cancelFullscreenSavePromptTimer()
         requestedOrientation = previousRequestedOrientation
 
         if (notifyWebView) callback?.onCustomViewHidden()
