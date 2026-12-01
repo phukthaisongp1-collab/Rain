@@ -183,16 +183,23 @@ class HlsDownloadService : Service() {
         cancellation.throwIfCancelled()
         val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(sourceUrl) }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
-        val mediaUrl = when (parsed) {
+        val mediaUrls = when (parsed) {
             is HlsParsedPlaylist.Media -> return !parsed.endList
-            is HlsParsedPlaylist.Master -> parsed.variants.firstOrNull()?.url
-                ?: throw IllegalArgumentException("HLS master playlist has no video variant.")
+            is HlsParsedPlaylist.Master -> (
+                parsed.variants.map { it.url } +
+                    parsed.renditions.mapNotNull { it.url }
+                ).distinct()
         }
-        cancellation.throwIfCancelled()
-        val child = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(mediaUrl) }
-        val media = HlsPlaylistParser.parse(child.finalUrl, child.content, allowLive = true)
-        require(media is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
-        return !media.endList
+        require(mediaUrls.isNotEmpty()) { "HLS master playlist has no downloadable media streams." }
+        var hasLiveStream = false
+        mediaUrls.forEach { mediaUrl ->
+            cancellation.throwIfCancelled()
+            val child = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(mediaUrl) }
+            val media = HlsPlaylistParser.parse(child.finalUrl, child.content, allowLive = true)
+            require(media is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
+            if (!media.endList) hasLiveStream = true
+        }
+        return hasLiveStream
     }
 
     private fun publishProgress(
