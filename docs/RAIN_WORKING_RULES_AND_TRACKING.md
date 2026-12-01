@@ -113,3 +113,21 @@ The master tracker is the source of truth for GitHub development tasks. The Phas
 **Before starting a new plan, read this agreement and the latest master tracker again.**
 
 ---
+
+
+## 8. CEO-confirmed RAIN Player + Offline Save objective
+
+The complete product objective for the 0.1.7 Player follow-up is:
+
+- RAIN takes over supported website video playback through the single shared native Player **inside the RAIN app only**, as often as technically and safely possible. Do not describe this as an Android-wide player takeover.
+- The shared Player timeline uses **red = played position** and **gray = actual buffered-ahead media**. Both values must come from PlayerEngine/Media3 state.
+- On Pause, red stops; gray may continue while the source/network and bounded Media3 load-control policy permit. Never fake progress or attempt unbounded full-movie RAM buffering.
+- Gray Buffer is temporary playback data and is **not** a saved offline file. When the user accepts **Save Offline / เก็บไว้ดูออฟไลน์**, the existing Offline Video pipeline must acquire the complete finite source independently of playback position and continue after normal Player/tab/app exit where Android permits.
+- A video is Offline-ready only after complete-source/segment validation and successful playback in the shared Offline Player. Buffer completion is not Offline Save completion.
+- Declining Save Offline must not prevent supported Playback Takeover. Keep the existing explicit consent/source-validation/security gates; a broader rights/permission workflow is deferred to a later version, not bypassed.
+- Reuse `RainPlayerView`, `PlayerEngine`, Media3, `VideoRepository`, `VideoDownloadCoordinator`, Android DownloadManager, `HlsDownloadService`, and `HlsSegmentDownloader`. Do not add a second Player, repository/database, or transfer manager without a separately approved architecture change.
+- Do not guess Blob/MediaStream ownership from page-wide resource timing. Unsupported sources remain on the website player with an honest limitation state.
+- HLS Live Offline capture and HLS separate audio/subtitle rendition Offline parity are distinct open tasks until implemented and tested. Do not claim they are complete merely because Media3 can play those streams.
+- Track GitHub implementation/CI and post-update physical-device acceptance separately. Physical-device Phase 6 starts only after the authorized update is installed and its version is recorded.
+
+PR #83 remains Draft/open/unmerged unless the CEO separately approves a merge. Official APK/Release publication and changes to Keystore, Signing Certificate, application ID, or Release workflow require their existing explicit approval gates.
