@@ -202,6 +202,10 @@ object HlsPlaylistParser {
     }
 
     private fun parseMedia(baseUrl: String, lines: List<String>, allowLive: Boolean): HlsParsedPlaylist.Media {
+        val endListIndex = lines.indexOfFirst { it.equals("#EXT-X-ENDLIST", true) }
+        require(endListIndex < 0 || endListIndex == lines.lastIndex) {
+            "HLS EXT-X-ENDLIST must be the final playlist tag."
+        }
         val segments = mutableListOf<HlsSegment>()
         var mediaSequence = 0L
         var currentSequence = 0L
@@ -264,7 +268,9 @@ object HlsPlaylistParser {
                     throw IllegalArgumentException("ไม่รองรับ HLS discontinuity sequence ใน Offline Package")
 
                 line.startsWith("#EXT-X-PART", ignoreCase = true) ||
+                    line.startsWith("#EXT-X-PART-INF", ignoreCase = true) ||
                     line.startsWith("#EXT-X-PRELOAD-HINT", ignoreCase = true) ||
+                    line.startsWith("#EXT-X-SERVER-CONTROL", ignoreCase = true) ||
                     line.startsWith("#EXT-X-SKIP", ignoreCase = true) ||
                     line.startsWith("#EXT-X-RENDITION-REPORT", ignoreCase = true) ->
                     throw IllegalArgumentException("ไม่รองรับ HLS Low-Latency หรือ delta playlist")
