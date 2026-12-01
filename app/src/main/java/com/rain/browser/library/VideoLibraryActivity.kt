@@ -175,7 +175,8 @@ class VideoLibraryActivity : Activity() {
                             if (!ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)) {
                                 return@forEach
                             }
-                            if (!file.delete()) return@forEach
+                            val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
+                            if (!deleted) return@forEach
                         }
                     }
                     repository.removeMetadata(record.id)
@@ -400,10 +401,17 @@ class VideoLibraryActivity : Activity() {
 
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
-        if (!file.isFile || file.length() <= 0L || file.length() != record.sizeBytes) {
+        val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+            runCatching {
+                file.isDirectory && HlsPackageValidator.validate(file).sizeBytes == record.sizeBytes
+            }.getOrDefault(false)
+        } else {
+            file.isFile && file.length() > 0L && file.length() == record.sizeBytes
+        }
+        if (!valid || !ManagedVideoPathPolicy.isManagedFile(managedDirectory(), file)) {
             RainAlertDialogBuilder(this)
                 .setTitle("ไฟล์วิดีโอเสียหายหรือไม่สมบูรณ์")
-                .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
+                .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือข้อมูลแพ็กเกจไม่ผ่านการตรวจสอบ")
                 .setPositiveButton("ตกลง", null)
                 .show()
             return
@@ -447,8 +455,8 @@ class VideoLibraryActivity : Activity() {
                     throw IllegalStateException("ไม่สามารถยกเลิกการเก็บวิดีโอได้")
                 }
                 if (current.mimeType == HLS_MEDIA_MIME_TYPE) {
-                    check(HlsSegmentDownloader(managedDirectory()).deleteTemporaryFiles(current.id)) {
-                        "ไม่สามารถลบไฟล์ชั่วคราว HLS ได้อย่างปลอดภัย"
+                    check(HlsPackageDownloader.deleteManagedPackageArtifacts(managedDirectory(), current.id)) {
+                        "ไม่สามารถลบแพ็กเกจหรือไฟล์ชั่วคราว HLS ได้อย่างปลอดภัย"
                     }
                 }
                 val latest = repository.get(record.id)
@@ -460,7 +468,8 @@ class VideoLibraryActivity : Activity() {
                         check(ManagedVideoPathPolicy.isManagedFile(directory, file)) {
                             "ไฟล์อยู่นอกพื้นที่จัดเก็บของ RAIN จึงไม่ลบไฟล์นี้"
                         }
-                        check(file.delete()) { "ไม่สามารถลบไฟล์วิดีโอได้" }
+                        val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
+                        check(deleted) { "ไม่สามารถลบไฟล์วิดีโอได้" }
                     }
                 }
                 check(repository.removeMetadata(latest.id)) { "ไม่สามารถลบข้อมูลวิดีโอได้" }
