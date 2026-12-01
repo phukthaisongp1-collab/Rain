@@ -59,7 +59,27 @@ jobs:
           jar tf "$jar_file" >/dev/null
           echo "Robolectric Android 16 runtime is ready in the CI cache directory."
       - name: Run lint and assemble debug APK
-        run: ./gradlew --no-daemon --stacktrace clean lint assembleDebug
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/gradle-build-$attempt.log"
+            set +e
+            ./gradlew --no-daemon --stacktrace clean lint assembleDebug 2>&1 | tee "$log_file"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eq "429|Too Many Requests|temporarily unavailable|HTTP 502|HTTP 503|HTTP 504" "$log_file"; then
+              exit "$status"
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Transient Maven/HTTP error detected; retrying Gradle build (attempt $((attempt + 1))/3)."
+              sleep $((attempt * 15))
+            fi
+          done
+          exit 1
       - name: Run unit tests (maximum two retries)
         env:
           ROBOLECTRIC_DEPENDENCY_DIR: ${{ github.workspace }}/.cache/robolectric
