@@ -192,3 +192,16 @@ For every app-owned screen without a dedicated screenshot, use these references 
 ### VR-02 incremental implementation update — shared Player controls
 
 The shared `RainPlayerView` controls are included in the reference-matching work: the top title/close/fullscreen panel and bottom timeline/action panel now use dark navy surfaces with neon framing and larger touch targets. The semantic timeline colors remain unchanged (**red = played position; gray = actual buffered-ahead media**). This is source progress only; exact-head CI and physical-device visual acceptance remain pending.
+
+
+## 14. PR #85 merged — exact-head CI passed; device visual acceptance pending (2026-12-01)
+
+- PR #85: [ui: align all RAIN screens with neon cyberpunk reference designs](https://github.com/phukthaisongp1-collab/Rain/pull/85) was squash-merged.
+- Source head tested: `7e770a2307a8df60ef2793603936f18115f54a1c`.
+- Android Build #1185 / run `46659324015`: **success**. Lint and Debug APK build, unit tests, Android 16 instrumentation, and install/launch smoke tests all completed successfully.
+- Merge commit and verified `main` HEAD: `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- PR changed 20 files (289 additions, 60 deletions), covering the approved app-owned UI implementation slice and its documentation.
+- No Keystore, Signing Certificate, application ID or Release workflow changes were included in the PR file list. No Official APK or GitHub Release was published.
+- **GitHub implementation status:** merged and exact-head CI passed.
+- **Physical-device visual acceptance:** pending. CI success does not establish visual match or device acceptance. Review after installing the update and recording its installed version/build.
+- **Known limitation:** local vector background/mascot assets are structural approximations and do not match the reference cityscape/character art pixel-for-pixel.
