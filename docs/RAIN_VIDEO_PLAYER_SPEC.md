@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** PR #83 HLS Package implementation is in progress on branch `feature/youtube-like-player-takeover-0.1.7`; current source head before documentation synchronization is `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`. Android Build #1060 is pending. Previous Player implementation Build #1034 passed on its exact historical source head. Physical-device acceptance remains pending.
+- **Status:** PR #83 contains the CEO-approved HLS VOD/Live Package source implementation and critical-path review fixes. Latest source head before this documentation sync: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`; Android Build #1085 (run `46618770698`) was queued on that exact head. A fresh exact-head CI run is required after documentation synchronization. Physical-device acceptance remains pending.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -435,7 +435,7 @@ These requirements apply to PR #83 / target 0.1.7. They do not authorize PR merg
 
 ## 17. HLS Package implementation — PR #83 update — 2026-12-01
 
-The CEO-approved hybrid package architecture is now being implemented:
+The CEO-approved hybrid package architecture has source implementation on PR #83; final exact-head CI and physical-device acceptance remain pending:
 
 - MP4/WebM remain single-file downloads.
 - HLS VOD packages retain all parsed video variants and supported external audio/subtitle renditions. Each rendition has a local media playlist and verified local segments/maps; the local master playlist preserves rendition groups, language, default/autoselect, forced-subtitle, channels and variant metadata.
@@ -444,5 +444,29 @@ The CEO-approved hybrid package architecture is now being implemented:
 - HlsPackageValidator checks package containment, every local playlist reference, completed media playlists, non-empty files, and package-tree SHA-256. VideoRepository.markReadyPackage is the only path that marks the package READY.
 - VideoPlayerActivity validates the package and opens master.m3u8 through the existing shared RainPlayerView and Media3 engine. Legacy HLS MP4 entries remain supported.
 - Current known unsupported HLS constructs remain fail-closed: DRM/SAMPLE-AES/session keys, token/private/authenticated sources, unsafe redirects/hosts, byte ranges, LL-HLS/delta playlists, and discontinuity tags. No access-control bypass or WebView credential forwarding is introduced.
-- Code source head before docs synchronization: c7d0585244ed3df5c7adb7c6f3efb133b935b01e; Android Build #1060 (run 46606689169) is pending. CI must be rerun on the final synchronized docs/code head before implementation is considered verified.
+- Historical implementation snapshot: source head `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`; Build #1060 (run `46606689169`) is superseded and does not verify the current code.
 - VP-AC-49–VP-AC-53 and Phase 6 HLS-P01–HLS-L06 are the acceptance targets. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed.
+
+
+## 18. HLS Package source review and current implementation status — 2026-12-01
+
+This section supersedes the older status in Sections 15 and 17 that described HLS Live Offline capture and separate HLS audio/subtitle Offline rendition parity as unimplemented. Those statements remain historical records from before the CEO-approved package architecture was implemented.
+
+### Source implementation and review fixes
+
+- HLS VOD packages preserve supported video variants and external AUDIO/SUBTITLES renditions, with local master/media playlists, verified segments and initialization maps.
+- HLS Live capture starts after explicit consent, records per-rendition source fingerprints and sequence baselines, de-duplicates overlapping windows, resumes from committed local playlists, and finalizes on explicit Stop/end.
+- Missing sequence windows, source changes, sequence regression/overflow, malformed playlists and incomplete renditions fail closed.
+- Package asset, playlist and capture-state replacement uses same-directory temporary files and rename-based commits.
+- Parser/validator review now rejects malformed or empty masters, dangling AUDIO/SUBTITLES groups, invalid rendition attribute combinations, missing subtitle playlist URIs, nested master renditions, unfinished/trailing media playlist entries, missing/unsafe references and invalid package graph states.
+- Regression tests cover malformed master serialization, dangling groups, invalid rendition attributes, nested/unfinished playlists and missing subtitle URI cases.
+- Existing `HlsHttpClient` DNS/socket/redirect screening, sensitive-query restrictions, no-WebView-credential-forwarding, DRM/SAMPLE-AES/authentication/paywall/private-network protections remain unchanged.
+- Existing VideoRepository, HlsDownloadService, HlsSegmentDownloader, VideoLibraryActivity, VideoPlayerActivity, RainPlayerView and Media3 architecture are reused. MP4/WebM remain on DownloadManager; legacy HLS single-file MP4 records remain playable.
+
+### Verification and remaining acceptance
+
+- Latest source head before documentation synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Build #1085 (run `46618770698`) was queued on that exact source head; this documentation update requires a new exact-head CI run.
+- Build #1069 (run `46608490324`) passed on an older implementation head and is historical evidence only.
+- VP-AC-49–VP-AC-53 and Phase 6 HLS-P01–P05/HLS-L01–L08 remain required. Physical-device acceptance remains Not run until an authorized 0.1.7 update is installed and its version/build recorded.
+- **Readiness/open-validation boundary:** the current source transitions a package to READY after local playlist graph, managed-path and package-integrity validation. Actual media preparation/playback is then exercised through the shared Player when the user opens the item. The approved architecture wording also calls for successful shared-player open validation before READY; this precise ordering is not yet demonstrated by the current source/CI and must remain an explicit review item rather than being reported complete.
+- PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
