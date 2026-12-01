@@ -466,14 +466,30 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             "HLS package asset path is unsafe."
         }
         destination.parentFile?.let { ensurePackageDirectory(packageRoot, it) }
-        FileInputStream(source).use { input ->
-            FileOutputStream(destination, false).use { output ->
-                input.copyTo(output)
-                output.fd.sync()
-            }
+        val temporary = File(destination.parentFile, destination.name + ".part")
+        require(ManagedVideoPathPolicy.isManagedFile(packageRoot, temporary)) {
+            "HLS package temporary asset path is unsafe."
         }
-        require(destination.isFile && destination.length() == source.length()) {
-            "HLS package asset copy is incomplete."
+        try {
+            FileInputStream(source).use { input ->
+                FileOutputStream(temporary, false).use { output ->
+                    input.copyTo(output)
+                    output.fd.sync()
+                }
+            }
+            require(temporary.isFile && temporary.length() == source.length()) {
+                "HLS package asset copy is incomplete."
+            }
+            // Same-directory rename preserves any previously committed asset until the copy is complete.
+            check(temporary.renameTo(destination)) {
+                "Unable to atomically finalize HLS package asset."
+            }
+            require(destination.isFile && destination.length() == source.length()) {
+                "HLS package asset copy is incomplete."
+            }
+        } catch (error: Exception) {
+            runCatching { temporary.delete() }
+            throw error
         }
     }
 
