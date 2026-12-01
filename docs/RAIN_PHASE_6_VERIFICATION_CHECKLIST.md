@@ -341,3 +341,30 @@ Run these in the consolidated physical-device Phase 6 pass only after an authori
 - Android Build #1144 (run 46625756364) was cancelled during lint/build and does not satisfy Gate 2. Keep Gate 2 unchecked until a new Android Build passes on the exact final PR #83 head.
 - Gate 1 is complete after implementation and documentation synchronization. Gates 3–5 and all physical-device acceptance cases remain Not run until the authorized 0.1.7 update is prepared, installed over the existing app, and its installed version/build are recorded.
 - PR #83 remains Draft/open/unmerged. No PR merge, Official APK/GitHub Release, signing identity or Release workflow change is authorized.
+
+## Final PR #83 exact-head verification — 2026-12-01
+
+This status supersedes earlier statements in this checklist that Gate 2 was waiting for Build #1123, #1129, #1133, #1140, #1144, #1159 or #1160. Those runs are historical snapshots; the following result is the current exact-head evidence.
+
+- Candidate branch: feature/youtube-like-player-takeover-0.1.7.
+- Exact source head: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Android Build #1161 (run 46628478957), latest rerun job 142578135728: completed / success. Every job step passed, including JDK/SDK setup, Robolectric runtime preparation, lint + debug APK build, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke and diagnostics upload.
+- The initial Build #1161 attempt failed during Maven Central dependency resolution with HTTP 429 for Robolectric nativeruntime-dist-compat:1.0.18; the rerun passed. This is not an outstanding source/build failure.
+- Gate 1 — implementation/source review: complete. Gate 2 — exact-head automated verification: passed.
+- Gates 3–5 and all physical-device cases remain Not run. The CI emulator smoke test does not replace the required real-device update/install and Phase 6 acceptance.
+- No PR #83 merge, Official APK/GitHub Release, signing identity change or Release workflow change is authorized.
+
+### Offline Player lifecycle acceptance — target 0.1.7
+
+- [ ] E64 / VP-AC-55: Start opening an offline asset while package/file validation is still pending. Confirm the Player starts exactly once and only after VideoPlayerActivity reaches onResume.
+- [ ] In a separate run, finish/destroy the Player Activity before validation completes. Confirm the pending start is discarded and no Player UI is created after destruction.
+- [ ] Confirm the existing shared Player and HLS PENDING_PLAYER_VALIDATION → READY behavior remain intact.
+
+Reference: RAIN_VIDEO_PLAYER_SPEC.md Section 21 / VP-AC-55. Run only after an authorized 0.1.7 update is installed and its installed version/build is recorded.
+
+### Gate snapshot after exact-head CI
+
+- [x] Gate 1 — approved source implementation and source-level review.
+- [x] Gate 2 — Android Build #1161 passed on exact source head 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- [ ] Gates 3–5 — consolidated physical-device acceptance after update installation.
+- [ ] Phase 6 A–F, E63/E64, HLS-P01–P12 and HLS-L01–L11 — not run; retain until real-device evidence is recorded.
