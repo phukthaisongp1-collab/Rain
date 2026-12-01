@@ -187,3 +187,8 @@ For every app-owned screen without a dedicated screenshot, use these references 
 - The local vector artwork is a lightweight structural approximation, not a substitute for a high-detail cyberpunk city wallpaper or final CEO visual acceptance.
 - No version metadata or Release workflow change is included in this UI-only scope. Version/release alignment must follow the protected release process and be separately authorized if required.
 - Physical-device visual acceptance remains pending until the authorized update is installed; CI and source inspection do not establish visual acceptance.
+
+
+### VR-02 incremental implementation update — shared Player controls
+
+The shared `RainPlayerView` controls are included in the reference-matching work: the top title/close/fullscreen panel and bottom timeline/action panel now use dark navy surfaces with neon framing and larger touch targets. The semantic timeline colors remain unchanged (**red = played position; gray = actual buffered-ahead media**). This is source progress only; exact-head CI and physical-device visual acceptance remain pending.

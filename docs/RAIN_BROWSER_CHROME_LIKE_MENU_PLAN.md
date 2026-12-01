@@ -950,3 +950,8 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 - **Current status:** source implementation in progress; full inventory/review, exact-head lint/build/unit/instrumentation CI and documentation synchronization remain required before GitHub development completion. CEO visual acceptance remains pending post-update physical-device review.
 - **Asset limitation:** the current local vector circuit and skull-cat/heart artwork are lightweight structural artwork. They do not yet reproduce the high-detail cityscape/mascot composition at pixel-level fidelity; this must remain visible in the final visual gap report rather than being called 100% matched.
 - **Version/release:** no version metadata or Release workflow change is included in this UI-only work. Any 0.1.8 release alignment must preserve the established protected workflow and receive the required separate approval.
+
+
+### VR-02 implementation update — shared Player
+
+The implementation now also includes the shared `RainPlayerView` top and bottom control panels, preserving the required red played-position and gray buffered-ahead timeline semantics. Exact-head automated verification and post-update device review remain pending.
