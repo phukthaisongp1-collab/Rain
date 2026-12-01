@@ -44,6 +44,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val codecs: String = "",
         val audioGroup: String? = null,
         val subtitleGroup: String? = null,
+        val renditionGroupId: String? = null,
         val language: String? = null,
         val isDefault: Boolean = false,
         val autoselect: Boolean = false,
@@ -275,6 +276,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 result += Stream(
                     key = if (rendition.type == "AUDIO") "audio-a$index" else "subtitle-s$index",
                     name = rendition.name, type = rendition.type, sourceUrl = rendition.url!!,
+                    renditionGroupId = rendition.groupId,
                     language = rendition.language, isDefault = rendition.isDefault,
                     autoselect = rendition.autoselect, forced = rendition.forced,
                     characteristics = rendition.characteristics, channels = rendition.channels
@@ -379,7 +381,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             val root = File(directory, "master.m3u8")
             atomicWrite(
                 root,
-                "#EXTM3U\\n#EXT-X-VERSION:7\\n#EXT-X-STREAM-INF:BANDWIDTH=1\\nvideo-v0/index.m3u8\\n",
+                "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-STREAM-INF:BANDWIDTH=1\nvideo-v0/index.m3u8\n",
                 directory
             )
             return
@@ -389,8 +391,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             appendLine("#EXT-X-VERSION:7")
             master.renditions.forEachIndexed { index, rendition ->
                 val stream = streams.firstOrNull {
-                    it.type == rendition.type && it.name == rendition.name &&
-                        it.language == rendition.language
+                    it.type == rendition.type &&
+                        it.renditionGroupId == rendition.groupId &&
+                        it.sourceUrl == rendition.url
                 }
                 val uri = stream?.let { "${it.key}/index.m3u8" }
                 append("#EXT-X-MEDIA:TYPE=${rendition.type},GROUP-ID=\"${escapeAttribute(rendition.groupId)}\",")
@@ -577,22 +580,45 @@ object HlsPackageValidator {
             }
             if (file.extension.equals("m3u8", true)) {
                 val text = file.readText()
-                if (text.lineSequence().any { it.startsWith("#EXTINF:", true) }) {
-                    require(text.lineSequence().any { it.equals("#EXT-X-ENDLIST", true) }) {
-                        "HLS package contains an unfinished media playlist."
-                    }
+                val lines = text.lineSequence().map(String::trim).filter { it.isNotEmpty() }.toList()
+                require(lines.firstOrNull() == "#EXTM3U") {
+                    "HLS package contains a malformed playlist header."
                 }
                 val references = mutableListOf<String>()
-                text.lineSequence().map(String::trim).filter { it.isNotEmpty() }.forEach { line ->
+                lines.forEachIndexed { index, line ->
                     if (!line.startsWith("#")) references += line
                     URI_ATTRIBUTE.findAll(line).forEach { references += it.groupValues[1] }
                     if (line.startsWith("#EXTINF:", true)) {
-                        durationMs = maxOf(durationMs, playlistDuration(text))
+                        require(lines.drop(index + 1).firstOrNull { !it.startsWith("#") } != null) {
+                            "HLS media playlist has an EXTINF entry without a segment."
+                        }
+                    }
+                    if (line.startsWith("#EXT-X-STREAM-INF:", true)) {
+                        require(lines.drop(index + 1).firstOrNull { !it.startsWith("#") } != null) {
+                            "HLS master playlist has a variant without a media playlist."
+                        }
+                    }
+                }
+                val hasMediaSegments = lines.any { it.startsWith("#EXTINF:", true) }
+                val hasMasterVariants = lines.any { it.startsWith("#EXT-X-STREAM-INF:", true) }
+                require(hasMediaSegments || hasMasterVariants) {
+                    "HLS package playlist contains no playable media entries."
+                }
+                if (hasMediaSegments) {
+                    require(lines.any { it.equals("#EXT-X-ENDLIST", true) }) {
+                        "HLS package contains an unfinished media playlist."
+                    }
+                    durationMs = maxOf(durationMs, playlistDuration(text))
+                }
+                if (file.canonicalFile == master.canonicalFile) {
+                    require(hasMasterVariants) {
+                        "HLS package master playlist contains no playable variants."
                     }
                 }
                 references.forEach { reference ->
                     require(!reference.contains('?') && !reference.contains('#') &&
-                        !reference.contains('\\') && !reference.startsWith("http", true)
+                        !reference.contains('\\') && !reference.startsWith("/") &&
+                        !reference.startsWith("http", true)
                     ) { "HLS package playlist contains a network or unsafe reference." }
                     val target = File(file.parentFile, reference).canonicalFile
                     require(ManagedVideoPathPolicy.isManagedFile(root, target) &&
