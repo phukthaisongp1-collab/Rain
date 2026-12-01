@@ -551,3 +551,4 @@ This section supersedes the five-second Save Offline prompt and Accept/Decline-g
 - **VP-AC-60:** Unsupported, opaque, DRM-protected, or otherwise unsafe sources remain playable/recoverable through the website player and produce a truthful limitation message.
 - **VP-AC-61:** A successful takeover pauses the exact website video element/source before RAIN Player starts; a failed/stale pause confirmation does not hide or interrupt the website video.
 - **VP-AC-62:** Closing RAIN Player restores the website video element and its prior playback position without duplicate players or repeated handoff loops.
+- **VP-AC-63:** On a seekable non-Live video, horizontal swipe previews the target playback time and commits the seek on release; vertical swipes continue to control brightness/volume, and non-seekable/Live sources are not scrubbed.
