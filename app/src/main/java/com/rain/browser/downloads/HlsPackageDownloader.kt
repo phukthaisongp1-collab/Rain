@@ -608,9 +608,9 @@ object HlsPackageValidator {
             totalBytes = Math.addExact(totalBytes, file.length())
             val relative = file.relativeTo(root).invariantSeparatorsPath
             val relativeBytes = relative.toByteArray(Charsets.UTF_8)
-            digest.update(ByteBuffer.allocate(Long.SIZE / Byte.SIZE).putLong(relativeBytes.size.toLong()).array())
+            digest.update(ByteBuffer.allocate(java.lang.Long.BYTES).putLong(relativeBytes.size.toLong()).array())
             digest.update(relativeBytes)
-            digest.update(ByteBuffer.allocate(Long.SIZE / Byte.SIZE).putLong(file.length()).array())
+            digest.update(ByteBuffer.allocate(java.lang.Long.BYTES).putLong(file.length()).array())
             FileInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
