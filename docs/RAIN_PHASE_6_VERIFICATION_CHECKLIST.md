@@ -179,3 +179,19 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 
 - [ ] E29 Verify source candidates are read only from the active document's PerformanceResourceTiming list; inaccessible cross-origin iframe resources are not attributed to the main-frame video.
 - [ ] E30 Verify HLS live and VOD playback where supported; confirm AES-128 identity works when source supports it, and DRM/session keys, SAMPLE-AES, tokenized/private URLs, Low-Latency/delta playlists fail safely.
+
+### Batch E — Complete Offline Save / background completion acceptance extension (target 0.1.7)
+
+- [ ] E31 Accept Save Offline for a finite MP4/WebM, watch only a short portion, close RAIN Player and the originating tab, then verify the task continues independently and completes the full source.
+- [ ] E32 Accept Save Offline for a finite HLS VOD, watch only a short portion, leave the page/app normally, and verify all required segments are acquired and the final offline item plays from beginning to end.
+- [ ] E33 Verify HLS Master playlist handling: selected/appropriate video rendition and supported alternate audio/subtitle renditions are captured completely; no partial rendition is marked Offline-ready.
+- [ ] E34 Verify closing Player, closing tab, navigation, Activity recreation, and ordinary app process lifecycle changes do not cancel an accepted save task; verify task progress/state is reconciled on next launch.
+- [ ] E35 Verify reboot follows the existing rule: no silent auto-resume; pending task is shown and explicit Resume is offered after RAIN is opened.
+- [ ] E36 Verify Force Stop, network loss, source URL expiry, insufficient storage and OEM background restrictions produce truthful states, preserve recoverable partial data where safe, and never falsely mark a task complete.
+- [ ] E37 Verify HLS Live capture stores the available window from accepted start until user stop or stream end, finalizes it, and does not claim pre-capture history.
+- [ ] E38 Verify Offline-ready is set only after full-source/segment integrity checks and successful playback in the shared Offline Player.
+- [ ] E39 Verify choosing Not now / Do not Save Offline still starts RAIN Player for supported sources and does not enqueue a capture task.
+- [ ] E40 Verify user-facing prompt and status use Save Offline / เก็บไว้ดูออฟไลน์ language, while generic file downloads remain a separate feature.
+
+**Offline Save acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 16. These cases remain part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+
