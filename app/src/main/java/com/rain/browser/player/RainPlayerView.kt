@@ -611,7 +611,6 @@ class RainPlayerView(
         if (host.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) fill = false
         val mode = if (fill) C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
             else C.VIDEO_SCALING_MODE_SCALE_TO_FIT
-        fitButton.text = if (fill) "Fill" else "Fit"
         runCatching { engine?.setVideoScalingMode(mode) }
     }
 
