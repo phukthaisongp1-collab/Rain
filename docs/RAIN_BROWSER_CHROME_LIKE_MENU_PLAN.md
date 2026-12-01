@@ -955,3 +955,36 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 ### VR-02 implementation update — shared Player
 
 The implementation now also includes the shared `RainPlayerView` top and bottom control panels, preserving the required red played-position and gray buffered-ahead timeline semantics. Exact-head automated verification and post-update device review remain pending.
+
+
+## 42. PR #87 merged and Player licensing gate — 2026-12-02
+
+This section supersedes prior PR #87 open/unmerged and exact-head-CI-pending snapshots. Historical sections remain unchanged for auditability.
+
+| Item | Current status | Evidence / remaining action |
+|---|---|---|
+| PR #87 | Merged by squash | Merge commit `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; PR head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`. |
+| Exact-head Android CI | Passed | Android Build #1294 / run `46724898697` on exact PR head; lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation and install/launch smoke passed. |
+| Player implementation | Integrated in main | Immediate fullscreen handoff, shared Player seek gesture, FFmpeg audio fallback, expanded container validation, local video picker and Offline READY validation gate. |
+| FFmpeg media scope | Conditional, not universal | Audio fallback only for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD; no FFmpeg video decoder/demuxer. Actual support depends on Media3/device. |
+| LGPL Section 6 | OPEN — distribution gate | Source review confirms FFmpeg static archives are linked into `libffmpegJNI.so`; do not assume Section 6(b). Complete Section 6(a) corresponding-source and modify/relink package review. |
+| Corresponding-source delivery | Not yet evidenced complete | Prepare a usable source package and rebuild/relink instructions; offer equivalent access from the same location as any future APK. |
+| Codec patents | OPEN — distribution gate | AC-3, E-AC-3, DTS, MLP and TrueHD patent obligations require jurisdiction/use-specific review. |
+| Physical-device acceptance | Separate / pending evidence | Must occur only after the authorized app update is installed and its version/build recorded. CI does not satisfy this gate. |
+| Official APK / GitHub Release | Not authorized / not published | Requires separate owner approval after legal and technical gates. |
+
+### Source-based licensing evidence
+
+- Upstream immutable release: `flow-vid/flowvid-ffmpeg-android@v1.11.1-1`, target commit `0df8c0b216e73382d2c7216af07da36e03aee68a`.
+- AAR SHA-256: `358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c`; release manifest digest agrees with the value in `docs/THIRD_PARTY_LICENSES.md`.
+- Pinned Media3 commit: `8c6678b657ede1e7883fc164ef73ed483c7796c3`; FFmpeg commit: `3f92512fd1fd6f5e6d6eb45a156c352835314d69`; NDK: `28.2.13676358`.
+- Media3 `build_ffmpeg.sh` configures static FFmpeg libraries; Media3 `CMakeLists.txt` links `libavutil.a`, `libswresample.a`, and `libavcodec.a` into `libffmpegJNI.so`.
+- RAIN CI checks the AAR checksum; it does not independently rebuild the AAR. Do not treat checksum verification as proof of LGPL compliance.
+- See the dated engineering review in `docs/THIRD_PARTY_LICENSES.md` and current handoff Section 13. This is not legal advice or patent clearance.
+
+### Current PR / merge boundary
+
+- PR #87 was merged only after explicit owner approval.
+- PR #86 remains open/unmerged; no approval to merge it is implied.
+- No version metadata, Keystore, Signing Certificate, application ID or Release workflow changes were made by PR #87.
+- No Official APK or GitHub Release was published.
