@@ -3429,13 +3429,16 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         val rawSource = payload?.optString("src")?.trim().orEmpty()
         val elementId = payload?.optString("id")?.trim().orEmpty()
-        if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
+        if (rawSource.isBlank() || elementId.isBlank()) return
 
         val sessionKey = fullscreenVideoSessionKey(view, payload)
-        // One five-second timer belongs to the fullscreen session, not each source URL.
-        // The latest source payload is updated independently by the bridge.
-        if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null) return
+        if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null &&
+            fullscreenPromptSourceKey == sessionKey
+        ) return
 
+        // A different source gets its own full five-second fullscreen interval.
+        // Once the dialog is visible, the early return above preserves that dialog
+        // and resolveFullscreenSavePrompt() uses the latest payload from the bridge.
         cancelFullscreenSavePromptTimer()
         fullscreenPromptOwner = view
         fullscreenPromptSourceKey = sessionKey
