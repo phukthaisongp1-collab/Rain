@@ -47,7 +47,7 @@ class VideoDetectionPipelineTest {
                 started += method
                 complete(true)
             },
-            onExhausted = exhausted::add
+            onExhausted = { exhausted += it }
         )
 
         pipeline.start(VideoDetectionPipeline.Session("tab-video-2", 2L))
