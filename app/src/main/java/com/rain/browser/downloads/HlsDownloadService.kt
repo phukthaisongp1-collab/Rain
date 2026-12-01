@@ -159,7 +159,7 @@ class HlsDownloadService : Service() {
             }
             val playlist = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
             require(playlist is HlsParsedPlaylist.Media) {
-                "HLS Master Playlist ต้องเลือกคุณภาพก่อนเริ่มดาวน์โหลด"
+                "HLS Master Playlist ต้องเลือกคุณภาพก่อนเก็บไว้ดูออฟไลน์"
             }
 
             val downloaded = HlsSegmentDownloader(managedDirectory).download(
@@ -192,7 +192,7 @@ class HlsDownloadService : Service() {
                 id = recordId,
                 file = finalOutput,
                 durationMs = remuxed.durationMs
-            ) ?: throw IllegalStateException("ไม่สามารถบันทึกสถานะวิดีโอที่ดาวน์โหลดเสร็จแล้วได้")
+            ) ?: throw IllegalStateException("ไม่สามารถบันทึกสถานะวิดีโอออฟไลน์ที่เก็บเสร็จแล้วได้")
             if (ready.status != VideoStatus.READY) {
                 throw IllegalStateException(ready.lastError.ifBlank { "ตรวจสอบไฟล์วิดีโอไม่สำเร็จ" })
             }
