@@ -352,3 +352,14 @@ The following source changes are now present on PR #83's working branch. This re
 - These are Online Player improvements. They do not close VP-AC-27 (Live Offline capture).
 - VP-AC-24/25 remain conditional: the current Offline HLS path handles a selected finite media playlist, but not separate alternate audio/subtitle rendition capture and offline track packaging.
 - Physical-device acceptance remains pending until an authorized 0.1.7 update is installed; CI/emulator success is not a substitute.
+
+
+### 11.7 Per-source playback-session detection
+
+- Treat a playback session as the combination of the originating WebView, HTMLVideoElement identity, and the exact active media source URL. A website may reuse one video element for a pre-roll advertisement and then replace its source with the actual movie.
+- Observe the media lifecycle events that expose a newly active source, including play, playing, loadedmetadata, loadstart, emptied, and ended; also re-check the active element's source during the existing geometry polling cycle so a source URL replacement is not missed solely because the element identity stayed the same.
+- Send at most one handoff notification for the same element/source session. Pause/resume and duplicate media events for the same source must not repeatedly show the Save Offline prompt. A new source on the same element must be eligible for a new prompt. A completed/emptied/reloaded source may begin a new session.
+- Native pending-handoff identity must include the source identity as well as the WebView and element identity. If the source changes while validation is in progress, the stale source must fail the exact-current-source pause check and must not be offered as the active video.
+- Do not infer a transition when the underlying source identity remains opaque or unchanged (for example, a MediaSource/Blob stream that reuses one Blob URL while replacing buffered content). Keep existing fail-closed behavior for unsupported/ambiguous sources; do not guess which content is the movie.
+
+**VP-AC-38:** On a page that plays a pre-roll ad and then changes the same HTMLVideoElement to a different supported movie source, RAIN detects the new source and presents exactly one new Save Offline choice for the movie. Repeated play/playing/loadedmetadata events, Pause/Play on the same source, and geometry polling must not create duplicate prompts. If a source changes during validation, the stale source must not be presented. Opaque/unchanged Blob or MediaSource identities remain unsupported rather than being guessed.
