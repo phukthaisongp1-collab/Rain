@@ -84,6 +84,37 @@ class TabOverviewDialog(
             1f
         ))
 
+        val footer = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(2))
+            background = GradientDrawable().apply {
+                setColor(0xCC0B102B.toInt())
+                setStroke(dp(1), 0x8849F2FF.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+        footer.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_popup_mascot)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = context.getString(R.string.app_name)
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        footer.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_rain_heart)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(30), dp(30)))
+        footer.addView(View(context), LinearLayout.LayoutParams(0, dp(1), 1f))
+        footer.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_rain_skull_cat)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        root.addView(footer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(52)
+        ).apply { topMargin = dp(4) })
+
         val dialog = RainAlertDialogBuilder(context)
             .setTitle(R.string.menu_section_tabs)
             .setView(root)
