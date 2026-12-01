@@ -177,9 +177,11 @@ class VideoRepository(
     }
 
     /**
-     * A file becomes READY only after it exists inside RAIN's managed directory
-     * and its initial MP4/WebM container signature is recognized.
+     * Legacy direct-file promotion retained for migration/test compatibility.
+     * New downloads must use markFilePendingPlaybackValidation() followed by
+     * markReadyFile() after successful preparation in the shared Media3 Player.
      */
+    @Deprecated("Use markFilePendingPlaybackValidation() and markReadyFile() for direct downloads.")
     fun markReady(
         id: String,
         file: File,
