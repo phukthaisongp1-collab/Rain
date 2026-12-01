@@ -641,3 +641,16 @@ This section supersedes the older OV-28/OV-29 statements in Sections 16.5, 18.4,
 - The repository revalidates that the package remains inside managed storage and that its complete playlist graph, byte size and SHA-256 still match the committed record. Only then does it set READY and begin the normal retention period.
 - A shared-player preparation error marks the pending package corrupted and leaves it unavailable as a READY offline video. No parallel/second Player or engine is created.
 - Unit coverage confirms direct READY promotion from the transfer state is rejected and the pending-validation state is required. Device-level successful open and offline track behavior remain in Phase 6 and are not claimed from unit tests.
+
+## 32. HLS Live recovery and package graph hardening — 2026-12-01
+
+This update supersedes any earlier wording that implied recovery could skip missing local segment files.
+
+- Live recovery now requires a valid local playlist header and media-sequence baseline. Each recovered segment filename must encode exactly the next expected sequence number, and the corresponding non-empty file must exist inside the managed package.
+- Every referenced initialization map must exist and pass managed-path validation. Missing segments, gaps, out-of-order sequence values, missing maps, malformed baselines, malformed playlists and entries after ENDLIST fail closed; they are never silently omitted during reconstruction.
+- A committed local rendition playlist cannot be resumed when its saved capture baseline is missing or corrupt. The implementation does not guess a new recovery point over previously committed data.
+- HLS package graph validation now rejects unreferenced files. The local master playlist must reach every rendition playlist; each rendition playlist must reach its segments/maps. The only permitted non-playlist metadata exception is `capture.properties`.
+- Added unit regression coverage for missing physical segment files, sequence gaps/order, missing initialization maps, trailing ENDLIST entries and unreferenced package assets.
+- Source review commit before this documentation synchronization: `6d632b5e3930fde86505478f601fb7a0a244a67f`. Android Build #1123 (run `46623137885`) was queued on that source head. Build #1102's compile failure from `java.lang.Long.SIZE` was corrected to `java.lang.Long.BYTES`; exact-head CI must pass after the final documentation synchronization before GitHub development is closed.
+- The shared-player READY gate remains mandatory: structural validation stores `PENDING_PLAYER_VALIDATION`; only successful preparation through the existing shared RAIN Player followed by repository path/size/SHA-256 revalidation can set READY.
+- Physical-device Phase 6 A–F and HLS-P01–P10/HLS-L01–L08 remain Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no merge or Official APK/Release is authorized.
