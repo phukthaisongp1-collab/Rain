@@ -667,19 +667,29 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 | OV-22 Playback Takeover/Save Offline choice | In progress; UI wording updated, consent flow preserved |
 | OV-23 MP4/WebM/HLS playback | In progress; Media3 and safe HLS redirects implemented; exact device compatibility pending |
 | OV-24 shared Player UX | In progress; red/gray timeline and bounded Pause buffering implemented; visual acceptance pending |
-| OV-25 automated verification | Tests added; Android Build #1016 passed on exact PR head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac` |
+| OV-25 automated verification | Tests added; Android Build #1017 passed on exact PR head `8055eb5e78474e4213e710ec022cd6ada41445b3` |
 | OV-26 global format survey | Research/matrix documented; decoder expansion remains unapproved |
 | OV-27 persistent Save Offline lifecycle | Existing DownloadManager + foreground HLS service audited; full lifecycle acceptance pending |
 | OV-28 complete-source Offline Save | MP4/WebM and selected finite HLS media playlists supported by existing paths; separate audio/subtitle rendition parity remains open |
 | OV-29 HLS Live Offline capture | Not implemented |
-| OV-30 Save Offline product language | Source copy updated; Android Build #1016 passed on exact PR head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac` |
+| OV-30 Save Offline product language | Source copy updated; Android Build #1017 passed on exact PR head `8055eb5e78474e4213e710ec022cd6ada41445b3` |
 | OV-31 unified parity verification | End-to-end automated/device evidence pending |
-| OV-32 red/gray timeline and Pause buffering | Source implemented; Android Build #1016 passed on exact PR head; physical-device acceptance pending |
+| OV-32 red/gray timeline and Pause buffering | Source implemented; Android Build #1017 passed on exact PR head; physical-device acceptance pending |
 
 ### 26.4 Verification and release boundary
 
 - Android Build #966 (run `46553770619`) passed on exact earlier head `ce14892032a5dcd6e444df30356e5f52c793485d`; it does not verify the later integrated source changes.
-- Android Build #1005 (run `46558357179`) was queued on exact pre-tracker head `9053d8278059350554ecda29b23d3b7b4be06040`. This tracker update changes the exact PR head, so the final candidate requires a fresh CI run on the resulting head.
+- Android Build #1017 (run `46563631248`) completed with **success** on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`. All job steps passed: Gradle wrapper validation, lint, debug APK build, unit tests, KVM acceleration, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
 - The bounded Player buffer respects Media3's track-based byte target; the configured 120-second maximum is an upper time limit, not a promise that every stream/device will buffer for 120 seconds.
 - Phase 6 physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and its version is recorded.
 - PR #83 remains Draft/open/unmerged. This batch does not authorize PR merge, Official APK/Release, Keystore/Signing Certificate/application ID/Release workflow changes, or direct modification of `main`.
+
+
+### 26.5 Live playback and handoff lifecycle follow-up — 2026-12-01
+
+- The shared Player now exposes Media3's live-stream state and seekability; the UI identifies live playback and disables seeking when the current stream does not expose a seekable window.
+- Live playback position is not written into the finite-video resume store, avoiding invalid DVR/live seek positions being restored as ordinary VOD progress.
+- The handoff lifecycle resumes the website video if its tab becomes inactive while a pending native-player handoff is being cleaned up.
+- Credential-bearing/tokenized HLS candidate URLs are not retained in the per-WebView playlist registry.
+- Android Build #1017 (run `46563631248`) passed all CI stages on exact head `8055eb5e78474e4213e710ec022cd6ada41445b3`.
+- These changes improve **Live playback**, not Live Offline capture. OV-29 remains open because the current Offline HLS parser requires `EXT-X-ENDLIST`, the segment downloader expects a fixed finite playlist, and the remux/finalization path requires a complete finite segment set. Do not confuse live seekability with Live Save Offline support.
