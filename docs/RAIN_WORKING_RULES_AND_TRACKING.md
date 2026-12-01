@@ -167,3 +167,15 @@ This section supersedes any older generic statement in Section 8 that could be r
 - This automated result does not establish physical-device playback, popup behavior, visual acceptance, or cross-site compatibility. Phase 6 remains Not run until an authorized 0.1.7 update is installed and its version is recorded.
 - HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity remain explicit implementation gaps. Do not report the entire Offline Video parity scope as complete.
 - PR #83 remains Draft/open/unmerged. No Official APK/Release, merge, Keystore, Signing Certificate, application ID, Release workflow, or direct `main` change is authorized by this verification update.
+
+
+## 11. CEO approval — hybrid Offline HLS package storage — 2026-12-01
+
+Approved architecture for PR #83:
+- Keep MP4/WebM as single files.
+- Store HLS VOD and Live as managed local HLS packages with playlists, media segments, initialization maps, and supported alternate audio/subtitle renditions.
+- Use the existing VideoRepository, HlsDownloadService, HlsSegmentDownloader, and shared RAIN Player. No parallel Player/database/repository/transfer manager.
+- Live capture begins only after explicit acceptance, includes only subsequently observed segments, de-duplicates overlapping windows, and finalizes on Stop/end.
+- READY requires complete package graph and integrity validation plus successful shared-player open.
+- Preserve all existing URL/DNS/socket security, DRM/authentication/paywall/token restrictions, no-WebView-credential-forwarding rule, retention, Like/Unlike, and explicit post-reboot Resume behavior.
+- Implementation and CI are authorized on PR #83. This does not authorize merge, Official APK/Release, Keystore/signing changes, Release workflow changes, or physical-device testing before the authorized 0.1.7 update is installed.
