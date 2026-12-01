@@ -4,6 +4,7 @@ import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.downloads.HlsPackageValidator
 import com.rain.browser.downloads.VideoChecksum
+import com.rain.browser.downloads.VideoContainerValidator
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -714,7 +715,7 @@ class VideoRepository(
         const val MAX_MIME_LENGTH = 128
         const val MAX_HEADER_LENGTH = 1024
         const val MAX_ERROR_LENGTH = 512
-        const val CONTAINER_PREFIX_BYTES = 32
+        const val CONTAINER_PREFIX_BYTES = 376
         const val VIDEO_RETENTION_MILLIS = 7L * 24L * 60L * 60L * 1000L
         val SHA256_PATTERN = Regex("^[a-fA-F0-9]{64}$")
     }
