@@ -568,3 +568,16 @@ These are implementation gaps, not merely device-test gaps. OV-28 and OV-29 rema
 - **Implementation:** PR #83 updates the native bridge to observe play, playing, loadedmetadata, loadstart, emptied, and ended, re-checks the active source during the existing polling cycle, and scopes pending handoffs by a source digest. Exact-source pause validation remains the final stale-candidate guard.
 - **Limit:** a site that reuses an unchanged opaque Blob/MediaSource URL while replacing its internal buffered content does not expose a provable new source identity to this bridge. Do not guess or claim that every such ad-to-movie transition is detectable.
 - **Acceptance:** VP-AC-38 and Phase 6 Batch E50. Automated CI and physical-device acceptance are still required; the source change alone does not mark OV-33 complete.
+
+
+## 28. CEO-approved fullscreen-only Player flow and simplified controls — 2026-12-01
+
+- Online inline video remains on the website player; inline play events no longer trigger takeover or Save Offline prompts.
+- Native website fullscreen entry starts a 5-second timer. Exiting fullscreen before the timer expires cancels the pending prompt.
+- After 5 seconds, one modal Save Offline prompt appears while website playback continues. It cannot be dismissed by timeout, Back, or outside tap; it stays until Accept/Decline.
+- Source changes while the prompt is visible update the active source for the eventual choice but do not close or stack another dialog.
+- Accept starts the existing Save Offline path and attempts RAIN Player takeover. Decline attempts takeover without saving. All fullscreen videos use the same path; no ad/content classification.
+- Offline compact and fullscreen playback use the existing shared RAIN Player.
+- Player controls are simplified; speed, tracks, Fit/Crop, mute, and PiP are grouped under More.
+- Preserve all existing source validation, downloader eligibility, and security restrictions.
+- This is a specification/implementation refinement only. HLS Live Offline capture and alternate audio/subtitle Offline parity remain open.
