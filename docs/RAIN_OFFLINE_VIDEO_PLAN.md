@@ -560,3 +560,11 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 - Keep the current user-facing limitation until all required tracks are captured, verified, and played Offline. Do not mark video-only output READY when the selected Master rendition requires alternate audio/subtitles.
 
 These are implementation gaps, not merely device-test gaps. OV-28 and OV-29 remain open; Build #1017 does not close them.
+
+
+### 16.8 Ad-to-movie source transition follow-up — OV-33
+
+- **OV-33 — Per-source playback session detection:** detect a new supported source when a website reuses the same HTMLVideoElement for a pre-roll advertisement and then the actual movie. The session key includes WebView, element identity, and exact source identity; duplicate lifecycle events for the same source must not duplicate the prompt. Source changes during asynchronous validation invalidate the stale candidate.
+- **Implementation:** PR #83 updates the native bridge to observe play, playing, loadedmetadata, loadstart, emptied, and ended, re-checks the active source during the existing polling cycle, and scopes pending handoffs by a source digest. Exact-source pause validation remains the final stale-candidate guard.
+- **Limit:** a site that reuses an unchanged opaque Blob/MediaSource URL while replacing its internal buffered content does not expose a provable new source identity to this bridge. Do not guess or claim that every such ad-to-movie transition is detectable.
+- **Acceptance:** VP-AC-38 and Phase 6 Batch E50. Automated CI and physical-device acceptance are still required; the source change alone does not mark OV-33 complete.
