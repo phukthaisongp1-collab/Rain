@@ -3544,10 +3544,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 candidate.mimeType?.takeIf { it.isNotBlank() } ?: "video/*"
                             )
                         }
-                        if (viewIntent.resolveActivity(packageManager) == null) {
-                            complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
-                            return@runOnUiThread
-                        }
+                        // Let Android's chooser resolve handlers; package visibility can make
+                        // resolveActivity return false even when a compatible app is installed.
                         RainAlertDialogBuilder(this@MainActivity)
                             .setTitle("เปิดวิดีโอด้วยแอปภายนอก")
                             .setMessage("RAIN Player เล่นแหล่งนี้ไม่ได้ ต้องการลองเปิดด้วยแอปเล่นวิดีโอที่ติดตั้งไว้หรือไม่?")
