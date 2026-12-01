@@ -250,6 +250,8 @@ class VideoLibraryActivity : Activity() {
             details.addView(TextView(this).apply {
                 text = if (record.status == VideoStatus.READY) {
                     "${formatDuration(record.durationMs)} · ${formatBytes(total)}"
+                } else if (record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                    "รอตรวจสอบการเล่นครั้งแรก · ${formatBytes(total)}"
                 } else if (total > 0L) {
                     "$status · $percent% · ${formatBytes(downloaded)} / ${formatBytes(total)}"
                 } else {
@@ -258,7 +260,9 @@ class VideoLibraryActivity : Activity() {
                 textSize = 12f
                 setTextColor(Color.rgb(167, 184, 216))
             })
-            if (record.status != VideoStatus.READY) {
+            if (record.status != VideoStatus.READY &&
+                record.status != VideoStatus.PENDING_PLAYER_VALIDATION
+            ) {
                 details.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 100
                     progress = percent
@@ -348,7 +352,10 @@ class VideoLibraryActivity : Activity() {
                 setOnClickListener { confirmDelete(record) }
             }
             row.addView(deleteButton)
-            if (record.status == VideoStatus.READY) {
+            if (record.status == VideoStatus.READY ||
+                (record.mimeType == HLS_MEDIA_MIME_TYPE &&
+                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION)
+            ) {
                 row.isClickable = true
                 row.setOnClickListener { openReadyVideo(record) }
             }
@@ -403,6 +410,9 @@ class VideoLibraryActivity : Activity() {
 
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
+        val isPendingHlsValidation = record.mimeType == HLS_MEDIA_MIME_TYPE &&
+            record.status == VideoStatus.PENDING_PLAYER_VALIDATION
+        if (record.status != VideoStatus.READY && !isPendingHlsValidation) return
         val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE && file.isDirectory) {
             runCatching {
                 val validation = HlsPackageValidator.validate(file)
@@ -413,6 +423,15 @@ class VideoLibraryActivity : Activity() {
             file.isFile && file.length() > 0L && file.length() == record.sizeBytes
         }
         if (!valid || !ManagedVideoPathPolicy.isManagedFile(managedDirectory(), file)) {
+            if (isPendingHlsValidation) {
+                repository.markCorrupted(
+                    record.id,
+                    file,
+                    "HLS package is missing or failed integrity validation."
+                )
+                handler.removeCallbacks(refreshTask)
+                handler.post(refreshTask)
+            }
             RainAlertDialogBuilder(this)
                 .setTitle("ไฟล์วิดีโอเสียหายหรือไม่สมบูรณ์")
                 .setMessage("ไม่สามารถเปิดวิดีโอนี้ได้ เนื่องจากไม่พบไฟล์หรือข้อมูลแพ็กเกจไม่ผ่านการตรวจสอบ")
@@ -527,6 +546,7 @@ class VideoLibraryActivity : Activity() {
         VideoStatus.QUEUED -> "รอเริ่มเก็บวิดีโอ"
         VideoStatus.DOWNLOADING -> "กำลังเก็บวิดีโอออฟไลน์"
         VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
+        VideoStatus.PENDING_PLAYER_VALIDATION -> "รอตรวจสอบการเล่นครั้งแรก"
         VideoStatus.FAILED -> "เก็บวิดีโอออฟไลน์ไม่สำเร็จ"
         VideoStatus.FAILED_CORRUPTED -> "ไฟล์เสียหาย"
         VideoStatus.CANCELED -> "ยกเลิกแล้ว"
@@ -597,7 +617,11 @@ class VideoLibraryActivity : Activity() {
             VideoStatus.MISSING,
             VideoStatus.PAUSED_STORAGE
         )
-        val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(VideoStatus.READY, VideoStatus.MISSING)
+        val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(
+            VideoStatus.READY,
+            VideoStatus.PENDING_PLAYER_VALIDATION,
+            VideoStatus.MISSING
+        )
         const val CANCEL_WAIT_ATTEMPTS = 100
         const val CANCEL_WAIT_INTERVAL_MS = 100L
     }
