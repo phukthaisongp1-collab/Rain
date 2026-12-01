@@ -2465,7 +2465,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.settings_search_engine, settingsRepository.searchEngine),
             getString(R.string.settings_default_display, settingsRepository.defaultDisplayMode.name),
             getString(R.string.settings_history_retention, settingsRepository.autoClearHistoryDays),
-            getString(R.string.settings_video_display, getString(if (videoFitMode == VideoFitMode.FIT) R.string.video_fit else R.string.video_crop))
+            getString(R.string.settings_video_display, getString(if (videoFitMode == VideoFitMode.FIT) R.string.video_fit else R.string.video_crop)),
+            getString(R.string.settings_open_source_licenses)
         )
         RainAlertDialogBuilder(this).setTitle(R.string.settings_title).setItems(options) { _, which ->
             when (which) {
@@ -2474,8 +2475,51 @@ class MainActivity : Activity(), WebViewCallbacks {
                 2 -> chooseDefaultDisplayMode()
                 3 -> chooseHistoryRetention()
                 4 -> chooseVideoFitMode()
+                5 -> showOpenSourceLicensesDialog()
             }
         }.setNegativeButton(R.string.dialog_close, null).show()
+    }
+
+    private fun showOpenSourceLicensesDialog() {
+        val labels = arrayOf(
+            "FFmpeg · GNU LGPL 2.1",
+            "AndroidX Media · Apache 2.0",
+            "FlowVid build notice"
+        )
+        val assetNames = arrayOf(
+            "FFmpeg-COPYING.LGPLv2.1.txt",
+            "AndroidX-Media-Apache-2.0.txt",
+            "FlowVid-NOTICE.txt"
+        )
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.settings_open_source_licenses)
+            .setItems(labels) { _, index ->
+                showLicenseDocument(labels[index], assetNames[index])
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showLicenseDocument(title: String, assetName: String) {
+        val licenseText = runCatching {
+            assets.open("licenses/$assetName").bufferedReader().use { it.readText() }
+        }.getOrElse {
+            "The license text could not be loaded. See docs/THIRD_PARTY_LICENSES.md in the RAIN source repository."
+        }
+        val scroll = android.widget.ScrollView(this)
+        val content = android.widget.TextView(this).apply {
+            text = licenseText
+            textSize = 12f
+            setTextColor(android.graphics.Color.rgb(236, 247, 255))
+            setTextIsSelectable(true)
+            setPadding(20, 16, 20, 16)
+        }
+        scroll.addView(content)
+        RainAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(scroll)
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
     private fun chooseVideoFitMode() {
