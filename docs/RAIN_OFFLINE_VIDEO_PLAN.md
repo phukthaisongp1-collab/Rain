@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** แผน Offline Video เดิมและ task OV-01–OV-19 คงประวัติเดิม; เพิ่ม scope OV-20–OV-32 สำหรับ YouTube-like shared Player, Playback Takeover และ HLS Package ตามอนุมัติ CEO 2026-12-01
-- **Implementation status:** Existing MP4/WebM Offline path remains in place. OV-28/OV-29 HLS Package implementation is underway on PR #83; exact-head Android CI is pending. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script. The current exact-head CI status is tracked by PR #77 checks. PRs #75 and #76 were closed without merge after consolidation into PR #77.
+- **Implementation status:** Existing MP4/WebM Offline path remains in place. PR #83 now contains the HLS VOD/Live Package source implementation and critical-path review fixes; latest source head before this documentation sync is `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Android Build #1085 (run `46618770698`) is queued on that exact head. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script. The current exact-head CI status is tracked by PR #77 checks. PRs #75 and #76 were closed without merge after consolidation into PR #77.
 - **Last updated:** 2026-12-01
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
@@ -426,9 +426,9 @@ Do not mark a video Offline-ready while only partially captured. If RAIN can pla
 
 | Task | Area | Scope | Status | Acceptance |
 |---|---|---|---|---|
-| OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Existing DownloadManager + foreground HLS service architecture source-audited; lifecycle acceptance pending** | VP-AC-22, 26, 31 |
-| OV-28 | Full-source MP4/WebM and HLS VOD | Acquire full MP4/WebM source; save selected finite HLS media playlist; complete HLS Master/separate audio/subtitle rendition parity; integrity and finalization | **MP4/WebM full-source path and selected HLS media-playlist path exist; separate audio/subtitle rendition parity remains open; acceptance pending** | VP-AC-23, 24, 25, 28 |
-| OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not implemented; Live playback works where supported, but Offline capture/finalization remains open** | VP-AC-27 |
+| OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Foreground HLS service, persisted task state, process recovery and explicit Resume paths implemented; integrated/device acceptance pending** | VP-AC-22, 26, 31 |
+| OV-28 | Full-source MP4/WebM and HLS VOD | Acquire full MP4/WebM source; save selected finite HLS media playlist; complete HLS Master/separate audio/subtitle rendition parity; integrity and finalization | **HLS VOD package source implementation now retains supported variants and separate audio/subtitle renditions; exact-head CI and integrated/device acceptance pending** | VP-AC-23, 24, 25, 28, 49, 52 |
+| OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Live package capture, media-sequence de-duplication, resume, explicit Stop/end finalization and fail-closed gap handling implemented in source; exact-head CI and device acceptance pending** | VP-AC-27, 50, 51 |
 | OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`** | VP-AC-30 |
 | OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **State boundaries and honest unsupported-source handling documented; end-to-end parity tests pending** | VP-AC-28, 29 |
 | OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Implemented in PlayerEngine/Media3/RainPlayerView; unit tests added; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`; device acceptance pending** | VP-AC-32, 33, 34 |
@@ -545,7 +545,7 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 - Additional source commits expose live state/seekability, avoid saving live/DVR positions as finite resume positions, restore website playback on inactive-tab handoff cleanup, and avoid retaining credential-bearing HLS candidate URLs.
 - These commits improve Online Live playback and source handling. They do **not** implement HLS Live Offline capture.
 
-### 18.8 Explicit engineering blockers for remaining Offline parity
+### 18.8 Historical engineering blockers for remaining Offline parity — superseded by Section 31
 
 **HLS Live capture (OV-29)**
 - The current finite VOD parser requires `#EXT-X-ENDLIST`; a live playlist without it is rejected.
@@ -607,3 +607,28 @@ The CEO approved a hybrid storage model for the remaining Offline HLS work:
 - Existing retention, Like/Unlike, exact source URL identity, explicit post-reboot Resume, and private managed storage rules remain in force. Package deletion must be path-validated and atomic at the metadata/state boundary.
 
 Implementation is authorized on PR #83. This decision records architecture approval only; implementation, automated verification, integrated acceptance review, and physical-device acceptance remain separate gates.
+
+
+## 31. HLS Package source review and implementation follow-up — 2026-12-01
+
+This section supersedes the older OV-28/OV-29 statements in Sections 16.5, 18.4, 18.8 and 29 that described HLS Master audio/subtitle parity and Live capture as not implemented. Those entries remain historical records of the state before the CEO-approved HLS Package implementation.
+
+### Current source implementation
+
+- MP4/WebM remain single-file downloads through the existing Android DownloadManager path.
+- HLS VOD now builds a managed package with all parsed supported video variants and supported AUDIO/SUBTITLES renditions, local rendition playlists, verified segments and initialization maps.
+- HLS Live capture starts after explicit consent, records per-rendition source fingerprints and sequence baselines, de-duplicates overlapping media windows, reconstructs committed segments for recovery, and finalizes on the notification action **หยุดและบันทึก** or a valid stream end.
+- Missing sequence windows, sequence regression/overflow, source-rendition changes during recovery, unsupported playlist features and incomplete rendition sets fail closed; they are not marked READY.
+- Package asset copies, local playlists and capture-state files use same-directory temporary files and rename-based replacement so an interrupted write does not first delete the previous committed file.
+- HLS parser and package validator reject malformed/empty master playlists, dangling rendition groups, invalid AUDIO/SUBTITLES attributes, missing subtitle playlist URIs, nested master renditions, unfinished media playlists, missing local assets and unsafe/network references.
+- `VideoRepository.markReadyPackage` remains the only HLS package READY transition. `VideoLibraryActivity` validates/deletes package directories and applies the existing 7-day/Like retention rules. `VideoPlayerActivity` opens the local master playlist through the existing shared `RainPlayerView` / Media3 engine; legacy single-file HLS MP4 entries remain supported.
+- Existing DNS/socket/redirect checks, token/private/authenticated-source restrictions, no-WebView-credential-forwarding rule, DRM/SAMPLE-AES restrictions, exact source identity and explicit post-reboot Resume behavior remain in force.
+
+### Review and verification status
+
+- Critical-path source review covered `HlsPackageDownloader`, `HlsPlaylistParser`, `HlsPackageValidator`, `HlsDownloadService`, `VideoRepository`, `VideoLibraryActivity`, `VideoPlayerActivity`, `HlsHttpClient`, `HlsPlaylistFetcher`, and the shared Media3 playback path.
+- Review findings were fixed on PR #83: malformed single-media HLS master serialization; validator acceptance of malformed/empty/nested playlists and dangling groups; blank in-band AUDIO URI handling; rendition source association; live recovery source fingerprinting; unsafe sequence regression/overflow; and non-atomic replacement of committed capture state, playlists and assets.
+- Added regression coverage for malformed HLS master playlists, missing/dangling rendition groups, invalid rendition attributes, nested/unfinished rendition playlists and invalid subtitle URI cases.
+- Source head before this documentation synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Android Build #1085 (run `46618770698`) was queued on that exact source head; this documentation update requires a new exact-head CI run.
+- CI success will establish lint/build/unit/emulator evidence only. HLS-P01–P05, HLS-L01–L08 and the applicable Phase 6 A–F physical-device cases remain Not run until the authorized 0.1.7 update is installed and its version/build recorded.
+- PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
