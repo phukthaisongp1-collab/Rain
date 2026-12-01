@@ -84,12 +84,15 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+val ffmpegAarDependency =
+    "io.github.flowvid:flowvid-media3-ffmpeg:${libs.versions.media3.ffmpeg.get()}@aar"
+
 val ffmpegArtifactVerification = configurations.create("ffmpegArtifactVerification") {
     isCanBeConsumed = false
     isCanBeResolved = true
 }
 
-dependencies.add(ffmpegArtifactVerification.name, libs.media3.ffmpeg)
+dependencies.add(ffmpegArtifactVerification.name, ffmpegAarDependency)
 
 val verifyPinnedFfmpegArtifact = tasks.register("verifyPinnedFfmpegArtifact") {
     inputs.files(ffmpegArtifactVerification)
@@ -115,7 +118,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.decoder)
-    implementation(libs.media3.ffmpeg)
+    implementation(ffmpegAarDependency)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.datasource.okhttp)
     testImplementation(libs.junit)
