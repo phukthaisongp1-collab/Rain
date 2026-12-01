@@ -365,10 +365,10 @@ class HlsOfflineRegressionTest {
             assertTrue(stream.mkdirs())
             stream.resolve("segment.ts").writeBytes(byteArrayOf(1, 2, 3))
             stream.resolve("index.m3u8").writeText(
-                "#EXTM3U\\n#EXT-X-TARGETDURATION:4\\n#EXTINF:4,\\nsegment.ts\\n#EXT-X-ENDLIST\\n"
+                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
             )
             root.resolve("master.m3u8").writeText(
-                "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n"
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
             )
             val valid = HlsPackageValidator.validate(root)
             assertEquals(3L + stream.resolve("index.m3u8").length() +
@@ -376,7 +376,7 @@ class HlsOfflineRegressionTest {
             assertEquals(4_000L, valid.durationMs)
 
             stream.resolve("index.m3u8").writeText(
-                "#EXTM3U\\n#EXTINF:4,\\nhttps://media.example/segment.ts\\n#EXT-X-ENDLIST\\n"
+                "#EXTM3U\n#EXTINF:4,\nhttps://media.example/segment.ts\n#EXT-X-ENDLIST\n"
             )
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
@@ -405,10 +405,10 @@ class HlsOfflineRegressionTest {
             assertTrue(stream.mkdirs())
             stream.resolve("segment.ts").writeBytes(byteArrayOf(1, 2, 3, 4))
             stream.resolve("index.m3u8").writeText(
-                "#EXTM3U\\n#EXT-X-TARGETDURATION:4\\n#EXTINF:4,\\nsegment.ts\\n#EXT-X-ENDLIST\\n"
+                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment.ts\n#EXT-X-ENDLIST\n"
             )
             packageDirectory.resolve("master.m3u8").writeText(
-                "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=100\\nvideo-v0/index.m3u8\\n"
+                "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nvideo-v0/index.m3u8\n"
             )
 
             val ready = repository.markReadyPackage(record.id, packageDirectory, now = 4L)!!
