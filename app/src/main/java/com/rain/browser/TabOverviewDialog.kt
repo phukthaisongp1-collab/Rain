@@ -217,7 +217,7 @@ class TabOverviewDialog(
             background = rounded(Color.rgb(17, 26, 56), dp(18)).apply { setStroke(dp(1), Color.rgb(255, 89, 214)) }
             elevation = dp(3).toFloat()
             contentDescription = context.getString(R.string.dialog_close)
-            layoutParams = FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.TOP).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.TOP).apply {
                 setMargins(0, dp(5), dp(5), 0)
             }
         }

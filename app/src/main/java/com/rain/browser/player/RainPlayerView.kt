@@ -182,7 +182,7 @@ class RainPlayerView(
             center,
             FrameLayout.LayoutParams(-1, -1).apply {
                 topMargin = dp(40)
-                bottomMargin = dp(108)
+                bottomMargin = dp(116)
             }
         )
 
@@ -304,7 +304,7 @@ class RainPlayerView(
         bottom.addView(actionsScroll, LinearLayout.LayoutParams(-1, dp(50)))
         controls.addView(
             bottom,
-            FrameLayout.LayoutParams(-1, dp(108), Gravity.BOTTOM).apply {
+            FrameLayout.LayoutParams(-1, dp(116), Gravity.BOTTOM).apply {
                 leftMargin = dp(8)
                 rightMargin = dp(8)
                 bottomMargin = dp(8)
@@ -328,7 +328,7 @@ class RainPlayerView(
         addView(
             preview,
             LayoutParams(dp(144), dp(82), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(130)
+                bottomMargin = dp(138)
             }
         )
         previewTime = timeLabel("").apply {
