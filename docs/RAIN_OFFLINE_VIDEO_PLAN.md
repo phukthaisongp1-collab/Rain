@@ -370,3 +370,73 @@ See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 9 for VP-AC-0
 - Both download-choice actions now route supported sources to RAIN Player; cancel restores the website video. Download rights confirmation and download flow remain unchanged.
 - Unit tests were added for HLS playback validation and source resolution boundaries. Android Build runs #920 and #932–#937 were cancelled/superseded by branch updates; #938 was pending on source commit `495a9e47c8e09476b190b713c05ec029d7942f60`. Final exact-head CI and all device tests remain unverified.
 \n\n### 15.8 Global video-format compatibility survey — 2026-12-01\n\n- The CEO requested the widest practical support for video files used globally. The survey covers containers, video/audio codecs, subtitles, streaming protocols, and HDR/profile variations; the detailed matrix and tiering are in `RAIN_VIDEO_PLAYER_SPEC.md` Sections 5.1–5.5.\n- Media3 extractors, Android platform decoders, and actual device capabilities are separate layers. Container recognition alone does not prove that a particular codec/profile can be decoded.\n- Tier 1 common playback is prioritized; Tier 2 legacy/extended formats and Tier 3 specialist/professional formats are investigated based on evidence and demand. No promise of literal universal compatibility is made.\n- Media3 remains the primary engine. No FFmpeg/native decoder package or additional Media3 module is approved by this survey. Any fallback must first pass format-gap evidence, licensing/patent review, APK-size/performance/security/maintenance analysis, and explicit approval.\n- OV-26 records the research deliverable. Device-specific format acceptance is part of the later consolidated physical-device pass, after the authorized update is installed.\n
+
+## 16. CEO clarification — complete Offline Save after the user stops watching (2026-12-01)
+
+This is the latest approved product requirement for the combined Player + Offline Video workstream. It clarifies that Offline Save must not stop merely because the user watched only part of a video.
+
+### 16.1 Product requirement
+
+- The target is maximum practical Playback Takeover into RAIN Player and, after the user accepts **เก็บไว้ดูออฟไลน์ (Save Offline)**, preservation of the complete video for later offline viewing.
+- Save Offline is a persistent background task separate from the Player, WebView, tab, and Activity lifecycle.
+- Closing Player, closing the tab, navigating to another page, or leaving RAIN normally must not cancel an accepted task.
+- The task aims to continue until the complete finite source is acquired and validated. Android, network, storage, source availability, and legitimate-access constraints still apply.
+- Keep the explicit user consent/confirmation flow. Declining Save Offline must not prevent supported Playback Takeover.
+- User-facing copy should say Save Offline / เก็บไว้ดูออฟไลน์. Android DownloadManager remains acceptable as an internal MP4/WebM transport; do not frame the feature as a generic file downloader.
+
+### 16.2 Full-source capture rules
+
+| Source | Required behavior after Save Offline is accepted | Known engineering gap |
+|---|---|---|
+| MP4 / WebM | Acquire the complete source independently of the current playback position, even if the user watched only a few seconds | Verify independent task persistence, source expiry, HTTP range/resume and complete-file validation while retaining Android DownloadManager |
+| HLS VOD media playlist | Acquire every required segment and finalize a complete playable offline item | Verify restart/recovery, segment completeness and finalization |
+| HLS Master playlist | Resolve a supported rendition and required alternate audio/subtitle renditions, then acquire the complete finite media playlists | Existing Offline parser is stricter and currently accepts a single Media Playlist; master/rendition parity remains open |
+| HLS Live | Capture segments available from accepted capture start until user stop or stream end, then finalize the captured window | Live capture/finalization is not the same as finite VOD; no pre-capture history can be promised |
+| Blob / MediaStream / opaque source | Save only if a legitimate, safe, complete underlying source can be resolved | Do not infer an accessible source from a Blob URL or ambiguous resource candidates |
+| DRM / protected / access-controlled | Do not decrypt, bypass or extract protected content | Explicitly unsupported for Offline Save |
+
+The Player's playback buffer/cache is not by itself a complete offline copy. A partially watched source must be fetched/assembled to completion through an authorized source path. Reuse cached bytes only when source identity, completeness, integrity and authorization are proven.
+
+### 16.3 Background lifecycle and recovery
+
+- Reuse existing VideoRepository, VideoDownloadCoordinator, Android DownloadManager, HlsDownloadService and HlsSegmentDownloader; do not create a second repository/database/transfer manager.
+- Direct MP4/WebM work must continue independently through Android DownloadManager after Player/Activity/WebView closure.
+- HLS work must use an Android-appropriate persistent background execution path based on the existing service/coordinator. Audit whether foreground-service declarations/types, notification behavior, process-death recovery and Android 16 restrictions are correctly implemented before claiming completion.
+- Persist/reconcile source identity, task state, progress, completed segments/bytes, rendition/track selection, retry state and validation status using existing storage architecture.
+- Ordinary process/Activity/Player/tab lifecycle changes are not user cancellation. Explicit cancellation remains a separate user action.
+- Preserve current post-reboot policy: do not silently auto-resume after reboot; on next RAIN launch, show pending work and offer explicit Resume.
+- Force Stop, OEM battery optimization, network loss, expired URLs, source permission changes and storage exhaustion can still prevent completion. Report the actual state and recover partial work safely when possible; do not guarantee background execution in OS-forbidden conditions.
+- Keep existing direct-download Android-controlled retry policy and HLS retry policy (up to 3 attempts as already specified). Keep 64-bit sizes, storage checks, no arbitrary 4 GB cap, no auto-delete, retention, Like/Unlike, app-private storage and FLAG_SECURE.
+
+### 16.4 Required state model
+
+For every source, record separate outcomes:
+1. Playback Takeover: safely resolved and playing through RAIN Player.
+2. Save Offline: user consent recorded and full-source/live-window capture task running or completed.
+3. Offline verification: content completeness/integrity validated and opened successfully in the shared Offline Player.
+
+Do not mark a video Offline-ready while only partially captured. If RAIN can play a source but cannot legitimately or technically save it, playback may continue, but the Offline limitation must be explicit and tracked as an incomplete playback/offline parity case.
+
+### 16.5 New task breakdown
+
+| Task | Area | Scope | Status | Acceptance |
+|---|---|---|---|---|
+| OV-27 | Persistent Save Offline lifecycle | Decouple accepted save tasks from Player/WebView/Activity/tab lifecycle; reconcile state after process death; preserve post-reboot explicit Resume | **Not yet implemented / source audit required** | VP-AC-22, 26, 31 |
+| OV-28 | Full-source MP4/WebM and HLS VOD | Verify complete-source acquisition independent of watched position; HLS Master/rendition/audio/subtitle parity; integrity and finalization | **Not yet implemented / source audit required** | VP-AC-23, 24, 25, 28 |
+| OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not yet implemented / technical design required** | VP-AC-27 |
+| OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Specification approved; implementation pending** | VP-AC-30 |
+| OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **Specification approved; tests pending** | VP-AC-28, 29 |
+
+These are additions to OV-20–OV-26, not replacements. Do not mark any new task complete based only on documentation or CI.
+
+### 16.6 Acceptance and test requirements
+
+See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-AC-22 through VP-AC-31. Add corresponding real-device cases to Phase 6 Batch E, but execute them only after the authorized update is installed and its version recorded.
+
+### 16.7 Scope and safety
+
+- No DRM/protected-source decryption or access-control bypass; no cookies, Authorization headers or credentials forwarded to playback/capture workers.
+- A playback source does not automatically prove Offline Save authorization.
+- Keep existing architecture, private managed storage, repository, notification/retry/retention rules, app identity, Keystore, Signing Certificate and Release workflow.
+- This documentation update does not authorize PR merge, Official APK creation/publication, or release workflow changes.
+
