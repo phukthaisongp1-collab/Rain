@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** CEO-approved integrated Player + Offline Save scope; PR #83 source implementation and Android Build #1017 are verified on exact head `8055eb5e78474e4213e710ec022cd6ada41445b3`; dual timeline, bounded Pause buffering, safe redirects, exact-source handoff, live playback state/seekability, and Save Offline wording are implemented. HLS Live Offline capture and HLS alternate audio/subtitle Offline parity remain open.
+- **Status:** PR #83 implementation head `cc2acfe04a0c52aecea7c77f6498d51362043f18` passed Android Build #1034 (run `46593455166`) on the exact commit, including lint, Debug APK, unit tests, KVM, Android 16 instrumentation and install/launch smoke. Physical-device acceptance remains pending. HLS Live Offline capture and HLS alternate audio/subtitle Offline parity remain open.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -58,21 +58,22 @@ These are existing source-level capabilities, not physical-device verified claim
 - HLS Offline Save remains narrower than HLS playback: a selected finite media playlist can be captured; HLS Master with separate audio renditions and HLS Live capture are not yet saved Offline. The UI must state this limitation and must never mark an incomplete item READY.
 - Finite direct MP4/WebM Save Offline uses Android DownloadManager to acquire the full source independently of the watched position. HLS VOD uses the existing foreground service and segment downloader.
 - The shared Player now exposes actual buffered position, renders red played progress and gray buffered-ahead progress, and uses a bounded 120-second maximum ahead-buffer. Device behavior still requires physical-device acceptance.
-- The 0.1.7 branch has not yet passed exact-head CI after the latest code commits; no physical-device playback or visual acceptance has been performed.
+- Exact-head Android Build #1034 passed on `cc2acfe04a0c52aecea7c77f6498d51362043f18`; no physical-device playback or visual acceptance has been performed.
 ## 3. Required playback flow
 
-1. User taps Play on a website video.
-2. RAIN detects a candidate source and checks whether it is supported for native playback.
-3. For a supported source, pause the website video immediately to prevent overlapping playback.
-4. Show the RAIN **Save Offline / เก็บไว้ดูออฟไลน์** choice:
-   - **Save Offline:** start the existing explicit save/validation flow as an independent persistent task; do not delay or cancel RAIN playback while the user confirms saving.
-   - **Not now:** do not enqueue an Offline Save task.
-5. In either choice, start the same shared `RainPlayerView` with the supported source.
-6. Hide/disable the website video only after the RAIN handoff has been accepted; ensure only one player is audible/visible.
-7. If the user closes RAIN Player, restore the website element and resume it only when that is the intended close behavior. Never resume the site player after a successful handoff while RAIN Player is still active.
-8. If the source is unsupported or cannot be resolved safely, do not claim that takeover succeeded. Leave the website playback recoverable and show a clear, non-misleading limitation state where appropriate.
+1. **Online inline/small video:** leave playback in the website's player. Inline play/playing/metadata events only update the observed source; they do not trigger takeover or a Save Offline prompt.
+2. **Website fullscreen:** when the active WebView enters native fullscreen, start a five-second timer. If fullscreen exits before the timer expires, cancel the pending prompt.
+3. After five seconds in fullscreen, show one modal **Save Offline / เก็บไว้ดูออฟไลน์** prompt. The website video continues playing behind it.
+4. Keep the prompt visible until explicit **Accept / ยอมรับ** or **Decline / ไม่ยอมรับ**. Back, outside taps, timeout, fullscreen exit, or source changes must not dismiss or stack the prompt.
+5. Continue observing the active video source while the prompt is visible. If the source changes, apply the user's eventual choice to the latest source observed for that WebView.
+6. **Accept:** start the existing explicit Save Offline eligibility/confirmation flow and attempt takeover through the shared `RainPlayerView`.
+7. **Decline:** do not enqueue a Save Offline task, but still attempt takeover through the same shared `RainPlayerView`.
+8. Apply the same fullscreen rule to all video types, including advertisements; do not classify ads separately from movies.
+9. Pause the website element only after the user chooses and the current source passes exact-source validation. Hide/disable the website video only after successful handoff so only one player is audible/visible.
+10. If the source is unsupported or cannot be resolved safely, leave website playback recoverable and report the limitation honestly.
+11. Offline videos always use the existing shared `RainPlayerView` in compact and fullscreen layouts.
 
-The Save Offline choice must never decide which Player is used. Both choices use RAIN Player for supported sources. Website playback is only taken over inside RAIN; this does not register RAIN as an Android-wide/system-wide player.
+The Save Offline choice never decides which Player is used. Both choices attempt the same RAIN Player for supported sources. This takeover applies only inside RAIN and does not register RAIN as an Android-wide/system-wide player. Section 14 is the detailed authoritative acceptance specification.
 
 ## 4. Source detection and handoff requirements
 
@@ -407,3 +408,10 @@ This section supersedes earlier wording in this specification that could be inte
 - **VP-AC-48:** Unsupported or unsafe sources remain recoverable in the website player; no source validation, DRM, authentication, paywall, token, or access-control safeguard is weakened.
 
 These requirements apply to PR #83 / target 0.1.7. They do not authorize PR merge or Official APK/Release publication.
+
+
+## 15. Latest exact-head CI verification — 2026-12-01
+
+- PR #83 head `cc2acfe04a0c52aecea7c77f6498d51362043f18` passed Android Build #1034 (run `46593455166`).
+- All automated workflow stages passed: lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload.
+- This does not replace Phase 6 physical-device acceptance. HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity remain open implementation gaps.
