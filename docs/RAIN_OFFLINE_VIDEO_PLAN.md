@@ -620,7 +620,7 @@ This section supersedes the older OV-28/OV-29 statements in Sections 16.5, 18.4,
 - Missing sequence windows, sequence regression/overflow, source-rendition changes during recovery, unsupported playlist features and incomplete rendition sets fail closed; they are not marked READY.
 - Package asset copies, local playlists and capture-state files use same-directory temporary files and rename-based replacement so an interrupted write does not first delete the previous committed file.
 - HLS parser and package validator reject malformed/empty master playlists, dangling rendition groups, invalid AUDIO/SUBTITLES attributes, missing subtitle playlist URIs, nested master renditions, unfinished media playlists, missing local assets and unsafe/network references.
-- `VideoRepository.markReadyPackage` remains the only HLS package READY transition. `VideoLibraryActivity` validates/deletes package directories and applies the existing 7-day/Like retention rules. `VideoPlayerActivity` opens the local master playlist through the existing shared `RainPlayerView` / Media3 engine; legacy single-file HLS MP4 entries remain supported.
+- HLS package readiness uses a two-stage state transition: after structural validation, `VideoRepository.markPackagePendingPlaybackValidation` stores `PENDING_PLAYER_VALIDATION`; the item is opened through the existing `VideoPlayerActivity` / shared `RainPlayerView`; Media3 `STATE_READY` triggers `VideoRepository.markReadyPackage`, which revalidates managed path, package size and SHA-256 before setting READY. Playback prepare failure marks the pending package corrupted, never READY. `markReadyPackage` remains the only HLS package READY transition. `VideoLibraryActivity` validates/deletes package directories and applies the existing 7-day/Like retention rules. Legacy single-file HLS MP4 entries remain supported.
 - Existing DNS/socket/redirect checks, token/private/authenticated-source restrictions, no-WebView-credential-forwarding rule, DRM/SAMPLE-AES restrictions, exact source identity and explicit post-reboot Resume behavior remain in force.
 
 ### Review and verification status
@@ -631,3 +631,13 @@ This section supersedes the older OV-28/OV-29 statements in Sections 16.5, 18.4,
 - Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Build #1069 on an older head is historical evidence only.
 - CI success will establish lint/build/unit/emulator evidence only. HLS-P01–P05, HLS-L01–L08 and the applicable Phase 6 A–F physical-device cases remain Not run until the authorized 0.1.7 update is installed and its version/build recorded.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
+
+
+### Shared-player READY validation gate — 2026-12-01
+
+- The earlier implementation note that READY occurred before shared-player open validation is superseded by the current PR #83 source.
+- A completed HLS package is first stored as `PENDING_PLAYER_VALIDATION`; it is not counted as READY, liked, or subject to the 7-day retention clock yet.
+- Opening the pending entry uses the one existing shared Player. `RainPlayerView` reports successful preparation only after Media3 reaches `STATE_READY`; `VideoPlayerActivity` then calls `VideoRepository.markReadyPackage` on its persistence worker.
+- The repository revalidates that the package remains inside managed storage and that its complete playlist graph, byte size and SHA-256 still match the committed record. Only then does it set READY and begin the normal retention period.
+- A shared-player preparation error marks the pending package corrupted and leaves it unavailable as a READY offline video. No parallel/second Player or engine is created.
+- Unit coverage confirms direct READY promotion from the transfer state is rejected and the pending-validation state is required. Device-level successful open and offline track behavior remain in Phase 6 and are not claimed from unit tests.
