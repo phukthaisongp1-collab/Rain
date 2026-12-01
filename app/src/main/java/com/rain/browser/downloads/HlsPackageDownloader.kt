@@ -130,7 +130,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                         line.startsWith("#EXT-X-MEDIA-SEQUENCE:", true) ->
                             sequence = line.substringAfter(':').toLongOrNull() ?: 0L
                         line.startsWith("#EXT-X-MAP:", true) ->
-                            mapName = URI_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                            mapName = MAP_URI_PATTERN.find(line)?.groupValues?.get(1)
                         line.startsWith("#EXTINF:", true) ->
                             duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull()
                         line.isNotBlank() && !line.startsWith("#") && duration != null -> {
@@ -498,6 +498,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
 
     companion object {
         private val RECORD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
+        private val MAP_URI_PATTERN = Regex("""URI="([^"]+)"""")
 
         fun deleteManagedPackageArtifacts(managedDirectory: File, recordId: String): Boolean {
             if (!recordId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return false
