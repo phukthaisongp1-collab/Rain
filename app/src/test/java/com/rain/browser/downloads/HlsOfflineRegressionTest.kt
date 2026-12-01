@@ -46,6 +46,32 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun treatsBlankAudioUriAsInBandAndRejectsBlankSubtitleUri() {
+        val master = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Embedded",URI=""
+            #EXT-X-STREAM-INF:BANDWIDTH=1280000,AUDIO="audio"
+            video.m3u8
+        """.trimIndent()
+        val parsed = HlsPlaylistParser.parse(
+            "https://media.example/master.m3u8",
+            master
+        ) as HlsParsedPlaylist.Master
+        assertNull(parsed.renditions.single().url)
+        assertEquals("audio", parsed.variants.single().audioGroup)
+
+        val invalidSubtitles = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI=""
+            #EXT-X-STREAM-INF:BANDWIDTH=1280000,SUBTITLES="subs"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", invalidSubtitles)
+        }
+    }
+
+    @Test
     fun parsesMediaSequenceAes128AndInitializationMap() {
         val content = """
             #EXTM3U
