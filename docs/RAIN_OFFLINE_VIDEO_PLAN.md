@@ -592,3 +592,18 @@ These are implementation gaps, not merely device-test gaps. OV-28 and OV-29 rema
 - OV-29 HLS Live Offline capture remains not implemented. OV-28 separate HLS audio/subtitle Offline rendition parity remains not implemented.
 - Physical-device acceptance remains Not run. Run Phase 6 only after an authorized 0.1.7 update is installed over the existing RAIN app and its version/build is recorded.
 - PR #83 remains Draft/open/unmerged. No PR merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized by this update.
+
+
+## 30. CEO-approved HLS Offline Package architecture — 2026-12-01
+
+The CEO approved a hybrid storage model for the remaining Offline HLS work:
+
+- MP4/WebM remain single managed media files and continue using the existing direct-download path.
+- HLS VOD is stored as a managed HLS package: a local master/media playlist plus verified media segments, initialization maps, and supported alternate audio/subtitle rendition assets.
+- HLS Live capture uses the same package format. Capture begins only after explicit user acceptance, follows the live playlist window from that point forward, de-duplicates media sequence/discontinuity identities, and finalizes a finite local playlist on explicit Stop or a valid stream end. No pre-capture history is claimed.
+- Offline playback continues through the existing shared RAIN Player / Media3 HLS playback path. No second Player, repository/database, or transfer manager is permitted.
+- Package readiness requires every referenced local asset to exist, pass managed-path and integrity checks, and the packaged playlist to open in the shared Player. Partial packages are never READY.
+- Cancellation, network loss, process death, storage exhaustion, source expiry, unsupported LL-HLS, DRM, authentication, tokenized/private resources, and unsafe redirects must fail safely or remain recoverable; never bypass website access controls or forward WebView credentials.
+- Existing retention, Like/Unlike, exact source URL identity, explicit post-reboot Resume, and private managed storage rules remain in force. Package deletion must be path-validated and atomic at the metadata/state boundary.
+
+Implementation is authorized on PR #83. This decision records architecture approval only; implementation, automated verification, integrated acceptance review, and physical-device acceptance remain separate gates.
