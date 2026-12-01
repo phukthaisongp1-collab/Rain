@@ -416,7 +416,7 @@ class HlsOfflineRegressionTest {
         val webm = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
 
         assertEquals(VideoContainerValidator.Container.MP4, VideoContainerValidator.detect(mp4))
-        assertEquals(VideoContainerValidator.Container.WEBM, VideoContainerValidator.detect(webm))
+        assertEquals(VideoContainerValidator.Container.EBML, VideoContainerValidator.detect(webm))
         assertEquals(
             VideoContainerValidator.Container.UNKNOWN,
             VideoContainerValidator.detect(byteArrayOf(1, 2, 3))

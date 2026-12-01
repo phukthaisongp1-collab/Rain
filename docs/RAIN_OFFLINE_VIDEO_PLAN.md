@@ -720,3 +720,49 @@ This section supersedes older task-table entries above that say exact-head CI is
 **Physical-device acceptance:** OV-08, OV-19, OV-31 end-to-end parity, VP-AC-17 onward, HLS-P01–P12, HLS-L01–L11 and Phase 6 remain Not run until the authorized 0.1.7 update is installed over the existing app and the installed version/build are recorded. CI success is not a substitute for those tests.
 
 PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, signing identity, application ID or Release workflow change is authorized.
+
+
+## 25. Online fullscreen takeover reliability correction — 2026-12-01 21:32 ICT
+
+**Owner-approved behavior correction**
+
+- Website inline/small video continues using the website player.
+- Entering native WebView fullscreen immediately attempts takeover by the existing shared RAIN Player; the previous five-second Save Offline prompt is removed from the playback path.
+- The source-notification and fullscreen event order are both handled: use the latest source snapshot when fullscreen begins, and also attempt takeover if a source notification arrives after fullscreen has begun.
+- Save Offline is now a separate explicit action. Fullscreen playback takeover does not create a download or HLS package.
+- Keep exact-source validation, pause confirmation, pending-handoff de-duplication, and website fallback. Unsupported sources must remain recoverable in the website player.
+- Offline playback continues through the same shared RainPlayerView / PlayerEngine / Media3 path.
+
+**Implementation status at 2026-12-01 21:32 ICT**
+
+- Source change implemented on branch `fix/player-fullscreen-handoff-0.1.8`, starting from main `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- MainActivity now attempts takeover directly from both the fullscreen callback and a later active-source notification; the five-second prompt/timer code has been removed.
+- Player specification updated with VP-AC-56–VP-AC-62.
+- Exact-head CI and PR review are pending. No merge or Official APK/Release is authorized by this implementation.
+- Physical-device acceptance remains separate and must verify both source-event orderings, supported/unsupported sources, playback continuity and return-to-page behavior.
+
+
+## 26. Shared RAIN Player broad format compatibility — 2026-12-01
+
+The CEO approved a broad compatibility plan using the existing Media3 engine plus the Media3 FFmpeg audio decoder extension (Option B). This is specification/investigation only; no decoder implementation or binary is authorized by this section.
+
+- Keep the shared `RainPlayerView` / `PlayerEngine` / `Media3PlayerEngine` path for Online and Offline playback.
+- The official Media3 FFmpeg extension is an audio renderer only; it does not provide universal video decoding or every container demuxer.
+- Platform decoders remain preferred. Additional extractors, decoder extensions, subtitle paths and streaming modules must be assessed individually.
+- Use lawful redistributable, public-domain or self-generated samples and record container/codec/profile/subtitle/encryption/device evidence before marking a format Verified.
+- Complete LGPL/GPL/nonfree, source/relinking/notice and codec patent review before packaging FFmpeg binaries.
+- Preserve Offline authorization, managed storage validation, HLS safeguards, DRM/authentication/paywall/token restrictions and website fallback.
+- See Section 23 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the compatibility matrix and FC-AC-01–FC-AC-13 acceptance criteria.
+
+
+## 27. Implemented broad-format support and shared-player validation — 2026-12-01
+
+This section supersedes the Section 26 planning-only statement following the owner's explicit authorization to implement all related RAIN Player files.
+
+- The shared Media3 engine now loads the pinned FFmpeg audio decoder extension (AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD) as a fallback renderer; platform decoders remain preferred.
+- Direct-download video files move to `PENDING_PLAYER_VALIDATION` after container/MIME/size/SHA-256 checks. They become READY only after the existing shared Media3 Player reaches `STATE_READY` and the repository revalidates managed path, container, size and SHA-256.
+- Local video files can be selected through Android Storage Access Framework and are played from the granted `content://` URI by the same `VideoPlayerActivity` / `RainPlayerView` / `Media3PlayerEngine`. No broad storage permission or second player is introduced.
+- Container signature and MIME validation covers MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS. ASF/WMV remain outside the verified set.
+- HLS package READY gating, Offline authorization, managed storage validation, DNS/redirect checks, token restrictions and DRM/authentication/paywall protections remain unchanged.
+- Third-party LGPL/Apache/MIT texts are packaged in app assets and accessible from Settings. Final LGPL relinking/source compliance and codec patent review remain required before public distribution.
+- See Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the implementation record and FC-AC-01–FC-AC-18 acceptance criteria.

@@ -133,7 +133,7 @@ record "Android API level verified: $api_level"
 } | tee "$devices_file"
 
 record "Running Android 16 instrumentation tests, including WebView Provider verification."
-./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest
+./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest,com.rain.browser.player.Media3FfmpegDecoderInstrumentedTest
 
 record "Capturing selected WebView Provider diagnostics."
 adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || fail "WEBVIEW_PROVIDER_QUERY_FAILED" "Unable to capture Android WebView update service diagnostics."

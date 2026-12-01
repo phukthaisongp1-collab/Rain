@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -82,11 +84,41 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+val ffmpegAarDependency =
+    "io.github.flowvid:flowvid-media3-ffmpeg:${libs.versions.media3.ffmpeg.get()}@aar"
+
+val ffmpegArtifactVerification = configurations.create("ffmpegArtifactVerification") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+dependencies.add(ffmpegArtifactVerification.name, ffmpegAarDependency)
+
+val verifyPinnedFfmpegArtifact = tasks.register("verifyPinnedFfmpegArtifact") {
+    inputs.files(ffmpegArtifactVerification)
+    doLast {
+        val artifact = ffmpegArtifactVerification.singleFile
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(artifact.readBytes())
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        val expected = "358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c"
+        check(digest == expected) {
+            "Pinned Media3 FFmpeg AAR checksum mismatch. Expected $expected but received $digest."
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(verifyPinnedFfmpegArtifact)
+}
+
 dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.decoder)
+    implementation(ffmpegAarDependency)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.datasource.okhttp)
     testImplementation(libs.junit)

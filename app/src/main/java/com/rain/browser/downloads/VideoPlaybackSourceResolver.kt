@@ -1,11 +1,15 @@
 package com.rain.browser.downloads
 
 import java.net.URI
-import java.util.Locale
 
 enum class VideoPlaybackFormat {
     MP4,
     WEBM,
+    MATROSKA,
+    AVI,
+    FLV,
+    MPEG_TS,
+    MPEG_PS,
     HLS
 }
 
@@ -39,13 +43,20 @@ object VideoPlaybackSourceResolver {
         )
     }
 
-
     private fun resolveDirect(source: String): ResolvedVideoPlaybackSource {
         val validated = VideoSourceValidator.validate(source)
-        val format = when (validated.mimeType.lowercase(Locale.ROOT)) {
-            "video/mp4" -> VideoPlaybackFormat.MP4
-            "video/webm" -> VideoPlaybackFormat.WEBM
-            else -> throw IllegalArgumentException("Only public MP4 and WebM sources are supported.")
+        val format = when (validated.container) {
+            VideoContainerValidator.Container.MP4 -> VideoPlaybackFormat.MP4
+            VideoContainerValidator.Container.EBML -> {
+                if (validated.mimeType == "video/webm") VideoPlaybackFormat.WEBM
+                else VideoPlaybackFormat.MATROSKA
+            }
+            VideoContainerValidator.Container.AVI -> VideoPlaybackFormat.AVI
+            VideoContainerValidator.Container.FLV -> VideoPlaybackFormat.FLV
+            VideoContainerValidator.Container.MPEG_TS -> VideoPlaybackFormat.MPEG_TS
+            VideoContainerValidator.Container.MPEG_PS -> VideoPlaybackFormat.MPEG_PS
+            VideoContainerValidator.Container.UNKNOWN ->
+                throw IllegalArgumentException("Video container is not supported.")
         }
         return ResolvedVideoPlaybackSource(
             url = validated.finalUrl,
@@ -67,6 +78,4 @@ object VideoPlaybackSourceResolver {
             format = VideoPlaybackFormat.HLS
         )
     }
-
-
 }

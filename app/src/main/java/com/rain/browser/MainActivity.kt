@@ -209,11 +209,6 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private val pendingOnlineHandoffs = ConcurrentHashMap.newKeySet<String>()
     private val fullscreenVideoPayloads = WeakHashMap<WebView, JSONObject>()
-    private val fullscreenPromptHandler = Handler(Looper.getMainLooper())
-    private var fullscreenPromptRunnable: Runnable? = null
-    private var fullscreenPromptOwner: WebView? = null
-    private var fullscreenPromptSourceKey: String? = null
-    private var fullscreenPromptDialog: AlertDialog? = null
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
@@ -2470,7 +2465,8 @@ class MainActivity : Activity(), WebViewCallbacks {
             getString(R.string.settings_search_engine, settingsRepository.searchEngine),
             getString(R.string.settings_default_display, settingsRepository.defaultDisplayMode.name),
             getString(R.string.settings_history_retention, settingsRepository.autoClearHistoryDays),
-            getString(R.string.settings_video_display, getString(if (videoFitMode == VideoFitMode.FIT) R.string.video_fit else R.string.video_crop))
+            getString(R.string.settings_video_display, getString(if (videoFitMode == VideoFitMode.FIT) R.string.video_fit else R.string.video_crop)),
+            getString(R.string.settings_open_source_licenses)
         )
         RainAlertDialogBuilder(this).setTitle(R.string.settings_title).setItems(options) { _, which ->
             when (which) {
@@ -2479,8 +2475,55 @@ class MainActivity : Activity(), WebViewCallbacks {
                 2 -> chooseDefaultDisplayMode()
                 3 -> chooseHistoryRetention()
                 4 -> chooseVideoFitMode()
+                5 -> showOpenSourceLicensesDialog()
             }
         }.setNegativeButton(R.string.dialog_close, null).show()
+    }
+
+    private fun showOpenSourceLicensesDialog() {
+        val labels = arrayOf(
+            "FFmpeg · GNU LGPL 2.1",
+            "AndroidX Media · Apache 2.0",
+            "FlowVid build notice",
+            "FlowVid build tooling · MIT",
+            "FFmpeg attribution · LGPL"
+        )
+        val assetNames = arrayOf(
+            "FFmpeg-COPYING.LGPLv2.1.txt",
+            "AndroidX-Media-Apache-2.0.txt",
+            "FlowVid-NOTICE.txt",
+            "FlowVid-MIT-LICENSE.txt",
+            "FFmpeg-NOTICE.txt"
+        )
+        RainAlertDialogBuilder(this)
+            .setTitle(R.string.settings_open_source_licenses)
+            .setItems(labels) { _, index ->
+                showLicenseDocument(labels[index], assetNames[index])
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showLicenseDocument(title: String, assetName: String) {
+        val licenseText = runCatching {
+            assets.open("licenses/$assetName").bufferedReader().use { it.readText() }
+        }.getOrElse {
+            "The license text could not be loaded. See docs/THIRD_PARTY_LICENSES.md in the RAIN source repository."
+        }
+        val scroll = android.widget.ScrollView(this)
+        val content = android.widget.TextView(this).apply {
+            text = licenseText
+            textSize = 12f
+            setTextColor(android.graphics.Color.rgb(236, 247, 255))
+            setTextIsSelectable(true)
+            setPadding(20, 16, 20, 16)
+        }
+        scroll.addView(content)
+        RainAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(scroll)
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
     private fun chooseVideoFitMode() {
@@ -3402,7 +3445,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             "play" -> {
                 val snapshot = JSONObject(payload.toString())
                 fullscreenVideoPayloads[view] = snapshot
-                if (fullscreenOwner === view) scheduleFullscreenSavePrompt(view, snapshot)
+                if (fullscreenOwner === view && tabManager.activeTab?.webView === view) {
+                    validateAndStartOnlinePlayer(view, snapshot)
+                }
             }
             "geometry" -> {
                 if (onlinePlayerWebView === view &&
@@ -3416,96 +3461,9 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
         "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
 
-    private fun fullscreenVideoSessionKey(view: WebView, payload: JSONObject?): String =
-        payload?.let {
-            onlineHandoffKey(view, it.optString("id").trim(), it.optString("src").trim())
-        } ?: "${System.identityHashCode(view)}:fullscreen:unresolved"
-
-    private fun scheduleFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
-        if (fullscreenPromptDialog?.isShowing == true ||
-            fullscreenOwner !== view ||
-            tabManager.activeTab?.webView !== view
-        ) return
-
-        val rawSource = payload?.optString("src")?.trim().orEmpty()
-        val elementId = payload?.optString("id")?.trim().orEmpty()
-        if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
-
-        val sessionKey = fullscreenVideoSessionKey(view, payload)
-        // One five-second timer belongs to the fullscreen session. Source changes
-        // update the latest payload but do not restart or delay the pending prompt.
-        if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null) return
-
-        cancelFullscreenSavePromptTimer()
-        fullscreenPromptOwner = view
-        fullscreenPromptSourceKey = sessionKey
-        val task = Runnable {
-            fullscreenPromptRunnable = null
-            if (fullscreenOwner !== view ||
-                tabManager.activeTab?.webView !== view ||
-                fullscreenPromptDialog?.isShowing == true
-            ) return@Runnable
-            showFullscreenSavePrompt(view, fullscreenVideoPayloads[view] ?: payload)
-        }
-        fullscreenPromptRunnable = task
-        fullscreenPromptHandler.postDelayed(task, 5_000L)
-    }
-
-    private fun cancelFullscreenSavePromptTimer() {
-        fullscreenPromptRunnable?.let(fullscreenPromptHandler::removeCallbacks)
-        fullscreenPromptRunnable = null
-        if (fullscreenPromptDialog?.isShowing != true) {
-            fullscreenPromptOwner = null
-            fullscreenPromptSourceKey = null
-        }
-    }
-
-    private fun showFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
-        if (fullscreenPromptDialog?.isShowing == true) return
-        fullscreenPromptOwner = view
-        fullscreenPromptSourceKey = fullscreenVideoSessionKey(view, payload)
-
-        val dialog = RainAlertDialogBuilder(this)
-            .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
-            .setMessage("วิดีโอจะเล่นต่อระหว่างที่คุณตัดสินใจ")
-            .setPositiveButton("ยอมรับ") { _, _ ->
-                resolveFullscreenSavePrompt(view, payload, saveOffline = true)
-            }
-            .setNegativeButton("ไม่ยอมรับ") { _, _ ->
-                resolveFullscreenSavePrompt(view, payload, saveOffline = false)
-            }
-            .setCancelable(false)
-            .show()
-        dialog.setCanceledOnTouchOutside(false)
-        fullscreenPromptDialog = dialog
-    }
-
-    private fun resolveFullscreenSavePrompt(
-        view: WebView,
-        fallbackPayload: JSONObject?,
-        saveOffline: Boolean
-    ) {
-        val payload = fullscreenVideoPayloads[view] ?: fallbackPayload
-        fullscreenPromptDialog = null
-        fullscreenPromptOwner = null
-        fullscreenPromptSourceKey = null
-        cancelFullscreenSavePromptTimer()
-        if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) return
-        if (payload == null) {
-            Toast.makeText(
-                this,
-                "ไม่พบแหล่งวิดีโอที่ RAIN สามารถนำไปเล่นหรือเก็บออฟไลน์ได้",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-        validateAndStartOnlinePlayer(view, payload, saveOffline)
-    }
-
     private fun validateAndStartOnlinePlayer(
         view: WebView,
         payload: JSONObject,
-        saveOffline: Boolean
     ) {
         val rawSource = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
@@ -3515,12 +3473,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         ) return
 
         if (onlinePlayerWebView === view && onlinePlayerElementId == elementId) {
-            if (onlinePlayerRawSource == rawSource) {
-                if (saveOffline) {
-                    startOfflineSaveForOnlineSource(view, payload, onlinePlayerSource ?: rawSource)
-                }
-                return
-            }
+            if (onlinePlayerRawSource == rawSource) return
             closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
         }
 
@@ -3533,7 +3486,11 @@ class MainActivity : Activity(), WebViewCallbacks {
             }.getOrNull()
 
             runOnUiThread {
-                if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) {
+                if (isFinishing || isDestroyed ||
+                    tabManager.findByWebView(view) == null ||
+                    fullscreenOwner !== view ||
+                    tabManager.activeTab?.webView !== view
+                ) {
                     pendingOnlineHandoffs.remove(handoffKey)
                     return@runOnUiThread
                 }
@@ -3552,10 +3509,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                     rawSource,
                     resolved.url,
                     resolved.mimeType,
-                    resolved.format,
                     payload,
-                    handoffKey,
-                    saveOffline
+                    handoffKey
                 )
             }
         }
@@ -3567,10 +3522,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         rawSource: String,
         source: String,
         mimeType: String,
-        format: VideoPlaybackFormat,
         payload: JSONObject,
-        handoffKey: String,
-        saveOffline: Boolean
+        handoffKey: String
     ) {
         val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
             JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
@@ -3595,9 +3548,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = true)
             pendingOnlineHandoffs.remove(handoffKey)
             startOnlinePlayer(view, elementId, source, mimeType, payload)
-            if (saveOffline) {
-                startOfflineSaveForOnlineSource(view, payload, source, format, tab.title, mimeType)
-            }
         }
     }
 
@@ -4064,7 +4014,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         progressBar.visibility = View.GONE
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
-        scheduleFullscreenSavePrompt(view, fullscreenVideoPayloads[view])
+        fullscreenVideoPayloads[view]?.let { payload ->
+            validateAndStartOnlinePlayer(view, payload)
+        }
     }
 
     override fun onHideCustomView(view: WebView) {
@@ -4081,7 +4033,6 @@ class MainActivity : Activity(), WebViewCallbacks {
         fullscreenCustomView = null
         fullscreenCustomViewCallback = null
         fullscreenOwner = null
-        cancelFullscreenSavePromptTimer()
         requestedOrientation = previousRequestedOrientation
 
         if (notifyWebView) callback?.onCustomViewHidden()

@@ -167,3 +167,84 @@ Preserve those historical records for auditability. For future status changes, a
 ## 8. Quick continuation instruction for the next GPT
 
 > You are continuing the RAIN Browser project in repository phukthaisongp1-collab/Rain. The owner has installed RAIN Browser 0.1.7 (versionCode 8, applicationId com.rain.browser). PRs #78–#83 are merged; latest merge commit is 551fe5a141daa0fd3caa764bcd4c89ae64cb64bf. Android Build #1176 and Signed Release Verification #29 passed on that commit. The signed 0.1.7 APK was delivered as a GitHub Actions artifact, not an Official GitHub Release; v0.1.7 was not published as an Official Release at handoff time. GitHub development through PR #83 is complete, but physical-device acceptance is not fully evidenced. Read this handoff, docs/RAIN_WORKING_RULES_AND_TRACKING.md, the master tracker, and the relevant feature spec before continuing. Ask for or use the owner's latest post-update bug list. Work only on approved scope, use a branch/PR, and do not merge, publish, change signing identity, application ID, or Release workflow without explicit approval. Do not repeat the entire historical audit unless the requested task requires it.
+
+
+---
+
+## 9. Owner-approved RAIN Player fullscreen handoff correction — 2026-12-01 21:32 ICT
+
+This section supersedes older statements in this handoff and the Player specification that require a five-second Save Offline prompt before Online fullscreen takeover.
+
+- Current development branch: `fix/player-fullscreen-handoff-0.1.8`.
+- Base: `main` at `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- Online inline playback remains in the website player. Entering native WebView fullscreen immediately attempts to hand off supported media to the existing shared RAIN Player.
+- Both event orders are handled: an already-known source is handed off when fullscreen starts; a source message received after fullscreen starts triggers the same handoff.
+- No five-second wait or Save Offline prompt is part of playback takeover. Offline saving remains a separate explicit user action.
+- The exact source is still validated and the website video must confirm it has paused before the native Player replaces it. Unsupported sources remain in website playback.
+- Offline playback continues to use the existing shared RainPlayerView / PlayerEngine / Media3 implementation.
+- MainActivity implementation and the Player spec/offline plan have been updated on the branch. Exact-head CI, PR review and physical-device acceptance are pending.
+- PR #86 is a separate documentation PR and remains open/unmerged at the time of this handoff. Do not merge any PR without explicit approval.
+- Preserve the Android Keystore, Signing Certificate, application ID, Release workflow and existing architecture. Do not publish an Official APK/GitHub Release without separate explicit approval.
+
+
+## 10. CEO-approved RAIN Player broad format compatibility — 2026-12-01
+
+- Owner approved Media3 + FFmpeg Extension (Option B), broad compatibility scope.
+- The approved specification and pre-implementation plan are Section 23 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
+- This is planning/specification only: no FFmpeg dependency, native binary or decoder code is included in this documentation update.
+- Media3's official FFmpeg extension is an audio renderer only, not a universal video decoder or demuxer. Container/video compatibility remains extractor-, codec-, profile-, device- and ABI-dependent.
+- Complete source/toolchain/decoder pinning and LGPL/GPL/nonfree, source/relinking/notice and codec patent review before packaging binaries.
+- Keep the existing shared Player architecture and all protected source/download/security boundaries. No second engine, DRM/access-control bypass, signing/release changes, APK publication or PR merge is authorized.
+- PR #87 remains the working Player branch for consolidating approved Player changes before one review/merge decision.
+
+
+## 11. RAIN Player broad compatibility implementation authorization — 2026-12-01
+
+The owner superseded the Section 10 planning-only boundary and authorized implementation of all related files. This section also supersedes the earlier Section 6 bullet that deferred any expansion beyond the approved video-format matrix; the current approved scope is recorded in Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
+
+- FFmpeg audio extension integrated in the existing Media3 engine using the pinned FlowVid AAR, SHA-256 verification and pinned source/toolchain evidence.
+- Audio decoder coverage: AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. Platform renderers remain preferred; no FFmpeg video decoder or GPL/nonfree component is included.
+- Expanded direct file container validation and SAF local video picker use the existing shared RAIN Player. Direct offline downloads remain pending until successful Media3 prepare and second SHA-256/path/container validation.
+- License texts and in-app Settings license viewer are included. Public release remains blocked pending final LGPL Section 6 and codec patent review.
+- Exact latest-head CI and physical-device acceptance are pending separately. No merge, Official APK, GitHub Release, signing or release-workflow change is authorized.
+- Authoritative implementation record: Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
+
+
+
+## 12. Current continuation checkpoint — 2026-12-02 (supersedes earlier pending CI snapshots)
+
+This section is the latest verified handoff checkpoint for continuity across ChatGPT freezes, app restarts or a different GPT/Developer taking over. Always check the live PR and workflow state before making a new change.
+
+### Verified GitHub state
+
+- Repository: `phukthaisongp1-collab/Rain`.
+- Active Player PR: [#87](https://github.com/phukthaisongp1-collab/Rain/pull/87), open, not merged, mergeable=true at the time of this checkpoint.
+- Branch: `fix/player-fullscreen-handoff-0.1.8`.
+- Exact PR head verified: `720e33f351546004e0467d83dea68cadc1cad94a`.
+- PR #87 scope: immediate Online fullscreen handoff, shared Player seeking, Media3 + pinned FFmpeg audio fallback, broader local/container handling, local video picker, offline file validation and licensing notices.
+- Android Build #1292 / run `46721097630`: completed with conclusion SUCCESS on the exact PR head above.
+- Verified CI steps: lint + Debug APK assemble, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke tests and diagnostics upload. All job steps completed successfully.
+- PR #86 (UI redesign report) remains open and unmerged. Do not assume it has been merged.
+- PR #85 UI implementation is merged; physical-device visual acceptance remains separate.
+
+### Current completion assessment
+
+- **GitHub source/CI:** latest verified PR #87 head passes the listed CI workflow.
+- **License/distribution gate:** NOT fully signed off. Final LGPL Section 6 corresponding-source/relinking review and codec patent review remain outstanding. CI checksum verification does not independently rebuild the upstream AAR from source.
+- **Physical-device acceptance:** NOT performed/recorded for this candidate. Must occur only after an owner-authorized update is installed over the existing app.
+- **Merge/release:** PR #87 is NOT merged. No Official APK/GitHub Release is authorized or published by this checkpoint.
+- **No claim of universal media compatibility:** FFmpeg in this build is an audio fallback only (AC-3, E-AC-3, DTS/DTS-HD, MLP, TrueHD). It adds no FFmpeg video decoder or container demuxer. Actual video support remains dependent on Media3 extractors, Android codecs, profiles, ABI and device.
+
+### Mandatory next steps for the next GPT/Developer
+
+1. Read this handoff, `docs/RAIN_WORKING_RULES_AND_TRACKING.md`, `docs/RAIN_VIDEO_PLAYER_SPEC.md` Sections 23–24, `docs/RAIN_OFFLINE_VIDEO_PLAN.md` Section 27, and `docs/THIRD_PARTY_LICENSES.md`.
+2. Refresh live PR #87 metadata, exact head SHA, changed files and workflow runs before editing; do not rely on this dated snapshot alone.
+3. Complete a source-based LGPL Section 6/relinking and third-party notice audit for the exact pinned FlowVid AAR; separately record codec patent considerations. Do not claim legal clearance without adequate evidence.
+4. Review implementation and tests against the owner-approved acceptance criteria. Fix only evidenced issues within the approved scope.
+5. Update this handoff and the relevant feature tracker/spec whenever a material task, commit, CI result, limitation or approval changes. Include timestamp, branch, PR, exact SHA, changed files, test evidence, unresolved risks and the next concrete action.
+6. Do not merge PR #87 or #86, publish an APK/Release, change signing identity, application ID or Release workflow without separate explicit owner approval.
+7. Keep physical-device testing separate from GitHub CI and perform it only after the authorized update is installed.
+
+### Continuity/reporting rule
+
+Because the ChatGPT mobile app may freeze or a conversation may be resumed by another GPT, every substantial work session must leave a durable GitHub handoff update before stopping. At the beginning of a resumed session, the next GPT must read the latest handoff and verify live GitHub state. Never infer that work was completed merely because a previous assistant said it was; use repository commits, PR state and CI evidence.

@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
- * Verifies a public, directly accessible MP4/WebM response without site cookies
+ * Verifies a public, directly accessible video response without site cookies
  * or credentials. Redirects and every resolved address are checked natively.
  */
 object VideoSourceValidator {
@@ -30,8 +30,8 @@ object VideoSourceValidator {
                 readTimeout = READ_TIMEOUT_MILLIS
                 requestMethod = "GET"
                 useCaches = false
-                setRequestProperty("Range", "bytes=0-31")
-                setRequestProperty("Accept", "video/mp4, video/webm")
+                setRequestProperty("Range", "bytes=0-${CONTAINER_PREFIX_BYTES - 1}")
+                setRequestProperty("Accept", "video/*")
                 setRequestProperty("Accept-Encoding", "identity")
                 setRequestProperty("Connection", "close")
             }
@@ -69,16 +69,20 @@ object VideoSourceValidator {
                     }
                 }
 
-                val mimeType = connection.contentType.orEmpty()
+                val rawMimeType = connection.contentType.orEmpty()
                     .substringBefore(';').trim().lowercase(Locale.ROOT)
-                require(mimeType == "video/mp4" || mimeType == "video/webm") {
-                    "Only directly accessible MP4 and WebM media are supported."
+                val normalizedMime = VideoContainerValidator.normalizeMimeType(rawMimeType)
+                val genericMime = rawMimeType.isBlank() ||
+                    rawMimeType == "application/octet-stream" ||
+                    rawMimeType == "binary/octet-stream"
+                require(normalizedMime != null || genericMime) {
+                    "Only recognized video media content types are supported."
                 }
 
                 val contentLength = if (responseCode == HttpURLConnection.HTTP_PARTIAL) {
                     connection.getHeaderField("Content-Range")
-                        .substringAfterLast('/')
-                        .toLongOrNull() ?: connection.contentLengthLong
+                        ?.substringAfterLast('/')
+                        ?.toLongOrNull() ?: -1L
                 } else {
                     connection.contentLengthLong
                 }
@@ -88,11 +92,13 @@ object VideoSourceValidator {
 
                 val prefix = connection.inputStream.use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
                 val container = VideoContainerValidator.detect(prefix)
-                val matchesMime = (mimeType == "video/mp4" &&
-                    container == VideoContainerValidator.Container.MP4) ||
-                    (mimeType == "video/webm" &&
-                        container == VideoContainerValidator.Container.WEBM)
-                require(matchesMime) { "Video response content does not match its declared container type." }
+                val mimeType = normalizedMime
+                    ?: VideoContainerValidator.mimeTypeForPath(current.path)
+                    ?: VideoContainerValidator.mimeTypeForContainer(container)
+                    ?: throw IllegalArgumentException("Video source container is not supported.")
+                require(VideoContainerValidator.matchesMime(mimeType, container)) {
+                    "Video response content does not match its declared container type."
+                }
 
                 return ValidatedSource(
                     finalUrl = current.toString(),
@@ -163,7 +169,7 @@ object VideoSourceValidator {
     private const val CONNECT_TIMEOUT_MILLIS = 8_000
     private const val READ_TIMEOUT_MILLIS = 8_000
     private const val MAX_REDIRECTS = 5
-    private const val CONTAINER_PREFIX_BYTES = 32
+    private const val CONTAINER_PREFIX_BYTES = 376
     private const val MIN_CONTAINER_BYTES = 8L
     private const val MAX_HEADER_LENGTH = 1_024
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)

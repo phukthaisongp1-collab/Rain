@@ -10,8 +10,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import java.io.File
 import java.util.Locale
@@ -39,6 +41,8 @@ class Media3PlayerEngine(
     )
 
     private val trackSelector = DefaultTrackSelector(context.applicationContext)
+    private val renderersFactory = DefaultRenderersFactory(context.applicationContext)
+        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
     private val loadControl = DefaultLoadControl.Builder()
         // Allow useful ahead-buffering while respecting Media3's track-based memory target.
         .setBufferDurationsMs(
@@ -49,7 +53,7 @@ class Media3PlayerEngine(
         )
         .setPrioritizeTimeOverSizeThresholds(false)
         .build()
-    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext, renderersFactory)
         .setTrackSelector(trackSelector)
         .setLoadControl(loadControl)
         .setMediaSourceFactory(
@@ -57,7 +61,8 @@ class Media3PlayerEngine(
                 DefaultDataSource.Factory(
                     context.applicationContext,
                     HlsHttpClient.media3DataSourceFactory()
-                )
+                ),
+                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
             )
         )
         .build()

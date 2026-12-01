@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
+import android.provider.OpenableColumns
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -31,6 +32,7 @@ import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
+import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsSegmentDownloader
 import com.rain.browser.downloads.HlsPackageDownloader
@@ -121,8 +123,15 @@ class VideoLibraryActivity : Activity() {
             textSize = 20f
             setTextColor(Color.WHITE)
         }
+        val openLocalVideo = Button(this).apply {
+            styleNeonButton(this)
+            text = getString(R.string.video_open_local_file)
+            textSize = 11f
+            setOnClickListener { openLocalVideoPicker() }
+        }
         header.addView(back)
-        header.addView(title)
+        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(openLocalVideo)
         root.addView(header)
 
         searchInput = EditText(this).apply {
@@ -159,6 +168,79 @@ class VideoLibraryActivity : Activity() {
             cleanupExpiredVideos()
         }
         handler.post(refreshTask)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openLocalVideoPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "video/*",
+                    "application/octet-stream",
+                    "application/x-matroska"
+                )
+            )
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        runCatching { startActivityForResult(intent, REQUEST_OPEN_LOCAL_VIDEO) }
+            .onFailure {
+                android.widget.Toast.makeText(
+                    this,
+                    getString(R.string.video_open_local_file_failed),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_OPEN_LOCAL_VIDEO || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        if (!uri.scheme.equals("content", true)) {
+            android.widget.Toast.makeText(
+                this,
+                getString(R.string.video_local_file_unsupported),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        if ((data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+            android.widget.Toast.makeText(
+                this,
+                getString(R.string.video_local_file_unsupported),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        val title = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                } else {
+                    null
+                }
+            }
+        }.getOrNull().orEmpty().ifBlank { "วิดีโอ" }
+        val mimeType = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+        startActivity(Intent(this, VideoPlayerActivity::class.java).apply {
+            putExtra(VideoPlayerActivity.EXTRA_CONTENT_URI, uri.toString())
+            putExtra(VideoPlayerActivity.EXTRA_TITLE, title)
+            putExtra(VideoPlayerActivity.EXTRA_MIME_TYPE, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        })
     }
 
     private fun cleanupExpiredVideos() {
@@ -356,8 +438,7 @@ class VideoLibraryActivity : Activity() {
             }
             row.addView(deleteButton)
             if (record.status == VideoStatus.READY ||
-                (record.mimeType == HLS_MEDIA_MIME_TYPE &&
-                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION)
+                record.status == VideoStatus.PENDING_PLAYER_VALIDATION
             ) {
                 row.isClickable = true
                 row.setOnClickListener { openReadyVideo(record) }
@@ -413,9 +494,9 @@ class VideoLibraryActivity : Activity() {
 
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
-        val isPendingHlsValidation = record.mimeType == HLS_MEDIA_MIME_TYPE &&
-            record.status == VideoStatus.PENDING_PLAYER_VALIDATION
-        if (record.status != VideoStatus.READY && !isPendingHlsValidation) return
+        val isPendingPlayerValidation = record.status == VideoStatus.PENDING_PLAYER_VALIDATION
+        val isPendingHlsValidation = record.mimeType == HLS_MEDIA_MIME_TYPE && isPendingPlayerValidation
+        if (record.status != VideoStatus.READY && !isPendingPlayerValidation) return
         val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE && file.isDirectory) {
             runCatching {
                 val validation = HlsPackageValidator.validate(file)
@@ -423,14 +504,31 @@ class VideoLibraryActivity : Activity() {
                     validation.checksumSha256 == record.checksumSha256
             }.getOrDefault(false)
         } else {
-            file.isFile && file.length() > 0L && file.length() == record.sizeBytes
+            val container = runCatching {
+                file.inputStream().use { it.readNBytes(376) }
+            }.getOrNull()?.let(VideoContainerValidator::detect)
+                ?: VideoContainerValidator.Container.UNKNOWN
+            val expectedMime = VideoContainerValidator.normalizeMimeType(record.mimeType)
+                ?: if (record.status == VideoStatus.READY) {
+                    VideoContainerValidator.mimeTypeForContainer(container)
+                } else {
+                    null
+                }
+            file.isFile && file.length() > 0L &&
+                file.length() == record.sizeBytes &&
+                expectedMime != null &&
+                VideoContainerValidator.matchesMime(expectedMime, container)
         }
         if (!valid || !ManagedVideoPathPolicy.isManagedFile(managedDirectory(), file)) {
-            if (isPendingHlsValidation) {
+            if (isPendingPlayerValidation) {
                 repository.markCorrupted(
                     record.id,
                     file,
-                    "HLS package is missing or failed integrity validation."
+                    if (isPendingHlsValidation) {
+                        "HLS package is missing or failed integrity validation."
+                    } else {
+                        "Video file is missing or failed container validation."
+                    }
                 )
                 handler.removeCallbacks(refreshTask)
                 handler.post(refreshTask)
@@ -608,6 +706,7 @@ class VideoLibraryActivity : Activity() {
     }
 
     private companion object {
+        const val REQUEST_OPEN_LOCAL_VIDEO = 7314
         const val REFRESH_INTERVAL_MS = 1_500L
         const val THUMBNAIL_WIDTH = 320
         const val THUMBNAIL_HEIGHT = 180

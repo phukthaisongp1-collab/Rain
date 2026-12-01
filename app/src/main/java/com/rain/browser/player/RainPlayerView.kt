@@ -102,6 +102,9 @@ class RainPlayerView(
     private var downX = 0f
     private var downY = 0f
     private var verticalGesture = false
+    private var horizontalGesture = false
+    private var gestureStartPositionMs = 0L
+    private var gestureTargetPositionMs = 0L
     private var lastSeekTapAt = 0L
     private var lastSeekSide = 0
     private var lastSeekDelta = 0L
@@ -399,11 +402,29 @@ class RainPlayerView(
             detector.onTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = event.x; downY = event.y; verticalGesture = false
+                    downX = event.x
+                    downY = event.y
+                    verticalGesture = false
+                    horizontalGesture = false
+                    gestureStartPositionMs = engine?.position() ?: 0L
+                    gestureTargetPositionMs = gestureStartPositionMs
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - downX
                     val dy = event.y - downY
-                    if (abs(dy) > dp(18) && abs(dy) > abs(event.x - downX)) {
+                    if (!verticalGesture && abs(dx) > dp(18) && abs(dx) > abs(dy) &&
+                        ready && engine?.isSeekable() == true && engine?.isLiveStream() != true
+                    ) {
+                        val duration = engine?.duration() ?: 0L
+                        if (duration > 0L) {
+                            horizontalGesture = true
+                            val delta = (dx / surface.width.coerceAtLeast(1).toFloat() * duration).toLong()
+                            gestureTargetPositionMs =
+                                (gestureStartPositionMs + delta).coerceIn(0L, duration)
+                            seekIndicator.text = "${timeText(gestureTargetPositionMs)} / ${timeText(duration)}"
+                            seekIndicator.visibility = View.VISIBLE
+                        }
+                    } else if (!horizontalGesture && abs(dy) > dp(18) && abs(dy) > abs(dx)) {
                         verticalGesture = true
                         val change = (-dy / surface.height.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
                         if (downX < surface.width / 2f) {
@@ -425,6 +446,14 @@ class RainPlayerView(
                         holding = false
                         runCatching { engine?.setSpeed(restoreSpeed) }
                         showMessage("ความเร็ว ${restoreSpeed}x")
+                    }
+                    if (horizontalGesture) {
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            engine?.seekTo(gestureTargetPositionMs)
+                            onPositionChanged(gestureTargetPositionMs)
+                        }
+                        seekIndicator.visibility = View.GONE
+                        horizontalGesture = false
                     }
                     if (verticalGesture) handler.postDelayed({ verticalGesture = false }, 250L)
                 }
@@ -746,6 +775,7 @@ class RainPlayerView(
     }
 
     fun isPlaying(): Boolean = engine?.isPlaying() == true
+    fun duration(): Long = engine?.duration() ?: 0L
     fun shouldResumePlayback(): Boolean = shouldPlayWhenReady
 
     fun setPlaybackFromPip(playing: Boolean) {

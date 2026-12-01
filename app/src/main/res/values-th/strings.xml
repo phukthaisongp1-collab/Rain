@@ -258,4 +258,8 @@
     <string name="offline_resume_after_reboot_message">มีงานเก็บวิดีโอออฟไลน์ %1$d รายการที่หยุดไว้หลังอุปกรณ์รีสตาร์ต ต้องการเก็บต่อหรือไม่</string>
     <string name="offline_resume_after_reboot_action">เก็บต่อ</string>
     <string name="offline_videos_menu">วิดีโอออฟไลน์</string>
+    <string name="settings_open_source_licenses">ใบอนุญาตซอฟต์แวร์โอเพนซอร์ส</string>
+    <string name="video_open_local_file">เปิดวิดีโอจากเครื่อง</string>
+    <string name="video_open_local_file_failed">ไม่สามารถเปิดหน้าต่างเลือกวิดีโอได้</string>
+    <string name="video_local_file_unsupported">ไฟล์นี้ไม่ใช่รูปแบบวิดีโอที่รองรับหรือไม่สามารถอ่านได้</string>
 </resources>

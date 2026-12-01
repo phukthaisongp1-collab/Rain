@@ -1,31 +1,28 @@
 package com.rain.browser.downloads
 
-import android.media.MediaMetadataRetriever
 import java.io.File
 
-/** Uses Android's media stack to verify that a completed file is actually parseable. */
+/**
+ * Performs a bounded container preflight only.
+ *
+ * Media3 playback through the shared RAIN Player is the authoritative decoder
+ * validation step before a downloaded file can become READY.
+ */
 object VideoMediaInspector {
-    data class Metadata(val durationMs: Long)
+    data class Metadata(
+        val durationMs: Long,
+        val container: VideoContainerValidator.Container
+    )
 
     fun inspect(file: File): Metadata {
         require(file.isFile && file.length() > 0L) { "Video file is missing or empty." }
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(file.absolutePath)
-            val duration = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_DURATION
-            )?.toLongOrNull()
-                ?: throw IllegalArgumentException("Video duration metadata is unavailable.")
-            require(duration > 0L) { "Video duration must be greater than zero." }
-
-            val frame = retriever.getFrameAtTime(
-                0L,
-                MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-            ) ?: throw IllegalArgumentException("Video does not contain a decodable frame.")
-            frame.recycle()
-            return Metadata(duration)
-        } finally {
-            retriever.release()
+        val prefix = file.inputStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+        val container = VideoContainerValidator.detect(prefix)
+        require(container != VideoContainerValidator.Container.UNKNOWN) {
+            "Video container signature is not recognized."
         }
+        return Metadata(durationMs = 0L, container = container)
     }
+
+    private const val CONTAINER_PREFIX_BYTES = 376
 }

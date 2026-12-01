@@ -2,8 +2,8 @@
 
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
-- **Target:** RAIN 0.1.7 follow-up
-- **Status:** PR #83 contains the CEO-approved HLS VOD/Live Package source implementation and critical-path review fixes. Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Physical-device acceptance remains pending.
+- **Target:** RAIN 0.1.8 Player follow-up
+- **Status:** PR #87 consolidates immediate Online fullscreen takeover, broad Media3 compatibility, FFmpeg audio fallback, local video selection, and the direct-download Player-validation gate. Exact-head Android CI and license/relinking review remain required; physical-device acceptance is separate and pending. PR #87 is open/unmerged; no Official APK or GitHub Release is authorized.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -49,17 +49,20 @@ Source inspection found these existing behaviors:
 
 These are existing source-level capabilities, not physical-device verified claims. Preserve them unless a defect is demonstrated and a replacement behavior is documented.
 
-### 2.3 Current implementation gaps after the integrated branch audit
+### 2.3 Current implementation boundaries after the integrated branch audit
 
-- Playback takeover is limited to same-document HTML5 video whose exact `currentSrc/src` resolves to a supported public HTTP(S) MP4/WebM/HLS source. Cross-origin iframe DOM remains inaccessible and is not claimed as supported.
-- Direct MP4/WebM source checks still enforce public URL, MIME/container, redirect, and network-safety rules. This is source eligibility validation, not Save Offline consent or proof of permission.
+- Playback takeover is limited to same-document HTML5 video whose exact `currentSrc/src` resolves to a supported public HTTP(S) direct-media container or supported HLS source. Cross-origin iframe DOM remains inaccessible and is not claimed as supported.
+- Direct-source checks enforce public URL, MIME/container signature agreement, redirect, and network-safety rules for the implemented MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS paths. This is source eligibility validation, not Save Offline consent or proof of permission.
+- Local video selection uses Android Storage Access Framework and the same shared Player; unsupported containers, codecs, profiles, inaccessible URIs and protected media remain conditional or unsupported.
 - Opaque `blob:`, `data:`, and `MediaStream` sources are not handed off. Page-wide PerformanceResourceTiming entries cannot prove which request belongs to one Blob-backed video, so the bridge no longer uses them to guess a source.
 - HLS playback is routed through Media3 and supports compatible VOD/live playlists, variants, and engine-reported audio/subtitle tracks within the existing no-DRM/no-token security boundary.
 - Historical gap statement superseded by Section 18: supported HLS Master audio/subtitle renditions and consent-based HLS Live capture are now implemented as managed HLS packages on PR #83. Unsupported constructs remain fail-closed; incomplete packages must never be marked READY.
 - Finite direct MP4/WebM Save Offline uses Android DownloadManager to acquire the full source independently of the watched position. HLS VOD uses the existing foreground service and segment downloader.
 - The shared Player now exposes actual buffered position, renders red played progress and gray buffered-ahead progress, and uses a bounded 120-second maximum ahead-buffer. Device behavior still requires physical-device acceptance.
 - Exact-head Android Build #1034 passed on `cc2acfe04a0c52aecea7c77f6498d51362043f18`; no physical-device playback or visual acceptance has been performed.
-## 3. Required playback flow
+## 3. Historical playback flow — superseded by Section 22
+
+The five-second Save Offline prompt and Accept/Decline-gated takeover below are historical requirements. Section 22 is authoritative for the current immediate fullscreen takeover behavior.
 
 1. **Online inline/small video:** leave playback in the website's player. Inline play/playing/metadata events only update the observed source; they do not trigger takeover or a Save Offline prompt.
 2. **Website fullscreen:** when the active WebView enters native fullscreen, start a five-second timer. If fullscreen exits before the timer expires, cancel the pending prompt.
@@ -107,7 +110,7 @@ The Save Offline choice never decides which Player is used. Both choices attempt
 
 The CEO requested the widest practical video-file compatibility. The target is broad, honest compatibility across common, legacy, specialist, and streaming formats—not a promise that every file can play on every Android device. A file extension/container alone does not establish support: the contained video/audio codec, profile, level, bit depth, subtitle type, encryption, extractor, Android decoder, and device capabilities must all be compatible.
 
-**Current implementation baseline:** public MP4/WebM and supported HLS playback are the active implementation target for this 0.1.7 follow-up. The other entries below are a researched compatibility backlog, not claims that the current build already plays them.
+**Current implementation baseline (PR #87):** the shared Media3 path now preflights MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS containers; supported HLS remains on its dedicated path. The pinned FFmpeg extension adds audio-decoder fallback for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. These are capability paths, not universal codec/container guarantees. Remaining matrix entries are investigation backlog until representative samples and device evidence are recorded.
 
 | Area | Formats / technologies surveyed | Compatibility target and current disposition |
 |---|---|---|
@@ -138,6 +141,8 @@ This matrix is a capability roadmap, not a guarantee that every item will be imp
 
 ### 5.3 Engine decision
 
+**Historical baseline:** the original Media3-only dependency decision below is superseded by Sections 23–24, which record the later owner-approved FFmpeg audio extension. The existing shared Media3 architecture remains unchanged.
+
 - **Engine decision — use AndroidX Media3/ExoPlayer 1.11.1 stable** (official stable release as of 2026-12-01). The current platform `MediaPlayer` implementation does not provide the required robust HLS rendition/track selection and unified playback-state model for the approved Player goal.
 - Add only `androidx.media3:media3-exoplayer:1.11.1`, `androidx.media3:media3-exoplayer-hls:1.11.1`, and `androidx.media3:media3-datasource-okhttp:1.11.1`. The OkHttp data source reuses RAIN's existing credential-free HLS HTTP client, DNS/socket checks, redirect checks, and URL policy. Do not add `media3-ui` because RAIN retains its own native Neon Player UI.
 - Implement the engine behind the existing `PlayerEngine` abstraction; keep one shared `RainPlayerView` and one engine contract for Online/Offline playback.
@@ -146,6 +151,8 @@ This matrix is a capability roadmap, not a guarantee that every item will be imp
 - Do not add a backend, API key, paid service, or cloud dependency.
 
 ### 5.4 Decoder and fallback policy
+
+**Historical baseline:** the original prohibition on adding FFmpeg is superseded by Sections 23–24 and the explicit owner approval recorded there. The current approved implementation is limited to the pinned LGPL FFmpeg audio renderer; it is not a universal video decoder.
 
 - Keep AndroidX Media3/ExoPlayer as the primary playback engine behind the existing `PlayerEngine` abstraction and shared `RainPlayerView`.
 - Use Android platform decoders where available; codec support is device-, Android-version-, profile-, level-, and hardware-dependent. A Media3 extractor supporting a container does not guarantee that the contained audio/video streams can be decoded.
@@ -519,3 +526,202 @@ Build #1123 failed Kotlin compilation because the Live recovery baseline check r
 - Implemented in VideoPlayerActivity.kt, commit 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
 - Android Build #1161 (run 46628478957) passed on this exact source head after retrying a transient Maven Central HTTP 429 dependency-resolution failure. The successful latest-attempt job 142578135728 passed lint, debug build, unit tests, KVM, Android 16 instrumentation and install/launch smoke.
 - VP-AC-55: Open an offline asset while validation is still pending and verify the Player starts once, only after the Activity is resumed. In a separate run, destroy/finish the Activity before validation completes and verify the deferred Player start is discarded. Execute only after the authorized 0.1.7 update is installed and its version/build recorded.
+
+
+## 22. CEO-approved immediate Online fullscreen takeover correction — 2026-12-01
+
+This section supersedes the five-second Save Offline prompt and Accept/Decline-gated takeover behavior in Sections 2, 14, and 19.
+
+### Required Online behavior
+
+- Inline/small website video remains in the website's own player.
+- When the active WebView video enters native fullscreen, RAIN immediately attempts to hand off the active supported source to the existing shared RAIN Player. Do not wait five seconds and do not show a Save Offline consent dialog as a prerequisite to playback takeover.
+- Also attempt takeover when the active source notification arrives after the WebView has already entered fullscreen. This covers either event ordering: video source notification before fullscreen, or fullscreen before the source notification.
+- Keep the current exact-source validation, per-WebView/element/source handoff identity, pending-handoff de-duplication, and JavaScript pause confirmation. Do not pause or hide the website video until the RAIN handoff has validated and the page confirms that the exact active element/source was paused.
+- If source validation or the exact-source pause confirmation fails, leave website playback recoverable and explain that the source is not supported. Never guess an alternate source.
+- Save Offline remains a separate, explicit user action. Starting RAIN Player playback must not enqueue a download or HLS package.
+- Exiting RAIN fullscreen returns to the website video at its preserved playback position, subject to the existing restore/resume safety checks.
+- Offline video continues to use the same shared RainPlayerView / PlayerEngine / Media3 implementation.
+
+### Security and compatibility
+
+- Preserve all current public-source URL validation, DNS/redirect restrictions, no-WebView-credential-forwarding rules, DRM/SAMPLE-AES/authentication/paywall/token/private-source restrictions, and website fallback behavior.
+- Do not broaden the supported format/decoder matrix without separate approval.
+- Do not add a second Player, engine, repository, database, transfer manager, or parallel playback architecture.
+
+### Acceptance criteria
+
+- **VP-AC-56:** Inline playback remains in the website player; no takeover occurs until native fullscreen is entered.
+- **VP-AC-57:** If the source notification arrives before fullscreen, entering fullscreen immediately attempts RAIN takeover without a timer or Save Offline dialog.
+- **VP-AC-58:** If fullscreen is entered before the source notification, the later active-source notification immediately attempts RAIN takeover.
+- **VP-AC-59:** The takeover path does not enqueue an offline save task or show a Save Offline prompt.
+- **VP-AC-60:** Unsupported, opaque, DRM-protected, or otherwise unsafe sources remain playable/recoverable through the website player and produce a truthful limitation message.
+- **VP-AC-61:** A successful takeover pauses the exact website video element/source before RAIN Player starts; a failed/stale pause confirmation does not hide or interrupt the website video.
+- **VP-AC-62:** Closing RAIN Player restores the website video element and its prior playback position without duplicate players or repeated handoff loops.
+- **VP-AC-63:** On a seekable non-Live video, horizontal swipe previews the target playback time and commits the seek on release; vertical swipes continue to control brightness/volume, and non-seekable/Live sources are not scrubbed.
+
+
+## 23. CEO-approved broad media compatibility specification and plan — 2026-12-01
+
+This section supersedes the earlier “keep FFmpeg/decoder extensions out of scope” wording in Sections 5.3 and 5.4. The CEO approved Option B (Media3 + FFmpeg Extension) with broad compatibility scope and subsequently authorized implementation of all related files on 2026-12-01. Section 24 records the implemented scope and remaining verification gates.
+
+### 23.1 Objective and architecture boundary
+
+- Expand RAIN Player to the widest practical range of local video/audio files and supported online media, with honest capability reporting rather than a universal-playback promise.
+- Retain AndroidX Media3/ExoPlayer as the primary engine behind the existing `PlayerEngine`, `Media3PlayerEngine`, and shared `RainPlayerView`.
+- Keep Online and Offline playback on the same engine and Player UI. No second Player, second engine, parallel repository, custom FFmpeg playback stack, backend, cloud service, paid SDK or API key.
+- Integrate the Media3 FFmpeg **audio decoder extension** only after the source/toolchain/ABI/licensing gate. Platform decoders remain preferred; FFmpeg is a fallback for explicitly enabled audio codecs.
+- Do not weaken existing source validation, DNS/socket/redirect checks, credential-free request policy, Offline consent, storage validation, HLS protections or website fallback.
+
+### 23.2 Critical technical limitation
+
+The official Media3 FFmpeg module supplies an `FfmpegAudioRenderer` for **audio decoding**. It is not a universal video decoder and does not automatically add FFmpeg demuxers for every container. Therefore:
+- FFmpeg can expand audio codec support only for media that the existing Media3 extractor/source path can read.
+- Video decoding remains dependent on Android platform decoders or separately evaluated Media3 decoder extensions (such as AV1/VP9 where supported).
+- MKV, AVI, MOV, WMV, FLV and other containers are not guaranteed merely by adding FFmpeg audio decoding; each needs a verified Media3 extractor path and supported contained codecs.
+- A full FFmpeg demuxer plus video-decoder fallback would be a different architecture/technical scope and is not included in this approval.
+
+### 23.3 Compatibility matrix and priorities
+
+Maintain four evidence states: **Verified**, **Conditional/device-dependent**, **Investigating**, and **Unsupported/out of scope**.
+
+| Area | Priority formats / technologies | Required investigation |
+|---|---|---|
+| Containers P0 | MP4, M4V, fragmented MP4, WebM, MPEG-TS/HLS segments | Regression-test existing Media3 paths and common stream combinations. |
+| Containers P1 | MKV/Matroska, MPEG-PS, MP3, Ogg, WAV, ADTS AAC, FLAC, AMR | Confirm Media3 extractor support and test real container + codec pairs. |
+| Containers P2/P3 | MOV, 3GP, AVI, ASF/WMV, FLV, VOB, M2TS, RM/RMVB, MXF, DV | Investigate extractor availability, sample legality, maintenance and performance before committing. |
+| Video P0 | H.264/AVC, H.265/HEVC, VP8, VP9, AV1 | Test profiles, levels, bit depth, resolution, frame rate, HDR and device hardware decoder support. |
+| Video P1/P2 | MPEG-1/2, MPEG-4 Part 2, H.263, MJPEG, VC-1, Theora, ProRes, DNxHD/DNxHR, FFV1, raw video | Investigate per extractor/decoder path; do not attribute video decoding to the FFmpeg audio extension. |
+| Audio P0 | AAC, MP3, PCM/WAV, FLAC, Opus, Vorbis, AMR | Platform first; evaluate FFmpeg fallback for exact gaps. |
+| Audio P1 | AC-3, E-AC-3, DTS/DTS-HD, ALAC, WMA | Verify FFmpeg decoder availability, output behavior, licensing and sample support. |
+| Audio P2 | TrueHD/MLP, IAMF, MPEG-H and specialist codecs | Individual technical and legal review; no blanket support claim. |
+| Subtitles | WebVTT, TTML, SRT, ASS/SSA, PGS, VobSub, DVB, CEA-608/708 | Verify embedded and external flows separately; bitmap/legacy formats require renderer and UI validation. FFmpeg audio does not render subtitles. |
+| Streaming | HLS VOD/Live, HTTP(S) progressive, MPEG-DASH/MPD, SmoothStreaming, RTSP/RTP, RTMP | HLS and HTTP retain current security path; evaluate DASH module, SmoothStreaming status and RTSP sample limits individually. RTMP is separate investigation. |
+| HDR / advanced | HDR10, HDR10+, HLG, Dolby Vision, 10-bit/high-resolution profiles | Conditional on extractor, decoder, Android version, display and device thermal/performance limits. |
+
+### 23.4 FFmpeg build and licensing gate
+
+No FFmpeg binary may be distributed until all of the following are documented and reviewed. Integration into the development branch is permitted only after its exact provenance, checksum, decoder configuration and ABI evidence are pinned:
+1. Pin exact Media3 source revision, FFmpeg revision, NDK, CMake, Ninja, compiler flags, enabled decoders and target ABIs.
+2. Build reproducibly from source; do not rely on an unaudited third-party AAR or prebuilt binary.
+3. Prefer an LGPL-compatible configuration. Do not enable `--enable-gpl`, `--enable-version3`, or `--enable-nonfree`, or include GPL-only external libraries, without a separate explicit owner/legal decision.
+4. Audit every enabled FFmpeg component and external library because optional components can change the resulting license.
+5. Review LGPL obligations for the exact Android package/linking arrangement, including corresponding source, build/configuration instructions, notices, modifications and whether users can replace/relink the LGPL library as required. If compliance cannot be demonstrated, do not ship.
+6. Add required third-party notices and FFmpeg attribution/source location after review.
+7. Assess codec patent/licensing questions separately from open-source copyright licenses. Patent exposure varies by codec, jurisdiction, distribution and commercial use; no blanket patent-free claim is allowed.
+8. Record APK/native library size per ABI, 16 KB page-size compatibility, load behavior and crash/ABI coverage.
+
+This is an engineering checklist, not legal advice. Any unresolved LGPL/GPL/nonfree or patent issue is a stop-ship gate.
+
+### 23.5 Device, ABI and performance plan
+
+- Inspect actual minSdk, ABI filters and NDK toolchain before choosing native build targets.
+- Prioritize the owner's current phone ABI first; include other ABIs only when the app officially builds and tests them.
+- Verify native library loading per ABI and graceful fallback if the optional renderer cannot load.
+- Measure baseline vs extension APK size, startup, first-frame/first-audio time, seek latency, CPU, memory, battery and thermal behavior.
+- Test long-duration, high-resolution and high-bitrate files. Software audio decoding must not be confused with software video decoding.
+- Keep hardware video decoding preferred. Do not raise minSdk or change Application ID, version/signing metadata, Keystore, Signing Certificate or Release workflow under this task.
+
+### 23.6 Test plan
+
+**Phase A — inventory (no implementation):**
+- Inventory current Media3 version, extractors, renderers, decoder modules, minSdk, ABI filters and APK size.
+- Map each target format to an official extractor and decoder path.
+- Identify concrete gaps using lawful redistributable, public-domain or self-generated samples.
+- Record sample provenance/license, SHA-256, container, video/audio codecs, profiles, bit depth, resolution, frame rate, channels, subtitle and encryption status.
+
+**Phase B — isolated FFmpeg audio proof of concept (only after review):**
+- Use the pinned Media3 FFmpeg audio extension with only the approved audio decoders, after the provenance/toolchain gate.
+- Integrate it into the existing `Media3PlayerEngine` renderer factory, with platform renderer preferred and FFmpeg fallback.
+- Verify native library load and prove the intended FFmpeg renderer is selected for a known platform-unsupported audio sample.
+- Verify ordinary platform playback remains functional if the extension is missing or fails to load.
+
+**Phase C — automated regression:**
+- Test extractor recognition, preparation, first video frame/first audible sample, A/V sync, play/pause/seek/duration/end, track/subtitle selection, malformed/truncated files, repeated open/close and lifecycle.
+- Test Online/Offline parity through the same Player.
+- Run regression coverage for HLS, downloads, storage validation, source security and website fallback.
+
+**Phase D — physical-device acceptance:**
+- Install only an owner-authorized update over the existing app; never uninstall or clear data.
+- Record app version/build, Android version, device model, ABI and decoder names.
+- Run P0 samples first, then P1/P2 samples; test long playback and thermal/performance.
+- Mark a combination Verified only after automated and relevant physical-device evidence is recorded. Otherwise keep it Conditional or Investigating.
+
+### 23.7 Acceptance criteria
+
+- **FC-AC-01:** Existing shared Player architecture remains intact for Online and Offline.
+- **FC-AC-02:** Platform decoders remain default/preferred.
+- **FC-AC-03:** FFmpeg audio extension is built from pinned source with only approved audio decoders.
+- **FC-AC-04:** A representative audio sample requiring FFmpeg plays through the existing Media3 engine and evidence confirms the renderer used.
+- **FC-AC-05:** Missing/failed FFmpeg native loading does not crash ordinary platform-supported playback.
+- **FC-AC-06:** No format is marked Verified without representative samples and recorded device/runtime evidence.
+- **FC-AC-07:** Container, video/audio codec, profile, subtitle, encryption and device limitations are reported accurately.
+- **FC-AC-08:** FFmpeg license, corresponding source, build and notice obligations are reviewed before distribution.
+- **FC-AC-09:** No unapproved GPL/nonfree component, DRM/access-control bypass, credential forwarding, paid SDK or cloud dependency is introduced.
+- **FC-AC-10:** Existing source validation, Offline consent, downloads, HLS security, storage controls and website fallback do not regress.
+- **FC-AC-11:** APK size, ABI support, 16 KB page alignment, performance, memory, battery and thermal results are recorded.
+- **FC-AC-12:** Exact-head CI passes; physical-device acceptance is tracked separately.
+- **FC-AC-13:** No Keystore, Signing Certificate, Application ID, Release workflow, Official APK publication, GitHub Release or PR merge change occurs without separate owner approval.
+- **FC-AC-14:** Local video selection uses Android Storage Access Framework `content://` grants, launches the existing shared Player, requests no broad storage permission, and preserves secure-screen behavior.
+- **FC-AC-15:** A selected or downloaded direct video must pass bounded container/MIME agreement before Player preparation; unsupported or mismatched containers are rejected without weakening source-security checks.
+- **FC-AC-16:** A direct Offline download remains `PENDING_PLAYER_VALIDATION` until the shared Media3 Player reaches `STATE_READY`, then the repository rechecks managed path, container, size and SHA-256 before READY.
+- **FC-AC-17:** A codec/profile prepare failure does not falsely classify an otherwise integrity-valid direct file as corrupted; it remains pending and can be retried or removed.
+- **FC-AC-18:** Exact latest-head CI passes lint, build, unit tests, FFmpeg native-load instrumentation, Android 16 instrumentation and install/launch smoke tests; physical-device evidence remains separate.
+
+### 23.8 Work order
+
+1. Record the compatibility inventory, exact pinned decoder list, ABI list, artifact size and licensing evidence.
+2. Integrate the FFmpeg audio extension into the existing Media3 engine only after provenance/checksum and engineering review.
+3. Expand extractors and local file access only for formats supported by Media3's documented extractors; keep uncertain formats Investigating.
+4. Run exact-head CI and review the complete diff.
+5. Consolidate approved Player work on the current Player PR for one review/merge decision. PR merge remains separately controlled by owner approval.
+
+
+## 24. Owner authorization and implementation record — 2026-12-01
+
+The owner explicitly authorized implementation and edits to every file related to this RAIN Player scope. This section supersedes any earlier “planning only / no dependency implementation” statements in Section 23 and the handoff documents. The authorization does not waive the license, source-security, CI or physical-device acceptance gates.
+
+### 24.1 Implemented Media3 + FFmpeg integration
+
+- Kept the existing `PlayerEngine`, `Media3PlayerEngine`, `RainPlayerView` and shared Online/Offline playback path.
+- Added the pinned Media3 FFmpeg audio decoder AAR `flowvid-media3-ffmpeg-v1.11.1-1.aar` from the versioned FlowVid release.
+- Pinned AAR SHA-256: `358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c`.
+- Pinned Media3 source commit: `8c6678b657ede1e7883fc164ef73ed483c7796c3` (1.11.1).
+- Pinned FFmpeg source commit: `3f92512fd1fd6f5e6d6eb45a156c352835314d69` (release/6.0).
+- Pinned NDK: `28.2.13676358`; ABIs: arm64-v8a, armeabi-v7a, x86 and x86_64.
+- Approved FFmpeg audio decoders in this artifact: AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. The build includes no FFmpeg video decoder, encoder, demuxer, GPL or nonfree component.
+- Enabled Media3's extension renderer mode `ON`, which keeps Android platform renderers preferred and uses the FFmpeg renderer as fallback.
+- Added a pre-build SHA-256 verification task so a changed or substituted AAR fails the build.
+- Added an Android instrumentation test that loads the native library and verifies the approved audio decoder MIME types while confirming H.264 is not provided by this FFmpeg artifact.
+- Added the LGPL 2.1, Apache 2.0, FlowVid NOTICE and MIT build-tooling license texts to app assets and an in-app Settings → Open-source licenses viewer.
+- Public distribution remains blocked pending final legal review of LGPL Section 6 relinking/source obligations and codec patent exposure. The upstream AAR is pinned by source provenance and SHA-256 but has not been independently rebuilt by RAIN CI. The CI workflow does not upload the debug APK while this distribution gate remains open. No Official APK or GitHub Release is authorized.
+
+### 24.2 Implemented container and local-file compatibility
+
+The existing Media3 default extractors are used; no custom container parser or second player was added.
+
+- Direct local/online containers now admitted after MIME and bounded signature agreement: MP4/QuickTime/3GP-family, WebM, Matroska (MKV), AVI, FLV, MPEG-TS and MPEG-PS.
+- Media3's constant-bitrate seeking option is enabled for extractors that support approximate seeking. FLV and some CBR formats may still have limited or no precise seeking.
+- ASF/WMV are not enabled because the current Media3 extractor set does not establish support for them. Keep them Investigating rather than advertising support.
+- The Offline Videos library now provides a system document picker for user-selected local video files. It uses Storage Access Framework `content://` read grants and does not request broad storage permissions or copy user files into RAIN storage.
+- Selected local files use the existing `VideoPlayerActivity`, `RainPlayerView` and `Media3PlayerEngine`. The file must pass a bounded container signature/MIME check; Media3 must then successfully prepare it.
+- Online direct-source validation now recognizes the listed public container types only after existing HTTPS/public DNS, redirect, credential-query, MIME and signature checks. HLS keeps its existing dedicated security and package paths.
+- Unsupported codecs/profiles, damaged files, inaccessible content URIs and protected sources remain unsupported with a truthful error; no DRM, authentication, token or paywall bypass is added.
+
+### 24.3 Direct-download READY gate
+
+- Direct file downloads now finish in `PENDING_PLAYER_VALIDATION`, not READY.
+- The completed file is atomically promoted inside managed storage, and its container, MIME, size and SHA-256 are recorded.
+- The first open must reach Media3 `STATE_READY` through the existing shared Player. The repository then rechecks the managed path, container, size and SHA-256 before promoting to READY.
+- A direct-file Media3 prepare failure does not by itself mark the file corrupted, because the failure may be an unsupported codec rather than damaged bytes. The record remains pending and the UI reports that the file may be unsupported or damaged. Container/MIME/path/size/SHA-256 integrity failures still mark it corrupted. Existing HLS pending-package prepare-error handling is unchanged.
+- Legacy READY records remain readable when their stored MIME is valid; a missing legacy MIME can be inferred from the detected container.
+- HLS retains its existing package graph/integrity → pending → shared-player prepare → second integrity check → READY gate.
+
+### 24.4 Remaining evidence gates
+
+- Exact latest-head Android CI must pass, including the FFmpeg native-load instrumentation test, lint, unit tests, Android 16 instrumentation and install/launch smoke tests.
+- Physical-device acceptance is separate and remains pending until an owner-authorized update is installed over the existing app. Record exact app build, device/Android version, ABI, selected decoder, representative sample hash and playback result.
+- Verify each codec/container combination individually; a successful FFmpeg native load is not proof that every media sample plays.
+- The current local picker is for video containers; standalone audio-only file families (MP3/Ogg/WAV/FLAC/AMR) and external subtitle-file import are not included in this implementation. Audio codecs are supported as tracks inside supported video containers where the platform or pinned FFmpeg audio renderer can decode them.
+- Record APK size impact, native library ABI loading, 16 KB page alignment, CPU/memory/battery/thermal behavior and long-playback stability.
+- Do not change Keystore, Signing Certificate, Application ID, version metadata or Release workflow. No PR merge, Official APK or GitHub Release occurs without separate owner approval.
