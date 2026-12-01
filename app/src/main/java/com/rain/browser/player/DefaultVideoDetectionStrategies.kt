@@ -19,8 +19,9 @@ internal object DefaultVideoDetectionStrategies {
                 method = VideoDetectionPipeline.Method.HTML5_VIDEO,
                 validationExecutor = validationExecutor,
                 acceptsSource = { source ->
-                    source.startsWith("http://", true) ||
-                        source.startsWith("https://", true)
+                    (source.startsWith("http://", true) ||
+                        source.startsWith("https://", true)) &&
+                        !HlsPlaylistUrlPolicy.isCandidate(source)
                 },
                 acceptsFormat = { it != VideoPlaybackFormat.HLS }
             ),
