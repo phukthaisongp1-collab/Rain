@@ -207,4 +207,4 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 
 
 
-**Player timeline acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) VP-AC-32 through VP-AC-36 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 17. These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
+**Player timeline acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) VP-AC-32 through VP-AC-37 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 17. These cases are part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
