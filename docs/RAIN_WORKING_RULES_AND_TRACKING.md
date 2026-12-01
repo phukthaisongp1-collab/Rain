@@ -253,3 +253,19 @@ This update extends Sections 13–14 and preserves their historical implementati
 - A conflicting/corrupt mode fails closed. A task cannot silently switch between Live and VOD capture modes.
 - Regression test `persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode` verifies the marker and mode guard.
 - Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; the final exact-head CI after documentation synchronization remains required. Physical-device acceptance remains separate and Not run.
+
+## 16. PR #83 — lifecycle correction, synchronized project status, and exact-head CI — 2026-12-01
+
+This section is the latest status snapshot and supersedes earlier pending/running/cancelled CI statements in Sections 8–15 where they refer to earlier commits or runs. Historical records are retained.
+
+- Current candidate: RAIN Browser 0.1.7, versionCode 8, branch feature/youtube-like-player-takeover-0.1.7.
+- Latest source head: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Offline Player lifecycle correction: VideoPlayerActivity defers Player creation/start until the Activity enters onResume. If validation finishes earlier, one pending start is retained and consumed on resume. If the Activity is destroyed first, the pending start is cleared. The existing shared RainPlayerView / Media3 path and HLS PENDING_PLAYER_VALIDATION → READY integrity gate remain unchanged. Source commit: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Exact-head CI: Android Build #1161, run 46628478957, completed successfully on the exact source head after rerunning the failed job. Successful latest-attempt job 142578135728 reports every step successful: JDK/SDK setup, Robolectric runtime preparation, lint + debug APK build, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke, and diagnostics upload. The first attempt's Maven Central HTTP 429 was transient dependency rate limiting; the rerun passed. Gate 2 is passed for this exact source head.
+- Branch integration: comparison with main reports ahead_by=335, behind_by=0. The candidate is based on main commit 1014f153728ffd18a9a4497d9fdc02b617a795d4.
+- Candidate identity: app/build.gradle.kts declares application ID com.rain.browser, versionName 0.1.7, and versionCode 8. README records Android 16/API 36, JDK 17, AGP 9.5.2 and Gradle 9.6.0.
+- Gate status: GitHub implementation/source review (Gate 1) and exact-head automated verification (Gate 2) are complete for the reviewed candidate head. Gates 3–5 and consolidated Phase 6 physical-device acceptance remain Not run until an authorized 0.1.7 update is installed over the existing app and its installed version/build are recorded.
+- Saved Pages boundary: P5-06's dedicated isolated Viewer/ContentProvider implementation is present and covered by the passing automated candidate workflow. Actual target-device WebView-provider MHTML rendering, embedded-resource fidelity, and provider/security behavior remain physical-device acceptance items; this is not a device/security sign-off.
+- Neon UI boundary: PR #82 was squash-merged with CEO approval as 1014f153728ffd18a9a4497d9fdc02b617a795d4. Automated/source coverage is separate from CEO visual acceptance, which remains pending the authorized device update.
+- Protected constraints remain active: no PR #83 merge, no Official APK/GitHub Release, no Android Keystore or Signing Certificate replacement, no application ID change, no Release workflow change, and no direct main modification is authorized by this status update.
+- PR #83 remains Draft/open/unmerged. Physical-device acceptance is a separate workstream and is not counted against GitHub development completion.
