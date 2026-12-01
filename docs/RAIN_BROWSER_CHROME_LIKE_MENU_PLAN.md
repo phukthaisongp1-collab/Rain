@@ -1023,3 +1023,27 @@ The existing workflow is a single `signed-release` job. It restores the configur
 ### Next action
 
 Review the impact and rollback documents. Only after the open design decisions are resolved and the owner separately approves implementation may a workflow PR be prepared. Do not merge or publish without the relevant separate approvals.
+
+
+## 44. PR #88 documentation candidate — exact-head CI and invariant review — 2026-12-02
+
+This section records the automated verification of the PR #88 documentation candidate. The following synchronization commit will create a new head and must receive its own exact-head CI result.
+
+| Item | Verified result |
+|---|---|
+| PR | [#88 — docs: record PR #87 merge and FFmpeg licensing audit](https://github.com/phukthaisongp1-collab/Rain/pull/88) |
+| Reviewed head | `f17cb00bc313bc2f02f2a01dce09be81365a993d` |
+| Base | `main` at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4` |
+| Android Build | #1304 / run `46728809827`, success on exact reviewed head |
+| Job | `142934162933`; lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke, diagnostics upload and cleanup passed |
+| PR contents | Six documentation files only; no app or build source changes |
+| Release workflow | Unchanged; main and PR branch blob SHA `77f5f42bc93f6a8e3bab256ea4ffbd6d21b3bb8a` |
+| App Gradle configuration | Unchanged; main and PR branch blob SHA `bf3c9d496ff1950c747cfe5f1e12cd45ddb0e73e` |
+| PR state | Open, unmerged; mergeable at the time of review |
+| Device acceptance | Separate; not established by CI |
+| Public distribution gate | OPEN: corresponding source/relinking, same-location source offer, notice/terms review and codec-patent review remain unresolved |
+
+### Final-head rule
+
+The documentation update that records this result creates a new PR head. Do not call PR #88 fully CI-verified until Android Build passes again on that new exact head. No PR merge, Official APK, GitHub Release, tag push, production workflow dispatch, signing change or Release workflow modification is authorized by this tracking update.
+
