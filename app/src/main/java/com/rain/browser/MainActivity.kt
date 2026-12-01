@@ -3394,18 +3394,20 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
         "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
 
-    private fun fullscreenVideoSessionKey(view: WebView, payload: JSONObject): String =
-        onlineHandoffKey(view, payload.optString("id").trim(), payload.optString("src").trim())
+    private fun fullscreenVideoSessionKey(view: WebView, payload: JSONObject?): String =
+        payload?.let {
+            onlineHandoffKey(view, it.optString("id").trim(), it.optString("src").trim())
+        } ?: "${System.identityHashCode(view)}:fullscreen:unresolved"
 
-    private fun scheduleFullscreenSavePrompt(view: WebView, payload: JSONObject) {
+    private fun scheduleFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
         if (fullscreenPromptDialog?.isShowing == true ||
             fullscreenOwner !== view ||
             tabManager.activeTab?.webView !== view
         ) return
 
-        val rawSource = payload.optString("src").trim()
-        val elementId = payload.optString("id").trim()
-        if (rawSource.isBlank() || elementId.isBlank()) return
+        val rawSource = payload?.optString("src")?.trim().orEmpty()
+        val elementId = payload?.optString("id")?.trim().orEmpty()
+        if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
 
         val sessionKey = fullscreenVideoSessionKey(view, payload)
         if (fullscreenPromptOwner === view &&
@@ -3437,7 +3439,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showFullscreenSavePrompt(view: WebView, payload: JSONObject) {
+    private fun showFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
         if (fullscreenPromptDialog?.isShowing == true) return
         fullscreenPromptOwner = view
         fullscreenPromptSourceKey = fullscreenVideoSessionKey(view, payload)
@@ -3459,7 +3461,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun resolveFullscreenSavePrompt(
         view: WebView,
-        fallbackPayload: JSONObject,
+        fallbackPayload: JSONObject?,
         saveOffline: Boolean
     ) {
         val payload = fullscreenVideoPayloads[view] ?: fallbackPayload
@@ -3468,6 +3470,14 @@ class MainActivity : Activity(), WebViewCallbacks {
         fullscreenPromptSourceKey = null
         cancelFullscreenSavePromptTimer()
         if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) return
+        if (payload == null) {
+            Toast.makeText(
+                this,
+                "ไม่พบแหล่งวิดีโอที่ RAIN สามารถนำไปเล่นหรือเก็บออฟไลน์ได้",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         validateAndStartOnlinePlayer(view, payload, saveOffline)
     }
 
@@ -4028,7 +4038,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         progressBar.visibility = View.GONE
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
-        fullscreenVideoPayloads[view]?.let { scheduleFullscreenSavePrompt(view, it) }
+        scheduleFullscreenSavePrompt(view, fullscreenVideoPayloads[view])
     }
 
     override fun onHideCustomView(view: WebView) {
