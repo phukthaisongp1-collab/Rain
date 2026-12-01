@@ -11,6 +11,97 @@ import java.util.Locale
 import java.util.Properties
 import java.util.concurrent.CancellationException
 
+internal data class RecoveredHlsLiveSegment(
+    val sequence: Long,
+    val durationSeconds: Double,
+    val fileName: String,
+    val mapFileName: String?
+)
+
+internal fun recoverHlsLiveSegments(
+    localDirectory: File,
+    packageRoot: File,
+    playlistContent: String
+): List<RecoveredHlsLiveSegment> {
+    require(localDirectory.isDirectory &&
+        ManagedVideoPathPolicy.isManagedFile(packageRoot, localDirectory)
+    ) { "HLS Live recovery directory is missing or unsafe." }
+    val lines = playlistContent.lineSequence().map(String::trim).filter { it.isNotEmpty() }.toList()
+    require(lines.firstOrNull() == "#EXTM3U") {
+        "HLS Live recovery playlist has an invalid header."
+    }
+
+    var expectedSequence: Long? = null
+    var pendingDuration: Double? = null
+    var mapFileName: String? = null
+    val recovered = mutableListOf<RecoveredHlsLiveSegment>()
+    val segmentNamePattern = Regex("""segment-([0-9]+)\.([A-Za-z0-9]{1,8})""")
+    val mapPattern = Regex("""URI="([^"]+)"""")
+
+    lines.drop(1).forEach { line ->
+        when {
+            line.startsWith("#EXT-X-MEDIA-SEQUENCE:", true) -> {
+                require(expectedSequence == null && recovered.isEmpty()) {
+                    "HLS Live recovery playlist has a misplaced media sequence."
+                }
+                val sequence = line.substringAfter(':').toLongOrNull()
+                require(sequence != null && sequence >= 0L) {
+                    "HLS Live recovery playlist has an invalid media sequence."
+                }
+                expectedSequence = sequence
+            }
+            line.startsWith("#EXT-X-MAP:", true) -> {
+                val reference = mapPattern.find(line)?.groupValues?.get(1)
+                require(!reference.isNullOrBlank() && !reference.contains('?') &&
+                    !reference.contains('#') && !reference.contains('\\') &&
+                    !reference.startsWith("/") && !reference.startsWith("http", true)
+                ) { "HLS Live recovery playlist has an unsafe initialization map." }
+                val mapFile = File(localDirectory, reference).canonicalFile
+                require(ManagedVideoPathPolicy.isManagedFile(packageRoot, mapFile) &&
+                    mapFile.isFile && mapFile.length() > 0L
+                ) { "HLS Live recovery initialization map is missing." }
+                mapFileName = reference
+            }
+            line.startsWith("#EXTINF:", true) -> {
+                require(pendingDuration == null) {
+                    "HLS Live recovery playlist has overlapping segment durations."
+                }
+                val duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull()
+                require(duration != null && duration > 0.0 && duration.isFinite()) {
+                    "HLS Live recovery playlist has an invalid segment duration."
+                }
+                pendingDuration = duration
+            }
+            line.equals("#EXT-X-ENDLIST", true) -> Unit
+            line.startsWith("#") -> Unit
+            else -> {
+                val duration = pendingDuration
+                    ?: throw IllegalArgumentException("HLS Live recovery segment has no EXTINF.")
+                val expected = expectedSequence
+                    ?: throw IllegalArgumentException("HLS Live recovery playlist has no media sequence.")
+                val match = segmentNamePattern.matchEntire(line)
+                    ?: throw IllegalArgumentException("HLS Live recovery segment filename is invalid.")
+                val savedSequence = match.groupValues[1].toLongOrNull()
+                    ?: throw IllegalArgumentException("HLS Live recovery segment sequence is invalid.")
+                require(savedSequence == expected) {
+                    "HLS Live recovery playlist has a missing or out-of-order segment."
+                }
+                val segmentFile = File(localDirectory, line).canonicalFile
+                require(ManagedVideoPathPolicy.isManagedFile(packageRoot, segmentFile) &&
+                    segmentFile.isFile && segmentFile.length() > 0L
+                ) { "HLS Live recovery segment file is missing or unsafe." }
+                recovered += RecoveredHlsLiveSegment(savedSequence, duration, line, mapFileName)
+                expectedSequence = Math.addExact(expected, 1L)
+                pendingDuration = null
+            }
+        }
+    }
+    require(pendingDuration == null && recovered.isNotEmpty()) {
+        "HLS Live recovery playlist is incomplete or empty."
+    }
+    return recovered
+}
+
 /**
  * Builds self-contained, RAIN-managed HLS packages. Network requests always use
  * HlsPlaylistFetcher/HlsHttpClient; no WebView headers or credentials are accepted.
@@ -132,44 +223,22 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 captureState.setProperty(sourceStateKey, sourceFingerprint)
                 saveCaptureState(directory, captureStateFile, captureState)
             }
-            if (existingPlaylist.isFile &&
-                ManagedVideoPathPolicy.isManagedFile(directory, existingPlaylist)
-            ) {
-                val localDirectory = existingPlaylist.parentFile!!
-                val text = existingPlaylist.readText()
-                var duration: Double? = null
-                var mapName: String? = null
-                var sequence = 0L
-                text.lineSequence().map(String::trim).forEach { line ->
-                    when {
-                        line.startsWith("#EXT-X-MEDIA-SEQUENCE:", true) ->
-                            sequence = line.substringAfter(':').toLongOrNull() ?: 0L
-                        line.startsWith("#EXT-X-MAP:", true) ->
-                            mapName = MAP_URI_PATTERN.find(line)?.groupValues?.get(1)
-                        line.startsWith("#EXTINF:", true) ->
-                            duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull()
-                        line.isNotBlank() && !line.startsWith("#") && duration != null -> {
-                            val segmentDuration = duration!!
-                            require(segmentDuration > 0.0 && segmentDuration.isFinite()) {
-                                "HLS Live recovery playlist has an invalid segment duration."
-                            }
-                            val segmentFile = File(localDirectory, line).canonicalFile
-                            val match = Regex("segment-(-?[0-9]+)\\.").find(line)
-                            val savedSequence = match?.groupValues?.get(1)?.toLongOrNull() ?: sequence
-                            require(savedSequence >= 0L) {
-                                "HLS Live recovery playlist has an invalid media sequence."
-                            }
-                            if (ManagedVideoPathPolicy.isManagedFile(directory, segmentFile) &&
-                                segmentFile.isFile && segmentFile.length() > 0L
-                            ) {
-                                captured.getValue(stream.key)[savedSequence] = LocalSegment(
-                                    savedSequence, segmentDuration, line, mapName
-                                )
-                            }
-                            sequence = Math.addExact(savedSequence, 1L)
-                            duration = null
-                        }
-                    }
+            if (existingPlaylist.exists()) {
+                require(existingPlaylist.isFile &&
+                    ManagedVideoPathPolicy.isManagedFile(directory, existingPlaylist)
+                ) { "HLS Live recovery playlist is missing or unsafe." }
+                val recovered = recoverHlsLiveSegments(
+                    existingPlaylist.parentFile!!,
+                    directory,
+                    existingPlaylist.readText()
+                )
+                recovered.forEach { segment ->
+                    captured.getValue(stream.key)[segment.sequence] = LocalSegment(
+                        segment.sequence,
+                        segment.durationSeconds,
+                        segment.fileName,
+                        segment.mapFileName
+                    )
                 }
             }
         }
