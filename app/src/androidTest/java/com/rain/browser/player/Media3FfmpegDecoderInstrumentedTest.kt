@@ -20,7 +20,9 @@ class Media3FfmpegDecoderInstrumentedTest {
         assertNotNull("FFmpeg build version should be available.", FfmpegLibrary.getVersion())
         assertTrue(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AC3))
         assertTrue(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_E_AC3))
+        assertTrue(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_E_AC3_JOC))
         assertTrue(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_DTS))
+        assertTrue(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_DTS_HD))
         assertTrue(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_TRUEHD))
         assertFalse("The pinned extension must not include video decoders.", FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H264))
     }
