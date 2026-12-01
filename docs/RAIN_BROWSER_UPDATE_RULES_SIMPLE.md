@@ -148,3 +148,18 @@ This standing authorization supersedes older blanket wording that would require 
 - Android Build #1312 / run `46743211791` and Signed Release Verification / run `46743211735` were in progress at documentation time. Their outcomes must be checked live before claiming success.
 - Deliverable is a signed workflow artifact after the original certificate and app identity/version checks pass. Artifact-only distribution supports manual installation; it does not activate the in-app updater because the updater reads the latest published GitHub Release metadata.
 - Physical-device test must update over the installed app without uninstalling or clearing data. Record installed version before and after.
+
+
+## 10. พักงาน Auto Update และใช้การดาวน์โหลด APK ด้วยตนเอง — 2 ธันวาคม 2026
+
+คำสั่งล่าสุดของเจ้าของโครงการให้ **พักงาน Auto Update ไว้ก่อน** ข้อความในเอกสารส่วนก่อนหน้าที่ระบุให้พัฒนาต่อ เปิดใช้งาน หรือทดสอบ Auto Update ในรอบนี้ ให้ถือเป็นประวัติการตัดสินใจก่อนหน้าและถูกแทนที่ด้วยข้อกำหนดนี้
+
+- ระงับงานพัฒนา ปรับปรุง และทดสอบฟีเจอร์ Auto Update ไว้ก่อน จนกว่าเจ้าของโครงการจะสั่งให้กลับมาดำเนินการ
+- งานเตรียม RAIN 0.1.8 รอบนี้ให้เน้น **APK ที่ดาวน์โหลดและติดตั้งด้วยตนเอง** เท่านั้น
+- ห้ามเพิ่มงานเชื่อมต่อ GitHub Latest Release, `rain-update.json`, การแจ้งเตือนอัปเดต หรือการดาวน์โหลด/ติดตั้งอัตโนมัติเข้ามาในขอบเขตการส่งมอบครั้งนี้
+- คำว่า “พัก Auto Update” หมายถึงพักงานพัฒนา/ทดสอบ ไม่ใช่คำสั่งให้เปลี่ยน Feature Flag, Launcher Activity, runtime behavior หรือแก้/ลบ implementation ที่มีอยู่ การเปลี่ยนพฤติกรรมในแอปต้องมีสเปกและคำสั่งแยกต่างหาก
+- การเตรียม APK ด้วยตนเองยังต้องใช้ Android Keystore และ Signing Certificate เดิม ตรวจ applicationId, versionName, versionCode, SHA-256 และความเข้ากันได้กับแอปเดิมให้ครบ
+- การติดตั้งทดสอบต้องติดตั้งทับแอปเดิม ห้ามถอนการติดตั้งและห้ามล้างข้อมูล
+- การพัก Auto Update ไม่ได้ยกเลิกข้อกำหนด CI, signature verification, source/license review หรือข้อจำกัดการเผยแพร่สาธารณะ
+
+**สถานะเป้าหมายปัจจุบัน:** RAIN Browser 0.1.8 (versionCode 9) เป็น APK สำหรับดาวน์โหลดและติดตั้งด้วยตนเอง เมื่อ Signed Release Verification และการตรวจสอบไฟล์จริงผ่านครบถ้วน
