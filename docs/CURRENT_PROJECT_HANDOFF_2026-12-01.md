@@ -423,3 +423,24 @@ This authorization includes updating project documentation, fixing directly rela
 4. Provide the verified download artifact and clear manual-install/update instructions.
 5. Record physical-device update and acceptance results separately.
 6. Do not begin the next feature PR until the owner has reviewed the 0.1.8 update result and the device test outcome.
+
+
+## 15. Owner decision: Auto Update work paused — 2026-12-02
+
+The owner has explicitly directed that Auto Update be put on hold for now. This supersedes any earlier handoff instructions that suggested continuing Auto Update development, enabling it, or performing Auto Update device tests during this release-preparation cycle.
+
+- Do not implement, extend, troubleshoot or test the Auto Update feature until the owner explicitly resumes that work.
+- The 0.1.8 delivery target is a **manually downloadable and manually installable signed APK**.
+- Do not add Latest GitHub Release discovery, `rain-update.json`, update prompts, automatic APK download or installer-launch behavior to this task.
+- “Paused” means development/testing is on hold. It does not authorize changing the existing feature flag, launcher activity, runtime behavior, or deleting/changing existing updater code. Such behavior changes require a separate explicit specification.
+- Continue the ordinary manual APK build/signature/package/version/checksum verification using the original Keystore and certificate. Preserve applicationId `com.rain.browser`.
+- Device update acceptance must install over the existing app; never uninstall or clear app data.
+- All CI, signature, security and legal/source-distribution gates remain mandatory. This decision does not waive public-distribution restrictions.
+
+### Current delivery route
+
+1. Pass exact-head Android Build and Signed Release Verification.
+2. Retrieve and verify the signed APK artifact, including its actual APK signature, package ID, versionName/versionCode and SHA-256.
+3. Provide the owner a manual download route and manual install/update instructions.
+4. Record physical-device installation and acceptance separately.
+5. Do not resume Auto Update work or start unrelated feature work until the owner reviews the 0.1.8 manual-update outcome.
