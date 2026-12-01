@@ -356,8 +356,7 @@ class VideoLibraryActivity : Activity() {
             }
             row.addView(deleteButton)
             if (record.status == VideoStatus.READY ||
-                (record.mimeType == HLS_MEDIA_MIME_TYPE &&
-                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION)
+                record.status == VideoStatus.PENDING_PLAYER_VALIDATION
             ) {
                 row.isClickable = true
                 row.setOnClickListener { openReadyVideo(record) }
@@ -413,9 +412,9 @@ class VideoLibraryActivity : Activity() {
 
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
-        val isPendingHlsValidation = record.mimeType == HLS_MEDIA_MIME_TYPE &&
-            record.status == VideoStatus.PENDING_PLAYER_VALIDATION
-        if (record.status != VideoStatus.READY && !isPendingHlsValidation) return
+        val isPendingPlayerValidation = record.status == VideoStatus.PENDING_PLAYER_VALIDATION
+        val isPendingHlsValidation = record.mimeType == HLS_MEDIA_MIME_TYPE && isPendingPlayerValidation
+        if (record.status != VideoStatus.READY && !isPendingPlayerValidation) return
         val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE && file.isDirectory) {
             runCatching {
                 val validation = HlsPackageValidator.validate(file)
@@ -423,14 +422,24 @@ class VideoLibraryActivity : Activity() {
                     validation.checksumSha256 == record.checksumSha256
             }.getOrDefault(false)
         } else {
-            file.isFile && file.length() > 0L && file.length() == record.sizeBytes
+            val container = runCatching {
+                file.inputStream().use { it.readNBytes(376) }
+            }.getOrNull()?.let(VideoContainerValidator::detect)
+                ?: VideoContainerValidator.Container.UNKNOWN
+            file.isFile && file.length() > 0L &&
+                file.length() == record.sizeBytes &&
+                VideoContainerValidator.matchesMime(record.mimeType, container)
         }
         if (!valid || !ManagedVideoPathPolicy.isManagedFile(managedDirectory(), file)) {
-            if (isPendingHlsValidation) {
+            if (isPendingPlayerValidation) {
                 repository.markCorrupted(
                     record.id,
                     file,
-                    "HLS package is missing or failed integrity validation."
+                    if (isPendingHlsValidation) {
+                        "HLS package is missing or failed integrity validation."
+                    } else {
+                        "Video file is missing or failed container validation."
+                    }
                 )
                 handler.removeCallbacks(refreshTask)
                 handler.post(refreshTask)
