@@ -556,7 +556,7 @@ This section supersedes the five-second Save Offline prompt and Accept/Decline-g
 
 ## 23. CEO-approved broad media compatibility specification and plan — 2026-12-01
 
-This section supersedes the earlier “keep FFmpeg/decoder extensions out of scope” wording in Sections 5.3 and 5.4, but does not authorize immediate implementation. The CEO approved Option B (Media3 + FFmpeg Extension) with broad compatibility scope. This section is the approved specification and pre-implementation plan.
+This section supersedes the earlier “keep FFmpeg/decoder extensions out of scope” wording in Sections 5.3 and 5.4. The CEO approved Option B (Media3 + FFmpeg Extension) with broad compatibility scope and subsequently authorized implementation of all related files on 2026-12-01. Section 24 records the implemented scope and remaining verification gates.
 
 ### 23.1 Objective and architecture boundary
 
@@ -594,7 +594,7 @@ Maintain four evidence states: **Verified**, **Conditional/device-dependent**, *
 
 ### 23.4 FFmpeg build and licensing gate
 
-No FFmpeg binary may be integrated or distributed until all of the following are documented:
+No FFmpeg binary may be distributed until all of the following are documented and reviewed. Integration into the development branch is permitted only after its exact provenance, checksum, decoder configuration and ABI evidence are pinned:
 1. Pin exact Media3 source revision, FFmpeg revision, NDK, CMake, Ninja, compiler flags, enabled decoders and target ABIs.
 2. Build reproducibly from source; do not rely on an unaudited third-party AAR or prebuilt binary.
 3. Prefer an LGPL-compatible configuration. Do not enable `--enable-gpl`, `--enable-version3`, or `--enable-nonfree`, or include GPL-only external libraries, without a separate explicit owner/legal decision.
@@ -624,7 +624,7 @@ This is an engineering checklist, not legal advice. Any unresolved LGPL/GPL/nonf
 - Record sample provenance/license, SHA-256, container, video/audio codecs, profiles, bit depth, resolution, frame rate, channels, subtitle and encryption status.
 
 **Phase B — isolated FFmpeg audio proof of concept (only after review):**
-- Build Media3 FFmpeg audio extension from pinned source with only approved audio decoders.
+- Use the pinned Media3 FFmpeg audio extension with only the approved audio decoders, after the provenance/toolchain gate.
 - Integrate it into the existing `Media3PlayerEngine` renderer factory, with platform renderer preferred and FFmpeg fallback.
 - Verify native library load and prove the intended FFmpeg renderer is selected for a known platform-unsupported audio sample.
 - Verify ordinary platform playback remains functional if the extension is missing or fails to load.
@@ -658,9 +658,56 @@ This is an engineering checklist, not legal advice. Any unresolved LGPL/GPL/nonf
 
 ### 23.8 Work order
 
-1. Complete the compatibility inventory and legal/toolchain review.
-2. Present the exact decoder list, ABI list, size estimate and LGPL compliance approach for owner review.
-3. Only after that review, implement the FFmpeg audio extension inside the existing Media3 engine.
-4. Expand extractors/protocols/subtitles only where the matrix proves a gap and a safe solution fits the existing architecture.
-5. Run exact-head CI and review the final diff.
-6. Consolidate approved Player work on the current Player PR for one review/merge decision. PR merge remains separately controlled by owner approval.
+1. Record the compatibility inventory, exact pinned decoder list, ABI list, artifact size and licensing evidence.
+2. Integrate the FFmpeg audio extension into the existing Media3 engine only after provenance/checksum and engineering review.
+3. Expand extractors and local file access only for formats supported by Media3's documented extractors; keep uncertain formats Investigating.
+4. Run exact-head CI and review the complete diff.
+5. Consolidate approved Player work on the current Player PR for one review/merge decision. PR merge remains separately controlled by owner approval.
+
+
+## 24. Owner authorization and implementation record — 2026-12-01
+
+The owner explicitly authorized implementation and edits to every file related to this RAIN Player scope. This section supersedes any earlier “planning only / no dependency implementation” statements in Section 23 and the handoff documents. The authorization does not waive the license, source-security, CI or physical-device acceptance gates.
+
+### 24.1 Implemented Media3 + FFmpeg integration
+
+- Kept the existing `PlayerEngine`, `Media3PlayerEngine`, `RainPlayerView` and shared Online/Offline playback path.
+- Added the pinned Media3 FFmpeg audio decoder AAR `flowvid-media3-ffmpeg-v1.11.1-1.aar` from the versioned FlowVid release.
+- Pinned AAR SHA-256: `358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c`.
+- Pinned Media3 source commit: `8c6678b657ede1e7883fc164ef73ed483c7796c3` (1.11.1).
+- Pinned FFmpeg source commit: `3f92512fd1fd6f5e6d6eb45a156c352835314d69` (release/6.0).
+- Pinned NDK: `28.2.13676358`; ABIs: arm64-v8a, armeabi-v7a, x86 and x86_64.
+- Approved FFmpeg audio decoders in this artifact: AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. The build includes no FFmpeg video decoder, encoder, demuxer, GPL or nonfree component.
+- Enabled Media3's extension renderer mode `ON`, which keeps Android platform renderers preferred and uses the FFmpeg renderer as fallback.
+- Added a pre-build SHA-256 verification task so a changed or substituted AAR fails the build.
+- Added an Android instrumentation test that loads the native library and verifies the approved audio decoder MIME types while confirming H.264 is not provided by this FFmpeg artifact.
+- Added the LGPL 2.1, Apache 2.0, FlowVid NOTICE and MIT build-tooling license texts to app assets and an in-app Settings → Open-source licenses viewer.
+- Public distribution remains blocked pending final legal review of LGPL Section 6 relinking/source obligations and codec patent exposure. No Official APK or GitHub Release is authorized.
+
+### 24.2 Implemented container and local-file compatibility
+
+The existing Media3 default extractors are used; no custom container parser or second player was added.
+
+- Direct local/online containers now admitted after MIME and bounded signature agreement: MP4/QuickTime/3GP-family, WebM, Matroska (MKV), AVI, FLV, MPEG-TS and MPEG-PS.
+- Media3's constant-bitrate seeking option is enabled for extractors that support approximate seeking. FLV and some CBR formats may still have limited or no precise seeking.
+- ASF/WMV are not enabled because the current Media3 extractor set does not establish support for them. Keep them Investigating rather than advertising support.
+- The Offline Videos library now provides a system document picker for user-selected local video files. It uses Storage Access Framework `content://` read grants and does not request broad storage permissions or copy user files into RAIN storage.
+- Selected local files use the existing `VideoPlayerActivity`, `RainPlayerView` and `Media3PlayerEngine`. The file must pass a bounded container signature/MIME check; Media3 must then successfully prepare it.
+- Online direct-source validation now recognizes the listed public container types only after existing HTTPS/public DNS, redirect, credential-query, MIME and signature checks. HLS keeps its existing dedicated security and package paths.
+- Unsupported codecs/profiles, damaged files, inaccessible content URIs and protected sources remain unsupported with a truthful error; no DRM, authentication, token or paywall bypass is added.
+
+### 24.3 Direct-download READY gate
+
+- Direct file downloads now finish in `PENDING_PLAYER_VALIDATION`, not READY.
+- The completed file is atomically promoted inside managed storage, and its container, MIME, size and SHA-256 are recorded.
+- The first open must reach Media3 `STATE_READY` through the existing shared Player. The repository then rechecks the managed path, container, size and SHA-256 before promoting to READY.
+- A Media3 prepare failure or changed/malformed file is marked corrupted. Legacy READY records remain readable when their stored MIME is valid; a missing legacy MIME can be inferred from the detected container.
+- HLS retains its existing package graph/integrity → pending → shared-player prepare → second integrity check → READY gate.
+
+### 24.4 Remaining evidence gates
+
+- Exact latest-head Android CI must pass, including the FFmpeg native-load instrumentation test, lint, unit tests, Android 16 instrumentation and install/launch smoke tests.
+- Physical-device acceptance is separate and remains pending until an owner-authorized update is installed over the existing app. Record exact app build, device/Android version, ABI, selected decoder, representative sample hash and playback result.
+- Verify each codec/container combination individually; a successful FFmpeg native load is not proof that every media sample plays.
+- Record APK size impact, native library ABI loading, 16 KB page alignment, CPU/memory/battery/thermal behavior and long-playback stability.
+- Do not change Keystore, Signing Certificate, Application ID, version metadata or Release workflow. No PR merge, Official APK or GitHub Release occurs without separate owner approval.
