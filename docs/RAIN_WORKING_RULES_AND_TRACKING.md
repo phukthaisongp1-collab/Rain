@@ -179,3 +179,18 @@ Approved architecture for PR #83:
 - READY requires complete package graph and integrity validation plus successful shared-player open.
 - Preserve all existing URL/DNS/socket security, DRM/authentication/paywall/token restrictions, no-WebView-credential-forwarding rule, retention, Like/Unlike, and explicit post-reboot Resume behavior.
 - Implementation and CI are authorized on PR #83. This does not authorize merge, Official APK/Release, Keystore/signing changes, Release workflow changes, or physical-device testing before the authorized 0.1.7 update is installed.
+
+
+## 12. PR #83 — CEO-approved HLS Package implementation status — 2026-12-01
+
+The CEO approved the hybrid HLS Package architecture and authorized implementation on the existing PR #83 branch.
+
+- MP4/WebM remain single-file assets and keep their existing DownloadManager path.
+- HLS VOD and HLS Live are packaged as managed local HLS playlists and media assets. Supported video variants, separate audio renditions, and subtitle renditions are retained in the local master playlist.
+- HLS Live capture starts only after the existing explicit user confirmation, captures from the accepted start point forward, and exposes a notification action to stop and finalize. Missing sequence windows fail closed rather than silently creating a discontinuous READY package.
+- Package READY requires complete local playlist-reference validation, managed-path validation, non-empty asset checks, and a stored package-tree SHA-256. Offline playback opens the local master playlist in the existing shared Media3/RainPlayerView path.
+- Reuses HlsPlaylistFetcher, HlsHttpClient, HlsSegmentDownloader, HlsDownloadService, VideoRepository, and the existing shared Player. No second Player, repository/database, or transfer manager.
+- Existing AES-128 identity support remains limited to the already-supported non-DRM path. SAMPLE-AES, DRM/session keys, tokenized/private URLs, authentication, paywalls, local/private network destinations, byte ranges, Low-Latency/delta playlists, and HLS discontinuity tags remain unsupported.
+- Existing legacy HLS single-file MP4 records remain playable. Replaced legacy HLS MP4 files are removed only after the new package passes validation.
+- Code implementation is in progress on PR #83. Android Build #1060 (run 46606689169) is pending on code head c7d0585244ed3df5c7adb7c6f3efb133b935b01e; documentation synchronization requires a fresh exact-head CI run.
+- Physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no Official APK/Release or signing/release workflow change is authorized.
