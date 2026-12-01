@@ -79,7 +79,8 @@ class VideoPlayerActivity : Activity() {
             val recordPathMatches = record != null &&
                 runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false)
             val statusAllowed = record?.status == VideoStatus.READY ||
-                (isHlsPackage && record?.status == VideoStatus.PENDING_PLAYER_VALIDATION)
+                (record?.status == VideoStatus.PENDING_PLAYER_VALIDATION &&
+                    (isHlsPackage || isPendingFileValidation))
             val validation = if (pathIsManaged && recordPathMatches && statusAllowed && isHlsPackage) {
                 runCatching { HlsPackageValidator.validate(asset) }.getOrNull()
             } else {
