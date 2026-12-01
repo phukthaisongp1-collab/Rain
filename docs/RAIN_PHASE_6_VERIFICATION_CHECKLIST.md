@@ -235,3 +235,10 @@ The following cases supersede earlier E17/E18 wording where those cases imply in
 - [ ] E62 Verify Offline videos use the same shared RAIN Player in compact and fullscreen layouts, with no second player UI or engine.
 
 **Reference:** RAIN_VIDEO_PLAYER_SPEC.md Section 14, VP-AC-39 through VP-AC-48. Run only after an authorized 0.1.7 update is installed and its version recorded.
+
+
+## Exact-head automated verification update — 2026-12-01
+
+- Android Build #1034 (run `46593455166`) passed on PR #83 implementation head `cc2acfe04a0c52aecea7c77f6498d51362043f18`.
+- Lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload all passed.
+- This is automated/emulator evidence only. All physical-device cases, including E53–E62, remain Not run until the authorized 0.1.7 update is installed and the installed version/build is recorded.
