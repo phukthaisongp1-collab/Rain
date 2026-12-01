@@ -254,6 +254,12 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         require(!(stateFile.exists() && committedMode == null && expectedMode == "vod")) {
             "Legacy HLS capture state is treated as Live; RAIN will not reclassify it as VOD."
         }
+        val hasLegacyLiveState =
+            (stateFile.exists() && committedMode == null) ||
+                (temporaryFile.exists() && temporaryMode == null)
+        require(!hasLegacyLiveState || expectedMode == "live") {
+            "Legacy HLS capture state is treated as Live; RAIN will not reclassify it as VOD."
+        }
         require(committedMode == null || committedMode == expectedMode) {
             "HLS package capture mode changed; RAIN will not switch an existing task."
         }
