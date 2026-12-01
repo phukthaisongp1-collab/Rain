@@ -488,6 +488,14 @@ class HlsOfflineRegressionTest {
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
             }
+
+            master.writeText(
+                "#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\"\n" +
+                    "#EXT-X-STREAM-INF:BANDWIDTH=100,SUBTITLES=\"subs\"\nvideo-v0/index.m3u8\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
         } finally {
             root.deleteRecursively()
         }
