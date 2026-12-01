@@ -816,5 +816,10 @@ This section supersedes earlier OV-28/OV-29 rows and status statements in Sectio
 - Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Build #1069 on an older head is historical evidence only.
 - Previous Build #1069 passing on the older implementation head remains historical evidence only; it does not verify the current code or this documentation update.
 - GitHub development is tracked separately from physical-device acceptance. Phase 6 remains Not run until an authorized 0.1.7 update is installed and its version/build recorded.
-- **Explicit unresolved architecture check:** the approved package architecture says READY should require successful shared-player open validation. Current source marks READY after local graph/path/integrity validation, then the user opens it through the shared Player. A successful Media3 prepare before READY is not yet demonstrated. Do not report this ordering requirement complete or add a second Player/engine without CEO approval.
+- **Shared-player READY gate implemented:** HLS packages remain `PENDING_PLAYER_VALIDATION` after structural validation. The user opens the package through the existing shared `VideoPlayerActivity` / `RainPlayerView`; Media3 `STATE_READY` invokes `VideoRepository.markReadyPackage`, which revalidates managed path, size and SHA-256 before promoting to READY. A prepare error marks the pending package corrupted. No second Player/engine is added.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
+
+
+### Shared-player readiness gate correction — 2026-12-01
+
+The prior statement that READY-before-player-validation remained unresolved is superseded by the current source. The transfer service stores a structurally validated package as `PENDING_PLAYER_VALIDATION`; the library exposes it for first-open validation; the shared Player's successful Media3 prepare callback is the only route to `VideoRepository.markReadyPackage`. Package integrity is rechecked at promotion. If prepare fails, the package is marked corrupted, not READY. This uses the existing Player and engine. Exact-head CI and physical-device acceptance are still tracked separately.
