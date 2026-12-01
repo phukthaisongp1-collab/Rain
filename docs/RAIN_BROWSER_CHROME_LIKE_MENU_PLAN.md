@@ -975,6 +975,7 @@ This section supersedes prior PR #87 open/unmerged and exact-head-CI-pending sna
 
 ### Source-based licensing evidence
 
+- Technical rebuild/relink instructions: [docs/FFMPEG_SOURCE_RELINK_GUIDE.md](FFMPEG_SOURCE_RELINK_GUIDE.md). This guide is an engineering aid, not a legal opinion.
 - Upstream immutable release: `flow-vid/flowvid-ffmpeg-android@v1.11.1-1`, target commit `0df8c0b216e73382d2c7216af07da36e03aee68a`.
 - AAR SHA-256: `358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c`; release manifest digest agrees with the value in `docs/THIRD_PARTY_LICENSES.md`.
 - Pinned Media3 commit: `8c6678b657ede1e7883fc164ef73ed483c7796c3`; FFmpeg commit: `3f92512fd1fd6f5e6d6eb45a156c352835314d69`; NDK: `28.2.13676358`.
