@@ -15,7 +15,7 @@ class VideoDetectionPipelineTest {
                 attempted += method
                 callback(VideoDetectionPipeline.Result.Unsupported)
             },
-            onExhausted = exhausted::add
+            onExhausted = { exhausted += it }
         )
 
         val session = VideoDetectionPipeline.Session("tab-video-1", 1L)
