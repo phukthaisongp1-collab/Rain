@@ -160,6 +160,10 @@ class HlsDownloadService : Service() {
             check(ready.status == VideoStatus.READY) {
                 ready.lastError.ifBlank { "HLS package validation failed." }
             }
+            val legacyFile = File(managedDirectory, "rain-video-$recordId.mp4")
+            if (legacyFile.exists() && ManagedVideoPathPolicy.isManagedFile(managedDirectory, legacyFile)) {
+                check(legacyFile.delete()) { "Unable to remove the replaced legacy HLS MP4 file." }
+            }
             publishRecordState(recordId)
         } catch (error: Exception) {
             if (cancellation.isCancelled()) {
