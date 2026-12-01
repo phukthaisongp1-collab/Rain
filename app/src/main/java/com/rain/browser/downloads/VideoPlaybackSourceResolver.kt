@@ -1,6 +1,5 @@
 package com.rain.browser.downloads
 
-import java.net.URI
 import java.util.Locale
 
 enum class VideoPlaybackFormat {
@@ -39,10 +38,6 @@ object VideoPlaybackSourceResolver {
         )
     }
 
-    private fun isDirectMediaCandidate(rawUrl: String): Boolean {
-        val path = runCatching { URI(rawUrl).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-        return path.endsWith(".mp4") || path.endsWith(".webm")
-    }
 
     private fun resolveDirect(source: String): ResolvedVideoPlaybackSource {
         val validated = VideoSourceValidator.validate(source)
