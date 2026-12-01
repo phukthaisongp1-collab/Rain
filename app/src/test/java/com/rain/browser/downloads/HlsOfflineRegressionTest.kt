@@ -720,6 +720,23 @@ class HlsOfflineRegressionTest {
             directory.resolve("capture.properties").inputStream().use(migrated::load)
             assertEquals("live", migrated.getProperty("mode"))
             assertEquals("100", migrated.getProperty("baseline.video-v0"))
+
+            val temporaryDirectory = root.resolve("rain-hls-legacy-temp")
+            assertTrue(temporaryDirectory.mkdirs())
+            val temporaryState = java.util.Properties().apply {
+                setProperty("baseline.video-v0", "200")
+            }
+            temporaryDirectory.resolve("capture.properties.part").outputStream().use {
+                temporaryState.store(it, "interrupted legacy live state")
+            }
+            assertTrue(downloader.hasPersistedLiveCapture("legacy-temp"))
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markVodCaptureIntent("legacy-temp")
+            }
+            downloader.markLiveCaptureIntent("legacy-temp")
+            val recoveredTemporary = java.util.Properties()
+            temporaryDirectory.resolve("capture.properties").inputStream().use(recoveredTemporary::load)
+            assertEquals("live", recoveredTemporary.getProperty("mode"))
         } finally {
             root.deleteRecursively()
         }
