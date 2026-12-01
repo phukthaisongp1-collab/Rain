@@ -96,3 +96,12 @@ PR #83: Draft / Open / Unmerged
 - การปรับดังกล่าวอยู่บน PR #83 เท่านั้น ไม่แก้ `main`; คง Keystore, Signing Certificate, application ID และขั้นตอน Build/Signing/Release เดิม
 - การแก้ workflow ไม่ใช่การอนุมัติให้สร้างหรือเผยแพร่ Official APK/GitHub Release และไม่ใช่การอนุมัติ Merge PR
 - ยังต้องผ่าน exact-head CI, signed APK verification และทดสอบ Auto Update จริงจากแอปเดิมบนโทรศัพท์ โดยบันทึก installed version/build ก่อนทดสอบ
+
+
+### 7.1 ปรับความทนทานของการดาวน์โหลด APK — 1 ธันวาคม 2026
+
+- แยก HTTP client สำหรับดาวน์โหลด APK ออกจากคำขอตรวจ Release/metadata
+- การดาวน์โหลด APK ใช้ idle read timeout 30 วินาที และไม่จำกัดเวลารวมของการดาวน์โหลด เพื่อรองรับ APK ขนาดใหญ่หรือเครือข่ายมือถือที่ช้า
+- ยังคงจำกัดขนาด APK, ตรวจ SHA-256, application ID, versionCode/versionName และ Signing Certificate SHA-256 เหมือนเดิม
+- ไม่เปลี่ยนแหล่ง Release, รูปแบบ metadata, ขั้นตอนยืนยันของ Android หรือการติดตั้งแบบผู้ใช้ยืนยัน
+- Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`; ต้องรอ exact-head CI และทดสอบจริงบนอุปกรณ์ก่อนยืนยันผล
