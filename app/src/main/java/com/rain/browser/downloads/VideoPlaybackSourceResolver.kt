@@ -1,7 +1,6 @@
 package com.rain.browser.downloads
 
 import java.net.URI
-import java.util.Locale
 
 enum class VideoPlaybackFormat {
     MP4,
