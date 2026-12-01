@@ -615,11 +615,26 @@ object HlsPackageValidator {
                 val hasMediaSegments = lines.any { it.startsWith("#EXTINF:", true) }
                 val hasMasterVariants = lines.any { it.startsWith("#EXT-X-STREAM-INF:", true) }
                 if (file.canonicalFile == master.canonicalFile) {
-                    val audioGroups = lines.filter { it.startsWith("#EXT-X-MEDIA:", true) }
+                    val mediaLines = lines.filter { it.startsWith("#EXT-X-MEDIA:", true) }
+                    mediaLines.forEach { line ->
+                        val type = MEDIA_TYPE_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                        require(type == "AUDIO" || type == "SUBTITLES") {
+                            "HLS package master contains an unsupported rendition type."
+                        }
+                        require(!GROUP_ID_ATTRIBUTE.find(line)?.groupValues?.get(1).isNullOrBlank()) {
+                            "HLS package master rendition has no group ID."
+                        }
+                        if (type == "SUBTITLES") {
+                            require(!URI_ATTRIBUTE.find(line)?.groupValues?.get(1).isNullOrBlank()) {
+                                "HLS package subtitle rendition has no local playlist URI."
+                            }
+                        }
+                    }
+                    val audioGroups = mediaLines
                         .filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "AUDIO" }
                         .mapNotNull { GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) }
                         .toSet()
-                    val subtitleGroups = lines.filter { it.startsWith("#EXT-X-MEDIA:", true) }
+                    val subtitleGroups = mediaLines
                         .filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "SUBTITLES" }
                         .mapNotNull { GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) }
                         .toSet()
