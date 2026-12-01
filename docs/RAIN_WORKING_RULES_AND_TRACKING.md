@@ -136,8 +136,9 @@ PR #83 remains Draft/open/unmerged unless the CEO separately approves a merge. O
 ### PR #83 integrated Player + Offline Save — verification update (2026-12-01)
 
 - Current implementation branch: `feature/youtube-like-player-takeover-0.1.7`.
-- Latest verified source head: `d8ab5410e3e08a7409cabd5eeb38a68c141576ac`.
-- Android Build #1016 (run `46562496818`) passed all stages on exact PR #83 head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
-- The batch includes the red/gray timeline, bounded Pause buffering, exact-source handoff, safe HLS redirects, direct MP4/WebM tokenized-redirect rejection, and Save Offline terminology cleanup.
+- Latest verified source head: `8055eb5e78474e4213e710ec022cd6ada41445b3`.
+- Android Build #1017 (run `46563631248`) passed all stages on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
+- The batch includes the red/gray timeline, bounded Pause buffering, exact-source handoff, safe HLS redirects, direct MP4/WebM tokenized-redirect rejection, Save Offline terminology cleanup, and live playback state/seekability.
+- Live playback improvements do not implement Live Offline capture. HLS Live capture and separate HLS audio/subtitle Offline parity remain open.
 - HLS Live Offline capture and separate HLS audio/subtitle Offline parity remain open and must not be reported complete.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, or Release workflow change is authorized. Physical-device acceptance remains separate and pending until an authorized 0.1.7 update is installed.
