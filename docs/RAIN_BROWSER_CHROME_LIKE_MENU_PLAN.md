@@ -845,3 +845,15 @@ Build #1123 failed because the Live recovery baseline check referenced a renditi
 - The Live mode marker is atomically stored in managed `capture.properties`; conflicting or corrupt mode data fails closed.
 - Added a regression test for persisted Live intent and rejection of a Live-to-VOD mode switch.
 - Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI after this documentation update remains required. Device acceptance remains separate.
+
+## 34. PR #83 handoff audit — fullscreen source timer and 0.1.7 candidate metadata — 2026-12-01
+
+- Reviewed the current PR #83 source against the CEO-approved fullscreen-first behavior and found that a source change during the pending five-second interval did not restart the timer, despite the master behavior note requiring a fresh interval for the new source.
+- Fixed in MainActivity.kt: a prompt timer is now scheduled only for a resolved active source; repeated events for the same source do not restart it; a different source cancels the old timer and starts a new five-second interval. Once the dialog is visible, it remains persistent and the eventual choice still uses the latest source payload.
+- Source commit: 7439d04766f5ce0ceb30558e494abba1fb622151.
+- Set the 0.1.7 candidate metadata in app/build.gradle.kts to versionName 0.1.7 / versionCode 8, following the published 0.1.6 versionCode 7. Commit: 25cd01578d27ad5a267adb44a899bd7419165822.
+- Updated README.md to match the Android 16/API 36 baseline, current Gradle/JDK configuration, candidate version, protected signing environment variables and security boundaries. Commit: b3329ad3bbbf49388342abad9a4947febc346185.
+- Added VP-AC-54 and Phase 6 E63 for source changes during the pending timer.
+- Android Build #1144 (run 46625756364) on the prior documentation head was cancelled during lint/build; it is not a pass. A fresh Android Build must pass on the exact final PR #83 head after all documentation synchronization.
+- GitHub implementation/source review is separate from physical-device acceptance. Gate 1 remains complete after this synchronization; Gate 2 remains open until exact-head CI passes. Gates 3–5 and Phase 6 A–F/HLS acceptance remain pending until the authorized 0.1.7 update is installed and its version/build recorded.
+- PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID, Release workflow or direct main change is authorized.
