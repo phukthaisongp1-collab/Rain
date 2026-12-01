@@ -253,20 +253,51 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         require(captureState.getProperty("mode") == "live") {
             "HLS Live capture mode is missing or invalid."
         }
+        val initializationState = captureState.getProperty("initialized")
+        require(initializationState == null || initializationState == "true") {
+            "HLS Live capture initialization state is corrupt."
+        }
+        if (initializationState != "true") {
+            val hasPartialInitialization = streams.any { stream ->
+                captureState.containsKey("source.${stream.key}") ||
+                    captureState.containsKey("baseline.${stream.key}") ||
+                    File(directory, "${stream.key}/index.m3u8").exists()
+            }
+            require(!hasPartialInitialization) {
+                "HLS Live capture was interrupted during baseline initialization; RAIN will not guess missing rendition baselines."
+            }
+            streams.forEach { stream ->
+                cancellation.throwIfCancelled()
+                val fetched = retryHlsNetworkOperation(cancellation) {
+                    HlsPlaylistFetcher.fetch(stream.sourceUrl)
+                }
+                val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
+                require(parsed is HlsParsedPlaylist.Media) {
+                    "Nested HLS master playlists are not supported."
+                }
+                captureState.setProperty(
+                    "source.${stream.key}",
+                    sha256(stream.sourceUrl.toByteArray(Charsets.UTF_8))
+                )
+                captureState.setProperty(
+                    "baseline.${stream.key}",
+                    parsed.segments.maxOf { it.sequence }.toString()
+                )
+            }
+            captureState.setProperty("initialized", "true")
+            saveCaptureState(directory, captureStateFile, captureState)
+        }
         streams.forEach { stream ->
             val sourceStateKey = "source.${stream.key}"
             val sourceFingerprint = sha256(stream.sourceUrl.toByteArray(Charsets.UTF_8))
             val savedSourceFingerprint = captureState.getProperty(sourceStateKey)
             val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
-            require(savedSourceFingerprint == null || savedSourceFingerprint == sourceFingerprint) {
+            require(savedSourceFingerprint == sourceFingerprint) {
                 "HLS Live source rendition changed; RAIN will not mix segments from different sources."
             }
-            if (savedSourceFingerprint == null) {
-                require(!existingPlaylist.exists()) {
-                    "HLS Live package cannot safely resume without a saved source fingerprint."
-                }
-                captureState.setProperty(sourceStateKey, sourceFingerprint)
-                saveCaptureState(directory, captureStateFile, captureState)
+            val savedBaselineValue = captureState.getProperty("baseline.${stream.key}")
+            require(savedBaselineValue?.toLongOrNull()?.let { it >= 0L } == true) {
+                "HLS Live rendition baseline is missing or corrupt."
             }
             if (existingPlaylist.exists()) {
                 require(existingPlaylist.isFile &&
@@ -304,20 +335,12 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 pollMillis = (parsed.targetDurationSeconds * 500.0).toLong().coerceIn(1_000L, 10_000L)
                 val known = captured.getValue(stream.key)
                 val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
-                val baselineKey = "baseline.${stream.key}"
-                val savedBaselineValue = captureState.getProperty(baselineKey)
-                val savedBaseline = savedBaselineValue?.toLongOrNull()
-                require(savedBaselineValue == null || (savedBaseline != null && savedBaseline >= 0L)) {
-                    "HLS Live capture baseline is corrupt; RAIN will not guess a recovery point."
+                val savedBaseline = captureState.getProperty("baseline.${stream.key}")?.toLongOrNull()
+                    ?: throw IllegalArgumentException("HLS Live rendition baseline is missing or corrupt.")
+                require(savedBaseline >= 0L) {
+                    "HLS Live capture baseline is invalid."
                 }
-                require(savedBaseline != null || !existingPlaylist.exists()) {
-                    "HLS Live recovery playlist has no committed capture baseline."
-                }
-                val baseline = savedBaseline ?: parsed.segments.maxOf { it.sequence }
-                if (savedBaseline == null) {
-                    captureState.setProperty(baselineKey, baseline.toString())
-                    saveCaptureState(directory, captureStateFile, captureState)
-                }
+                val baseline = savedBaseline
                 val lastCapturedSequence = known.keys.maxOrNull() ?: baseline
                 require(parsed.segments.maxOf { it.sequence } >= lastCapturedSequence) {
                     "HLS Live media sequence regressed; RAIN will not mix restarted stream segments."
