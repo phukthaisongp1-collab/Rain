@@ -581,3 +581,14 @@ These are implementation gaps, not merely device-test gaps. OV-28 and OV-29 rema
 - Player controls are simplified; speed, tracks, Fit/Crop, mute, and PiP are grouped under More.
 - Preserve all existing source validation, downloader eligibility, and security restrictions.
 - This is a specification/implementation refinement only. HLS Live Offline capture and alternate audio/subtitle Offline parity remain open.
+
+
+## 29. Latest PR #83 exact-head verification — 2026-12-01
+
+- Latest source head: `cc2acfe04a0c52aecea7c77f6498d51362043f18` on `feature/youtube-like-player-takeover-0.1.7`.
+- Android Build #1034 (run `46593455166`) passed on that exact SHA, including lint, Debug APK, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload.
+- The fullscreen-first five-second persistent prompt, latest-source choice, Accept/Decline behavior and simplified shared Player controls are implemented on this head. The stale Fit/Crop button reference found by Build #1033 was removed and the exact-head build passed.
+- OV-21–OV-25 and OV-27/OV-28 finite-source work still require final integrated source/acceptance review; CI success alone does not close playback/save parity.
+- OV-29 HLS Live Offline capture remains not implemented. OV-28 separate HLS audio/subtitle Offline rendition parity remains not implemented.
+- Physical-device acceptance remains Not run. Run Phase 6 only after an authorized 0.1.7 update is installed over the existing RAIN app and its version/build is recorded.
+- PR #83 remains Draft/open/unmerged. No PR merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized by this update.
