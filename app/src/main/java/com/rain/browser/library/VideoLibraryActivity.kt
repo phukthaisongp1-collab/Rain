@@ -198,7 +198,7 @@ class VideoLibraryActivity : Activity() {
             }
     }
 
-    @Deprecated("Use the document picker result contract when this Activity migrates to ComponentActivity.")
+    @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_OPEN_LOCAL_VIDEO || resultCode != RESULT_OK) return
