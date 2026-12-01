@@ -64,7 +64,6 @@ class HlsPackageDownloader(private val managedDirectory: File) {
     ): Result {
         val (directory, streams, master) = prepare(recordId, sourceUrl)
         require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
-        val downloadedStreams = mutableListOf<Pair<Stream, HlsParsedPlaylist.Media>>()
         var bytes = 0L
         var completed = 0
         var total = 0
@@ -85,7 +84,6 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             val local = writeMediaPlaylist(directory, stream.key, parsed, result)
             bytes = safeAdd(bytes, result.bytesDownloaded)
             completed += parsed.segments.size
-            downloadedStreams += stream to parsed
             check(local.isFile) { "Unable to create local HLS rendition playlist." }
             onProgress(Progress(bytes, completed, total, false))
         }
@@ -357,7 +355,6 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val output = buildString {
             appendLine("#EXTM3U")
             appendLine("#EXT-X-VERSION:7")
-            appendLine("#EXT-X-INDEPENDENT-SEGMENTS")
             master.renditions.forEachIndexed { index, rendition ->
                 val stream = streams.firstOrNull {
                     it.type == rendition.type && it.name == rendition.name &&
@@ -453,10 +450,13 @@ class HlsPackageDownloader(private val managedDirectory: File) {
     }
 
     companion object {
+        private val RECORD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
+
         fun deleteManagedPackageArtifacts(managedDirectory: File, recordId: String): Boolean {
             if (!recordId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return false
             val candidates = managedDirectory.listFiles()?.filter {
                 it.name == "rain-hls-$recordId" ||
+                    it.name == "rain-video-$recordId.mp4" ||
                     it.name == "hls-$recordId" ||
                     it.name.startsWith("hls-${recordId}_")
             }.orEmpty()
@@ -485,9 +485,6 @@ class HlsPackageDownloader(private val managedDirectory: File) {
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private companion object {
-        val RECORD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
-    }
 }
 
 object HlsPackageValidator {
