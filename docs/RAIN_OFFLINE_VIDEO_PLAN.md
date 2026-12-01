@@ -437,7 +437,7 @@ These are additions to OV-20–OV-26, not replacements. Do not mark any new task
 
 ### 16.6 Acceptance and test requirements
 
-See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-AC-22 through VP-AC-36. Add corresponding real-device cases to Phase 6 Batch E, but execute them only after the authorized update is installed and its version recorded.
+See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-AC-22 through VP-AC-37. Add corresponding real-device cases to Phase 6 Batch E, but execute them only after the authorized update is installed and its version recorded.
 
 ### 16.7 Scope and safety
 
@@ -478,7 +478,7 @@ See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-A
 - **OV-32 / VP-AC-33:** On Pause, red stops while gray continues only while the source and bounded load-control policy permit; no fake/unbounded buffering.
 - **OV-32 / VP-AC-34:** Buffer state and persistent Save Offline progress/readiness remain separate; full buffer alone never marks a video Offline-ready.
 
-**Implementation status:** Documentation/specification only. OV-32 is not implemented or source-verified by this update.
+**Historical implementation note:** This reflected the state when Section 17 was first added. It is superseded by Section 18: OV-32 is implemented in PlayerEngine/Media3/RainPlayerView, with unit tests and Android Build #1017 passing on exact head `8055eb5e78474e4213e710ec022cd6ada41445b3`; physical-device acceptance remains pending.
 
 
 ## 18. Integrated RAIN Player implementation update — 2026-12-01
@@ -513,10 +513,10 @@ The CEO authorized the combined Player + Offline Save work to be handled as one 
 
 ### 18.4 Acceptance boundary
 
-- OV-32 is implemented in source and Android Build #1008 passed on exact PR #83 head; physical-device acceptance remains pending until Phase 6 after an authorized update install.
+- OV-32 is implemented in source and Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`; physical-device acceptance remains pending until Phase 6 after an authorized update install.
 - OV-27 and OV-28 are partially supported by existing code and require integrated acceptance; they are not marked fully complete.
 - OV-29 remains not implemented for Offline Save.
-- OV-30 source copy is updated; Android Build #1016 passed on exact PR #83 head.
+- OV-30 source copy is updated; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`.
 - OV-31 remains open pending end-to-end parity evidence.
 - Physical-device acceptance remains a separate workstream and must wait until the authorized 0.1.7 update is installed.
 - PR #83 remains Draft/open/unmerged. No Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow, or main-branch change is authorized by this update.
