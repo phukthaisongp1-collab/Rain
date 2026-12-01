@@ -200,7 +200,7 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - [ ] E46 Verify Live playback shows the correct live state; seeking is enabled only when Media3 reports a seekable DVR window, and live/DVR positions are not persisted/restored as ordinary finite VOD resume positions.
 - [ ] E47 During a pending takeover, switch away from or close the source tab; verify cleanup removes the pending handoff and resumes the website video when required, without leaving two players playing.
 - [ ] E48 For HLS Master sources with alternate audio/subtitle renditions, verify Online Player lists only source/engine-reported tracks. If Offline capture cannot package all required renditions, the app must state the limitation and must not mark a video-only result READY as full Offline parity.
-- [ ] E49 For HLS Live, verify Online playback remains available when supported; Save Offline must state that Live capture is not supported in this build and must not create a false Offline-ready item.
+- [ ] E49 (Historical wording superseded by HLS Live package implementation) Verify Online playback remains available when supported; after explicit consent, Live capture includes only post-consent segments and finalizes a valid package on Stop/end. Verify unsupported or incomplete capture never becomes Offline-ready. See HLS-L01–L08.
 - [ ] E46 Verify direct MP4/WebM redirects reject tokenized/signed query parameters on every hop, including encoded aliases and custom token/signature suffixes, before handing the final URL to RAIN Player or Android DownloadManager.
 
 **Offline Save acceptance reference:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11 and [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md) Section 16. These cases remain part of the consolidated Phase 6 pass and must not start until the authorized update is installed and its version recorded.
@@ -272,3 +272,18 @@ Run only after the authorized 0.1.7 update is installed and its version/build re
 - HLS-P06 and HLS-L07–L08 add physical checks for package graph validation, live sequence recovery and atomic commit/recovery behavior.
 - No physical-device testing has been performed for PR #83. Run Phase 6 A–F and HLS-P01–P06/HLS-L01–L08 only after the authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
 - PR #83 remains Draft/open/unmerged. This checklist does not authorize merge, Official APK/Release, Keystore, Signing Certificate, application ID or Release workflow changes.
+
+
+## Shared-player READY validation acceptance — target 0.1.7
+
+- [ ] HLS-P07 A completed HLS package first appears as `PENDING_PLAYER_VALIDATION`, not READY, and is excluded from Like/retention READY-only actions.
+- [ ] HLS-P08 Open the pending package from the library. Confirm the existing shared RAIN Player reaches Media3 `STATE_READY`; only then does the record become READY and its 7-day retention period begin (unless liked).
+- [ ] HLS-P09 Force a media preparation failure or corrupt/missing package asset before preparation. Confirm the package is not promoted to READY and receives a recoverable corrupted/error state.
+- [ ] HLS-P10 Close/recreate the app while a package is pending first-open validation. Confirm it remains pending until a successful shared-player prepare occurs; no background or transfer-completion shortcut marks it READY.
+
+These checks are part of the consolidated physical-device Phase 6 pass and must run only after the authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
+
+
+## Documentation synchronization note — 2026-12-01
+
+The HLS Live limitation in E49 is retained only as historical wording and is superseded by HLS-L01–L08. The shared-player READY gate is now implemented as PENDING_PLAYER_VALIDATION -> successful shared Media3 prepare -> repository revalidation -> READY. Exact-head CI must be rerun after this documentation update; all physical-device items remain Not run until the authorized update is installed.
