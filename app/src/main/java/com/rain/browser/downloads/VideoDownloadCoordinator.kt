@@ -316,12 +316,19 @@ class VideoDownloadCoordinator(
                     durationMs = durationMs
                 )
                 if (pending == null) {
-                    repository.markFailed(recordId, "Unable to persist the pending player-validation record.")
+                    val corrupted = repository.markCorrupted(
+                        recordId,
+                        finalFile,
+                        "Unable to persist the pending player-validation record."
+                    )
+                    if (corrupted == null) {
+                        repository.markFailed(recordId, "Unable to persist the pending player-validation record.")
+                    }
                     return TransferSnapshot(
-                        VideoStatus.FAILED,
+                        corrupted?.status ?: VideoStatus.FAILED,
                         snapshot.bytesDownloaded,
                         snapshot.totalBytes,
-                        "Unable to persist the pending player-validation record."
+                        corrupted?.lastError ?: "Unable to persist the pending player-validation record."
                     )
                 }
                 if (pending.status != VideoStatus.PENDING_PLAYER_VALIDATION) {
