@@ -654,6 +654,12 @@ class HlsOfflineRegressionTest {
                 recoverHlsLiveSegments(stream, root, gap)
             }
 
+            assertTrue(stream.resolve("segment-8.ts").delete())
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, valid)
+            }
+            stream.resolve("segment-8.ts").writeBytes(byteArrayOf(4, 5, 6))
+
             val missingSegment = valid.replace("segment-8.ts", "segment-10.ts")
             assertThrows(IllegalArgumentException::class.java) {
                 recoverHlsLiveSegments(stream, root, missingSegment)
