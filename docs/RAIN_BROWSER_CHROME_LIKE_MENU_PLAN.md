@@ -857,3 +857,17 @@ Build #1123 failed because the Live recovery baseline check referenced a renditi
 - Android Build #1144 (run 46625756364) on the prior documentation head was cancelled during lint/build; it is not a pass. A fresh Android Build must pass on the exact final PR #83 head after all documentation synchronization.
 - GitHub implementation/source review is separate from physical-device acceptance. Gate 1 remains complete after this synchronization; Gate 2 remains open until exact-head CI passes. Gates 3–5 and Phase 6 A–F/HLS acceptance remain pending until the authorized 0.1.7 update is installed and its version/build recorded.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID, Release workflow or direct main change is authorized.
+
+## 35. PR #83 — Offline Player Activity lifecycle and exact-head CI completion — 2026-12-01
+
+This section supersedes the older pending/running/cancelled CI snapshots in Sections 30–34 for the candidate source head identified below. It does not supersede physical-device acceptance or release approval requirements.
+
+- Current candidate head: 5c832ef43bb9144d8371fe7f85ed0816a48e713b on feature/youtube-like-player-takeover-0.1.7.
+- Lifecycle fix: VideoPlayerActivity no longer creates/starts the offline Player from an asynchronous validation callback before the Activity is resumed. It defers one start until onResume; onResume consumes and clears the pending start, while onDestroy clears it without starting playback. Existing shared Player, Media3, PiP and HLS READY validation architecture is retained.
+- Source commit: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Exact-head Android Build #1161: run 46628478957; latest rerun job 142578135728 completed with conclusion success. All job steps passed: Android SDK/JDK setup, Robolectric runtime preparation, lint and debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload. The initial attempt failed only while Maven Central returned HTTP 429 for a Robolectric runtime dependency; the rerun passed.
+- Gate 1 — source/repository review: complete for this candidate. Gate 2 — exact-head automated CI: passed on the exact head above.
+- Candidate metadata: versionName 0.1.7, versionCode 8; application ID remains com.rain.browser. Existing signing identity and release configuration are not changed.
+- Branch comparison: main...feature/youtube-like-player-takeover-0.1.7 is 335 commits ahead and 0 behind at the time of this record.
+- Remaining acceptance: Gates 3–5, Phase 6 A–F, E63/E64, HLS-P01–P12 and HLS-L01–L11 remain device tests, Not run until an authorized 0.1.7 update is installed and the installed version/build are recorded. Saved Pages actual-provider MHTML rendering and visual/accessibility acceptance are included in this device phase.
+- Release boundary: PR #83 remains Draft/open/unmerged. Do not merge it, publish an Official APK/GitHub Release, change Keystore/Signing Certificate/application ID/Release workflow, or modify main without explicit CEO approval.
