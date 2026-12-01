@@ -11,12 +11,12 @@
 
 ## 1. Objective
 
-Deliver a RAIN-owned video playback experience comparable in usability to YouTube's mobile player, while preserving RAIN's Neon Cyberpunk Kawaii visual identity and existing Android architecture.
+Deliver an iPhone-like native-player experience **inside the RAIN app only**: websites provide video sources, while RAIN takes control of playback through its own shared Player wherever the source is technically supported. Preserve RAIN's Neon Cyberpunk Kawaii visual identity and existing Android architecture.
 
 The target has two inseparable parts:
 
 1. A polished, reliable shared RAIN Player for Online and Offline video.
-2. A reliable handoff that detects a supported website video, asks whether the user wants to download it, and plays it through RAIN Player regardless of the download choice.
+2. A reliable in-app handoff that detects a supported website video, asks whether the user wants to **Save Offline / เก็บไว้ดูออฟไลน์**, and plays it through RAIN Player whether the user accepts or declines saving.
 
 "YouTube-like" is a behavioral and usability reference only. Do not copy YouTube branding, logos, artwork, proprietary assets, or website UI.
 
@@ -66,15 +66,15 @@ These are existing source-level capabilities, not physical-device verified claim
 1. User taps Play on a website video.
 2. RAIN detects a candidate source and checks whether it is supported for native playback.
 3. For a supported source, pause the website video immediately to prevent overlapping playback.
-4. Show the RAIN download-choice popup:
-   - **Download:** start the existing explicit download-confirmation/validation flow; do not delay or cancel native playback while the user confirms the download.
-   - **Do not download:** do not enqueue a download.
+4. Show the RAIN **Save Offline / เก็บไว้ดูออฟไลน์** choice:
+   - **Save Offline:** start the existing explicit save/validation flow as an independent persistent task; do not delay or cancel RAIN playback while the user confirms saving.
+   - **Not now:** do not enqueue an Offline Save task.
 5. In either choice, start the same shared `RainPlayerView` with the supported source.
 6. Hide/disable the website video only after the RAIN handoff has been accepted; ensure only one player is audible/visible.
 7. If the user closes RAIN Player, restore the website element and resume it only when that is the intended close behavior. Never resume the site player after a successful handoff while RAIN Player is still active.
 8. If the source is unsupported or cannot be resolved safely, do not claim that takeover succeeded. Leave the website playback recoverable and show a clear, non-misleading limitation state where appropriate.
 
-The download choice must never decide which Player is used. Both choices use RAIN Player for supported sources.
+The Save Offline choice must never decide which Player is used. Both choices use RAIN Player for supported sources. Website playback is only taken over inside RAIN; this does not register RAIN as an Android-wide/system-wide player.
 
 ## 4. Source detection and handoff requirements
 
@@ -172,7 +172,7 @@ Use RAIN's approved Neon Cyberpunk Kawaii visual system, with clean hierarchy an
 - Video occupies the main canvas; controls are overlays rather than a large opaque panel obscuring the video.
 - Top overlay: close/back, sanitized title, and a contextual more/options action if it has real behavior.
 - Center overlay: large Play/Pause control and visible buffering/loading state.
-- Bottom overlay: timeline/scrubber, current time, total duration, and playback controls.
+- Bottom overlay: a two-layer timeline/scrubber, current time, total duration, and playback controls. The played portion is **red**; the buffered-ahead portion is **gray**.
 - Controls auto-hide during playback and return on tap; remain visible while paused or interacting.
 - Portrait and landscape layouts must be responsive, with safe-area/system-bar handling and no clipped controls.
 - Buttons need accessible labels, adequate touch targets, keyboard/TalkBack semantics, and Thai/English localization.
@@ -183,7 +183,9 @@ Preserve and refine existing behavior:
 
 - Tap to show/hide controls.
 - Play/Pause.
+- Show the classic two-color progress timeline: **red = position already played**; **gray = actual media buffered ahead and currently available for playback**. The gray layer must reflect the engine's real buffered position/ranges, not estimated Offline Save progress.
 - Scrub timeline with accurate seek and elapsed/total time.
+- When Pause is pressed, the red played position stops. Buffering/loading may continue and the gray layer may advance while the source and Media3 load-control policy permit it. Buffering is bounded by the configured buffer/load-control limits and source behavior; do not force unbounded full-movie RAM buffering or fake progress. If loading stops at its normal buffer target or the source cannot continue, the gray layer stops accurately.
 - Double-tap left/right seek; retain clear seek feedback.
 - Long-press temporary 2x playback; restore the previous speed on release/cancel.
 - Vertical swipe brightness/volume with clear on-screen feedback and safe clamping.
@@ -226,7 +228,7 @@ Preserve and refine existing behavior:
 
 - **VP-AC-01:** A supported HTML5 MP4/WebM play event is detected once and associated with the correct active WebView/video element.
 - **VP-AC-02:** Dynamically inserted/replaced supported video elements are detected without duplicate bridge listeners.
-- **VP-AC-03:** For supported sources, the download-choice popup appears and both choices start playback through RAIN Player.
+- **VP-AC-03:** For supported sources, the Save Offline / Not now choice appears and both choices start playback through RAIN Player; only accepting Save Offline creates a persistent capture task.
 - **VP-AC-04:** Website playback is paused during handoff; there is no simultaneous audio/video playback.
 - **VP-AC-05:** Closing RAIN Player restores the original website video state according to the defined close/resume behavior.
 - **VP-AC-06:** Public MP4/WebM playback works through the shared RAIN Player without requiring download authorization.
@@ -238,7 +240,7 @@ Preserve and refine existing behavior:
 - **VP-AC-12:** Buffering, playback errors, unsupported sources, and retry states are clear and recoverable.
 - **VP-AC-13:** Blob/MediaStream/iframe/DRM/DASH limitations are handled honestly; no protected-source bypass is introduced.
 - **VP-AC-14:** Online and Offline use one shared Player UI and engine abstraction; Offline `FLAG_SECURE` and managed storage checks remain intact.
-- **VP-AC-15:** No regression to download prompt, explicit download confirmation, URL deduplication, background download, storage, retry, retention, or Like/Unlike behavior.
+- **VP-AC-15:** No regression to Save Offline consent/confirmation, URL deduplication, persistent background capture, storage, retry, retention, or Like/Unlike behavior.
 - **VP-AC-16:** Automated tests, lint, build, Android 16 instrumentation, install/launch smoke, and exact-head CI pass.
 - **VP-AC-17:** Physical-device acceptance is completed only after an authorized update is installed, and remains a separate workstream.
 - **VP-AC-18:** Opaque-source candidates are collected from the active document's own PerformanceResourceTiming entries; no inaccessible cross-origin iframe resources are attributed to the main-frame video, and ambiguous candidate sets fail closed.
@@ -249,7 +251,7 @@ Preserve and refine existing behavior:
 1. Record this specification and OV-20–OV-25 task breakdown in the master/offline trackers before source implementation.
 2. Audit engine/format capability, maintain the compatibility matrix, and choose the minimum safe implementation path. Do not add decoder libraries until a demonstrated gap and documented trade-off are approved.
 3. Implement source detection and playback-source resolution.
-4. Implement a single, race-safe playback handoff and download-choice flow.
+4. Implement a single, race-safe playback handoff and Save Offline / Not now choice flow.
 5. Implement HLS playback/track selection only within the supported non-DRM boundary.
 6. Refine the shared Player UI/controls and lifecycle for Online/Offline parity.
 7. Add unit/instrumentation regression tests and run exact-head CI.
@@ -270,6 +272,7 @@ This section records the latest CEO clarification and takes precedence over any 
 - The user-facing choice and confirmation should use the concept **Save Offline / เก็บไว้ดูออฟไลน์**, not present this as a generic file download. Android DownloadManager may remain an internal transport for direct MP4/WebM; that implementation detail does not change the product behavior.
 - If the user declines Offline Save, playback takeover still proceeds through RAIN Player for supported sources. Declining save must not block playback.
 - The existing explicit user choice/confirmation policy remains in force. This clarification does not authorize silent capture without the user's consent.
+- For this version, retain the existing source eligibility, validation, and security gates. A broader permission/rights-determination workflow and enhanced user-facing authorization handling are deferred to a later version; this deferral does not permit bypassing existing protections.
 
 ### 11.2 Complete-source acquisition, not playback-cache-only
 
@@ -301,7 +304,7 @@ A source must not be reported as fully Offline-supported merely because Online p
 
 ### 11.5 Security boundary
 
-- Offline Save is allowed only for sources that can be accessed and stored legitimately under the existing policy.
+- Keep the existing source eligibility and authorization checks for this version. A more extensive permission/rights workflow is deferred to a later version; no current security gate is removed. Offline Save is limited to sources that pass the existing policy.
 - No DRM/Widevine/PlayReady decryption, paywall/authentication/token/Cloudflare bypass, credential forwarding, or protected-source extraction.
 - A playback URL is not proof of save authorization. Keep playback validation and Offline Save authorization separate.
 - Do not weaken WebView, DNS/socket, URL, private browsing, storage ownership, or other security controls.
@@ -318,6 +321,9 @@ A source must not be reported as fully Offline-supported merely because Online p
 - **VP-AC-29:** Playback takeover, user consent, Offline Save authorization, and Offline verification are separately tracked; playback does not imply save permission.
 - **VP-AC-30:** UI copy communicates Save Offline / เก็บไว้ดูออฟไลน์; the internal use of Android DownloadManager does not turn this into a generic file-download feature.
 - **VP-AC-31:** Force Stop, reboot, battery restrictions, source expiry, network loss, and storage exhaustion produce truthful status and safe recovery without claiming guaranteed background execution.
+- **VP-AC-32:** The shared Player timeline visibly distinguishes the red played position from the gray buffered-ahead position; both reflect actual engine playback/buffer state.
+- **VP-AC-33:** On Pause, red played progress stops while gray buffered progress continues when the source and bounded Player load-control policy permit; it stops honestly at the buffer target, stream boundary, or source/network limitation.
+- **VP-AC-34:** Buffer progress and persistent Save Offline progress/readiness are separate states. A full gray buffer does not mean the complete video is saved Offline; Offline-ready requires full-source/segment validation and successful opening in the Offline Player.
 
 **Implementation note:** These criteria extend the existing OV-20–OV-26 workstream. They do not authorize a second Player, repository/database, or transfer manager, and do not authorize PR merge or Official APK publication.
 
