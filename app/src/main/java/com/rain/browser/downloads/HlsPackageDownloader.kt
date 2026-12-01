@@ -7,6 +7,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.LinkedHashMap
 import java.util.Locale
+import java.util.Properties
 import java.util.concurrent.CancellationException
 
 /**
@@ -106,7 +107,14 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation, preserveExisting = true)
         val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
         val ended = mutableSetOf<String>()
-        val firstMedia = mutableMapOf<String, HlsParsedPlaylist.Media>()
+        val captureStateFile = File(directory, "capture.properties")
+        val captureState = Properties()
+        if (captureStateFile.exists()) {
+            require(ManagedVideoPathPolicy.isManagedFile(directory, captureStateFile)) {
+                "HLS live capture state is outside the managed package."
+            }
+            FileInputStream(captureStateFile).use(captureState::load)
+        }
         streams.forEach { stream ->
             val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
             if (existingPlaylist.isFile &&
@@ -157,12 +165,28 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(stream.sourceUrl) }
                 val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
                 require(parsed is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
-                if (firstMedia[stream.key] == null) firstMedia[stream.key] = parsed
                 pollMillis = (parsed.targetDurationSeconds * 500.0).toLong().coerceIn(1_000L, 10_000L)
                 val known = captured.getValue(stream.key)
-                val newSegments = parsed.segments.filter { it.sequence !in known }
-                val lastCapturedSequence = known.keys.maxOrNull()
-                if (lastCapturedSequence != null && newSegments.isNotEmpty()) {
+                val baselineKey = "baseline.${stream.key}"
+                val savedBaseline = captureState.getProperty(baselineKey)?.toLongOrNull()
+                val baseline = savedBaseline ?: if (parsed.endList) {
+                    parsed.mediaSequence - 1L
+                } else {
+                    parsed.segments.maxOf { it.sequence }
+                }
+                if (savedBaseline == null) {
+                    captureState.setProperty(baselineKey, baseline.toString())
+                    saveCaptureState(directory, captureStateFile, captureState)
+                }
+                val lastCapturedSequence = known.keys.maxOrNull() ?: baseline
+                val newSegments = if (parsed.endList && savedBaseline == null) {
+                    parsed.segments.filter { it.sequence !in known }
+                } else {
+                    parsed.segments.filter {
+                        it.sequence > lastCapturedSequence && it.sequence !in known
+                    }
+                }
+                if (newSegments.isNotEmpty()) {
                     require(newSegments.first().sequence <= lastCapturedSequence + 1L) {
                         "HLS Live playlist window skipped uncaptured media; RAIN will not finalize an incomplete capture."
                     }
@@ -402,6 +426,19 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             }
         }
         atomicWrite(File(directory, "master.m3u8"), output, directory)
+    }
+
+    private fun saveCaptureState(directory: File, file: File, properties: Properties) {
+        require(ManagedVideoPathPolicy.isManagedFile(directory, file)) {
+            "HLS live capture state path is unsafe."
+        }
+        val temporary = File(directory, "capture.properties.part")
+        FileOutputStream(temporary, false).use { output ->
+            properties.store(output, "RAIN HLS Live sequence baseline; no source URLs or credentials")
+            output.fd.sync()
+        }
+        if (file.exists()) check(file.delete()) { "Unable to replace HLS Live capture state." }
+        check(temporary.renameTo(file)) { "Unable to persist HLS Live capture state." }
     }
 
     private fun ensurePackageDirectory(root: File, directory: File) {
