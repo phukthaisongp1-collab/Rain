@@ -1,8 +1,8 @@
 # RAIN Browser — Phase 6 Consolidated Verification Checklist
 
-- **Branch under test:** `integration/rain-0.1.6-candidate`
-- **Source commit:** Use the exact candidate SHA shown on the latest PR #77 Android Build check.
-- **Automated CI gate:** Use the latest exact-head Android Build check on PR #77. Gate 2 must remain unchecked until that current-head run is green.
+- **Branch under test:** `feature/youtube-like-player-takeover-0.1.7` (PR #83; Draft/open/unmerged)
+- **Source commit:** Use the exact latest PR #83 head after final code and documentation synchronization.
+- **Automated CI gate:** Use the latest exact-head Android Build check on PR #83. Gate 2 must remain unchecked until that current-head run is green.
 - **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
 - **Status:** Prepared; physical-device execution has not started.
 - **Execution order:** Complete implementation → pass automated verification on the exact integrated candidate → prepare an authorized update → update the existing app on the physical Android device → run batches A–F.
@@ -12,13 +12,13 @@
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
-- [x] **Gate 1 — Implementation complete:** all approved implementation/integration tasks for this candidate are complete and the master tracker is updated. No per-feature physical-device test cycle is required during development.
-- [x] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact integrated candidate commit. Exact candidate SHA: `3599d437afcc4aa6afcb0f16f42232f07730371f`; Android Build #868 (run `46434442287`) passed all job steps, including lint/build, unit tests, KVM, Android 16 instrumentation, and install/launch smoke verification.
+- [ ] **Gate 1 — Implementation complete:** all approved 0.1.7 implementation/integration tasks are complete, critical source review is resolved, and the master tracker/specifications are synchronized. No per-feature physical-device test cycle is required during development.
+- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI passed for the exact final PR #83 head. Record the exact candidate SHA and run only after the final documentation commit.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
 - [ ] **Gate 5 — Installed build identified:** record device model, Android version, WebView version, installed RAIN version/build, and candidate commit before running any batch.
 
-**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing.
+**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing. The previous checked Gate 1/Gate 2 values and PR #77 candidate SHA applied to the earlier 0.1.6 candidate and are superseded for the 0.1.7 PR #83 candidate.
 
 ## Parallel test batches
 
@@ -259,3 +259,16 @@ Run only after the authorized 0.1.7 update is installed and its version/build re
 - [ ] HLS-L04 Stream end finalizes safely; network loss/expired source reports a recoverable incomplete state.
 - [ ] HLS-L05 Low storage, cancellation, app process death, and reboot do not produce a false READY package or damage existing videos.
 - [ ] HLS-L06 DRM/SAMPLE-AES, LL-HLS unsupported constructs, protected/tokenized/authenticated sources remain blocked without bypass.
+- [ ] HLS-L07 Live recovery rejects changed rendition sources, media-sequence regression/overflow and skipped windows without mixing segments or marking an incomplete package READY.
+- [ ] HLS-L08 Interrupt package asset, playlist and capture-state writes; verify the previous committed file remains intact or the incomplete temporary file is safely discarded during recovery.
+- [ ] HLS-P06 Malformed/empty/nested master playlists, dangling rendition groups, invalid rendition attributes and missing subtitle playlist URIs are rejected before READY.
+
+
+## PR #83 / RAIN 0.1.7 latest gate status — 2026-12-01
+
+- This checklist now targets PR #83 / branch `feature/youtube-like-player-takeover-0.1.7`, not the historical PR #77 / 0.1.6 candidate.
+- Latest source head before this checklist synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`; Android Build #1085 (run `46618770698`) was queued on that source head. The final documentation commit requires a fresh exact-head build.
+- Gate 1 and Gate 2 are intentionally unchecked until final implementation/source review and exact-head CI pass. Gates 3–5 remain unchecked until an authorized 0.1.7 update is ready and installed.
+- HLS-P06 and HLS-L07–L08 add physical checks for package graph validation, live sequence recovery and atomic commit/recovery behavior.
+- No physical-device testing has been performed for PR #83. Run Phase 6 A–F and HLS-P01–P06/HLS-L01–L08 only after the authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
+- PR #83 remains Draft/open/unmerged. This checklist does not authorize merge, Official APK/Release, Keystore, Signing Certificate, application ID or Release workflow changes.
