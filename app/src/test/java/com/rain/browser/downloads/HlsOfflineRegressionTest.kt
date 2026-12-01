@@ -72,6 +72,37 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun rejectsMasterVariantsWithMissingRenditionGroupsAndVariableSubstitution() {
+        val missingAudio = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="missing"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", missingAudio)
+        }
+
+        val missingSubtitles = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,SUBTITLES="missing"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", missingSubtitles)
+        }
+
+        val variableSubstitution = """
+            #EXTM3U
+            #EXT-X-DEFINE:NAME="host",VALUE="media"
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000
+            https://example.com/video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", variableSubstitution)
+        }
+    }
+
+    @Test
     fun parsesMediaSequenceAes128AndInitializationMap() {
         val content = """
             #EXTM3U
