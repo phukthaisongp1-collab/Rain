@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** CEO-approved scope; specification/tracker baseline committed; source implementation in progress on PR #83.
+- **Status:** CEO-approved Player scope; implementation in progress on PR #83; global format compatibility survey and staged matrix documented; decoder expansion not yet approved.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -104,12 +104,31 @@ The download choice must never decide which Player is used. Both choices use RAI
 
 ## 5. Supported playback and engine requirements
 
-### 5.1 Target formats
+### 5.1 Global format compatibility target
 
-- Public, directly accessible MP4.
-- Public, directly accessible WebM.
-- HLS VOD and live playlists when the selected engine/device supports the playlist, codec, and encryption profile. Offline HLS download remains VOD-only under the existing downloader policy.
-- DASH/MPD, DRM/Widevine/PlayReady, protected/paywalled streams, and credential-dependent sources are out of scope.
+The CEO requested the widest practical video-file compatibility. The target is broad, honest compatibility across common, legacy, specialist, and streaming formats—not a promise that every file can play on every Android device. A file extension/container alone does not establish support: the contained video/audio codec, profile, level, bit depth, subtitle type, encryption, extractor, Android decoder, and device capabilities must all be compatible.
+
+**Current implementation baseline:** public MP4/WebM and supported HLS playback are the active implementation target for this 0.1.7 follow-up. The other entries below are a researched compatibility backlog, not claims that the current build already plays them.
+
+| Area | Formats / technologies surveyed | Compatibility target and current disposition |
+|---|---|---|
+| Common containers | MP4, M4V, M4A, fragmented MP4 (fMP4), WebM, Matroska (MKV), MPEG-TS, MPEG-PS, MP3, Ogg, WAV, ADTS AAC, FLAC, AMR, FLV | Prioritize formats with Media3 extractors. Actual playback remains conditional on the contained codecs and Android decoder. MP4/WebM/HLS are the current implementation focus. |
+| Legacy / additional containers | MOV, AVI, 3GP, ASF/WMV, RM/RMVB, MXF, VOB, DV | Compatibility investigation backlog. Do not advertise support until an extractor path and representative files are verified. Some MPEG-PS/VOB variants may share demuxing paths but still require codec validation. |
+| Common video codecs | H.264/AVC, H.265/HEVC, VP8, VP9, AV1 | Highest priority. Decoder/profile/level, resolution, bit depth, frame rate, and hardware availability are device-dependent. |
+| Legacy / specialist video codecs | MPEG-1, MPEG-2, MPEG-4 Part 2, H.263, VC-1, MJPEG, Theora, ProRes, DNxHD/DNxHR, FFV1, raw video | Investigate in tiers according to demand, decoder availability, performance, licensing, and APK impact. No blanket support promise. |
+| Common audio codecs | AAC, MP3, FLAC, Opus, Vorbis, AMR, PCM/WAV | Prioritize when carried by a supported container/stream and exposed by the Android decoder stack. |
+| Additional audio codecs | AC-3, E-AC-3, DTS/DTS-HD, Dolby TrueHD, ALAC, WMA, IAMF, MPEG-H | Device/licensing/decoder dependent; investigate individually. Do not assume a codec is supported merely because a container is supported. |
+| Subtitles | WebVTT, TTML/SMPTE-TT, SubRip (SRT), SSA/ASS, PGS, VobSub, DVB subtitles, CEA-608/708 | Media3's documented text subtitle paths are the initial target; bitmap/legacy subtitle support requires separate verification and UI integration. |
+| Streaming | HLS (VOD/live), MPEG-DASH/MPD, SmoothStreaming, RTSP/RTP, HTTP progressive, legacy RTMP | HLS is in the current implementation scope. DASH, SmoothStreaming, and RTSP need explicit module, source-validation, security, and test decisions before implementation. RTMP is a separate legacy investigation. |
+| HDR / advanced video | HDR10, HDR10+, HLG, Dolby Vision; 10-bit and high-resolution profiles | Conditional on the source profile, Media3 path, Android decoder, display, and device. Detect/report capability where possible; never infer HDR support from the file extension. |
+
+**Compatibility tiers**
+
+1. **Tier 1 — common everyday playback:** MP4/WebM with common AVC/HEVC/VP8/VP9/AV1 profiles when the device decodes them; common AAC/MP3/Opus/Vorbis/FLAC audio; supported HLS.
+2. **Tier 2 — legacy and extended media:** additional containers/codecs, common external subtitle formats, and extra streaming protocols after per-format extractor/decoder verification.
+3. **Tier 3 — specialist/professional media:** production/editing codecs, unusual profiles, high bit-depth/high-bitrate files, and specialized subtitle/HDR combinations only where a safe, maintainable decoder path is justified.
+
+This matrix is a capability roadmap, not a guarantee that every item will be implemented. A format is considered supported only after the exact container/codec combination is tested with representative samples on the relevant Android runtime/device. Unsupported combinations must fail clearly and leave the user with a recoverable path.
 
 ### 5.2 Playback validation is not download authorization
 
@@ -126,6 +145,23 @@ The download choice must never decide which Player is used. Both choices use RAI
 - Keep DASH module, MediaSession, Cast, OkHttp datasource integration, FFmpeg/decoder extensions, and all unrelated Media3 modules out of scope.
 - Pin versions, document compatibility, and test debug/release compilation and target-device playback. Do not add a second Player UI or external playback app.
 - Do not add a backend, API key, paid service, or cloud dependency.
+
+### 5.4 Decoder and fallback policy
+
+- Keep AndroidX Media3/ExoPlayer as the primary playback engine behind the existing `PlayerEngine` abstraction and shared `RainPlayerView`.
+- Use Android platform decoders where available; codec support is device-, Android-version-, profile-, level-, and hardware-dependent. A Media3 extractor supporting a container does not guarantee that the contained audio/video streams can be decoded.
+- Before adding an extractor, decoder extension, or native library, record the exact unsupported sample/format, the gap in the current Media3/platform path, expected user benefit, ABI coverage, APK-size impact, CPU/battery/thermal impact, security/maintenance burden, and regression tests.
+- FFmpeg may be evaluated as a possible fallback only after a format gap is demonstrated and its build configuration, LGPL/GPL obligations, patent implications, binary size, supported ABIs, performance, and maintenance cost have been reviewed. Media3's FFmpeg audio extension must not be represented as universal video decoding.
+- Do not add FFmpeg, GPL/nonfree components, a second playback engine, paid SDKs, API keys, cloud services, or unrelated Media3 modules as part of the format survey. Any such implementation choice requires a documented trade-off and explicit approval before code changes.
+- Prefer free, on-device solutions. No backend or paid service is required or authorized by this compatibility survey.
+
+### 5.5 Compatibility reporting and test evidence
+
+- Maintain a format matrix with explicit states: **Verified**, **Conditional/device-dependent**, **Investigating**, and **Unsupported/out of scope**.
+- Record container + video codec + audio codec + subtitle/encryption combination; include sample provenance/license, Android version, device/decoder details, playback result, and known limitations.
+- Prioritize representative test samples for Tier 1 before expanding to Tier 2 and Tier 3. Add regression coverage for every format that RAIN advertises as supported.
+- Detect available decoders/capabilities where practical, but treat runtime capability checks as hints; actual playback can still fail for malformed files, unsupported profiles, resource limits, or device bugs.
+- Never claim universal support. DRM/Widevine/PlayReady decryption or bypass, protected/paywalled sources, authentication bypass, and credential forwarding remain prohibited.
 
 ## 6. Player experience requirements
 
@@ -206,12 +242,12 @@ Preserve and refine existing behavior:
 - **VP-AC-16:** Automated tests, lint, build, Android 16 instrumentation, install/launch smoke, and exact-head CI pass.
 - **VP-AC-17:** Physical-device acceptance is completed only after an authorized update is installed, and remains a separate workstream.
 - **VP-AC-18:** Opaque-source candidates are collected from the active document's own PerformanceResourceTiming entries; no inaccessible cross-origin iframe resources are attributed to the main-frame video, and ambiguous candidate sets fail closed.
-- **VP-AC-19:** Media3 HTTP playback uses RAIN's credential-free checked transport for every media/playlist/key request; private destinations, sensitive tokenized URLs, DRM/session keys, and unsupported encryption fail without bypass.
+- **VP-AC-19:** Media3 HTTP playback uses RAIN's credential-free checked transport for every media/playlist/key request; private destinations, sensitive tokenized URLs, DRM/session keys, and unsupported encryption fail without bypass.\n- **VP-AC-20:** The compatibility matrix classifies each claimed format as Verified, Conditional/device-dependent, Investigating, or Unsupported/out of scope; no format is advertised as supported without representative container/codec testing.\n- **VP-AC-21:** Unsupported format/codec combinations fail clearly and recoverably; runtime/device limitations are reported honestly, with no universal-support claim or DRM/access-control bypass.
 
 ## 10. Implementation sequence
 
 1. Record this specification and OV-20–OV-25 task breakdown in the master/offline trackers before source implementation.
-2. Audit engine/format capability and choose the minimum safe implementation path.
+2. Audit engine/format capability, maintain the compatibility matrix, and choose the minimum safe implementation path. Do not add decoder libraries until a demonstrated gap and documented trade-off are approved.
 3. Implement source detection and playback-source resolution.
 4. Implement a single, race-safe playback handoff and download-choice flow.
 5. Implement HLS playback/track selection only within the supported non-DRM boundary.
