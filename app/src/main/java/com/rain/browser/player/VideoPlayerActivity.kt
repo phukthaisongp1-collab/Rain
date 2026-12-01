@@ -48,7 +48,8 @@ class VideoPlayerActivity : Activity() {
         storage = videoStorage
         repository = VideoRepository(videoStorage, managed)
         val record = runCatching { repository?.get(videoId) }.getOrNull()
-        val isHlsPackage = record?.mimeType == HLS_MEDIA_MIME_TYPE
+        val isHlsRecord = record?.mimeType == HLS_MEDIA_MIME_TYPE
+        val isHlsPackage = isHlsRecord && asset.isDirectory
         val validation = if (isHlsPackage) {
             runCatching { HlsPackageValidator.validate(asset) }.getOrNull()
         } else null
@@ -57,7 +58,7 @@ class VideoPlayerActivity : Activity() {
         val valid = pathIsManaged && record != null && record.status == VideoStatus.READY &&
             runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false) &&
             if (isHlsPackage) {
-                asset.isDirectory && validation != null &&
+                validation != null &&
                     validation.sizeBytes == record.sizeBytes &&
                     validation.checksumSha256 == record.checksumSha256 &&
                     playbackSource.isFile
