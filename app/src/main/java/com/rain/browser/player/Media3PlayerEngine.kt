@@ -1,6 +1,8 @@
 package com.rain.browser.player
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.view.Surface
 import androidx.media3.common.C
@@ -32,7 +34,8 @@ class Media3PlayerEngine(
     private val onPrepared: () -> Unit,
     private val onCompleted: () -> Unit,
     private val onFailure: (String) -> Unit,
-    private val onBuffering: (Boolean) -> Unit = {}
+    private val onBuffering: (Boolean) -> Unit = {},
+    private val onPlaybackStarted: () -> Unit = {}
 ) : PlayerEngine {
     private data class TrackSelectionEntry(
         val groupIndex: Int,
@@ -71,10 +74,30 @@ class Media3PlayerEngine(
     private var failed = false
     private var released = false
     private var selectedVideoOverride: TrackSelectionEntry? = null
+    private var playbackEvidenceDelivered = false
+    private val evidenceHandler = Handler(Looper.getMainLooper())
+    private val audioProgressEvidence = Runnable {
+        if (!released && !failed && !playbackEvidenceDelivered && player.isPlaying &&
+            player.currentPosition > 0L &&
+            player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }
+        ) deliverPlaybackEvidence()
+    }
 
     init {
         player.setVideoSurface(surface)
         player.addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                if (!released && !failed) deliverPlaybackEvidence()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (released || failed || playbackEvidenceDelivered) return
+                evidenceHandler.removeCallbacks(audioProgressEvidence)
+                if (isPlaying && player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) {
+                    evidenceHandler.postDelayed(audioProgressEvidence, AUDIO_PROGRESS_EVIDENCE_DELAY_MS)
+                }
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (released || failed) return
                 when (playbackState) {
@@ -94,6 +117,7 @@ class Media3PlayerEngine(
             override fun onPlayerError(error: PlaybackException) {
                 if (released || failed) return
                 failed = true
+                evidenceHandler.removeCallbacks(audioProgressEvidence)
                 onBuffering(false)
                 onFailure(error.errorCodeName.ifBlank { error.message ?: "Playback failed." })
             }
@@ -108,6 +132,13 @@ class Media3PlayerEngine(
             .build()
         player.setMediaItem(mediaItem)
         player.prepare()
+    }
+
+    private fun deliverPlaybackEvidence() {
+        if (playbackEvidenceDelivered || released || failed) return
+        playbackEvidenceDelivered = true
+        evidenceHandler.removeCallbacks(audioProgressEvidence)
+        onPlaybackStarted()
     }
 
     override fun play() {
@@ -243,6 +274,7 @@ class Media3PlayerEngine(
     override fun release() {
         if (released) return
         released = true
+        evidenceHandler.removeCallbacksAndMessages(null)
         trackEntries.clear()
         player.clearVideoSurface()
         player.release()
@@ -258,6 +290,7 @@ class Media3PlayerEngine(
         private const val MAX_BUFFER_DURATION_MS = 120_000
         private const val BUFFER_FOR_PLAYBACK_MS = 1_000
         private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
+        private const val AUDIO_PROGRESS_EVIDENCE_DELAY_MS = 300L
     }
 
     private fun String.toMediaUri(): Uri {
