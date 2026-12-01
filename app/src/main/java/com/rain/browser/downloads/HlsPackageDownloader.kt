@@ -527,8 +527,16 @@ object HlsPackageValidator {
                     digest.update(buffer, 0, count)
                 }
             }
+            require(!file.name.endsWith(".part", true) && !file.name.endsWith(".tmp", true)) {
+                "HLS package contains an unfinished temporary file."
+            }
             if (file.extension.equals("m3u8", true)) {
                 val text = file.readText()
+                if (text.lineSequence().any { it.startsWith("#EXTINF:", true) }) {
+                    require(text.lineSequence().any { it.equals("#EXT-X-ENDLIST", true) }) {
+                        "HLS package contains an unfinished media playlist."
+                    }
+                }
                 val references = mutableListOf<String>()
                 text.lineSequence().map(String::trim).filter { it.isNotEmpty() }.forEach { line ->
                     if (!line.startsWith("#")) references += line
