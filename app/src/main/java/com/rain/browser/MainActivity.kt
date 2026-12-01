@@ -565,14 +565,14 @@ class MainActivity : Activity(), WebViewCallbacks {
         hlsExecutor.execute {
             val result = runCatching {
                 val playlist = HlsPlaylistFetcher.fetch(url)
-                playlist to HlsPlaylistParser.parse(playlist.finalUrl, playlist.content)
+                playlist to HlsPlaylistParser.parse(playlist.finalUrl, playlist.content, allowLive = true)
             }
             runOnUiThread {
                 progress.dismiss()
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { (playlist, parsed) ->
                     when (parsed) {
-                        is HlsParsedPlaylist.Master -> showHlsVariantOptions(parsed.variants, pageTitle)
+                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(url, pageTitle, parsed)
                         is HlsParsedPlaylist.Media -> showHlsMediaPlaylistSummary(
                             playlist.finalUrl,
                             pageTitle,
@@ -598,17 +598,27 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showHlsVariantOptions(variants: List<HlsVariant>, pageTitle: String) {
-        val labels = variants.mapIndexed { index, variant ->
-            "${index + 1}. ${variant.label}\n${variant.url}"
-        }.toTypedArray()
-        RainAlertDialogBuilder(this)
-            .setTitle("เลือกคุณภาพ HLS")
-            .setItems(labels) { _, which ->
-                variants.getOrNull(which)?.let { fetchAndParseHlsPlaylist(it.url, pageTitle) }
+    private fun showHlsMasterPlaylistSummary(
+        playlistUrl: String,
+        pageTitle: String,
+        playlist: HlsParsedPlaylist.Master
+    ) {
+        val details = buildString {
+            appendLine("หน้า: $pageTitle")
+            appendLine("คุณภาพวิดีโอ: ${playlist.variants.size} ระดับ")
+            playlist.variants.forEach { variant ->
+                appendLine("• ${variant.label}")
             }
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .show()
+            val audio = playlist.renditions.filter { it.type == "AUDIO" }
+            val subtitles = playlist.renditions.filter { it.type == "SUBTITLES" }
+            appendLine("แทร็กเสียงแยก: ${audio.size}")
+            audio.forEach { appendLine("• ${it.name} · ${it.language ?: "ไม่ระบุภาษา"}") }
+            appendLine("คำบรรยายแยก: ${subtitles.size}")
+            subtitles.forEach { appendLine("• ${it.name} · ${it.language ?: "ไม่ระบุภาษา"}") }
+            appendLine()
+            append("RAIN จะเก็บคุณภาพและแทร็กที่รองรับทั้งหมดไว้ใน HLS Package")
+        }
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
     }
 
     private fun showHlsMediaPlaylistSummary(
@@ -621,14 +631,26 @@ class MainActivity : Activity(), WebViewCallbacks {
         val initializationSegments = playlist.segments.count { it.initializationMap != null }
         val details = buildString {
             appendLine("หน้า: $pageTitle")
-            appendLine("Playlist: $playlistUrl")
-            appendLine("Segments: ${playlist.segments.size}")
-            appendLine("ระยะเวลารวม: ${String.format(java.util.Locale.ROOT, "%.1f", totalDuration)} วินาที")
+            appendLine(if (playlist.endList) "ประเภท: HLS VOD" else "ประเภท: HLS Live")
+            appendLine("Segments ใน Playlist: ${playlist.segments.size}")
+            appendLine("ระยะเวลาใน Playlist: ${String.format(java.util.Locale.ROOT, "%.1f", totalDuration)} วินาที")
             appendLine("AES-128: $encryptedSegments segments")
             appendLine("fMP4 initialization map: $initializationSegments segments")
             appendLine()
-            append("ตรวจสอบโครงสร้าง HLS สำเร็จ พร้อมเริ่มเก็บวิดีโอหลังยืนยัน")
+            if (playlist.endList) {
+                append("RAIN จะจัดเก็บ HLS เป็นแพ็กเกจสำหรับดูออฟไลน์")
+            } else {
+                append("RAIN จะเริ่มเก็บ Live หลังจากคุณยืนยัน และสามารถกด “หยุดและบันทึก” จากการแจ้งเตือนได้")
+            }
         }
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
+    }
+
+    private fun showHlsPackageConfirmation(
+        playlistUrl: String,
+        pageTitle: String,
+        details: String
+    ) {
         RainAlertDialogBuilder(this)
             .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
@@ -649,7 +671,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                             }
                             if (retryable != null) {
                                 val queued = repository.resetForRetry(retryable.id)
-                                    ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์ HLS เดิมสำหรับเก็บออฟไลน์ทดแทนได้")
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียม HLS Package เดิมสำหรับเก็บใหม่ได้")
                                 Triple(queued, true, true)
                             } else {
                                 val queued = repository.enqueue(
@@ -673,15 +695,15 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 .onSuccess {
                                     Toast.makeText(
                                         this,
-                                        if (isReplacement) "เริ่มเก็บวิดีโอ HLS ใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
-                                        else "เพิ่ม HLS ลงในรายการเก็บออฟไลน์แล้ว",
+                                        if (isReplacement) "เริ่มเก็บ HLS Package ใหม่เพื่อแทนที่รายการเดิมแล้ว"
+                                        else "เพิ่ม HLS Package ลงในรายการเก็บออฟไลน์แล้ว",
                                         Toast.LENGTH_LONG
                                     ).show()
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
-                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่มบริการเก็บวิดีโอ HLS ได้")
-                                    Toast.makeText(this, "เริ่มเก็บวิดีโอ HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
+                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่มบริการเก็บ HLS Package ได้")
+                                    Toast.makeText(this, "เริ่มเก็บ HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
                                 }
                         }.onFailure { error ->
                             Toast.makeText(
