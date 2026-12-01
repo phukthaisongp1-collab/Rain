@@ -55,7 +55,7 @@ internal class BrowserMenuSheet(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(0xFF172449.toInt(), 0xFF101A38.toInt(), 0xFF070B20.toInt())
             ).apply {
-                setStroke(dp(1), 0xFF4C9EFF.toInt())
+                setStroke(dp(2), 0xFFFF59D6.toInt())
                 cornerRadii = floatArrayOf(
                     dp(22).toFloat(), dp(22).toFloat(),
                     dp(22).toFloat(), dp(22).toFloat(),
@@ -86,14 +86,24 @@ internal class BrowserMenuSheet(
             dp(24)
         ))
 
-        root.addView(ImageView(context).apply {
+        val characterRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        characterRow.addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_popup_mascot)
             contentDescription = context.getString(R.string.app_name)
             scaleType = ImageView.ScaleType.FIT_CENTER
-        }, LinearLayout.LayoutParams(dp(58), dp(54)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            bottomMargin = dp(2)
-        })
+        }, LinearLayout.LayoutParams(dp(54), dp(50)))
+        characterRow.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_rain_skull_cat)
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(characterRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
+        ).apply { bottomMargin = dp(2) })
 
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL

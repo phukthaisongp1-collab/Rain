@@ -160,3 +160,35 @@ This section supersedes earlier Section 9/VR-01 statements that PR #82 was still
 - Candidate exact-head Android Build #1161 (run 46628478957) passed on 5c832ef43bb9144d8371fe7f85ed0816a48e713b, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke.
 - Source coverage and CI do not equal final visual acceptance. CEO review of contrast, Thai/English typography, font scaling, touch targets, TalkBack, responsive layout, popup/dialog appearance and mascot treatment remains pending until the authorized 0.1.7 update is installed on the physical device.
 - No PR #83 merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID or Release workflow change is authorized by this status update.
+
+
+## 13. CEO-approved reference-matching implementation — RAIN 0.1.8 (2026-12-01)
+
+The CEO supplied three authoritative visual references and approved implementation across all related app-owned UI files for the 0.1.8 workstream:
+
+1. **Main browser:** compact neon-framed address toolbar, new-tab/tab-count/menu controls, deep navy cyberpunk atmosphere, RAIN mascot footer, heart and skull-cat accents, and a narrow page/status ticker.
+2. **Tab overview:** two-column neon tab cards with website previews, title/URL hierarchy, close affordances, new-tab action, mascot and matching footer decoration.
+3. **Centered confirmation popup:** balanced dark panel, neon cyan/magenta frame, mascot/skull-cat artwork, clear Thai/English title/body hierarchy, and paired actions.
+
+For every app-owned screen without a dedicated screenshot, use these references as the shared visual language. Do not invent a separate theme per feature.
+
+### Scope and constraints
+- Apply to all RAIN-owned Activities, layouts, dialogs, sheets, cards, controls, empty/error/loading states and local artwork.
+- Preserve every existing action, callback, navigation/state transition, persistence behavior, error path, Player semantic timeline colors, and security boundary.
+- Do not restyle website-rendered WebView content or Android system-owned UI.
+- Use local resources only; no runtime network assets, external UI dependencies, HTML/WebView replacement, or emoji as final mascot artwork.
+- Preserve application ID, Android Keystore, Signing Certificate, core architecture and Release workflow.
+- Use a dedicated feature branch and PR. Merge, Official APK and GitHub Release remain separately approval-gated.
+
+### Implementation tracking
+- Branch: `feature/ui-reference-match-0.1.8`
+- Initial source slice includes the MainActivity toolbar/bottom panel, shared neon panel/status styles, local vector decorations, TabOverviewDialog, RainAlertDialogBuilder, BrowserMenuSheet, Private Browsing layout, Video Library, Video Player loading surface, Saved Pages viewer chrome and Update Gate loading surface.
+- Source changes are in progress. The branch must receive full source review and exact-head automated verification before GitHub development can be marked complete.
+- The local vector artwork is a lightweight structural approximation, not a substitute for a high-detail cyberpunk city wallpaper or final CEO visual acceptance.
+- No version metadata or Release workflow change is included in this UI-only scope. Version/release alignment must follow the protected release process and be separately authorized if required.
+- Physical-device visual acceptance remains pending until the authorized update is installed; CI and source inspection do not establish visual acceptance.
+
+
+### VR-02 incremental implementation update — shared Player controls
+
+The shared `RainPlayerView` controls are included in the reference-matching work: the top title/close/fullscreen panel and bottom timeline/action panel now use dark navy surfaces with neon framing and larger touch targets. The semantic timeline colors remain unchanged (**red = played position; gray = actual buffered-ahead media**). This is source progress only; exact-head CI and physical-device visual acceptance remain pending.

@@ -44,13 +44,13 @@ class SavedPageViewerActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(7, 11, 32))
+            setBackgroundResource(R.drawable.rain_cyberpunk_background)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.rain_toolbar_background)
-            minimumHeight = dp(64)
+            minimumHeight = dp(68)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val back = Button(this).apply {

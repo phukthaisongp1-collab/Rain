@@ -98,17 +98,20 @@ class VideoLibraryActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(7, 11, 32))
+            setBackgroundResource(R.drawable.rain_cyberpunk_background)
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setBackgroundColor(Color.rgb(17, 26, 56))
+            setBackgroundResource(R.drawable.rain_toolbar_background)
         }
         val back = TextView(this).apply {
             text = "‹"
             textSize = 32f
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setPadding(0, 0, dp(18), 0)
             setOnClickListener { finish() }

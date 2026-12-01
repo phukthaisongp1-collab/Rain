@@ -2,6 +2,7 @@ package com.rain.browser.update
 import com.rain.browser.RainAlertDialogBuilder
 
 import com.rain.browser.MainActivity
+import com.rain.browser.R
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -65,7 +66,8 @@ class UpdateGateActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
-            setPadding(32, 32, 32, 32)
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            setBackgroundResource(R.drawable.rain_cyberpunk_background)
             addView(ProgressBar(this@UpdateGateActivity).apply {
                 indeterminateTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(73, 242, 255))
             })
@@ -73,7 +75,7 @@ class UpdateGateActivity : Activity() {
                 text = "กำลังตรวจสอบการอัปเดต RAIN"
                 setTextColor(android.graphics.Color.rgb(236, 247, 255))
                 textSize = 16f
-                setPadding(0, 20, 0, 0)
+                setPadding(0, dp(20), 0, 0)
             })
         }
         setContentView(content)
@@ -356,6 +358,9 @@ class UpdateGateActivity : Activity() {
         startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
     companion object {
         private const val AUTO_UPDATE_ENABLED = true

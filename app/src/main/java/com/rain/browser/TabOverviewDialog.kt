@@ -33,7 +33,7 @@ class TabOverviewDialog(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(10))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF111A38.toInt(), 0xFF0A1028.toInt(), 0xFF070B20.toInt())).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF315078.toInt()) }
+            setBackgroundResource(R.drawable.rain_cyberpunk_background)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -55,6 +55,11 @@ class TabOverviewDialog(
             background = neonButton()
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
+        header.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_popup_mascot)
+            contentDescription = context.getString(R.string.app_name)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
         header.addView(countLabel)
         header.addView(newTabButton)
         root.addView(header)
@@ -78,6 +83,37 @@ class TabOverviewDialog(
             0,
             1f
         ))
+
+        val footer = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(2))
+            background = GradientDrawable().apply {
+                setColor(0xCC0B102B.toInt())
+                setStroke(dp(1), 0x8849F2FF.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+        footer.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_popup_mascot)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = context.getString(R.string.app_name)
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        footer.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_rain_heart)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(30), dp(30)))
+        footer.addView(View(context), LinearLayout.LayoutParams(0, dp(1), 1f))
+        footer.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_rain_skull_cat)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        root.addView(footer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(52)
+        ).apply { topMargin = dp(4) })
 
         val dialog = RainAlertDialogBuilder(context)
             .setTitle(R.string.menu_section_tabs)
@@ -161,7 +197,7 @@ class TabOverviewDialog(
             background = GradientDrawable().apply {
                 setColor(Color.rgb(14, 22, 48))
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(if (isActive) 2 else 1), if (isActive) Color.rgb(73, 242, 255) else Color.rgb(91, 111, 165))
+                setStroke(dp(if (isActive) 2 else 1), if (isActive) Color.rgb(73, 242, 255) else Color.rgb(255, 89, 214))
             }
             isClickable = true
             isFocusable = true
@@ -212,8 +248,8 @@ class TabOverviewDialog(
             background = rounded(Color.rgb(17, 26, 56), dp(18)).apply { setStroke(dp(1), Color.rgb(255, 89, 214)) }
             elevation = dp(3).toFloat()
             contentDescription = context.getString(R.string.dialog_close)
-            layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.TOP).apply {
-                setMargins(0, dp(7), dp(7), 0)
+            layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.TOP).apply {
+                setMargins(0, dp(5), dp(5), 0)
             }
         }
         card.addView(close)
