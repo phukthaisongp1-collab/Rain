@@ -245,3 +245,11 @@ This update extends Sections 13–14 and preserves their historical implementati
 - Build #1123 (run `46623137885`) failed at Kotlin compilation because the baseline check referenced `existingPlaylist` outside its scope.
 - Fixed by defining the rendition-local playlist path inside the Live polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`.
 - Build #1129 (run `46623953842`) was queued on that corrected source head. The later documentation commits require the final exact-head run to pass before Gate 2 can be checked.
+
+### Persisted Live-mode recovery correction — 2026-12-01
+
+- A further integration review found that a Live HLS source can become a finite VOD playlist while RAIN is closed. Re-detecting only the current playlist type could then switch a previously accepted Live capture into full VOD download and include pre-consent history.
+- Fixed on PR #83: persist `mode=live` atomically in managed `capture.properties` before Live package preparation; `HlsDownloadService` checks the persisted marker before current-source classification. A Live task remains a Live capture after stream end and resumes only from its committed post-consent sequence baseline.
+- A conflicting/corrupt mode fails closed. A task cannot silently switch between Live and VOD capture modes.
+- Regression test `persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode` verifies the marker and mode guard.
+- Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; the final exact-head CI after documentation synchronization remains required. Physical-device acceptance remains separate and Not run.
