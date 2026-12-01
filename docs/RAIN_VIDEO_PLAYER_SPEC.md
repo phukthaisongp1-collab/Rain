@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** PR #83 contains the CEO-approved HLS VOD/Live Package source implementation and critical-path review fixes. Latest source head before this documentation sync: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`; Android Build #1085 (run `46618770698`) was queued on that exact head. A fresh exact-head CI run is required after documentation synchronization. Physical-device acceptance remains pending.
+- **Status:** PR #83 contains the CEO-approved HLS VOD/Live Package source implementation and critical-path review fixes. Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Physical-device acceptance remains pending.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -465,7 +465,7 @@ This section supersedes the older status in Sections 15 and 17 that described HL
 
 ### Verification and remaining acceptance
 
-- Latest source head before documentation synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Build #1085 (run `46618770698`) was queued on that exact source head; this documentation update requires a new exact-head CI run.
+- Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Build #1069 on an older head is historical evidence only.
 - Build #1069 (run `46608490324`) passed on an older implementation head and is historical evidence only.
 - VP-AC-49–VP-AC-53 and Phase 6 HLS-P01–P05/HLS-L01–L08 remain required. Physical-device acceptance remains Not run until an authorized 0.1.7 update is installed and its version/build recorded.
 - **Readiness/open-validation boundary:** the current source transitions a package to READY after local playlist graph, managed-path and package-integrity validation. Actual media preparation/playback is then exercised through the shared Player when the user opens the item. The approved architecture wording also calls for successful shared-player open validation before READY; this precise ordering is not yet demonstrated by the current source/CI and must remain an explicit review item rather than being reported complete.
