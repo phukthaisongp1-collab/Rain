@@ -95,7 +95,7 @@ val verifyPinnedFfmpegArtifact by tasks.registering {
         val artifact = ffmpegArtifactVerification.singleFile
         val digest = java.security.MessageDigest.getInstance("SHA-256")
             .digest(artifact.readBytes())
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         val expected = "358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c"
         check(digest == expected) {
             "Pinned Media3 FFmpeg AAR checksum mismatch. Expected $expected but received $digest."
