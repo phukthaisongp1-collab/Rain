@@ -519,3 +519,35 @@ Build #1123 failed Kotlin compilation because the Live recovery baseline check r
 - Implemented in VideoPlayerActivity.kt, commit 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
 - Android Build #1161 (run 46628478957) passed on this exact source head after retrying a transient Maven Central HTTP 429 dependency-resolution failure. The successful latest-attempt job 142578135728 passed lint, debug build, unit tests, KVM, Android 16 instrumentation and install/launch smoke.
 - VP-AC-55: Open an offline asset while validation is still pending and verify the Player starts once, only after the Activity is resumed. In a separate run, destroy/finish the Activity before validation completes and verify the deferred Player start is discarded. Execute only after the authorized 0.1.7 update is installed and its version/build recorded.
+
+
+## 22. CEO-approved immediate Online fullscreen takeover correction — 2026-12-01
+
+This section supersedes the five-second Save Offline prompt and Accept/Decline-gated takeover behavior in Sections 2, 14, and 19.
+
+### Required Online behavior
+
+- Inline/small website video remains in the website's own player.
+- When the active WebView video enters native fullscreen, RAIN immediately attempts to hand off the active supported source to the existing shared RAIN Player. Do not wait five seconds and do not show a Save Offline consent dialog as a prerequisite to playback takeover.
+- Also attempt takeover when the active source notification arrives after the WebView has already entered fullscreen. This covers either event ordering: video source notification before fullscreen, or fullscreen before the source notification.
+- Keep the current exact-source validation, per-WebView/element/source handoff identity, pending-handoff de-duplication, and JavaScript pause confirmation. Do not pause or hide the website video until the RAIN handoff has validated and the page confirms that the exact active element/source was paused.
+- If source validation or the exact-source pause confirmation fails, leave website playback recoverable and explain that the source is not supported. Never guess an alternate source.
+- Save Offline remains a separate, explicit user action. Starting RAIN Player playback must not enqueue a download or HLS package.
+- Exiting RAIN fullscreen returns to the website video at its preserved playback position, subject to the existing restore/resume safety checks.
+- Offline video continues to use the same shared RainPlayerView / PlayerEngine / Media3 implementation.
+
+### Security and compatibility
+
+- Preserve all current public-source URL validation, DNS/redirect restrictions, no-WebView-credential-forwarding rules, DRM/SAMPLE-AES/authentication/paywall/token/private-source restrictions, and website fallback behavior.
+- Do not broaden the supported format/decoder matrix without separate approval.
+- Do not add a second Player, engine, repository, database, transfer manager, or parallel playback architecture.
+
+### Acceptance criteria
+
+- **VP-AC-56:** Inline playback remains in the website player; no takeover occurs until native fullscreen is entered.
+- **VP-AC-57:** If the source notification arrives before fullscreen, entering fullscreen immediately attempts RAIN takeover without a timer or Save Offline dialog.
+- **VP-AC-58:** If fullscreen is entered before the source notification, the later active-source notification immediately attempts RAIN takeover.
+- **VP-AC-59:** The takeover path does not enqueue an offline save task or show a Save Offline prompt.
+- **VP-AC-60:** Unsupported, opaque, DRM-protected, or otherwise unsafe sources remain playable/recoverable through the website player and produce a truthful limitation message.
+- **VP-AC-61:** A successful takeover pauses the exact website video element/source before RAIN Player starts; a failed/stale pause confirmation does not hide or interrupt the website video.
+- **VP-AC-62:** Closing RAIN Player restores the website video element and its prior playback position without duplicate players or repeated handoff loops.
