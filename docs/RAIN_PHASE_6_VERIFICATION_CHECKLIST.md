@@ -217,3 +217,21 @@ Build #858 logs showed Android ActivityManager still listed UpdateGateActivity a
 - [ ] E52 If the site uses an unchanged opaque Blob/MediaSource URL while replacing internal buffered content, verify RAIN does not guess that the movie is a new source or claim a successful handoff; unsupported source behavior remains recoverable on the website player.
 
 **Reference:** VP-AC-38 in RAIN_VIDEO_PLAYER_SPEC.md and OV-33 in RAIN_OFFLINE_VIDEO_PLAN.md. These are Phase 6 cases and must not start until an authorized 0.1.7 update is installed and its version recorded.
+
+
+### Batch E — CEO-approved fullscreen Player behavior and persistent prompt (target 0.1.7)
+
+The following cases supersede earlier E17/E18 wording where those cases imply inline takeover or a prompt before fullscreen.
+
+- [ ] E53 Play supported and unsupported videos inline in a webpage. Confirm website playback remains active and no RAIN takeover or Save Offline prompt appears.
+- [ ] E54 Enter website fullscreen. Confirm the website video continues playing and no prompt appears before five seconds.
+- [ ] E55 Exit fullscreen before five seconds. Confirm the pending prompt is canceled and no delayed prompt appears.
+- [ ] E56 Remain fullscreen for five seconds. Confirm exactly one Save Offline prompt appears for the active video, including advertisement videos.
+- [ ] E57 While the prompt is visible, verify video playback continues behind it. Tap Back, tap outside, wait, pause/play, and rotate the device; confirm the prompt remains until Accept or Decline.
+- [ ] E58 While the prompt is visible, change the active source on the same HTMLVideoElement (for example, advertisement to movie). Confirm the same dialog remains visible with no duplicate/stacked dialog, and the final choice applies to the latest observed source.
+- [ ] E59 Choose Accept. Confirm the existing Save Offline eligibility/confirmation flow runs and supported playback transfers to the shared RAIN Player. Choose Decline in a separate run; confirm playback transfers without creating an Offline Save task.
+- [ ] E60 Verify every fullscreen video uses the same behavior without ad/content classification. Unsupported/unsafe sources remain recoverable on the website player.
+- [ ] E61 Verify RAIN Player primary controls are simple and readable; secondary speed, tracks, Fit/Crop, mute, and PiP actions are available under More and remain functional.
+- [ ] E62 Verify Offline videos use the same shared RAIN Player in compact and fullscreen layouts, with no second player UI or engine.
+
+**Reference:** RAIN_VIDEO_PLAYER_SPEC.md Section 14, VP-AC-39 through VP-AC-48. Run only after an authorized 0.1.7 update is installed and its version recorded.
