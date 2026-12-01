@@ -10,6 +10,19 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    name = "flowvidMedia3Ffmpeg"
+                    url = uri("https://github.com/flow-vid/flowvid-ffmpeg-android/releases/download")
+                    patternLayout {
+                        artifact("v[revision]/[artifact]-v[revision].[ext]")
+                    }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("io.github.flowvid") }
+        }
     }
 }
 rootProject.name = "Rain"
