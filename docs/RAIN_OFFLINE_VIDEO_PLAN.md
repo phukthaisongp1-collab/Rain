@@ -680,3 +680,14 @@ This update supersedes any earlier wording that implied recovery could skip miss
 - The latest exact-head Android Build is run #1159 (run ID 46627812512) on the synchronized PR #83 candidate; it is in progress at the time of this update. Do not mark OV-21–OV-25 or OV-27–OV-33 CI-verified until all required workflow stages pass on the final exact head.
 - OV-08 and OV-19 remain physical-device acceptance tasks. OV-31 end-to-end parity, HLS-P01–P11/HLS-L01–L11, and Phase 6 A–F remain Not run until an authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
 - PR #83 remains Draft/open/unmerged. No PR merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID or Release workflow change is authorized.
+
+## 35. Offline Player Activity resume lifecycle — exact-head CI passed — 2026-12-01
+
+- VideoPlayerActivity now defers offline Player startup until the Activity is resumed. If asynchronous package/file validation completes before onResume, the validated start request is retained once and consumed on resume. If the Activity is destroyed first, the pending start is discarded. No Player start is performed from a destroyed Activity.
+- The change is isolated to Activity lifecycle coordination and retains the existing shared RainPlayerView, Media3 engine, persistence worker, package integrity checks, and HLS PENDING_PLAYER_VALIDATION → READY transition.
+- Source commit and exact candidate head: 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Android Build #1161 (run 46628478957) passed on this exact head after rerunning the transient Maven Central HTTP 429 failure. Successful latest-attempt job 142578135728 completed lint/debug build, unit tests, KVM, Android 16 instrumentation and install/launch smoke successfully.
+- The previous Build #1159/#1160 cancellation and Build #1161 first-attempt dependency-resolution failure are historical and are superseded by this successful exact-head result.
+- GitHub source implementation and automated verification for this lifecycle change are complete. Add/execute the physical-device case only after the authorized 0.1.7 update is installed: open an offline asset while validation is still pending; verify exactly one Player start after resume; separately leave/destroy before validation completes and verify no delayed Player start occurs.
+- HLS-P01–P12, HLS-L01–L11, Phase 6 and visual/device acceptance remain Not run until the installed candidate version/build is recorded.
+- PR #83 remains Draft/open/unmerged. No Official APK/GitHub Release, merge, signing identity, application ID or Release workflow change is authorized.
