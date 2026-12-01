@@ -403,9 +403,11 @@ class VideoLibraryActivity : Activity() {
 
     private fun openReadyVideo(record: VideoRecord) {
         val file = File(record.filePath)
-        val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+        val valid = if (record.mimeType == HLS_MEDIA_MIME_TYPE && file.isDirectory) {
             runCatching {
-                file.isDirectory && HlsPackageValidator.validate(file).sizeBytes == record.sizeBytes
+                val validation = HlsPackageValidator.validate(file)
+                validation.sizeBytes == record.sizeBytes &&
+                    validation.checksumSha256 == record.checksumSha256
             }.getOrDefault(false)
         } else {
             file.isFile && file.length() > 0L && file.length() == record.sizeBytes
