@@ -24,7 +24,7 @@ Upstream notices and license texts:
 - FFmpeg legal considerations: https://www.ffmpeg.org/legal.html
 - FlowVid build notice: https://github.com/flow-vid/flowvid-ffmpeg-android/blob/main/NOTICE
 
-The exact AAR checksum is enforced by the `verifyPinnedFfmpegArtifact` Gradle task in `app/build.gradle.kts`. The AAR is retrieved from its immutable versioned release; Android builds must fail if the artifact checksum does not match.
+The exact AAR checksum is enforced by the `verifyPinnedFfmpegArtifact` Gradle task in `app/build.gradle.kts`. The AAR is retrieved from its immutable versioned release; Android builds must fail if the artifact checksum does not match. RAIN CI verifies the pinned prebuilt AAR but does not independently rebuild it from source. The exact upstream source commits and build manifest are recorded below.
 
 ## Codec patent notice
 
@@ -37,7 +37,7 @@ This dependency does not change RAIN's application ID, Android Keystore, Signing
 
 ## In-app license access
 
-The complete FFmpeg LGPL 2.1 text, AndroidX Media Apache 2.0 text, FlowVid build notice and FlowVid MIT license are packaged in `app/src/main/assets/licenses/`. Users can open them from **Settings → Open-source licenses**. The app presents the full texts in a selectable, scrollable dialog.
+The complete FFmpeg LGPL 2.1 text, FFmpeg attribution notice, AndroidX Media Apache 2.0 text, FlowVid build notice and FlowVid MIT license are packaged in `app/src/main/assets/licenses/`. Users can open them from **Settings → Open-source licenses**. The app presents the full texts in a selectable, scrollable dialog.
 
 
 ## FlowVid build tooling license
@@ -47,4 +47,4 @@ The FlowVid build scripts and documentation are MIT-licensed. The bundled FFmpeg
 
 ## Distribution gate
 
-The AAR's source commits, build manifest, ABI list and checksum are pinned in the repository. The complete license texts are packaged in app assets and displayed through Settings. This engineering review does not constitute a legal opinion. Before any public APK distribution, obtain a final review that the LGPL 2.1 Section 6 corresponding-source/relinking path is adequate for the exact Android packaging/signing arrangement and assess codec patent obligations in the intended distribution jurisdictions. Until then, no Official APK/GitHub Release may be published.
+The AAR's source commits, build manifest, ABI list and checksum are pinned in the repository. The complete license texts are packaged in app assets and displayed through Settings. The CI workflow intentionally does not upload the debug APK artifact while the final distribution review is pending. This engineering review does not constitute a legal opinion. Before any public APK distribution, obtain a final review that the LGPL 2.1 Section 6 corresponding-source/relinking path is adequate for the exact Android packaging/signing arrangement and assess codec patent obligations in the intended distribution jurisdictions. Until then, no Official APK/GitHub Release may be published.
