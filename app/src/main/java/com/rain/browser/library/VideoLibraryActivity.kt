@@ -202,7 +202,7 @@ class VideoLibraryActivity : Activity() {
         if (records.isEmpty()) {
             content.addView(TextView(this).apply {
                 text = if (query.isEmpty()) {
-                    "ยังไม่มีวิดีโอที่ดาวน์โหลดเสร็จหรือกำลังดาวน์โหลด"
+                    "ยังไม่มีวิดีโอออฟไลน์หรือรายการที่กำลังเก็บ"
                 } else {
                     "ไม่พบวิดีโอที่ตรงกับคำค้นหา"
                 }
@@ -444,7 +444,7 @@ class VideoLibraryActivity : Activity() {
                         "การยกเลิก HLS ยังไม่เสร็จ กรุณาลองอีกครั้ง"
                     }
                 } else if (current.status in ACTIVE_STATUSES && !coordinator.cancel(current.id)) {
-                    throw IllegalStateException("ไม่สามารถยกเลิกการดาวน์โหลดได้")
+                    throw IllegalStateException("ไม่สามารถยกเลิกการเก็บวิดีโอได้")
                 }
                 if (current.mimeType == HLS_MEDIA_MIME_TYPE) {
                     check(HlsSegmentDownloader(managedDirectory()).deleteTemporaryFiles(current.id)) {
@@ -490,7 +490,7 @@ class VideoLibraryActivity : Activity() {
 
     private fun showDetails(record: VideoRecord) {
         val domain = runCatching { URI(record.url).host }.getOrNull().orEmpty().ifBlank { "ไม่ทราบโดเมน" }
-        val downloadedAt = if (record.downloadedAt > 0L) formatDate(record.downloadedAt) else "ยังไม่เสร็จสิ้น"
+        val downloadedAt = if (record.downloadedAt > 0L) formatDate(record.downloadedAt) else "ยังเก็บไม่เสร็จ"
         val expiresAt = record.expiresAt?.takeIf { it > 0L }?.let(::formatDate)
             ?: if (record.isLiked) "ไม่หมดอายุ (ถูกใจแล้ว)" else "ยังไม่กำหนด"
         val message = listOf(
@@ -498,7 +498,7 @@ class VideoLibraryActivity : Activity() {
             "โดเมน: $domain",
             "ขนาด: ${formatBytes(record.sizeBytes)}",
             "ระยะเวลา: ${formatDuration(record.durationMs)}",
-            "วันที่ดาวน์โหลด: $downloadedAt",
+            "วันที่เก็บออฟไลน์: $downloadedAt",
             "วันหมดอายุ: $expiresAt",
             "สถานะ: ${statusLabel(record.status)}"
         ).joinToString("\n")
@@ -511,10 +511,10 @@ class VideoLibraryActivity : Activity() {
 
     private fun statusLabel(status: VideoStatus): String = when (status) {
         VideoStatus.READY -> "พร้อมใช้งาน"
-        VideoStatus.QUEUED -> "รอเริ่มดาวน์โหลด"
-        VideoStatus.DOWNLOADING -> "กำลังดาวน์โหลด"
+        VideoStatus.QUEUED -> "รอเริ่มเก็บวิดีโอ"
+        VideoStatus.DOWNLOADING -> "กำลังเก็บวิดีโอออฟไลน์"
         VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
-        VideoStatus.FAILED -> "ดาวน์โหลดไม่สำเร็จ"
+        VideoStatus.FAILED -> "เก็บวิดีโอออฟไลน์ไม่สำเร็จ"
         VideoStatus.FAILED_CORRUPTED -> "ไฟล์เสียหาย"
         VideoStatus.CANCELED -> "ยกเลิกแล้ว"
         VideoStatus.MISSING -> "ไม่พบไฟล์ในเครื่อง"
