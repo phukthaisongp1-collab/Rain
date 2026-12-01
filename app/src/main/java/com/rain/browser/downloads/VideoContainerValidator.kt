@@ -75,6 +75,7 @@ object VideoContainerValidator {
 
     fun extensionForMime(rawMimeType: String): String? = when (normalizeMimeType(rawMimeType)) {
         "video/mp4", "application/mp4" -> "mp4"
+        "video/x-m4v" -> "m4v"
         "video/quicktime" -> "mov"
         "video/3gpp" -> "3gp"
         "video/3gpp2" -> "3g2"
