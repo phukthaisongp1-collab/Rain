@@ -638,7 +638,7 @@ The CEO confirmed that the requirements discussed in this conversation describe 
 
 The CEO authorized the related Player and Offline Save work to be consolidated and implemented as one integrated delivery. This batch continues on the existing PR #83 branch and preserves the approved architecture.
 
-### 26.1 Source changes committed
+### 26.1 Historical source changes committed before HLS Package approval — superseded by Section 32
 
 - **Player timeline:** `PlayerEngine.bufferedPosition()` exposes Media3's actual buffered position. `RainPlayerView` displays red played progress and gray buffered-ahead progress using separate SeekBar progress layers.
 - **Pause buffering:** Media3 LoadControl now uses a bounded 120-second maximum ahead-buffer while respecting its track-based byte target. On Pause, the played position stops while loading may continue until the time target, memory target, or source/network limit. High-bitrate media may stop earlier; no unbounded full-movie RAM buffering is attempted.
@@ -647,7 +647,7 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 - **Direct media redirect safety:** expanded the existing MP4/WebM validator to reject signed/tokenized query parameters on every redirect hop (including encoded aliases and token/signature suffixes), with network-independent unit coverage.
 - **Source attribution:** removed page-wide PerformanceResourceTiming candidates from the native-player bridge. Blob/opaque sources are rejected unless a future implementation can prove the exact underlying source; the website player remains available rather than guessing.
 - **Save Offline language:** updated the in-player choice, direct/HLS confirmation, Video Library menu/status, reboot-resume copy, and HLS foreground notifications. Generic browser file downloads are unchanged.
-- **Honest HLS limitation:** Media3 HLS playback can support live and separate renditions, but Offline Save remains finite-media-playlist based. HLS Live capture and Master playlists requiring separate audio/subtitle renditions remain open and are not represented as Offline-supported.
+- **Historical HLS limitation at this point:** Media3 HLS playback could support live and separate renditions, but Offline Save was still finite-media-playlist based. This statement is superseded by Section 32, which records the later HLS Package source implementation and its remaining verification gates.
 
 ### 26.2 Integrated implementation commits
 
