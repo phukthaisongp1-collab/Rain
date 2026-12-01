@@ -111,6 +111,16 @@ class Html5VideoDetectionProbeTest {
                             var video = document.createElement('video');
                             document.body.appendChild(video);
                             video.setAttribute('src', 'https://media.example.invalid/dynamic.mp4');
+                            observer.takeRecords().forEach(function (record) {
+                                if (record.type === 'childList') {
+                                    record.addedNodes.forEach(function (node) {
+                                        if (node instanceof HTMLVideoElement) observed.push('video-added');
+                                    });
+                                } else if (record.type === 'attributes' &&
+                                    record.target instanceof HTMLVideoElement) {
+                                    observed.push('source-changed');
+                                }
+                            });
                             return JSON.stringify(observed);
                         })();
                     """.trimIndent()
