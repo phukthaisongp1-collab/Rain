@@ -33,6 +33,8 @@ import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsSegmentDownloader
+import com.rain.browser.downloads.HlsPackageDownloader
+import com.rain.browser.downloads.HlsPackageValidator
 import com.rain.browser.player.VideoPlayerActivity
 import java.io.File
 import java.net.URI
