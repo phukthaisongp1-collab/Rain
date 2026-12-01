@@ -1,0 +1,36 @@
+package com.rain.browser.downloads
+
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class VideoSourceValidatorSecurityTest {
+
+    @Test
+    fun rejectsSensitiveAndSignedQueryParametersBeforeOpeningTheConnection() {
+        val blockedUrls = listOf(
+            "http://localhost/video.mp4?hdnea=secret",
+            "http://localhost/video.mp4?hdnts=secret",
+            "http://localhost/video.mp4?jwt=secret",
+            "http://localhost/video.mp4?x-amz-signature=secret",
+            "http://localhost/video.mp4?custom_token=secret",
+            "http://localhost/video.mp4?access%5Ftoken=secret",
+            "http://localhost/video.mp4?customSignature=secret"
+        )
+
+        blockedUrls.forEach { url ->
+            assertThrows(IllegalArgumentException::class.java) {
+                VideoSourceValidator.validate(url, allowLoopbackForTests = true)
+            }
+        }
+    }
+
+    @Test
+    fun acceptsNonSensitiveQueryParameterNamesForValidation() {
+        assertThrows(java.io.IOException::class.java) {
+            VideoSourceValidator.validate(
+                "http://localhost/video.mp4?quality=720",
+                allowLoopbackForTests = true
+            )
+        }
+    }
+}
