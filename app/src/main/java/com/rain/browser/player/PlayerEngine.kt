@@ -2,6 +2,23 @@ package com.rain.browser.player
 
 import androidx.media3.common.C
 
+internal fun playerTimelineProgress(positionMs: Long, durationMs: Long, max: Int = 1000): Int {
+    if (durationMs <= 0L || max <= 0) return 0
+    return (positionMs.coerceIn(0L, durationMs) * max / durationMs).toInt()
+}
+
+internal fun playerBufferedTimelineProgress(
+    positionMs: Long,
+    bufferedPositionMs: Long,
+    durationMs: Long,
+    max: Int = 1000
+): Int {
+    if (durationMs <= 0L || max <= 0) return 0
+    val position = positionMs.coerceIn(0L, durationMs)
+    val buffered = bufferedPositionMs.coerceIn(position, durationMs)
+    return (buffered * max / durationMs).toInt()
+}
+
 data class PlayerTrack(
     val index: Int,
     val type: Int,
@@ -29,6 +46,8 @@ interface PlayerEngine {
     fun isLiveStream(): Boolean = false
     fun position(): Long
     fun duration(): Long
+    /** Furthest media position currently buffered by the engine, in milliseconds. */
+    fun bufferedPosition(): Long = position()
     fun isPlaying(): Boolean
     fun release()
 
