@@ -3438,7 +3438,11 @@ class MainActivity : Activity(), WebViewCallbacks {
             }.getOrNull()
 
             runOnUiThread {
-                if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) {
+                if (isFinishing || isDestroyed ||
+                    tabManager.findByWebView(view) == null ||
+                    fullscreenOwner !== view ||
+                    tabManager.activeTab?.webView !== view
+                ) {
                     pendingOnlineHandoffs.remove(handoffKey)
                     return@runOnUiThread
                 }
