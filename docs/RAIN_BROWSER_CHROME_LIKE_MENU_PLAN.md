@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 and VR-01 Neon UI PR #82 are merged. PR #83 remains Draft/open/unmerged for RAIN 0.1.7 Player/Playback Takeover. HLS VOD/Live Package source implementation and critical-path review fixes are committed; latest source head before this documentation sync is `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Android Build #1085 (run `46618770698`) is queued on that exact head. No 0.1.7 Official APK/Release is authorized.
+- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 and VR-01 Neon UI PR #82 are merged. PR #83 remains Draft/open/unmerged for RAIN 0.1.7 Player/Playback Takeover. HLS VOD/Live Package source implementation and critical-path review fixes are committed; source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. No 0.1.7 Official APK/Release is authorized.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77. The published 0.1.6 APK has application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Release workflow #46513955202 verified the original certificate and published the APK plus `.sha256` and `rain-update.json`. The Release workflow remains unchanged.
 - **Last updated:** 2026-12-01
@@ -813,8 +813,7 @@ This section supersedes earlier OV-28/OV-29 rows and status statements in Sectio
 
 ### Current verification and acceptance gates
 
-- Latest source head before this documentation synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`.
-- Android Build #1085 (run `46618770698`) was queued on that exact source head. The documentation changes require a fresh exact-head Android Build.
+- Source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. Build #1069 on an older head is historical evidence only.
 - Previous Build #1069 passing on the older implementation head remains historical evidence only; it does not verify the current code or this documentation update.
 - GitHub development is tracked separately from physical-device acceptance. Phase 6 remains Not run until an authorized 0.1.7 update is installed and its version/build recorded.
 - **Explicit unresolved architecture check:** the approved package architecture says READY should require successful shared-player open validation. Current source marks READY after local graph/path/integrity validation, then the user opens it through the shared Player. A successful Media3 prepare before READY is not yet demonstrated. Do not report this ordering requirement complete or add a second Player/engine without CEO approval.
