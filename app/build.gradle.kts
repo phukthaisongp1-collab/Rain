@@ -82,6 +82,31 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+val ffmpegArtifactVerification = configurations.create("ffmpegArtifactVerification") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+dependencies.add(ffmpegArtifactVerification.name, libs.media3.ffmpeg)
+
+val verifyPinnedFfmpegArtifact by tasks.registering {
+    inputs.files(ffmpegArtifactVerification)
+    doLast {
+        val artifact = ffmpegArtifactVerification.singleFile
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(artifact.readBytes())
+            .joinToString("") { byte -> "%02x".format(byte) }
+        val expected = "358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c"
+        check(digest == expected) {
+            "Pinned Media3 FFmpeg AAR checksum mismatch. Expected $expected but received $digest."
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(verifyPinnedFfmpegArtifact)
+}
+
 dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.webkit)
