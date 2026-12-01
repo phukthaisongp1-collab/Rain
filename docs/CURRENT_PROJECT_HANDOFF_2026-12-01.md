@@ -196,3 +196,15 @@ This section supersedes older statements in this handoff and the Player specific
 - Complete source/toolchain/decoder pinning and LGPL/GPL/nonfree, source/relinking/notice and codec patent review before packaging binaries.
 - Keep the existing shared Player architecture and all protected source/download/security boundaries. No second engine, DRM/access-control bypass, signing/release changes, APK publication or PR merge is authorized.
 - PR #87 remains the working Player branch for consolidating approved Player changes before one review/merge decision.
+
+
+## 11. RAIN Player broad compatibility implementation authorization — 2026-12-01
+
+The owner superseded the Section 10 planning-only boundary and authorized implementation of all related files.
+
+- FFmpeg audio extension integrated in the existing Media3 engine using the pinned FlowVid AAR, SHA-256 verification and pinned source/toolchain evidence.
+- Audio decoder coverage: AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. Platform renderers remain preferred; no FFmpeg video decoder or GPL/nonfree component is included.
+- Expanded direct file container validation and SAF local video picker use the existing shared RAIN Player. Direct offline downloads remain pending until successful Media3 prepare and second SHA-256/path/container validation.
+- License texts and in-app Settings license viewer are included. Public release remains blocked pending final LGPL Section 6 and codec patent review.
+- Exact latest-head CI and physical-device acceptance are pending separately. No merge, Official APK, GitHub Release, signing or release-workflow change is authorized.
+- Authoritative implementation record: Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
