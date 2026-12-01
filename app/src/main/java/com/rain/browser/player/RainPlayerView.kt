@@ -282,14 +282,10 @@ class RainPlayerView(
         val actionItems = listOf(
             textButton("−10") { seekBy(-10_000L) },
             textButton("+10") { seekBy(10_000L) },
-            textButton("ความเร็ว") { chooseSpeed() },
-            textButton("คุณภาพ/แทร็ก") { chooseTracks() },
-            textButton("ปิดเสียง") { toggleMute() },
-            textButton("ลอย") { onPipRequested() }
+            textButton("เพิ่มเติม") { showMoreOptions() }
         )
-        fitButton = textButton("Fit") { toggleFitFill() }
-        (actionItems + fitButton).forEach { button ->
-            actions.addView(button, LinearLayout.LayoutParams(dp(76), dp(36)).apply {
+        actionItems.forEach { button ->
+            actions.addView(button, LinearLayout.LayoutParams(dp(88), dp(36)).apply {
                 marginEnd = dp(6)
             })
         }
@@ -519,6 +515,29 @@ class RainPlayerView(
         val target = (position + delta).coerceIn(0L, duration)
         engine?.seekTo(target)
         onPositionChanged(if (engine?.isLiveStream() == true) 0L else target)
+    }
+
+    private fun showMoreOptions() {
+        val options = arrayOf(
+            "ความเร็วในการเล่น",
+            "เสียงและคำบรรยาย",
+            "ปรับขนาดภาพ Fit / Crop",
+            "ปิดเสียง / เปิดเสียง",
+            "เล่นแบบหน้าต่างลอย"
+        )
+        RainAlertDialogBuilder(host)
+            .setTitle("ตัวเลือกเครื่องเล่น")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> chooseSpeed()
+                    1 -> chooseTracks()
+                    2 -> toggleFitFill()
+                    3 -> toggleMute()
+                    4 -> onPipRequested()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun chooseSpeed() {
