@@ -578,8 +578,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                     val message = when {
                         reason.contains("Live Playlist", ignoreCase = true) ->
                             "RAIN Player สามารถเล่น Live นี้ได้ แต่การเก็บ Live ไว้ดูออฟไลน์ยังไม่รองรับในรุ่นนี้"
-                        reason.contains("audio rendition", ignoreCase = true) ->
-                            "RAIN Player สามารถเล่นแหล่งนี้ได้ แต่ Offline Save ยังไม่รองรับ HLS ที่แยกแทร็กเสียงออกจากวิดีโอ"
+                        reason.contains("rendition", ignoreCase = true) ->
+                            "RAIN Player สามารถเล่นแหล่งนี้ได้ แต่ Offline Save ยังไม่รองรับ HLS ที่แยกแทร็กเสียงหรือคำบรรยายออกจากวิดีโอ"
                         else -> reason.ifBlank { "ไม่สามารถตรวจสอบ Playlist นี้ได้" }
                     }
                     RainAlertDialogBuilder(this)
