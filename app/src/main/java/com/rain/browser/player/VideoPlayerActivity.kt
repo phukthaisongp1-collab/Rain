@@ -89,7 +89,7 @@ class VideoPlayerActivity : Activity() {
                     asset.isFile && asset.length() > 0L && record.sizeBytes == asset.length()
                 }
 
-            if (!valid) {
+            if (!valid || record == null) {
                 when (record?.status) {
                     VideoStatus.PENDING_PLAYER_VALIDATION ->
                         repository?.markCorrupted(
