@@ -382,3 +382,65 @@ This section supersedes older status snapshots above where they describe PR #85 
 ### PR #88 scope and boundary
 
 This PR remains documentation-only. It adds the PR #85 completion evidence and synchronizes the Player, Offline Video, Phase 6, working rules and update-rules status after PR #87. It does not change app source, Gradle/dependencies, version metadata, application ID, signing configuration, Keystore, Signing Certificate or Release workflow. No APK was built or published as an Official APK, no tag was pushed, no GitHub Release was created, and no PR was merged by this documentation update.
+
+
+## 14. Owner-approved 0.1.8 download/update preparation and authorization rule — 2026-12-02
+
+This section supersedes the earlier continuation instructions and status statements above wherever they conflict with the verified state below. Earlier sections remain historical records.
+
+### Owner authorization rule
+
+When the owner instructs the team to **“prepare the app for download/update”** or **“make the latest app version ready to download”**, this is standing, explicit authorization to perform all necessary and directly related work through delivery of a verified installable update candidate. Do not ask for separate approval for each ordinary implementation, documentation, branch/PR, CI, build, signing verification, artifact preparation, download-link and update-compatibility step within that scope.
+
+This authorization includes updating project documentation, fixing directly related release-preparation defects, running automated checks, building and verifying a signed APK, making the candidate available to the owner, and carrying out the agreed update acceptance workflow. It does not permit unrelated features or scope expansion.
+
+### Protected invariants and boundaries
+
+- Preserve the original Android Keystore, Signing Certificate SHA-256, applicationId `com.rain.browser`, and the existing signing secrets. Never regenerate, replace, expose or document secret values.
+- Preserve the existing Release workflow structure and behavior except for directly necessary version alignment or specifically approved changes. Keep all edits minimal and auditable.
+- Use a branch and PR; never commit directly to `main`. Merge only after required CI succeeds and the owner's standing preparation authorization applies to that directly related work.
+- A signed GitHub Actions artifact is a downloadable test/update candidate, not automatically an Official GitHub Release. Official public publication must still pass the documented legal/source-distribution gates and use the existing tag-triggered publication mechanism. Do not bypass a failed legal, security, signature or CI gate.
+- Never uninstall the existing app or clear its data to test an update. Install over the existing app with the same application ID and signing identity.
+- Keep GitHub development/CI status separate from physical-device acceptance. Do not claim device acceptance until evidence is recorded.
+
+### 0.1.8 candidate checkpoint
+
+- PR #89, `Prepare RAIN 0.1.8 signed update candidate`, was merged.
+- Merge commit / main head at this checkpoint: `22d0193dd00747a05a598d8a4d5aeb258882613f`.
+- App version: `0.1.8`; versionCode: `9`; applicationId: `com.rain.browser`.
+- PR #89 changed only `app/build.gradle.kts` and `.github/workflows/android-release.yml` to align the app and existing release metadata with 0.1.8 / code 9.
+- Android Build #1312 / run `46743211791` and Android Signed Release Verification #30 / run `46743211735` were in progress at the time this note was written. Do not record either as passed until the final GitHub conclusion and all required job steps are successful.
+- The signed workflow must verify the original certificate fingerprint `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592` and app identity/version before the artifact is delivered.
+- The immediate deliverable is the signed APK from the successful workflow artifact, with its artifact ID, APK filename, size, SHA-256, source commit and workflow run recorded. No tag or Official GitHub Release is required to provide this workflow artifact.
+- In-app Auto Update currently discovers the latest published GitHub Release and its `rain-update.json`; a workflow artifact alone is not visible to that updater. Therefore, manual APK update and in-app updater availability are distinct states. Do not claim in-app update is available from an artifact-only build.
+- Physical-device update acceptance is authorized as part of the preparation workflow, but the owner must perform the on-device installation interaction. Install over the existing RAIN app, record its prior and resulting version/build, and do not uninstall or clear data.
+
+### Current next actions
+
+1. Finish and inspect both workflows for exact main commit `22d0193dd00747a05a598d8a4d5aeb258882613f`.
+2. If any check fails, inspect logs and fix only directly related defects on a branch; rerun CI.
+3. When Signed Release Verification succeeds, retrieve the `rain-signed-release-apk` artifact and verify the actual APK, certificate, package identity, version, size and SHA-256.
+4. Provide the verified download artifact and clear manual-install/update instructions.
+5. Record physical-device update and acceptance results separately.
+6. Do not begin the next feature PR until the owner has reviewed the 0.1.8 update result and the device test outcome.
+
+
+## 15. Owner decision: Auto Update work paused — 2026-12-02
+
+The owner has explicitly directed that Auto Update be put on hold for now. This supersedes any earlier handoff instructions that suggested continuing Auto Update development, enabling it, or performing Auto Update device tests during this release-preparation cycle.
+
+- Do not implement, extend, troubleshoot or test the Auto Update feature until the owner explicitly resumes that work.
+- The 0.1.8 delivery target is a **manually downloadable and manually installable signed APK**.
+- Do not add Latest GitHub Release discovery, `rain-update.json`, update prompts, automatic APK download or installer-launch behavior to this task.
+- “Paused” means development/testing is on hold. It does not authorize changing the existing feature flag, launcher activity, runtime behavior, or deleting/changing existing updater code. Such behavior changes require a separate explicit specification.
+- Continue the ordinary manual APK build/signature/package/version/checksum verification using the original Keystore and certificate. Preserve applicationId `com.rain.browser`.
+- Device update acceptance must install over the existing app; never uninstall or clear app data.
+- All CI, signature, security and legal/source-distribution gates remain mandatory. This decision does not waive public-distribution restrictions.
+
+### Current delivery route
+
+1. Pass exact-head Android Build and Signed Release Verification.
+2. Retrieve and verify the signed APK artifact, including its actual APK signature, package ID, versionName/versionCode and SHA-256.
+3. Provide the owner a manual download route and manual install/update instructions.
+4. Record physical-device installation and acceptance separately.
+5. Do not resume Auto Update work or start unrelated feature work until the owner reviews the 0.1.8 manual-update outcome.

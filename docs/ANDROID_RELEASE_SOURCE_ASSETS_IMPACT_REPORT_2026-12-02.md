@@ -135,3 +135,16 @@ Before merging any implementation, compare the before/after workflow and verify:
 - **Official APK/GitHub Release:** not authorized by this work.
 - **Next step:** review this impact report and rollback plan, then approve a separate detailed implementation specification before any workflow edits.
 
+
+
+## 10. 0.1.8 version-alignment addendum — 2026-12-02
+
+This addendum supersedes the version metadata values in Section 2 for the current main branch; the original impact report baseline and its legal assessment remain historical and unchanged.
+
+- PR #89 aligned `app/build.gradle.kts` and the existing `.github/workflows/android-release.yml` version literals to versionName `0.1.8` and versionCode `9`.
+- Main merge commit: `22d0193dd00747a05a598d8a4d5aeb258882613f`.
+- No Keystore, Signing Certificate, certificate pin, application ID, workflow trigger, job/step structure, signing secret, build command, artifact retention or tag-only publication condition was intentionally changed.
+- The owner has established a standing authorization rule: a direct request to prepare the app for download/update authorizes all necessary, related preparation through signed APK artifact delivery and update acceptance. This does not authorize bypassing public-distribution compliance gates.
+- A signed workflow artifact can be delivered for manual update testing without creating a GitHub Release. The current in-app updater still discovers only a published GitHub Latest Release and its `rain-update.json`; artifact-only delivery does not make the candidate available to the in-app updater.
+- Public distribution remains blocked until the corresponding-source/relinking, notices/terms and codec-patent review is resolved and documented. Do not treat the owner's preparation authorization as legal clearance.
+- At addendum time, Android Build #1312 (run `46743211791`) and Signed Release Verification (run `46743211735`) were still in progress. Record their final outcomes in the current handoff/tracker before delivery.

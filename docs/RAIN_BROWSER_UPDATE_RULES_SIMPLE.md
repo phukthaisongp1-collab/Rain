@@ -1,9 +1,9 @@
 # กฎการอัปเดตแอป RAIN Browser (ฉบับเข้าใจง่าย)
 
-วันที่ปรับปรุง: 1 ธันวาคม 2026  
+วันที่ปรับปรุง: 2 ธันวาคม 2026  
 สถานะผู้ใช้เดิมที่ยืนยันไว้: 0.1.5  
-Candidate ปัจจุบัน: 0.1.7 (versionCode 8)  
-PR #83: Draft / Open / Unmerged
+Candidate ปัจจุบัน: 0.1.8 (versionCode 9)  
+PR #89: Merged
 
 เอกสารนี้เป็นกฎอ้างอิงสำหรับเจ้าของโครงการ, PM และ Developer ทุกคน หากจะเปลี่ยนกฎข้อใด ต้องได้รับอนุมัติจากเจ้าของโครงการก่อน
 
@@ -115,3 +115,51 @@ PR #83: Draft / Open / Unmerged
 - Keep the existing Keystore, Signing Certificate, application ID and Release workflow unchanged. Do not change version metadata, create an Official APK, publish a GitHub Release, push a tag or merge a PR without the applicable explicit approval.
 - PR #88 is a documentation-only PR; its preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` passed Android Build #1305. A later documentation commit requires fresh exact-head CI.
 - The LGPL corresponding-source/relinking and codec-patent review remains an open public-distribution gate; it is not a reason to change the existing Release workflow without a separate approved specification.
+
+
+## 9. Owner standing authorization — “prepare app for download/update” — 2 December 2026
+
+When the owner gives an instruction such as **“เตรียมแอปให้พร้อมดาวน์โหลด/อัปเดต”** or **“ทำแอปเวอร์ชันล่าสุดให้พร้อมดาวน์โหลด”**, treat it as explicit approval for all normal and necessary work directly related to delivering a verified latest-version update candidate. This is not merely permission to start planning. Do not pause to request approval for each related step.
+
+Included work:
+- Read and update project docs, trackers and handoff records.
+- Inspect the current source, app version, signing and release configuration.
+- Implement directly necessary fixes and version alignment within the existing architecture.
+- Create branches/PRs, run CI, review diffs and merge directly related PRs after required checks pass.
+- Build the signed APK with the original Keystore and certificate, verify its package identity/version/signature/checksum, and prepare a usable download artifact/link.
+- Carry out update-acceptance preparation and record physical-device results after the owner installs the candidate over the existing app.
+
+Protected boundaries:
+- Never replace/regenerate the original Android Keystore or Signing Certificate; preserve certificate SHA-256 and `applicationId`.
+- Keep the established Release workflow structure and publication conditions unless a specific directly necessary change is documented and approved by this standing instruction. Do not make unrelated workflow redesigns.
+- Never expose signing secrets, uninstall the existing app, or clear app data.
+- CI, signing, legal/source-distribution, security and device checks remain mandatory. Authorization does not mean a failed gate may be bypassed.
+- A GitHub Actions signed artifact is suitable for manual download/update testing but is not an Official GitHub Release and is not discoverable by the current in-app updater, which checks the latest published GitHub Release and `rain-update.json`.
+- Official public release is only performed when all documented legal/source-distribution gates are satisfied and the existing tag-triggered release path is used. Never bypass an open legal or compliance gate to make a release appear available.
+- Keep GitHub development status and physical-device acceptance as separate workstreams. Do not start unrelated feature work until the requested update has been delivered and reviewed.
+
+This standing authorization supersedes older blanket wording that would require separate approval for every ordinary step in a download/update preparation task. It does not authorize unrelated feature work or changing the protected signing identity.
+
+### 9.1 Current 0.1.8 preparation — 2 December 2026
+
+- PR #89 is merged at `22d0193dd00747a05a598d8a4d5aeb258882613f`.
+- Candidate: versionName `0.1.8`, versionCode `9`, applicationId `com.rain.browser`.
+- PR #89 changed only app version metadata and matching version literals in the existing signed-release workflow.
+- Android Build #1312 / run `46743211791` and Signed Release Verification / run `46743211735` were in progress at documentation time. Their outcomes must be checked live before claiming success.
+- Deliverable is a signed workflow artifact after the original certificate and app identity/version checks pass. Artifact-only distribution supports manual installation; it does not activate the in-app updater because the updater reads the latest published GitHub Release metadata.
+- Physical-device test must update over the installed app without uninstalling or clearing data. Record installed version before and after.
+
+
+## 10. พักงาน Auto Update และใช้การดาวน์โหลด APK ด้วยตนเอง — 2 ธันวาคม 2026
+
+คำสั่งล่าสุดของเจ้าของโครงการให้ **พักงาน Auto Update ไว้ก่อน** ข้อความในเอกสารส่วนก่อนหน้าที่ระบุให้พัฒนาต่อ เปิดใช้งาน หรือทดสอบ Auto Update ในรอบนี้ ให้ถือเป็นประวัติการตัดสินใจก่อนหน้าและถูกแทนที่ด้วยข้อกำหนดนี้
+
+- ระงับงานพัฒนา ปรับปรุง และทดสอบฟีเจอร์ Auto Update ไว้ก่อน จนกว่าเจ้าของโครงการจะสั่งให้กลับมาดำเนินการ
+- งานเตรียม RAIN 0.1.8 รอบนี้ให้เน้น **APK ที่ดาวน์โหลดและติดตั้งด้วยตนเอง** เท่านั้น
+- ห้ามเพิ่มงานเชื่อมต่อ GitHub Latest Release, `rain-update.json`, การแจ้งเตือนอัปเดต หรือการดาวน์โหลด/ติดตั้งอัตโนมัติเข้ามาในขอบเขตการส่งมอบครั้งนี้
+- คำว่า “พัก Auto Update” หมายถึงพักงานพัฒนา/ทดสอบ ไม่ใช่คำสั่งให้เปลี่ยน Feature Flag, Launcher Activity, runtime behavior หรือแก้/ลบ implementation ที่มีอยู่ การเปลี่ยนพฤติกรรมในแอปต้องมีสเปกและคำสั่งแยกต่างหาก
+- การเตรียม APK ด้วยตนเองยังต้องใช้ Android Keystore และ Signing Certificate เดิม ตรวจ applicationId, versionName, versionCode, SHA-256 และความเข้ากันได้กับแอปเดิมให้ครบ
+- การติดตั้งทดสอบต้องติดตั้งทับแอปเดิม ห้ามถอนการติดตั้งและห้ามล้างข้อมูล
+- การพัก Auto Update ไม่ได้ยกเลิกข้อกำหนด CI, signature verification, source/license review หรือข้อจำกัดการเผยแพร่สาธารณะ
+
+**สถานะเป้าหมายปัจจุบัน:** RAIN Browser 0.1.8 (versionCode 9) เป็น APK สำหรับดาวน์โหลดและติดตั้งด้วยตนเอง เมื่อ Signed Release Verification และการตรวจสอบไฟล์จริงผ่านครบถ้วน
