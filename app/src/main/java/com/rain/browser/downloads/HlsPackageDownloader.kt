@@ -445,7 +445,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             properties.store(output, "RAIN HLS Live sequence baseline; no source URLs or credentials")
             output.fd.sync()
         }
-        if (file.exists()) check(file.delete()) { "Unable to replace HLS Live capture state." }
+        // Same-directory rename replaces the previous file atomically on Android/Linux.
         check(temporary.renameTo(file)) { "Unable to persist HLS Live capture state." }
     }
 
@@ -484,7 +484,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             output.write(content.toByteArray(Charsets.UTF_8))
             output.fd.sync()
         }
-        if (destination.exists()) check(destination.delete()) { "Unable to replace HLS playlist." }
+        // Keep the old playlist until the complete temporary file is atomically renamed over it.
         check(temporary.renameTo(destination)) { "Unable to finalize HLS playlist." }
     }
 
