@@ -258,3 +258,36 @@ Before source-code changes, the Developer must document:
 8. The exact UX for explicit external-player consent and return/cancel recovery.
 
 If any decision conflicts with the current approved security model or cannot be resolved from source and tests, stop and ask the owner/PM before implementation. Do not invent a capability or weaken an existing control.
+
+
+## 11. Implementation status — 2026-12-02
+
+This section records the first integrated implementation pass. It does not override the acceptance criteria in Section 7 or claim physical-device acceptance.
+
+| Method | Current implementation status | Safe capability / limitation |
+|---|---|---|
+| 1. HTML5 Video Detection | Implemented | Main-document active video source, dynamic element/source mutation observation, exact-source resolver handoff |
+| 2. HLS Streaming Support | Implemented | Active video's exact HLS URL is fetched and validated through the existing resolver and Media3 HLS path; unrelated registry entries are not used |
+| 3. Network Video Detection | Diagnostic-only / no-match | Passive WebView requests are not reliably attributable to the active video, so no request is promoted to playback |
+| 4. HTTP Headers / Referer / Cookies | Unsupported by current policy | No WebView cookies, Authorization, bearer tokens, signed credentials or session IDs are forwarded; Referer needs separate review |
+| 5. External Players | Implemented as explicit alternative | Consent prompt, Android chooser, cancel/no-app continuation, suspend while external app is active, resume at method 6 on return |
+| 6. Iframe Video Detection | Unsupported by current frame policy | No generic bridge, cross-origin DOM access or relaxation of WebMessageOriginPolicy |
+| 7. Browser Extensions / Userscripts | Unsupported pending reviewed adapter | Desktop extensions are not Android WebView features; no arbitrary downloaded scripts |
+| 8. Blob / MSE | Unsupported pending exact source proof | Blob URLs remain opaque; no memory inspection, guessing, DRM extraction or protected-source bypass |
+
+### 11.1 Coordinator and playback evidence
+
+- The integrated coordinator enforces the exact method order and one active session per current fullscreen takeover.
+- Typed outcomes cover playable source, no match, unsupported, retryable failure, user action required and security rejection.
+- Strategy callbacks are de-duplicated; cancellation and session-generation checks reject stale callbacks.
+- The existing shared RainPlayerView / Media3 engine is the only native playback path.
+- Media3 playback success is reported on rendered video first frame, or audio-only position progression. STATE_READY alone is not treated as success.
+- The native startup evidence window is bounded to 6 seconds for this implementation pass. On failure, the website element is restored/resumed and the pipeline advances.
+- External-player selection is never counted as RAIN Player success. A launched external player suspends the pipeline until the activity result returns.
+
+### 11.2 Remaining acceptance gates
+
+- Exact-head lint, unit tests, Android 16 instrumentation and install/launch smoke tests must pass.
+- The coordinator unit tests do not replace end-to-end website fixtures for HLS, network attribution, iframe, external-player cancellation/return or Blob/MSE boundaries.
+- Methods 3, 4, 6, 7 and 8 are intentionally fail-closed/unsupported adapters in this pass. A future capability requires a separate source-backed design and tests; do not weaken security to make these report success.
+- Physical-device validation remains separate and has not been performed by this implementation pass.
