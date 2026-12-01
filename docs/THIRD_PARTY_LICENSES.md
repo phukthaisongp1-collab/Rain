@@ -91,8 +91,10 @@ The inspected upstream workflow invokes the Media3 build script with only the fi
 
 ### Notices and user rights
 
-- RAIN packages the LGPL 2.1 text, FFmpeg attribution notice, AndroidX Apache 2.0 text, FlowVid NOTICE and MIT build-tooling license in app assets; Settings exposes an Open-source licenses viewer.
-- A final review must verify that the notice is sufficiently prominent for each distributed copy and that any EULA/terms or technical controls do not prohibit modification or reverse engineering needed for the applicable LGPL path.
+- RAIN packages the LGPL 2.1 text, FFmpeg attribution notice, AndroidX Apache 2.0 text, FlowVid NOTICE and MIT build-tooling license in app assets. Source review of `MainActivity.kt` confirms the viewer is reachable from **Settings → Open-source licenses** and opens selectable, scrollable license text.
+- The notice is currently reachable through Settings; source review did not find a first-run or always-visible About-screen FFmpeg notice. Whether the Settings-only entry is sufficiently prominent for each distributed copy requires qualified legal review; do not assume it is sufficient.
+- No app-specific EULA/terms file was found in the inspected repository tree. This does not assess terms imposed by a future app store or external distribution channel.
+- A final review must verify that any applicable EULA/terms or technical controls do not prohibit modification or reverse engineering needed for the applicable LGPL path.
 - Do not claim that the in-app license viewer alone proves Section 6 compliance.
 
 ### Codec patent review — unresolved
