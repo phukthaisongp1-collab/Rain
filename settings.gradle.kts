@@ -1,6 +1,10 @@
 pluginManagement {
     repositories {
         google()
+        maven {
+            name = "googleMavenCentralMirrorAsia"
+            url = uri("https://maven-central-asia.storage-download.googleapis.com/maven2")
+        }
         mavenCentral()
         gradlePluginPortal()
     }
