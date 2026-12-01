@@ -222,6 +222,9 @@ object HlsPlaylistParser {
                 line.startsWith("#EXT-X-BYTERANGE", ignoreCase = true) ->
                     throw IllegalArgumentException("ไม่รองรับ HLS byte-range segment")
 
+                line.startsWith("#EXT-X-DISCONTINUITY", ignoreCase = true) ->
+                    throw IllegalArgumentException("ไม่รองรับ HLS discontinuity sequence ใน Offline Package")
+
                 line.startsWith("#EXT-X-PART", ignoreCase = true) ||
                     line.startsWith("#EXT-X-PRELOAD-HINT", ignoreCase = true) ||
                     line.startsWith("#EXT-X-SKIP", ignoreCase = true) ||
