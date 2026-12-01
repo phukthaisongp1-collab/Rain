@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import java.io.File
 import java.util.Locale
@@ -60,7 +61,8 @@ class Media3PlayerEngine(
                 DefaultDataSource.Factory(
                     context.applicationContext,
                     HlsHttpClient.media3DataSourceFactory()
-                )
+                ),
+                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
             )
         )
         .build()
