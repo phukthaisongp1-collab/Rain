@@ -662,6 +662,11 @@ This is an engineering checklist, not legal advice. Any unresolved LGPL/GPL/nonf
 - **FC-AC-11:** APK size, ABI support, 16 KB page alignment, performance, memory, battery and thermal results are recorded.
 - **FC-AC-12:** Exact-head CI passes; physical-device acceptance is tracked separately.
 - **FC-AC-13:** No Keystore, Signing Certificate, Application ID, Release workflow, Official APK publication, GitHub Release or PR merge change occurs without separate owner approval.
+- **FC-AC-14:** Local video selection uses Android Storage Access Framework `content://` grants, launches the existing shared Player, requests no broad storage permission, and preserves secure-screen behavior.
+- **FC-AC-15:** A selected or downloaded direct video must pass bounded container/MIME agreement before Player preparation; unsupported or mismatched containers are rejected without weakening source-security checks.
+- **FC-AC-16:** A direct Offline download remains `PENDING_PLAYER_VALIDATION` until the shared Media3 Player reaches `STATE_READY`, then the repository rechecks managed path, container, size and SHA-256 before READY.
+- **FC-AC-17:** A codec/profile prepare failure does not falsely classify an otherwise integrity-valid direct file as corrupted; it remains pending and can be retried or removed.
+- **FC-AC-18:** Exact latest-head CI passes lint, build, unit tests, FFmpeg native-load instrumentation, Android 16 instrumentation and install/launch smoke tests; physical-device evidence remains separate.
 
 ### 23.8 Work order
 
