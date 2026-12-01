@@ -3528,8 +3528,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                             return@runOnUiThread
                         }
                         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                            data = Uri.parse(candidate.url)
-                            type = candidate.mimeType?.takeIf { it.isNotBlank() } ?: "video/*"
+                            setDataAndType(
+                                Uri.parse(candidate.url),
+                                candidate.mimeType?.takeIf { it.isNotBlank() } ?: "video/*"
+                            )
                         }
                         if (viewIntent.resolveActivity(packageManager) == null) {
                             complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
@@ -3606,6 +3608,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         val handoffKey = onlineHandoffKey(view, elementId, rawSource)
         if (!pendingOnlineHandoffs.add(handoffKey)) return
 
+        onlinePipelineSessions.keys.toList().forEach(onlineVideoDetectionPipeline::cancel)
+        onlinePipelineSessions.clear()
+        pendingExternalPlayerSessionId = null
         val generation = ++onlinePipelineGeneration
         onlinePipelineSessions[handoffKey] = PendingOnlinePipelineSession(
             webView = view,
