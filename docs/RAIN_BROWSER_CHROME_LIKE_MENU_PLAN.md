@@ -833,3 +833,8 @@ The prior statement that READY-before-player-validation remained unresolved is s
 - Reviewed source commit before this documentation synchronization: `6d632b5e3930fde86505478f601fb7a0a244a67f`. Build #1123 (run `46623137885`) was queued on that source head; a final exact-head build is required after all documentation updates. Build #1102's `Long.SIZE` compile failure was corrected to `Long.BYTES`; no CI pass is claimed yet.
 - The existing two-stage HLS READY gate remains: structural validation → `PENDING_PLAYER_VALIDATION` → successful shared Media3 prepare → repository graph/size/SHA-256 revalidation → READY.
 - Physical-device acceptance remains separate and Not run. PR #83 stays Draft/open/unmerged; no merge, Official APK/Release, or signing/release workflow changes are authorized.
+
+
+### Exact-head CI correction — 2026-12-01
+
+Build #1123 failed because the Live recovery baseline check referenced a rendition playlist variable outside its scope. The fix defines the playlist path within the per-rendition polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`. Build #1129 (run `46623953842`) was queued on that corrected source head; final documentation synchronization still requires a new exact-head build.
