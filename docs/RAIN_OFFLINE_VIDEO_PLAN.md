@@ -671,3 +671,12 @@ This update supersedes any earlier wording that implied recovery could skip miss
 - Regression coverage verifies the persisted mode survives service-style reconstruction and rejects a mode change.
 - Latest source head before this documentation update: `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`. Android Build #1140 (run `46625474649`) is running on that head; a final exact-head build is required after documentation synchronization.
 - GitHub implementation remains separate from HLS-L01–L11 and Phase 6 physical-device acceptance, which remain Not run until the authorized 0.1.7 update is installed.
+
+## 34. PR #83 final handoff synchronization — 2026-12-01
+
+- The fullscreen Save Offline prompt timer now follows the active source session: no timer starts until a valid source and element identity are available; a different source before prompt display cancels and restarts the full five-second interval; source changes after dialog display retain the same persistent dialog and update the source used by the final choice.
+- Source fix: MainActivity.kt commit 7439d04766f5ce0ceb30558e494abba1fb622151. Phase 6 E63 and Player VP-AC-54 cover this behavior.
+- The 0.1.7 development candidate metadata is versionName 0.1.7 / versionCode 8 in app/build.gradle.kts (commit 25cd01578d27ad5a267adb44a899bd7419165822). README configuration was synchronized in commit b3329ad3bbbf49388342abad9a4947febc346185.
+- The latest exact-head Android Build is run #1159 (run ID 46627812512) on the synchronized PR #83 candidate; it is in progress at the time of this update. Do not mark OV-21–OV-25 or OV-27–OV-33 CI-verified until all required workflow stages pass on the final exact head.
+- OV-08 and OV-19 remain physical-device acceptance tasks. OV-31 end-to-end parity, HLS-P01–P11/HLS-L01–L11, and Phase 6 A–F remain Not run until an authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
+- PR #83 remains Draft/open/unmerged. No PR merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID or Release workflow change is authorized.
