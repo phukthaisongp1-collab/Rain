@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
+import android.provider.OpenableColumns
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -122,8 +123,15 @@ class VideoLibraryActivity : Activity() {
             textSize = 20f
             setTextColor(Color.WHITE)
         }
+        val openLocalVideo = Button(this).apply {
+            styleNeonButton(this)
+            text = getString(R.string.video_open_local_file)
+            textSize = 11f
+            setOnClickListener { openLocalVideoPicker() }
+        }
         header.addView(back)
-        header.addView(title)
+        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(openLocalVideo)
         root.addView(header)
 
         searchInput = EditText(this).apply {
@@ -160,6 +168,69 @@ class VideoLibraryActivity : Activity() {
             cleanupExpiredVideos()
         }
         handler.post(refreshTask)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openLocalVideoPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "video/*",
+                    "application/octet-stream",
+                    "application/x-matroska"
+                )
+            )
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+        runCatching { startActivityForResult(intent, REQUEST_OPEN_LOCAL_VIDEO) }
+            .onFailure {
+                android.widget.Toast.makeText(
+                    this,
+                    getString(R.string.video_open_local_file_failed),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
+    @Deprecated("Use the document picker result contract when this Activity migrates to ComponentActivity.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_OPEN_LOCAL_VIDEO || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        if (!uri.scheme.equals("content", true)) {
+            android.widget.Toast.makeText(
+                this,
+                getString(R.string.video_local_file_unsupported),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val readFlags = (data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (readFlags != 0) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, readFlags) }
+        }
+        val title = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                } else {
+                    null
+                }
+            }
+        }.getOrNull().orEmpty().ifBlank { "วิดีโอ" }
+        val mimeType = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+        startActivity(Intent(this, VideoPlayerActivity::class.java).apply {
+            putExtra(VideoPlayerActivity.EXTRA_CONTENT_URI, uri.toString())
+            putExtra(VideoPlayerActivity.EXTRA_TITLE, title)
+            putExtra(VideoPlayerActivity.EXTRA_MIME_TYPE, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        })
     }
 
     private fun cleanupExpiredVideos() {
