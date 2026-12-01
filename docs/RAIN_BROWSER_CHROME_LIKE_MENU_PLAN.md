@@ -871,3 +871,32 @@ This section supersedes the older pending/running/cancelled CI snapshots in Sect
 - Branch comparison: main...feature/youtube-like-player-takeover-0.1.7 is 335 commits ahead and 0 behind at the time of this record.
 - Remaining acceptance: Gates 3–5, Phase 6 A–F, E63/E64, HLS-P01–P12 and HLS-L01–L11 remain device tests, Not run until an authorized 0.1.7 update is installed and the installed version/build are recorded. Saved Pages actual-provider MHTML rendering and visual/accessibility acceptance are included in this device phase.
 - Release boundary: PR #83 remains Draft/open/unmerged. Do not merge it, publish an Official APK/GitHub Release, change Keystore/Signing Certificate/application ID/Release workflow, or modify main without explicit CEO approval.
+
+## 36. PR #83 approved GitHub development scope closeout — 2026-12-01
+
+This is the current workstream closeout snapshot for the approved 0.1.7 Player / Playback Takeover / Offline Save candidate. Historical task rows above remain as audit snapshots; this section supersedes their older implementation/CI-pending wording.
+
+| Task | GitHub development status | Separate remaining acceptance |
+|---|---|---|
+| OV-20 | Source/engine audit complete | None beyond consolidated device acceptance |
+| OV-21 | Source detection/resolution and exact-source handling implemented | Cross-site/device compatibility cases |
+| OV-22 | Fullscreen prompt, Accept/Decline, persistent modal and shared Player takeover implemented | Real-device takeover/restore behavior |
+| OV-23 | Shared Media3 MP4/WebM/HLS playback path implemented | Actual-device/codec/source compatibility |
+| OV-24 | Shared Player UX and secondary-control grouping implemented | Visual, accessibility and responsive device review |
+| OV-25 | Regression tests and exact-head Android Build #1161 passed | No outstanding GitHub CI item on the reviewed head |
+| OV-26 | Format survey and support matrix documented; decoder expansion remains unapproved | No decoder expansion is in this approved scope |
+| OV-27 | Persistent Save Offline lifecycle, foreground HLS service and explicit recovery/Resume implemented | Device background/reboot/OEM behavior |
+| OV-28 | MP4/WebM and supported HLS VOD package/rendition implementation complete | Actual-source and offline track verification |
+| OV-29 | Consent-based HLS Live capture, recovery and finalization implementation complete | Actual Live source/recovery device scenarios |
+| OV-30 | Save Offline wording and consent presentation implemented | Device wording/layout review |
+| OV-31 | Source-state separation and acceptance mapping implemented; automated candidate workflow passed | Unified end-to-end parity acceptance remains in Phase 6 |
+| OV-32 | Red played / gray buffered timeline and bounded Pause buffering implemented | Actual-device playback/buffer semantics |
+| OV-33 | Per-source handoff identity and source-change handling implemented | Ad-to-content/device source-transition cases |
+| VP-AC-54 / E63 | Source-session five-second timer behavior implemented | Physical-device timing/source-change case |
+| VP-AC-55 / E64 | Activity-resume deferred offline Player start implemented | Physical-device resume/destroy lifecycle case |
+
+**GitHub Development result:** 100% of the approved PR #83 implementation, source-review, repository documentation and exact-head automated verification scope is complete on candidate source head 5c832ef43bb9144d8371fe7f85ed0816a48e713b, with Android Build #1161 passing all stages. This is not a claim that Phase 6, real-device acceptance, final visual approval or release approval is complete.
+
+**Physical-device workstream:** OV-08, OV-19, OV-31 end-to-end parity, Phase 6 A–F, E63/E64, HLS-P01–P12, HLS-L01–L11, Saved Pages MHTML/provider behavior and visual/accessibility acceptance remain Not run until an authorized 0.1.7 update is installed and its installed version/build recorded.
+
+PR #83 remains Draft/open/unmerged. No Official APK/GitHub Release, Keystore/Signing Certificate/application ID change, Release workflow modification or direct main change is authorized.
