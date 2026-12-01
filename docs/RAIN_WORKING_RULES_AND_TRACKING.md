@@ -192,5 +192,24 @@ The CEO approved the hybrid HLS Package architecture and authorized implementati
 - Reuses HlsPlaylistFetcher, HlsHttpClient, HlsSegmentDownloader, HlsDownloadService, VideoRepository, and the existing shared Player. No second Player, repository/database, or transfer manager.
 - Existing AES-128 identity support remains limited to the already-supported non-DRM path. SAMPLE-AES, DRM/session keys, tokenized/private URLs, authentication, paywalls, local/private network destinations, byte ranges, Low-Latency/delta playlists, and HLS discontinuity tags remain unsupported.
 - Existing legacy HLS single-file MP4 records remain playable. Replaced legacy HLS MP4 files are removed only after the new package passes validation.
-- Code implementation is in progress on PR #83. Android Build #1060 (run 46606689169) is pending on code head c7d0585244ed3df5c7adb7c6f3efb133b935b01e; documentation synchronization requires a fresh exact-head CI run.
+- Historical snapshot before the integrated HLS source-review pass: Build #1060 (run 46606689169) was pending on code head `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`. This status is superseded by Section 13.
 - Physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no Official APK/Release or signing/release workflow change is authorized.
+
+
+## 13. PR #83 — HLS Package source review and current verification status — 2026-12-01
+
+This section supersedes the older implementation-status statements in Sections 8, 10 and 12 that described HLS Live Offline capture and separate HLS audio/subtitle Offline rendition parity as not implemented. Those statements remain historical snapshots from before the CEO-approved HLS Package architecture was implemented.
+
+- **Current branch:** `feature/youtube-like-player-takeover-0.1.7`; PR #83 remains Draft/open/unmerged.
+- **Latest source head before documentation synchronization:** `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Android Build #1085 (run `46618770698`) was queued on that exact source head; the documentation synchronization requires a new exact-head CI run.
+- **OV-28 source implementation:** HLS VOD packages preserve parsed supported video variants and separate AUDIO/SUBTITLES renditions with local playlists, verified segments and initialization maps. MP4/WebM remain single-file DownloadManager transfers.
+- **OV-29 source implementation:** HLS Live capture starts only after explicit consent, captures post-consent media windows, de-duplicates by media sequence, resumes from committed local playlists, and finalizes on explicit Stop/end. Sequence gaps, regression/overflow and changed rendition sources fail closed.
+- **Package integrity:** local package master/media playlist roles, rendition groups, subtitle URI presence, finite ENDLIST placement, local references, managed paths, non-empty files and package-tree SHA-256 are checked before the repository READY transition.
+- **Crash safety:** capture state, playlists and copied package assets are written to same-directory temporary files and replaced by rename only after complete writes; the previous committed file is not deleted first.
+- **Source review fixes:** malformed single-media master serialization; malformed/empty/nested playlist acceptance; dangling rendition groups; blank in-band AUDIO URI handling; rendition matching; variable substitution and invalid rendition attributes; live source fingerprint and sequence recovery; non-atomic file replacement.
+- **Regression coverage:** tests added for malformed/empty masters, dangling rendition groups, invalid rendition attributes, nested/unfinished media playlists and missing subtitle playlist URIs.
+- **Reused architecture:** existing `VideoRepository`, `HlsDownloadService`, `HlsSegmentDownloader`, `HlsHttpClient`, `RainPlayerView` and Media3 engine. No second Player, database/repository or transfer manager.
+- **Security boundary:** no DRM/SAMPLE-AES decryption, authentication/paywall/token/private-network/Cloudflare bypass, or WebView cookie/Authorization forwarding. Existing direct MP4/WebM path, app identity, signing and Release workflow remain unchanged.
+- **Verification boundary:** Build #1069 on the older head is historical evidence only. Build #1085 was queued on the source head; the final docs/code head must pass exact-head CI before GitHub development can be considered complete.
+- **Physical-device acceptance:** still Not run. Do not test until the authorized 0.1.7 update is installed over the existing RAIN installation and installed version/build are recorded; then execute Phase 6 A–F plus HLS-P01–P05/HLS-L01–L08.
+- **Approval boundary:** no PR merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
