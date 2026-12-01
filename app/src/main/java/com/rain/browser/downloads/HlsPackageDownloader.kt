@@ -103,10 +103,44 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         cancellation: HlsDownloadCancellation,
         onProgress: (Progress) -> Unit = {}
     ): Result {
-        val (directory, streams, master) = prepare(recordId, sourceUrl)
+        val (directory, streams, master) = prepare(recordId, sourceUrl, preserveExisting = true)
         val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
         val ended = mutableSetOf<String>()
         val firstMedia = mutableMapOf<String, HlsParsedPlaylist.Media>()
+        streams.forEach { stream ->
+            val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
+            if (existingPlaylist.isFile) {
+                val localDirectory = existingPlaylist.parentFile!!
+                val text = existingPlaylist.readText()
+                var duration: Double? = null
+                var mapName: String? = null
+                var sequence = 0L
+                text.lineSequence().map(String::trim).forEach { line ->
+                    when {
+                        line.startsWith("#EXT-X-MEDIA-SEQUENCE:", true) ->
+                            sequence = line.substringAfter(':').toLongOrNull() ?: 0L
+                        line.startsWith("#EXT-X-MAP:", true) ->
+                            mapName = URI_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                        line.startsWith("#EXTINF:", true) ->
+                            duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull()
+                        line.isNotBlank() && !line.startsWith("#") && duration != null -> {
+                            val segmentFile = File(localDirectory, line).canonicalFile
+                            val match = Regex("segment-(-?[0-9]+)\\.").find(line)
+                            val savedSequence = match?.groupValues?.get(1)?.toLongOrNull() ?: sequence
+                            if (ManagedVideoPathPolicy.isManagedFile(directory, segmentFile) &&
+                                segmentFile.isFile && segmentFile.length() > 0L
+                            ) {
+                                captured.getValue(stream.key)[savedSequence] = LocalSegment(
+                                    savedSequence, duration!!, line, mapName
+                                )
+                            }
+                            sequence = savedSequence + 1L
+                            duration = null
+                        }
+                    }
+                }
+            }
+        }
         var totalBytes = 0L
         var completed = 0
         var totalObserved = 0
@@ -184,7 +218,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
 
     private fun prepare(
         recordId: String,
-        sourceUrl: String
+        sourceUrl: String,
+        preserveExisting: Boolean = false
     ): Triple<File, List<Stream>, HlsParsedPlaylist.Master?> {
         require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
         require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
@@ -226,7 +261,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             require(directory.isDirectory && ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
                 "Existing HLS package path is unsafe."
             }
-            require(directory.deleteRecursively()) { "Unable to replace incomplete HLS package." }
+            if (!preserveExisting) {
+                require(directory.deleteRecursively()) { "Unable to replace incomplete HLS package." }
+            }
         }
         ensurePackageDirectory(managedDirectory, directory)
         return Triple(directory, streams, master)
@@ -407,6 +444,27 @@ class HlsPackageDownloader(private val managedDirectory: File) {
     private fun resourceKey(url: String, key: HlsEncryptionKey?): String {
         val keyText = key?.let { "${it.method}|${it.url.orEmpty()}|${it.iv?.joinToString("") { b -> "%02x".format(b) }.orEmpty()}" } ?: "none"
         return sha256("$url|$keyText".toByteArray(Charsets.UTF_8))
+    }
+
+    companion object {
+        fun deleteManagedPackageArtifacts(managedDirectory: File, recordId: String): Boolean {
+            if (!recordId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return false
+            val candidates = managedDirectory.listFiles()?.filter {
+                it.name == "rain-hls-$recordId" ||
+                    it.name == "hls-$recordId" ||
+                    it.name.startsWith("hls-${recordId}_")
+            }.orEmpty()
+            return candidates.all { candidate ->
+                if (!ManagedVideoPathPolicy.isManagedFile(managedDirectory, candidate)) {
+                    false
+                } else {
+                    val safeTree = candidate.walkTopDown().all {
+                        ManagedVideoPathPolicy.isManagedFile(managedDirectory, it)
+                    }
+                    safeTree && candidate.deleteRecursively()
+                }
+            }
+        }
     }
 
     private fun safeExtension(url: String): String {
