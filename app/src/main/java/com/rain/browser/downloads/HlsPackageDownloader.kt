@@ -27,6 +27,10 @@ internal fun recoverHlsLiveSegments(
         ManagedVideoPathPolicy.isManagedFile(packageRoot, localDirectory)
     ) { "HLS Live recovery directory is missing or unsafe." }
     val lines = playlistContent.lineSequence().map(String::trim).filter { it.isNotEmpty() }.toList()
+    val endListIndex = lines.indexOfFirst { it.equals("#EXT-X-ENDLIST", true) }
+    require(endListIndex < 0 || endListIndex == lines.lastIndex) {
+        "HLS Live recovery playlist has entries after ENDLIST."
+    }
     require(lines.firstOrNull() == "#EXTM3U") {
         "HLS Live recovery playlist has an invalid header."
     }
