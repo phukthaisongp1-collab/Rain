@@ -508,3 +508,14 @@ Build #1123 failed Kotlin compilation because the Live recovery baseline check r
 - If the source changes after the prompt is visible, keep the same persistent dialog open without resetting or stacking it; Accept/Decline applies to the latest active source observed by the bridge.
 - If fullscreen exits before the active source's timer expires, cancel the pending prompt.
 - **VP-AC-54:** Change the active video source during the pre-prompt five-second interval. Confirm the previous timer is canceled, the new source receives a full five-second interval, and no early or duplicate prompt appears. Exiting fullscreen before the new interval expires must cancel it.
+
+## 21. Offline Player Activity resume lifecycle — 2026-12-01
+
+- Offline file/package validation and integrity checks remain on the existing persistence worker and must complete before the Player is started.
+- If validation completes before VideoPlayerActivity.onResume(), defer the single validated Player-start request until onResume. Consume and clear the pending request before invoking the existing shared Player.
+- If validation completes after the Activity is already resumed, start through the same existing shared Player path.
+- If the Activity is destroyed before a deferred start is consumed, clear the pending request; never start Player UI against a destroyed/finishing Activity.
+- Do not add another Player, engine, repository, database, transfer manager or alternate playback path. Preserve Media3 preparation callbacks and the HLS PENDING_PLAYER_VALIDATION → READY gate.
+- Implemented in VideoPlayerActivity.kt, commit 5c832ef43bb9144d8371fe7f85ed0816a48e713b.
+- Android Build #1161 (run 46628478957) passed on this exact source head after retrying a transient Maven Central HTTP 429 dependency-resolution failure. The successful latest-attempt job 142578135728 passed lint, debug build, unit tests, KVM, Android 16 instrumentation and install/launch smoke.
+- VP-AC-55: Open an offline asset while validation is still pending and verify the Player starts once, only after the Activity is resumed. In a separate run, destroy/finish the Activity before validation completes and verify the deferred Player start is discarded. Execute only after the authorized 0.1.7 update is installed and its version/build recorded.
