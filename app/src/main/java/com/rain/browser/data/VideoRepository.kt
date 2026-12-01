@@ -2,6 +2,7 @@ package com.rain.browser.data
 
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoContainerValidator
+import com.rain.browser.downloads.HlsPackageValidator
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -201,6 +202,48 @@ class VideoRepository(
             durationMs = durationMs,
             sizeBytes = file.length(),
             bytesDownloaded = file.length(),
+            status = VideoStatus.READY,
+            downloadedAt = now,
+            expiresAt = if (current.isLiked) null else now + VIDEO_RETENTION_MILLIS,
+            lastError = "",
+            updatedAt = now
+        )
+        persist(updated)
+        return updated
+    }
+
+    /**
+     * Marks a complete, validated HLS package READY. Unlike MP4/WebM, the
+     * managed asset is a directory whose local playlist graph must be closed.
+     */
+    fun markReadyPackage(
+        id: String,
+        directory: File,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != HLS_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING) ||
+            now < 0L
+        ) return null
+        if (!directory.isDirectory || !ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
+            return failCorrupted(current, "HLS package is missing or outside RAIN storage.", now, directory)
+        }
+        val validation = runCatching { HlsPackageValidator.validate(directory) }
+            .getOrElse { error ->
+                return failCorrupted(
+                    current,
+                    error.message?.take(MAX_ERROR_LENGTH) ?: "HLS package validation failed.",
+                    now,
+                    directory
+                )
+            }
+        val updated = current.copy(
+            filePath = directory.canonicalPath,
+            durationMs = validation.durationMs,
+            sizeBytes = validation.sizeBytes,
+            bytesDownloaded = validation.sizeBytes,
+            checksumSha256 = validation.checksumSha256,
             status = VideoStatus.READY,
             downloadedAt = now,
             expiresAt = if (current.isLiked) null else now + VIDEO_RETENTION_MILLIS,
