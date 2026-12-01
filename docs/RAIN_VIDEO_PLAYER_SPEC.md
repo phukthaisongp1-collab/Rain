@@ -415,3 +415,19 @@ These requirements apply to PR #83 / target 0.1.7. They do not authorize PR merg
 - PR #83 head `cc2acfe04a0c52aecea7c77f6498d51362043f18` passed Android Build #1034 (run `46593455166`).
 - All automated workflow stages passed: lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload.
 - This does not replace Phase 6 physical-device acceptance. HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity remain open implementation gaps.
+
+
+## 16. CEO-approved Offline HLS package format — 2026-12-01
+
+- MP4/WebM remain single-file offline assets.
+- HLS VOD and HLS Live are stored as managed local HLS packages rather than remuxed into one MP4. Packages contain a local playlist hierarchy and only the verified segments/maps/renditions referenced by those playlists.
+- The local master playlist preserves supported quality variants, alternate audio renditions, and subtitle renditions so the existing shared Media3 Player can expose track selection offline.
+- Live capture starts at the accepted capture point; only subsequently observed segments are included. Stop/end must write a finite, self-contained local playlist. No earlier live history may be implied.
+- Offline READY is allowed only after package graph validation (all referenced files present, managed, non-empty and integrity-verified) and successful shared-player open validation.
+- Package operations reuse the existing VideoRepository, HlsDownloadService, HlsSegmentDownloader, and shared Player architecture. No second repository/database, Player, or transfer manager.
+- Unsupported DRM/SAMPLE-AES, authentication, paywall, tokenized/private sources, unsafe URLs, unsupported LL-HLS constructs, and any source requiring WebView credentials remain unsupported and recoverable through website playback.
+- VP-AC-49: A VOD package preserves supported video variants and alternate audio/subtitle renditions, and every selectable track resolves entirely to managed local assets.
+- VP-AC-50: Live capture includes only segments first observed after explicit acceptance, de-duplicates overlapping playlist windows, and finalizes a finite package on Stop or stream end.
+- VP-AC-51: Interrupted package capture resumes only from validated manifest state and never marks incomplete packages READY.
+- VP-AC-52: The shared RAIN Player opens a READY package offline and exposes only tracks actually present in the local package.
+- VP-AC-53: Corrupt/missing package assets prevent READY/playback and produce a recoverable, sanitized error without damaging other saved videos.
