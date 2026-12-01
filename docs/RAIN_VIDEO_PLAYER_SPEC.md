@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** CEO-approved integrated Player + Offline Save scope; code implementation underway on PR #83; dual timeline, bounded Pause buffering, safe playback redirects, exact-source handoff, and Save Offline UI wording implemented on the current branch; HLS Live capture and HLS separate-rendition Offline parity remain open.
+- **Status:** CEO-approved integrated Player + Offline Save scope; PR #83 source implementation and Android Build #1017 are verified on exact head `8055eb5e78474e4213e710ec022cd6ada41445b3`; dual timeline, bounded Pause buffering, safe redirects, exact-source handoff, live playback state/seekability, and Save Offline wording are implemented. HLS Live Offline capture and HLS alternate audio/subtitle Offline parity remain open.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -343,3 +343,12 @@ The following source changes are now present on PR #83's working branch. This re
 - **Honest HLS Offline limitation:** HLS playback can include separate renditions, but Offline Save currently requires a concrete finite media playlist. HLS Master with separate audio/subtitle renditions and HLS Live capture are not yet supported for Offline Save; the app now explains these limitations rather than claiming capture success.
 
 **Current implementation status:** source changes are committed on PR #83, including consistent Save Offline error wording and direct-media redirect token rejection. Android Build #1016 (run `46562496818`) passed all stages on exact PR #83 head `d8ab5410e3e08a7409cabd5eeb38a68c141576ac`: lint, debug APK build, unit tests, KVM, Android 16 instrumentation, install/launch smoke, and diagnostics upload. Physical-device playback, pause-buffering, full-source background completion, offline playback, and visual acceptance remain pending until an authorized 0.1.7 update is installed.
+
+
+## 13. Latest implementation and verification update — 2026-12-01
+
+- Android Build #1017 (run `46563631248`) passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`.
+- The current branch additionally exposes Media3 live state/seekability, avoids persisting live/DVR positions as VOD resume state, restores website playback when handoff cleanup finds the source tab inactive, and avoids retaining tokenized HLS candidate URLs.
+- These are Online Player improvements. They do not close VP-AC-27 (Live Offline capture).
+- VP-AC-24/25 remain conditional: the current Offline HLS path handles a selected finite media playlist, but not separate alternate audio/subtitle rendition capture and offline track packaging.
+- Physical-device acceptance remains pending until an authorized 0.1.7 update is installed; CI/emulator success is not a substitute.
