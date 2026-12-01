@@ -236,7 +236,7 @@ This update extends Sections 13–14 and preserves their historical implementati
 - **Regression coverage:** added tests for missing and out-of-order Live segments, missing initialization maps, trailing ENDLIST entries, and unreferenced package assets. Earlier malformed-master, dangling-group, invalid-rendition, nested-playlist and READY-gate tests remain.
 - **CI history:** Build #1102 failed because the package digest used the unavailable `java.lang.Long.SIZE` constant. The implementation now uses `java.lang.Long.BYTES`. Build #1123 (run `46623137885`) was queued for source head `6d632b5e3930fde86505478f601fb7a0a244a67f`; no pass is claimed until its result is confirmed. Documentation changes require a new exact-head CI run.
 - **Scope and safety:** MP4/WebM DownloadManager behavior, existing player/repository architecture, URL/DNS/socket security, DRM/authentication/paywall/private-source restrictions, Keystore, Signing Certificate, application ID and Release workflow remain unchanged.
-- **Acceptance separation:** GitHub source review and documentation work do not count as physical-device acceptance. HLS-P01–P10/HLS-L01–L08 and Phase 6 A–F remain Not run until the authorized 0.1.7 update is installed and its installed version/build is recorded.
+- **Acceptance separation:** GitHub source review and documentation work do not count as physical-device acceptance. HLS-P01–P11/HLS-L01–L10 and Phase 6 A–F remain Not run until the authorized 0.1.7 update is installed and its installed version/build is recorded.
 - **Approval boundary:** PR #83 remains Draft/open/unmerged. No merge, Official APK or GitHub Release is authorized.
 
 
