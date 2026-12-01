@@ -2485,13 +2485,15 @@ class MainActivity : Activity(), WebViewCallbacks {
             "FFmpeg · GNU LGPL 2.1",
             "AndroidX Media · Apache 2.0",
             "FlowVid build notice",
-            "FlowVid build tooling · MIT"
+            "FlowVid build tooling · MIT",
+            "FFmpeg attribution · LGPL"
         )
         val assetNames = arrayOf(
             "FFmpeg-COPYING.LGPLv2.1.txt",
             "AndroidX-Media-Apache-2.0.txt",
             "FlowVid-NOTICE.txt",
-            "FlowVid-MIT-LICENSE.txt"
+            "FlowVid-MIT-LICENSE.txt",
+            "FFmpeg-NOTICE.txt"
         )
         RainAlertDialogBuilder(this)
             .setTitle(R.string.settings_open_source_licenses)
