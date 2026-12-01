@@ -208,3 +208,43 @@ The owner superseded the Section 10 planning-only boundary and authorized implem
 - License texts and in-app Settings license viewer are included. Public release remains blocked pending final LGPL Section 6 and codec patent review.
 - Exact latest-head CI and physical-device acceptance are pending separately. No merge, Official APK, GitHub Release, signing or release-workflow change is authorized.
 - Authoritative implementation record: Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
+
+
+
+## 12. Current continuation checkpoint — 2026-12-02 (supersedes earlier pending CI snapshots)
+
+This section is the latest verified handoff checkpoint for continuity across ChatGPT freezes, app restarts or a different GPT/Developer taking over. Always check the live PR and workflow state before making a new change.
+
+### Verified GitHub state
+
+- Repository: `phukthaisongp1-collab/Rain`.
+- Active Player PR: [#87](https://github.com/phukthaisongp1-collab/Rain/pull/87), open, not merged, mergeable=true at the time of this checkpoint.
+- Branch: `fix/player-fullscreen-handoff-0.1.8`.
+- Exact PR head verified: `720e33f351546004e0467d83dea68cadc1cad94a`.
+- PR #87 scope: immediate Online fullscreen handoff, shared Player seeking, Media3 + pinned FFmpeg audio fallback, broader local/container handling, local video picker, offline file validation and licensing notices.
+- Android Build #1292 / run `46721097630`: completed with conclusion SUCCESS on the exact PR head above.
+- Verified CI steps: lint + Debug APK assemble, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke tests and diagnostics upload. All job steps completed successfully.
+- PR #86 (UI redesign report) remains open and unmerged. Do not assume it has been merged.
+- PR #85 UI implementation is merged; physical-device visual acceptance remains separate.
+
+### Current completion assessment
+
+- **GitHub source/CI:** latest verified PR #87 head passes the listed CI workflow.
+- **License/distribution gate:** NOT fully signed off. Final LGPL Section 6 corresponding-source/relinking review and codec patent review remain outstanding. CI checksum verification does not independently rebuild the upstream AAR from source.
+- **Physical-device acceptance:** NOT performed/recorded for this candidate. Must occur only after an owner-authorized update is installed over the existing app.
+- **Merge/release:** PR #87 is NOT merged. No Official APK/GitHub Release is authorized or published by this checkpoint.
+- **No claim of universal media compatibility:** FFmpeg in this build is an audio fallback only (AC-3, E-AC-3, DTS/DTS-HD, MLP, TrueHD). It adds no FFmpeg video decoder or container demuxer. Actual video support remains dependent on Media3 extractors, Android codecs, profiles, ABI and device.
+
+### Mandatory next steps for the next GPT/Developer
+
+1. Read this handoff, `docs/RAIN_WORKING_RULES_AND_TRACKING.md`, `docs/RAIN_VIDEO_PLAYER_SPEC.md` Sections 23–24, `docs/RAIN_OFFLINE_VIDEO_PLAN.md` Section 27, and `docs/THIRD_PARTY_LICENSES.md`.
+2. Refresh live PR #87 metadata, exact head SHA, changed files and workflow runs before editing; do not rely on this dated snapshot alone.
+3. Complete a source-based LGPL Section 6/relinking and third-party notice audit for the exact pinned FlowVid AAR; separately record codec patent considerations. Do not claim legal clearance without adequate evidence.
+4. Review implementation and tests against the owner-approved acceptance criteria. Fix only evidenced issues within the approved scope.
+5. Update this handoff and the relevant feature tracker/spec whenever a material task, commit, CI result, limitation or approval changes. Include timestamp, branch, PR, exact SHA, changed files, test evidence, unresolved risks and the next concrete action.
+6. Do not merge PR #87 or #86, publish an APK/Release, change signing identity, application ID or Release workflow without separate explicit owner approval.
+7. Keep physical-device testing separate from GitHub CI and perform it only after the authorized update is installed.
+
+### Continuity/reporting rule
+
+Because the ChatGPT mobile app may freeze or a conversation may be resumed by another GPT, every substantial work session must leave a durable GitHub handoff update before stopping. At the beginning of a resumed session, the next GPT must read the latest handoff and verify live GitHub state. Never infer that work was completed merely because a previous assistant said it was; use repository commits, PR state and CI evidence.
