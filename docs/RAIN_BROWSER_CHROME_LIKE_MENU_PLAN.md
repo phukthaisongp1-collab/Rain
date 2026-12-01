@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 is merged. VR-01 Neon UI PR #82 is merged at `1014f153728ffd18a9a4497d9fdc02b617a795d4`; its exact-head Android Build #889 passed before merge. Post-merge CI on the merge commit has not yet been recorded. The YouTube-like shared Player and Playback Takeover follow-up is now CEO-approved for RAIN 0.1.7 development; no 0.1.7 Official APK/Release is authorized.
+- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 and VR-01 Neon UI PR #82 are merged. PR #83 remains Draft/open/unmerged for RAIN 0.1.7 Player/Playback Takeover. CEO-approved hybrid HLS Package implementation is underway; Android Build #1060 is pending on source head `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`. No 0.1.7 Official APK/Release is authorized.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77. The published 0.1.6 APK has application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Release workflow #46513955202 verified the original certificate and published the APK plus `.sha256` and `rain-update.json`. The Release workflow remains unchanged.
 - **Last updated:** 2026-12-01
