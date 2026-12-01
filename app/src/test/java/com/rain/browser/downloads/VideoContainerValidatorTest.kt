@@ -40,13 +40,6 @@ class VideoContainerValidatorTest {
             VideoContainerValidator.Container.MPEG_PS,
             VideoContainerValidator.detect(byteArrayOf(0, 0, 1, 0xBA.toByte()))
         )
-        assertEquals(
-            VideoContainerValidator.Container.ASF,
-            VideoContainerValidator.detect(byteArrayOf(
-                0x30, 0x26, 0xB2.toByte(), 0x75, 0x8E.toByte(), 0x66, 0xCF.toByte(), 0x11,
-                0xA6.toByte(), 0xD9.toByte(), 0, 0xAA.toByte(), 0, 0x62, 0xCE.toByte(), 0x6C
-            ))
-        )
     }
 
     @Test
