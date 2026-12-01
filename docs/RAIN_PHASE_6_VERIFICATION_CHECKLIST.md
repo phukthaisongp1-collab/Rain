@@ -267,7 +267,7 @@ Run only after the authorized 0.1.7 update is installed and its version/build re
 ## PR #83 / RAIN 0.1.7 latest gate status — 2026-12-01
 
 - This checklist now targets PR #83 / branch `feature/youtube-like-player-takeover-0.1.7`, not the historical PR #77 / 0.1.6 candidate.
-- Latest source head before this checklist synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`; Android Build #1085 (run `46618770698`) was queued on that source head. The final documentation commit requires a fresh exact-head build.
+- Source and documentation are synchronized on the current PR #83 branch. Gate 2 remains unchecked until the latest exact-head Android Build is green; check PR #83 for live status.
 - Gate 1 and Gate 2 are intentionally unchecked until final implementation/source review and exact-head CI pass. Gates 3–5 remain unchecked until an authorized 0.1.7 update is ready and installed.
 - HLS-P06 and HLS-L07–L08 add physical checks for package graph validation, live sequence recovery and atomic commit/recovery behavior.
 - No physical-device testing has been performed for PR #83. Run Phase 6 A–F and HLS-P01–P06/HLS-L01–L08 only after the authorized 0.1.7 update is installed over the existing app and its installed version/build is recorded.
