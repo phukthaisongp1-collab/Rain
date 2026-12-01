@@ -351,3 +351,18 @@ This authorization is limited to the requested update. It does not authorize unr
 6. Wait for the owner's review before starting the next feature PR.
 
 Historical status in earlier sections remains historical; use this section plus live GitHub workflow state as the current 0.1.8 checkpoint.
+
+
+## 40. Owner decision — Auto Update paused; manual APK delivery only — 2026-12-02
+
+**Current direction:** Auto Update development and testing are paused until the owner explicitly resumes them. The RAIN 0.1.8 delivery task is limited to preparing a signed APK for manual download and manual installation.
+
+- Do not develop, refactor, enable/disable, troubleshoot or test Auto Update as part of this task.
+- Pausing development does not authorize changing the existing updater's Feature Flag, Launcher Activity, runtime behavior or implementation. Do not modify these without a separate specification.
+- Do not add Latest Release discovery, `rain-update.json` handling, update prompts, automatic download or installer-launch work to this task.
+- Continue the signed manual APK pipeline with the original Keystore and Signing Certificate, unchanged app ID, correct version metadata, signature verification and SHA-256 checks.
+- Install over the existing RAIN app for device acceptance. Never uninstall or clear app data.
+- CI, signing, security and legal/source-distribution gates remain mandatory. Public release gates are not waived.
+- Once the 0.1.8 manual APK is verified, deliver the download route and record phone acceptance separately. Wait for the owner's review before resuming Auto Update or unrelated feature work.
+
+This section supersedes earlier tracker statements that Auto Update was active work for the current candidate. Historical implementation details remain as records only.
