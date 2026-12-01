@@ -343,11 +343,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                         runCatching {
                             if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
                                 val queued = videoRepository?.resetForRetry(record.id)
-                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับดาวน์โหลดต่อได้")
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับเก็บต่อได้")
                                 HlsDownloadService.start(this@MainActivity, queued.id)
                             } else {
                                 videoDownloadCoordinator?.retry(record.id)
-                                    ?: throw IllegalStateException("บริการดาวน์โหลดวิดีโอไม่พร้อมใช้งาน")
+                                    ?: throw IllegalStateException("บริการเก็บวิดีโอออฟไลน์ไม่พร้อมใช้งาน")
                             }
                         }
                     }
@@ -635,7 +635,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                             }
                             if (retryable != null) {
                                 val queued = repository.resetForRetry(retryable.id)
-                                    ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์ HLS เดิมสำหรับดาวน์โหลดทดแทนได้")
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์ HLS เดิมสำหรับเก็บออฟไลน์ทดแทนได้")
                                 Triple(queued, true, true)
                             } else {
                                 val queued = repository.enqueue(
@@ -666,7 +666,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
-                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่ม HLS download service ได้")
+                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่มบริการเก็บวิดีโอ HLS ได้")
                                     Toast.makeText(this, "เริ่มเก็บวิดีโอ HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
                                 }
                         }.onFailure { error ->
@@ -802,7 +802,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }.onFailure { error ->
                     RainAlertDialogBuilder(this)
                         .setTitle("ตรวจสอบรายการวิดีโอไม่สำเร็จ")
-                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการดาวน์โหลดเดิมได้")
+                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบรายการวิดีโอออฟไลน์เดิมได้")
                         .setPositiveButton(R.string.dialog_close, null)
                         .show()
                 }
@@ -913,7 +913,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             videoRepository?.markMissing(record.id, "ไม่พบไฟล์วิดีโอหรือขนาดไฟล์ไม่ตรงกับข้อมูลที่บันทึกไว้")
             RainAlertDialogBuilder(this)
                 .setTitle("ไม่พบไฟล์วิดีโอ")
-                .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อดาวน์โหลดใหม่")
+                .setMessage("ไฟล์เดิมไม่พร้อมใช้งานแล้ว กรุณาเริ่มเล่นวิดีโอต้นฉบับอีกครั้งเพื่อเก็บออฟไลน์ใหม่")
                 .setPositiveButton(R.string.dialog_close, null)
                 .show()
             return
@@ -942,7 +942,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 }
                 val record = if (retryableRecord != null) {
                     repository.resetForRetry(retryableRecord.id)
-                        ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับดาวน์โหลดทดแทนได้")
+                        ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับเก็บออฟไลน์ทดแทนได้")
                 } else {
                     repository.enqueue(
                         url = pending.url,
@@ -957,9 +957,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                         Toast.makeText(
                             this,
                             if (retryableRecord != null) {
-                                "เริ่มดาวน์โหลดใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                                "เริ่มเก็บวิดีโอใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
                             } else {
-                                "เพิ่มวิดีโอลงในรายการดาวน์โหลดแล้ว"
+                                "เพิ่มวิดีโอลงในรายการเก็บออฟไลน์แล้ว"
                             },
                             Toast.LENGTH_SHORT
                         ).show()
@@ -969,7 +969,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         RainAlertDialogBuilder(this)
-                            .setTitle("ไม่สามารถเริ่มดาวน์โหลดได้")
+                            .setTitle("ไม่สามารถเริ่มเก็บวิดีโอออฟไลน์ได้")
                             .setMessage(VideoDownloadErrorSanitizer.sanitize(error))
                             .setPositiveButton(R.string.dialog_close, null)
                             .show()
