@@ -33,3 +33,8 @@ Open-source copyright licenses do not grant patent licenses for codec implementa
 ## No change to application signing
 
 This dependency does not change RAIN's application ID, Android Keystore, Signing Certificate, release signing configuration or release workflow.
+
+
+## In-app license access
+
+The complete FFmpeg LGPL 2.1 text, AndroidX Media Apache 2.0 text and FlowVid build notice are packaged in `app/src/main/assets/licenses/`. Users can open them from **Settings → Open-source licenses**. The app presents the full texts in a selectable, scrollable dialog.
