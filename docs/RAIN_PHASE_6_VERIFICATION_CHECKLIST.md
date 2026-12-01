@@ -317,3 +317,12 @@ Run these in the consolidated physical-device Phase 6 pass only after an authori
 - Build #1123's failed `existingPlaylist` scope reference was fixed in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`.
 - Build #1133 (run `46624119433`) is the exact PR head before this Gate 1 status-only checklist update. A final Android Build must pass on the resulting latest PR head before Gate 2 is checked.
 - Gate 2 remains unchecked. Gates 3–5 and all physical-device test rows remain Not run.
+
+- [ ] HLS-L11 Start an accepted Live capture, close/stop RAIN long enough for the source to end and expose ENDLIST, then reopen and explicitly Resume. Confirm RAIN keeps the persisted Live capture mode, includes only segments after the original consent baseline, and never switches to full VOD history.
+
+### Persisted Live-mode recovery source gate — 2026-12-01
+
+- Source implementation now persists `mode=live` and checks it before current-source reclassification on service recovery.
+- Regression test `persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode` is included.
+- Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI after this documentation update remains required.
+- HLS-L11 and all other device tests remain Not run until the authorized 0.1.7 update is installed and its version/build recorded.
