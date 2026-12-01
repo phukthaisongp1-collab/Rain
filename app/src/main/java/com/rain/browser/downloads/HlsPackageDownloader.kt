@@ -195,12 +195,50 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             validation.durationMs, validation.checksumSha256, completed, total)
     }
 
+    fun hasPersistedLiveCapture(recordId: String): Boolean {
+        require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
+        val directory = File(managedDirectory, "rain-hls-$recordId").canonicalFile
+        if (!directory.exists()) return false
+        require(directory.isDirectory && ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
+            "Existing HLS Live capture directory is unsafe."
+        }
+        val stateFile = File(directory, "capture.properties")
+        val temporaryFile = File(directory, "capture.properties.part")
+        return listOf(stateFile, temporaryFile).any { file ->
+            file.exists() && file.isFile && ManagedVideoPathPolicy.isManagedFile(directory, file)
+        }
+    }
+
+    fun markLiveCaptureIntent(recordId: String) {
+        require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
+        require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
+            "RAIN video storage is not writable."
+        }
+        val directory = File(managedDirectory, "rain-hls-$recordId")
+        ensurePackageDirectory(managedDirectory, directory)
+        val stateFile = File(directory, "capture.properties")
+        val state = Properties()
+        if (stateFile.exists()) {
+            require(ManagedVideoPathPolicy.isManagedFile(directory, stateFile)) {
+                "HLS Live capture state is outside the managed package."
+            }
+            FileInputStream(stateFile).use(state::load)
+        }
+        val mode = state.getProperty("mode")
+        require(mode == null || mode == "live") {
+            "HLS package capture mode changed; RAIN will not switch an existing task to Live."
+        }
+        state.setProperty("mode", "live")
+        saveCaptureState(directory, stateFile, state)
+    }
+
     fun captureLive(
         recordId: String,
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
         onProgress: (Progress) -> Unit = {}
     ): Result {
+        markLiveCaptureIntent(recordId)
         val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation, preserveExisting = true)
         val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
         val ended = mutableSetOf<String>()
@@ -211,6 +249,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 "HLS live capture state is outside the managed package."
             }
             FileInputStream(captureStateFile).use(captureState::load)
+        }
+        require(captureState.getProperty("mode") == "live") {
+            "HLS Live capture mode is missing or invalid."
         }
         streams.forEach { stream ->
             val sourceStateKey = "source.${stream.key}"
