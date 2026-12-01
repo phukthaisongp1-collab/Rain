@@ -302,3 +302,10 @@ Run these in the consolidated physical-device Phase 6 pass only after an authori
 - Gate 1 can be considered complete after this tracker/spec/checklist synchronization is committed.
 - Gate 2 remains unchecked until Android Build #1123 and a final exact-head Android Build after documentation synchronization pass on the current PR #83 head.
 - Gates 3–5 and every physical-device test remain Not run. No 0.1.7 APK/Release, PR merge, signing or Release workflow change is authorized by this checklist.
+
+
+### Build failure and source correction — 2026-12-01
+
+- Build #1123 failed during Kotlin compilation on an out-of-scope `existingPlaylist` reference in HLS Live baseline validation.
+- The source fix is commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`; Build #1129 (run `46623953842`) was queued on that corrected source.
+- Gate 2 remains unchecked until a passing Android Build completes on the exact final PR #83 head after this documentation synchronization.
