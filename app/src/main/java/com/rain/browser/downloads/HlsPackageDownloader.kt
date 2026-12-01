@@ -169,22 +169,14 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 val known = captured.getValue(stream.key)
                 val baselineKey = "baseline.${stream.key}"
                 val savedBaseline = captureState.getProperty(baselineKey)?.toLongOrNull()
-                val baseline = savedBaseline ?: if (parsed.endList) {
-                    parsed.mediaSequence - 1L
-                } else {
-                    parsed.segments.maxOf { it.sequence }
-                }
+                val baseline = savedBaseline ?: parsed.segments.maxOf { it.sequence }
                 if (savedBaseline == null) {
                     captureState.setProperty(baselineKey, baseline.toString())
                     saveCaptureState(directory, captureStateFile, captureState)
                 }
                 val lastCapturedSequence = known.keys.maxOrNull() ?: baseline
-                val newSegments = if (parsed.endList && savedBaseline == null) {
-                    parsed.segments.filter { it.sequence !in known }
-                } else {
-                    parsed.segments.filter {
-                        it.sequence > lastCapturedSequence && it.sequence !in known
-                    }
+                val newSegments = parsed.segments.filter {
+                    it.sequence > lastCapturedSequence && it.sequence !in known
                 }
                 if (newSegments.isNotEmpty()) {
                     require(newSegments.first().sequence <= lastCapturedSequence + 1L) {
