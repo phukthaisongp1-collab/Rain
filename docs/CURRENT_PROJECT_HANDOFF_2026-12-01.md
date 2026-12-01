@@ -167,3 +167,20 @@ Preserve those historical records for auditability. For future status changes, a
 ## 8. Quick continuation instruction for the next GPT
 
 > You are continuing the RAIN Browser project in repository phukthaisongp1-collab/Rain. The owner has installed RAIN Browser 0.1.7 (versionCode 8, applicationId com.rain.browser). PRs #78–#83 are merged; latest merge commit is 551fe5a141daa0fd3caa764bcd4c89ae64cb64bf. Android Build #1176 and Signed Release Verification #29 passed on that commit. The signed 0.1.7 APK was delivered as a GitHub Actions artifact, not an Official GitHub Release; v0.1.7 was not published as an Official Release at handoff time. GitHub development through PR #83 is complete, but physical-device acceptance is not fully evidenced. Read this handoff, docs/RAIN_WORKING_RULES_AND_TRACKING.md, the master tracker, and the relevant feature spec before continuing. Ask for or use the owner's latest post-update bug list. Work only on approved scope, use a branch/PR, and do not merge, publish, change signing identity, application ID, or Release workflow without explicit approval. Do not repeat the entire historical audit unless the requested task requires it.
+
+
+---
+
+## 9. PR #85 — 0.1.8 UI redesign completion snapshot (2026-12-01 20:53 ICT)
+
+The owner-approved PR #85 was merged after its exact source head passed Android Build #1185. This section supersedes the earlier handoff statements that PR #85 was still Draft/open or that exact-head CI was pending.
+
+- **PR:** [#85 — Neon Cyberpunk UI reference redesign](https://github.com/phukthaisongp1-collab/Rain/pull/85) — closed and merged.
+- **Feature branch:** `feature/ui-reference-match-0.1.8`.
+- **Tested source head:** `7e770a2307a8df60ef2793603936f18115f54a1c`.
+- **CI:** Android Build #1185, run `46659324015`, completed successfully at 2026-12-01 20:49:32 ICT. Lint, Debug APK assembly, unit tests, KVM verification, Android 16 instrumentation and install/launch smoke tests passed.
+- **Merge:** squash merge completed at 2026-12-01 20:53:01 ICT. Merge commit and verified `main` head: `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- **Change size:** 20 files, 289 additions, 60 deletions. Scope includes Main Browser, shared popup/menu/tab overview, Private Browsing, Video Library, shared Player controls/loading, Saved Pages viewer chrome, Update Gate, local vector resources and synchronized UI documentation.
+- **Protected boundaries:** PR diff review found no changes to application ID, Keystore, Signing Certificate, version metadata or Release workflow. No Official APK or GitHub Release was created/published.
+- **Outstanding:** physical-device visual acceptance remains pending until the authorized update is installed and tested. The current vector city/circuit and mascot artwork remains a structural approximation, not a pixel-perfect match to the high-detail references.
+- **Detailed evidence:** see [RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md](RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md).
