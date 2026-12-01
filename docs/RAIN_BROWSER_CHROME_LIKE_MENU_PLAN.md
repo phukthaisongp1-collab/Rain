@@ -1093,3 +1093,16 @@ The owner confirmed that all eight advisor-recommended methods must operate as o
 - **Specification:** [RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md](RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md).
 - **Current status:** specification drafted on branch `docs/rain-player-eight-method-pipeline`; no application source code changed. Source-level implementation mapping, open technical decisions and tests must be completed before coding. GitHub implementation and post-update physical-device acceptance remain separate.
 - **Next step:** review the specification and resolve the eight source/test questions in its Section 10; then implement the coordinator and tests through a separate branch/PR. No PR merge, Official APK/Release, signing identity or Release workflow change is authorized by this documentation task.
+
+## 47. RAIN Player eight-method implementation — initial source pass — 2026-12-02
+
+- **Branch:** `feature/rain-player-eight-method-pipeline`, based on the approved eight-method specification merge `b273274c290db311956fdb23e8d080c45e0bb049`.
+- **Method 1 source change:** the existing main-document HTML5 bridge now observes dynamically inserted `<video>` elements and `src` attribute changes with a subtree `MutationObserver`. It retains the existing event listeners, exact-source session de-duplication, same-document boundary and geometry tracking. It does not inspect iframe documents or promote DOM visibility to playback permission.
+- **Method 1 instrumentation coverage:** added a WebView-provider probe for dynamically added video elements and source-attribute mutation records. This is a capability probe, not a complete end-to-end RAIN bridge acceptance test.
+- **Current source commits:** `a22f28876977ac09b20b5d03dd79808f1788ba82` (bridge) and `8c3314bd1ee9f29b0895574eec222e9a806b0580` (probe).
+- **Method 2:** existing HLS registry/fetcher/validator/Media3 path has not yet been changed. The audit confirmed that request observation is passive and page-wide; a registry candidate is not sufficient evidence that it belongs to the active video. Do not automatically hand off an arbitrary registry entry.
+- **Methods 3–8:** implementation remains pending. Method 3 needs deterministic active-session attribution; method 4 remains credential-free and does not forward WebView cookies/Authorization; method 5 requires explicit user consent; method 6 cannot weaken frame-origin policy; method 7 is limited to reviewed RAIN-owned adapters; method 8 remains fail-closed unless exact source ownership can be proven.
+- **Pipeline coordinator / native success evidence:** not implemented yet. In particular, Media3 currently reports preparation at `STATE_READY` but does not expose a dedicated first-frame/playback-progression callback through `PlayerEngine`. This must be addressed before claiming actual playback success.
+- **Verification:** no CI result is claimed for these new commits yet. Exact-head Android Build and the relevant instrumentation/unit tests are required before PR readiness.
+- **Device acceptance:** not run; remains separate and requires an authorized installed update.
+- **Protected boundaries:** no Keystore, Signing Certificate, app ID, version metadata, Release workflow or official distribution change.
