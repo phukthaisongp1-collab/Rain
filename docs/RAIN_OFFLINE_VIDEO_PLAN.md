@@ -15,7 +15,7 @@
 
 ## 1. เป้าหมายและขอบเขต
 
-ให้ผู้ใช้สามารถเลือกบันทึกวิดีโอที่ RAIN ตรวจพบและมีสิทธิ์ดาวน์โหลดไว้ดู Offline โดยเริ่มดาวน์โหลดขณะรับชม Online และให้การดาวน์โหลดทำงานต่อในเบื้องหลังเท่าที่ Android และแหล่งสื่ออนุญาต
+ให้ผู้ใช้เลือก **เก็บวิดีโอไว้ดูออฟไลน์ (Save Offline)** สำหรับแหล่งวิดีโอที่ผ่านเงื่อนไขปัจจุบัน โดยเริ่มเก็บระหว่างรับชม Online และให้ภารกิจเก็บข้อมูลทำงานต่อแยกจาก Player ในเบื้องหลังเท่าที่ Android และแหล่งสื่ออนุญาต
 
 หลักการสำคัญ:
 
@@ -28,11 +28,11 @@
 
 ## 2. ข้อกำหนดที่ CEO ยืนยันแล้ว
 
-### 2.1 การถามและเริ่มดาวน์โหลด
+### 2.1 การถามและเริ่ม Save Offline
 
-1. เมื่อเริ่มเล่นวิดีโอที่ตรวจพบและผ่านเงื่อนไขแหล่งสื่อ ให้แสดง Popup ถามว่าจะดาวน์โหลดหรือไม่
-2. หากเลือก **ไม่ดาวน์โหลด** ให้เล่น Online ตามปกติ และถามใหม่ทุกครั้งที่ผู้ใช้เริ่มเล่นวิดีโอเดิมในรอบถัดไป ไม่จดจำการปฏิเสธเพื่อปิด prompt ตลอด session
-3. หากเลือกดาวน์โหลด ให้เล่น Online ต่อไปพร้อมดาวน์โหลดในเบื้องหลัง
+1. เมื่อเริ่มเล่นวิดีโอที่ RAIN รับช่วงเล่นได้ ให้แสดง Popup ถามว่าจะ **เก็บไว้ดูออฟไลน์** หรือไม่ โดยการรับช่วงเล่นไม่ขึ้นกับการเลือกบันทึก
+2. หากเลือก **Not now / ไม่บันทึกตอนนี้** ให้เล่นผ่าน RAIN Player ต่อไปตามปกติ และถามใหม่เมื่อเริ่ม playback session ใหม่ตามนโยบาย prompt เดิม
+3. หากเลือก **Save Offline / เก็บไว้ดูออฟไลน์** ให้สร้างภารกิจเก็บข้อมูลทั้งแหล่งที่รองรับ แยกจาก Player และทำงานต่อในเบื้องหลัง
 4. ถ้า URL เดียวกันกำลังดาวน์โหลดอยู่แล้ว ห้ามสร้างงานซ้ำ ให้แสดงสถานะและความคืบหน้าของงานเดิม
 5. ถ้า URL เดียวกันมีไฟล์ที่ดาวน์โหลดเสร็จและตรวจสอบแล้ว ให้แจ้งว่ามีไฟล์อยู่แล้วและเสนอให้เปิดไฟล์เดิม เพื่อประหยัดข้อมูล
 6. ถ้าไฟล์เดิมถูกลบไปแล้ว อนุญาตให้ดาวน์โหลด URL เดิมใหม่ได้
@@ -85,6 +85,9 @@
 
 ### 2.7 เมนู, Player และหน้าจอ
 
+- Player ใช้แถบความคืบหน้า 2 ชั้นตามรูปแบบเครื่องเล่นวิดีโอคลาสสิก: **สีแดง = ตำแหน่งที่เล่นไปแล้ว**, **สีเทา = ข้อมูลที่ Buffer ไว้ล่วงหน้าจริง**
+- เมื่อ Pause ตำแหน่งสีแดงหยุด; สีเทายังเดินหน้าได้เมื่อแหล่งสื่อและนโยบาย Buffer ของ Player อนุญาต โดยต้องไม่สร้าง Buffer ไม่จำกัดหรือแสดงความคืบหน้าปลอม
+- แถบ Buffer สีเทาไม่ใช่ความคืบหน้า Save Offline และไม่รับประกันว่าจะเก็บไว้หลังปิด Player; สถานะ Save Offline ต้องแสดงแยกจาก Buffer
 - เปลี่ยนรายการเมนูเดิม “รายการดาวน์โหลดวิดีโอ” เป็น **“วิดีโอออฟไลน์”** เมื่อใช้ภาษาไทย และ **“Offline Videos”** เมื่อใช้ภาษาอังกฤษ
 - ใช้เมนูสามขีดเดิมและเปิด Video Library เดิม ไม่เพิ่มปุ่มหน้าแรก
 - ใช้ RAIN Player ตัวเดียวกันสำหรับ Online/Offline
@@ -330,15 +333,17 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 1. User taps Play on a website video.
 2. RAIN identifies a supported source and its owning active WebView/video element.
 3. Pause the website element to prevent overlapping playback.
-4. Ask whether to download.
-5. If Download is selected, continue the existing explicit download validation/confirmation flow without blocking playback.
-6. Regardless of download choice, play the source in the existing shared RainPlayerView.
+4. Ask whether the user wants **Save Offline / เก็บไว้ดูออฟไลน์**.
+5. If Save Offline is accepted, create the persistent full-source capture task using the existing Offline Video architecture; if declined, do not enqueue a task.
+6. Regardless of the Save Offline choice, play the source in the existing shared RainPlayerView.
 7. Hide the website element after handoff is accepted; restore it safely if RAIN Player closes or handoff fails.
 8. Unsupported sources must not be reported as taken over; leave website playback recoverable.
 
 ### 15.4 Player requirements
 
 - Keep one `RainPlayerView` and one `PlayerEngine` abstraction for Online/Offline.
+- Show red played progress and gray actual buffered-ahead progress on the same timeline; Pause stops red while gray may continue within Media3/source buffer limits.
+- Keep Buffer progress separate from persistent Save Offline task progress and completion state.
 - Preserve all current gestures, seek, speed, tracks, Fit/Crop, mute, fullscreen, PiP, audio focus and persistence.
 - Use a video-first canvas with translucent overlay controls, title/back, central play/pause/loading state, timeline/time labels, auto-hide, accessible touch targets, Thai/English localization and responsive portrait/landscape layouts.
 - Expose HLS quality/audio/subtitle choices only when the engine/source actually provides those options.
@@ -350,12 +355,12 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 - Supported target: public MP4/WebM and HLS VOD when codec/playlist/encryption are supported.
 - DASH/MPD, DRM/Widevine/PlayReady, protected/paywalled streams, credential-dependent sources and unsupported cross-origin iframe/blob extraction remain out of scope.
 - No DRM/access-control bypass and no credential forwarding to playback or download engine.
-- Playing a source does not imply permission to download it; all current download confirmation, validation, dedupe, retry, storage and retention rules remain unchanged.
+- Playing a source does not imply permission to Save Offline; all current source validation, consent, dedupe, retry, storage and retention rules remain unchanged. A broader rights/permission workflow and enhanced user-facing authorization handling are deferred to a later version, but no existing security restriction is removed.
 - Preserve WebView origin/navigation/security policies, private browsing, Saved Pages isolation, app identity, Keystore, Signing Certificate and Release workflow.
 
 ### 15.6 Acceptance criteria
 
-See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 9 for VP-AC-01 through VP-AC-19. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
+See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Sections 9 and 11 for VP-AC-01 through VP-AC-34. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
 
 **Progress accounting:** OV-20 source audit is complete. OV-21–OV-25 remain in implementation/verification. OV-26 format survey and compatibility matrix are documented; decoder-library expansion remains a separate decision gate and is not yet approved. OV-19/Phase 6 physical-device acceptance remains separate and Not run until the authorized update is installed.
 
@@ -426,6 +431,7 @@ Do not mark a video Offline-ready while only partially captured. If RAIN can pla
 | OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Not yet implemented / technical design required** | VP-AC-27 |
 | OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Specification approved; implementation pending** | VP-AC-30 |
 | OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **Specification approved; tests pending** | VP-AC-28, 29 |
+| OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Specification added; implementation/source audit pending** | VP-AC-32, 33, 34 |
 
 These are additions to OV-20–OV-26, not replacements. Do not mark any new task complete based only on documentation or CI.
 
@@ -436,7 +442,40 @@ See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Section 11.6 for VP-A
 ### 16.7 Scope and safety
 
 - No DRM/protected-source decryption or access-control bypass; no cookies, Authorization headers or credentials forwarded to playback/capture workers.
-- A playback source does not automatically prove Offline Save authorization.
+- A playback source does not automatically prove Offline Save authorization. Existing authorization/source validation checks remain mandatory for this version; a broader rights/permission workflow is deferred to a later version.
 - Keep existing architecture, private managed storage, repository, notification/retry/retention rules, app identity, Keystore, Signing Certificate and Release workflow.
 - This documentation update does not authorize PR merge, Official APK creation/publication, or release workflow changes.
 
+
+
+## 17. CEO clarification — classic two-layer timeline and Pause buffering (2026-12-01)
+
+### 17.1 Required Player timeline
+
+- The shared RAIN Player must show the familiar two-layer video progress bar:
+  - **Red (played):** the playback position already consumed by the user.
+  - **Gray (buffered):** media data actually buffered ahead and currently available to the Player.
+- Both layers must be driven by real PlayerEngine/Media3 playback and buffering state. Do not estimate, fake, or substitute Offline Save task progress for buffered progress.
+- When the user presses Pause, red played progress stops. The Player should continue loading ahead and allow gray progress to advance while the source, network, and configured Media3 load-control policy permit it.
+- Buffering remains bounded by the configured buffer/load-control limits and source behavior. Do not attempt to hold an entire long movie in RAM or promise the gray bar will always reach the end. When the normal buffer target is reached, the source is exhausted, or the source/network cannot provide more data, gray progress stops accurately.
+- The same visual semantics apply to supported progressive MP4/WebM and HLS playback, subject to the engine's actual buffered-range reporting and stream type.
+
+### 17.2 Buffer is not persistent Offline Save
+
+- The gray buffered region is temporary playback data; it may be discarded when Player/Activity/process is closed and must not be represented as a durable offline copy.
+- Save Offline is a separate persistent task that acquires the complete finite source or the defined HLS Live capture window through the existing Offline Video components.
+- Display Save Offline task state/progress separately from the red/gray playback timeline. A fully gray timeline does not mean the complete source has been saved or verified Offline.
+- The user scenario “pause while on Wi-Fi, leave the app, then watch at a location without Wi-Fi” is satisfied by a completed and verified Save Offline item, not by assuming the temporary Player buffer survives app closure.
+
+### 17.3 Authorization scope for this version
+
+- Retain every existing source eligibility, validation, and security restriction for the current version. Do not weaken or bypass any existing check.
+- A broader source-rights/permission determination workflow and expanded user-facing authorization handling are deferred to a later version, as requested by the CEO. This is a scope deferral only; it is not permission to bypass DRM, authentication, paywalls, tokens, Cloudflare, or other access controls.
+
+### 17.4 Acceptance criteria
+
+- **OV-32 / VP-AC-32:** Red played and gray buffered progress are both visible and accurately reflect actual PlayerEngine state.
+- **OV-32 / VP-AC-33:** On Pause, red stops while gray continues only while the source and bounded load-control policy permit; no fake/unbounded buffering.
+- **OV-32 / VP-AC-34:** Buffer state and persistent Save Offline progress/readiness remain separate; full buffer alone never marks a video Offline-ready.
+
+**Implementation status:** Documentation/specification only. OV-32 is not implemented or source-verified by this update.
