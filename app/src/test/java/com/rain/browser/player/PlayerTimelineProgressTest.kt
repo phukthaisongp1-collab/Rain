@@ -44,6 +44,22 @@ class PlayerTimelineProgressTest {
     }
 
     @Test
+    fun largeLongDurationsDoNotOverflowProgressMath() {
+        assertEquals(
+            500,
+            playerTimelineProgress(Long.MAX_VALUE / 2L, Long.MAX_VALUE)
+        )
+        assertEquals(
+            750,
+            playerBufferedTimelineProgress(
+                Long.MAX_VALUE / 2L,
+                Long.MAX_VALUE * 3L / 4L,
+                Long.MAX_VALUE
+            )
+        )
+    }
+
+    @Test
     fun unknownDurationDoesNotShowInventedProgress() {
         assertEquals(0, playerTimelineProgress(10_000L, 0L))
         assertEquals(0, playerBufferedTimelineProgress(10_000L, 20_000L, 0L))
