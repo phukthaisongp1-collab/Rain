@@ -111,14 +111,21 @@ class RainPlayerView(
             if (!released && ready && !seeking) {
                 val duration = engine?.duration() ?: 0L
                 val position = engine?.position() ?: 0L
+                val bufferedPosition = engine?.bufferedPosition() ?: position
                 if (duration > 0L && engine?.isSeekable() == true) {
                     seek.isEnabled = true
-                    seek.progress = (position * 1000L / duration).toInt().coerceIn(0, 1000)
+                    seek.progress = playerTimelineProgress(position, duration)
+                    seek.secondaryProgress = playerBufferedTimelineProgress(
+                        position,
+                        bufferedPosition,
+                        duration
+                    )
                     elapsed.text = timeText(position)
                     total.text = timeText(duration)
                 } else {
                     seek.isEnabled = false
                     seek.progress = 0
+                    seek.secondaryProgress = 0
                     elapsed.text = "LIVE"
                     total.text = "LIVE"
                 }
@@ -224,7 +231,9 @@ class RainPlayerView(
         total = timeLabel("00:00")
         seek = SeekBar(host).apply {
             max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(73, 242, 255))
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(244, 63, 94))
+            secondaryProgressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(145, 151, 166))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(58, 65, 82))
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 89, 214))
             contentDescription = "แถบเลื่อนตำแหน่งวิดีโอ"
             layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
