@@ -56,6 +56,10 @@ class VideoContainerValidatorTest {
             "video/x-msvideo",
             VideoContainerValidator.Container.AVI
         ))
+        assertEquals(
+            "video/x-matroska",
+            VideoContainerValidator.normalizeMimeType("application/x-matroska")
+        )
         assertFalse(VideoContainerValidator.matchesMime(
             "video/mp4",
             VideoContainerValidator.Container.AVI
