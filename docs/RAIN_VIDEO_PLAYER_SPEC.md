@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** CEO-approved Player scope; implementation in progress on PR #83; global format compatibility survey and staged matrix documented; decoder expansion not yet approved.
+- **Status:** CEO-approved integrated Player + Offline Save scope; code implementation underway on PR #83; dual timeline, bounded Pause buffering, safe playback redirects, exact-source handoff, and Save Offline UI wording implemented on the current branch; HLS Live capture and HLS separate-rendition Offline parity remain open.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -26,7 +26,7 @@ The target has two inseparable parts:
 
 - `RainPlayerView.kt` is the single shared Player UI for Online and Offline.
 - `PlayerEngine` is the existing playback abstraction.
-- `MediaPlayerEngine.kt` currently implements the engine using Android `MediaPlayer` and `Surface`.
+- `Media3PlayerEngine.kt` is the primary engine behind `PlayerEngine`; the legacy `MediaPlayerEngine.kt` remains in the source tree but is not the shared Player's active engine.
 - `VideoPlayerActivity.kt` hosts Offline playback and enforces `FLAG_KEEP_SCREEN_ON` and `FLAG_SECURE`.
 - `MainActivity.kt` hosts Online playback in the browser container and manages fullscreen/PiP/resume state.
 
@@ -49,18 +49,16 @@ Source inspection found these existing behaviors:
 
 These are existing source-level capabilities, not physical-device verified claims. Preserve them unless a defect is demonstrated and a replacement behavior is documented.
 
-### 2.3 Confirmed gaps
+### 2.3 Current implementation gaps after the integrated branch audit
 
-- The current engine is Android `MediaPlayer`; the repository has no Media3/ExoPlayer dependency.
-- The current download validator only accepts directly accessible public MP4/WebM responses. It is download-security validation, not a general playback-source resolver.
-- The current JavaScript bridge listens for HTML5 video play events and hides/restores the corresponding same-document video element.
-- The bridge is injected from `onPageFinished`; it does not inspect cross-origin iframe DOM.
-- `blob:`, `data:`, and `MediaStream` sources are not resolved into a native playback URL.
-- Network observation currently records HLS `.m3u8` candidates for the download flow; it does not hand HLS playback to RAIN Player.
-- When a source is blank/non-HTTP or MP4/WebM validation fails, the current path can show an HLS download prompt or leave playback in the website instead of completing a RAIN Player handoff.
-- Online seek-thumbnail preview currently returns without loading a preview for HTTP(S) sources.
-- The current controls are functional but use a full-surface control layout and text buttons; visual hierarchy, responsive layout, and touch ergonomics need refinement.
-
+- Playback takeover is limited to same-document HTML5 video whose exact `currentSrc/src` resolves to a supported public HTTP(S) MP4/WebM/HLS source. Cross-origin iframe DOM remains inaccessible and is not claimed as supported.
+- Direct MP4/WebM source checks still enforce public URL, MIME/container, redirect, and network-safety rules. This is source eligibility validation, not Save Offline consent or proof of permission.
+- Opaque `blob:`, `data:`, and `MediaStream` sources are not handed off. Page-wide PerformanceResourceTiming entries cannot prove which request belongs to one Blob-backed video, so the bridge no longer uses them to guess a source.
+- HLS playback is routed through Media3 and supports compatible VOD/live playlists, variants, and engine-reported audio/subtitle tracks within the existing no-DRM/no-token security boundary.
+- HLS Offline Save remains narrower than HLS playback: a selected finite media playlist can be captured; HLS Master with separate audio renditions and HLS Live capture are not yet saved Offline. The UI must state this limitation and must never mark an incomplete item READY.
+- Finite direct MP4/WebM Save Offline uses Android DownloadManager to acquire the full source independently of the watched position. HLS VOD uses the existing foreground service and segment downloader.
+- The shared Player now exposes actual buffered position, renders red played progress and gray buffered-ahead progress, and uses a bounded 120-second maximum ahead-buffer. Device behavior still requires physical-device acceptance.
+- The 0.1.7 branch has not yet passed exact-head CI after the latest code commits; no physical-device playback or visual acceptance has been performed.
 ## 3. Required playback flow
 
 1. User taps Play on a website video.
@@ -90,14 +88,14 @@ The Save Offline choice must never decide which Player is used. Both choices use
 ### 4.2 Network observation
 
 - Observe relevant media requests without consuming, rewriting, or blocking the website's network responses.
-- Identify direct MP4/WebM and HLS playlist candidates using URL, response MIME, and safe metadata where available.
+- For native takeover, use the exact source exposed by the active HTML5 video element. Do not attribute page-wide resource timing entries to a particular video element. Separate manual page resource scanning must not be used as proof of ownership for native handoff.
 - Keep request observation separate from download authorization.
 - Never retain cookies, Authorization values, tokens, or other credentials in the detection registry.
 - Keep WebView navigation/security policy unchanged.
 
 ### 4.3 Blob and protected sources
 
-- A `blob:` URL is not itself a transferable network media URL. Resolve it only if an underlying public source can be discovered legitimately and safely.
+- A `blob:` URL is not itself a transferable network media URL. The current bridge does not safely associate page-wide resource candidates with one Blob-backed video, so Blob handoff remains unsupported until an exact, safe underlying source can be proven.
 - Do not read arbitrary browser memory, extract protected media, decrypt DRM, or bypass access controls.
 - Do not assume MediaStream, encrypted Media Extensions, DRM, DASH, or cross-origin iframe sources can be handed off.
 - If the true source cannot be discovered without bypassing protections or forwarding credentials, classify it as unsupported and preserve website playback.
@@ -132,8 +130,8 @@ This matrix is a capability roadmap, not a guarantee that every item will be imp
 
 ### 5.2 Playback validation is not download authorization
 
-- Do not reuse a download-only validator as the sole gate for playback if it rejects a safe playback source for download-specific reasons.
-- Define a dedicated playback-source validation/resolution path with explicit URL, scheme, redirect, host, content-type, and network-safety rules.
+- Resolve playback independently from Save Offline consent and authorization. The current resolver applies public URL, scheme, redirect, host, content-type, container, DNS, and socket-safety checks; it does not create or imply a Save Offline task.
+- If a source fails those public-source checks, leave playback in the website player rather than weakening the security boundary.
 - A source being playable does not imply permission to download it.
 - The existing download confirmation, `VideoSourceValidator`, downloader policy, and all Offline Video restrictions remain in force for downloads.
 
@@ -243,8 +241,10 @@ Preserve and refine existing behavior:
 - **VP-AC-15:** No regression to Save Offline consent/confirmation, URL deduplication, persistent background capture, storage, retry, retention, or Like/Unlike behavior.
 - **VP-AC-16:** Automated tests, lint, build, Android 16 instrumentation, install/launch smoke, and exact-head CI pass.
 - **VP-AC-17:** Physical-device acceptance is completed only after an authorized update is installed, and remains a separate workstream.
-- **VP-AC-18:** Opaque-source candidates are collected from the active document's own PerformanceResourceTiming entries; no inaccessible cross-origin iframe resources are attributed to the main-frame video, and ambiguous candidate sets fail closed.
-- **VP-AC-19:** Media3 HTTP playback uses RAIN's credential-free checked transport for every media/playlist/key request; private destinations, sensitive tokenized URLs, DRM/session keys, and unsupported encryption fail without bypass.\n- **VP-AC-20:** The compatibility matrix classifies each claimed format as Verified, Conditional/device-dependent, Investigating, or Unsupported/out of scope; no format is advertised as supported without representative container/codec testing.\n- **VP-AC-21:** Unsupported format/codec combinations fail clearly and recoverably; runtime/device limitations are reported honestly, with no universal-support claim or DRM/access-control bypass.
+- **VP-AC-18:** Blob/opaque sources are not handed off based on page-wide PerformanceResourceTiming candidates; only an exact supported media URL associated with the active video element may be used. Cross-origin iframe resources are never attributed to the main-frame video.
+- **VP-AC-19:** Media3 HTTP playback uses RAIN's credential-free checked transport for every media/playlist/key request; private destinations, sensitive tokenized URLs, DRM/session keys, and unsupported encryption fail without bypass. Redirects are limited to five validated hops and HTTPS cannot downgrade to HTTP.\n- **VP-AC-20:** The compatibility matrix classifies each claimed format as Verified, Conditional/device-dependent, Investigating, or Unsupported/out of scope; no format is advertised as supported without representative container/codec testing.\n- **VP-AC-21:** Unsupported format/codec combinations fail clearly and recoverably; runtime/device limitations are reported honestly, with no universal-support claim or DRM/access-control bypass.
+- **VP-AC-35:** HLS playback follows only validated public redirects, limits redirect chains to five hops, rejects HTTPS downgrade, and re-applies URL/DNS/socket checks to every destination.
+- **VP-AC-36:** Blob-backed media is never associated with a page-wide media request by guesswork; unsupported opaque sources remain on the website player.
 
 ## 10. Implementation sequence
 
@@ -279,9 +279,9 @@ This section records the latest CEO clarification and takes precedence over any 
 - Do not treat the Player's current buffer or the portion already watched as a complete offline copy.
 - For finite MP4/WebM, use the existing direct transfer path to acquire the full source independently of the Player's current position. Keep Android DownloadManager and its platform-controlled retry behavior.
 - For finite HLS VOD, acquire all required media segments from the complete VOD playlist, including the selected/appropriate video rendition and required alternate audio/subtitle renditions where supported. A partial watch must not result in a partial offline item being marked complete.
-- HLS Master playlists must be evaluated for offline rendition selection and full media-playlist acquisition; the current single-media-playlist-only Offline parser is a known parity gap to resolve safely.
+- HLS Master playlists without separate audio renditions can be handled by selecting a concrete media variant in the existing UI, then saving that finite media playlist. Master playlists with separate audio renditions and separate subtitle renditions remain an Offline parity gap; they must be reported as unsupported for Offline Save until complete track capture/finalization is implemented.
 - Playback cache may help reduce duplicate network work only if integrity, completeness, source identity, and authorization are proven. It must never be treated as complete solely because playback reached or buffered a particular position.
-- Live HLS is a separate capture mode: record available segments from the time capture is accepted until the user stops it or the stream ends. Do not claim that segments from before capture began can be recovered. Define and verify finalization of the captured window before listing it as offline-ready.
+- Live HLS playback is supported where Media3/source rules permit, but HLS Live Offline capture is not implemented on the current branch. The future capture mode must record only segments available from accepted start until user stop/stream end; never claim pre-capture history or Offline readiness before finalization.
 
 ### 11.3 Background execution and recovery
 
@@ -314,7 +314,7 @@ A source must not be reported as fully Offline-supported merely because Online p
 - **VP-AC-22:** Accepting Save Offline creates a task independent of the Player/Activity/WebView lifecycle; closing the Player, tab, or app normally does not cancel it.
 - **VP-AC-23:** A finite MP4/WebM task acquires and validates the complete source even if the user watches only a short portion or never reaches the end.
 - **VP-AC-24:** A finite HLS VOD task acquires all required segments and supported alternate tracks; incomplete segment sets are never marked Offline-ready.
-- **VP-AC-25:** HLS Master playlists and rendition selection are handled for Offline Save, or the source is explicitly classified as a parity limitation rather than falsely marked complete.
+- **VP-AC-25:** HLS Master playlists without separate audio renditions allow selection of a concrete media variant for Offline Save; Master playlists requiring separate audio/subtitle renditions are explicitly classified as a parity limitation, never falsely marked complete.
 - **VP-AC-26:** Task progress and partial state survive Activity/process lifecycle changes where Android permits; app startup reconciles state, and post-reboot continuation requires the existing explicit user Resume action.
 - **VP-AC-27:** Live HLS capture records the available window from accepted start until stop/end, finalizes safely, and does not claim pre-capture history.
 - **VP-AC-28:** Offline readiness is set only after complete-source/integrity validation and successful opening in the shared Offline Player.
@@ -327,3 +327,18 @@ A source must not be reported as fully Offline-supported merely because Online p
 
 **Implementation note:** These criteria extend the existing OV-20–OV-26 workstream. They do not authorize a second Player, repository/database, or transfer manager, and do not authorize PR merge or Official APK publication.
 
+
+
+## 12. Integrated implementation update — 2026-12-01
+
+The following source changes are now present on PR #83's working branch. This records implementation evidence only; CI and physical-device acceptance are tracked separately.
+
+- **Dual timeline:** `PlayerEngine.bufferedPosition()` exposes the engine's actual buffered position. `RainPlayerView` displays the played position in red and buffered-ahead position in gray using the SeekBar's secondary progress. Unknown/live durations do not display fabricated progress.
+- **Pause buffering:** Media3 uses a bounded LoadControl configuration (30-second minimum buffer, 120-second maximum buffer, 1-second initial playback buffer, 5-second rebuffer threshold). The engine may continue loading after Pause until its normal target/source/network limit; it does not try to cache an entire movie in RAM.
+- **Timeline math/tests:** progress calculations clamp values and avoid 64-bit multiplication overflow. Unit tests cover red/gray separation, clamping, unknown duration, and large values.
+- **HLS playback redirects:** the Media3 OkHttp playback client follows at most five redirects through a dedicated policy. Every destination is revalidated; HTTPS downgrade, tokenized URLs, local/private destinations, and unsafe destinations are rejected. DNS and connected socket checks remain active for each network hop.
+- **Exact-source handoff:** the native-player bridge no longer gathers page-wide PerformanceResourceTiming candidates for Blob resolution. The resolver accepts exact public MP4/WebM/HLS sources and fails closed for Blob/opaque sources whose underlying media cannot be safely associated with the active video element.
+- **Save Offline product language:** player prompts, direct/HLS save confirmations, Video Library menu/status copy, reboot-resume strings, and HLS foreground notifications now use Save Offline / เก็บไว้ดูออฟไลน์ language. Generic browser file downloads remain unchanged.
+- **Honest HLS Offline limitation:** HLS playback can include separate renditions, but Offline Save currently requires a concrete finite media playlist. HLS Master with separate audio/subtitle renditions and HLS Live capture are not yet supported for Offline Save; the app now explains these limitations rather than claiming capture success.
+
+**Current implementation status:** source changes are committed on the PR #83 branch. Exact-head Android CI after the latest commits is pending. Physical-device playback, pause-buffering, full-source background completion, offline playback, and visual acceptance remain pending until an authorized 0.1.7 update is installed.
