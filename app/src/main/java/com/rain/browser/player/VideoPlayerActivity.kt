@@ -93,6 +93,12 @@ class VideoPlayerActivity : Activity() {
                 }.getOrNull()
                 val container = prefix?.let(VideoContainerValidator::detect)
                     ?: VideoContainerValidator.Container.UNKNOWN
+                val expectedMime = VideoContainerValidator.normalizeMimeType(record.mimeType)
+                    ?: if (record.status == VideoStatus.READY) {
+                        VideoContainerValidator.mimeTypeForContainer(container)
+                    } else {
+                        null
+                    }
                 val checksumValid = if (record.checksumSha256.isBlank()) {
                     record.status == VideoStatus.READY
                 } else {
@@ -102,7 +108,8 @@ class VideoPlayerActivity : Activity() {
                 }
                 asset.length() > 0L &&
                     record.sizeBytes == asset.length() &&
-                    VideoContainerValidator.matchesMime(record.mimeType, container) &&
+                    expectedMime != null &&
+                    VideoContainerValidator.matchesMime(expectedMime, container) &&
                     checksumValid
             } else {
                 false
