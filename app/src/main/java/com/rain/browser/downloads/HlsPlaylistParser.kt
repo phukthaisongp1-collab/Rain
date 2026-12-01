@@ -275,7 +275,7 @@ object HlsPlaylistParser {
                         key = currentKey,
                         initializationMap = currentMap
                     )
-                    currentSequence++
+                    currentSequence = Math.addExact(currentSequence, 1L)
                     pendingDuration = null
                 }
             }
