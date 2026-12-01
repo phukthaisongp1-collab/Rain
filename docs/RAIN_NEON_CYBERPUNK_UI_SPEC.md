@@ -115,6 +115,14 @@ The supplied HTML is a visual reference only. Do not embed it in WebView, replac
 - Exact-head CI is pending after the final documentation synchronization. No merge or release is authorized by this work item.
 - Remaining app-owned Activity/screen surfaces still require an implementation coverage audit. The CEO's visual acceptance remains pending real-device review after an authorized update.
 
+### Player timeline semantic colors — CEO requirement (2026-12-01)
+
+The RAIN Player timeline has semantic colors that intentionally override the general Neon accent palette:
+- Red is the played position.
+- Gray is actual buffered-ahead media.
+- These colors must remain distinguishable and must not be recolored cyan/magenta by shared theme styling.
+- Player buffer progress remains separate from Save Offline task progress.
+
 ## 10. VR-01 full app-owned UI coverage audit — 2026-12-01
 
 The source inventory was checked against every Activity declared in `app/src/main/AndroidManifest.xml`, the app-owned custom dialogs/sheets, and the browser's programmatically built management screens. The audit confirms the following coverage and the final gaps addressed by the VR-01 refinement:
