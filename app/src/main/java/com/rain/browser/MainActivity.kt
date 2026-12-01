@@ -574,9 +574,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                         )
                     }
                 }.onFailure { error ->
+                    val reason = error.message.orEmpty()
+                    val message = when {
+                        reason.contains("Live Playlist", ignoreCase = true) ->
+                            "RAIN Player สามารถเล่น Live นี้ได้ แต่การเก็บ Live ไว้ดูออฟไลน์ยังไม่รองรับในรุ่นนี้"
+                        reason.contains("audio rendition", ignoreCase = true) ->
+                            "RAIN Player สามารถเล่นแหล่งนี้ได้ แต่ Offline Save ยังไม่รองรับ HLS ที่แยกแทร็กเสียงออกจากวิดีโอ"
+                        else -> reason.ifBlank { "ไม่สามารถตรวจสอบ Playlist นี้ได้" }
+                    }
                     RainAlertDialogBuilder(this)
-                        .setTitle("ไม่สามารถอ่าน HLS Playlist ได้")
-                        .setMessage(error.message ?: "ไม่สามารถตรวจสอบ Playlist นี้ได้")
+                        .setTitle("ไม่สามารถเก็บ HLS นี้ไว้ออฟไลน์ได้")
+                        .setMessage(message)
                         .setPositiveButton(R.string.dialog_close, null)
                         .show()
                 }
