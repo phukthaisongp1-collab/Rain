@@ -1,0 +1,495 @@
+package com.rain.browser.downloads
+
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.URI
+import java.security.MessageDigest
+import java.util.LinkedHashMap
+import java.util.Locale
+import java.util.concurrent.CancellationException
+
+/**
+ * Builds self-contained, RAIN-managed HLS packages. Network requests always use
+ * HlsPlaylistFetcher/HlsHttpClient; no WebView headers or credentials are accepted.
+ */
+class HlsPackageDownloader(private val managedDirectory: File) {
+    data class Progress(
+        val bytesDownloaded: Long,
+        val completedSegments: Int,
+        val totalSegments: Int,
+        val live: Boolean
+    )
+
+    data class Result(
+        val directory: File,
+        val masterPlaylist: File,
+        val sizeBytes: Long,
+        val durationMs: Long,
+        val checksumSha256: String,
+        val completedSegments: Int,
+        val totalSegments: Int
+    )
+
+    private data class Stream(
+        val key: String,
+        val name: String,
+        val type: String,
+        val sourceUrl: String,
+        val bandwidth: Long = 0L,
+        val averageBandwidth: Long? = null,
+        val width: Int? = null,
+        val height: Int? = null,
+        val codecs: String = "",
+        val audioGroup: String? = null,
+        val subtitleGroup: String? = null,
+        val language: String? = null,
+        val isDefault: Boolean = false,
+        val autoselect: Boolean = false,
+        val channels: String? = null
+    )
+
+    private data class LocalSegment(
+        val sequence: Long,
+        val durationSeconds: Double,
+        val fileName: String,
+        val mapFileName: String?
+    )
+
+    fun downloadVod(
+        recordId: String,
+        sourceUrl: String,
+        cancellation: HlsDownloadCancellation,
+        onProgress: (Progress) -> Unit = {}
+    ): Result {
+        val (directory, streams, master) = prepare(recordId, sourceUrl)
+        require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
+        val downloadedStreams = mutableListOf<Pair<Stream, HlsParsedPlaylist.Media>>()
+        var bytes = 0L
+        var completed = 0
+        var total = 0
+        streams.forEach { stream ->
+            cancellation.throwIfCancelled()
+            val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(stream.sourceUrl) }
+            val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
+            require(parsed is HlsParsedPlaylist.Media && parsed.endList) {
+                "HLS VOD rendition must be a finite media playlist."
+            }
+            total = Math.addExact(total, parsed.segments.size)
+            val syntheticId = syntheticId(recordId, stream.key)
+            val result = HlsSegmentDownloader(managedDirectory).download(
+                syntheticId, parsed, cancellation
+            ) { progress ->
+                onProgress(Progress(safeAdd(bytes, progress.bytesDownloaded), completed + progress.completedSegments, total, false))
+            }
+            val local = writeMediaPlaylist(directory, stream.key, parsed, result)
+            bytes = safeAdd(bytes, result.bytesDownloaded)
+            completed += parsed.segments.size
+            downloadedStreams += stream to parsed
+            check(local.isFile) { "Unable to create local HLS rendition playlist." }
+            onProgress(Progress(bytes, completed, total, false))
+        }
+        cancellation.throwIfCancelled()
+        writeMasterPlaylist(directory, streams, master)
+        val validation = HlsPackageValidator.validate(directory)
+        streams.forEach { HlsSegmentDownloader(managedDirectory).deleteTemporaryFiles(syntheticId(recordId, it.key)) }
+        return Result(directory, validation.masterPlaylist, validation.sizeBytes,
+            validation.durationMs, validation.checksumSha256, completed, total)
+    }
+
+    fun captureLive(
+        recordId: String,
+        sourceUrl: String,
+        cancellation: HlsDownloadCancellation,
+        onProgress: (Progress) -> Unit = {}
+    ): Result {
+        val (directory, streams, master) = prepare(recordId, sourceUrl)
+        val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
+        val ended = mutableSetOf<String>()
+        val firstMedia = mutableMapOf<String, HlsParsedPlaylist.Media>()
+        var totalBytes = 0L
+        var completed = 0
+        var totalObserved = 0
+        var pollMillis = 2_000L
+
+        while (true) {
+            cancellation.throwIfCancelled()
+            var activeStreams = 0
+            streams.forEach { stream ->
+                if (stream.key in ended) return@forEach
+                activeStreams++
+                val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(stream.sourceUrl) }
+                val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
+                require(parsed is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
+                if (firstMedia[stream.key] == null) firstMedia[stream.key] = parsed
+                pollMillis = (parsed.targetDurationSeconds * 500.0).toLong().coerceIn(1_000L, 10_000L)
+                val known = captured.getValue(stream.key)
+                val newSegments = parsed.segments.filter { it.sequence !in known }
+                totalObserved = safeIntAdd(totalObserved, newSegments.size)
+                if (newSegments.isNotEmpty()) {
+                    val finiteBatch = parsed.copy(
+                        mediaSequence = newSegments.first().sequence,
+                        segments = newSegments,
+                        endList = true
+                    )
+                    val syntheticId = syntheticId(recordId, stream.key)
+                    val result = HlsSegmentDownloader(managedDirectory).download(
+                        syntheticId, finiteBatch, cancellation
+                    ) { progress ->
+                        onProgress(Progress(safeAdd(totalBytes, progress.bytesDownloaded),
+                            completed + progress.completedSegments, totalObserved, true))
+                    }
+                    val localDir = File(directory, stream.key)
+                    ensurePackageDirectory(directory, localDir)
+                    val mapNames = copyMaps(localDir, finiteBatch, result)
+                    result.segmentFiles.forEachIndexed { index, file ->
+                        cancellation.throwIfCancelled()
+                        val segment = newSegments[index]
+                        val extension = safeExtension(segment.url)
+                        val name = "segment-${segment.sequence}.$extension"
+                        copyManaged(file, File(localDir, name), directory)
+                        known[segment.sequence] = LocalSegment(
+                            segment.sequence, segment.durationSeconds, name,
+                            segment.initializationMap?.let { mapNames[resourceKey(it.url, it.key)] }
+                        )
+                    }
+                    totalBytes = safeAdd(totalBytes, result.bytesDownloaded)
+                    completed = safeIntAdd(completed, newSegments.size)
+                    HlsSegmentDownloader(managedDirectory).deleteTemporaryFiles(syntheticId)
+                    writeLocalMediaPlaylist(localDir, known.values.toList(), parsed.targetDurationSeconds, false)
+                    onProgress(Progress(totalBytes, completed, totalObserved, true))
+                }
+                if (parsed.endList) ended += stream.key
+            }
+            if (ended.size == streams.size || cancellation.isStopRequested()) break
+            if (activeStreams == 0) break
+            sleepCancellable(pollMillis, cancellation)
+        }
+
+        cancellation.throwIfCancelled()
+        require(captured.values.any { it.isNotEmpty() }) {
+            "ไม่พบ HLS segment ที่เก็บได้หลังจากเริ่มจับ Live"
+        }
+        streams.forEach { stream ->
+            val segments = captured.getValue(stream.key).values.toList()
+            require(segments.isNotEmpty()) { "HLS rendition ไม่มี segment ที่เก็บได้" }
+            val target = segments.maxOf { it.durationSeconds }.coerceAtLeast(1.0)
+            writeLocalMediaPlaylist(File(directory, stream.key), segments, target, true)
+        }
+        writeMasterPlaylist(directory, streams, master)
+        val validation = HlsPackageValidator.validate(directory)
+        return Result(directory, validation.masterPlaylist, validation.sizeBytes,
+            validation.durationMs, validation.checksumSha256, completed, totalObserved)
+    }
+
+    private fun prepare(
+        recordId: String,
+        sourceUrl: String
+    ): Triple<File, List<Stream>, HlsParsedPlaylist.Master?> {
+        require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
+        require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
+            "RAIN video storage is not writable."
+        }
+        require(ManagedVideoPathPolicy.isManagedFile(managedDirectory, managedDirectory.resolve("probe"))) {
+            "RAIN package root is outside managed storage."
+        }
+        val fetched = retryHlsNetworkOperation { HlsPlaylistFetcher.fetch(sourceUrl) }
+        val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
+        val master = parsed as? HlsParsedPlaylist.Master
+        val streams = if (master == null) {
+            require(parsed is HlsParsedPlaylist.Media) { "Unsupported HLS playlist." }
+            listOf(Stream("video-v0", "Video", "VIDEO", fetched.finalUrl))
+        } else {
+            val result = mutableListOf<Stream>()
+            master.variants.forEachIndexed { index, variant ->
+                result += Stream(
+                    key = "video-v$index", name = variant.label, type = "VIDEO",
+                    sourceUrl = variant.url, bandwidth = variant.bandwidth,
+                    averageBandwidth = variant.averageBandwidth, width = variant.width,
+                    height = variant.height, codecs = variant.codecs,
+                    audioGroup = variant.audioGroup, subtitleGroup = variant.subtitleGroup
+                )
+            }
+            master.renditions.filter { !it.url.isNullOrBlank() }.forEachIndexed { index, rendition ->
+                result += Stream(
+                    key = if (rendition.type == "AUDIO") "audio-a$index" else "subtitle-s$index",
+                    name = rendition.name, type = rendition.type, sourceUrl = rendition.url!!,
+                    language = rendition.language, isDefault = rendition.isDefault,
+                    autoselect = rendition.autoselect, channels = rendition.channels
+                )
+            }
+            result
+        }
+        require(streams.isNotEmpty()) { "HLS playlist has no downloadable media streams." }
+        val directory = File(managedDirectory, "rain-hls-$recordId")
+        if (directory.exists()) {
+            require(directory.isDirectory && ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
+                "Existing HLS package path is unsafe."
+            }
+            require(directory.deleteRecursively()) { "Unable to replace incomplete HLS package." }
+        }
+        ensurePackageDirectory(managedDirectory, directory)
+        return Triple(directory, streams, master)
+    }
+
+    private fun writeMediaPlaylist(
+        packageDirectory: File,
+        streamKey: String,
+        playlist: HlsParsedPlaylist.Media,
+        download: HlsSegmentDownloader.DownloadResult
+    ): File {
+        val directory = File(packageDirectory, streamKey)
+        ensurePackageDirectory(packageDirectory, directory)
+        val mapNames = copyMaps(directory, playlist, download)
+        val segments = playlist.segments.mapIndexed { index, segment ->
+            val name = "segment-%06d.%s".format(Locale.ROOT, index, safeExtension(segment.url))
+            copyManaged(download.segmentFiles[index], File(directory, name), packageDirectory)
+            LocalSegment(
+                segment.sequence, segment.durationSeconds, name,
+                segment.initializationMap?.let { mapNames[resourceKey(it.url, it.key)] }
+            )
+        }
+        writeLocalMediaPlaylist(directory, segments, playlist.targetDurationSeconds, true)
+        return File(directory, "index.m3u8")
+    }
+
+    private fun copyMaps(
+        destination: File,
+        playlist: HlsParsedPlaylist.Media,
+        download: HlsSegmentDownloader.DownloadResult
+    ): Map<String, String> {
+        val maps = playlist.segments.mapNotNull { it.initializationMap }
+            .distinctBy { resourceKey(it.url, it.key) }
+        require(maps.size == download.initializationMapFiles.size) {
+            "HLS initialization map package is incomplete."
+        }
+        return maps.mapIndexed { index, map ->
+            val name = "init-map-%02d.bin".format(Locale.ROOT, index)
+            copyManaged(download.initializationMapFiles[index], File(destination, name), destination.parentFile!!)
+            resourceKey(map.url, map.key) to name
+        }.toMap()
+    }
+
+    private fun writeLocalMediaPlaylist(
+        directory: File,
+        segments: List<LocalSegment>,
+        targetDuration: Double,
+        endList: Boolean
+    ) {
+        require(segments.isNotEmpty()) { "Cannot finalize an empty HLS rendition." }
+        val output = buildString {
+            appendLine("#EXTM3U")
+            appendLine("#EXT-X-VERSION:7")
+            appendLine("#EXT-X-TARGETDURATION:${kotlin.math.ceil(maxOf(targetDuration, segments.maxOf { it.durationSeconds })).toInt()}")
+            appendLine("#EXT-X-MEDIA-SEQUENCE:${segments.first().sequence}")
+            appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
+            var previousMap: String? = null
+            segments.forEach { segment ->
+                if (segment.mapFileName != previousMap && segment.mapFileName != null) {
+                    appendLine("#EXT-X-MAP:URI=\"${segment.mapFileName}\"")
+                }
+                previousMap = segment.mapFileName
+                appendLine("#EXTINF:${"%.3f".format(Locale.ROOT, segment.durationSeconds)},")
+                appendLine(segment.fileName)
+            }
+            if (endList) appendLine("#EXT-X-ENDLIST")
+        }
+        atomicWrite(File(directory, "index.m3u8"), output, directory.parentFile ?: directory)
+    }
+
+    private fun writeMasterPlaylist(
+        directory: File,
+        streams: List<Stream>,
+        master: HlsParsedPlaylist.Master?
+    ) {
+        if (master == null) {
+            val media = File(directory, "video-v0/index.m3u8")
+            val root = File(directory, "master.m3u8")
+            atomicWrite(root, media.readText(), directory)
+            return
+        }
+        val output = buildString {
+            appendLine("#EXTM3U")
+            appendLine("#EXT-X-VERSION:7")
+            appendLine("#EXT-X-INDEPENDENT-SEGMENTS")
+            master.renditions.forEachIndexed { index, rendition ->
+                val stream = streams.firstOrNull {
+                    it.type == rendition.type && it.name == rendition.name &&
+                        it.language == rendition.language
+                }
+                val uri = stream?.let { "${it.key}/index.m3u8" }
+                append("#EXT-X-MEDIA:TYPE=${rendition.type},GROUP-ID=\"${escapeAttribute(rendition.groupId)}\",")
+                append("NAME=\"${escapeAttribute(rendition.name)}\"")
+                rendition.language?.let { append(",LANGUAGE=\"${escapeAttribute(it)}\"") }
+                if (rendition.isDefault) append(",DEFAULT=YES")
+                if (rendition.autoselect) append(",AUTOSELECT=YES")
+                rendition.channels?.let { append(",CHANNELS=\"${escapeAttribute(it)}\"") }
+                if (uri != null) append(",URI=\"$uri\"")
+                appendLine()
+            }
+            streams.filter { it.type == "VIDEO" }.forEach { stream ->
+                append("#EXT-X-STREAM-INF:BANDWIDTH=${stream.bandwidth}")
+                stream.averageBandwidth?.let { append(",AVERAGE-BANDWIDTH=$it") }
+                if (stream.width != null && stream.height != null) {
+                    append(",RESOLUTION=${stream.width}x${stream.height}")
+                }
+                if (stream.codecs.isNotBlank()) append(",CODECS=\"${escapeAttribute(stream.codecs)}\"")
+                stream.audioGroup?.let { append(",AUDIO=\"${escapeAttribute(it)}\"") }
+                stream.subtitleGroup?.let { append(",SUBTITLES=\"${escapeAttribute(it)}\"") }
+                appendLine()
+                appendLine("${stream.key}/index.m3u8")
+            }
+        }
+        atomicWrite(File(directory, "master.m3u8"), output, directory)
+    }
+
+    private fun ensurePackageDirectory(root: File, directory: File) {
+        require(directory == root || ManagedVideoPathPolicy.isManagedFile(root, directory)) {
+            "HLS package directory escaped managed storage."
+        }
+        require(directory.isDirectory || directory.mkdirs()) {
+            "Unable to create HLS package directory."
+        }
+    }
+
+    private fun copyManaged(source: File, destination: File, packageRoot: File) {
+        require(source.isFile && source.length() > 0L &&
+            ManagedVideoPathPolicy.isManagedFile(managedDirectory, source)
+        ) { "HLS source chunk is missing or outside managed storage." }
+        require(ManagedVideoPathPolicy.isManagedFile(packageRoot, destination)) {
+            "HLS package asset path is unsafe."
+        }
+        destination.parentFile?.let { ensurePackageDirectory(packageRoot, it) }
+        FileInputStream(source).use { input ->
+            FileOutputStream(destination, false).use { output ->
+                input.copyTo(output)
+                output.fd.sync()
+            }
+        }
+        require(destination.isFile && destination.length() == source.length()) {
+            "HLS package asset copy is incomplete."
+        }
+    }
+
+    private fun atomicWrite(destination: File, content: String, root: File) {
+        require(ManagedVideoPathPolicy.isManagedFile(root, destination)) { "Unsafe HLS playlist path." }
+        val temporary = File(destination.parentFile, destination.name + ".part")
+        FileOutputStream(temporary, false).use { output ->
+            output.write(content.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+        if (destination.exists()) check(destination.delete()) { "Unable to replace HLS playlist." }
+        check(temporary.renameTo(destination)) { "Unable to finalize HLS playlist." }
+    }
+
+    private fun sleepCancellable(durationMs: Long, cancellation: HlsDownloadCancellation) {
+        var remaining = durationMs
+        while (remaining > 0L) {
+            cancellation.throwIfCancelled()
+            if (cancellation.isStopRequested()) return
+            val slice = minOf(remaining, 500L)
+            try {
+                Thread.sleep(slice)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw CancellationException("HLS Live capture interrupted.")
+            }
+            remaining -= slice
+        }
+    }
+
+    private fun syntheticId(recordId: String, streamKey: String): String =
+        (recordId + "_" + streamKey).take(79)
+
+    private fun resourceKey(url: String, key: HlsEncryptionKey?): String {
+        val keyText = key?.let { "${it.method}|${it.url.orEmpty()}|${it.iv?.joinToString("") { b -> "%02x".format(b) }.orEmpty()}" } ?: "none"
+        return sha256("$url|$keyText".toByteArray(Charsets.UTF_8))
+    }
+
+    private fun safeExtension(url: String): String {
+        val extension = runCatching { URI(url).path.substringAfterLast('.', "") }.getOrDefault("")
+        return extension.takeIf { it.matches(Regex("[A-Za-z0-9]{1,8}")) }?.lowercase(Locale.ROOT) ?: "bin"
+    }
+
+    private fun escapeAttribute(value: String): String = value.replace("\\", "").replace("\"", "'").take(256)
+    private fun safeAdd(left: Long, right: Long): Long = Math.addExact(left, right)
+    private fun safeIntAdd(left: Int, right: Int): Int = Math.addExact(left, right)
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        val RECORD_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
+    }
+}
+
+object HlsPackageValidator {
+    data class Validation(
+        val masterPlaylist: File,
+        val sizeBytes: Long,
+        val durationMs: Long,
+        val checksumSha256: String
+    )
+
+    fun validate(directory: File): Validation {
+        require(directory.isDirectory) { "HLS package directory is missing." }
+        val root = directory.canonicalFile
+        val master = File(root, "master.m3u8")
+        require(master.isFile && ManagedVideoPathPolicy.isManagedFile(root, master)) {
+            "HLS package master playlist is missing or unsafe."
+        }
+        val files = root.walkTopDown().filter { it.isFile }.toList()
+        require(files.isNotEmpty() && files.size <= MAX_PACKAGE_FILES) {
+            "HLS package file count is invalid."
+        }
+        var totalBytes = 0L
+        var durationMs = 0L
+        val digest = MessageDigest.getInstance("SHA-256")
+        files.sortedBy { it.relativeTo(root).invariantSeparatorsPath }.forEach { file ->
+            require(ManagedVideoPathPolicy.isManagedFile(root, file) && file.length() > 0L) {
+                "HLS package contains a missing, empty, or unsafe file."
+            }
+            totalBytes = Math.addExact(totalBytes, file.length())
+            val relative = file.relativeTo(root).invariantSeparatorsPath
+            digest.update(relative.toByteArray(Charsets.UTF_8))
+            FileInputStream(file).use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            if (file.extension.equals("m3u8", true)) {
+                val text = file.readText()
+                val references = mutableListOf<String>()
+                text.lineSequence().map(String::trim).filter { it.isNotEmpty() }.forEach { line ->
+                    if (!line.startsWith("#")) references += line
+                    URI_ATTRIBUTE.findAll(line).forEach { references += it.groupValues[1] }
+                    if (line.startsWith("#EXTINF:", true)) {
+                        durationMs = maxOf(durationMs, playlistDuration(text))
+                    }
+                }
+                references.forEach { reference ->
+                    require(!reference.contains('?') && !reference.contains('#') &&
+                        !reference.contains('\\') && !reference.startsWith("http", true)
+                    ) { "HLS package playlist contains a network or unsafe reference." }
+                    val target = File(file.parentFile, reference).canonicalFile
+                    require(ManagedVideoPathPolicy.isManagedFile(root, target) &&
+                        target.isFile && target.length() > 0L
+                    ) { "HLS package playlist references a missing asset." }
+                }
+            }
+        }
+        require(totalBytes > 0L) { "HLS package is empty." }
+        return Validation(master, totalBytes, durationMs, digest.digest().joinToString("") { "%02x".format(it) })
+    }
+
+    private fun playlistDuration(content: String): Long =
+        content.lineSequence().filter { it.startsWith("#EXTINF:", true) }
+            .sumOf { it.substringAfter(':').substringBefore(',').toDoubleOrNull()?.takeIf { n -> n.isFinite() && n > 0.0 } ?: 0.0 }
+            .let { (it * 1_000.0).toLong() }
+
+    private val URI_ATTRIBUTE = Regex("""URI="([^"]+)"""")
+    private const val MAX_PACKAGE_FILES = 100_000
+}
