@@ -1,7 +1,6 @@
 package com.rain.browser.data
 
 import com.rain.browser.downloads.ManagedVideoPathPolicy
-import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.downloads.HlsPackageValidator
 import com.rain.browser.downloads.VideoChecksum
 import com.rain.browser.downloads.VideoContainerValidator
