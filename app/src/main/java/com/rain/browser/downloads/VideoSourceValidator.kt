@@ -82,7 +82,7 @@ object VideoSourceValidator {
                 val contentLength = if (responseCode == HttpURLConnection.HTTP_PARTIAL) {
                     connection.getHeaderField("Content-Range")
                         .substringAfterLast('/')
-                        .toLongOrNull() ?: connection.contentLengthLong
+                        .toLongOrNull() ?: -1L
                 } else {
                     connection.contentLengthLong
                 }
