@@ -285,7 +285,7 @@ This section supersedes the pending/open/unmerged PR #87 statements in Sections 
 
 ### Next required work
 
-1. Complete and document the exact corresponding-source package and a reproducible end-user rebuild/relink procedure for the pinned AAR and RAIN app.
+1. Review and validate the technical steps in [docs/FFMPEG_SOURCE_RELINK_GUIDE.md](FFMPEG_SOURCE_RELINK_GUIDE.md), then complete the exact corresponding-source package and a reproducible end-user rebuild/relink procedure for the pinned AAR and RAIN app.
 2. Verify the LGPL notices are sufficiently prominent in the distributed app and that no terms or technical controls prohibit modification/reverse engineering as required for the applicable LGPL path.
 3. Ensure the corresponding source is offered from the same distribution location as any future APK, with equivalent access, before publishing.
 4. Obtain a separate codec-patent review for intended distribution jurisdictions and use.
@@ -294,5 +294,6 @@ This section supersedes the pending/open/unmerged PR #87 statements in Sections 
 ### Other open PRs and device acceptance
 
 - PR #86 (PR #85 UI redesign report) remains open/unmerged at this checkpoint. Do not merge it without explicit approval.
+- Documentation follow-up PR #88 contains this merge checkpoint, source-based licensing review and the relinking guide; it remains open/unmerged pending review and any triggered checks.
 - Physical-device acceptance for the merged Player/UI candidate remains separate and not evidenced by CI.
 - Preserve all existing signing, package identity, release workflow, website security and Player architecture boundaries.
