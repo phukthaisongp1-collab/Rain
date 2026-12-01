@@ -491,3 +491,12 @@ The shared-player open-validation requirement is implemented on PR #83. HLS pack
 ### Exact-head CI correction — 2026-12-01
 
 Build #1123 failed Kotlin compilation because the Live recovery baseline check referenced `existingPlaylist` outside its scope. The path is now declared inside the per-rendition polling loop in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a`. Build #1129 (run `46623953842`) was queued on that corrected source head; final exact-head CI remains required.
+
+## 20. Persisted HLS Live capture identity — 2026-12-01
+
+- A Live capture must retain its original mode across service/process death. Persist `mode=live` atomically in the managed capture state before Live package preparation proceeds.
+- On recovery, inspect the persisted mode before classifying the current remote playlist. A Live stream may have ended while RAIN was closed and now expose ENDLIST; this must not convert the original Live capture into a full VOD download.
+- Resume only from the committed post-consent media-sequence baseline. Never add earlier VOD history to a Live capture.
+- Corrupt/conflicting mode state fails closed; an existing Live task cannot switch to VOD mode.
+- Unit regression coverage verifies the persisted marker and mode-change rejection. HLS-L11 covers the post-update physical-device scenario.
+- Android Build #1140 (run `46625474649`) was running on source head `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`; final exact-head CI remains required after documentation synchronization.
