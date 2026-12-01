@@ -83,7 +83,7 @@
     <string name="menu_quick_share">แชร์</string>
     <string name="menu_quick_bookmark">บุ๊กมาร์ก</string>
     <string name="menu_detect_video">ตรวจหาวิดีโอ</string>
-    <string name="menu_video_downloads">ดาวน์โหลดวิดีโอ</string>
+    <string name="menu_video_downloads">วิดีโอออฟไลน์</string>
     <string name="menu_share_title">แชร์หน้าเว็บ</string>
     <string name="menu_share_unavailable">ไม่สามารถแชร์หน้านี้ได้ในขณะนี้</string>
     <string name="status_ready">เบราว์เซอร์ RAIN</string>
@@ -254,8 +254,8 @@
     <string name="tab_group_close">ปิดกลุ่ม</string>
     <string name="tab_group_close_confirm">ต้องการปิดแท็บทั้งหมด %2$d แท็บในกลุ่ม “%1$s” หรือไม่ แท็บปกติแต่ละแท็บจะอยู่ในรายการแท็บที่ปิดล่าสุด</string>
 
-    <string name="offline_resume_after_reboot_title">หยุดดาวน์โหลดวิดีโอไว้หลังรีสตาร์ต</string>
-    <string name="offline_resume_after_reboot_message">มีรายการดาวน์โหลดวิดีโอ %1$d รายการที่หยุดไว้หลังอุปกรณ์รีสตาร์ต ต้องการดาวน์โหลดต่อหรือไม่</string>
-    <string name="offline_resume_after_reboot_action">ดาวน์โหลดต่อ</string>
+    <string name="offline_resume_after_reboot_title">หยุดการเก็บวิดีโอออฟไลน์ไว้หลังรีสตาร์ต</string>
+    <string name="offline_resume_after_reboot_message">มีงานเก็บวิดีโอออฟไลน์ %1$d รายการที่หยุดไว้หลังอุปกรณ์รีสตาร์ต ต้องการเก็บต่อหรือไม่</string>
+    <string name="offline_resume_after_reboot_action">เก็บต่อ</string>
     <string name="offline_videos_menu">วิดีโอออฟไลน์</string>
 </resources>
