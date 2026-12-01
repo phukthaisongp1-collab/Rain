@@ -444,3 +444,21 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 3. Provide the owner a manual download route and manual install/update instructions.
 4. Record physical-device installation and acceptance separately.
 5. Do not resume Auto Update work or start unrelated feature work until the owner reviews the 0.1.8 manual-update outcome.
+
+
+## 16. RAIN Player eight-method pipeline implementation handoff — 2026-12-02
+
+- **PR:** #93, https://github.com/phukthaisongp1-collab/Rain/pull/93
+- **Branch:** feature/rain-player-eight-method-pipeline
+- **Base:** approved specification merge b273274c290db311956fdb23e8d080c45e0bb049
+- **State:** Draft / open / not merged. Do not merge without explicit owner approval.
+- **Runtime order:** HTML5 Video → HLS → Network observation → safe header evaluation → consent-based external player → iframe → reviewed RAIN-owned script adapter → Blob/MSE.
+- **New coordinator:** app/src/main/java/com/rain/browser/player/VideoDetectionPipeline.kt
+- **Strategy adapters:** app/src/main/java/com/rain/browser/player/DefaultVideoDetectionStrategies.kt
+- **Playback evidence:** Media3PlayerEngine reports video first-frame rendering or audio-only position progression; RainPlayerView forwards the evidence; MainActivity uses a bounded 6-second startup-evidence window before restoring the website player and advancing.
+- **External player:** explicit confirmation before Android chooser; no compatible app or cancel advances; successful external launch suspends the pipeline and activity return resumes at method 6. External playback is not native RAIN Player success.
+- **Method disposition:** methods 1, 2 and 5 are implemented within safe capabilities; method 3 is diagnostic-only/no-match; methods 4, 6, 7 and 8 are explicit fail-closed unsupported adapters. No security boundary is weakened to force extraction.
+- **Tests:** app/src/test/java/com/rain/browser/player/VideoDetectionPipelineTest.kt covers exact order, early success, failed native handoff, external-player suspension/resume and stale callback cancellation. Existing HTML5 WebView instrumentation probe covers dynamic video/source mutation.
+- **Latest exact-head CI at this handoff update:** Android Build #1343 / run 46769656005 targets commit 1dc5bae6c617da23611598e75f132999b34451af and is still in progress. The branch has since advanced with documentation and follow-up code commits; verify CI for the current PR head before declaring completion.
+- **Physical-device acceptance:** not performed. No claim that the RAIN Player has been accepted on a real phone.
+- **Protected boundaries:** no app ID, version, Keystore, Signing Certificate, Release workflow, Auto Update or official distribution changes. Do not publish an APK/tag or merge PR #93 without the applicable owner approval.
