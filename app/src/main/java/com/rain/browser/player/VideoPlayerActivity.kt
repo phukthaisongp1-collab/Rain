@@ -38,6 +38,8 @@ class VideoPlayerActivity : Activity() {
     private var repository: VideoRepository? = null
     private var storage: SqliteStorage? = null
     private var resumeOnReturn = false
+    private var activityResumed = false
+    private var pendingPlayerStart: (() -> Unit)? = null
     private val persistenceWorker = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,7 +121,7 @@ class VideoPlayerActivity : Activity() {
 
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                startPlayer(asset, playbackSource, title, record, isHlsPackage)
+                startPlayerWhenResumed(asset, playbackSource, title, record, isHlsPackage)
             }
         }
     }
@@ -162,6 +164,25 @@ class VideoPlayerActivity : Activity() {
             )
         )
         setContentView(root)
+    }
+
+    private fun startPlayerWhenResumed(
+        asset: File,
+        playbackSource: File,
+        title: String,
+        record: VideoRecord,
+        isHlsPackage: Boolean
+    ) {
+        val start = {
+            if (!isFinishing && !isDestroyed) {
+                startPlayer(asset, playbackSource, title, record, isHlsPackage)
+            }
+        }
+        if (activityResumed) {
+            start()
+        } else {
+            pendingPlayerStart = start
+        }
     }
 
     private fun startPlayer(
@@ -310,11 +331,17 @@ class VideoPlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
+        pendingPlayerStart?.let { start ->
+            pendingPlayerStart = null
+            start()
+        }
         if (!isInPictureInPictureMode && resumeOnReturn) playerView?.resumePlayback()
         resumeOnReturn = false
     }
 
     override fun onPause() {
+        activityResumed = false
         if (!isInPictureInPictureMode) {
             resumeOnReturn = playerView?.shouldResumePlayback() == true
             playerView?.pausePlayback()
@@ -323,6 +350,7 @@ class VideoPlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingPlayerStart = null
         playerView?.release()
         playerView = null
         persistenceWorker.execute { storage?.close() }
