@@ -167,3 +167,25 @@ Preserve those historical records for auditability. For future status changes, a
 ## 8. Quick continuation instruction for the next GPT
 
 > You are continuing the RAIN Browser project in repository phukthaisongp1-collab/Rain. The owner has installed RAIN Browser 0.1.7 (versionCode 8, applicationId com.rain.browser). PRs #78–#83 are merged; latest merge commit is 551fe5a141daa0fd3caa764bcd4c89ae64cb64bf. Android Build #1176 and Signed Release Verification #29 passed on that commit. The signed 0.1.7 APK was delivered as a GitHub Actions artifact, not an Official GitHub Release; v0.1.7 was not published as an Official Release at handoff time. GitHub development through PR #83 is complete, but physical-device acceptance is not fully evidenced. Read this handoff, docs/RAIN_WORKING_RULES_AND_TRACKING.md, the master tracker, and the relevant feature spec before continuing. Ask for or use the owner's latest post-update bug list. Work only on approved scope, use a branch/PR, and do not merge, publish, change signing identity, application ID, or Release workflow without explicit approval. Do not repeat the entire historical audit unless the requested task requires it.
+
+
+## 9. Latest project update — PR #85 merged (2026-12-01)
+
+### GitHub development
+
+- PR #85, `ui: align all RAIN screens with neon cyberpunk reference designs`, was squash-merged after the owner approved merging if all checks passed.
+- Exact tested head: `7e770a2307a8df60ef2793603936f18115f54a1c`.
+- Android Build #1185 / run `46659324015` completed with **success**: lint/debug APK build, unit tests, Android 16 instrumentation and install/launch smoke tests passed.
+- Merge commit and verified `main` HEAD: `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- PR scope: 20 files, 289 additions, 60 deletions. Includes the approved RAIN-owned neon UI implementation slice and related documentation.
+- The PR did not change Keystore/signing identity, application ID or Release workflow. No Official APK or GitHub Release was created.
+
+### Physical-device acceptance — separate status
+
+- **Pending:** the owner must install the approved update before visual acceptance.
+- After installation, record the installed version/build and review the main browser, tab overview, dialogs/popups, menus, library screens, Player, loading/error/empty states, typography, scaling, touch targets, TalkBack and responsive layout.
+- The current vector city/circuit and mascot artwork remains a structural approximation rather than a pixel-perfect match to the supplied high-detail reference images.
+
+### Next action
+
+Continue only with the owner's next approved task. Keep physical-device acceptance separate from GitHub CI status. Do not publish an Official APK or GitHub Release, and do not alter signing identity, application ID or Release workflow without separate explicit approval.
