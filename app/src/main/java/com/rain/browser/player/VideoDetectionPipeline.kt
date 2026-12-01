@@ -147,7 +147,7 @@ internal class VideoDetectionPipeline(
 
         val strategy = orderedStrategies[state.nextIndex++]
         val callbackDelivered = AtomicBoolean(false)
-        state.activeCancellation = runCatching {
+        val cancellation = runCatching {
             strategy.attempt(state.session) { result ->
                 if (!callbackDelivered.compareAndSet(false, true) || !isActive(state)) return@attempt
                 state.activeCancellation = null
@@ -159,6 +159,13 @@ internal class VideoDetectionPipeline(
                 runNext(state)
             }
             Cancellation { }
+        }
+        // A strategy may answer synchronously and recursively advance the pipeline.
+        // Never let the completed strategy overwrite the next strategy's cancellation.
+        if (isActive(state) && !callbackDelivered.get()) {
+            state.activeCancellation = cancellation
+        } else {
+            cancellation.cancel()
         }
     }
 
@@ -172,8 +179,11 @@ internal class VideoDetectionPipeline(
                     runNext(state)
                     return
                 }
+                val playbackDecisionDelivered = AtomicBoolean(false)
                 listener.onPlayableSource(state.session, method, result.candidate) { started ->
-                    if (!isActive(state)) return@onPlayableSource
+                    if (!playbackDecisionDelivered.compareAndSet(false, true) || !isActive(state)) {
+                        return@onPlayableSource
+                    }
                     if (started) {
                         activeRuns.remove(state.session.id, state)
                         state.cancelled.set(true)
@@ -193,8 +203,11 @@ internal class VideoDetectionPipeline(
                     runNext(state)
                     return
                 }
+                val userDecisionDelivered = AtomicBoolean(false)
                 listener.onUserActionRequired(state.session, method, candidate) { decision ->
-                    if (!isActive(state)) return@onUserActionRequired
+                    if (!userDecisionDelivered.compareAndSet(false, true) || !isActive(state)) {
+                        return@onUserActionRequired
+                    }
                     when (decision) {
                         UserActionDecision.CONTINUE_PIPELINE -> runNext(state)
                         UserActionDecision.SUSPEND_PIPELINE -> state.suspended = true
