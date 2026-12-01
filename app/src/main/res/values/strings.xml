@@ -258,4 +258,5 @@
     <string name="offline_resume_after_reboot_message">%1$d offline video save task(s) were paused after the device restarted. Resume them now?</string>
     <string name="offline_resume_after_reboot_action">Resume saving</string>
     <string name="offline_videos_menu">Offline Videos</string>
+    <string name="settings_open_source_licenses">Open-source licenses</string>
 </resources>
