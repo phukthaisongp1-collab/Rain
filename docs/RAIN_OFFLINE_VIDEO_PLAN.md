@@ -740,3 +740,16 @@ PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, signi
 - Player specification updated with VP-AC-56–VP-AC-62.
 - Exact-head CI and PR review are pending. No merge or Official APK/Release is authorized by this implementation.
 - Physical-device acceptance remains separate and must verify both source-event orderings, supported/unsupported sources, playback continuity and return-to-page behavior.
+
+
+## 26. Shared RAIN Player broad format compatibility — 2026-12-01
+
+The CEO approved a broad compatibility plan using the existing Media3 engine plus the Media3 FFmpeg audio decoder extension (Option B). This is specification/investigation only; no decoder implementation or binary is authorized by this section.
+
+- Keep the shared `RainPlayerView` / `PlayerEngine` / `Media3PlayerEngine` path for Online and Offline playback.
+- The official Media3 FFmpeg extension is an audio renderer only; it does not provide universal video decoding or every container demuxer.
+- Platform decoders remain preferred. Additional extractors, decoder extensions, subtitle paths and streaming modules must be assessed individually.
+- Use lawful redistributable, public-domain or self-generated samples and record container/codec/profile/subtitle/encryption/device evidence before marking a format Verified.
+- Complete LGPL/GPL/nonfree, source/relinking/notice and codec patent review before packaging FFmpeg binaries.
+- Preserve Offline authorization, managed storage validation, HLS safeguards, DRM/authentication/paywall/token restrictions and website fallback.
+- See Section 23 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the compatibility matrix and FC-AC-01–FC-AC-13 acceptance criteria.
