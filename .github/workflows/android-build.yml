@@ -2,7 +2,7 @@ name: Android Build
 
 on:
   push:
-    branches: [main, feature/rain-search-homepage]
+    branches: [main, feature/rain-search-homepage, fix/player-fullscreen-handoff-0.1.8]
   pull_request:
     branches: [main, feature/chrome-like-menu-implementation]
   workflow_dispatch:
