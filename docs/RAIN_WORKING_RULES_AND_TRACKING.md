@@ -224,3 +224,17 @@ This section supersedes the older implementation-status statements in Sections 8
 - If the shared Player reports an error before successful preparation, the pending package is marked corrupted and is not promoted to READY. No second Player, engine, repository, database or transfer manager is introduced.
 - The unit regression `repositoryMarksOnlyValidatedHlsPackageReady` verifies the repository cannot transition directly from a transfer state to READY and must pass through `PENDING_PLAYER_VALIDATION` first. Runtime Media3 and device behavior remain subject to exact-head CI and Phase 6 physical-device acceptance.
 - Latest exact-head CI and source commit must be recorded after this documentation synchronization. Physical-device acceptance remains Not run until the authorized 0.1.7 update is installed and recorded.
+
+## 15. PR #83 — HLS Live recovery and package graph hardening — 2026-12-01
+
+This update extends Sections 13–14 and preserves their historical implementation/verification records.
+
+- **Reviewed implementation source head:** `6d632b5e3930fde86505478f601fb7a0a244a67f` on `feature/youtube-like-player-takeover-0.1.7`.
+- **Live recovery integrity:** committed local media playlists are now reconstructed only when every segment filename matches the expected contiguous media-sequence number, every segment exists inside the managed package, every referenced initialization map exists, the playlist header/media-sequence are valid, and ENDLIST (when present) is final. Missing/out-of-order assets fail closed instead of being silently skipped.
+- **Recovery state integrity:** a malformed persisted per-rendition baseline is rejected. A previously committed rendition playlist cannot be resumed if its capture baseline is absent or invalid.
+- **Package graph integrity:** HlsPackageValidator now rejects any package file not reachable from the local master/media playlist graph, except the known `capture.properties` metadata file. This prevents stale rendition folders and orphan media assets from being included as if they belonged to the completed package.
+- **Regression coverage:** added tests for missing and out-of-order Live segments, missing initialization maps, trailing ENDLIST entries, and unreferenced package assets. Earlier malformed-master, dangling-group, invalid-rendition, nested-playlist and READY-gate tests remain.
+- **CI history:** Build #1102 failed because the package digest used the unavailable `java.lang.Long.SIZE` constant. The implementation now uses `java.lang.Long.BYTES`. Build #1123 (run `46623137885`) was queued for source head `6d632b5e3930fde86505478f601fb7a0a244a67f`; no pass is claimed until its result is confirmed. Documentation changes require a new exact-head CI run.
+- **Scope and safety:** MP4/WebM DownloadManager behavior, existing player/repository architecture, URL/DNS/socket security, DRM/authentication/paywall/private-source restrictions, Keystore, Signing Certificate, application ID and Release workflow remain unchanged.
+- **Acceptance separation:** GitHub source review and documentation work do not count as physical-device acceptance. HLS-P01–P10/HLS-L01–L08 and Phase 6 A–F remain Not run until the authorized 0.1.7 update is installed and its installed version/build is recorded.
+- **Approval boundary:** PR #83 remains Draft/open/unmerged. No merge, Official APK or GitHub Release is authorized.
