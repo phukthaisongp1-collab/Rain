@@ -253,11 +253,11 @@ class HlsDownloadService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(title?.take(120) ?: "RAIN กำลังดาวน์โหลด HLS")
+            .setContentTitle(title?.take(120) ?: "RAIN กำลังเก็บวิดีโอออฟไลน์")
             .setContentText(
                 if (totalSegments > 0) {
                     "$completedSegments/$totalSegments segments · ${formatBytes(bytes)}"
-                } else "กำลังเตรียมการดาวน์โหลด HLS"
+                } else "กำลังเตรียมการเก็บวิดีโอออฟไลน์"
             )
             .setContentIntent(contentIntent)
             .setOngoing(true)
@@ -289,10 +289,10 @@ class HlsDownloadService : Service() {
                 else android.R.drawable.stat_notify_error
             )
             .setContentTitle(
-                if (succeeded) "ดาวน์โหลดวิดีโอเสร็จแล้ว"
-                else if (record.status == VideoStatus.CANCELED) "ยกเลิกการดาวน์โหลดแล้ว"
-                else if (record.status == VideoStatus.PAUSED_STORAGE) "หยุดดาวน์โหลดชั่วคราว: พื้นที่ไม่เพียงพอ"
-                else "ดาวน์โหลดวิดีโอไม่สำเร็จ"
+                if (succeeded) "เก็บวิดีโอออฟไลน์เสร็จแล้ว"
+                else if (record.status == VideoStatus.CANCELED) "ยกเลิกการเก็บวิดีโอแล้ว"
+                else if (record.status == VideoStatus.PAUSED_STORAGE) "หยุดเก็บวิดีโอชั่วคราว: พื้นที่ไม่เพียงพอ"
+                else "เก็บวิดีโอออฟไลน์ไม่สำเร็จ"
             )
             .setContentText(
                 if (succeeded) record.title.take(120)
@@ -316,10 +316,10 @@ class HlsDownloadService : Service() {
         notificationManager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "RAIN HLS downloads",
+                "RAIN Offline Videos",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Progress and completion of user-authorized HLS downloads"
+                description = "Progress and completion of user-authorized offline video saves"
             }
         )
     }
@@ -327,7 +327,7 @@ class HlsDownloadService : Service() {
     private fun safeError(error: Throwable): String {
         val message = error.message ?: error.javaClass.simpleName
         return if (message.contains("401") || message.contains("403")) {
-            "เว็บนี้จำกัดการดาวน์โหลด ไม่รองรับ"
+            "แหล่งวิดีโอนี้จำกัดการเก็บออฟไลน์ RAIN ไม่สามารถข้ามข้อจำกัดได้"
         } else {
             VideoDownloadErrorSanitizer.sanitize(message, 512)
         }
