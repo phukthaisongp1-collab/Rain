@@ -91,10 +91,9 @@ object VideoContainerValidator {
 
     private fun hasMp4FtypBox(bytes: ByteArray): Boolean =
         bytes.size >= 8 &&
-            bytes[4] == 'f'.code.toByte() &&
-            bytes[5] == 't'.code.toByte() &&
-            bytes[6] == 'y'.code.toByte() &&
-            bytes[7] == 'p'.code.toByte()
+            (4..minOf(bytes.size - 4, MAX_MP4_FTYP_SEARCH_OFFSET)).any { offset ->
+                bytes.matchesAscii(offset, "ftyp")
+            }
 
     private fun hasAviSignature(bytes: ByteArray): Boolean =
         bytes.size >= 12 &&
@@ -125,6 +124,8 @@ object VideoContainerValidator {
     private fun ByteArray.matchesAscii(offset: Int, value: String): Boolean =
         size >= offset + value.length &&
             value.indices.all { this[offset + it] == value[it].code.toByte() }
+
+    private const val MAX_MP4_FTYP_SEARCH_OFFSET = 64
 
     private val MP4_MIME_TYPES = setOf(
         "video/mp4", "video/quicktime", "video/3gpp", "video/3gpp2", "video/x-m4v"
