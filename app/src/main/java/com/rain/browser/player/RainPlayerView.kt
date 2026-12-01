@@ -80,7 +80,6 @@ class RainPlayerView(
     private lateinit var previewTime: TextView
     private lateinit var message: TextView
     private lateinit var seekIndicator: TextView
-    private lateinit var fitButton: TextView
     private lateinit var bufferingIndicator: ProgressBar
     private var ready = false
     private var released = false
@@ -605,7 +604,6 @@ class RainPlayerView(
         }
         fill = !fill
         applyScalingMode()
-        fitButton.text = if (fill) "Fill" else "Fit"
         showMessage(if (fill) "Fill" else "Fit")
     }
 
