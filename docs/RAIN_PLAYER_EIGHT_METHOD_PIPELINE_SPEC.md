@@ -297,6 +297,6 @@ This section records the first integrated implementation pass. It does not overr
 
 The implementation is integrated into the existing fullscreen takeover path and has coordinator regression tests for ordered execution, early native success, failed native handoff, external-player cancellation/suspension/resume, and stale callback cancellation. The HTML5 mutation instrumentation probe covers dynamic main-document video insertion and source changes.
 
-Android Build #1346 / run `46769826582` passed lint, unit tests, Android 16 instrumentation and install/launch smoke tests for commit `65c27fef81adb3587ed29233930f598f2afb0b10`. A subsequent regression test and this documentation synchronization advance the branch; final completion requires a fresh exact-head CI success on the resulting PR head.
+Earlier Android Build #1346 / run `46769826582` passed on a prior head, but subsequent regression coverage, stale-fullscreen-callback hardening and documentation synchronization advanced the branch. The PR Checks tab for the current head is the authoritative final exact-head CI result.
 
 This is not universal video extraction. Methods 3, 4, 6, 7 and 8 remain explicit no-match/unsupported paths under current source-attribution and security constraints. Physical-device acceptance and website-by-website compatibility remain separate.
