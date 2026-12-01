@@ -766,3 +766,18 @@ This section supersedes the Section 26 planning-only statement following the own
 - HLS package READY gating, Offline authorization, managed storage validation, DNS/redirect checks, token restrictions and DRM/authentication/paywall protections remain unchanged.
 - Third-party LGPL/Apache/MIT texts are packaged in app assets and accessible from Settings. Final LGPL relinking/source compliance and codec patent review remain required before public distribution.
 - See Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md` for the implementation record and FC-AC-01–FC-AC-18 acceptance criteria.
+
+
+## 28. PR #87 merge and current Offline Video implementation status — 2026-12-02
+
+This section supersedes earlier statements that the PR #87 Player/Offline compatibility work remains on an open branch. Historical implementation records remain intact.
+
+- PR #87 was squash-merged into main at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; tested PR head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`.
+- Android Build #1294 / run `46724898697` passed on the exact PR head, including lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation and install/launch smoke.
+- Direct video download finalization now records `PENDING_PLAYER_VALIDATION`; the shared Media3 Player must reach `STATE_READY`, after which the repository rechecks managed path, container, size and SHA-256 before READY. A codec prepare failure alone does not classify an otherwise integrity-valid direct file as corrupted.
+- Local video selection uses Android Storage Access Framework `content://` grants and the existing VideoPlayerActivity/RainPlayerView/Media3PlayerEngine. No broad storage permission or second Player is introduced.
+- Container signature/MIME preflight covers MP4/QuickTime/3GP-family, WebM/Matroska, AVI, FLV, MPEG-TS and MPEG-PS. ASF/WMV remain outside the supported set; codec/profile/device support is still conditional.
+- The FFmpeg extension is an audio fallback only for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. It does not add video decoding or general demuxing.
+- **GitHub development:** the approved PR #87 source scope is integrated and exact-head CI passed.
+- **Physical-device acceptance:** OV-08/OV-19, Phase 6, Player E63/E64, HLS-P01–P12 and HLS-L01–L11 remain Not run until a newer owner-authorized update is installed over the existing app and its version/build are recorded.
+- **Public distribution:** corresponding-source/relinking, same-location source offer, notices/terms and codec-patent review remain OPEN. Do not publish an Official APK/GitHub Release or alter the Release workflow under this status update.

@@ -955,3 +955,127 @@ This section supersedes the older PR #83 Draft/open/unmerged and pre-update cand
 ### VR-02 implementation update — shared Player
 
 The implementation now also includes the shared `RainPlayerView` top and bottom control panels, preserving the required red played-position and gray buffered-ahead timeline semantics. Exact-head automated verification and post-update device review remain pending.
+
+
+## 41. PR #85 — 0.1.8 Neon Cyberpunk UI implementation, CI and merge result (2026-12-01 20:53 ICT)
+
+This dated section supersedes Section 40's in-progress/pending-CI status for PR #85. Historical entries are retained for auditability.
+
+- **PR status:** PR #85 is closed and merged: https://github.com/phukthaisongp1-collab/Rain/pull/85
+- **Branch/source:** `feature/ui-reference-match-0.1.8`; tested head `7e770a2307a8df60ef2793603936f18115f54a1c`.
+- **CI evidence:** Android Build #1185, run `46659324015`, success on the exact PR head. Lint, Debug APK assembly, unit tests, KVM acceleration, Android 16 instrumentation and install/launch smoke passed. Completed 20:49:32 ICT.
+- **Merge evidence:** squash merge at 20:53:01 ICT; merge commit `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`. The post-merge `main` branch head was fetched and matched this SHA.
+- **Scope delivered:** 20 files changed (289 additions / 60 deletions), covering BrowserMenuSheet, shared alert dialogs, TabOverviewDialog, Saved Pages viewer, Video Library, RainPlayerView, VideoPlayerActivity, UpdateGateActivity, local vector assets/backgrounds, Main/Private Browsing layouts, shared styles, and synchronized UI documentation.
+- **Protected-boundary review:** changed-file list contains no application ID, Keystore, Signing Certificate, version metadata or Release workflow changes. No Official APK/GitHub Release was created or published.
+- **Acceptance boundary:** source integration and automated CI are complete for this PR. Physical-device visual acceptance remains pending after an authorized update is installed. Current vector art is a structural approximation and does not yet match the reference cityscape/mascot at pixel-level fidelity.
+- **Detailed report:** [RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md](RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md).
+
+## 42. PR #87 merged and Player licensing gate — 2026-12-02
+
+This section supersedes prior PR #87 open/unmerged and exact-head-CI-pending snapshots. Historical sections remain unchanged for auditability.
+
+| Item | Current status | Evidence / remaining action |
+|---|---|---|
+| PR #87 | Merged by squash | Merge commit `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; PR head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`. |
+| Exact-head Android CI | Passed | Android Build #1294 / run `46724898697` on exact PR head; lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation and install/launch smoke passed. |
+| Player implementation | Integrated in main | Immediate fullscreen handoff, shared Player seek gesture, FFmpeg audio fallback, expanded container validation, local video picker and Offline READY validation gate. |
+| FFmpeg media scope | Conditional, not universal | Audio fallback only for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD; no FFmpeg video decoder/demuxer. Actual support depends on Media3/device. |
+| LGPL Section 6 | OPEN — distribution gate | Source review confirms FFmpeg static archives are linked into `libffmpegJNI.so`; do not assume Section 6(b). Complete Section 6(a) corresponding-source and modify/relink package review. |
+| Corresponding-source delivery | Not yet evidenced complete | Prepare a usable source package and rebuild/relink instructions; offer equivalent access from the same location as any future APK. |
+| Codec patents | OPEN — distribution gate | AC-3, E-AC-3, DTS, MLP and TrueHD patent obligations require jurisdiction/use-specific review. |
+| Physical-device acceptance | Separate / pending evidence | Must occur only after the authorized app update is installed and its version/build recorded. CI does not satisfy this gate. |
+| Official APK / GitHub Release | Not authorized / not published | Requires separate owner approval after legal and technical gates. |
+
+### Source-based licensing evidence
+
+- Technical rebuild/relink instructions: [docs/FFMPEG_SOURCE_RELINK_GUIDE.md](FFMPEG_SOURCE_RELINK_GUIDE.md). This guide is an engineering aid, not a legal opinion.
+- Upstream immutable release: `flow-vid/flowvid-ffmpeg-android@v1.11.1-1`, target commit `0df8c0b216e73382d2c7216af07da36e03aee68a`.
+- AAR SHA-256: `358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c`; release manifest digest agrees with the value in `docs/THIRD_PARTY_LICENSES.md`.
+- Pinned Media3 commit: `8c6678b657ede1e7883fc164ef73ed483c7796c3`; FFmpeg commit: `3f92512fd1fd6f5e6d6eb45a156c352835314d69`; NDK: `28.2.13676358`.
+- Media3 `build_ffmpeg.sh` configures static FFmpeg libraries; Media3 `CMakeLists.txt` links `libavutil.a`, `libswresample.a`, and `libavcodec.a` into `libffmpegJNI.so`.
+- RAIN CI checks the AAR checksum; it does not independently rebuild the AAR. Do not treat checksum verification as proof of LGPL compliance.
+- See the dated engineering review in `docs/THIRD_PARTY_LICENSES.md` and current handoff Section 13. This is not legal advice or patent clearance.
+
+### Current PR / merge boundary
+
+- PR #87 was merged only after explicit owner approval.
+- PR #86 remains open/unmerged; no approval to merge it is implied.
+- No version metadata, Keystore, Signing Certificate, application ID or Release workflow changes were made by PR #87.
+- No Official APK or GitHub Release was published.
+
+
+## 43. Android Release corresponding-source assets — impact and rollback plan — 2026-12-02
+
+**Owner approval:** Prepare documentation assessing the impact and rollback path for a possible future LGPL corresponding-source asset addition to the Android Release process.
+
+| Item | Status | Evidence / next action |
+|---|---|---|
+| Current workflow inspected | Complete | `.github/workflows/android-release.yml`, blob SHA `77f5f42bc93f6a8e3bab256ea4ffbd6d21b3bb8a` on main commit `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`. |
+| Impact report | Written | `docs/ANDROID_RELEASE_SOURCE_ASSETS_IMPACT_REPORT_2026-12-02.md`. |
+| Rollback plan | Written | `docs/ANDROID_RELEASE_SOURCE_ASSETS_ROLLBACK_PLAN_2026-12-02.md`. |
+| Workflow implementation | Not started / not authorized | Requires a separate implementation specification and approval. |
+| Keystore / Signing Certificate / app ID | Unchanged | Preserve original Keystore, certificate SHA-256, and `com.rain.browser`. |
+| APK version metadata | Unchanged | Current workflow baseline checks versionCode 8 / versionName 0.1.7; no metadata edits in this documentation task. |
+| Release workflow | Unchanged | No YAML edits and no production workflow dispatch. |
+| Official APK / GitHub Release | Not created | No tag pushed and no Release publication. |
+| PR / merge | Documentation is in PR #88 | PR #88 remains open/unmerged; no merge approval is implied. |
+
+### Current workflow facts captured
+
+The existing workflow is a single `signed-release` job. It restores the configured signing key from GitHub Actions secrets, builds and verifies the signed APK, checks the pinned certificate and app identity/version, prepares APK/checksum/update metadata on `v*` tags, publishes or updates the GitHub Release for tags, uploads a 14-day signed APK Actions artifact, and removes the temporary keystore.
+
+### Design direction and unresolved decisions
+
+- Keep APK build/signing and all protected identity checks unchanged.
+- Add only the approved source archive, manifest and checksum preparation/validation.
+- Do not expose signing secrets to source-packaging logic.
+- Recommended safety policy: block public Release publication if required source assets are absent, corrupt or inconsistent with the APK candidate.
+- Decide in a separate spec whether source assets apply to tag Releases only or also manual signed artifacts; how source archives are assembled; the exact asset/manifest schema; source-offer location/retention; and the required reproducibility standard.
+- A source checksum alone is not a source rebuild and does not establish LGPL compliance. Qualified LGPL Section 6, notices/terms and codec-patent review remain necessary.
+
+### Next action
+
+Review the impact and rollback documents. Only after the open design decisions are resolved and the owner separately approves implementation may a workflow PR be prepared. Do not merge or publish without the relevant separate approvals.
+
+
+## 44. PR #88 documentation candidate — exact-head CI and invariant review — 2026-12-02
+
+This section records the automated verification of the PR #88 documentation candidate. The following synchronization commit will create a new head and must receive its own exact-head CI result.
+
+| Item | Verified result |
+|---|---|
+| PR | [#88 — docs: record PR #87 merge and FFmpeg licensing audit](https://github.com/phukthaisongp1-collab/Rain/pull/88) |
+| Reviewed head | `f17cb00bc313bc2f02f2a01dce09be81365a993d` |
+| Base | `main` at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4` |
+| Android Build | #1304 / run `46728809827`, success on exact reviewed head |
+| Job | `142934162933`; lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke, diagnostics upload and cleanup passed |
+| PR contents | Six documentation files only; no app or build source changes |
+| Release workflow | Unchanged; main and PR branch blob SHA `77f5f42bc93f6a8e3bab256ea4ffbd6d21b3bb8a` |
+| App Gradle configuration | Unchanged; main and PR branch blob SHA `bf3c9d496ff1950c747cfe5f1e12cd45ddb0e73e` |
+| PR state | Open, unmerged; mergeable at the time of review |
+| Device acceptance | Separate; not established by CI |
+| Public distribution gate | OPEN: corresponding source/relinking, same-location source offer, notice/terms review and codec-patent review remain unresolved |
+
+### Final-head rule
+
+The documentation update that records this result creates a new PR head. Do not call PR #88 fully CI-verified until Android Build passes again on that new exact head. No PR merge, Official APK, GitHub Release, tag push, production workflow dispatch, signing change or Release workflow modification is authorized by this tracking update.
+
+
+
+## 45. Consolidated project audit and documentation synchronization — 2026-12-02
+
+This section consolidates the current status after PR #85 and PR #87 integration. It does not replace the separate physical-device or public-distribution gates.
+
+| Workstream | GitHub/source status | Separate remaining gate |
+|---|---|---|
+| Chrome-like Menu P1–P5 | Approved implementation and CI evidence recorded; P5-02 Translate and P5-03 Reading Mode remain On hold by CEO decision | Phase 6 A–E navigation, popup, session, storage and UI acceptance |
+| Homepage H-02 | PR #81 merged; post-merge Android Build #880 and Signed Release Verification #881 passed | Phase 6 Batch F2 on an authorized installed update |
+| Neon Cyberpunk UI | PR #85 merged; Android Build #1185 passed; source-level surface inventory recorded | Physical-device visual/accessibility review; high-detail cityscape/mascot artwork remains a known visual gap |
+| RAIN Player / broad compatibility | PR #87 merged at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; Android Build #1294 passed on exact PR head | Device codec/container, fullscreen takeover, seeking, local picker, lifecycle, ABI/performance and long-playback evidence |
+| Offline Video / HLS | Approved source implementation integrated through PR #87; shared-player READY validation and package integrity remain in place | Phase 6, HLS-P01–P12 and HLS-L01–L11 device acceptance |
+| LGPL/source and codec patents | Source-based engineering review, relinking guide, impact report and rollback plan documented in PR #88 | Qualified LGPL Section 6/relinking, same-location source offer, notices/terms and jurisdiction-specific codec-patent review before public distribution |
+| PR #88 | Documentation-only; preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` passed Android Build #1305 / run `46730466951` | New documentation head must pass exact-head CI; owner approval is required before merge |
+
+**Current code identity:** `com.rain.browser`, versionName `0.1.7`, versionCode `8`. Do not change these values without separate approval. The previously confirmed phone installation predates PR #87; no post-PR #87 physical-device acceptance is claimed.
+
+**Current PR boundary:** do not merge PR #88, close PR #86, publish an Official APK/GitHub Release, push a tag, or change the Release workflow/signing identity without the applicable explicit owner approval.

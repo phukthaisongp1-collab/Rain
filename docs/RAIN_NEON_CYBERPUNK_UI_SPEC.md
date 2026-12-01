@@ -192,3 +192,14 @@ For every app-owned screen without a dedicated screenshot, use these references 
 ### VR-02 incremental implementation update — shared Player controls
 
 The shared `RainPlayerView` controls are included in the reference-matching work: the top title/close/fullscreen panel and bottom timeline/action panel now use dark navy surfaces with neon framing and larger touch targets. The semantic timeline colors remain unchanged (**red = played position; gray = actual buffered-ahead media**). This is source progress only; exact-head CI and physical-device visual acceptance remain pending.
+
+
+## 14. PR #85 — 0.1.8 Neon Cyberpunk UI implementation and verification result (2026-12-01)
+
+- PR #85 is closed and merged after exact source head `7e770a2307a8df60ef2793603936f18115f54a1c` passed Android Build #1185 (run `46659324015`).
+- Lint, Debug APK assembly, unit tests, KVM verification, Android 16 instrumentation and install/launch smoke tests passed. CI completed at 20:49:32 ICT.
+- Squash merge completed at 20:53:01 ICT. Merge commit: `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
+- The PR changed 20 files (289 additions / 60 deletions), including Main Browser, tab overview, shared popup/menu styling, Private Browsing, Video Library, Player controls/loading, Saved Pages viewer chrome, Update Gate and local vector resources.
+- No Application ID, Keystore, Signing Certificate, version metadata or Release workflow change was included in the PR diff. No Official APK/GitHub Release was published.
+- **Not yet accepted visually:** physical-device testing remains pending until an authorized newer update is installed. Current local vector artwork remains a structural approximation and is not pixel-perfect against the supplied high-detail cityscape/mascot references.
+- Full changed-file inventory and evidence are in [RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md](RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md).

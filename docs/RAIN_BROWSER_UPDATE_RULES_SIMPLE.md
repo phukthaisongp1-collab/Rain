@@ -105,3 +105,13 @@ PR #83: Draft / Open / Unmerged
 - ยังคงจำกัดขนาด APK, ตรวจ SHA-256, application ID, versionCode/versionName และ Signing Certificate SHA-256 เหมือนเดิม
 - ไม่เปลี่ยนแหล่ง Release, รูปแบบ metadata, ขั้นตอนยืนยันของ Android หรือการติดตั้งแบบผู้ใช้ยืนยัน
 - Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`; ต้องรอ exact-head CI และทดสอบจริงบนอุปกรณ์ก่อนยืนยันผล
+
+
+## 8. Current project update status — 2026-12-02
+
+- PR #87 Player implementation is merged into main at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`; exact-head Android Build #1294 passed.
+- PR #85 Neon UI implementation is merged; its exact-head Android Build #1185 passed. Real-device visual acceptance remains pending.
+- Current app metadata remains versionName 0.1.7 / versionCode 8. The previously confirmed phone installation predates PR #87; a newer upgrade candidate has not been prepared or authorized.
+- Keep the existing Keystore, Signing Certificate, application ID and Release workflow unchanged. Do not change version metadata, create an Official APK, publish a GitHub Release, push a tag or merge a PR without the applicable explicit approval.
+- PR #88 is a documentation-only PR; its preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` passed Android Build #1305. A later documentation commit requires fresh exact-head CI.
+- The LGPL corresponding-source/relinking and codec-patent review remains an open public-distribution gate; it is not a reason to change the existing Release workflow without a separate approved specification.
