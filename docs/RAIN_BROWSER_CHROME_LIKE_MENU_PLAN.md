@@ -693,3 +693,14 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 - Credential-bearing/tokenized HLS candidate URLs are not retained in the per-WebView playlist registry.
 - Android Build #1017 (run `46563631248`) passed all CI stages on exact head `8055eb5e78474e4213e710ec022cd6ada41445b3`.
 - These changes improve **Live playback**, not Live Offline capture. OV-29 remains open because the current Offline HLS parser requires `EXT-X-ENDLIST`, the segment downloader expects a fixed finite playlist, and the remux/finalization path requires a complete finite segment set. Do not confuse live seekability with Live Save Offline support.
+
+
+## 27. Per-source Player handoff — ad-to-movie transition follow-up (2026-12-01)
+
+- **Observed issue:** During real-device use of RAIN 0.1.6, the Save/Download prompt appeared for a pre-roll video advertisement, but did not appear again when the actual movie began.
+- **Scope:** Continue the existing PR #83 Player/Offline Save workstream. Do not create another Player, transfer manager, or repository. The same HTMLVideoElement may be reused for multiple media sources, so prompt identity must include the exact source, not only the element ID.
+- **OV-33:** Detect a new supported media source on the same video element, issue one prompt for each distinct source session, suppress duplicate events for the same source, and reject stale async handoffs if the element has already switched source.
+- **Source implementation:** Added source-aware pending-handoff keys and JavaScript observation of play, playing, loadedmetadata, loadstart, emptied, and ended; the existing active-element polling also checks for source replacement. Exact-source pause validation prevents handing off a stale source.
+- **Known limit:** Some sites use one unchanged Blob/MediaSource URL while replacing internal ad/movie segments. That transition cannot be reliably attributed from the current exposed URL; keep unsupported/ambiguous content on the website player rather than guessing.
+- **Acceptance:** VP-AC-38 / Phase 6 E50. Android Build exact-head CI and real-device acceptance remain pending for this source change. Physical-device acceptance must wait until the authorized 0.1.7 update is installed.
+- **PR boundary:** PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow, or direct main change is authorized by this tracker update.
