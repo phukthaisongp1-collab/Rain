@@ -262,6 +262,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 require(parsed is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
                 pollMillis = (parsed.targetDurationSeconds * 500.0).toLong().coerceIn(1_000L, 10_000L)
                 val known = captured.getValue(stream.key)
+                val existingPlaylist = File(directory, "${stream.key}/index.m3u8")
                 val baselineKey = "baseline.${stream.key}"
                 val savedBaselineValue = captureState.getProperty(baselineKey)
                 val savedBaseline = savedBaselineValue?.toLongOrNull()
