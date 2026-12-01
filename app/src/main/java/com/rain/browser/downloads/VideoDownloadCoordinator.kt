@@ -57,7 +57,8 @@ class VideoDownloadCoordinator(
         val source = sourceAndMime.first
         val mime = sourceAndMime.second
         val preflightSize = validatedSource?.contentLength ?: -1L
-        val extension = if (mime == "video/webm") "webm" else "mp4"
+        val extension = VideoContainerValidator.extensionForMime(mime)
+            ?: throw IllegalArgumentException("The validated video MIME type has no supported file extension.")
         val fileName = "rain-video-${record.id}.$extension"
 
         if (!managedDirectory.exists() && !managedDirectory.mkdirs()) {
@@ -307,44 +308,35 @@ class VideoDownloadCoordinator(
                         safeError(error)
                     )
                 }
-                val ready = repository.markReady(
+                val pending = repository.markFilePendingPlaybackValidation(
                     id = recordId,
                     file = finalFile,
+                    mimeType = mime,
+                    checksumSha256 = checksum,
                     durationMs = durationMs
                 )
-                if (ready == null) {
-                    repository.markFailed(recordId, "Unable to finalize the downloaded video record.")
+                if (pending == null) {
+                    repository.markFailed(recordId, "Unable to persist the pending player-validation record.")
                     return TransferSnapshot(
                         VideoStatus.FAILED,
                         snapshot.bytesDownloaded,
                         snapshot.totalBytes,
-                        "Unable to finalize the downloaded video record."
+                        "Unable to persist the pending player-validation record."
                     )
                 }
-                if (ready.status != VideoStatus.READY) {
+                if (pending.status != VideoStatus.PENDING_PLAYER_VALIDATION) {
                     return TransferSnapshot(
                         VideoStatus.FAILED_CORRUPTED,
                         snapshot.bytesDownloaded,
                         snapshot.totalBytes,
-                        ready.lastError
-                    )
-                }
-                if (repository.updateChecksumSha256(recordId, checksum) == null) {
-                    val corrupted = repository.markReadyCorrupted(
-                        recordId,
-                        "Unable to persist video SHA-256."
-                    )
-                    return TransferSnapshot(
-                        VideoStatus.FAILED_CORRUPTED,
-                        snapshot.bytesDownloaded,
-                        snapshot.totalBytes,
-                        corrupted?.lastError ?: "Unable to persist video SHA-256."
+                        pending.lastError.ifBlank { "Video container validation failed." }
                     )
                 }
                 return TransferSnapshot(
-                    VideoStatus.READY,
+                    VideoStatus.PENDING_PLAYER_VALIDATION,
                     snapshot.bytesDownloaded,
-                    snapshot.totalBytes
+                    snapshot.totalBytes,
+                    "Waiting for the shared RAIN Player to validate playback."
                 )
             }
 
@@ -542,11 +534,9 @@ class VideoDownloadCoordinator(
 
     private fun normalizeVideoMime(rawMime: String): String {
         val mime = rawMime.substringBefore(';').trim().lowercase(Locale.ROOT)
-        return when (mime) {
-            "video/webm" -> "video/webm"
-            "video/mp4", "application/mp4", "" -> "video/mp4"
-            else -> throw IllegalArgumentException("Only direct MP4 and WebM sources are supported.")
-        }
+        return VideoContainerValidator.normalizeMimeType(mime)
+            ?: if (mime.isBlank()) "video/mp4"
+            else throw IllegalArgumentException("The direct video MIME type is not supported by RAIN.")
     }
 
     private fun safeError(error: Throwable): String =
