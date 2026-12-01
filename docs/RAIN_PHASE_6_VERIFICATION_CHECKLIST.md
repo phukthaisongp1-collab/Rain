@@ -287,3 +287,18 @@ These checks are part of the consolidated physical-device Phase 6 pass and must 
 ## Documentation synchronization note — 2026-12-01
 
 The HLS Live limitation in E49 is retained only as historical wording and is superseded by HLS-L01–L08. The shared-player READY gate is now implemented as PENDING_PLAYER_VALIDATION -> successful shared Media3 prepare -> repository revalidation -> READY. Exact-head CI must be rerun after this documentation update; all physical-device items remain Not run until the authorized update is installed.
+
+## HLS recovery / package graph acceptance additions — 2026-12-01
+
+Run these in the consolidated physical-device Phase 6 pass only after an authorized 0.1.7 update is installed and its version/build is recorded.
+
+- [ ] HLS-L09 Interrupt Live capture after several committed segments, remove/corrupt one committed local segment in a controlled test build, then resume. Confirm RAIN refuses to skip the missing sequence or mark/finalize an incomplete package READY.
+- [ ] HLS-L10 Corrupt/remove a committed initialization map or the persisted per-rendition capture baseline. Confirm recovery fails closed and does not guess a new baseline or mix unrelated media.
+- [ ] HLS-P11 Add an unreferenced media asset or stale rendition folder to a controlled package fixture. Confirm package graph validation rejects it and the library does not promote the package to READY.
+
+### Current GitHub gate snapshot
+
+- Source review and implementation hardening were completed through source commit `6d632b5e3930fde86505478f601fb7a0a244a67f`; the strict recovery and reachability regression tests are included.
+- Gate 1 can be considered complete after this tracker/spec/checklist synchronization is committed.
+- Gate 2 remains unchecked until Android Build #1123 and a final exact-head Android Build after documentation synchronization pass on the current PR #83 head.
+- Gates 3–5 and every physical-device test remain Not run. No 0.1.7 APK/Release, PR merge, signing or Release workflow change is authorized by this checklist.
