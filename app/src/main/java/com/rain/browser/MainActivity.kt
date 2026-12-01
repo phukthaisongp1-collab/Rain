@@ -1666,6 +1666,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun showActiveTab() {
         val tab = tabManager.activeTab ?: return
+        cancelOnlinePipelinesExcept(tab.webView)
         if (onlinePlayerWebView !== tab.webView) closeOnlinePlayer(restoreWebVideo = true)
         (tab.webView.parent as? android.view.ViewGroup)?.removeView(tab.webView)
         webViewContainer.removeAllViews()
@@ -3594,6 +3595,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             }
     }
 
+    private fun cancelOnlinePipelinesExcept(activeView: WebView) {
+        onlinePipelineSessions.entries
+            .filter { it.value.webView !== activeView }
+            .map { it.value.webView }
+            .distinct()
+            .forEach(::cancelOnlinePipelineForWebView)
+    }
+
     private fun validateAndStartOnlinePlayer(
         view: WebView,
         payload: JSONObject,
@@ -4238,6 +4247,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun destroyWebView(webView: WebView) {
+        if (::onlineVideoDetectionPipeline.isInitialized) cancelOnlinePipelineForWebView(webView)
         hlsPlaylistRegistries.remove(webView)?.clear()
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.stopLoading()
