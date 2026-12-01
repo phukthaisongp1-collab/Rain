@@ -39,28 +39,15 @@ object VideoPlaybackSourceResolver {
         require(isOpaqueMediaUrl) {
             "Video source is not a supported public HTTP(S) media URL."
         }
-
-        val safeHlsCandidates = hlsCandidates.mapNotNull { candidate ->
-            runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(candidate) }.getOrNull()
-                ?.takeIf { HlsPlaylistUrlPolicy.isCandidate(it) }
-        }.distinct()
-        val safeDirectCandidates = directCandidates.mapNotNull { candidate ->
-            runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(candidate) }.getOrNull()
-                ?.takeIf { isDirectMediaCandidate(it) }
-        }.distinct()
-
-        val candidateCount = safeHlsCandidates.size + safeDirectCandidates.size
-        require(candidateCount == 1) {
-            when {
-                candidateCount == 0 -> "RAIN could not resolve a public media source for this video."
-                else -> "More than one media source was observed; RAIN cannot safely identify which one belongs to this video."
-            }
+        // PerformanceResourceTiming candidates are page-wide and cannot prove
+        // which resource belongs to this specific Blob-backed video element.
+        // Never hand off a Blob by selecting an unrelated or merely unique request.
+        require(hlsCandidates.isEmpty() && directCandidates.isEmpty()) {
+            "Opaque Blob media cannot be safely associated with a complete public source."
         }
-        return if (safeHlsCandidates.isNotEmpty()) {
-            resolveHls(safeHlsCandidates.single())
-        } else {
-            resolveDirect(safeDirectCandidates.single())
-        }
+        throw IllegalArgumentException(
+            "Opaque Blob media cannot be safely associated with a complete public source."
+        )
     }
 
     private fun isDirectMediaCandidate(rawUrl: String): Boolean {
