@@ -98,14 +98,16 @@ class VideoDetectionPipelineTest {
             onAttempt = { method, callback ->
                 attempted += method
                 callback(
-                    if (method == VideoDetectionPipeline.Method.EXTERNAL_PLAYER) {
-                        VideoDetectionPipeline.Result.UserActionRequired
-                    } else {
-                        VideoDetectionPipeline.Result.NoMatch
+                    when (method) {
+                        VideoDetectionPipeline.Method.HTML5_VIDEO -> VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/consented.mp4")
+                        )
+                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER -> VideoDetectionPipeline.Result.UserActionRequired
+                        else -> VideoDetectionPipeline.Result.NoMatch
                     }
                 )
             },
-            onUserAction = { _, _, complete ->
+            onUserAction = { _, _, _, complete ->
                 complete(VideoDetectionPipeline.UserActionDecision.SUSPEND_PIPELINE)
             }
         )
