@@ -128,9 +128,11 @@ internal class VideoDetectionPipeline(
 
     fun cancel(sessionId: String) {
         val state = activeRuns.remove(sessionId) ?: return
-        state.cancelled.set(true)
-        state.activeCancellation?.cancel()
-        state.activeCancellation = null
+        synchronized(state) {
+            state.cancelled.set(true)
+            state.activeCancellation?.cancel()
+            state.activeCancellation = null
+        }
     }
 
     fun cancelAll() {
@@ -150,7 +152,7 @@ internal class VideoDetectionPipeline(
         val cancellation = runCatching {
             strategy.attempt(state.session) { result ->
                 if (!callbackDelivered.compareAndSet(false, true) || !isActive(state)) return@attempt
-                state.activeCancellation = null
+                synchronized(state) { state.activeCancellation = null }
                 handleResult(state, strategy.method, result)
             }
         }.getOrElse {
@@ -162,10 +164,12 @@ internal class VideoDetectionPipeline(
         }
         // A strategy may answer synchronously and recursively advance the pipeline.
         // Never let the completed strategy overwrite the next strategy's cancellation.
-        if (isActive(state) && !callbackDelivered.get()) {
-            state.activeCancellation = cancellation
-        } else {
-            cancellation.cancel()
+        synchronized(state) {
+            if (isActive(state) && !callbackDelivered.get()) {
+                state.activeCancellation = cancellation
+            } else {
+                cancellation.cancel()
+            }
         }
     }
 
