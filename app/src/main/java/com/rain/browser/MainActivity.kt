@@ -537,9 +537,9 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun showHlsDownloadConfirmation(url: String, pageTitle: String) {
         RainAlertDialogBuilder(this)
-            .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด HLS")
+            .setTitle("ยืนยันสิทธิ์ในการเก็บ HLS ไว้ดูออฟไลน์")
             .setMessage(
-                "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลด Playlist นี้ RAIN จะดึง Playlist หลังจากคุณเลือกเท่านั้น " +
+                "โปรดยืนยันว่าคุณมีสิทธิ์เก็บวิดีโอนี้ไว้ดูออฟไลน์ RAIN จะตรวจสอบ Playlist หลังจากคุณเลือกเท่านั้น " +
                     "โดยไม่ส่ง Cookie, Authorization หรือ Referer จากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและตรวจสอบ Playlist") { _, _ ->
@@ -613,12 +613,12 @@ class MainActivity : Activity(), WebViewCallbacks {
             appendLine("AES-128: $encryptedSegments segments")
             appendLine("fMP4 initialization map: $initializationSegments segments")
             appendLine()
-            append("ตรวจสอบโครงสร้าง HLS สำเร็จ พร้อมเริ่มดาวน์โหลดหลังยืนยัน")
+            append("ตรวจสอบโครงสร้าง HLS สำเร็จ พร้อมเริ่มเก็บวิดีโอหลังยืนยัน")
         }
         RainAlertDialogBuilder(this)
-            .setTitle("HLS Playlist พร้อมดาวน์โหลด")
+            .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
-            .setPositiveButton("ยืนยันและดาวน์โหลด") { _, _ ->
+            .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
                 val repository = videoRepository
                 if (repository == null) {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
@@ -659,20 +659,20 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 .onSuccess {
                                     Toast.makeText(
                                         this,
-                                        if (isReplacement) "เริ่มดาวน์โหลด HLS ใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
-                                        else "เพิ่ม HLS ลงในคิวดาวน์โหลดแล้ว",
+                                        if (isReplacement) "เริ่มเก็บวิดีโอ HLS ใหม่เพื่อแทนที่ไฟล์เดิมแล้ว"
+                                        else "เพิ่ม HLS ลงในรายการเก็บออฟไลน์แล้ว",
                                         Toast.LENGTH_LONG
                                     ).show()
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
                                     repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่ม HLS download service ได้")
-                                    Toast.makeText(this, "เริ่มดาวน์โหลด HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(this, "เริ่มเก็บวิดีโอ HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
                                 }
                         }.onFailure { error ->
                             Toast.makeText(
                                 this,
-                                error.message ?: "ไม่สามารถเพิ่ม HLS ลงในคิวดาวน์โหลดได้",
+                                error.message ?: "ไม่สามารถเพิ่ม HLS ลงในรายการเก็บออฟไลน์ได้",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -739,12 +739,12 @@ class MainActivity : Activity(), WebViewCallbacks {
         webView: WebView
     ) {
         RainAlertDialogBuilder(this)
-            .setTitle("ยืนยันสิทธิ์ในการดาวน์โหลด")
+            .setTitle("ยืนยันสิทธิ์ในการเก็บวิดีโอไว้ดูออฟไลน์")
             .setMessage(
-                "โปรดยืนยันว่าคุณมีสิทธิ์ดาวน์โหลดและเก็บวิดีโอนี้ไว้ใช้งาน " +
-                    "RAIN จะตรวจสอบแหล่ง MP4/WebM โดยตรงก่อนเริ่มดาวน์โหลด และจะไม่ใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
+                "โปรดยืนยันว่าคุณมีสิทธิ์เก็บวิดีโอนี้ไว้ดูออฟไลน์ " +
+                    "RAIN จะตรวจสอบแหล่ง MP4/WebM โดยตรงก่อนเริ่มเก็บ และจะไม่ใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
             )
-            .setPositiveButton("ยืนยันและดาวน์โหลด") { _, _ ->
+            .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
                 val repository = videoRepository
                 val coordinator = videoDownloadCoordinator
                 if (repository == null || coordinator == null) {
@@ -845,7 +845,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "ไม่พบไฟล์ออฟไลน์เดิม สามารถดาวน์โหลดวิดีโอนี้ใหม่ได้",
+                            "ไม่พบไฟล์ออฟไลน์เดิม สามารถเก็บวิดีโอนี้ใหม่ได้",
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -859,7 +859,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "พบไฟล์ออฟไลน์เดิมที่เสียหาย จะดาวน์โหลดไฟล์ใหม่และแทนที่เมื่อผ่านการตรวจสอบ",
+                            "พบไฟล์ออฟไลน์เดิมที่เสียหาย จะเก็บไฟล์ใหม่และแทนที่เมื่อผ่านการตรวจสอบ",
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -886,12 +886,12 @@ class MainActivity : Activity(), WebViewCallbacks {
                 "ยังไม่ทราบขนาดทั้งหมด"
             }
             val state = when (record.status) {
-                VideoStatus.QUEUED -> "กำลังรอเริ่มดาวน์โหลด"
-                VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์"
-                else -> "กำลังดาวน์โหลด"
+                VideoStatus.QUEUED -> "กำลังรอเริ่มเก็บวิดีโอ"
+                VideoStatus.VERIFYING -> "กำลังตรวจสอบไฟล์ออฟไลน์"
+                else -> "กำลังเก็บวิดีโอออฟไลน์"
             }
             RainAlertDialogBuilder(this)
-                .setTitle("วิดีโอนี้อยู่ในรายการดาวน์โหลดแล้ว")
+                .setTitle("วิดีโอนี้กำลังถูกเก็บไว้ออฟไลน์แล้ว")
                 .setMessage("$state\nความคืบหน้า: $downloaded / $total")
                 .setPositiveButton("ดูความคืบหน้า") { _, _ -> launchVideoLibrary() }
                 .setNegativeButton(R.string.dialog_close, null)
@@ -901,7 +901,7 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         RainAlertDialogBuilder(this)
             .setTitle("มีวิดีโอนี้แบบออฟไลน์แล้ว")
-            .setMessage("พบไฟล์วิดีโอที่ดาวน์โหลดเสร็จและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
+            .setMessage("พบวิดีโอออฟไลน์ที่เก็บครบและผ่านการตรวจสอบแล้ว ต้องการเปิดไฟล์เดิมหรือไม่?")
             .setPositiveButton("เปิดวิดีโอออฟไลน์") { _, _ -> openExistingOfflineVideo(record) }
             .setNegativeButton(R.string.dialog_close, null)
             .show()
@@ -3471,12 +3471,12 @@ class MainActivity : Activity(), WebViewCallbacks {
             val path = uri.path.orEmpty()
 
             RainAlertDialogBuilder(this)
-                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
                 .setMessage(
-                    "วิดีโอจะเล่นผ่าน RAIN Player ไม่ว่าคุณจะเลือกดาวน์โหลดหรือไม่" +
+                    "วิดีโอจะเล่นผ่าน RAIN Player ไม่ว่าคุณจะเลือกเก็บไว้ออฟไลน์หรือไม่" +
                         if (host.isNotBlank()) "\\nแหล่งวิดีโอ: $host$path" else ""
                 )
-                .setPositiveButton("ดาวน์โหลด") { _, _ ->
+                .setPositiveButton("เก็บไว้ดูออฟไลน์") { _, _ ->
                     pendingOnlineHandoffs.remove(handoffKey)
                     startOnlinePlayer(webView, elementId, source, mimeType, payload)
                     showExistingVideoOrContinue(source) {
@@ -3496,7 +3496,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         }
                     }
                 }
-                .setNegativeButton("ไม่ดาวน์โหลด") { _, _ ->
+                .setNegativeButton("ไม่บันทึกตอนนี้") { _, _ ->
                     pendingOnlineHandoffs.remove(handoffKey)
                     startOnlinePlayer(webView, elementId, source, mimeType, payload)
                 }
@@ -3729,13 +3729,13 @@ class MainActivity : Activity(), WebViewCallbacks {
         showExistingVideoOrContinue(playlistUrl) {
             val uri = Uri.parse(playlistUrl)
             RainAlertDialogBuilder(this)
-                .setTitle("ต้องการดาวน์โหลดวิดีโอนี้หรือไม่")
+                .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
                 .setMessage(
                     "แหล่งวิดีโอ: " + uri.host.orEmpty() + uri.path.orEmpty() +
                         "\nหากเลือกดาวน์โหลด ระบบจะตรวจสอบ Playlist และขอการยืนยันก่อนเริ่มดาวน์โหลด"
                 )
-                .setPositiveButton("ดาวน์โหลด") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
-                .setNegativeButton("ไม่ดาวน์โหลด", null)
+                .setPositiveButton("เก็บไว้ดูออฟไลน์") { _, _ -> showHlsDownloadConfirmation(playlistUrl, pageTitle) }
+                .setNegativeButton("ไม่บันทึกตอนนี้", null)
                 .show()
         }
     }
