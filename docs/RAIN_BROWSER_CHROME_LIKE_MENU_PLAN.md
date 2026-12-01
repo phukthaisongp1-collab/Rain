@@ -704,3 +704,35 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 - **Known limit:** Some sites use one unchanged Blob/MediaSource URL while replacing internal ad/movie segments. That transition cannot be reliably attributed from the current exposed URL; keep unsupported/ambiguous content on the website player rather than guessing.
 - **Acceptance:** VP-AC-38 / Phase 6 E50. Android Build exact-head CI and real-device acceptance remain pending for this source change. Physical-device acceptance must wait until the authorized 0.1.7 update is installed.
 - **PR boundary:** PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow, or direct main change is authorized by this tracker update.
+
+
+## 29. CEO-approved Player behavior refinement — fullscreen-first and simple iPhone-like UI (2026-12-01)
+
+This section is the current authoritative behavior for PR #83 and supersedes earlier generic takeover wording and any checklist rows that say to prompt on inline playback.
+
+### Product behavior
+- Online inline video stays on the website player. Inline play/playing/metadata events only update the active source observation; they do not hand off or prompt.
+- Website fullscreen entry starts a 5-second timer for the active video source. Exiting fullscreen before the timer expires cancels the pending prompt.
+- After 5 seconds, one modal Save Offline prompt appears while website playback continues behind it.
+- The prompt stays until explicit Accept or Decline. Disable Back/outside cancellation and timeout. Do not dismiss or stack a second prompt if the active source changes while the first prompt is visible.
+- While the prompt is visible, keep observing the active source. Apply the user's eventual choice to the latest source observed for that WebView.
+- Accept starts the existing Save Offline path and attempts shared RAIN Player takeover. Decline attempts RAIN Player takeover without enqueuing a save task.
+- Every fullscreen video follows the same rule, including advertisements; no ad/movie detection branch.
+- If the source is unsupported or fails existing safety checks, leave website playback recoverable and explain the limitation.
+- Offline playback always uses the shared RAIN Player, in compact and fullscreen layouts.
+- Keep controls simple and familiar. Put secondary actions under More; preserve their existing behavior.
+
+### Implementation status and acceptance
+| Task | Status after this implementation batch |
+|---|---|
+| OV-21 source observation | Existing exact-source tracking retained; handoff is now gated by fullscreen prompt choice |
+| OV-22 takeover / Save Offline choice | Updated to fullscreen-only trigger, 5-second delay, persistent modal, and latest-source choice |
+| OV-24 shared Player UX | Primary controls simplified; secondary controls grouped under More |
+| OV-25 automated verification | New exact-head CI required after this commit batch |
+| OV-31 Online/Offline parity | Shared Player retained; Offline compact/fullscreen acceptance remains required |
+| OV-33 source-session detection | Source identity retained; while a modal is open the current source is updated without stacking another modal |
+
+### Physical-device acceptance
+Add Phase 6 cases E53–E62. Do not start them until the authorized 0.1.7 update is installed and its version is recorded. CI/emulator checks remain separate from physical-device acceptance.
+
+PR #83 remains Draft/open/unmerged. This update does not authorize merge or Official APK/Release publication and does not change Keystore, Signing Certificate, application ID, or Release workflow.
