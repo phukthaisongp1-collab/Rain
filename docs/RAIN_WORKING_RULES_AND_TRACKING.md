@@ -302,3 +302,52 @@ This section supersedes older statements in this document that PR #87 remains op
 - The corresponding-source/relinking, same-location source offer, notices/terms and codec-patent gates remain open for public distribution. They do not authorize changes to the Release workflow.
 - PR #88 is documentation-only. Exact-head Build #1305 passed on its preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f`; any new documentation commit requires fresh exact-head CI.
 - Preserve the existing Keystore, Signing Certificate, application ID, version metadata and Release workflow. No PR merge, Official APK or GitHub Release is authorized by this status update.
+
+
+## 39. Owner-approved 0.1.8 download/update preparation — 2026-12-02
+
+This section supersedes earlier status snapshots above where they conflict with the current GitHub state. Preserve prior sections as historical records.
+
+### Standing authorization rule
+
+The owner's instruction **“prepare the app for download/update”** or **“make the latest app version ready to download”** is explicit authorization to complete all normal, necessary work directly related to producing and delivering a verified update candidate. This includes related documentation, code/configuration fixes, branch/PR work, CI, merge after required checks, signed APK build, signature/version/checksum verification, artifact preparation and update acceptance. Do not ask for repeated approval for each directly related step.
+
+This authorization is limited to the requested update. It does not authorize unrelated features or bypass any CI, security, signature, licensing or distribution gate.
+
+### Protected requirements
+
+- Keep the original Android Keystore and Signing Certificate unchanged; verify the pinned certificate SHA-256.
+- Keep `applicationId=com.rain.browser` unchanged.
+- Preserve the existing Release workflow structure and tag-only publication condition, except narrowly required version alignment or specifically approved update-preparation changes.
+- Do not expose signing secrets; do not uninstall the installed app or clear its data.
+- Use branch/PR and record evidence. Merge directly related PRs only after all required CI checks succeed.
+- A workflow artifact is a manual-download candidate, not an Official GitHub Release. The in-app updater checks the latest published GitHub Release and `rain-update.json`; artifact-only delivery does not make the updater see the candidate.
+- Public distribution remains subject to the corresponding-source/relinking, notices/terms and codec-patent review recorded in `docs/THIRD_PARTY_LICENSES.md`. Do not bypass unresolved compliance gates.
+- Physical-device acceptance is separate from GitHub progress and occurs after the candidate is available; update over the existing app and record before/after versions.
+
+### PR #89 / 0.1.8 candidate
+
+| Item | Verified state |
+|---|---|
+| PR | [#89](https://github.com/phukthaisongp1-collab/Rain/pull/89) — merged |
+| Merge commit / main head | `22d0193dd00747a05a598d8a4d5aeb258882613f` |
+| Version Name | `0.1.8` |
+| Version Code | `9` |
+| Application ID | `com.rain.browser` |
+| Changed files | `app/build.gradle.kts`; `.github/workflows/android-release.yml` |
+| Android Build | #1312 / run `46743211791` — in progress when this entry was written |
+| Signed Release Verification | run `46743211735` — in progress when this entry was written |
+| Signed APK artifact | Pending successful signed workflow and artifact verification |
+| Official GitHub Release | Not created by this preparation entry |
+| Physical-device acceptance | Pending candidate delivery and owner installation over existing app |
+
+### Required completion evidence
+
+1. Both main-branch workflows finish successfully; inspect all required steps.
+2. Signed workflow confirms the original certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592` and the expected app ID/version.
+3. Retrieve artifact `rain-signed-release-apk`; record artifact ID, run ID, commit, APK filename, byte size and SHA-256. Verify the APK itself, not just the artifact label.
+4. Provide the owner with a working download artifact and safe manual update instructions.
+5. Record device model/Android version, old installed version, updated version/build, install outcome and applicable acceptance results. Never uninstall or clear data.
+6. Wait for the owner's review before starting the next feature PR.
+
+Historical status in earlier sections remains historical; use this section plus live GitHub workflow state as the current 0.1.8 checkpoint.
