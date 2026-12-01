@@ -56,7 +56,8 @@ class RainPlayerView(
     private val onCompleted: () -> Unit = {},
     private val onFullscreenChanged: (Boolean) -> Unit = {},
     private val onPipRequested: () -> Unit = {},
-    private val onPlaybackError: (String) -> Unit = {}
+    private val onPlaybackError: (String) -> Unit = {},
+    private val onPlaybackPrepared: () -> Unit = {}
 ) : FrameLayout(host), SurfaceHolder.Callback {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -82,6 +83,7 @@ class RainPlayerView(
     private lateinit var seekIndicator: TextView
     private lateinit var bufferingIndicator: ProgressBar
     private var ready = false
+    private var playbackPreparedCallbackDelivered = false
     private var released = false
     private var seeking = false
     private var controlsVisible = true
@@ -431,6 +433,10 @@ class RainPlayerView(
                         if (released || generation != engineGeneration) return@runOnUiThread
                         bufferingIndicator.visibility = View.GONE
                         ready = true
+                        if (!playbackPreparedCallbackDelivered) {
+                            playbackPreparedCallbackDelivered = true
+                            runCatching { onPlaybackPrepared() }
+                        }
                         seek.isEnabled = engine?.isSeekable() == true && (engine?.duration() ?: 0L) > 0L
                         val duration = engine?.duration() ?: 0L
                         total.text = timeText(duration)
