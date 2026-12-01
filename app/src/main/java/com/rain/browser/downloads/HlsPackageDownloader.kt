@@ -303,9 +303,12 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         master: HlsParsedPlaylist.Master?
     ) {
         if (master == null) {
-            val media = File(directory, "video-v0/index.m3u8")
             val root = File(directory, "master.m3u8")
-            atomicWrite(root, media.readText(), directory)
+            atomicWrite(
+                root,
+                "#EXTM3U\\n#EXT-X-VERSION:7\\n#EXT-X-STREAM-INF:BANDWIDTH=1\\nvideo-v0/index.m3u8\\n",
+                directory
+            )
             return
         }
         val output = buildString {
