@@ -43,6 +43,13 @@ class UpdateGateActivity : Activity() {
         .followSslRedirects(false)
         .build()
 
+    // APK downloads can take longer than metadata requests on mobile networks.
+    // Keep the idle-read timeout, but do not impose a short total call timeout.
+    private val downloadClient = client.newBuilder()
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
     private var pendingUpdate: UpdateInfo? = null
     private var waitingForInstallPermission = false
     private var waitingForInstaller = false
@@ -267,7 +274,7 @@ class UpdateGateActivity : Activity() {
         check(directory.isDirectory)
         directory.listFiles()?.filter { it.isFile }?.forEach { it.delete() }
         val apk = File(directory, "rain-update-${update.versionCode}.apk")
-        client.newCall(request).execute().use { response ->
+        downloadClient.newCall(request).execute().use { response ->
             check(response.isSuccessful) { "APK download failed: HTTP ${response.code}" }
             val body = response.body ?: error("Empty APK response")
             check(body.contentLength() in 1..MAX_APK_BYTES) { "APK size is invalid" }
