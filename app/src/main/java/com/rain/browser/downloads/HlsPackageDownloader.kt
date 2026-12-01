@@ -18,6 +18,18 @@ internal data class RecoveredHlsLiveSegment(
     val mapFileName: String?
 )
 
+internal fun validateHlsLiveInitializationState(
+    initialized: String?,
+    hasPartialInitialization: Boolean
+) {
+    require(initialized == null || initialized == "true") {
+        "HLS Live capture initialization state is corrupt."
+    }
+    require(initialized == "true" || !hasPartialInitialization) {
+        "HLS Live capture was interrupted during baseline initialization."
+    }
+}
+
 internal fun recoverHlsLiveSegments(
     localDirectory: File,
     packageRoot: File,
@@ -254,18 +266,13 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             "HLS Live capture mode is missing or invalid."
         }
         val initializationState = captureState.getProperty("initialized")
-        require(initializationState == null || initializationState == "true") {
-            "HLS Live capture initialization state is corrupt."
+        val hasPartialInitialization = streams.any { stream ->
+            captureState.containsKey("source.${stream.key}") ||
+                captureState.containsKey("baseline.${stream.key}") ||
+                File(directory, "${stream.key}/index.m3u8").exists()
         }
+        validateHlsLiveInitializationState(initializationState, hasPartialInitialization)
         if (initializationState != "true") {
-            val hasPartialInitialization = streams.any { stream ->
-                captureState.containsKey("source.${stream.key}") ||
-                    captureState.containsKey("baseline.${stream.key}") ||
-                    File(directory, "${stream.key}/index.m3u8").exists()
-            }
-            require(!hasPartialInitialization) {
-                "HLS Live capture was interrupted during baseline initialization; RAIN will not guess missing rendition baselines."
-            }
             streams.forEach { stream ->
                 cancellation.throwIfCancelled()
                 val fetched = retryHlsNetworkOperation(cancellation) {
