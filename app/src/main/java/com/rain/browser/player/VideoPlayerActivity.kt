@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import com.rain.browser.R
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRecord
@@ -128,7 +129,7 @@ class VideoPlayerActivity : Activity() {
 
     private fun showValidationLoading() {
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(7, 11, 32))
+            setBackgroundResource(R.drawable.rain_cyberpunk_background)
             contentDescription = "กำลังตรวจสอบไฟล์วิดีโอออฟไลน์"
         }
         val content = LinearLayout(this).apply {
