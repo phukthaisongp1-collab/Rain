@@ -73,6 +73,79 @@ class Html5VideoDetectionProbeTest {
     }
 
     @Test
+    fun mutationObserverDetectsDynamicallyAddedVideoAndSourceChanges() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val result = AtomicReference<String>()
+        val completed = CountDownLatch(1)
+        val webViewRef = AtomicReference<WebView>()
+
+        instrumentation.runOnMainSync {
+            val webView = WebView(instrumentation.targetContext)
+            webView.settings.javaScriptEnabled = true
+            webView.webChromeClient = WebChromeClient()
+            webView.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    val script = """
+                        (function () {
+                            var observed = [];
+                            var observer = new MutationObserver(function (records) {
+                                records.forEach(function (record) {
+                                    if (record.type === 'childList') {
+                                        record.addedNodes.forEach(function (node) {
+                                            if (node instanceof HTMLVideoElement) observed.push('video-added');
+                                            if (node.querySelectorAll) {
+                                                node.querySelectorAll('video').forEach(function () {
+                                                    observed.push('video-added');
+                                                });
+                                            }
+                                        });
+                                    } else if (record.target instanceof HTMLVideoElement) {
+                                        observed.push('source-changed');
+                                    }
+                                });
+                            });
+                            observer.observe(document.documentElement, {
+                                childList: true, subtree: true, attributes: true,
+                                attributeFilter: ['src']
+                            });
+                            var video = document.createElement('video');
+                            document.body.appendChild(video);
+                            video.setAttribute('src', 'https://media.example.invalid/dynamic.mp4');
+                            return JSON.stringify(observed);
+                        })();
+                    """.trimIndent()
+                    view.evaluateJavascript(script) { value ->
+                        if (result.compareAndSet(null, value)) completed.countDown()
+                    }
+                }
+            }
+            webViewRef.set(webView)
+            webView.loadDataWithBaseURL(
+                "https://fixture.example.invalid/",
+                "<!doctype html><html><body></body></html>",
+                "text/html",
+                "UTF-8",
+                null
+            )
+        }
+
+        try {
+            assertTrue("Dynamic video mutation probe did not complete", completed.await(10, TimeUnit.SECONDS))
+            val observed = result.get().orEmpty()
+            assertTrue("New video element was not observed", observed.contains("video-added"))
+            assertTrue("Video source mutation was not observed", observed.contains("source-changed"))
+        } finally {
+            instrumentation.runOnMainSync {
+                webViewRef.getAndSet(null)?.apply {
+                    stopLoading()
+                    webChromeClient = null
+                    destroy()
+                }
+            }
+        }
+    }
+
+    @Test
     fun doesNotInventASourceWhenVideoHasNoExposedSource() {
         val signals = loadSignals(
             """
