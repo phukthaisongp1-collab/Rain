@@ -736,3 +736,31 @@ This section is the current authoritative behavior for PR #83 and supersedes ear
 Add Phase 6 cases E53–E62. Do not start them until the authorized 0.1.7 update is installed and its version is recorded. CI/emulator checks remain separate from physical-device acceptance.
 
 PR #83 remains Draft/open/unmerged. This update does not authorize merge or Official APK/Release publication and does not change Keystore, Signing Certificate, application ID, or Release workflow.
+
+
+## 30. PR #83 fullscreen Player implementation and exact-head CI — 2026-12-01
+
+### Implementation verified on branch head
+
+- Latest implementation commit: `cc2acfe04a0c52aecea7c77f6498d51362043f18` on `feature/youtube-like-player-takeover-0.1.7`.
+- Removed the obsolete `fitButton` reference left behind after moving Fit/Crop into the More dialog.
+- Online inline/small playback stays in the website player. Native WebView fullscreen starts a 5-second prompt timer; exiting before expiry cancels it.
+- After five seconds, one non-cancelable Save Offline prompt appears while website playback continues. The dialog remains until explicit Accept/Decline; source changes update the source used by the eventual choice without stacking another dialog.
+- Accept starts the existing Save Offline flow and attempts shared RAIN Player takeover. Decline attempts takeover without creating a save task. All fullscreen video types, including advertisements, use the same path.
+- Offline playback continues to reuse the shared RAIN Player in compact and fullscreen layouts. Primary controls are simple; speed, tracks, Fit/Crop, mute and PiP are grouped under More.
+- Existing source validation, DRM/token/access-control protections, repository, downloader, PlayerEngine, Keystore, signing identity and Release workflow remain unchanged.
+
+### Exact-head automated verification
+
+- Android Build #1034 (run `46593455166`) passed on exact head `cc2acfe04a0c52aecea7c77f6498d51362043f18`.
+- All steps passed: lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload.
+- This verifies automated build/emulator checks only. It is not physical-device acceptance.
+
+### Remaining items — do not mark complete
+
+- HLS Live Offline capture (OV-29) is not implemented.
+- HLS separate audio/subtitle Offline rendition parity (OV-28) is not implemented.
+- Broader website/source compatibility and actual playback/save behavior require post-update physical-device acceptance.
+- Phase 6 E53–E62 and other applicable A–F cases remain Not run until an authorized 0.1.7 update is installed and identified.
+
+PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized by this status update.
