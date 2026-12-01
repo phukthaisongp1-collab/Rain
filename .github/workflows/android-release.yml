@@ -113,8 +113,8 @@ jobs:
           )
 
           EXPECTED_APPLICATION_ID="com.rain.browser"
-          EXPECTED_VERSION_CODE="8"
-          EXPECTED_VERSION_NAME="0.1.7"
+          EXPECTED_VERSION_CODE="9"
+          EXPECTED_VERSION_NAME="0.1.8"
 
           test "$ACTUAL_APPLICATION_ID" = "$EXPECTED_APPLICATION_ID"
           test "$ACTUAL_VERSION_CODE" = "$EXPECTED_VERSION_CODE"
@@ -134,8 +134,8 @@ jobs:
           PACKAGE_LINE="$(printf '%s\n' "$BADGING" | grep -m1 "^package:")"
           read -r APP_ID VERSION_CODE VERSION_NAME < <(printf '%s\n' "$PACKAGE_LINE" | awk -F"'" '{print $2, $4, $6}')
           test "$APP_ID" = "com.rain.browser"
-          test "$VERSION_CODE" = "8"
-          test "$VERSION_NAME" = "0.1.7"
+          test "$VERSION_CODE" = "9"
+          test "$VERSION_NAME" = "0.1.8"
           test "$GITHUB_REF_NAME" = "v$VERSION_NAME"
           APK_NAME="rain-$VERSION_NAME.apk"
           cp "$APK_PATH" "$APK_NAME"
@@ -152,9 +152,9 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "rain-0.1.7.apk" "rain-0.1.7.apk.sha256" "rain-update.json" --clobber
+            gh release upload "$GITHUB_REF_NAME" "rain-0.1.8.apk" "rain-0.1.8.apk.sha256" "rain-update.json" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "rain-0.1.7.apk" "rain-0.1.7.apk.sha256" "rain-update.json" --title "RAIN 0.1.7" --notes "RAIN 0.1.7 signed release. The in-app updater verifies package identity, version, SHA-256 and signing certificate before opening Android Package Installer."
+            gh release create "$GITHUB_REF_NAME" "rain-0.1.8.apk" "rain-0.1.8.apk.sha256" "rain-update.json" --title "RAIN 0.1.8" --notes "RAIN 0.1.8 signed release. The in-app updater verifies package identity, version, SHA-256 and signing certificate before opening Android Package Installer."
           fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
