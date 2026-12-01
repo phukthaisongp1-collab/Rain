@@ -3,7 +3,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.7 follow-up
-- **Status:** PR #83 implementation head `cc2acfe04a0c52aecea7c77f6498d51362043f18` passed Android Build #1034 (run `46593455166`) on the exact commit, including lint, Debug APK, unit tests, KVM, Android 16 instrumentation and install/launch smoke. Physical-device acceptance remains pending. HLS Live Offline capture and HLS alternate audio/subtitle Offline parity remain open.
+- **Status:** PR #83 HLS Package implementation is in progress on branch `feature/youtube-like-player-takeover-0.1.7`; current source head before documentation synchronization is `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`. Android Build #1060 is pending. Previous Player implementation Build #1034 passed on its exact historical source head. Physical-device acceptance remains pending.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
