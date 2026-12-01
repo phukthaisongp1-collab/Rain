@@ -900,3 +900,12 @@ This is the current workstream closeout snapshot for the approved 0.1.7 Player /
 **Physical-device workstream:** OV-08, OV-19, OV-31 end-to-end parity, Phase 6 A–F, E63/E64, HLS-P01–P12, HLS-L01–L11, Saved Pages MHTML/provider behavior and visual/accessibility acceptance remain Not run until an authorized 0.1.7 update is installed and its installed version/build recorded.
 
 PR #83 remains Draft/open/unmerged. No Official APK/GitHub Release, Keystore/Signing Certificate/application ID change, Release workflow modification or direct main change is authorized.
+
+
+## 37. 0.1.7 update workflow and in-app updater preparation — 2026-12-01
+
+- CEO approved a narrow version alignment in `.github/workflows/android-release.yml` on PR #83 branch only: expected app version `0.1.7` / `versionCode 8`; generated APK and checksum asset names, Release title and notes now use `0.1.7`.
+- Workflow commit: `7043d5dcdd537fb8e57b26b0cda508bbedae65ae`.
+- Existing Auto Update is confirmed enabled in `UpdateGateActivity` (`AUTO_UPDATE_ENABLED = true`) and declared as the Launcher Activity. The existing flow checks GitHub Latest Release and `rain-update.json`, downloads the named APK, validates SHA-256, application ID, versionCode/versionName and pinned Signing Certificate SHA-256, then opens Android Package Installer for user approval.
+- No updater implementation, release trigger, signing procedure, Keystore, certificate pin, application ID or publish condition was changed. No Official APK/GitHub Release was created. `main` remains unchanged; PR #83 remains Draft/open/unmerged.
+- Next verification: run exact-head Android CI after documentation synchronization; then use the protected signing workflow only when authorized, verify the signed APK identity/certificate, and complete real-device update tests after the authorized 0.1.7 installation. Device acceptance is separate from CI.
