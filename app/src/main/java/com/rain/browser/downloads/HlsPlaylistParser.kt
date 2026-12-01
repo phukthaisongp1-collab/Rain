@@ -122,6 +122,24 @@ object HlsPlaylistParser {
                         ?: throw IllegalArgumentException("HLS rendition ไม่มี GROUP-ID")
                     val name = attributes["NAME"]
                         ?: throw IllegalArgumentException("HLS rendition ไม่มี NAME")
+                    val defaultValue = attributes["DEFAULT"]
+                    val autoSelectValue = attributes["AUTOSELECT"]
+                    val forcedValue = attributes["FORCED"]
+                    require(defaultValue == null || defaultValue.equals("YES", true) ||
+                        defaultValue.equals("NO", true)
+                    ) { "HLS rendition DEFAULT ต้องเป็น YES หรือ NO" }
+                    require(autoSelectValue == null || autoSelectValue.equals("YES", true) ||
+                        autoSelectValue.equals("NO", true)
+                    ) { "HLS rendition AUTOSELECT ต้องเป็น YES หรือ NO" }
+                    require(forcedValue == null || forcedValue.equals("YES", true) ||
+                        forcedValue.equals("NO", true)
+                    ) { "HLS rendition FORCED ต้องเป็น YES หรือ NO" }
+                    require(forcedValue == null || type == "SUBTITLES") {
+                        "HLS FORCED ใช้ได้เฉพาะ SUBTITLES rendition"
+                    }
+                    require(attributes["CHANNELS"].isNullOrBlank() || type == "AUDIO") {
+                        "HLS CHANNELS ใช้ได้เฉพาะ AUDIO rendition"
+                    }
                     val reference = attributes["URI"]?.takeIf { it.isNotBlank() }
                     if (type == "SUBTITLES") {
                         require(reference != null) {
