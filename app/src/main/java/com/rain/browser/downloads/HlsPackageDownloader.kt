@@ -614,6 +614,26 @@ object HlsPackageValidator {
                 }
                 val hasMediaSegments = lines.any { it.startsWith("#EXTINF:", true) }
                 val hasMasterVariants = lines.any { it.startsWith("#EXT-X-STREAM-INF:", true) }
+                if (file.canonicalFile == master.canonicalFile) {
+                    val audioGroups = lines.filter { it.startsWith("#EXT-X-MEDIA:", true) }
+                        .filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "AUDIO" }
+                        .mapNotNull { GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) }
+                        .toSet()
+                    val subtitleGroups = lines.filter { it.startsWith("#EXT-X-MEDIA:", true) }
+                        .filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "SUBTITLES" }
+                        .mapNotNull { GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) }
+                        .toSet()
+                    lines.filter { it.startsWith("#EXT-X-STREAM-INF:", true) }.forEach { line ->
+                        val audioGroup = AUDIO_GROUP_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                        val subtitleGroup = SUBTITLE_GROUP_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                        require(audioGroup == null || audioGroup in audioGroups) {
+                            "HLS package master references a missing AUDIO group."
+                        }
+                        require(subtitleGroup == null || subtitleGroup in subtitleGroups) {
+                            "HLS package master references a missing SUBTITLES group."
+                        }
+                    }
+                }
                 require(hasMediaSegments || hasMasterVariants) {
                     "HLS package playlist contains no playable media entries."
                 }
@@ -650,5 +670,9 @@ object HlsPackageValidator {
             .let { (it * 1_000.0).toLong() }
 
     private val URI_ATTRIBUTE = Regex("""URI="([^"]+)"""")
+    private val MEDIA_TYPE_ATTRIBUTE = Regex("""TYPE=([^,]+)""")
+    private val GROUP_ID_ATTRIBUTE = Regex("""GROUP-ID="([^"]+)"""")
+    private val AUDIO_GROUP_ATTRIBUTE = Regex("""AUDIO="([^"]+)"""")
+    private val SUBTITLE_GROUP_ATTRIBUTE = Regex("""SUBTITLES="([^"]+)"""")
     private const val MAX_PACKAGE_FILES = 100_000
 }
