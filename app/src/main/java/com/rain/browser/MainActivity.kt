@@ -4194,8 +4194,9 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     override fun onHideCustomView(view: WebView) {
-        cancelOnlinePipelineForWebView(view)
+        // Ignore delayed site callbacks after RAIN has already taken ownership.
         if (fullscreenOwner === view) {
+            cancelOnlinePipelineForWebView(view)
             exitVideoFullscreen(notifyWebView = false)
         }
     }
