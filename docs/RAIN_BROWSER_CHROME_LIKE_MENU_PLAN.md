@@ -1123,7 +1123,16 @@ The owner confirmed that all eight advisor-recommended methods must operate as o
 - **Playback evidence:** Media3PlayerEngine now reports video first-frame rendering, or audio-only playback position progression. RainPlayerView forwards that evidence to the online handoff. The fullscreen attempt has a bounded 6-second start-evidence window; on failure the website video is restored and the pipeline continues.
 - **Lifecycle / fallback:** navigation, tab changes, fullscreen exit, user close and Activity destruction cancel active attempts or invalidate late callbacks. Failed native attempts restore/resume the website video; successful native playback stops the pipeline and releases session bookkeeping.
 - **Tests added:** deterministic unit tests cover exact order, all-method fall-through, stop-on-success, failed native start, external-player suspension/resume and late callback cancellation. The earlier WebView instrumentation probe covers dynamic HTML5 video/source mutations.
-- **Verification:** latest exact-head Android Build #1343 / run 46769656005 for commit 1dc5bae6c617da23611598e75f132999b34451af is in progress at this update. Do not mark GitHub work complete until this exact head passes lint, unit tests, Android 16 instrumentation and smoke tests.
+- **Verification checkpoint (superseded):** Android Build #1343 / run 46769656005 targeted an earlier commit and was cancelled when the branch advanced. The final exact-head CI result is recorded in Section 48.1 below.
 - **Current implementation classification:** methods 1, 2 and 5 are implemented within current safe capabilities; method 3 is diagnostic-only/no-match; methods 4, 6, 7 and 8 are explicit fail-closed unsupported adapters. This is an ordered eight-method pipeline, not a claim that all eight methods can extract every website's video.
 - **Device acceptance:** not run. Requires a later owner-authorized app update and separate real-device validation.
 - **Protected boundaries:** no change to app ID, version, Keystore, Signing Certificate, Release workflow, Auto Update, official APK publication or tag workflow. PR #93 must remain unmerged until the owner reviews the completed implementation and explicitly approves merge.
+
+
+## 48.1. Final implementation verification checkpoint — 2026-12-02
+
+- **Coordinator regression coverage:** added a separate test confirming that cancelling the external-player prompt continues with method 6; the existing tests cover exact order, all-method fall-through, native-success stop, native-start failure, external-player suspension/resume and stale callback cancellation.
+- **Current branch commit before documentation synchronization:** `25a1a102f7ef9b91095fd9280e409c0488b38a52`.
+- **Exact-head CI:** pending on the final synchronized documentation/code head. The previous successful run #1346 / run ID `46769826582` passed lint, unit tests, Android 16 instrumentation, and install/launch smoke tests for commit `65c27fef81adb3587ed29233930f598f2afb0b10`; it is not the final head after the added cancellation test and documentation synchronization.
+- **PR #93:** remains Draft/open/unmerged. No merge approval is implied.
+- **Physical device:** not tested; GitHub CI does not prove website-specific playback acceptance.
