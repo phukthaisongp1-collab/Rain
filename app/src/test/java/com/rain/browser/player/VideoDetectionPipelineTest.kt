@@ -154,8 +154,9 @@ class VideoDetectionPipelineTest {
         onUserAction: (
             VideoDetectionPipeline.Session,
             VideoDetectionPipeline.Method,
+            VideoDetectionPipeline.Candidate,
             (VideoDetectionPipeline.UserActionDecision) -> Unit
-        ) -> Unit = { _, _, complete ->
+        ) -> Unit = { _, _, _, complete ->
             complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
         },
         onExhausted: (VideoDetectionPipeline.Session) -> Unit = {}
@@ -186,8 +187,9 @@ class VideoDetectionPipelineTest {
                 override fun onUserActionRequired(
                     session: VideoDetectionPipeline.Session,
                     method: VideoDetectionPipeline.Method,
+                    candidate: VideoDetectionPipeline.Candidate,
                     complete: (VideoDetectionPipeline.UserActionDecision) -> Unit
-                ) = onUserAction(session, method, complete)
+                ) = onUserAction(session, method, candidate, complete)
 
                 override fun onExhausted(session: VideoDetectionPipeline.Session) = onExhausted(session)
             }
