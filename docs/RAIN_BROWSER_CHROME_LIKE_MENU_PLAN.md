@@ -4,10 +4,10 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 and VR-01 Neon UI PR #82 are merged. PR #83 remains Draft/open/unmerged for RAIN 0.1.7 Player/Playback Takeover. HLS VOD/Live Package source implementation and critical-path review fixes are committed; source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build must be green on the latest PR commit; check PR #83 for live status. No 0.1.7 Official APK/Release is authorized.
+- **Project status (latest handoff 2026-12-01):** RAIN Browser 0.1.7 (versionCode 8) is installed and confirmed by the owner on the target phone. PRs #78–#83 are merged; latest merge is PR #83 at 551fe5a141daa0fd3caa764bcd4c89ae64cb64bf. Android Build #1176 and Signed Release Verification #29 passed for that commit. A signed 0.1.7 APK was supplied as a GitHub Actions artifact, not as an Official GitHub Release. GitHub development and physical-device acceptance remain separate; collect the owner's post-update bug list and complete the consolidated device acceptance only after the installed version is confirmed. See [CURRENT_PROJECT_HANDOFF_2026-12-01.md](CURRENT_PROJECT_HANDOFF_2026-12-01.md) for the authoritative continuation brief.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77. The published 0.1.6 APK has application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Release workflow #46513955202 verified the original certificate and published the APK plus `.sha256` and `rain-update.json`. The Release workflow remains unchanged.
-- **Last updated:** 2026-12-01
+- **Last updated:** 2026-12-01 (handoff refresh)
 
 > **CEO visual direction (2026-11-30):** Replace the previously approved cream/pastel Popup visual system with the Cyberpunk Neon Kawaii theme from the CEO's three supplied reference screenshots. Apply it to every RAIN-owned screen, menu, dialog, popup, card, and app-owned control surface. Preserve all behavior, website rendering, platform-owned dialogs, security boundaries, architecture, and release constraints. Full specification: [RAIN_NEON_CYBERPUNK_UI_SPEC.md](https://github.com/phukthaisongp1-collab/Rain/blob/feature/chrome-like-menu-implementation/docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md).
 
@@ -918,3 +918,23 @@ PR #83 remains Draft/open/unmerged. No Official APK/GitHub Release, Keystore/Sig
 - All existing safety gates remain: trusted GitHub Release URL, release metadata, APK size cap, SHA-256, package name, version code/name, pinned Signing Certificate SHA-256, and user-confirmed Android Package Installer.
 - Source commit: `aeebe9a01c96734dcd445d7da6dfb1cac99433eb`. Documentation commits: `b3d66ddd4a939c8889e58d46a206a87b6e660049`, `e0a267e5926a5d3ceec5709485daf7efb5322ba9`.
 - Exact-head CI and actual update installation on the target phone remain pending. No Official APK/GitHub Release was created; PR #83 remains Draft/open/unmerged.
+
+
+## 39. Current project handoff — RAIN Browser 0.1.7 (2026-12-01)
+
+This section supersedes the older PR #83 Draft/open/unmerged and pre-update candidate status statements in historical sections above. Retain those entries as audit history; do not use them as the current status.
+
+- **Installed app confirmed by owner:** RAIN Browser **0.1.7**, versionCode **8**, package **com.rain.browser**. The owner confirmed the update was installed on the phone on 2026-12-01.
+- **Current integrated source:** PRs **#78, #79, #80, #81, #82 and #83 are merged**. Latest merge is PR #83, merge commit **551fe5a141daa0fd3caa764bcd4c89ae64cb64bf**.
+- **Automated verification:** Android Build **#1176** (run **46644303564**) passed; Android Signed Release Verification **#29** (run **46644303631**) passed for the same merge commit.
+- **Signed APK artifact:** GitHub Actions artifact ID **15486956733**, artifact **rain-signed-release-apk**. The delivered APK was **rain-0.1.7.apk**, SHA-256 **f1352e275f9673dc9dbc080fb0837c5ebd2141f09cd1ea3b56ed9f0bee1fe162**. This was a signed workflow artifact supplied for manual installation, **not** an Official GitHub Release.
+- **Release state:** GitHub Releases did not contain a v0.1.7 release at the time of this handoff; latest published release was v0.1.6. Do not create a tag, Official APK or Release without explicit CEO approval.
+- **Current development boundary:** Do not revisit older unrelated open PRs. Work only on the newest issues/tasks the owner explicitly identifies. Do not merge PRs without explicit approval.
+- **Next action:** Ask the owner to report the remaining problems observed after installing 0.1.7. Record each issue, map it to the existing task/spec, and ask for approval/spec clarification before coding if scope is not already approved.
+- **Physical-device acceptance:** Separate from GitHub development. The owner has confirmed installation, but no detailed Phase 6 acceptance results have yet been supplied. Do not mark Phase 6, HLS-P/HLS-L, E63/E64, Saved Pages MHTML provider behavior, visual/accessibility or end-to-end device acceptance as passed without recorded test evidence.
+- **Documentation hygiene:** Older sections in this tracker and working-rules document contain historical snapshots that say PR #83 is still open. This Section 39 and the current handoff document are the later source of truth for the 2026-12-01 state. When refreshing documentation later, preserve historical records and add a dated superseding status rather than silently rewriting audit history.
+- **Protected constraints:** preserve the original Android Keystore, Signing Certificate, application ID com.rain.browser, and Release workflow. Do not uninstall the existing app or clear its data. Do not modify main directly. Do not create/publish Official APK or GitHub Release, and do not merge PRs, without explicit approval.
+- **Auto Update caution:** updater-related source exists in the repository, but do not assume that implementation presence equals owner authorization to change or test it. The current delivery path used for 0.1.7 was manual download/install; follow the owner's latest explicit instruction before any updater work.
+- **Required startup sequence for the next GPT/Developer:** (1) open this handoff document; (2) read docs/RAIN_WORKING_RULES_AND_TRACKING.md; (3) read the current master tracker and the specific feature spec; (4) verify current GitHub main/PR/CI state only if needed for the requested task; (5) continue from the owner's latest issue without redoing the entire historical audit.
+
+**Workstream status at handoff:** GitHub integration through PR #83 and the exact signed 0.1.7 artifact verification are complete. Post-update physical-device acceptance is not yet evidenced as complete. The application must not be described as fully device-accepted or officially released.
