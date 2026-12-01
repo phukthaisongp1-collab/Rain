@@ -3,6 +3,7 @@ package com.rain.browser.data
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.downloads.HlsPackageValidator
+import com.rain.browser.downloads.VideoChecksum
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -211,6 +212,106 @@ class VideoRepository(
         )
         persist(updated)
         return updated
+    }
+
+    /**
+     * Stores a structurally validated direct video file as pending. The shared
+     * Media3 Player must successfully prepare it before the record becomes READY.
+     */
+    fun markFilePendingPlaybackValidation(
+        id: String,
+        file: File,
+        mimeType: String,
+        checksumSha256: String,
+        durationMs: Long = 0L,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        val normalizedMime = VideoContainerValidator.normalizeMimeType(mimeType) ?: return null
+        if (current.mimeType == HLS_MEDIA_MIME_TYPE ||
+            current.status != VideoStatus.VERIFYING ||
+            durationMs < 0L ||
+            now < 0L ||
+            !checksumSha256.matches(SHA256_PATTERN)
+        ) return null
+        if (!file.isFile || file.length() <= 0L ||
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)
+        ) {
+            return failCorrupted(current, "Video file is missing or outside RAIN storage.", now, file)
+        }
+        val container = runCatching {
+            file.inputStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+        }.getOrElse {
+            return failCorrupted(current, "Unable to read the video container signature.", now, file)
+        }.let(VideoContainerValidator::detect)
+        if (!VideoContainerValidator.matchesMime(normalizedMime, container)) {
+            return failCorrupted(
+                current,
+                "Video container signature does not match the declared media type.",
+                now,
+                file
+            )
+        }
+        return current.copy(
+            mimeType = normalizedMime,
+            filePath = file.canonicalPath,
+            durationMs = durationMs,
+            sizeBytes = file.length(),
+            bytesDownloaded = file.length(),
+            checksumSha256 = checksumSha256.lowercase(),
+            status = VideoStatus.PENDING_PLAYER_VALIDATION,
+            downloadedAt = 0L,
+            expiresAt = null,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    /**
+     * Promotes a direct file to READY only after the shared Media3 Player reaches
+     * STATE_READY and the managed path, container and SHA-256 are revalidated.
+     */
+    fun markReadyFile(
+        id: String,
+        file: File,
+        durationMs: Long,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType == HLS_MEDIA_MIME_TYPE ||
+            current.status != VideoStatus.PENDING_PLAYER_VALIDATION ||
+            durationMs < 0L ||
+            now < 0L ||
+            !file.isFile ||
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file) ||
+            !runCatching { File(current.filePath).canonicalFile == file.canonicalFile }.getOrDefault(false)
+        ) return null
+        val prefix = runCatching {
+            file.inputStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+        }.getOrElse {
+            return failCorrupted(current, "Unable to re-read the video container signature.", now, file)
+        }
+        val container = VideoContainerValidator.detect(prefix)
+        if (!VideoContainerValidator.matchesMime(current.mimeType, container) ||
+            file.length() != current.sizeBytes ||
+            !current.checksumSha256.matches(SHA256_PATTERN)
+        ) {
+            return failCorrupted(current, "Video container or size changed before player validation.", now, file)
+        }
+        val checksum = runCatching { VideoChecksum.sha256(file) }.getOrElse {
+            return failCorrupted(current, "Unable to verify video SHA-256 after playback preparation.", now, file)
+        }
+        if (!checksum.equals(current.checksumSha256, ignoreCase = true)) {
+            return failCorrupted(current, "Video SHA-256 changed before player validation.", now, file)
+        }
+        return current.copy(
+            durationMs = durationMs,
+            status = VideoStatus.READY,
+            downloadedAt = now,
+            expiresAt = if (current.isLiked) null else now + VIDEO_RETENTION_MILLIS,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
     }
 
     /**
