@@ -634,6 +634,32 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun persistedLiveCaptureIntentSurvivesServiceRecoveryAndCannotSwitchMode() {
+        val root = Files.createTempDirectory("rain-hls-live-intent").toFile()
+        val downloader = HlsPackageDownloader(root)
+        try {
+            assertFalse(downloader.hasPersistedLiveCapture("live-record"))
+
+            downloader.markLiveCaptureIntent("live-record")
+            assertTrue(downloader.hasPersistedLiveCapture("live-record"))
+
+            val stateFile = root.resolve("rain-hls-live-record/capture.properties")
+            val state = java.util.Properties()
+            stateFile.inputStream().use(state::load)
+            assertEquals("live", state.getProperty("mode"))
+
+            state.setProperty("mode", "vod")
+            stateFile.outputStream().use { state.store(it, "test") }
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.markLiveCaptureIntent("live-record")
+            }
+            assertTrue(downloader.hasPersistedLiveCapture("live-record"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun liveRecoveryRejectsMissingOutOfOrderSegmentsAndMaps() {
         val root = Files.createTempDirectory("rain-hls-live-recovery").toFile()
         val stream = root.resolve("video-v0")
