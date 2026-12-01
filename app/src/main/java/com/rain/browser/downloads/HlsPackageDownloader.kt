@@ -263,7 +263,14 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 pollMillis = (parsed.targetDurationSeconds * 500.0).toLong().coerceIn(1_000L, 10_000L)
                 val known = captured.getValue(stream.key)
                 val baselineKey = "baseline.${stream.key}"
-                val savedBaseline = captureState.getProperty(baselineKey)?.toLongOrNull()
+                val savedBaselineValue = captureState.getProperty(baselineKey)
+                val savedBaseline = savedBaselineValue?.toLongOrNull()
+                require(savedBaselineValue == null || (savedBaseline != null && savedBaseline >= 0L)) {
+                    "HLS Live capture baseline is corrupt; RAIN will not guess a recovery point."
+                }
+                require(savedBaseline != null || !existingPlaylist.exists()) {
+                    "HLS Live recovery playlist has no committed capture baseline."
+                }
                 val baseline = savedBaseline ?: parsed.segments.maxOf { it.sequence }
                 if (savedBaseline == null) {
                     captureState.setProperty(baselineKey, baseline.toString())
