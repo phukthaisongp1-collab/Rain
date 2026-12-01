@@ -14,6 +14,10 @@ class VideoContainerValidatorTest {
             VideoContainerValidator.detect(bytesWithAscii(32, 4, "ftyp"))
         )
         assertEquals(
+            VideoContainerValidator.Container.MP4,
+            VideoContainerValidator.detect(bytesWithAscii(48, 12, "ftyp"))
+        )
+        assertEquals(
             VideoContainerValidator.Container.EBML,
             VideoContainerValidator.detect(byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()))
         )
