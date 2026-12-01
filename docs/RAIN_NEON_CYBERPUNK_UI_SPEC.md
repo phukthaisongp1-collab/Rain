@@ -150,3 +150,13 @@ The manifest inventory contains six app Activities: MainActivity, PrivateBrowsin
 ## 11. Player experience follow-up — 2026-12-01
 
 The existing Neon styling for Video Library and shared Player remains the baseline. The CEO has separately approved a YouTube-like usability refinement for the shared Player and Playback Takeover. The detailed behavior/layout requirements are maintained in [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md). This refinement must reuse `RainPlayerView`, retain the Neon visual language, and preserve Online/Offline behavior. It does not authorize a second Player component or changes to website-rendered UI beyond safe pause/hide/restore during a supported playback handoff.
+
+## 12. PR #82 integration and 0.1.7 candidate status — 2026-12-01
+
+This section supersedes earlier Section 9/VR-01 statements that PR #82 was still Draft or that its exact-head CI was pending. Historical implementation notes remain intact.
+
+- PR #82 was squash-merged with CEO approval. The merge commit and resulting main HEAD are 1014f153728ffd18a9a4497d9fdc02b617a795d4.
+- The 0.1.7 candidate branch feature/youtube-like-player-takeover-0.1.7 is based on that current main commit and includes the Neon UI implementation/refinement.
+- Candidate exact-head Android Build #1161 (run 46628478957) passed on 5c832ef43bb9144d8371fe7f85ed0816a48e713b, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke.
+- Source coverage and CI do not equal final visual acceptance. CEO review of contrast, Thai/English typography, font scaling, touch targets, TalkBack, responsive layout, popup/dialog appearance and mascot treatment remains pending until the authorized 0.1.7 update is installed on the physical device.
+- No PR #83 merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID or Release workflow change is authorized by this status update.
