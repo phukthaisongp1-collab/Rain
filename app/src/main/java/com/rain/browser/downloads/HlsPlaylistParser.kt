@@ -116,9 +116,9 @@ object HlsPlaylistParser {
                         ?: throw IllegalArgumentException("HLS rendition ไม่มี GROUP-ID")
                     val name = attributes["NAME"]
                         ?: throw IllegalArgumentException("HLS rendition ไม่มี NAME")
-                    val reference = attributes["URI"]
+                    val reference = attributes["URI"]?.takeIf { it.isNotBlank() }
                     if (type == "SUBTITLES") {
-                        require(!reference.isNullOrBlank()) {
+                        require(reference != null) {
                             "HLS subtitle rendition ไม่มี URI"
                         }
                     }
