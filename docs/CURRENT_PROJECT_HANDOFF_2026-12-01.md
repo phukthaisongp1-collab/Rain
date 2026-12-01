@@ -185,3 +185,14 @@ This section supersedes older statements in this handoff and the Player specific
 - MainActivity implementation and the Player spec/offline plan have been updated on the branch. Exact-head CI, PR review and physical-device acceptance are pending.
 - PR #86 is a separate documentation PR and remains open/unmerged at the time of this handoff. Do not merge any PR without explicit approval.
 - Preserve the Android Keystore, Signing Certificate, application ID, Release workflow and existing architecture. Do not publish an Official APK/GitHub Release without separate explicit approval.
+
+
+## 10. CEO-approved RAIN Player broad format compatibility — 2026-12-01
+
+- Owner approved Media3 + FFmpeg Extension (Option B), broad compatibility scope.
+- The approved specification and pre-implementation plan are Section 23 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
+- This is planning/specification only: no FFmpeg dependency, native binary or decoder code is included in this documentation update.
+- Media3's official FFmpeg extension is an audio renderer only, not a universal video decoder or demuxer. Container/video compatibility remains extractor-, codec-, profile-, device- and ABI-dependent.
+- Complete source/toolchain/decoder pinning and LGPL/GPL/nonfree, source/relinking/notice and codec patent review before packaging binaries.
+- Keep the existing shared Player architecture and all protected source/download/security boundaries. No second engine, DRM/access-control bypass, signing/release changes, APK publication or PR merge is authorized.
+- PR #87 remains the working Player branch for consolidating approved Player changes before one review/merge decision.
