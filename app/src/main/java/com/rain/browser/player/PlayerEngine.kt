@@ -4,7 +4,7 @@ import androidx.media3.common.C
 
 internal fun playerTimelineProgress(positionMs: Long, durationMs: Long, max: Int = 1000): Int {
     if (durationMs <= 0L || max <= 0) return 0
-    return (positionMs.coerceIn(0L, durationMs) * max / durationMs).toInt()
+    return (positionMs.coerceIn(0L, durationMs).toDouble() * max / durationMs).toInt()
 }
 
 internal fun playerBufferedTimelineProgress(
@@ -16,7 +16,7 @@ internal fun playerBufferedTimelineProgress(
     if (durationMs <= 0L || max <= 0) return 0
     val position = positionMs.coerceIn(0L, durationMs)
     val buffered = bufferedPositionMs.coerceIn(position, durationMs)
-    return (buffered * max / durationMs).toInt()
+    return (buffered.toDouble() * max / durationMs).toInt()
 }
 
 data class PlayerTrack(
