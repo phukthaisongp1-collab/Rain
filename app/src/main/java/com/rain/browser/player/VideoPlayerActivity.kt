@@ -186,6 +186,7 @@ class VideoPlayerActivity : Activity() {
         val providerMime = runCatching { contentResolver.getType(uri).orEmpty() }.getOrDefault("")
         val mimeType = VideoContainerValidator.normalizeMimeType(declaredMimeType)
             ?: VideoContainerValidator.normalizeMimeType(providerMime)
+            ?: VideoContainerValidator.mimeTypeForPath(title)
             ?: VideoContainerValidator.mimeTypeForContainer(container)
         if (container == VideoContainerValidator.Container.UNKNOWN ||
             mimeType == null ||
