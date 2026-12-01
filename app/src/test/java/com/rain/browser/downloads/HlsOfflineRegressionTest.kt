@@ -623,6 +623,53 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun liveRecoveryRejectsMissingOutOfOrderSegmentsAndMaps() {
+        val root = Files.createTempDirectory("rain-hls-live-recovery").toFile()
+        val stream = root.resolve("video-v0")
+        try {
+            assertTrue(stream.mkdirs())
+            stream.resolve("segment-7.ts").writeBytes(byteArrayOf(1, 2, 3))
+            stream.resolve("segment-8.ts").writeBytes(byteArrayOf(4, 5, 6))
+            stream.resolve("init-map.bin").writeBytes(byteArrayOf(7, 8, 9))
+
+            val valid = """
+                #EXTM3U
+                #EXT-X-MEDIA-SEQUENCE:7
+                #EXTINF:4.0,
+                segment-7.ts
+                #EXT-X-MAP:URI="init-map.bin"
+                #EXTINF:4.0,
+                segment-8.ts
+            """.trimIndent()
+            val recovered = recoverHlsLiveSegments(stream, root, valid)
+            assertEquals(listOf(7L, 8L), recovered.map { it.sequence })
+            assertEquals("init-map.bin", recovered.last().mapFileName)
+
+            val gap = valid.replace("segment-8.ts", "segment-9.ts")
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, gap)
+            }
+
+            val missingSegment = valid.replace("segment-8.ts", "segment-10.ts")
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, missingSegment)
+            }
+
+            val missingMap = valid.replace("init-map.bin", "missing-map.bin")
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, missingMap)
+            }
+
+            val trailingEndList = valid + "\n#EXT-X-ENDLIST\n#EXTINF:4.0,\nsegment-8.ts"
+            assertThrows(IllegalArgumentException::class.java) {
+                recoverHlsLiveSegments(stream, root, trailingEndList)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun liveStopRequestDoesNotCancelTheCurrentDownloadBatch() {
         val cancellation = HlsDownloadCancellation()
         cancellation.requestStop()
