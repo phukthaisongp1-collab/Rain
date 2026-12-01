@@ -46,6 +46,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val language: String? = null,
         val isDefault: Boolean = false,
         val autoselect: Boolean = false,
+        val forced: Boolean = false,
+        val characteristics: String? = null,
         val channels: String? = null
     )
 
@@ -254,7 +256,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                     key = if (rendition.type == "AUDIO") "audio-a$index" else "subtitle-s$index",
                     name = rendition.name, type = rendition.type, sourceUrl = rendition.url!!,
                     language = rendition.language, isDefault = rendition.isDefault,
-                    autoselect = rendition.autoselect, channels = rendition.channels
+                    autoselect = rendition.autoselect, forced = rendition.forced,
+                    characteristics = rendition.characteristics, channels = rendition.channels
                 )
             }
             result
@@ -270,6 +273,15 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             }
         }
         ensurePackageDirectory(managedDirectory, directory)
+        if (preserveExisting) {
+            directory.walkTopDown().filter {
+                it.isFile && (it.name.endsWith(".part", true) || it.name.endsWith(".tmp", true))
+            }.forEach { temporary ->
+                require(ManagedVideoPathPolicy.isManagedFile(directory, temporary) && temporary.delete()) {
+                    "Unable to remove an interrupted HLS package temporary file."
+                }
+            }
+        }
         return Triple(directory, streams, master)
     }
 
@@ -366,6 +378,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 rendition.language?.let { append(",LANGUAGE=\"${escapeAttribute(it)}\"") }
                 if (rendition.isDefault) append(",DEFAULT=YES")
                 if (rendition.autoselect) append(",AUTOSELECT=YES")
+                if (rendition.forced) append(",FORCED=YES")
+                rendition.characteristics?.let { append(",CHARACTERISTICS=\"${escapeAttribute(it)}\"") }
                 rendition.channels?.let { append(",CHANNELS=\"${escapeAttribute(it)}\"") }
                 if (uri != null) append(",URI=\"$uri\"")
                 appendLine()
