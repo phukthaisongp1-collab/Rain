@@ -506,6 +506,13 @@ class HlsOfflineRegressionTest {
                 root.resolve("master.m3u8").length(), valid.sizeBytes)
             assertEquals(4_000L, valid.durationMs)
 
+            val orphan = root.resolve("orphan.ts")
+            orphan.writeBytes(byteArrayOf(9, 8, 7))
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+            assertTrue(orphan.delete())
+
             stream.resolve("index.m3u8").writeText(
                 "#EXTM3U\n#EXTINF:4,\nhttps://media.example/segment.ts\n#EXT-X-ENDLIST\n"
             )
