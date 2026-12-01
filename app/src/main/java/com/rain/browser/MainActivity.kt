@@ -3432,10 +3432,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
 
         val sessionKey = fullscreenVideoSessionKey(view, payload)
-        if (fullscreenPromptOwner === view &&
-            fullscreenPromptSourceKey == sessionKey &&
-            fullscreenPromptRunnable != null
-        ) return
+        // One five-second timer belongs to the fullscreen session, not each source URL.
+        // The latest source payload is updated independently by the bridge.
+        if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null) return
 
         cancelFullscreenSavePromptTimer()
         fullscreenPromptOwner = view
@@ -4221,13 +4220,15 @@ class MainActivity : Activity(), WebViewCallbacks {
                 // reuse the same HTMLVideoElement, so element identity alone is insufficient.
                 var notifiedSourceByVideo = new WeakMap();
 
-                function notifyActiveSource(video) {
-                    if (!(video instanceof HTMLVideoElement) || video.paused) return;
+                function notifyActiveSource(video, allowPausedActiveSource) {
+                    if (!(video instanceof HTMLVideoElement)) return;
+                    var isTrackedActiveVideo = activeVideo === video;
+                    if (video.paused && !allowPausedActiveSource && !isTrackedActiveVideo) return;
                     var source = video.currentSrc || video.src || '';
                     if (!source) return;
                     if (notifiedSourceByVideo.get(video) === source) return;
                     notifiedSourceByVideo.set(video, source);
-                    activeVideo = video;
+                    if (!video.paused) activeVideo = video;
                     send('play', video);
                 }
 
@@ -4245,7 +4246,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                     notifyActiveSource(event.target);
                 }, true);
                 document.addEventListener('loadedmetadata', function (event) {
-                    notifyActiveSource(event.target);
+                    // A reused fullscreen video element can switch from an ad to the movie
+                    // while paused behind the persistent prompt. Keep the latest URL observed.
+                    notifyActiveSource(event.target, activeVideo === event.target);
                 }, true);
                 document.addEventListener('loadstart', resetSourceSession, true);
                 document.addEventListener('emptied', resetSourceSession, true);
@@ -4302,7 +4305,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 window.setInterval(function () {
                     if (activeVideo && activeVideo.isConnected) {
                         // Also catches source URL replacement when a site reuses its video element.
-                        notifyActiveSource(activeVideo);
+                        notifyActiveSource(activeVideo, true);
                         send('geometry', activeVideo);
                     } else {
                         activeVideo = null;
