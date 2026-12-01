@@ -964,7 +964,7 @@ This dated section supersedes Section 40's in-progress/pending-CI status for PR 
 - **PR status:** PR #85 is closed and merged: https://github.com/phukthaisongp1-collab/Rain/pull/85
 - **Branch/source:** `feature/ui-reference-match-0.1.8`; tested head `7e770a2307a8df60ef2793603936f18115f54a1c`.
 - **CI evidence:** Android Build #1185, run `46659324015`, success on the exact PR head. Lint, Debug APK assembly, unit tests, KVM acceleration, Android 16 instrumentation and install/launch smoke passed. Completed 20:49:32 ICT.
-- **Merge evidence:** squash merge at 20:53:01 ICT; merge commit `aa004b5d5d65d7d9bce4b90864b9dea88cefc0a`. The post-merge `main` branch head was fetched and matched this SHA.
+- **Merge evidence:** squash merge at 20:53:01 ICT; merge commit `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`. The post-merge `main` branch head was fetched and matched this SHA.
 - **Scope delivered:** 20 files changed (289 additions / 60 deletions), covering BrowserMenuSheet, shared alert dialogs, TabOverviewDialog, Saved Pages viewer, Video Library, RainPlayerView, VideoPlayerActivity, UpdateGateActivity, local vector assets/backgrounds, Main/Private Browsing layouts, shared styles, and synchronized UI documentation.
 - **Protected-boundary review:** changed-file list contains no application ID, Keystore, Signing Certificate, version metadata or Release workflow changes. No Official APK/GitHub Release was created or published.
 - **Acceptance boundary:** source integration and automated CI are complete for this PR. Physical-device visual acceptance remains pending after an authorized update is installed. Current vector art is a structural approximation and does not yet match the reference cityscape/mascot at pixel-level fidelity.

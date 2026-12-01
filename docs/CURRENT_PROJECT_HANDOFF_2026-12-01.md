@@ -176,7 +176,7 @@ Preserve those historical records for auditability. For future status changes, a
 This section supersedes older statements in this handoff and the Player specification that require a five-second Save Offline prompt before Online fullscreen takeover.
 
 - Current development branch: `fix/player-fullscreen-handoff-0.1.8`.
-- Base: `main` at `aa004b5d5d65d7d9bce4b90864b9dea88cefc0a`.
+- Base: `main` at `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`.
 - Online inline playback remains in the website player. Entering native WebView fullscreen immediately attempts to hand off supported media to the existing shared RAIN Player.
 - Both event orders are handled: an already-known source is handed off when fullscreen starts; a source message received after fullscreen starts triggers the same handoff.
 - No five-second wait or Save Offline prompt is part of playback takeover. Offline saving remains a separate explicit user action.
@@ -359,7 +359,7 @@ This section supersedes older status snapshots above where they describe PR #85 
 ### Verified integration state
 
 - **Main HEAD:** `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
-- **PR #85 — Neon Cyberpunk UI reference redesign:** merged. Tested source head `7e770a2307a8df60ef2793603936f18115f54a1c`; Android Build #1185 / run `46659324015` passed; squash merge `aa004b5d5d65d7d9bce4b90864b9dea88cefc0a`. Full changed-file and visual-gap evidence is in `docs/RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md`.
+- **PR #85 — Neon Cyberpunk UI reference redesign:** merged. Tested source head `7e770a2307a8df60ef2793603936f18115f54a1c`; Android Build #1185 / run `46659324015` passed; squash merge `aa004b5d5d65d7d9bce4b90864b99dea88cefc0a`. Full changed-file and visual-gap evidence is in `docs/RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md`.
 - **PR #87 — shared RAIN Player compatibility/fullscreen handoff:** merged. Tested PR head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`; Android Build #1294 / run `46724898697` passed; squash merge `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
 - **PR #88 — this documentation PR:** the preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f` passed Android Build #1305 / run `46730466951`, including lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload. This synchronization adds documentation files; the new resulting head requires its own exact-head CI.
 - **PR #86:** its PR #85 report and status updates are incorporated into this PR's documentation set. PR #86 remains open/unmerged and has a GitHub merge-conflict state; do not merge it as a prerequisite or silently close it. Its disposition remains a separate repository housekeeping action.
