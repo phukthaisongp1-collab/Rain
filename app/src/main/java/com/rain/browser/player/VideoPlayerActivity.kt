@@ -17,6 +17,8 @@ import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.ManagedVideoPathPolicy
+import com.rain.browser.downloads.HlsPackageValidator
+import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -34,9 +36,9 @@ class VideoPlayerActivity : Activity() {
         val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "วิดีโอ" }
         videoId = intent.getStringExtra(EXTRA_VIDEO_ID).orEmpty()
-        val file = File(path)
+        val asset = File(path)
         val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-        if (!file.isFile || file.length() <= 0L || videoId.isBlank() || movies == null) {
+        if (!asset.exists() || videoId.isBlank() || movies == null) {
             Toast.makeText(this, "ไม่พบไฟล์หรือข้อมูลวิดีโอที่ตรวจสอบได้", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -46,12 +48,24 @@ class VideoPlayerActivity : Activity() {
         storage = videoStorage
         repository = VideoRepository(videoStorage, managed)
         val record = runCatching { repository?.get(videoId) }.getOrNull()
-        val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, file)
+        val isHlsPackage = record?.mimeType == HLS_MEDIA_MIME_TYPE
+        val validation = if (isHlsPackage) {
+            runCatching { HlsPackageValidator.validate(asset) }.getOrNull()
+        } else null
+        val playbackSource = if (isHlsPackage) File(asset, "master.m3u8") else asset
+        val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, asset)
         val valid = pathIsManaged && record != null && record.status == VideoStatus.READY &&
-            record.sizeBytes == file.length() &&
-            runCatching { File(record.filePath).canonicalFile == file.canonicalFile }.getOrDefault(false)
+            runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false) &&
+            if (isHlsPackage) {
+                asset.isDirectory && validation != null &&
+                    validation.sizeBytes == record.sizeBytes &&
+                    validation.checksumSha256 == record.checksumSha256 &&
+                    playbackSource.isFile
+            } else {
+                asset.isFile && asset.length() > 0L && record.sizeBytes == asset.length()
+            }
         if (!valid) {
-            repository?.markReadyCorrupted(videoId, "Video file is missing or its size/path does not match the saved record.")
+            repository?.markReadyCorrupted(videoId, "Offline asset is missing or failed package integrity validation.")
             Toast.makeText(this, "ไฟล์วิดีโอเสียหายหรือข้อมูลไฟล์ไม่ตรงกัน", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -63,7 +77,8 @@ class VideoPlayerActivity : Activity() {
         hideSystemBars()
         playerView = RainPlayerView(
             host = this,
-            source = file.absolutePath,
+            source = playbackSource.absolutePath,
+            mimeType = if (isHlsPackage) HLS_MEDIA_MIME_TYPE else null,
             title = title,
             startPositionMs = record?.playbackPositionMs ?: 0L,
             onClose = { finish() },
