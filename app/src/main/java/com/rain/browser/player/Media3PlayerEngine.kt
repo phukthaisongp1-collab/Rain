@@ -76,11 +76,17 @@ class Media3PlayerEngine(
     private var selectedVideoOverride: TrackSelectionEntry? = null
     private var playbackEvidenceDelivered = false
     private val evidenceHandler = Handler(Looper.getMainLooper())
-    private val audioProgressEvidence = Runnable {
-        if (!released && !failed && !playbackEvidenceDelivered && player.isPlaying &&
-            player.currentPosition > 0L &&
-            player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }
-        ) deliverPlaybackEvidence()
+    private val audioProgressEvidence = object : Runnable {
+        override fun run() {
+            if (released || failed || playbackEvidenceDelivered || !player.isPlaying) return
+            if (player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) {
+                if (player.currentPosition > 0L) {
+                    deliverPlaybackEvidence()
+                } else {
+                    evidenceHandler.postDelayed(this, AUDIO_PROGRESS_EVIDENCE_POLL_MS)
+                }
+            }
+        }
     }
 
     init {
@@ -291,6 +297,7 @@ class Media3PlayerEngine(
         private const val BUFFER_FOR_PLAYBACK_MS = 1_000
         private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
         private const val AUDIO_PROGRESS_EVIDENCE_DELAY_MS = 300L
+        private const val AUDIO_PROGRESS_EVIDENCE_POLL_MS = 250L
     }
 
     private fun String.toMediaUri(): Uri {
