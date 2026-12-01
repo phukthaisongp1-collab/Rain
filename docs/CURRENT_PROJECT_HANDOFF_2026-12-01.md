@@ -328,3 +328,23 @@ The owner approved preparation of an impact assessment and rollback plan for a p
 ### Next step
 
 Review the two documents and decide the unresolved items listed in the impact report before authorizing any Release workflow implementation. Public distribution remains blocked by the open LGPL corresponding-source/relinking, source-offer, notice/terms and codec-patent gates.
+
+
+---
+
+## 15. PR #88 documentation candidate — exact-head CI result — 2026-12-02
+
+This is a verification checkpoint for the documentation candidate before the next synchronization commit. It does not authorize merge or release publication.
+
+- **PR:** [#88 — docs: record PR #87 merge and FFmpeg licensing audit](https://github.com/phukthaisongp1-collab/Rain/pull/88).
+- **Branch:** `docs/post-pr87-merge-license-audit-2026-12-02`.
+- **Reviewed candidate head:** `f17cb00bc313bc2f02f2a01dce09be81365a993d`.
+- **Base:** `main` at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4`.
+- **Android Build:** #1304 / run `46728809827`, completed successfully on the exact reviewed head at 2026-12-02 02:47:33 ICT.
+- **Job:** `142934162933`; lint and Debug APK assembly, unit tests, KVM verification, Android 16 instrumentation, install/launch smoke tests, diagnostics upload and cleanup all completed successfully.
+- **PR scope:** six documentation files only. The PR changed no app source, Gradle configuration, dependency, application identity/version, signing configuration, Keystore, Signing Certificate or Release workflow.
+- **Release workflow invariant:** `.github/workflows/android-release.yml` is byte-for-byte identical to `main` at blob SHA `77f5f42bc93f6a8e3bab256ea4ffbd6d21b3bb8a`. `app/build.gradle.kts` is also identical to `main` at blob SHA `bf3c9d496ff1950c747cfe5f1e12cd45ddb0e73e`.
+- **Merge state:** PR #88 remains open and unmerged. This documentation synchronization changes the PR head, so a fresh exact-head CI run is required before declaring the updated head ready for review.
+- **Separate gates:** LGPL corresponding-source/relinking, same-location source offer, notice/terms review and codec-patent review remain open for any future public distribution. They are not represented as completed by this documentation PR.
+- **Physical-device acceptance:** remains separate and is not established by Android CI.
+
