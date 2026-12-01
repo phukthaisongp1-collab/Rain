@@ -21,11 +21,7 @@ data class ResolvedVideoPlaybackSource(
  * to download the source.
  */
 object VideoPlaybackSourceResolver {
-    fun resolve(
-        rawSource: String,
-        hlsCandidates: List<String> = emptyList(),
-        directCandidates: List<String> = emptyList()
-    ): ResolvedVideoPlaybackSource {
+    fun resolve(rawSource: String): ResolvedVideoPlaybackSource {
         val source = rawSource.trim()
         if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source)) {
             return resolveHls(source)
@@ -35,18 +31,11 @@ object VideoPlaybackSourceResolver {
             return resolveDirect(HlsPlaylistUrlPolicy.validateHttpUrl(source))
         }
 
-        val isOpaqueMediaUrl = source.startsWith("blob:", true)
-        require(isOpaqueMediaUrl) {
-            "Video source is not a supported public HTTP(S) media URL."
-        }
-        // PerformanceResourceTiming candidates are page-wide and cannot prove
-        // which resource belongs to this specific Blob-backed video element.
-        // Never hand off a Blob by selecting an unrelated or merely unique request.
-        require(hlsCandidates.isEmpty() && directCandidates.isEmpty()) {
+        require(!source.startsWith("blob:", true)) {
             "Opaque Blob media cannot be safely associated with a complete public source."
         }
         throw IllegalArgumentException(
-            "Opaque Blob media cannot be safely associated with a complete public source."
+            "Video source is not a supported public HTTP(S) media URL."
         )
     }
 
