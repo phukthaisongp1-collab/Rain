@@ -238,6 +238,31 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun rejectsNegativeAndOverflowingHlsMediaSequences() {
+        val negativeSequence = """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:-1
+            #EXTINF:4,
+            segment.ts
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/live.m3u8", negativeSequence, allowLive = true)
+        }
+
+        val overflowingSequence = """
+            #EXTM3U
+            #EXT-X-MEDIA-SEQUENCE:9223372036854775807
+            #EXTINF:4,
+            segment.ts
+            #EXTINF:4,
+            next.ts
+        """.trimIndent()
+        assertThrows(ArithmeticException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/live.m3u8", overflowingSequence, allowLive = true)
+        }
+    }
+
+    @Test
     fun rejectsByteRangesAndInvalidAesIv() {
         val byteRange = """
             #EXTM3U
