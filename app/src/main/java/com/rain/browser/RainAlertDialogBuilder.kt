@@ -78,21 +78,29 @@ internal class RainAlertDialogBuilder(
             setTextColor(Color.rgb(255, 89, 214))
         }
 
-        val mascot = ImageView(appContext).apply {
+        val characterRow = LinearLayout(appContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        characterRow.addView(ImageView(appContext).apply {
             setImageResource(R.drawable.ic_popup_mascot)
             contentDescription = appContext.getString(R.string.app_name)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(70), dp(64)).apply {
-                topMargin = dp(4)
-                bottomMargin = dp(4)
-            }
-        }
+        }, LinearLayout.LayoutParams(dp(58), dp(58)))
+        characterRow.addView(View(appContext), LinearLayout.LayoutParams(dp(20), dp(1)))
+        characterRow.addView(ImageView(appContext).apply {
+            setImageResource(R.drawable.ic_rain_skull_cat)
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(58), dp(58)))
 
         header.addView(decorations, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        header.addView(mascot)
+        header.addView(characterRow)
         header.addView(View(appContext).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(73, 242, 255), Color.rgb(169, 139, 255), Color.rgb(255, 89, 214))) }, LinearLayout.LayoutParams(dp(92), dp(2)).apply { bottomMargin = dp(8) })
         header.addView(titleView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,

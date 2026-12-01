@@ -33,7 +33,7 @@ class TabOverviewDialog(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(10))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF111A38.toInt(), 0xFF0A1028.toInt(), 0xFF070B20.toInt())).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0xFF315078.toInt()) }
+            setBackgroundResource(R.drawable.rain_cyberpunk_background)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -55,6 +55,11 @@ class TabOverviewDialog(
             background = neonButton()
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         }
+        header.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_popup_mascot)
+            contentDescription = context.getString(R.string.app_name)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
         header.addView(countLabel)
         header.addView(newTabButton)
         root.addView(header)
@@ -161,7 +166,7 @@ class TabOverviewDialog(
             background = GradientDrawable().apply {
                 setColor(Color.rgb(14, 22, 48))
                 cornerRadius = dp(18).toFloat()
-                setStroke(dp(if (isActive) 2 else 1), if (isActive) Color.rgb(73, 242, 255) else Color.rgb(91, 111, 165))
+                setStroke(dp(if (isActive) 2 else 1), if (isActive) Color.rgb(73, 242, 255) else Color.rgb(255, 89, 214))
             }
             isClickable = true
             isFocusable = true
@@ -212,8 +217,8 @@ class TabOverviewDialog(
             background = rounded(Color.rgb(17, 26, 56), dp(18)).apply { setStroke(dp(1), Color.rgb(255, 89, 214)) }
             elevation = dp(3).toFloat()
             contentDescription = context.getString(R.string.dialog_close)
-            layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.TOP).apply {
-                setMargins(0, dp(7), dp(7), 0)
+            layoutParams = FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.TOP).apply {
+                setMargins(0, dp(5), dp(5), 0)
             }
         }
         card.addView(close)
