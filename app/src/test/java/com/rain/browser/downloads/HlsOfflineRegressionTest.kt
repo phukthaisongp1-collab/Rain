@@ -72,6 +72,29 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun rejectsInvalidHlsRenditionAttributes() {
+        val invalidForcedAudio = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",URI="audio.m3u8",FORCED=YES
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", invalidForcedAudio)
+        }
+
+        val invalidSubtitleChannels = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="English",URI="subs.m3u8",CHANNELS="2"
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,SUBTITLES="subs"
+            video.m3u8
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/master.m3u8", invalidSubtitleChannels)
+        }
+    }
+
+    @Test
     fun rejectsMasterVariantsWithMissingRenditionGroupsAndVariableSubstitution() {
         val missingAudio = """
             #EXTM3U
