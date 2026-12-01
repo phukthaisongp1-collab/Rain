@@ -764,3 +764,24 @@ PR #83 remains Draft/open/unmerged. This update does not authorize merge or Offi
 - Phase 6 E53–E62 and other applicable A–F cases remain Not run until an authorized 0.1.7 update is installed and identified.
 
 PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized by this status update.
+
+
+## 31. CEO-approved HLS Package implementation — PR #83 — 2026-12-01
+
+### Architecture and code progress
+
+- The CEO approved hybrid storage: MP4/WebM stay single-file; HLS VOD and Live use managed HLS packages.
+- HlsPlaylistParser.kt now models master variants and AUDIO/SUBTITLES renditions, and can parse live media playlists only when the caller explicitly opts in. Unsupported discontinuity, byte-range, LL-HLS/delta and DRM constructs remain rejected.
+- Added HlsPackageDownloader.kt to build VOD packages containing all supported variants/renditions and to capture Live windows from consent onward. Live capture deduplicates media sequence, resumes from committed local playlist segments, fails closed on missed sequence windows, and exposes a notification Stop-and-Finalize action.
+- Added HlsPackageValidator and VideoRepository.markReadyPackage for managed-path, playlist-reference, completion, file-size and package SHA-256 validation before READY.
+- HlsDownloadService now routes HLS VOD and Live through package capture. VideoLibraryActivity handles package directories, deletion and retention. VideoPlayerActivity validates the package and opens its local master playlist in the existing shared RAIN Player. Legacy single-file HLS MP4 entries remain playable.
+- MainActivity now confirms HLS master playlists as one package operation instead of asking the user to select one variant, preserving all supported variants and separate tracks.
+- Existing direct MP4/WebM DownloadManager behavior, app identity, signing, release workflow and browser security boundaries are unchanged.
+
+### Verification and remaining work
+
+- Source head before documentation synchronization: c7d0585244ed3df5c7adb7c6f3efb133b935b01e.
+- Android Build #1060 (run 46606689169) is pending on that code head. The documentation synchronization in this update requires another exact-head CI run.
+- Source review and CI must confirm package generation, retry/recovery, live stop/finalize, variant/audio/subtitle playback, and cleanup before OV-28/OV-29 can be marked CI-verified.
+- Physical-device HLS-P01–HLS-L06 and the remaining Phase 6 A–F cases remain Not run until an authorized 0.1.7 update is installed and its version/build recorded.
+- PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct main change is authorized.
