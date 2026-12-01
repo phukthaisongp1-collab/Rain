@@ -427,9 +427,16 @@ class VideoLibraryActivity : Activity() {
                 file.inputStream().use { it.readNBytes(376) }
             }.getOrNull()?.let(VideoContainerValidator::detect)
                 ?: VideoContainerValidator.Container.UNKNOWN
+            val expectedMime = VideoContainerValidator.normalizeMimeType(record.mimeType)
+                ?: if (record.status == VideoStatus.READY) {
+                    VideoContainerValidator.mimeTypeForContainer(container)
+                } else {
+                    null
+                }
             file.isFile && file.length() > 0L &&
                 file.length() == record.sizeBytes &&
-                VideoContainerValidator.matchesMime(record.mimeType, container)
+                expectedMime != null &&
+                VideoContainerValidator.matchesMime(expectedMime, container)
         }
         if (!valid || !ManagedVideoPathPolicy.isManagedFile(managedDirectory(), file)) {
             if (isPendingPlayerValidation) {
