@@ -1079,3 +1079,17 @@ This section consolidates the current status after PR #85 and PR #87 integration
 **Current code identity:** `com.rain.browser`, versionName `0.1.7`, versionCode `8`. Do not change these values without separate approval. The previously confirmed phone installation predates PR #87; no post-PR #87 physical-device acceptance is claimed.
 
 **Current PR boundary:** do not merge PR #88, close PR #86, publish an Official APK/GitHub Release, push a tag, or change the Release workflow/signing identity without the applicable explicit owner approval.
+
+
+## 46. Owner-approved RAIN Player eight-method sequential pipeline — 2026-12-02
+
+The owner confirmed that all eight advisor-recommended methods must operate as one coordinated sequential pipeline, in this exact runtime order: (1) HTML5 Video Detection, (2) HLS Streaming Support, (3) Network Video Detection, (4) HTTP Headers / Referer / Cookies, (5) External Players, (6) Iframe Video Detection, (7) Browser Extensions / Userscripts techniques, and (8) Blob / MSE.
+
+- **Architecture direction:** one coordinator, eight ordered strategy adapters, a shared session identity, typed results, cancellation/stale-result protection, diagnostics and a single native success gate.
+- **Native success:** a URL being found is not success. The candidate must pass current security validation, the website source must pause safely, and the existing shared RAIN Player must actually start playback. On success the pipeline stops; otherwise it advances in order.
+- **Final fallback:** after all eligible methods are exhausted, preserve or restore the website player.
+- **Existing architecture:** reuse `RainPlayerView`, `PlayerEngine`, Media3, existing HTML5 bridge, source resolver, HLS and WebView request-observation components. No second Player or engine.
+- **Important boundaries:** external players require explicit user consent and are not counted as RAIN Player success; desktop browser extensions cannot run directly in Android WebView, so only reviewed RAIN-owned in-app adaptations may be evaluated; cross-origin iframe and Blob/MSE remain fail-closed unless exact safe source ownership is proven; do not forward WebView cookies/Authorization/tokens or bypass DRM/access controls.
+- **Specification:** [RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md](RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md).
+- **Current status:** specification drafted on branch `docs/rain-player-eight-method-pipeline`; no application source code changed. Source-level implementation mapping, open technical decisions and tests must be completed before coding. GitHub implementation and post-update physical-device acceptance remain separate.
+- **Next step:** review the specification and resolve the eight source/test questions in its Section 10; then implement the coordinator and tests through a separate branch/PR. No PR merge, Official APK/Release, signing identity or Release workflow change is authorized by this documentation task.
