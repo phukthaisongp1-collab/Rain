@@ -321,11 +321,11 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 | Task | Area | Scope | Status | Acceptance / evidence |
 |---|---|---|---|---|
 | OV-20 | Source/engine audit | Inspect RainPlayerView, PlayerEngine, MediaPlayerEngine, bridge, source validator, HLS registry, Online/Offline lifecycle and current dependencies | **Source review completed 2026-12-01** | Baseline and gaps recorded in RAIN_VIDEO_PLAYER_SPEC.md |
-| OV-21 | Detection/resolution | Improve HTML5 video and safe network media detection; dynamic video elements; separate playback validation from download authorization | **Implementation in progress** | VP-AC-01, 02, 06, 13 |
-| OV-22 | Playback Takeover | Pause website video, show download choice, route both choices into the same RAIN Player, prevent duplicate/overlapping playback, restore correctly on close | **Implementation in progress** | VP-AC-03, 04, 05 |
-| OV-23 | Online formats/engine | Verify MP4/WebM and implement supported public HLS VOD/live playback/track handling behind PlayerEngine; select minimum reliable engine | **Implementation in progress** | VP-AC-06, 07, 08, 09 |
-| OV-24 | Shared Player UX | Refine shared Online/Offline Player layout, overlays, controls, responsive behavior, accessibility and Neon styling; preserve current gestures and controls | **Implementation in progress** | VP-AC-10, 11, 12, 14 |
-| OV-25 | Automated verification | Unit/instrumentation tests for detection, source resolution, handoff lifecycle, engine states and regressions; exact-head Android CI | **Tests added; exact-head CI pending** | VP-AC-15, 16 |\n| OV-26 | Global format compatibility | Survey container, video/audio codec, subtitle, streaming and HDR families; classify current Media3/platform coverage, prioritize tiers, and document decoder/FFmpeg trade-offs before any expansion | **Survey and matrix documented; decoder expansion not approved** | VP-AC-20, 21 |
+| OV-21 | Detection/resolution | Improve HTML5 video and safe network media detection; dynamic video elements; separate playback validation from download authorization | **Source implementation complete; exact-head CI pending** | VP-AC-01, 02, 06, 13 |
+| OV-22 | Playback Takeover | Pause website video, show download choice, route both choices into the same RAIN Player, prevent duplicate/overlapping playback, restore correctly on close | **Source implementation complete; exact-head CI pending** | VP-AC-03, 04, 05 |
+| OV-23 | Online formats/engine | Verify MP4/WebM and implement supported public HLS VOD/live playback/track handling behind PlayerEngine; select minimum reliable engine | **Media3 engine and supported MP4/WebM/HLS playback path implemented; exact-head CI pending** | VP-AC-06, 07, 08, 09 |
+| OV-24 | Shared Player UX | Refine shared Online/Offline Player layout, overlays, controls, responsive behavior, accessibility and Neon styling; preserve current gestures and controls | **Shared Player UX implementation complete; exact-head CI pending** | VP-AC-10, 11, 12, 14 |
+| OV-25 | Automated verification | Unit/instrumentation tests for detection, source resolution, handoff lifecycle, engine states and regressions; exact-head Android CI | **Regression tests added; final exact-head CI pending** | VP-AC-15, 16 |\n| OV-26 | Global format compatibility | Survey container, video/audio codec, subtitle, streaming and HDR families; classify current Media3/platform coverage, prioritize tiers, and document decoder/FFmpeg trade-offs before any expansion | **Survey and matrix documented; decoder expansion not approved** | VP-AC-20, 21 |
 | OV-19 extension | Device acceptance | Add Player/takeover cases to consolidated Phase 6; run only after authorized update is installed | **Not run — mandatory post-update gate** | VP-AC-17 and Phase 6 Batch E cases |
 
 ### 15.3 Required playback flow
@@ -362,7 +362,7 @@ The CEO approved full improvements needed to meet the RAIN Player goal. This fol
 
 See [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md) Sections 9 and 11 for VP-AC-01 through VP-AC-34. These criteria extend, but do not rewrite, the historical OV-AC-01 through OV-AC-19.
 
-**Progress accounting:** OV-20 source audit is complete. OV-21–OV-25 remain in implementation/verification. OV-26 format survey and compatibility matrix are documented; decoder-library expansion remains a separate decision gate and is not yet approved. OV-19/Phase 6 physical-device acceptance remains separate and Not run until the authorized update is installed.
+**Progress accounting:** OV-20–OV-24 source implementation is complete; OV-25 regression coverage is added and final exact-head CI is the remaining GitHub verification gate. OV-26 format survey and compatibility matrix are documented; decoder-library expansion remains a separate decision gate and is not approved. OV-19/Phase 6 physical-device acceptance remains separate and Not run until the authorized update is installed.
 
 
 ### 15.7 Implementation progress — PR #83
@@ -430,7 +430,7 @@ Do not mark a video Offline-ready while only partially captured. If RAIN can pla
 | OV-28 | Full-source MP4/WebM and HLS VOD | Acquire full MP4/WebM source; save selected finite HLS media playlist; complete HLS Master/separate audio/subtitle rendition parity; integrity and finalization | **HLS VOD package source implementation now retains supported variants and separate audio/subtitle renditions; exact-head CI and integrated/device acceptance pending** | VP-AC-23, 24, 25, 28, 49, 52 |
 | OV-29 | HLS Live capture | Capture available segments from accepted start to stop/end and finalize an offline-playable window | **Live package capture, media-sequence de-duplication, resume, explicit Stop/end finalization and fail-closed gap handling implemented in source; exact-head CI and device acceptance pending** | VP-AC-27, 50, 51 |
 | OV-30 | Product language and consent | Use Save Offline / เก็บไว้ดูออฟไลน์ wording while retaining explicit consent and keeping playback independent of save choice | **Implemented in player prompts, confirmations, Video Library, reboot strings and HLS notifications; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`** | VP-AC-30 |
-| OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **State boundaries and honest unsupported-source handling documented; end-to-end parity tests pending** | VP-AC-28, 29 |
+| OV-31 | Unified parity verification | Track takeover, save authorization, capture completion and Offline playback as separate acceptance outcomes | **Source-state separation and acceptance mapping implemented; integrated device parity acceptance pending** | VP-AC-28, 29 |
 | OV-32 | Two-layer Player timeline and Pause buffering | Add red played progress and gray actual buffered progress; keep Buffer separate from Save Offline; allow bounded continued buffering during Pause where supported | **Implemented in PlayerEngine/Media3/RainPlayerView; unit tests added; Android Build #1017 passed on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`; device acceptance pending** | VP-AC-32, 33, 34 |
 
 These are additions to OV-20–OV-26, not replacements. Do not mark any new task complete based only on documentation or CI.
@@ -661,3 +661,13 @@ This update supersedes any earlier wording that implied recovery could skip miss
 - Build #1123 failed at Kotlin compilation: the Live recovery baseline check referenced `existingPlaylist` outside its scope.
 - Corrected in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a` by defining the current rendition's local playlist path inside the polling loop.
 - Build #1129 (run `46623953842`) was queued on the corrected source head. Final documentation synchronization must also pass exact-head CI before GitHub development is closed.
+
+
+## 33. Persisted Live capture mode across source end — 2026-12-01
+
+- HLS Live capture intent is persisted as `mode=live` in the managed `capture.properties` file before Live package preparation/download proceeds.
+- On service recovery, `HlsDownloadService` checks the persisted Live marker before reclassifying the current source. If the original Live stream has ended and its playlists now contain ENDLIST, RAIN resumes the original Live capture path rather than switching to a VOD download that could include pre-consent history.
+- The marker is atomically written and treated as part of the package integrity graph. A conflicting/corrupt capture mode fails closed; RAIN does not switch an existing Live task to VOD or vice versa.
+- Regression coverage verifies the persisted mode survives service-style reconstruction and rejects a mode change.
+- Latest source head before this documentation update: `50cf1feb3d30ade5fd8589f3b9a2a8bd2cc5c8bc`. Android Build #1140 (run `46625474649`) is running on that head; a final exact-head build is required after documentation synchronization.
+- GitHub implementation remains separate from HLS-L01–L11 and Phase 6 physical-device acceptance, which remain Not run until the authorized 0.1.7 update is installed.
