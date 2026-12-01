@@ -3,6 +3,7 @@ package com.rain.browser.downloads
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.ConnectionPool
+import okhttp3.Interceptor
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -41,8 +42,37 @@ object HlsHttpClient {
 
     private val playbackClient: OkHttpClient by lazy {
         secureClientBuilder()
+            .addInterceptor(SafePlaybackRedirectInterceptor())
             .retryOnConnectionFailure(true)
             .build()
+    }
+
+    private class SafePlaybackRedirectInterceptor : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+            var request = chain.request()
+            repeat(MAX_REDIRECTS + 1) { redirectCount ->
+                val response = chain.proceed(request)
+                if (response.code !in REDIRECT_CODES) return response
+                if (redirectCount >= MAX_REDIRECTS) {
+                    response.close()
+                    throw IOException("Media source exceeded the safe redirect limit.")
+                }
+                val location = response.header("Location")
+                if (location.isNullOrBlank()) {
+                    response.close()
+                    throw IOException("Media source redirect has no destination.")
+                }
+                val nextUrl = runCatching {
+                    HlsPlaybackRedirectPolicy.resolve(request.url.toString(), location)
+                }.getOrElse { error ->
+                    response.close()
+                    throw error
+                }
+                response.close()
+                request = request.newBuilder().url(nextUrl).build()
+            }
+            throw IOException("Unable to resolve the media redirect chain.")
+        }
     }
 
     private fun secureClientBuilder(): OkHttpClient.Builder =
@@ -316,4 +346,17 @@ object HlsHttpClient {
     private const val USER_AGENT = "RAIN Browser HLS"
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429) + (500..599)
+}
+
+internal object HlsPlaybackRedirectPolicy {
+    fun resolve(currentUrl: String, location: String): String {
+        val current = URI(currentUrl)
+        val destination = current.resolve(URI(location))
+        val nextUrl = HlsPlaylistUrlPolicy.validateHttpUrl(destination.toString())
+        require(
+            !current.scheme.equals("https", true) ||
+                URI(nextUrl).scheme.equals("https", true)
+        ) { "Media redirects cannot downgrade HTTPS to HTTP." }
+        return nextUrl
+    }
 }
