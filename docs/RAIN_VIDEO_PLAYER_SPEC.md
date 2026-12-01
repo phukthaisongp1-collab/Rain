@@ -552,3 +552,115 @@ This section supersedes the five-second Save Offline prompt and Accept/Decline-g
 - **VP-AC-61:** A successful takeover pauses the exact website video element/source before RAIN Player starts; a failed/stale pause confirmation does not hide or interrupt the website video.
 - **VP-AC-62:** Closing RAIN Player restores the website video element and its prior playback position without duplicate players or repeated handoff loops.
 - **VP-AC-63:** On a seekable non-Live video, horizontal swipe previews the target playback time and commits the seek on release; vertical swipes continue to control brightness/volume, and non-seekable/Live sources are not scrubbed.
+
+
+## 23. CEO-approved broad media compatibility specification and plan — 2026-12-01
+
+This section supersedes the earlier “keep FFmpeg/decoder extensions out of scope” wording in Sections 5.3 and 5.4, but does not authorize immediate implementation. The CEO approved Option B (Media3 + FFmpeg Extension) with broad compatibility scope. This section is the approved specification and pre-implementation plan.
+
+### 23.1 Objective and architecture boundary
+
+- Expand RAIN Player to the widest practical range of local video/audio files and supported online media, with honest capability reporting rather than a universal-playback promise.
+- Retain AndroidX Media3/ExoPlayer as the primary engine behind the existing `PlayerEngine`, `Media3PlayerEngine`, and shared `RainPlayerView`.
+- Keep Online and Offline playback on the same engine and Player UI. No second Player, second engine, parallel repository, custom FFmpeg playback stack, backend, cloud service, paid SDK or API key.
+- Integrate the Media3 FFmpeg **audio decoder extension** only after the source/toolchain/ABI/licensing gate. Platform decoders remain preferred; FFmpeg is a fallback for explicitly enabled audio codecs.
+- Do not weaken existing source validation, DNS/socket/redirect checks, credential-free request policy, Offline consent, storage validation, HLS protections or website fallback.
+
+### 23.2 Critical technical limitation
+
+The official Media3 FFmpeg module supplies an `FfmpegAudioRenderer` for **audio decoding**. It is not a universal video decoder and does not automatically add FFmpeg demuxers for every container. Therefore:
+- FFmpeg can expand audio codec support only for media that the existing Media3 extractor/source path can read.
+- Video decoding remains dependent on Android platform decoders or separately evaluated Media3 decoder extensions (such as AV1/VP9 where supported).
+- MKV, AVI, MOV, WMV, FLV and other containers are not guaranteed merely by adding FFmpeg audio decoding; each needs a verified Media3 extractor path and supported contained codecs.
+- A full FFmpeg demuxer plus video-decoder fallback would be a different architecture/technical scope and is not included in this approval.
+
+### 23.3 Compatibility matrix and priorities
+
+Maintain four evidence states: **Verified**, **Conditional/device-dependent**, **Investigating**, and **Unsupported/out of scope**.
+
+| Area | Priority formats / technologies | Required investigation |
+|---|---|---|
+| Containers P0 | MP4, M4V, fragmented MP4, WebM, MPEG-TS/HLS segments | Regression-test existing Media3 paths and common stream combinations. |
+| Containers P1 | MKV/Matroska, MPEG-PS, MP3, Ogg, WAV, ADTS AAC, FLAC, AMR | Confirm Media3 extractor support and test real container + codec pairs. |
+| Containers P2/P3 | MOV, 3GP, AVI, ASF/WMV, FLV, VOB, M2TS, RM/RMVB, MXF, DV | Investigate extractor availability, sample legality, maintenance and performance before committing. |
+| Video P0 | H.264/AVC, H.265/HEVC, VP8, VP9, AV1 | Test profiles, levels, bit depth, resolution, frame rate, HDR and device hardware decoder support. |
+| Video P1/P2 | MPEG-1/2, MPEG-4 Part 2, H.263, MJPEG, VC-1, Theora, ProRes, DNxHD/DNxHR, FFV1, raw video | Investigate per extractor/decoder path; do not attribute video decoding to the FFmpeg audio extension. |
+| Audio P0 | AAC, MP3, PCM/WAV, FLAC, Opus, Vorbis, AMR | Platform first; evaluate FFmpeg fallback for exact gaps. |
+| Audio P1 | AC-3, E-AC-3, DTS/DTS-HD, ALAC, WMA | Verify FFmpeg decoder availability, output behavior, licensing and sample support. |
+| Audio P2 | TrueHD/MLP, IAMF, MPEG-H and specialist codecs | Individual technical and legal review; no blanket support claim. |
+| Subtitles | WebVTT, TTML, SRT, ASS/SSA, PGS, VobSub, DVB, CEA-608/708 | Verify embedded and external flows separately; bitmap/legacy formats require renderer and UI validation. FFmpeg audio does not render subtitles. |
+| Streaming | HLS VOD/Live, HTTP(S) progressive, MPEG-DASH/MPD, SmoothStreaming, RTSP/RTP, RTMP | HLS and HTTP retain current security path; evaluate DASH module, SmoothStreaming status and RTSP sample limits individually. RTMP is separate investigation. |
+| HDR / advanced | HDR10, HDR10+, HLG, Dolby Vision, 10-bit/high-resolution profiles | Conditional on extractor, decoder, Android version, display and device thermal/performance limits. |
+
+### 23.4 FFmpeg build and licensing gate
+
+No FFmpeg binary may be integrated or distributed until all of the following are documented:
+1. Pin exact Media3 source revision, FFmpeg revision, NDK, CMake, Ninja, compiler flags, enabled decoders and target ABIs.
+2. Build reproducibly from source; do not rely on an unaudited third-party AAR or prebuilt binary.
+3. Prefer an LGPL-compatible configuration. Do not enable `--enable-gpl`, `--enable-version3`, or `--enable-nonfree`, or include GPL-only external libraries, without a separate explicit owner/legal decision.
+4. Audit every enabled FFmpeg component and external library because optional components can change the resulting license.
+5. Review LGPL obligations for the exact Android package/linking arrangement, including corresponding source, build/configuration instructions, notices, modifications and whether users can replace/relink the LGPL library as required. If compliance cannot be demonstrated, do not ship.
+6. Add required third-party notices and FFmpeg attribution/source location after review.
+7. Assess codec patent/licensing questions separately from open-source copyright licenses. Patent exposure varies by codec, jurisdiction, distribution and commercial use; no blanket patent-free claim is allowed.
+8. Record APK/native library size per ABI, 16 KB page-size compatibility, load behavior and crash/ABI coverage.
+
+This is an engineering checklist, not legal advice. Any unresolved LGPL/GPL/nonfree or patent issue is a stop-ship gate.
+
+### 23.5 Device, ABI and performance plan
+
+- Inspect actual minSdk, ABI filters and NDK toolchain before choosing native build targets.
+- Prioritize the owner's current phone ABI first; include other ABIs only when the app officially builds and tests them.
+- Verify native library loading per ABI and graceful fallback if the optional renderer cannot load.
+- Measure baseline vs extension APK size, startup, first-frame/first-audio time, seek latency, CPU, memory, battery and thermal behavior.
+- Test long-duration, high-resolution and high-bitrate files. Software audio decoding must not be confused with software video decoding.
+- Keep hardware video decoding preferred. Do not raise minSdk or change Application ID, version/signing metadata, Keystore, Signing Certificate or Release workflow under this task.
+
+### 23.6 Test plan
+
+**Phase A — inventory (no implementation):**
+- Inventory current Media3 version, extractors, renderers, decoder modules, minSdk, ABI filters and APK size.
+- Map each target format to an official extractor and decoder path.
+- Identify concrete gaps using lawful redistributable, public-domain or self-generated samples.
+- Record sample provenance/license, SHA-256, container, video/audio codecs, profiles, bit depth, resolution, frame rate, channels, subtitle and encryption status.
+
+**Phase B — isolated FFmpeg audio proof of concept (only after review):**
+- Build Media3 FFmpeg audio extension from pinned source with only approved audio decoders.
+- Integrate it into the existing `Media3PlayerEngine` renderer factory, with platform renderer preferred and FFmpeg fallback.
+- Verify native library load and prove the intended FFmpeg renderer is selected for a known platform-unsupported audio sample.
+- Verify ordinary platform playback remains functional if the extension is missing or fails to load.
+
+**Phase C — automated regression:**
+- Test extractor recognition, preparation, first video frame/first audible sample, A/V sync, play/pause/seek/duration/end, track/subtitle selection, malformed/truncated files, repeated open/close and lifecycle.
+- Test Online/Offline parity through the same Player.
+- Run regression coverage for HLS, downloads, storage validation, source security and website fallback.
+
+**Phase D — physical-device acceptance:**
+- Install only an owner-authorized update over the existing app; never uninstall or clear data.
+- Record app version/build, Android version, device model, ABI and decoder names.
+- Run P0 samples first, then P1/P2 samples; test long playback and thermal/performance.
+- Mark a combination Verified only after automated and relevant physical-device evidence is recorded. Otherwise keep it Conditional or Investigating.
+
+### 23.7 Acceptance criteria
+
+- **FC-AC-01:** Existing shared Player architecture remains intact for Online and Offline.
+- **FC-AC-02:** Platform decoders remain default/preferred.
+- **FC-AC-03:** FFmpeg audio extension is built from pinned source with only approved audio decoders.
+- **FC-AC-04:** A representative audio sample requiring FFmpeg plays through the existing Media3 engine and evidence confirms the renderer used.
+- **FC-AC-05:** Missing/failed FFmpeg native loading does not crash ordinary platform-supported playback.
+- **FC-AC-06:** No format is marked Verified without representative samples and recorded device/runtime evidence.
+- **FC-AC-07:** Container, video/audio codec, profile, subtitle, encryption and device limitations are reported accurately.
+- **FC-AC-08:** FFmpeg license, corresponding source, build and notice obligations are reviewed before distribution.
+- **FC-AC-09:** No unapproved GPL/nonfree component, DRM/access-control bypass, credential forwarding, paid SDK or cloud dependency is introduced.
+- **FC-AC-10:** Existing source validation, Offline consent, downloads, HLS security, storage controls and website fallback do not regress.
+- **FC-AC-11:** APK size, ABI support, 16 KB page alignment, performance, memory, battery and thermal results are recorded.
+- **FC-AC-12:** Exact-head CI passes; physical-device acceptance is tracked separately.
+- **FC-AC-13:** No Keystore, Signing Certificate, Application ID, Release workflow, Official APK publication, GitHub Release or PR merge change occurs without separate owner approval.
+
+### 23.8 Work order
+
+1. Complete the compatibility inventory and legal/toolchain review.
+2. Present the exact decoder list, ABI list, size estimate and LGPL compliance approach for owner review.
+3. Only after that review, implement the FFmpeg audio extension inside the existing Media3 engine.
+4. Expand extractors/protocols/subtitles only where the matrix proves a gap and a safe solution fits the existing architecture.
+5. Run exact-head CI and review the final diff.
+6. Consolidate approved Player work on the current Player PR for one review/merge decision. PR merge remains separately controlled by owner approval.
