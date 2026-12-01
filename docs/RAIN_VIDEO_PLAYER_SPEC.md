@@ -245,6 +245,7 @@ Preserve and refine existing behavior:
 - **VP-AC-19:** Media3 HTTP playback uses RAIN's credential-free checked transport for every media/playlist/key request; private destinations, sensitive tokenized URLs, DRM/session keys, and unsupported encryption fail without bypass. Redirects are limited to five validated hops and HTTPS cannot downgrade to HTTP.\n- **VP-AC-20:** The compatibility matrix classifies each claimed format as Verified, Conditional/device-dependent, Investigating, or Unsupported/out of scope; no format is advertised as supported without representative container/codec testing.\n- **VP-AC-21:** Unsupported format/codec combinations fail clearly and recoverably; runtime/device limitations are reported honestly, with no universal-support claim or DRM/access-control bypass.
 - **VP-AC-35:** HLS playback follows only validated public redirects, limits redirect chains to five hops, rejects HTTPS downgrade, and re-applies URL/DNS/socket checks to every destination.
 - **VP-AC-36:** Blob-backed media is never associated with a page-wide media request by guesswork; unsupported opaque sources remain on the website player.
+- **VP-AC-37:** Direct MP4/WebM source validation applies the same sensitive-query rejection policy to the initial URL and every redirect destination, including signed/tokenized parameter aliases.
 
 ## 10. Implementation sequence
 
