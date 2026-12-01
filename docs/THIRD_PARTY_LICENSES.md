@@ -54,6 +54,8 @@ The AAR's source commits, build manifest, ABI list and checksum are pinned in th
 
 **Status: OPEN distribution gate. This is a technical source review, not legal advice or legal clearance.**
 
+A practical source/relink engineering guide is maintained at [FFMPEG_SOURCE_RELINK_GUIDE.md](FFMPEG_SOURCE_RELINK_GUIDE.md). It documents the pinned source revisions, the static-link build, local rebuild steps and required public-distribution evidence.
+
 ### Pinned release and provenance evidence
 
 - Upstream immutable release: [FlowVid Media3 FFmpeg v1.11.1-1](https://github.com/flow-vid/flowvid-ffmpeg-android/releases/tag/v1.11.1-1).
