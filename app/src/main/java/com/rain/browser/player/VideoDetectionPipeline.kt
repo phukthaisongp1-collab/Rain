@@ -27,7 +27,9 @@ internal class VideoDetectionPipeline(
 
     data class Session(
         val id: String,
-        val generation: Long
+        val generation: Long,
+        val rawSource: String = "",
+        val elementId: String = ""
     ) {
         init {
             require(id.isNotBlank())
@@ -83,6 +85,7 @@ internal class VideoDetectionPipeline(
         fun onUserActionRequired(
             session: Session,
             method: Method,
+            candidate: Candidate,
             complete: (UserActionDecision) -> Unit
         )
 
@@ -94,6 +97,7 @@ internal class VideoDetectionPipeline(
         val cancelled: AtomicBoolean = AtomicBoolean(false),
         val rejectedSources: MutableSet<String> = mutableSetOf(),
         var nextIndex: Int = 0,
+        var lastCandidate: Candidate? = null,
         var suspended: Boolean = false,
         var activeCancellation: Cancellation? = null
     )
@@ -162,6 +166,7 @@ internal class VideoDetectionPipeline(
         if (!isActive(state)) return
         when (result) {
             is Result.PlayableSource -> {
+                state.lastCandidate = result.candidate
                 val identity = result.candidate.url
                 if (identity in state.rejectedSources) {
                     runNext(state)
@@ -183,7 +188,12 @@ internal class VideoDetectionPipeline(
                 runNext(state)
             }
             Result.UserActionRequired -> {
-                listener.onUserActionRequired(state.session, method) { decision ->
+                val candidate = state.lastCandidate
+                if (candidate == null) {
+                    runNext(state)
+                    return
+                }
+                listener.onUserActionRequired(state.session, method, candidate) { decision ->
                     if (!isActive(state)) return@onUserActionRequired
                     when (decision) {
                         UserActionDecision.CONTINUE_PIPELINE -> runNext(state)
