@@ -283,7 +283,7 @@ This section records the latest CEO clarification and takes precedence over any 
 - For finite HLS VOD, acquire all required media segments from the complete VOD playlist, including the selected/appropriate video rendition and required alternate audio/subtitle renditions where supported. A partial watch must not result in a partial offline item being marked complete.
 - HLS Master playlists without separate audio renditions can be handled by selecting a concrete media variant in the existing UI, then saving that finite media playlist. Master playlists with separate audio renditions and separate subtitle renditions remain an Offline parity gap; they must be reported as unsupported for Offline Save until complete track capture/finalization is implemented.
 - Playback cache may help reduce duplicate network work only if integrity, completeness, source identity, and authorization are proven. It must never be treated as complete solely because playback reached or buffered a particular position.
-- Live HLS playback is supported where Media3/source rules permit, but HLS Live Offline capture is not implemented on the current branch. The future capture mode must record only segments available from accepted start until user stop/stream end; never claim pre-capture history or Offline readiness before finalization.
+- Historical limitation at the time of this section: Live HLS playback was supported where Media3/source rules permitted, while Live Offline capture had not yet been implemented. This statement is superseded by Section 18; the implemented capture still records only segments available after consent and finalizes on Stop/end.
 
 ### 11.3 Background execution and recovery
 
@@ -410,11 +410,11 @@ This section supersedes earlier wording in this specification that could be inte
 These requirements apply to PR #83 / target 0.1.7. They do not authorize PR merge or Official APK/Release publication.
 
 
-## 15. Latest exact-head CI verification — 2026-12-01
+## 15. Historical exact-head CI verification snapshot — 2026-12-01 (superseded by Section 18)
 
 - PR #83 head `cc2acfe04a0c52aecea7c77f6498d51362043f18` passed Android Build #1034 (run `46593455166`).
 - All automated workflow stages passed: lint, Debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload.
-- This does not replace Phase 6 physical-device acceptance. HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity remain open implementation gaps.
+- This historical CI result does not replace Phase 6 physical-device acceptance. The HLS implementation gaps recorded at that time are superseded by Section 18.
 
 
 ## 16. CEO-approved Offline HLS package format — 2026-12-01
