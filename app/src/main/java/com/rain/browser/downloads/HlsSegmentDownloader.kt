@@ -66,10 +66,17 @@ internal fun <T> retryHlsNetworkOperation(
 
 class HlsDownloadCancellation {
     private val cancelled = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
 
     fun cancel() {
         cancelled.set(true)
     }
+
+    fun requestStop() {
+        stopRequested.set(true)
+    }
+
+    fun isStopRequested(): Boolean = stopRequested.get()
 
     fun isCancelled(): Boolean = cancelled.get()
 
