@@ -823,3 +823,13 @@ This section supersedes earlier OV-28/OV-29 rows and status statements in Sectio
 ### Shared-player readiness gate correction — 2026-12-01
 
 The prior statement that READY-before-player-validation remained unresolved is superseded by the current source. The transfer service stores a structurally validated package as `PENDING_PLAYER_VALIDATION`; the library exposes it for first-open validation; the shared Player's successful Media3 prepare callback is the only route to `VideoRepository.markReadyPackage`. Package integrity is rechecked at promotion. If prepare fails, the package is marked corrupted, not READY. This uses the existing Player and engine. Exact-head CI and physical-device acceptance are still tracked separately.
+
+### PR #83 — Final HLS recovery and package-graph hardening — 2026-12-01
+
+- The source review now validates recovery of every committed HLS Live segment rather than silently skipping missing local files. Segment filenames must match the contiguous media-sequence order; initialization maps must exist and remain inside the managed package; malformed or missing capture baselines fail closed.
+- A committed local playlist with a missing sequence, missing segment, missing map, invalid header, or non-final ENDLIST cannot be resumed as a complete package.
+- HLS package validation now verifies reachability: every package asset must be referenced from the local master/media playlist graph, except the known Live capture metadata file `capture.properties`. Stale rendition folders and orphan assets prevent package validation.
+- Added regression coverage for missing/out-of-order Live segments, missing maps, trailing ENDLIST entries, and orphan package assets.
+- Reviewed source commit before this documentation synchronization: `6d632b5e3930fde86505478f601fb7a0a244a67f`. Build #1123 (run `46623137885`) was queued on that source head; a final exact-head build is required after all documentation updates. Build #1102's `Long.SIZE` compile failure was corrected to `Long.BYTES`; no CI pass is claimed yet.
+- The existing two-stage HLS READY gate remains: structural validation → `PENDING_PLAYER_VALIDATION` → successful shared Media3 prepare → repository graph/size/SHA-256 revalidation → READY.
+- Physical-device acceptance remains separate and Not run. PR #83 stays Draft/open/unmerged; no merge, Official APK/Release, or signing/release workflow changes are authorized.
