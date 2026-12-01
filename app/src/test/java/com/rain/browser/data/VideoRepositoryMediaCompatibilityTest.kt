@@ -135,16 +135,15 @@ class VideoRepositoryMediaCompatibilityTest {
         )
         val destination = File(directory, "movie.mkv")
         assertNotNull(repository.setDestination(record.id, destination, now = 2L))
-        assertNotNull(
-            repository.updateTransfer(
-                id = record.id,
-                downloadId = 1L,
-                bytesDownloaded = 32L,
-                totalBytes = 32L,
-                now = 3L,
-                mimeType = "video/x-matroska"
-            )
+        val transfer = repository.updateTransfer(
+            id = record.id,
+            downloadId = 1L,
+            bytesDownloaded = 32L,
+            totalBytes = 32L,
+            now = 3L,
+            mimeType = "video/x-matroska"
         )
+        assertEquals("video/x-matroska", transfer?.mimeType)
         assertNotNull(repository.markVerifying(record.id, now = 4L))
         return record
     }
