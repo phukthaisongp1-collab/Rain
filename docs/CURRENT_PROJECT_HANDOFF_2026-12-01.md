@@ -200,7 +200,7 @@ This section supersedes older statements in this handoff and the Player specific
 
 ## 11. RAIN Player broad compatibility implementation authorization — 2026-12-01
 
-The owner superseded the Section 10 planning-only boundary and authorized implementation of all related files.
+The owner superseded the Section 10 planning-only boundary and authorized implementation of all related files. This section also supersedes the earlier Section 6 bullet that deferred any expansion beyond the approved video-format matrix; the current approved scope is recorded in Section 24 of `docs/RAIN_VIDEO_PLAYER_SPEC.md`.
 
 - FFmpeg audio extension integrated in the existing Media3 engine using the pinned FlowVid AAR, SHA-256 verification and pinned source/toolchain evidence.
 - Audio decoder coverage: AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. Platform renderers remain preferred; no FFmpeg video decoder or GPL/nonfree component is included.
