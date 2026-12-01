@@ -363,3 +363,47 @@ The following source changes are now present on PR #83's working branch. This re
 - Do not infer a transition when the underlying source identity remains opaque or unchanged (for example, a MediaSource/Blob stream that reuses one Blob URL while replacing buffered content). Keep existing fail-closed behavior for unsupported/ambiguous sources; do not guess which content is the movie.
 
 **VP-AC-38:** On a page that plays a pre-roll ad and then changes the same HTMLVideoElement to a different supported movie source, RAIN detects the new source and presents exactly one new Save Offline choice for the movie. Repeated play/playing/loadedmetadata events, Pause/Play on the same source, and geometry polling must not create duplicate prompts. If a source changes during validation, the stale source must not be presented. Opaque/unchanged Blob or MediaSource identities remain unsupported rather than being guessed.
+
+
+## 14. CEO decision — fullscreen-only takeover and persistent Save Offline prompt (2026-12-01)
+
+This section supersedes earlier wording in this specification that could be interpreted as taking over a video as soon as it starts inline, or showing the Save Offline prompt before fullscreen.
+
+### 14.1 Online playback behavior
+
+- **Inline / small video:** keep playback in the website's own player. A play/playing/metadata event alone must never start RAIN Player takeover or show the Save Offline prompt.
+- **Fullscreen video:** detect the website's native WebView fullscreen session. Every video that enters fullscreen is eligible for the same 5-second Save Offline prompt; do not classify advertisements separately from movies or other content.
+- Keep the website video playing while the 5-second timer runs and while the prompt is visible. Do not pause it merely to display the prompt.
+- If fullscreen ends before the 5-second timer expires, cancel that pending prompt attempt.
+- If the active video source changes while fullscreen, restart the 5-second timer for the new source only when no prompt is already visible. The same HTMLVideoElement may be reused; exact source identity remains part of session identity.
+- Once the prompt is visible, keep that one dialog open until the user explicitly chooses **ยอมรับ** or **ไม่ยอมรับ**. It must not time out, be dismissed by Back/outside tap, disappear because fullscreen ends, or be replaced/stacked when the source changes. Playback may continue behind it.
+- If the source changes while the dialog is open, keep the existing dialog and associate the user's eventual choice with the latest active source observed for that fullscreen WebView. Do not show a second dialog on top.
+- After the user chooses, attempt takeover of the current supported source using the shared RAIN Player. **ยอมรับ** additionally starts the existing Save Offline flow; **ไม่ยอมรับ** starts playback without creating a save task.
+- If the current source cannot be safely resolved for RAIN Player, leave website playback recoverable and report the limitation honestly. The prompt still applies to fullscreen videos; a prompt is not a guarantee that every source can be played or saved by RAIN.
+
+### 14.2 Offline playback behavior
+
+- Offline videos always use the existing shared RAIN Player, both in compact/inline presentation and fullscreen.
+- Online and Offline continue to share RainPlayerView and PlayerEngine; do not create a second player UI or engine.
+
+### 14.3 Visual direction
+
+- Keep the Player simple and familiar, inspired by the restrained interaction pattern of iPhone video playback; do not copy Apple's branding or artwork.
+- Keep the video as the main canvas, a clear Play/Pause control, one readable timeline with elapsed/total time, and a small set of primary controls.
+- Group secondary actions (speed, track/audio/subtitle selection, Fit/Crop, mute, PiP) under one **เพิ่มเติม / More** action instead of displaying every option at once.
+- Preserve RAIN's approved theme through restrained accents. Do not add decorative effects or new features solely to make the Player look elaborate.
+
+### 14.4 Acceptance criteria
+
+- **VP-AC-39:** Inline website playback remains in the website player; inline play events do not create a RAIN Player or Save Offline prompt.
+- **VP-AC-40:** Entering native WebView fullscreen starts one 5-second prompt timer for the active video source. Exiting fullscreen before expiry cancels the timer.
+- **VP-AC-41:** The website video continues playing during the timer and while the Save Offline prompt is visible.
+- **VP-AC-42:** The prompt is non-cancelable by timeout, Back, or outside tap and remains visible until an explicit Accept/Decline choice.
+- **VP-AC-43:** Source changes while the prompt is open do not dismiss or stack dialogs; the final choice applies to the latest active source observed for that WebView.
+- **VP-AC-44:** Accept starts the existing Save Offline flow and attempts RAIN Player takeover; Decline attempts RAIN Player takeover without creating a save task.
+- **VP-AC-45:** All fullscreen video types use the same rule; no advertisement/content classification is introduced.
+- **VP-AC-46:** Offline playback uses the shared RAIN Player for both compact and fullscreen layouts.
+- **VP-AC-47:** Primary Player controls remain simple; secondary controls are grouped under More and all existing actions remain functional.
+- **VP-AC-48:** Unsupported or unsafe sources remain recoverable in the website player; no source validation, DRM, authentication, paywall, token, or access-control safeguard is weakened.
+
+These requirements apply to PR #83 / target 0.1.7. They do not authorize PR merge or Official APK/Release publication.
