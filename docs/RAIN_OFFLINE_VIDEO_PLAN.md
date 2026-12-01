@@ -654,3 +654,10 @@ This update supersedes any earlier wording that implied recovery could skip miss
 - Source review commit before this documentation synchronization: `6d632b5e3930fde86505478f601fb7a0a244a67f`. Android Build #1123 (run `46623137885`) was queued on that source head. Build #1102's compile failure from `java.lang.Long.SIZE` was corrected to `java.lang.Long.BYTES`; exact-head CI must pass after the final documentation synchronization before GitHub development is closed.
 - The shared-player READY gate remains mandatory: structural validation stores `PENDING_PLAYER_VALIDATION`; only successful preparation through the existing shared RAIN Player followed by repository path/size/SHA-256 revalidation can set READY.
 - Physical-device Phase 6 A–F and HLS-P01–P10/HLS-L01–L08 remain Not run until the authorized 0.1.7 update is installed and its version/build recorded. PR #83 remains Draft/open/unmerged; no merge or Official APK/Release is authorized.
+
+
+### Exact-head CI correction — 2026-12-01
+
+- Build #1123 failed at Kotlin compilation: the Live recovery baseline check referenced `existingPlaylist` outside its scope.
+- Corrected in commit `be728e758714d222fe13b9954ea7ff4e2ef9251a` by defining the current rendition's local playlist path inside the polling loop.
+- Build #1129 (run `46623953842`) was queued on the corrected source head. Final documentation synchronization must also pass exact-head CI before GitHub development is closed.
