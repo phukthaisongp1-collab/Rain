@@ -4,7 +4,7 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Target:** Android
 - **Reference:** Google Chrome for Android (current behavior to be verified during research)
-- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 and VR-01 Neon UI PR #82 are merged. PR #83 remains Draft/open/unmerged for RAIN 0.1.7 Player/Playback Takeover. CEO-approved hybrid HLS Package implementation is underway; Android Build #1060 is pending on source head `c7d0585244ed3df5c7adb7c6f3efb133b935b01e`. No 0.1.7 Official APK/Release is authorized.
+- **Project status:** RAIN 0.1.6 Official Release `v0.1.6` is published. H-02 Google homepage PR #81 and VR-01 Neon UI PR #82 are merged. PR #83 remains Draft/open/unmerged for RAIN 0.1.7 Player/Playback Takeover. HLS VOD/Live Package source implementation and critical-path review fixes are committed; latest source head before this documentation sync is `b2beded281d8c98a24dc7c6a452d87f65cae5e98`. Android Build #1085 (run `46618770698`) is queued on that exact head. No 0.1.7 Official APK/Release is authorized.
 - **Document status:** Project plan and CEO-approved Technical Specification; P2-07 approval recorded
 - **0.1.6 Auto Update:** CEO-authorized updater implementation and simplified policy are consolidated in PR #77. The published 0.1.6 APK has application ID `com.rain.browser`, versionCode `7`, versionName `0.1.6`, and expected signing-certificate SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`. Release workflow #46513955202 verified the original certificate and published the APK plus `.sha256` and `rain-update.json`. The Release workflow remains unchanged.
 - **Last updated:** 2026-12-01
@@ -669,14 +669,14 @@ The CEO authorized the related Player and Offline Save work to be consolidated a
 | OV-24 shared Player UX | In progress; red/gray timeline and bounded Pause buffering implemented; visual acceptance pending |
 | OV-25 automated verification | Tests added; Android Build #1017 passed on exact PR head `8055eb5e78474e4213e710ec022cd6ada41445b3` |
 | OV-26 global format survey | Research/matrix documented; decoder expansion remains unapproved |
-| OV-27 persistent Save Offline lifecycle | Existing DownloadManager + foreground HLS service audited; full lifecycle acceptance pending |
-| OV-28 complete-source Offline Save | MP4/WebM and selected finite HLS media playlists supported by existing paths; separate audio/subtitle rendition parity remains open |
-| OV-29 HLS Live Offline capture | Not implemented |
+| OV-27 persistent Save Offline lifecycle | Foreground HLS service, persisted task state, process recovery and explicit Resume source implemented; integrated/device acceptance pending |
+| OV-28 complete-source Offline Save | HLS VOD package source implemented for supported variants and separate audio/subtitle renditions; exact-head CI and integrated/device acceptance pending |
+| OV-29 HLS Live Offline capture | Source implemented: consent-based capture, sequence de-duplication, resume, Stop/end finalization and fail-closed gap handling; exact-head CI and device acceptance pending |
 | OV-30 Save Offline product language | Source copy updated; Android Build #1017 passed on exact PR head `8055eb5e78474e4213e710ec022cd6ada41445b3` |
 | OV-31 unified parity verification | End-to-end automated/device evidence pending |
 | OV-32 red/gray timeline and Pause buffering | Source implemented; Android Build #1017 passed on exact PR head; physical-device acceptance pending |
 
-### 26.4 Verification and release boundary
+### 26.4 Historical verification and release boundary — superseded by Section 32
 
 - Android Build #966 (run `46553770619`) passed on exact earlier head `ce14892032a5dcd6e444df30356e5f52c793485d`; it does not verify the later integrated source changes.
 - Android Build #1017 (run `46563631248`) completed with **success** on exact PR #83 head `8055eb5e78474e4213e710ec022cd6ada41445b3`. All job steps passed: Gradle wrapper validation, lint, debug APK build, unit tests, KVM acceleration, Android 16 instrumentation, install/launch smoke, and diagnostics upload.
@@ -758,8 +758,7 @@ PR #83 remains Draft/open/unmerged. This update does not authorize merge or Offi
 
 ### Remaining items — do not mark complete
 
-- HLS Live Offline capture (OV-29) is not implemented.
-- HLS separate audio/subtitle Offline rendition parity (OV-28) is not implemented.
+- HLS Live Offline capture and HLS separate audio/subtitle Offline rendition parity have since received source implementations under the CEO-approved HLS Package architecture; see Section 32. Exact-head CI and post-update physical-device acceptance remain pending.
 - Broader website/source compatibility and actual playback/save behavior require post-update physical-device acceptance.
 - Phase 6 E53–E62 and other applicable A–F cases remain Not run until an authorized 0.1.7 update is installed and identified.
 
@@ -785,3 +784,37 @@ PR #83 remains Draft/open/unmerged. No merge, Official APK/GitHub Release, Keyst
 - Source review and CI must confirm package generation, retry/recovery, live stop/finalize, variant/audio/subtitle playback, and cleanup before OV-28/OV-29 can be marked CI-verified.
 - Physical-device HLS-P01–HLS-L06 and the remaining Phase 6 A–F cases remain Not run until an authorized 0.1.7 update is installed and its version/build recorded.
 - PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct main change is authorized.
+
+
+## 32. HLS Package implementation source review and current delivery status — 2026-12-01
+
+This section supersedes earlier OV-28/OV-29 rows and status statements in Sections 26 and 31 that described separate HLS audio/subtitle Offline rendition parity and HLS Live Offline capture as not implemented. Those entries remain historical snapshots from before the CEO approved the HLS Package architecture.
+
+### Current implementation on PR #83
+
+- MP4/WebM remain single-file downloads through Android DownloadManager.
+- HLS VOD uses managed packages containing supported video variants, separate AUDIO/SUBTITLES renditions, local media playlists, verified segments and initialization maps.
+- HLS Live uses the same package structure. Capture starts only after explicit consent, records source fingerprints and sequence baselines, de-duplicates overlapping windows, resumes from committed local playlists, and finalizes on **หยุดและบันทึก** or a valid stream end.
+- Sequence gaps/regression/overflow, source-rendition changes, missing required renditions, malformed playlists, unsafe references and incomplete package graphs fail closed.
+- Package assets, playlists and capture-state files use temporary same-directory writes and rename-based replacement so the previous committed file remains until the replacement is complete.
+- The package validator checks master/media playlist roles, rendition-group references, subtitle URI presence, finite ENDLIST placement, local managed references, non-empty assets and package-tree SHA-256.
+- The existing `VideoRepository`, `HlsDownloadService`, `HlsSegmentDownloader`, `HlsHttpClient`, `VideoLibraryActivity`, `VideoPlayerActivity`, `RainPlayerView` and Media3 path are reused. No second Player, repository/database or transfer manager is introduced.
+- Existing DRM/authentication/paywall/token/private-network/Cloudflare and WebView-credential boundaries remain unchanged. Legacy HLS single-file MP4 entries remain playable.
+
+### Integrated source review findings fixed
+
+- Fixed malformed newline serialization for a single-media HLS source's generated master playlist.
+- Tightened package validation to reject malformed/empty/nested master playlists, unfinished or trailing media playlist entries, missing local assets, dangling AUDIO/SUBTITLES groups and subtitle renditions without local playlist URIs.
+- Corrected blank AUDIO URI handling for in-band audio and matched renditions by exact group ID and source URL.
+- Added fail-closed HLS variable substitution and invalid rendition-attribute checks.
+- Bound Live recovery to persisted source fingerprints and rejected sequence regression/overflow or skipped sequence windows.
+- Replaced delete-before-rename behavior with same-directory rename replacement for committed capture state, playlists and package assets.
+- Added regression tests for the above parser/validator cases.
+
+### Current verification and acceptance gates
+
+- Latest source head before this documentation synchronization: `b2beded281d8c98a24dc7c6a452d87f65cae5e98`.
+- Android Build #1085 (run `46618770698`) was queued on that exact source head. The documentation changes require a fresh exact-head Android Build.
+- Previous Build #1069 passing on the older implementation head remains historical evidence only; it does not verify the current code or this documentation update.
+- GitHub development is tracked separately from physical-device acceptance. Phase 6 remains Not run until an authorized 0.1.7 update is installed and its version/build recorded.
+- PR #83 remains Draft/open/unmerged. No merge, Official APK/Release, Keystore, Signing Certificate, application ID, Release workflow or direct `main` change is authorized.
