@@ -11,7 +11,6 @@ enum class VideoPlaybackFormat {
     FLV,
     MPEG_TS,
     MPEG_PS,
-    ASF,
     HLS
 }
 
@@ -57,7 +56,6 @@ object VideoPlaybackSourceResolver {
             VideoContainerValidator.Container.FLV -> VideoPlaybackFormat.FLV
             VideoContainerValidator.Container.MPEG_TS -> VideoPlaybackFormat.MPEG_TS
             VideoContainerValidator.Container.MPEG_PS -> VideoPlaybackFormat.MPEG_PS
-            VideoContainerValidator.Container.ASF -> VideoPlaybackFormat.ASF
             VideoContainerValidator.Container.UNKNOWN ->
                 throw IllegalArgumentException("Video container is not supported.")
         }
