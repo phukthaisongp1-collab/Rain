@@ -572,7 +572,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { (playlist, parsed) ->
                     when (parsed) {
-                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(url, pageTitle, parsed)
+                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(playlist.finalUrl, pageTitle, parsed)
                         is HlsParsedPlaylist.Media -> showHlsMediaPlaylistSummary(
                             playlist.finalUrl,
                             pageTitle,
