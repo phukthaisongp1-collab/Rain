@@ -209,11 +209,6 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
     private val pendingOnlineHandoffs = ConcurrentHashMap.newKeySet<String>()
     private val fullscreenVideoPayloads = WeakHashMap<WebView, JSONObject>()
-    private val fullscreenPromptHandler = Handler(Looper.getMainLooper())
-    private var fullscreenPromptRunnable: Runnable? = null
-    private var fullscreenPromptOwner: WebView? = null
-    private var fullscreenPromptSourceKey: String? = null
-    private var fullscreenPromptDialog: AlertDialog? = null
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
@@ -3402,7 +3397,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             "play" -> {
                 val snapshot = JSONObject(payload.toString())
                 fullscreenVideoPayloads[view] = snapshot
-                if (fullscreenOwner === view) scheduleFullscreenSavePrompt(view, snapshot)
+                if (fullscreenOwner === view && tabManager.activeTab?.webView === view) {
+                    validateAndStartOnlinePlayer(view, snapshot, saveOffline = false)
+                }
             }
             "geometry" -> {
                 if (onlinePlayerWebView === view &&
@@ -3415,92 +3412,6 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
         "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
-
-    private fun fullscreenVideoSessionKey(view: WebView, payload: JSONObject?): String =
-        payload?.let {
-            onlineHandoffKey(view, it.optString("id").trim(), it.optString("src").trim())
-        } ?: "${System.identityHashCode(view)}:fullscreen:unresolved"
-
-    private fun scheduleFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
-        if (fullscreenPromptDialog?.isShowing == true ||
-            fullscreenOwner !== view ||
-            tabManager.activeTab?.webView !== view
-        ) return
-
-        val rawSource = payload?.optString("src")?.trim().orEmpty()
-        val elementId = payload?.optString("id")?.trim().orEmpty()
-        if (payload != null && (rawSource.isBlank() || elementId.isBlank())) return
-
-        val sessionKey = fullscreenVideoSessionKey(view, payload)
-        // One five-second timer belongs to the fullscreen session. Source changes
-        // update the latest payload but do not restart or delay the pending prompt.
-        if (fullscreenPromptOwner === view && fullscreenPromptRunnable != null) return
-
-        cancelFullscreenSavePromptTimer()
-        fullscreenPromptOwner = view
-        fullscreenPromptSourceKey = sessionKey
-        val task = Runnable {
-            fullscreenPromptRunnable = null
-            if (fullscreenOwner !== view ||
-                tabManager.activeTab?.webView !== view ||
-                fullscreenPromptDialog?.isShowing == true
-            ) return@Runnable
-            showFullscreenSavePrompt(view, fullscreenVideoPayloads[view] ?: payload)
-        }
-        fullscreenPromptRunnable = task
-        fullscreenPromptHandler.postDelayed(task, 5_000L)
-    }
-
-    private fun cancelFullscreenSavePromptTimer() {
-        fullscreenPromptRunnable?.let(fullscreenPromptHandler::removeCallbacks)
-        fullscreenPromptRunnable = null
-        if (fullscreenPromptDialog?.isShowing != true) {
-            fullscreenPromptOwner = null
-            fullscreenPromptSourceKey = null
-        }
-    }
-
-    private fun showFullscreenSavePrompt(view: WebView, payload: JSONObject?) {
-        if (fullscreenPromptDialog?.isShowing == true) return
-        fullscreenPromptOwner = view
-        fullscreenPromptSourceKey = fullscreenVideoSessionKey(view, payload)
-
-        val dialog = RainAlertDialogBuilder(this)
-            .setTitle("ต้องการเก็บวิดีโอนี้ไว้ดูออฟไลน์หรือไม่")
-            .setMessage("วิดีโอจะเล่นต่อระหว่างที่คุณตัดสินใจ")
-            .setPositiveButton("ยอมรับ") { _, _ ->
-                resolveFullscreenSavePrompt(view, payload, saveOffline = true)
-            }
-            .setNegativeButton("ไม่ยอมรับ") { _, _ ->
-                resolveFullscreenSavePrompt(view, payload, saveOffline = false)
-            }
-            .setCancelable(false)
-            .show()
-        dialog.setCanceledOnTouchOutside(false)
-        fullscreenPromptDialog = dialog
-    }
-
-    private fun resolveFullscreenSavePrompt(
-        view: WebView,
-        fallbackPayload: JSONObject?,
-        saveOffline: Boolean
-    ) {
-        val payload = fullscreenVideoPayloads[view] ?: fallbackPayload
-        fullscreenPromptDialog = null
-        fullscreenPromptOwner = null
-        fullscreenPromptSourceKey = null
-        cancelFullscreenSavePromptTimer()
-        if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null) return
-        if (payload == null) {
-            Toast.makeText(
-                this,
-                "ไม่พบแหล่งวิดีโอที่ RAIN สามารถนำไปเล่นหรือเก็บออฟไลน์ได้",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-        validateAndStartOnlinePlayer(view, payload, saveOffline)
-    }
 
     private fun validateAndStartOnlinePlayer(
         view: WebView,
@@ -4064,7 +3975,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         progressBar.visibility = View.GONE
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
-        scheduleFullscreenSavePrompt(view, fullscreenVideoPayloads[view])
+        fullscreenVideoPayloads[view]?.let { payload ->
+            validateAndStartOnlinePlayer(view, payload, saveOffline = false)
+        }
     }
 
     override fun onHideCustomView(view: WebView) {
@@ -4081,7 +3994,6 @@ class MainActivity : Activity(), WebViewCallbacks {
         fullscreenCustomView = null
         fullscreenCustomViewCallback = null
         fullscreenOwner = null
-        cancelFullscreenSavePromptTimer()
         requestedOrientation = previousRequestedOrientation
 
         if (notifyWebView) callback?.onCustomViewHidden()
