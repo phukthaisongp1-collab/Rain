@@ -196,7 +196,10 @@ class VideoPlayerActivity : Activity() {
             return
         }
 
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_SECURE
+        )
         hideSystemBars()
         playerView = RainPlayerView(
             host = this,
