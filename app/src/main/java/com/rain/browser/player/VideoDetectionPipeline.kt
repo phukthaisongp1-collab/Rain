@@ -379,6 +379,15 @@ internal class VideoDetectionPipeline(
             }
 
             is Result.UserActionRequired -> {
+                val candidateIdentity = sourceIdentity(result.candidate.url)
+                val wasSecurityRejected = synchronized(state) {
+                    candidateIdentity in state.rejectedSources
+                }
+                if (wasSecurityRejected) {
+                    diagnostic(state, method, "user_action_blocked", 0L, "security_policy_rejected")
+                    runNext(state)
+                    return
+                }
                 val userDecisionDelivered = AtomicBoolean(false)
                 try {
                     listener.onUserActionRequired(state.session, method, result.candidate) { decision ->
@@ -405,8 +414,9 @@ internal class VideoDetectionPipeline(
         val safeHeaders = SafeMediaRequestHeaders.sanitize(candidate.requestHeaders)
             .entries
             .sortedBy { it.key.lowercase() }
-            .joinToString("\\n") { "${it.key.lowercase()}:${it.value}" }
-        return sourceIdentity(candidate.url + "\\n" + safeHeaders)
+            .joinToString("\n") { "${it.key.lowercase()}:${it.value}" }
+        val mimeType = candidate.mimeType.orEmpty().trim().lowercase()
+        return sourceIdentity(listOf(candidate.url, mimeType, safeHeaders).joinToString("\n"))
     }
 
     private fun clearActiveCancellation(state: RunState) {

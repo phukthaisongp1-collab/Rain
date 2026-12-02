@@ -266,6 +266,71 @@ class VideoDetectionPipelineTest {
     }
 
     @Test
+    fun externalPlayerCannotReuseASourceRejectedByTheSecurityPolicy() {
+        val source = "https://media.example/rejected.mp4"
+        var userPrompts = 0
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                callback(
+                    when (method) {
+                        VideoDetectionPipeline.Method.HTML5_VIDEO ->
+                            VideoDetectionPipeline.Result.SecurityRejected(
+                                VideoDetectionPipeline.sourceIdentity(source)
+                            )
+                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER ->
+                            VideoDetectionPipeline.Result.UserActionRequired(
+                                VideoDetectionPipeline.Candidate(source)
+                            )
+                        else -> VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onUserAction = { _, _, _, complete ->
+                userPrompts += 1
+                complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
+            }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("external-security", 14L))
+
+        assertEquals(0, userPrompts)
+    }
+
+    @Test
+    fun differentMimeInterpretationCanRetryTheSameExactSource() {
+        val source = "https://media.example/live/stream"
+        val handoffs = mutableListOf<VideoDetectionPipeline.Method>()
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                callback(
+                    when (method) {
+                        VideoDetectionPipeline.Method.HTML5_VIDEO ->
+                            VideoDetectionPipeline.Result.PlayableSource(
+                                VideoDetectionPipeline.Candidate(source, mimeType = "video/mp4")
+                            )
+                        VideoDetectionPipeline.Method.HLS_STREAMING ->
+                            VideoDetectionPipeline.Result.PlayableSource(
+                                VideoDetectionPipeline.Candidate(source, mimeType = "application/x-mpegURL")
+                            )
+                        else -> VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onPlayable = { _, method, _, complete ->
+                handoffs += method
+                complete(false)
+            }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("mime-variant", 15L))
+
+        assertEquals(
+            listOf(VideoDetectionPipeline.Method.HTML5_VIDEO, VideoDetectionPipeline.Method.HLS_STREAMING),
+            handoffs
+        )
+    }
+
+    @Test
     fun ignoresDuplicateResultFromOneStrategy() {
         val attempted = mutableListOf<VideoDetectionPipeline.Method>()
         var playableCallbacks = 0
