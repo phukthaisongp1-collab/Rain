@@ -60,7 +60,7 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
-    fun methodFourUsesOnlySameOriginSafeRefererAndSkipsIframeSessions() {
+    fun methodFourUsesOnlySameOriginSafeRefererIncludingSameOriginIframeSessions() {
         val sameOrigin = attempt(
             3,
             session(
@@ -74,11 +74,44 @@ class DefaultVideoDetectionStrategiesTest {
         )
         val iframe = attempt(
             3,
-            session(rawSource = "https://media.example/iframe.mp4", isIframe = true)
+            session(
+                rawSource = "https://media.example/iframe.mp4",
+                pageUrl = "https://media.example/embed/watch",
+                isIframe = true
+            )
+        )
+        val crossOriginIframe = attempt(
+            3,
+            session(
+                rawSource = "https://cdn.example/iframe.mp4",
+                pageUrl = "https://media.example/embed/watch",
+                isIframe = true
+            )
         )
         assertTrue(sameOrigin is VideoDetectionPipeline.Result.SecurityRejected)
         assertEquals(VideoDetectionPipeline.Result.Unsupported, crossOrigin)
-        assertEquals(VideoDetectionPipeline.Result.NoMatch, iframe)
+        assertTrue(iframe is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, crossOriginIframe)
+    }
+
+    @Test
+    fun methodFourUsesOriginRootRefererForSameOriginIframeSource() {
+        var capturedHeaders = emptyMap<String, String>()
+        val result = attempt(
+            3,
+            session(
+                rawSource = "https://media.example/iframe.mp4",
+                pageUrl = "https://media.example/embed/watch?private=path",
+                isIframe = true
+            ),
+            sourceResolver = { url, headers, _, _ ->
+                capturedHeaders = headers
+                ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
+            }
+        )
+
+        assertTrue(result is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(mapOf("Referer" to "https://media.example/"), capturedHeaders)
     }
 
     @Test

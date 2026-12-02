@@ -201,10 +201,6 @@ internal object DefaultVideoDetectionStrategies {
             session: VideoDetectionPipeline.Session,
             callback: (VideoDetectionPipeline.Result) -> Unit
         ): VideoDetectionPipeline.Cancellation {
-            if (session.isIframe) {
-                callback(VideoDetectionPipeline.Result.NoMatch)
-                return VideoDetectionPipeline.Cancellation { }
-            }
             val source = session.rawSource.trim()
             if (source.isNotBlank()) {
                 return resolveWithSafeReferer(session, source, source, callback)
