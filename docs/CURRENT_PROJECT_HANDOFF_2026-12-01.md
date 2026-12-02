@@ -452,7 +452,7 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 - **PR:** #93, https://github.com/phukthaisongp1-collab/Rain/pull/93
 - **Branch:** feature/rain-player-eight-method-pipeline
 - **Base:** approved specification merge b273274c290db311956fdb23e8d080c45e0bb049
-- **Latest application-source commit before this documentation synchronization:** 617d4c06828fc16f65203ed981c6102422c01a32
+- **Latest application-source commit before this documentation synchronization:** c15638e716944f74bc0fa38625197816cb54a002
 - **State:** Draft / open / not merged. Do not merge without explicit owner approval.
 - **Runtime order:** HTML5 Video → HLS → exact active-source network attribution → safe Referer fallback → consent-based external player → same-origin iframe → reviewed RAIN-owned player adapters → exact Blob source mapping / MSE feasibility.
 - **Coordinator:** app/src/main/java/com/rain/browser/player/VideoDetectionPipeline.kt
@@ -467,6 +467,8 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 - **Method 8:** exact fetch/XHR Blob-to-object-URL mapping with bounded mappings and revoke cleanup. MSE-only buffers are detected but not reconstructed; a public HLS manifest exposed by hls.js/Shaka is handled by method 7.
 - **Playback evidence:** Media3 first-frame rendering or audio-only position progression; method-specific startup evidence windows (8–12 seconds) and a 14-second coordinator handoff guard. A detected URL or STATE_READY alone is not success.
 - **Security handling:** URL, DNS/socket and redirect policy failures use typed MediaSourceSecurityException outcomes; both the original element URL and resolved candidate URL are checked so redirect aliases cannot be re-offered to method 5. No credential or page-derived header forwarding.
+- **Method 4 iframe handling:** confirmed same-origin iframe media may use the origin-root Referer; cross-origin iframe Referer remains blocked.
+- **External lifecycle:** tab/session cancellation while an external player is suspended clears the pending session ID and stale pause target.
 - **Duplicate/session handling:** source+safe-header+MIME candidate dedupe; stale bridge callback guard; cancellation/generation checks; Activity-owned timeout executor; website restore after failure/exhaustion.
 - **Tests:** added per-strategy successful candidate tests through an injectable resolver, safe-header policy tests, duplicate observation/candidate tests, timeout/retry/fallback tests, same-origin/cross-origin iframe probes, Video.js/JW Player/hls.js/Shaka adapters, fetch/XHR Blob mapping, object URL revocation and MSE fail-closed coverage; additional tests cover external fallback for native-unsupported media, active-source lookup, security rejection propagation, blocked re-prompt and MIME-variant retry.
 - **CI:** Android Build #1355 failed on earlier head 3188720b4b2c89ba7e67a5a0b213b398808e7486 because WebViewFactory.kt lacked the HlsPlaylistUrlPolicy import. The import was fixed afterward; later source/test commits followed. No check run is associated with the latest application-source head f4399fac04c6a42b592b039adbd550e28f308024 at this handoff checkpoint. Exact final-head CI remains pending. Do not use earlier passing builds as final acceptance.

@@ -333,7 +333,7 @@ The following is the current source-level classification. "Implemented" means th
 
 This entry records source-level corrections made after the Section 10 audit. It does not claim exact-head CI or website/device acceptance.
 
-- **Latest application-source commit before this documentation synchronization:** `617d4c06828fc16f65203ed981c6102422c01a32`.
+- **Latest application-source commit before this documentation synchronization:** `c15638e716944f74bc0fa38625197816cb54a002`.
 - **Method 5 external fallback:** now validates a bounded response prefix and redirect chain with the existing HlsHttpClient screened DNS/socket path. This is independent of Media3 container/codec support, so a safe direct-media source that RAIN cannot decode can still be offered to VLC/MX Player/1DM+ after explicit consent. HTML/login pages, DASH and HLS manifests are blocked; HLS remains on the native method-2 path because the full segment/key/variant redirect graph is not yet validated for external handoff.
 - **External privacy/security:** no WebView cookies, Referer, Authorization, bearer token, signed query or other page-derived headers are sent externally. Credential-bearing URLs, private/reserved destinations and blocked redirects are rejected before the chooser.
 - **Security outcome propagation:** URL, DNS/socket and redirect policy failures use a typed `MediaSourceSecurityException`; the coordinator records source identities and will not offer a rejected original element URL or its redirected final URL to the external-player method or retry it through another native strategy.

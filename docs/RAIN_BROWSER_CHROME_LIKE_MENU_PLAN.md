@@ -1165,11 +1165,13 @@ This section supersedes the implementation classification in Section 48 while pr
 
 This section supersedes the source-head and method-5 details in Section 48.2 while preserving its earlier implementation record.
 
-- **Latest application-source commit before this documentation synchronization:** `617d4c06828fc16f65203ed981c6102422c01a32`.
+- **Latest application-source commit before this documentation synchronization:** `c15638e716944f74bc0fa38625197816cb54a002`.
 - **Method 5 — External Players:** independent safe-source validation now permits an active public direct-media HTTP(S) URL to be offered even when its container/codec is not supported by Media3. Validation uses a bounded response prefix, existing HlsHttpClient transport, screened DNS/socket addresses and redirect policy; the chooser is shown only after explicit user confirmation. HTML/login pages, DASH and HLS manifests are blocked. HLS remains native-only in this pass because a complete segment/key/variant redirect graph cannot be guaranteed by a single external URL preflight.
 - **External privacy boundary:** no cookies, Referer, Authorization, bearer tokens, signed query values or page-derived headers are passed to external apps. Tokenized URLs, private/reserved addresses and blocked redirects fail closed.
 - **Security rejection:** a typed security exception distinguishes blocked URL/DNS/socket/redirect destinations from ordinary unsupported formats. The coordinator checks both the original element URL and the resolved candidate URL, so a redirect alias cannot re-offer a source rejected by an earlier method.
 - **Candidate identity:** de-duplication includes exact source, sanitized header fingerprint and MIME type, allowing a legitimate different MIME interpretation while preventing identical repeat handoffs.
+- **Method 4 iframe capability:** same-origin iframe sources may use the origin-root Referer when the iframe/page/media origin is confirmed equal; cross-origin iframe Referer is never forwarded.
+- **External lifecycle cleanup:** cancelling a tab/session while an external player is suspended clears the pending external session ID and stale pause target so a later Activity result cannot resume an obsolete pipeline.
 - **Lifecycle:** the pipeline uses the Activity-owned timeout executor and releases it with Activity destruction.
 - **Additional tests:** method-5 external fallback for a native-unsupported container; active-video source lookup for empty fullscreen payload; security rejection propagation; no external prompt for rejected sources; MIME-variant candidate retry.
 - **Current head:** documentation is being synchronized after the source changes. Exact-head CI has not yet run on the latest source head; earlier Build #1352 and #1355 results are historical and do not satisfy the final gate.
