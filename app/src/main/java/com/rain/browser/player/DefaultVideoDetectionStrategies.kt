@@ -242,7 +242,7 @@ internal object DefaultVideoDetectionStrategies {
                 validationExecutor = validationExecutor,
                 sourceProvider = sourceProvider,
                 sourceResolver = sourceResolver,
-                includeSafeHeaders = true,
+                includeSafeHeaders = false,
                 callback = callback
             ) { observation ->
                 when {

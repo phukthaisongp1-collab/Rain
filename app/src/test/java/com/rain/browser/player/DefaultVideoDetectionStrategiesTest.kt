@@ -102,7 +102,7 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
-    fun methodSevenUsesOnlyReviewedVideoJsOrJwPlayerAdapters() {
+    fun methodSevenUsesOnlyReviewedVideoJsJwHlsJsOrShakaAdapters() {
         val url = "https://media.example/adapter-video.mp4?token=private"
         val supported = attempt(
             6,
@@ -162,6 +162,28 @@ class DefaultVideoDetectionStrategiesTest {
             val candidate = (result as VideoDetectionPipeline.Result.PlayableSource).candidate
             val expectedMime = if (index == 1 || index == 6) "application/x-mpegURL" else "video/mp4"
             assertEquals(expectedMime, candidate.mimeType)
+        }
+    }
+
+    @Test
+    fun iframeScriptAndBlobStrategiesNeverForwardPageHeaders() {
+        val source = "https://media.example/video.mp4"
+        val cases = listOf(
+            Triple(2, session(), FakeProvider(setOf(source), observation(source, "html5"))),
+            Triple(5, session(isIframe = true), FakeProvider(observation = observation(source, "same-origin-iframe"))),
+            Triple(6, session(), FakeProvider(observation = observation(source, "player-api", "videojs"))),
+            Triple(7, session(), FakeProvider(observation = observation(source, "blob-fetch")))
+        )
+
+        cases.forEach { (index, playbackSession, provider) ->
+            var capturedHeaders: Map<String, String>? = null
+            val result = attempt(index, playbackSession, provider) { url, headers, _ ->
+                capturedHeaders = headers
+                ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
+            }
+            assertTrue("Method ${index + 1} did not resolve: $result",
+                result is VideoDetectionPipeline.Result.PlayableSource)
+            assertEquals(emptyMap<String, String>(), capturedHeaders)
         }
     }
 
