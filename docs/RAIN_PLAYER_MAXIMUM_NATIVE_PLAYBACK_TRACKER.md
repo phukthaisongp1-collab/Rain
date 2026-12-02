@@ -15,7 +15,7 @@
 | Owner objective and fixed 1–8 order | Done — plan baseline | Consolidated in the master plan and technical specification |
 | Master plan and progress tracker | **Done — merged to main** | PR #94 merged after exact-head Android Build CI passed; merge commit `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | Eight-method implementation candidate | In progress — PR #93 | Source and tests are in the open PR; not counted as merged into `main` |
-| Integrated exact-head CI for PR #93 | **Pending after hardening changes** | Previous head `cfde078b86c9a0260ed353b9c33acd5a843762d7` passed run #1375; new ownership-hardening commits require fresh exact-head CI |
+| Integrated exact-head CI for PR #93 | **Pending after hardening changes** | Previous head `cfde078b86c9a0260ed353b9c33acd5a843762d7` passed run #1375; active-video ownership and GET-only Blob mapping hardening commits require fresh exact-head CI |
 | Website-specific acceptance | Not run | Requires supported real website fixtures |
 | Physical-device acceptance | Not run | Separate gate after an authorized update is installed and build/version recorded |
 | RAIN Player feature acceptance | Not complete | Requires all relevant acceptance gates and honest recording of unsupported cases |
@@ -33,7 +33,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | 5 | External Players | **In progress (PR)** | Explicit consent, chooser, cancel/no-app continuation, suspend/resume; screened direct-media URL/redirect validation; external query now requires exact session element/revision/source ownership | Verify VLC/MX Player/1DM+ compatibility, cancellation, return, repeated prompt prevention and website recovery; never count as RAIN Player success |
 | 6 | Iframe Detection | **Partial (PR)** | Read-only same-origin iframe discovery; lookups are bound to the session element and no longer fall back to another active iframe video | Test same-origin cases and cross-origin fail-closed behavior; no broad bridge or origin-policy relaxation |
 | 7 | Browser Extensions / Userscripts techniques | **Partial (PR)** | RAIN-owned adapters for Video.js, JW Player, hls.js and Shaka public APIs; adapter lookup and Kotlin handoff require exact active element ID/revision/source | Validate each adapter on real supported fixtures and ensure no arbitrary scripts, desktop-extension claims, DASH/DRM bypass or wrong-element attribution |
-| 8 | Blob / MSE | **Partial (PR)** | Exact fetch/XHR Blob-to-object-URL mapping with bounded tracking and cleanup; Blob query requires exact session element ID/revision/source | Test exact source mapping/revocation; opaque Blob and MSE-only buffer reconstruction remain unsupported unless exact safe original source can be proven |
+| 8 | Blob / MSE | **Partial (PR)** | Exact fetch/XHR Blob-to-object-URL mapping with bounded tracking and cleanup; Blob query requires exact session element ID/revision/source; only GET fetch/XHR Blob responses are mapped as replayable sources | Test exact source mapping/revocation; opaque Blob and MSE-only buffer reconstruction remain unsupported unless exact safe original source can be proven |
 
 ## 3. Coordinator, lifecycle and playback proof
 
@@ -60,7 +60,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | External-player tests | In progress (PR) | Consent, no app, cancel, launch, return, unsupported container, blocked redirect |
 | Iframe tests | In progress (PR) | Same-origin supported; cross-origin blocked |
 | Adapter tests | In progress (PR) | Video.js, JW Player, hls.js, Shaka; wrong/ambiguous element rejected |
-| Blob/MSE tests | In progress (PR) | Exact fetch/XHR mapping and revoke cleanup; opaque Blob/MSE fail closed |
+| Blob/MSE tests | In progress (PR) | Exact GET fetch/XHR mapping and revoke cleanup; POST Blob responses and opaque Blob/MSE fail closed |
 | Lint + Android build + unit tests | Not verified for current PR head | Exact-head CI must pass |
 | Android 16 instrumentation + install/launch smoke | Not verified for current PR head | Exact-head CI must pass |
 | Website-specific acceptance | Not run | Record site, test case, result and limitation without storing private URLs/tokens |
@@ -72,7 +72,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 |---:|---|---|---|
 | 1 | Merge the documentation-only plan/tracker PR | Canonical plan and tracker are on `main`; PR #94 exact-head CI passed | **Done** |
 | 2 | Inspect PR #93 current head, changed files, source diff and exact-head CI | Audited 33 changed files and current source/test diff; prior exact-head run #1375 passed | **Done — baseline audit** |
-| 3 | Review/fix only evidence-backed PR #93 gaps | Added exact active-element ID, source-revision and element-source ownership checks to native and external query paths; removed unrelated active-video fallback from bridge lookups | **In progress (PR)** |
+| 3 | Review/fix only evidence-backed PR #93 gaps | Added exact active-element ID, source-revision and element-source ownership checks to native and external query paths; removed unrelated active-video fallback from bridge lookups; restricted Blob source mapping to GET responses and added POST regression fixtures | **In progress (PR)** |
 | 4 | Close method 3 attribution gaps where safe evidence exists | Reduce false-positive media selection; otherwise document tested diagnostic-only limit | Pending |
 | 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | Pending |
 | 6 | Run integrated exact-head CI after the final source change | Prove the exact code under review builds and passes automated tests | Pending |
@@ -106,4 +106,4 @@ A method being unsupported by design does not automatically block completion if 
 
 ## 8. Change log
 
-- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths. Added unit and Android WebView instrumentation regression coverage. PR #93 remains open and its new exact-head CI is pending. Website acceptance and physical-device acceptance remain separate gates.
+- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. PR #93 remains open and its new exact-head CI is pending. Website acceptance and physical-device acceptance remain separate gates.
