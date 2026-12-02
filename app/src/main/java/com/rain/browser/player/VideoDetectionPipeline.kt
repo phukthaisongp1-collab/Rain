@@ -332,9 +332,7 @@ internal class VideoDetectionPipeline(
                     awaitUninterruptibly(handoffRegistrationCompleted)
                     if (nativeCancellationStarted.compareAndSet(false, true)) {
                         try {
-                            runCatching {
-                                nativeHandoffCancellation.getAndSet(null)?.cancel()
-                            }
+                            nativeHandoffCancellation.getAndSet(null)?.cancel()
                         } finally {
                             nativeCancellationCompleted.countDown()
                         }
@@ -349,9 +347,26 @@ internal class VideoDetectionPipeline(
                                 state.activeCancellation = null
                             }
                         }
-                        handoffCancellation.cancel()
+                        val cleanupFailure = runCatching {
+                            handoffCancellation.cancel()
+                        }.exceptionOrNull()
                         if (!isActive(state)) {
                             discardIfStale(state)
+                            return@schedule
+                        }
+                        if (cleanupFailure != null) {
+                            synchronized(state) {
+                                state.cancelled.set(true)
+                                state.activeCancellation = null
+                            }
+                            activeRuns.remove(state.session.id, state)
+                            diagnostic(
+                                state,
+                                method,
+                                "handoff_cleanup_failed",
+                                elapsedMillis(handoffStartedAt),
+                                "cleanup_failed"
+                            )
                             return@schedule
                         }
                         diagnostic(
