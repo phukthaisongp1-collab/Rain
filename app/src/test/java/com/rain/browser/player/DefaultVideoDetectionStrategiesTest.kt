@@ -211,6 +211,39 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
+    fun html5AndHlsStrategiesQueryTheActiveVideoWhenFullscreenPayloadHasNoSource() {
+        val directSource = "https://media.example/video.mp4"
+        val hlsSource = "https://media.example/live/stream"
+        val html5 = attempt(
+            0,
+            session(),
+            FakeProvider(observation = observation(directSource, "html5", mimeType = "video/mp4"))
+        )
+        val hls = attempt(
+            1,
+            session(),
+            FakeProvider(
+                observation = observation(
+                    hlsSource,
+                    "html5",
+                    mimeType = "application/vnd.apple.mpegurl"
+                )
+            )
+        )
+
+        assertTrue(html5 is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(
+            VideoPlaybackFormat.MP4,
+            (html5 as VideoDetectionPipeline.Result.PlayableSource).candidate.format
+        )
+        assertTrue(hls is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(
+            VideoPlaybackFormat.HLS,
+            (hls as VideoDetectionPipeline.Result.PlayableSource).candidate.format
+        )
+    }
+
+    @Test
     fun methodTwoRecognizesExtensionlessHlsUsingTheDeclaredMimeType() {
         val source = "https://media.example/live/stream"
         val session = session(

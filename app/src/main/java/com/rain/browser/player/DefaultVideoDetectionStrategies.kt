@@ -37,6 +37,7 @@ internal object DefaultVideoDetectionStrategies {
             validationExecutor = validationExecutor,
             source = { it.rawSource },
             elementSource = { it.rawSource },
+            sourceProvider = sourceProvider,
             acceptsSource = { session, source ->
                 (source.startsWith("http://", true) || source.startsWith("https://", true)) &&
                     !HlsPlaylistUrlPolicy.isCandidate(source, session.mimeType)
@@ -50,6 +51,7 @@ internal object DefaultVideoDetectionStrategies {
             validationExecutor = validationExecutor,
             source = { it.rawSource },
             elementSource = { it.rawSource },
+            sourceProvider = sourceProvider,
             acceptsSource = { session, source -> HlsPlaylistUrlPolicy.isCandidate(source, session.mimeType) },
             acceptsFormat = { it == VideoPlaybackFormat.HLS },
             sourceResolver = sourceResolver
@@ -98,6 +100,7 @@ internal object DefaultVideoDetectionStrategies {
         private val validationExecutor: ExecutorService,
         private val source: (VideoDetectionPipeline.Session) -> String,
         private val elementSource: (VideoDetectionPipeline.Session) -> String,
+        private val sourceProvider: VideoDetectionSourceProvider,
         private val acceptsSource: (VideoDetectionPipeline.Session, String) -> Boolean,
         private val acceptsFormat: (VideoPlaybackFormat) -> Boolean,
         private val sourceResolver: SourceResolver
@@ -107,7 +110,28 @@ internal object DefaultVideoDetectionStrategies {
             callback: (VideoDetectionPipeline.Result) -> Unit
         ): VideoDetectionPipeline.Cancellation {
             val rawSource = source(session).trim()
-            if (rawSource.isBlank() || !acceptsSource(session, rawSource)) {
+            if (rawSource.isBlank()) {
+                return queryAndResolve(
+                    session = session,
+                    query = VideoDetectionSourceProvider.Query.ACTIVE_VIDEO,
+                    validationExecutor = validationExecutor,
+                    sourceProvider = sourceProvider,
+                    sourceResolver = sourceResolver,
+                    includeSafeHeaders = false,
+                    callback = callback
+                ) { observation ->
+                    val observedSource = observation.sourceUrl.trim()
+                    val observedMimeType = observation.mimeType.orEmpty().ifBlank { session.mimeType }
+                    if (observedSource.isBlank() ||
+                        !acceptsSource(session.copy(mimeType = observedMimeType), observedSource)
+                    ) {
+                        VideoDetectionPipeline.Result.NoMatch
+                    } else {
+                        null
+                    }
+                }
+            }
+            if (!acceptsSource(session, rawSource)) {
                 callback(VideoDetectionPipeline.Result.NoMatch)
                 return VideoDetectionPipeline.Cancellation { }
             }
