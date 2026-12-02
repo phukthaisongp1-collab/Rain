@@ -790,6 +790,6 @@ The Online detection pipeline is tracked separately in RAIN_PLAYER_EIGHT_METHOD_
 - Methods 1–8 are sequential: HTML5, HLS, exact active-source network attribution, safe Referer fallback, consent-based external player, same-origin iframe, reviewed in-app player adapters, exact Blob source mapping/MSE feasibility.
 - Cookies, Authorization, bearer tokens, signed credentials, DRM, paywall bypass and opaque MSE buffer extraction remain prohibited.
 - Cross-origin iframe access remains blocked. Opaque Blob/MSE without an exact public source remains unsupported by design.
-- Current implementation and test status is recorded in the master tracker Section 48.2 and the current handoff Section 16. Exact-head CI remains the GitHub completion gate; real-device acceptance remains post-update only.
+- Current implementation and test status is recorded in the master tracker Section 48.3 and the current handoff Section 16. Exact-head CI remains the GitHub completion gate; real-device acceptance remains post-update only.
 - This Online pipeline does not authorize a change to Offline Save consent, package validation, storage, repository state transitions or the established Release workflow.
 

@@ -1159,3 +1159,19 @@ This section supersedes the implementation classification in Section 48 while pr
 - **Physical-device gate:** Not run. It remains separate and starts only after the authorized app update is installed and its build/version is recorded.
 - **Protected boundaries:** no Keystore, Signing Certificate, Application ID, version metadata, Release workflow, Official APK, tag or merge change. PR #93 remains unmerged until the owner reviews the completed evidence and explicitly approves merge.
 
+
+
+## 48.3. PR #93 external fallback and security classification correction — 2026-12-03
+
+This section supersedes the source-head and method-5 details in Section 48.2 while preserving its earlier implementation record.
+
+- **Latest application-source commit before this documentation synchronization:** `f4399fac04c6a42b592b039adbd550e28f308024`.
+- **Method 5 — External Players:** independent safe-source validation now permits an active public HTTP(S) video URL to be offered even when its container/codec is not supported by Media3. Validation uses the existing HlsHttpClient transport, screened DNS/socket addresses and redirect policy; the chooser is shown only after explicit user confirmation.
+- **External privacy boundary:** no cookies, Referer, Authorization, bearer tokens, signed query values or page-derived headers are passed to external apps. Tokenized URLs, private/reserved addresses and blocked redirects fail closed.
+- **Security rejection:** a typed security exception distinguishes blocked URL/DNS/socket/redirect destinations from ordinary unsupported formats. A rejected source cannot be re-offered by method 5 or retried by a later strategy.
+- **Candidate identity:** de-duplication includes exact source, sanitized header fingerprint and MIME type, allowing a legitimate different MIME interpretation while preventing identical repeat handoffs.
+- **Lifecycle:** the pipeline uses the Activity-owned timeout executor and releases it with Activity destruction.
+- **Additional tests:** method-5 external fallback for a native-unsupported container; active-video source lookup for empty fullscreen payload; security rejection propagation; no external prompt for rejected sources; MIME-variant candidate retry.
+- **Current head:** documentation is being synchronized after the source changes. Exact-head CI has not yet run on the latest source head; earlier Build #1352 and #1355 results are historical and do not satisfy the final gate.
+- **Physical-device acceptance:** Not run. Batch G E73–E85 remains post-update only.
+- **PR #93:** Draft/open/unmerged. Do not merge, publish an Official APK, change app identity/signing or alter Release workflow without separate approval.

@@ -418,6 +418,8 @@ Run these cases only after the authorized update is installed over the existing 
 - [ ] E81 / PIPE-09: Force methods 1–8 to return no match in sequence. Confirm strict order, one attempt at a time, method-specific timeout/fall-through, no duplicate same-source handoff, and immediate stop after first actual Media3 playback evidence.
 - [ ] E82 / PIPE-10: Change source, switch tabs, navigate, exit fullscreen and close the tab while validation/player startup is pending. Confirm old callbacks are ignored, pending requests/players are released, and website playback is restored only for the same still-active source/session.
 - [ ] E83 / PIPE-11: Force native playback failure at each supported method. Confirm no simultaneous audio/video, website restoration, truthful diagnostics, and no retry of a security-rejected source through another method.
+- [ ] E84 / PIPE-05: Use a public video source whose container/codec is not supported by Media3 but whose URL/redirect chain is publicly accessible. Confirm method 5 offers it only after consent, launches the chosen external handler, sends no page-derived headers, and does not report native success.
+- [ ] E85 / PIPE-05/07: Test external-source preflight with a tokenized URL, a private/reserved DNS destination, and a redirect to a private/reserved destination. Confirm each is blocked before the chooser and the rejected source is not retried through another method.
 
 **Evidence record:** attach fixture/site, method, source category (never full signed URL), device/API level, app build, observed result, log reason code and pass/fail. Record external-app availability and Media3 decoder/first-frame evidence. Never include cookies, authorization headers, tokenized URLs or personal page data in the evidence.
 
