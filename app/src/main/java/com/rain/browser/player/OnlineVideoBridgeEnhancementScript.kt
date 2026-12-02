@@ -561,6 +561,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                             var input = arguments[0];
                             var requestedUrl = typeof input === 'string' ? input :
                                 (input && typeof input.url === 'string' ? input.url : '');
+                            var init = arguments[1] || {};
+                            var requestMethod = String(init.method || (input && input.method) || 'GET').toUpperCase();
                             try {
                                 requestedUrl = requestedUrl
                                     ? new view.URL(requestedUrl, view.document.baseURI).toString()
@@ -569,6 +571,7 @@ internal object OnlineVideoBridgeEnhancementScript {
                                 requestedUrl = '';
                             }
                             return originalFetch.apply(this, arguments).then(function (response) {
+                                if (requestMethod !== 'GET') return response;
                                 var responseUrl = response.url || requestedUrl;
                                 if (!isHttpUrl(responseUrl, view.document.baseURI)) return response;
                                 try {
@@ -597,6 +600,7 @@ internal object OnlineVideoBridgeEnhancementScript {
                         var originalXhrOpen = xhrPrototype.open;
                         var originalXhrSend = xhrPrototype.send;
                         xhrPrototype.open = function (method, url) {
+                            this.__rainRequestMethod = String(method || 'GET').toUpperCase();
                             try {
                                 this.__rainRequestUrl = new view.URL(url, view.document.baseURI).toString();
                             } catch (error) {
@@ -606,6 +610,7 @@ internal object OnlineVideoBridgeEnhancementScript {
                         };
                         xhrPrototype.send = function () {
                             this.addEventListener('load', function () {
+                                if (this.__rainRequestMethod !== 'GET') return;
                                 var responseUrl = this.responseURL || this.__rainRequestUrl || '';
                                 if (!isHttpUrl(responseUrl, view.document.baseURI)) return;
                                 if (this.responseType === 'blob') {
