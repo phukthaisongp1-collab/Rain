@@ -27,8 +27,8 @@ object VideoSourceValidator {
         requestHeaders: Map<String, String> = emptyMap(),
         cancellation: MediaRequestCancellation? = null
     ): ValidatedSource {
-        if (cancellation != null && !allowLoopbackForTests) {
-            return validateOnlineWithSecureTransport(rawUrl, requestHeaders, cancellation)
+        if (!allowLoopbackForTests) {
+            return validateWithSecureTransport(rawUrl, requestHeaders, cancellation)
         }
         var current = validatePublicUrl(rawUrl, allowLoopbackForTests)
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
@@ -139,13 +139,13 @@ object VideoSourceValidator {
         throw IllegalArgumentException("Unable to validate the video source redirect chain.")
     }
 
-    private fun validateOnlineWithSecureTransport(
+    private fun validateWithSecureTransport(
         rawUrl: String,
         requestHeaders: Map<String, String>,
-        cancellation: MediaRequestCancellation
+        cancellation: MediaRequestCancellation?
     ): ValidatedSource {
         val source = validatePublicUrl(rawUrl, allowLoopbackForTests = false)
-        cancellation.throwIfCancelled()
+        cancellation?.throwIfCancelled()
         val response = HlsHttpClient.getPrefix(
             rawUrl = source.toString(),
             maximumBytes = CONTAINER_PREFIX_BYTES,
