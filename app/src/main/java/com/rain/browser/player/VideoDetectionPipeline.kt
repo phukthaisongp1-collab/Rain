@@ -398,9 +398,7 @@ internal class VideoDetectionPipeline(
                     }
                     nativeHandoffCancellation.set(nativeCancellation)
                     handoffRegistrationCompleted.countDown()
-                    if (cancellationRequested.get()) {
-                        nativeHandoffCancellation.getAndSet(null)?.cancel()
-                    } else if (handoffDelivered.get()) {
+                    if (!cancellationRequested.get() && handoffDelivered.get()) {
                         if (!isActive(state) && !playbackConfirmed.get()) {
                             nativeHandoffCancellation.getAndSet(null)?.cancel()
                         } else {
