@@ -1,6 +1,8 @@
 package com.rain.browser.downloads
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoSourceValidatorSecurityTest {
@@ -25,6 +27,29 @@ class VideoSourceValidatorSecurityTest {
                 VideoSourceValidator.validateExternalSourceUrl(url)
             }
         }
+    }
+
+    @Test
+    fun externalPlayerPreflightRejectsWebPagesAndDashResponses() {
+        listOf(
+            "text/html; charset=utf-8",
+            "application/xhtml+xml",
+            "application/dash+xml",
+            "application/json"
+        ).forEach { contentType ->
+            org.junit.Assert.assertFalse(
+                VideoSourceValidator.isExternalContentTypeAllowed(contentType)
+            )
+        }
+        org.junit.Assert.assertTrue(
+            VideoSourceValidator.isExternalContentTypeAllowed("video/mp4")
+        )
+        org.junit.Assert.assertTrue(
+            VideoSourceValidator.isExternalContentTypeAllowed("application/vnd.apple.mpegurl")
+        )
+        org.junit.Assert.assertTrue(
+            VideoSourceValidator.isExternalContentTypeAllowed("application/octet-stream")
+        )
     }
 
     @Test

@@ -17,12 +17,21 @@ object VideoSourceValidator {
         cancellation: MediaRequestCancellation? = null
     ): String {
         cancellation?.throwIfCancelled()
-        return HlsHttpClient.getPrefix(
+        val response = HlsHttpClient.getPrefix(
             rawUrl = rawUrl,
             maximumBytes = 1,
             accept = "*/*",
             cancellation = cancellation
-        ).finalUrl
+        )
+        require(isExternalContentTypeAllowed(response.contentType)) {
+            "External player source is not a direct media response."
+        }
+        return response.finalUrl
+    }
+
+    internal fun isExternalContentTypeAllowed(contentType: String): Boolean {
+        val normalized = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
+        return normalized !in BLOCKED_EXTERNAL_CONTENT_TYPES
     }
 
     data class ValidatedSource(
@@ -263,6 +272,16 @@ object VideoSourceValidator {
         }
     }
 
+    private val BLOCKED_EXTERNAL_CONTENT_TYPES = setOf(
+        "text/html",
+        "application/xhtml+xml",
+        "application/dash+xml",
+        "application/xml",
+        "text/xml",
+        "application/json",
+        "text/javascript",
+        "application/javascript"
+    )
     private const val CONNECT_TIMEOUT_MILLIS = 8_000
     private const val READ_TIMEOUT_MILLIS = 8_000
     private const val ONLINE_CONNECT_TIMEOUT_MILLIS = 3_000
