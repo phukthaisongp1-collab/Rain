@@ -119,6 +119,29 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
+    fun methodSevenUsesHlsMimeHintForExtensionlessHlsJsSource() {
+        val source = "https://media.example/live/stream"
+        val result = attempt(
+            6,
+            session(),
+            FakeProvider(
+                observation = observation(
+                    source,
+                    "player-api",
+                    "hlsjs",
+                    "application/vnd.apple.mpegurl"
+                )
+            )
+        )
+
+        assertTrue(result is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(
+            VideoPlaybackFormat.HLS,
+            (result as VideoDetectionPipeline.Result.PlayableSource).candidate.format
+        )
+    }
+
+    @Test
     fun methodEightUsesExactBlobFetchMappingAndFailsClosedForMse() {
         val url = "https://media.example/blob-video.mp4?token=private"
         val blob = attempt(7, session(), FakeProvider(observation = observation(url, "blob-fetch")))
@@ -283,10 +306,15 @@ class DefaultVideoDetectionStrategiesTest {
         mimeType = mimeType
     )
 
-    private fun observation(source: String, kind: String, framework: String? = null) =
-        VideoDetectionSourceProvider.Observation(
+    private fun observation(
+        source: String,
+        kind: String,
+        framework: String? = null,
+        mimeType: String? = null
+    ) = VideoDetectionSourceProvider.Observation(
             sourceUrl = source,
             elementSource = "blob:https://media.example/element",
+            mimeType = mimeType,
             framework = framework,
             sourceKind = kind,
             elementId = "video-1",

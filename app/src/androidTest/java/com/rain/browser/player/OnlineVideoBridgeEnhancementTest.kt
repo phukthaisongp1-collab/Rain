@@ -286,6 +286,7 @@ class OnlineVideoBridgeEnhancementTest {
 
         assertEquals("https://media.example.invalid/live/master.m3u8", result.getString("source"))
         assertEquals("hlsjs", result.getString("framework"))
+        assertEquals("application/vnd.apple.mpegurl", result.getString("mimeType"))
         assertEquals("player-api", result.getString("sourceKind"))
     }
 
