@@ -6,6 +6,16 @@ import org.junit.Test
 class VideoSourceValidatorSecurityTest {
 
     @Test
+    fun onlineValidationRejectsPrivateAddressBeforeOpeningTheConnection() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VideoSourceValidator.validate(
+                "http://127.0.0.1/video.mp4",
+                cancellation = MediaRequestCancellation()
+            )
+        }
+    }
+
+    @Test
     fun rejectsSensitiveAndSignedQueryParametersBeforeOpeningTheConnection() {
         val blockedUrls = listOf(
             "http://localhost/video.mp4?hdnea=secret",

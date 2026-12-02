@@ -44,7 +44,8 @@ class HlsHttpClientRequestHeadersTest {
         assertTrue(resolved.httpRequestHeaders.keys.none {
             it.equals("Cookie", true) ||
                 it.equals("Authorization", true) ||
-                it.equals("X-Api-Key", true)
+                it.equals("X-Api-Key", true) ||
+                it.equals("X-Custom-Auth", true)
         })
     }
 }

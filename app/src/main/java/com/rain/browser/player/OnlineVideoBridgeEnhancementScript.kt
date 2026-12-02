@@ -1,7 +1,7 @@
 package com.rain.browser.player
 
 /**
- * Read-only, same-origin iframe and player-adapter bridge extensions.
+ * Passive same-origin iframe, player-adapter and Blob-source bridge extensions.
  *
  * The script never reads cross-origin documents, injects into cross-origin
  * frames, reads cookies/headers, or extracts MediaSource buffers.
