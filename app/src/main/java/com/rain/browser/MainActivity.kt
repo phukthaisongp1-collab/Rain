@@ -3969,7 +3969,10 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (cancelled.compareAndSet(false, true)) {
                 val cleanupFailure = AtomicReference<Throwable?>(null)
                 val cleanup = {
-                    val resumeWebsite = shouldResumeWebsite()
+                    val resumeWebsite = runCatching { shouldResumeWebsite() }.getOrElse {
+                        cleanupFailure.compareAndSet(null, it)
+                        false
+                    }
                     if (onlinePlayerHandoffKey == handoffKey) {
                         runCatching {
                             closeOnlinePlayer(restoreWebVideo = false)
