@@ -346,3 +346,12 @@ This entry records source-level corrections made after the Section 10 audit. It 
 - **Verification:** Android Build Run #1388 passed on exact PR head `3da8318ec3e05f408d4a83107dc99d3809ea76d1`, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke. Earlier successful/failed runs are not substitutes.
 - **Physical-device and website acceptance:** Not run; remain separate until the authorized update is installed and its build/version recorded.
 - **PR #93:** Draft/open/unmerged. No merge, Official APK, app identity, signing or Release workflow change is authorized.
+
+
+### 11.4 Latest exact-head verification — 2026-12-03
+
+- **Source head:** `0772dd79e708c11e5efb840e22b2544eec17cbad`.
+- **Android Build Run #1391:** passed on this exact PR head. Lint, debug APK build, unit tests, Android 16 instrumentation and install/launch smoke all succeeded.
+- **Method 5 hardening included in this head:** external-player preflight rejects `text/*` responses and HTML/XML/JSON-style response prefixes even when the server labels the body as generic binary data. Regression fixtures also verify malformed/mislabeled web payloads, valid binary prefixes and empty response prefixes.
+- **PR #93:** remains open and unmerged. This CI result does not authorize merging, publishing an Official APK or changing signing/release configuration.
+- **Remaining acceptance:** website-specific compatibility and physical-device testing have not been performed; keep them separate from GitHub CI and perform device testing only after an authorized update is installed.

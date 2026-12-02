@@ -15,7 +15,7 @@
 | Owner objective and fixed 1–8 order | Done — plan baseline | Consolidated in the master plan and technical specification |
 | Master plan and progress tracker | **Done — merged to main** | PR #94 merged after exact-head Android Build CI passed; merge commit `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | Eight-method implementation candidate | In progress — PR #93 | Source and tests are in the open PR; not counted as merged into `main` |
-| Integrated exact-head CI for PR #93 | **Passed — current head `3da8318`** | Android Build Run #1388 passed on exact head `3da8318`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke all completed successfully |
+| Integrated exact-head CI for PR #93 | **Passed — source head `0772dd7`** | Android Build Run #1391 passed on exact head `0772dd79e708c11e5efb840e22b2544eec17cbad`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke completed successfully |
 | Website-specific acceptance | Not run | Requires supported real website fixtures |
 | Physical-device acceptance | Not run | Separate gate after an authorized update is installed and build/version recorded |
 | RAIN Player feature acceptance | Not complete | Requires all relevant acceptance gates and honest recording of unsupported cases |
@@ -26,7 +26,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 
 | # | Method | Candidate implementation status | What is already present in PR #93 | Remaining work / next action |
 |---:|---|---|---|---|
-| 1 | HTML5 Video Detection | **In progress (PR)** | Active HTML5 source detection; dynamic video insertion and source mutation; exact source routed to existing resolver | Verify exact-head CI; validate real website behavior, source changes and active-video ownership; record website/device evidence |
+| 1 | HTML5 Video Detection | **In progress (PR)** | Active HTML5 source detection; dynamic video insertion and source mutation; exact source routed to existing resolver | Validate real website behavior, source changes and active-video ownership; record website/device evidence |
 | 2 | HLS Streaming | **In progress (PR)** | Exact active-video HLS candidate; existing playlist fetch/validation, secure transport and Media3 HLS path | Verify redirect/playlist edge cases and device/website playback; do not treat arbitrary observed M3U8 as playable |
 | 3 | Network Video Detection | **Partial (PR)** | Bounded passive GET observation; main-frame navigations excluded; subresource candidates promoted only on exact URL equality with the current active-video source and matching element/session evidence | Validate real-site attribution against ads, preload, background audio, unrelated requests and multiple videos. WebView request callbacks do not expose reliable owning-element identity; retain fail-closed behavior where exact correlation is unavailable |
 | 4 | HTTP Headers / Referer / Cookies | **Partial (PR)** | Narrow same-origin HTTPS origin-only Referer policy for eligible same-origin sources/iframe media | Verify exact scope and tests; no cookies, Authorization, bearer tokens, signed credentials or cross-origin Referer; do not broaden policy without owner approval |
@@ -61,8 +61,8 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | Iframe tests | In progress (PR) | Same-origin supported; cross-origin blocked |
 | Adapter tests | In progress (PR) | Video.js, JW Player, hls.js, Shaka; wrong/ambiguous element rejected |
 | Blob/MSE tests | In progress (PR) | Exact GET fetch/XHR mapping and revoke cleanup; POST Blob responses and opaque Blob/MSE fail closed |
-| Lint + Android build + unit tests | **Passed — `3da8318`** | Android Build Run #1388 completed successfully on exact PR head |
-| Android 16 instrumentation + install/launch smoke | **Passed — `3da8318`** | Android Build Run #1388 completed successfully on exact PR head |
+| Lint + Android build + unit tests | **Passed — `0772dd7`** | Android Build Run #1391 completed successfully on exact PR head |
+| Android 16 instrumentation + install/launch smoke | **Passed — `0772dd7`** | Android Build Run #1391 completed successfully on exact PR head |
 | Website-specific acceptance | Not run | Record site, test case, result and limitation without storing private URLs/tokens |
 | Physical-device acceptance | Not run | After authorized update installation; record device, app version/build and test results separately |
 
@@ -75,7 +75,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | 3 | Review/fix only evidence-backed PR #93 gaps | Added exact active-element ID, source-revision and element-source ownership checks to native and external query paths; removed unrelated active-video fallback from bridge lookups; restricted Blob source mapping to GET responses; added POST regression fixtures and external response-prefix rejection for mislabeled web documents | **In progress (PR)** |
 | 4 | Close method 3 attribution gaps where safe evidence exists | Exclude main-frame navigations and retain exact active-source matching; WebView cannot reliably identify the owning element for arbitrary requests | In progress (PR) |
 | 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | Pending |
-| 6 | Run integrated exact-head CI after the final source change | Prove the exact code under review builds and passes automated tests | Pending |
+| 6 | Run integrated exact-head CI after the final source change | Android Build Run #1391 passed on source head `0772dd7`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke succeeded | **Done for current source head** |
 | 7 | Run website-specific acceptance cases | Confirm practical playback coverage and website fallbacks | Pending |
 | 8 | Run physical-device acceptance after an authorized update is installed | Confirm actual device behavior; do not mix this status with GitHub progress | Pending |
 
@@ -106,4 +106,4 @@ A method being unsupported by design does not automatically block completion if 
 
 ## 8. Change log
 
-- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. External-player preflight now also rejects HTML/XML/JSON payload prefixes even when mislabeled as generic binary content. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`. Website acceptance and physical-device acceptance remain separate gates.
+- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. External-player preflight now also rejects HTML/XML/JSON payload prefixes even when mislabeled as generic binary content. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`; the subsequent external-response validation and regression-fixture corrections were verified by Run #1391 on `0772dd7`. Website acceptance and physical-device acceptance remain separate gates.
