@@ -3967,17 +3967,18 @@ class MainActivity : Activity(), WebViewCallbacks {
 
         val cancellation = VideoDetectionPipeline.Cancellation {
             if (cancelled.compareAndSet(false, true)) {
+                val cleanupFailure = AtomicReference<Throwable?>(null)
                 val cleanup = {
                     val resumeWebsite = shouldResumeWebsite()
                     if (onlinePlayerHandoffKey == handoffKey) {
-                        closeOnlinePlayer(
-                            restoreWebVideo = true,
-                            resumeWebsiteVideo = resumeWebsite
-                        )
-                    } else {
-                        // Restore after the already-enqueued pause script, even if its callback is pending.
-                        restoreWebsiteElement(pauseTarget, resume = resumeWebsite)
+                        runCatching {
+                            closeOnlinePlayer(restoreWebVideo = false)
+                        }.onFailure { cleanupFailure.compareAndSet(null, it) }
                     }
+                    // Restore after the already-enqueued pause script, even if its callback is pending.
+                    runCatching {
+                        restoreWebsiteElement(pauseTarget, resume = resumeWebsite)
+                    }.onFailure { cleanupFailure.compareAndSet(null, it) }
                     pendingOnlineHandoffs.remove(handoffKey)
                 }
                 if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -3996,6 +3997,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                     } catch (error: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
+                }
+                cleanupFailure.get()?.let {
+                    throw IllegalStateException("Native player handoff cleanup failed.", it)
                 }
             }
         }
