@@ -452,7 +452,7 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 - **PR:** #93, https://github.com/phukthaisongp1-collab/Rain/pull/93
 - **Branch:** feature/rain-player-eight-method-pipeline
 - **Base:** approved specification merge b273274c290db311956fdb23e8d080c45e0bb049
-- **Latest application-source commit before this documentation synchronization:** d2fead164df4bc48935dfe2b8af9bbde2b0b309c
+- **Latest application-source commit before this documentation synchronization:** 617d4c06828fc16f65203ed981c6102422c01a32
 - **State:** Draft / open / not merged. Do not merge without explicit owner approval.
 - **Runtime order:** HTML5 Video → HLS → exact active-source network attribution → safe Referer fallback → consent-based external player → same-origin iframe → reviewed RAIN-owned player adapters → exact Blob source mapping / MSE feasibility.
 - **Coordinator:** app/src/main/java/com/rain/browser/player/VideoDetectionPipeline.kt
@@ -461,7 +461,7 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 - **Method 2:** exact active HLS source through existing playlist fetcher, validators, secure HTTP client and Media3 HLS.
 - **Method 3:** bounded passive GET observations; only an exact URL match to the active video element can be promoted. Unrelated requests are never candidates.
 - **Method 4:** only the dedicated later fallback may send an HTTPS same-origin Referer reduced to the origin root. No cookies, Authorization, bearer tokens, signed credentials, session identifiers or other secrets are forwarded. Cross-origin redirects strip Referer. Methods 1–3 and 6–8 do not send page-derived headers.
-- **Method 5:** independently validates the active public HTTP(S) URL and redirect chain with screened DNS/socket transport, so safe sources unsupported by Media3's native container/codec set can still be offered to VLC/MX Player/1DM+ after explicit user consent. No cookies, Referer, Authorization, bearer tokens or signed query data are sent. Cancel/no compatible app continues at method 6; launching an external player suspends the pipeline and returning to RAIN revalidates the session and resumes. External playback is not native success.
+- **Method 5:** independently validates a bounded response prefix and redirect chain with screened DNS/socket transport, so safe direct-media sources unsupported by Media3's native container/codec set can still be offered to VLC/MX Player/1DM+ after explicit consent. HTML/login pages, DASH and HLS manifests are blocked; external HLS remains disabled until its complete resource graph can be validated. No cookies, Referer, Authorization, bearer tokens or signed query data are sent. Cancel/no compatible app continues at method 6; launching an external player suspends the pipeline and returning to RAIN revalidates the session and resumes. External playback is not native success.
 - **Method 6:** same-origin iframe discovery and exact-source validation; cross-origin iframe DOM/source remains blocked by design.
 - **Method 7:** reviewed read-only adapters for Video.js, JW Player, hls.js and Shaka, each tied to the exact active HTMLVideoElement. Ambiguous JW variants, unknown frameworks, DASH and DRM are not guessed or bypassed.
 - **Method 8:** exact fetch/XHR Blob-to-object-URL mapping with bounded mappings and revoke cleanup. MSE-only buffers are detected but not reconstructed; a public HLS manifest exposed by hls.js/Shaka is handled by method 7.

@@ -1165,8 +1165,8 @@ This section supersedes the implementation classification in Section 48 while pr
 
 This section supersedes the source-head and method-5 details in Section 48.2 while preserving its earlier implementation record.
 
-- **Latest application-source commit before this documentation synchronization:** `d2fead164df4bc48935dfe2b8af9bbde2b0b309c`.
-- **Method 5 — External Players:** independent safe-source validation now permits an active public HTTP(S) video URL to be offered even when its container/codec is not supported by Media3. Validation uses the existing HlsHttpClient transport, screened DNS/socket addresses and redirect policy; the chooser is shown only after explicit user confirmation.
+- **Latest application-source commit before this documentation synchronization:** `617d4c06828fc16f65203ed981c6102422c01a32`.
+- **Method 5 — External Players:** independent safe-source validation now permits an active public direct-media HTTP(S) URL to be offered even when its container/codec is not supported by Media3. Validation uses a bounded response prefix, existing HlsHttpClient transport, screened DNS/socket addresses and redirect policy; the chooser is shown only after explicit user confirmation. HTML/login pages, DASH and HLS manifests are blocked. HLS remains native-only in this pass because a complete segment/key/variant redirect graph cannot be guaranteed by a single external URL preflight.
 - **External privacy boundary:** no cookies, Referer, Authorization, bearer tokens, signed query values or page-derived headers are passed to external apps. Tokenized URLs, private/reserved addresses and blocked redirects fail closed.
 - **Security rejection:** a typed security exception distinguishes blocked URL/DNS/socket/redirect destinations from ordinary unsupported formats. The coordinator checks both the original element URL and the resolved candidate URL, so a redirect alias cannot re-offer a source rejected by an earlier method.
 - **Candidate identity:** de-duplication includes exact source, sanitized header fingerprint and MIME type, allowing a legitimate different MIME interpretation while preventing identical repeat handoffs.

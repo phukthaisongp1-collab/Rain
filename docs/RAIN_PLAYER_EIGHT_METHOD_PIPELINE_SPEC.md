@@ -147,7 +147,8 @@ Never allow two players to remain audible or visibly active for the same session
 - Evaluate installed compatible external players and test explicit URL handoff as a user-selected alternative.
 - This method is **not** a successful RAIN Player handoff and must never be reported as native RAIN playback.
 - Android external-app launch requires a clear user action/consent. No silent launch, no repeated chooser, and no automatic app switching.
-- Method 5 may offer the active video's exact public HTTP(S) source even when Media3 rejects its container/codec. It must validate the URL and redirect chain through RAIN's screened DNS/socket transport, without cookies, Referer, Authorization or other page-derived headers.
+- Method 5 may offer the active video's exact public direct-media HTTP(S) source even when Media3 rejects its container/codec. It validates a bounded response prefix and redirect chain through RAIN's screened DNS/socket transport, without cookies, Referer, Authorization or other page-derived headers.
+- HTML/login pages, DASH, and HLS manifests are not offered externally in this pass. HLS may reference many segment/key/variant hosts whose full redirect/DNS/socket graph cannot be guaranteed by a one-URL external handoff; HLS stays on the native validated method-2 path. Re-enable external HLS only after a separately reviewed complete resource-graph validation design exists.
 - If the URL is credential-bearing, resolves to a private/reserved address, redirects to a blocked destination, or requires protected access, do not offer it externally. If no compatible app exists, the user declines, or the external handoff is cancelled/fails, resume the same pipeline at method 6 without duplicating the active website session.
 - If the user launches an external player, suspend the in-app pipeline for that session; do not claim that methods 6–8 were executed during external playback. On return, require a fresh valid session check before any retry.
 - Preserve the website player as the recoverable fallback.
@@ -312,7 +313,7 @@ The following is the current source-level classification. "Implemented" means th
 | 2 — HLS | Exact active .m3u8 source, existing playlist fetch/validation, secure transport and Media3 HLS playback | Only public, validator-approved HLS; no DRM, tokenized URLs or DASH |
 | 3 — Network | Bounded passive GET registry plus exact equality with the active video's current source | No filename/timing inference; no attribution when the active element does not expose the same URL |
 | 4 — Headers | Dedicated later fallback with same-origin HTTPS origin-only Referer | No cookies, Authorization, tokens or cross-origin Referer; methods 1–3 and 6–8 send no page-derived headers |
-| 5 — External | Explicit confirmation, Android chooser, suspend/resume; independent public-URL/redirect validation allows safe sources outside Media3's native container set | External playback is never native success; app availability and real-device return behavior remain to verify |
+| 5 — External | Explicit confirmation, Android chooser, suspend/resume; screened direct-media URL/redirect validation works outside Media3's native container set | HLS/DASH/HTML are not externally offered; external playback is never native success |
 | 6 — Iframe | Read-only same-origin iframe discovery | Cross-origin DOM/source access remains blocked by design |
 | 7 — In-app adapters | Video.js, JW Player, hls.js and Shaka public-API adapters tied to the exact active media element | Unknown/ambiguous frameworks and DASH/DRM remain unsupported by design |
 | 8 — Blob/MSE | Exact fetch/XHR Blob-to-object-URL mapping with bounded storage and revoke cleanup | Opaque Blob and MSE-only buffer reconstruction remain unsupported by design |
@@ -332,8 +333,8 @@ The following is the current source-level classification. "Implemented" means th
 
 This entry records source-level corrections made after the Section 10 audit. It does not claim exact-head CI or website/device acceptance.
 
-- **Latest application-source commit before this documentation synchronization:** `d2fead164df4bc48935dfe2b8af9bbde2b0b309c`.
-- **Method 5 external fallback:** now validates the exact active public URL and redirect chain with the existing HlsHttpClient screened DNS/socket path. This is independent of Media3 container/codec support, so a safe source that RAIN cannot decode can still be offered to VLC/MX Player/1DM+ after explicit consent.
+- **Latest application-source commit before this documentation synchronization:** `617d4c06828fc16f65203ed981c6102422c01a32`.
+- **Method 5 external fallback:** now validates a bounded response prefix and redirect chain with the existing HlsHttpClient screened DNS/socket path. This is independent of Media3 container/codec support, so a safe direct-media source that RAIN cannot decode can still be offered to VLC/MX Player/1DM+ after explicit consent. HTML/login pages, DASH and HLS manifests are blocked; HLS remains on the native method-2 path because the full segment/key/variant redirect graph is not yet validated for external handoff.
 - **External privacy/security:** no WebView cookies, Referer, Authorization, bearer token, signed query or other page-derived headers are sent externally. Credential-bearing URLs, private/reserved destinations and blocked redirects are rejected before the chooser.
 - **Security outcome propagation:** URL, DNS/socket and redirect policy failures use a typed `MediaSourceSecurityException`; the coordinator records source identities and will not offer a rejected original element URL or its redirected final URL to the external-player method or retry it through another native strategy.
 - **Candidate de-duplication:** source identity, sanitized header fingerprint and MIME interpretation are included, so a genuine HLS-vs-direct media interpretation can be retried while identical handoffs remain suppressed.
