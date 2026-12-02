@@ -15,7 +15,7 @@
 | Owner objective and fixed 1–8 order | Done — plan baseline | Consolidated in the master plan and technical specification |
 | Master plan and progress tracker | **Done — merged to main** | PR #94 merged after exact-head Android Build CI passed; merge commit `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | Eight-method implementation candidate | In progress — PR #93 | Source and tests are in the open PR; not counted as merged into `main` |
-| Integrated exact-head CI for PR #93 | **Passed — source head `0772dd7`** | Android Build Run #1391 passed on exact head `0772dd79e708c11e5efb840e22b2544eec17cbad`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke completed successfully |
+| Integrated exact-head CI for PR #93 | **Pending on latest source** | The prior successful Run #1393 covered source head `4d89bfd`; Run #1396 was cancelled while checking an intermediate handoff-fix commit. Latest source commit is `e31627d55a8f8b2d438947d9528be57094227bde`; final exact-head CI must pass before this work can be marked verified |
 | Website-specific acceptance | **Target matrix prepared — in-app execution pending** | Seven owner-selected website domains are documented below; public-page structure has been inspected where accessible, but no RAIN Android playback result is claimed |
 | Physical-device acceptance | Not run | Separate gate after an authorized update is installed and build/version recorded |
 | RAIN Player feature acceptance | Not complete | Requires all relevant acceptance gates and honest recording of unsupported cases |
@@ -42,17 +42,17 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | One sequential coordinator, exact method order 1–8 | In progress (PR) | Present in PR #93; verify on exact head and test early success/fallback |
 | Typed strategy outcomes | In progress (PR) | Candidate/no-match/unsupported/retryable/user-action/security outcomes are represented; verify each branch |
 | Stop only on actual RAIN Player playback | In progress (PR) | Video first-frame or audio-only position progression is used; verify end-to-end behavior |
-| Session/generation guards and stale callback rejection | In progress (PR) | Present in candidate; verify source/tab/navigation/fullscreen/Activity lifecycle transitions |
+| Session/generation guards and stale callback rejection | In progress (PR) | Session-bound cancellation now reaches pending native handoff; late callbacks are ignored and stale player callbacks are keyed to the exact handoff. Verify on final exact-head CI and lifecycle cases |
 | Duplicate candidate and callback suppression | In progress (PR) | Source identity and safe-header fingerprint; test MIME-distinct legitimate candidate behavior |
 | External-player suspend/resume | In progress (PR) | Present in candidate; validate user cancel, app return and stale-session behavior |
-| Website playback restoration / no overlapping playback | In progress (PR) | Candidate restores on failed native handoff; verify failure paths and same-source checks |
+| Website playback restoration / no overlapping playback | In progress (PR) | Timeout/session cancellation releases the matching native player and restores the matching website element before Pipeline advances; verify CI and lifecycle behavior |
 | Privacy-safe diagnostic evidence | Partial | Sanitized method/result/reason diagnostics exist; audit boundedness and ensure no signed URL/query or secret leakage |
 
 ## 4. Verification tracker
 
 | Verification item | Status | Completion evidence required |
 |---|---|---|
-| Focused unit tests for coordinator and strategy contracts | In progress (PR) | Pass on exact final PR #93 head |
+| Focused unit tests for coordinator and strategy contracts | Added cancellation regression coverage (PR) | Timeout cancellation is asserted before method 2 starts; explicit session cancellation and late completion are covered. Final exact-head test result pending |
 | HTML5 WebView instrumentation | In progress (PR) | Dynamic insertion, source mutation, active source and lifecycle cases pass |
 | HLS website/fixture coverage | Not run / needs evidence | Realistic valid HLS and rejected/invalid playlist cases |
 | Network attribution negative cases | Not run / needs evidence | Ad, preload, background audio, unrelated request and multiple-video cases |
@@ -61,8 +61,8 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | Iframe tests | In progress (PR) | Same-origin supported; cross-origin blocked |
 | Adapter tests | In progress (PR) | Video.js, JW Player, hls.js, Shaka; wrong/ambiguous element rejected |
 | Blob/MSE tests | In progress (PR) | Exact GET fetch/XHR mapping and revoke cleanup; POST Blob responses and opaque Blob/MSE fail closed |
-| Lint + Android build + unit tests | **Passed — `0772dd7`** | Android Build Run #1391 completed successfully on exact PR head |
-| Android 16 instrumentation + install/launch smoke | **Passed — `0772dd7`** | Android Build Run #1391 completed successfully on exact PR head |
+| Lint + Android build + unit tests | Pending on final exact head | Previous successful runs cover earlier source commits only; final exact-head workflow result is required |
+| Android 16 instrumentation + install/launch smoke | Pending on final exact head | Must pass in the integrated workflow for the final PR head |
 | Website-specific acceptance | Not run | Record site, test case, result and limitation without storing private URLs/tokens |
 | Physical-device acceptance | Not run | After authorized update installation; record device, app version/build and test results separately |
 
@@ -100,10 +100,10 @@ The owner-selected websites below are the required real-site acceptance set for 
 |---:|---|---|---|
 | 1 | Merge the documentation-only plan/tracker PR | Canonical plan and tracker are on `main`; PR #94 exact-head CI passed | **Done** |
 | 2 | Inspect PR #93 current head, changed files, source diff and exact-head CI | Audited 33 changed files and current source/test diff; prior exact-head run #1375 passed | **Done — baseline audit** |
-| 3 | Review/fix only evidence-backed PR #93 gaps | Added exact active-element ID, source-revision and element-source ownership checks to native and external query paths; removed unrelated active-video fallback from bridge lookups; restricted Blob source mapping to GET responses; added POST regression fixtures and external response-prefix rejection for mislabeled web documents | **In progress (PR)** |
+| 3 | Review/fix only evidence-backed PR #93 gaps | Added ownership checks, GET-only Blob mapping, external response-prefix validation, and cancellable native handoff tied to session lifecycle; added timeout/cancel/late-callback regression tests | **In progress (PR); CI pending** |
 | 4 | Close method 3 attribution gaps where safe evidence exists | Exclude main-frame navigations and retain exact active-source matching; WebView cannot reliably identify the owning element for arbitrary requests | In progress (PR) |
 | 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | Pending |
-| 6 | Run integrated exact-head CI after the final source change | Android Build Run #1391 passed on source head `0772dd7`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke succeeded | **Done for current source head** |
+| 6 | Run integrated exact-head CI after the final source change | Run the configured Android Build workflow on the latest implementation and documentation commit; the prior Run #1396 was cancelled before final source head `e31627d` | Pending |
 | 7 | Run website-specific acceptance cases on the seven owner-selected sites | Execute the procedure in Section 5 and record per-site evidence; public-page inspection alone is not a pass | Pending — requires RAIN Android app execution |
 | 8 | Run physical-device acceptance after an authorized update is installed | Confirm actual device behavior; do not mix this status with GitHub progress | Pending |
 
@@ -135,3 +135,4 @@ A method being unsupported by design does not automatically block completion if 
 ## 9. Change log
 
 - **2026-12-03:** Added the seven-site owner-selected website acceptance matrix and a repeatable per-site test procedure. Public-page inspection identified watch-page fixtures and visible player workflows where accessible; all actual RAIN Browser website tests remain not run. Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. External-player preflight now also rejects HTML/XML/JSON payload prefixes even when mislabeled as generic binary content. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`; the subsequent external-response validation and regression-fixture corrections were verified by Run #1391 on `0772dd7`. Website acceptance and physical-device acceptance remain separate gates.
+- **2026-12-03:** Implemented a session-bound native handoff cancellation handle across `VideoDetectionPipeline.kt` and `MainActivity.kt`. Pipeline timeout and explicit session cancellation now invoke native startup cleanup; the MainActivity waits for main-thread cleanup before advancing, restores the matching website element, and rejects stale player callbacks using the handoff key. Added unit regressions for timeout cancellation before the next strategy, explicit session cancellation and ignored late completion. Source commit: `e31627d55a8f8b2d438947d9528be57094227bde`. Final exact-head CI remains pending; no website/device acceptance is claimed.
