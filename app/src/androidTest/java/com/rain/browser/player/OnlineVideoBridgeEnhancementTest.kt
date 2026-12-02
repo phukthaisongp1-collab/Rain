@@ -490,4 +490,42 @@ class OnlineVideoBridgeEnhancementTest {
     private companion object {
         const val BASE_URL = "https://fixture.example.invalid/"
     }
+
+    @Test
+    fun resolvesRelativeHlsJsManifestAgainstItsOwningIframeDocument() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="player-frame" srcdoc="<video id='video' controls></video>"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var frame = document.getElementById('player-frame');
+                    function queryWhenReady() {
+                        var frameWindow = frame.contentWindow;
+                        var frameDocument = frame.contentDocument;
+                        var video = frameDocument && frameDocument.getElementById('video');
+                        if (!video || !video.dataset.rainPlayerId) {
+                            setTimeout(queryWhenReady, 20);
+                            return;
+                        }
+                        frameWindow.hls = {
+                            media: video,
+                            url: 'streams/master.m3u8'
+                        };
+                        window.__rainTestResult = window.__rainQueryPlayerAdapterSource(
+                            video.dataset.rainPlayerId
+                        );
+                    }
+                    queryWhenReady();
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("$BASE_URL/streams/master.m3u8", result.getString("source"))
+        assertEquals("hlsjs", result.getString("framework"))
+    }
+
+
 }
