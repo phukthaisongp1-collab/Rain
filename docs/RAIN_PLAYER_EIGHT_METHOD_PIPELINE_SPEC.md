@@ -2,7 +2,7 @@
 
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android / Android WebView
-- **Status:** Owner-approved architecture direction; technical specification for review. No application code changed by this document.
+- **Status:** Owner-approved implementation specification. PR #93 is under active source/test hardening; it is not complete until exact-head CI and integrated acceptance evidence pass.
 - **Related specification:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Last updated:** 2026-12-02
@@ -129,18 +129,18 @@ Never allow two players to remain audible or visibly active for the same session
 
 ### Method 3 — Network Video Detection
 
-- Continue passive observation of media request URLs such as MP4, WebM and HLS without consuming, rewriting, blocking or replacing WebView responses.
-- A network candidate may be used for native handoff only when it can be safely and deterministically attributed to the active playback session. An unrelated page request or page-wide resource-timing entry is not proof of ownership.
-- Do not buffer full responses, intercept credentials, infer a source from filename alone, or weaken WebView navigation/security policy.
-- If ownership cannot be established, record the observation as diagnostic-only and continue.
+- Continue passive observation of WebView GET requests without consuming, rewriting, blocking or replacing responses. Store only validated public HTTP(S) URLs in a bounded, short-lived registry; do not retain request headers or bodies.
+- A candidate is eligible only when the exact URL returned by the active video-element query equals an observed request URL in the current session. The registry alone is never a source of playback candidates.
+- This exact-element-plus-exact-URL match supports direct media sources even when the initial bridge payload is late. It does not infer ownership from filenames, timing, page-wide resource lists or unrelated requests.
+- Do not buffer full responses, intercept credentials, or weaken WebView navigation/security policy. If exact attribution is absent, record no match and continue.
 
 ### Method 4 — HTTP Headers / Referer / Cookies
 
-- Diagnose whether a validated source fails because Media3's request differs from the website's request.
-- Reuse the existing HTTP client and request validation. Add only explicitly allow-listed, non-secret headers when a documented source/test proves they are required and safe.
-- **Do not forward WebView cookies, Authorization headers, bearer tokens, signed credentials, session identifiers or other secrets into Media3.** Do not scrape or persist them.
-- Referer forwarding is not automatic. It requires a separate narrowly scoped policy, privacy/security review and tests before implementation.
-- If a source requires credentials or protected access that the existing policy does not permit, classify it as unsupported and keep website playback. Do not bypass authentication, paywalls, anti-bot controls or DRM.
+- Method 4 runs only after methods 1–3 fail. It evaluates a narrowly scoped, non-secret Referer fallback; methods 1–3 and 6–8 do not attach page-derived headers.
+- The only currently allowed header is an HTTPS same-origin Referer reduced to the origin root (scheme, host and effective port). Page paths, query strings, fragments, user-info and credentials are never forwarded. Cross-origin redirects remove Referer before the next request.
+- The policy is covered by unit tests for same-origin reduction, HTTP/cross-origin rejection, secret-header stripping and redirect stripping. The header is passed through the existing validator and Media3 data-source factory.
+- **Never forward WebView cookies, Authorization headers, bearer tokens, signed credentials, session identifiers or other secrets.** No cookie scraping or persistence is permitted.
+- If the source requires cookies, authentication or protected access, classify it as unsupported and keep website playback. Do not bypass authentication, paywalls, anti-bot controls or DRM.
 
 ### Method 5 — External Players
 
@@ -153,26 +153,25 @@ Never allow two players to remain audible or visibly active for the same session
 
 ### Method 6 — Iframe Video Detection
 
-- Determine whether a relevant video is inside a same-origin or cross-origin iframe and record the distinction.
-- Same-origin access may be considered only through a narrowly scoped, origin-validated mechanism supported by the current WebView design.
-- Cross-origin iframe DOM access is not assumed. Do not loosen `WebMessageOriginPolicy`, inject a broadly callable native bridge, or use `addJavascriptInterface` as a shortcut; Android's bridge is exposed to frames and has caller-origin limitations.
-- Passive network observation may provide diagnostic evidence, but it does not grant permission to control an iframe player.
-- Unsupported/cross-origin cases continue to method 7 and ultimately preserve website playback.
+- Detect and query video elements in same-origin iframe documents through the existing read-only top-document enhancement script. Preserve exact element ID, source and revision checks.
+- Cross-origin iframe content is explicitly identified as blocked where the browser exposes the frame boundary, but its DOM/source is not read and no control message is sent into it.
+- Do not loosen `WebMessageOriginPolicy`, expose a broadly callable native bridge, or use `addJavascriptInterface` as a shortcut.
+- Same-origin iframe candidates still pass the shared URL/source resolver. Cross-origin or unattributable cases continue to method 7 and ultimately preserve website playback.
 
 ### Method 7 — Browser Extensions / Userscripts Techniques
 
-- Android WebView is not a desktop extension host. Do not claim that Tampermonkey, 128 Player or desktop extensions can be installed or run directly inside RAIN.
-- Study their public, lawful detection/DOM-integration techniques and evaluate whether a small, reviewed **RAIN-owned in-app script adapter** can safely apply a technique to a supported page.
-- Any site-specific script must be narrowly scoped, origin-restricted, versioned, testable, and disabled by default until its behavior and security are reviewed.
-- Do not execute arbitrary downloaded scripts, inject scripts into protected/cross-origin frames, or imitate extension APIs that Android WebView does not provide.
-- If no safe compatible in-app adaptation exists, return `UNSUPPORTED` and continue to method 8.
+- Android WebView is not a desktop extension host. Tampermonkey, 1DM browser extensions and desktop extensions are not installed or executed as extensions inside RAIN.
+- The reviewed RAIN-owned read-only adapter currently recognizes public APIs for Video.js, JW Player, hls.js and Shaka Player, and accepts a source only when the adapter can prove it belongs to the exact active HTMLVideoElement.
+- JW Player variant arrays are not guessed: when the active file is absent, a source is accepted only if exactly one valid URL is present. hls.js must expose the exact bound `media` element and manifest `url`; Shaka must expose the exact `getMediaElement()` and a supported public asset/manifest URL.
+- The adapter executes no arbitrary downloaded code, does not inject into cross-origin frames and does not inspect undocumented global objects. Unknown frameworks, ambiguous variants, DASH manifests and protected sources remain unsupported by design.
+- Public API references: [hls.js API](https://github.com/video-dev/hls.js/blob/master/docs/API.md) and [Shaka Player](https://github.com/shaka-project/shaka-player).
 
 ### Method 8 — Blob / Media Source Extensions (MSE)
 
-- Inspect only metadata and lifecycle signals that are safely available for the active video element.
-- A `blob:` URL is an opaque object URL, not a transferable network media URL. MSE may consist of appended media segments and does not necessarily expose one complete source URL.
-- Explore a handoff only if an exact underlying public source can be proven to belong to the active video session through a documented, safe interface.
-- Do not read arbitrary browser memory, dump MediaSource buffers, guess using unrelated PerformanceResourceTiming entries, reconstruct encrypted streams, extract DRM-protected content, or bypass site access controls.
+- Inspect only metadata and lifecycle signals safely available for the active video element.
+- The bridge maps a Blob to its exact originating public URL only when the page calls `fetch(...).blob()` or an XHR with `responseType = "blob"`, then binds that exact Blob to the exact object URL. Object-URL mappings are bounded and removed when `URL.revokeObjectURL` is called.
+- A `blob:` URL remains opaque unless that exact mapping exists. MSE-only sources are identified as MSE but are not reconstructed; a manifest exposed through a reviewed hls.js/Shaka adapter is handled by method 7 instead.
+- Do not read browser memory, dump MediaSource buffers, guess from unrelated PerformanceResourceTiming entries, reconstruct encrypted streams, extract DRM-protected content or bypass site access controls.
 - If exact source ownership cannot be proven, return `UNSUPPORTED`. The website player remains the final fallback.
 
 ## 5. Session lifecycle, ordering and recovery
@@ -216,8 +215,8 @@ The project tracker must report each method independently as Not started / In pr
 - **PIPE-11:** Cross-origin iframe and Blob/MSE limitations remain fail-closed unless exact safe source ownership is demonstrated.
 - **PIPE-12:** No WebView Cookie/Authorization/token forwarding, DRM bypass, paywall bypass, or protected-source extraction is introduced.
 - **PIPE-13:** Source/session changes, tab changes, navigation, fullscreen exit and Activity destruction cancel or invalidate stale work.
-- **PIPE-14:** Unit tests cover strategy order, each result type, fallback progression, early success, error/timeout, user cancellation, stale sessions, duplicate suppression and website restoration.
-- **PIPE-15:** WebView instrumentation tests cover supported HTML5/HLS fixtures, dynamic source changes, request observation, iframe boundaries and Blob/MSE fail-closed behavior.
+- **PIPE-14:** Unit tests cover strategy order, each native strategy's successful candidate path through an injectable resolver, every result type, retryable failure, early success, error/timeout, user cancellation, duplicate bridge callbacks, duplicate candidate suppression, safe-header variants and stale sessions.
+- **PIPE-15:** WebView instrumentation tests cover dynamic HTML5/source changes, passive network observation, same-origin/cross-origin iframe boundaries, Video.js/JW Player/hls.js/Shaka adapters, fetch/XHR Blob mapping, object-URL revocation and MSE fail-closed behavior.
 - **PIPE-16:** Exact-head CI passes before GitHub implementation is considered complete. Physical-device acceptance remains a separate post-update workstream.
 
 ## 8. Implementation phases
@@ -300,3 +299,29 @@ The implementation is integrated into the existing fullscreen takeover path and 
 Earlier Android Build #1346 / run `46769826582` passed on a prior head, but subsequent regression coverage, stale-fullscreen-callback hardening and documentation synchronization advanced the branch. The PR Checks tab for the current head is the authoritative final exact-head CI result.
 
 This is not universal video extraction. Methods 3, 4, 6, 7 and 8 remain explicit no-match/unsupported paths under current source-attribution and security constraints. Physical-device acceptance and website-by-website compatibility remain separate.
+
+
+## 10. PR #93 implementation audit and current disposition — 2026-12-03
+
+The following is the current source-level classification. "Implemented" means the code path and focused tests exist; it does not mean exact-head CI, website acceptance or physical-device acceptance has passed.
+
+| Method | Current implementation | Boundary / remaining proof |
+|---|---|---|
+| 1 — HTML5 | Existing active-video bridge, dynamic insertion and source mutation; exact source goes through the shared resolver | Exact-head CI and website/device coverage |
+| 2 — HLS | Exact active .m3u8 source, existing playlist fetch/validation, secure transport and Media3 HLS playback | Only public, validator-approved HLS; no DRM, tokenized URLs or DASH |
+| 3 — Network | Bounded passive GET registry plus exact equality with the active video's current source | No filename/timing inference; no attribution when the active element does not expose the same URL |
+| 4 — Headers | Dedicated later fallback with same-origin HTTPS origin-only Referer | No cookies, Authorization, tokens or cross-origin Referer; methods 1–3 and 6–8 send no page-derived headers |
+| 5 — External | Explicit confirmation, Android chooser, suspend/resume and cancellation path | External playback is never native success; app availability and real-device return behavior remain to verify |
+| 6 — Iframe | Read-only same-origin iframe discovery | Cross-origin DOM/source access remains blocked by design |
+| 7 — In-app adapters | Video.js, JW Player, hls.js and Shaka public-API adapters tied to the exact active media element | Unknown/ambiguous frameworks and DASH/DRM remain unsupported by design |
+| 8 — Blob/MSE | Exact fetch/XHR Blob-to-object-URL mapping with bounded storage and revoke cleanup | Opaque Blob and MSE-only buffer reconstruction remain unsupported by design |
+
+### Current code and verification state
+
+- The coordinator runs strategies sequentially in the required 1–8 order and stops only after Media3 playback evidence (video first frame or audio-only position progression).
+- Strategy timeouts are method-specific (8–12 seconds); startup evidence is method-specific (8–12 seconds); the coordinator retains a 14-second upper handoff guard. The external-player decision is user-driven and suspends the pipeline.
+- Duplicate candidate handoffs are suppressed by source identity plus the safe-header fingerprint; method 4 can still retry the same URL once with its distinct origin-only Referer policy.
+- Focused unit and instrumentation coverage has been added for successful candidate resolution per native strategy, safe-header boundaries, duplicate bridge callbacks, duplicate candidates, iframe boundaries, four public player adapters, Blob/XHR mapping and MSE fail-closed behavior.
+- Android Build #1355 failed on earlier commit 3188720b4b2c89ba7e67a5a0b213b398808e7486 because WebViewFactory.kt lacked the HlsPlaylistUrlPolicy import. That import was added in a subsequent commit. Further source/test changes followed; exact-head CI for the current PR head remains pending and must be run before this work is complete.
+- Physical-device and website-specific acceptance remain separate and Not run until the authorized app update is installed.
+- PR #93 remains Draft/open/unmerged. No merge, Official APK, Keystore, Signing Certificate, Application ID or Release workflow change is authorized.
