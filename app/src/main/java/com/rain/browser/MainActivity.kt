@@ -3957,7 +3957,6 @@ class MainActivity : Activity(), WebViewCallbacks {
         complete: (Boolean) -> Unit
     ): VideoDetectionPipeline.Cancellation {
         val cancelled = AtomicBoolean(false)
-        val websitePaused = AtomicBoolean(false)
         val expectedSource = elementSource.ifBlank { rawSource }
         val pauseTarget = ExternalPauseTarget(view, elementId, expectedSource, elementRevision)
         fun shouldResumeWebsite(): Boolean =
@@ -4008,7 +4007,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             JSONObject.quote(elementId) + "," + JSONObject.quote(expectedSource) + "," +
             JSONObject.quote(elementRevision) + ") : false;"
         view.evaluateJavascript(pauseScript) { result ->
-            if (result == "true") websitePaused.set(true)
             if (cancelled.get()) {
                 if (result == "true") {
                     restoreWebsiteElement(pauseTarget, resume = shouldResumeWebsite())
