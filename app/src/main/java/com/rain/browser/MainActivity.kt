@@ -3581,7 +3581,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         "window.__rainQueryActiveVideoSource && window.__rainQueryActiveVideoSource($elementId)"
                     VideoDetectionSourceProvider.Query.SAME_ORIGIN_IFRAME ->
                         "(window.__rainFindIframeVideoSource && window.__rainFindIframeVideoSource($elementId)) || " +
-                            "(window.__rainFindActiveIframeVideoSource && window.__rainFindActiveIframeVideoSource())"
+                            "(window.__rainFindActiveIframeVideoSource && window.__rainFindActiveIframeVideoSource($elementId))"
                     VideoDetectionSourceProvider.Query.PLAYER_ADAPTER ->
                         "window.__rainQueryPlayerAdapterSource && window.__rainQueryPlayerAdapterSource($elementId)"
                     VideoDetectionSourceProvider.Query.BLOB_SOURCE ->
