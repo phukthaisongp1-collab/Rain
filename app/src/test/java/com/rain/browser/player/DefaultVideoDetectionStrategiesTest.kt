@@ -102,7 +102,7 @@ class DefaultVideoDetectionStrategiesTest {
             4,
             session(),
             FakeProvider(observation = observation(source, "html5", mimeType = "video/x-matroska")),
-            externalSourceValidator = { it }
+            externalSourceValidator = { source, _ -> source }
         )
 
         assertTrue(result is VideoDetectionPipeline.Result.UserActionRequired)
