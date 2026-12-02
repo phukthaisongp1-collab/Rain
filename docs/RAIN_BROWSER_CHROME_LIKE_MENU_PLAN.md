@@ -1165,10 +1165,10 @@ This section supersedes the implementation classification in Section 48 while pr
 
 This section supersedes the source-head and method-5 details in Section 48.2 while preserving its earlier implementation record.
 
-- **Latest application-source commit before this documentation synchronization:** `f4399fac04c6a42b592b039adbd550e28f308024`.
+- **Latest application-source commit before this documentation synchronization:** `d2fead164df4bc48935dfe2b8af9bbde2b0b309c`.
 - **Method 5 — External Players:** independent safe-source validation now permits an active public HTTP(S) video URL to be offered even when its container/codec is not supported by Media3. Validation uses the existing HlsHttpClient transport, screened DNS/socket addresses and redirect policy; the chooser is shown only after explicit user confirmation.
 - **External privacy boundary:** no cookies, Referer, Authorization, bearer tokens, signed query values or page-derived headers are passed to external apps. Tokenized URLs, private/reserved addresses and blocked redirects fail closed.
-- **Security rejection:** a typed security exception distinguishes blocked URL/DNS/socket/redirect destinations from ordinary unsupported formats. A rejected source cannot be re-offered by method 5 or retried by a later strategy.
+- **Security rejection:** a typed security exception distinguishes blocked URL/DNS/socket/redirect destinations from ordinary unsupported formats. The coordinator checks both the original element URL and the resolved candidate URL, so a redirect alias cannot re-offer a source rejected by an earlier method.
 - **Candidate identity:** de-duplication includes exact source, sanitized header fingerprint and MIME type, allowing a legitimate different MIME interpretation while preventing identical repeat handoffs.
 - **Lifecycle:** the pipeline uses the Activity-owned timeout executor and releases it with Activity destruction.
 - **Additional tests:** method-5 external fallback for a native-unsupported container; active-video source lookup for empty fullscreen payload; security rejection propagation; no external prompt for rejected sources; MIME-variant candidate retry.

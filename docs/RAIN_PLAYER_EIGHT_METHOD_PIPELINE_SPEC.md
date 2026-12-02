@@ -332,10 +332,10 @@ The following is the current source-level classification. "Implemented" means th
 
 This entry records source-level corrections made after the Section 10 audit. It does not claim exact-head CI or website/device acceptance.
 
-- **Latest application-source commit before this documentation synchronization:** `f4399fac04c6a42b592b039adbd550e28f308024`.
+- **Latest application-source commit before this documentation synchronization:** `d2fead164df4bc48935dfe2b8af9bbde2b0b309c`.
 - **Method 5 external fallback:** now validates the exact active public URL and redirect chain with the existing HlsHttpClient screened DNS/socket path. This is independent of Media3 container/codec support, so a safe source that RAIN cannot decode can still be offered to VLC/MX Player/1DM+ after explicit consent.
 - **External privacy/security:** no WebView cookies, Referer, Authorization, bearer token, signed query or other page-derived headers are sent externally. Credential-bearing URLs, private/reserved destinations and blocked redirects are rejected before the chooser.
-- **Security outcome propagation:** URL, DNS/socket and redirect policy failures use a typed `MediaSourceSecurityException`; the coordinator records the source identity and will not offer that same rejected source to the external-player method or retry it through another native strategy.
+- **Security outcome propagation:** URL, DNS/socket and redirect policy failures use a typed `MediaSourceSecurityException`; the coordinator records source identities and will not offer a rejected original element URL or its redirected final URL to the external-player method or retry it through another native strategy.
 - **Candidate de-duplication:** source identity, sanitized header fingerprint and MIME interpretation are included, so a genuine HLS-vs-direct media interpretation can be retried while identical handoffs remain suppressed.
 - **Lifecycle:** the coordinator uses the Activity-owned timeout executor, which is shut down with the Activity.
 - **Regression tests added:** external fallback for a Media3-unsupported container, active-video lookup when the fullscreen payload has no source, credential/private-address rejection, resolver security rejection propagation, external re-prompt prevention and distinct MIME candidate handling.
