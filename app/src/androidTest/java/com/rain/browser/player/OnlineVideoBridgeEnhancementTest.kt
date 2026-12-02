@@ -517,6 +517,62 @@ class OnlineVideoBridgeEnhancementTest {
         assertTrue(result.isNull("activeIframe"))
     }
 
+    @Test
+    fun incrementsMainDocumentVideoRevisionWhenVideoSrcAttributeChanges() {
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls src='initial.mp4'></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var before = Number(video.dataset.rainPlayerRevision) || 0;
+                    video.setAttribute('src', 'changed.mp4');
+                    video.load();
+                    setTimeout(function () {
+                        var encoded = window.__rainQueryActiveVideoSource(video.dataset.rainPlayerId);
+                        var observation = encoded ? JSON.parse(encoded) : null;
+                        window.__rainTestResult = JSON.stringify({
+                            before: before,
+                            after: observation ? Number(observation.sourceRevision) : before
+                        });
+                    }, 100);
+                })();
+            """.trimIndent()
+        )
+
+        assertTrue(result.getInt("after") > result.getInt("before"))
+    }
+
+    @Test
+    fun incrementsMainDocumentVideoRevisionWhenChildSourceChanges() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <video id="video" controls>
+                    <source id="source" src="initial.mp4" type="video/mp4">
+                  </video>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var source = document.getElementById('source');
+                    var before = Number(video.dataset.rainPlayerRevision) || 0;
+                    source.setAttribute('src', 'changed.mp4');
+                    setTimeout(function () {
+                        var encoded = window.__rainQueryActiveVideoSource(video.dataset.rainPlayerId);
+                        var observation = encoded ? JSON.parse(encoded) : null;
+                        window.__rainTestResult = JSON.stringify({
+                            before: before,
+                            after: observation ? Number(observation.sourceRevision) : before
+                        });
+                    }, 100);
+                })();
+            """.trimIndent()
+        )
+
+        assertTrue(result.getInt("after") > result.getInt("before"))
+    }
+
     private fun runFixture(
         html: String,
         setupScript: String,

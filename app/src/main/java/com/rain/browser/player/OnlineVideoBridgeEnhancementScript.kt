@@ -215,8 +215,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                 function onMediaEvent(event) {
                     var video = event.target;
                     if (!video || String(video.tagName).toLowerCase() !== 'video') return;
-                    if (isIframe && (event.type === 'loadstart' || event.type === 'emptied' ||
-                        event.type === 'ended')) bumpRevision(video);
+                    if (event.type === 'loadstart' || event.type === 'emptied' ||
+                        event.type === 'ended') bumpRevision(video);
                     if (isIframe) {
                         if (!video.paused || event.type === 'play' || event.type === 'playing') {
                             sendIframeActive(video);
@@ -238,13 +238,35 @@ internal object OnlineVideoBridgeEnhancementScript {
                             record.addedNodes.forEach(function (node) {
                                 inspectAddedNode(node, isIframe);
                             });
+                            var childListTarget = record.target;
+                            if (childListTarget && String(childListTarget.tagName).toLowerCase() === 'video') {
+                                var changedSourceNode = Array.prototype.some.call(
+                                    record.addedNodes,
+                                    function (node) {
+                                        return node && node.nodeType === 1 &&
+                                            (String(node.tagName).toLowerCase() === 'source' ||
+                                                (node.querySelector && node.querySelector('source')));
+                                    }
+                                ) || Array.prototype.some.call(
+                                    record.removedNodes,
+                                    function (node) {
+                                        return node && node.nodeType === 1 &&
+                                            (String(node.tagName).toLowerCase() === 'source' ||
+                                                (node.querySelector && node.querySelector('source')));
+                                    }
+                                );
+                                if (changedSourceNode) bumpRevision(childListTarget);
+                            }
                             return;
                         }
                         var target = record.target;
                         if (target && String(target.tagName).toLowerCase() === 'video') {
-                            if (isIframe) bumpRevision(target);
+                            bumpRevision(target);
                             if (isIframe) sendIframeActive(target);
                             else sendSourceEmptyActive(target);
+                        } else if (target && String(target.tagName).toLowerCase() === 'source') {
+                            var owningVideo = target.parentElement && target.parentElement.closest('video');
+                            if (owningVideo) bumpRevision(owningVideo);
                         } else if (target && String(target.tagName).toLowerCase() === 'iframe') {
                             attachFrame(target);
                         }
