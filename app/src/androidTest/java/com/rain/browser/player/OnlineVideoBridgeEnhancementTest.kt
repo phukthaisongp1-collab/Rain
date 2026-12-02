@@ -529,4 +529,35 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
 
+
+    @Test
+    fun reportsMimeTypeForTheActuallySelectedSourceNotTheFirstSource() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <video id="video" controls>
+                    <source src="https://fixture.example.invalid/hls/stream" type="application/vnd.apple.mpegurl">
+                    <source src="https://fixture.example.invalid/video.mp4" type="video/mp4">
+                  </video>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    Object.defineProperty(video, 'currentSrc', {
+                        configurable: true,
+                        get: function () { return 'https://fixture.example.invalid/video.mp4'; }
+                    });
+                    window.__rainTestResult = window.__rainQueryActiveVideoSource(
+                        video.dataset.rainPlayerId
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("video/mp4", result.getString("mimeType"))
+        assertEquals("https://fixture.example.invalid/video.mp4", result.getString("source"))
+    }
+
+
 }

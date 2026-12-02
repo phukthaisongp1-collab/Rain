@@ -80,9 +80,18 @@ internal object OnlineVideoBridgeEnhancementScript {
             }
 
             function mimeType(video) {
-                var source = video.querySelector('source[src]');
-                return (source && source.getAttribute('type')) ||
-                    video.getAttribute('type') || '';
+                var activeSource = video.currentSrc || video.src || '';
+                var sources = video.querySelectorAll('source[src]');
+                for (var i = 0; i < sources.length; i++) {
+                    var source = sources[i];
+                    if (activeSource && source.src === activeSource) {
+                        return source.getAttribute('type') || video.getAttribute('type') || '';
+                    }
+                }
+                if (sources.length === 1) {
+                    return sources[0].getAttribute('type') || video.getAttribute('type') || '';
+                }
+                return video.getAttribute('type') || '';
             }
 
             function isSameOriginDocument(doc) {
