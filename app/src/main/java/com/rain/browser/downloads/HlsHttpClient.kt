@@ -1,6 +1,8 @@
 package com.rain.browser.downloads
 
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.ConnectionPool
 import okhttp3.Interceptor
@@ -17,6 +19,7 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 class RetryableHlsHttpException(val statusCode: Int) :
     IOException("HLS server returned a temporary HTTP error ($statusCode).")
@@ -115,10 +118,31 @@ object HlsHttpClient {
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun media3DataSourceFactory(requestHeaders: Map<String, String> = emptyMap()): DataSource.Factory {
-        val factory = OkHttpDataSource.Factory(playbackClient).setUserAgent(USER_AGENT)
+        val upstreamFactory = OkHttpDataSource.Factory(playbackClient).setUserAgent(USER_AGENT)
         val safeHeaders = SafeMediaRequestHeaders.sanitize(requestHeaders)
-        if (safeHeaders.isNotEmpty()) factory.setDefaultRequestProperties(safeHeaders)
-        return factory
+        return ResolvingDataSource.Factory(
+            upstreamFactory,
+            ResolvingDataSource.Resolver { dataSpec ->
+                applyPlaybackRequestHeaders(dataSpec, safeHeaders)
+            }
+        )
+    }
+
+    /** Apply the page-origin Referer only to requests that remain on that exact HTTPS origin. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    internal fun applyPlaybackRequestHeaders(
+        dataSpec: DataSpec,
+        requestHeaders: Map<String, String>
+    ): DataSpec {
+        val retainedHeaders = dataSpec.httpRequestHeaders.filterKeys { name ->
+            name.lowercase(Locale.ROOT) !in BLOCKED_PLAYBACK_HEADERS &&
+                !name.equals("Referer", ignoreCase = true)
+        }
+        val targetHeaders = SafeMediaRequestHeaders.forTarget(
+            requestHeaders,
+            dataSpec.uri.toString()
+        )
+        return dataSpec.withRequestHeaders(retainedHeaders + targetHeaders)
     }
 
     internal fun get(
@@ -369,6 +393,17 @@ object HlsHttpClient {
     private const val ONLINE_VALIDATION_CALL_TIMEOUT_SECONDS = 10L
     private const val MAX_REDIRECTS = 5
     private const val USER_AGENT = "RAIN Browser HLS"
+    private val BLOCKED_PLAYBACK_HEADERS = setOf(
+        "cookie",
+        "cookie2",
+        "authorization",
+        "proxy-authorization",
+        "x-api-key",
+        "api-key",
+        "x-auth-token",
+        "x-access-token",
+        "x-session-id"
+    )
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429) + (500..599)
 }
