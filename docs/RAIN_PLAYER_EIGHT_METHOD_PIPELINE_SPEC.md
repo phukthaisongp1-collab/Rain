@@ -298,7 +298,7 @@ This section records the first integrated implementation pass. It does not overr
 
 The implementation is integrated into the existing fullscreen takeover path and has coordinator regression tests for ordered execution, early native success, failed native handoff, external-player cancellation/suspension/resume, and stale callback cancellation. The HTML5 mutation instrumentation probe covers dynamic main-document video insertion and source changes.
 
-Earlier Android Build #1346 / run `46769826582` passed on a prior head, but subsequent regression coverage, stale-fullscreen-callback hardening and documentation synchronization advanced the branch. The PR Checks tab for the current head is the authoritative final exact-head CI result.
+Earlier Android Build #1346 / run `46769826582` passed on a prior head, but subsequent regression coverage, stale-fullscreen-callback hardening and documentation synchronization advanced the branch. Android Build Run #1388 passed on exact PR head `3da8318ec3e05f408d4a83107dc99d3809ea76d1`, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke.
 
 This is not universal video extraction. Methods 3, 4, 6, 7 and 8 remain explicit no-match/unsupported paths under current source-attribution and security constraints. Physical-device acceptance and website-by-website compatibility remain separate.
 
@@ -326,7 +326,7 @@ The following is the current source-level classification. "Implemented" means th
 - Focused unit and instrumentation coverage has been added for successful candidate resolution per native strategy, safe-header boundaries, duplicate bridge callbacks, duplicate candidates, iframe boundaries, four public player adapters, Blob/XHR mapping and MSE fail-closed behavior.
 - Android Build #1355 failed on earlier commit 3188720b4b2c89ba7e67a5a0b213b398808e7486 because WebViewFactory.kt lacked the HlsPlaylistUrlPolicy import. That import was added in a subsequent commit. Further source/test changes followed; exact-head CI for the current PR head remains pending and must be run before this work is complete.
 - Physical-device and website-specific acceptance remain separate and Not run until the authorized app update is installed.
-- PR #93 remains Draft/open/unmerged. No merge, Official APK, Keystore, Signing Certificate, Application ID or Release workflow change is authorized.
+- PR #93 remains open/unmerged. No merge, Official APK, Keystore, Signing Certificate, Application ID or Release workflow change is authorized.
 
 
 ## 12. PR #93 source audit continuation — 2026-12-03
@@ -343,6 +343,6 @@ This entry records source-level corrections made after the Section 10 audit. It 
 - **External HLS restriction:** method 5 rejects HLS manifests, including extensionless manifests identified by MIME type or the `#EXTM3U` prefix. This avoids handing an HLS resource graph to another app before every segment/key/variant redirect and DNS/socket destination can be screened.
 - **Lifecycle:** the coordinator uses the Activity-owned timeout executor, which is shut down with the Activity.
 - **Regression tests added:** external fallback for a Media3-unsupported container, active-video lookup when the fullscreen payload has no source, credential/private-address rejection, resolver security rejection propagation, external re-prompt prevention and distinct MIME candidate handling.
-- **Verification:** no check run is associated with the current source head at the time of this entry. Exact-head lint, build, unit tests, Android 16 instrumentation and install/launch smoke remain mandatory. Earlier successful/failed runs are not substitutes.
+- **Verification:** Android Build Run #1388 passed on exact PR head `3da8318ec3e05f408d4a83107dc99d3809ea76d1`, including lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke. Earlier successful/failed runs are not substitutes.
 - **Physical-device and website acceptance:** Not run; remain separate until the authorized update is installed and its build/version recorded.
 - **PR #93:** Draft/open/unmerged. No merge, Official APK, app identity, signing or Release workflow change is authorized.

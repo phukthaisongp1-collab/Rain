@@ -15,7 +15,7 @@
 | Owner objective and fixed 1–8 order | Done — plan baseline | Consolidated in the master plan and technical specification |
 | Master plan and progress tracker | **Done — merged to main** | PR #94 merged after exact-head Android Build CI passed; merge commit `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | Eight-method implementation candidate | In progress — PR #93 | Source and tests are in the open PR; not counted as merged into `main` |
-| Integrated exact-head CI for PR #93 | **Pending — current head `3a3e60a`** | Run #1386 passed on previous head `35f24bd`; the Method 3 main-frame filtering change requires a fresh exact-head run |
+| Integrated exact-head CI for PR #93 | **Passed — current head `3da8318`** | Android Build Run #1388 passed on exact head `3da8318`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke all completed successfully |
 | Website-specific acceptance | Not run | Requires supported real website fixtures |
 | Physical-device acceptance | Not run | Separate gate after an authorized update is installed and build/version recorded |
 | RAIN Player feature acceptance | Not complete | Requires all relevant acceptance gates and honest recording of unsupported cases |
@@ -61,8 +61,8 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | Iframe tests | In progress (PR) | Same-origin supported; cross-origin blocked |
 | Adapter tests | In progress (PR) | Video.js, JW Player, hls.js, Shaka; wrong/ambiguous element rejected |
 | Blob/MSE tests | In progress (PR) | Exact GET fetch/XHR mapping and revoke cleanup; POST Blob responses and opaque Blob/MSE fail closed |
-| Lint + Android build + unit tests | Pending — `3a3e60a` | Run #1386 passed on prior head; rerun after Method 3 change |
-| Android 16 instrumentation + install/launch smoke | Pending — `3a3e60a` | Run #1386 passed on prior head; rerun after Method 3 change |
+| Lint + Android build + unit tests | **Passed — `3da8318`** | Android Build Run #1388 completed successfully on exact PR head |
+| Android 16 instrumentation + install/launch smoke | **Passed — `3da8318`** | Android Build Run #1388 completed successfully on exact PR head |
 | Website-specific acceptance | Not run | Record site, test case, result and limitation without storing private URLs/tokens |
 | Physical-device acceptance | Not run | After authorized update installation; record device, app version/build and test results separately |
 
@@ -106,4 +106,4 @@ A method being unsupported by design does not automatically block completion if 
 
 ## 8. Change log
 
-- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. A fresh exact-head CI run is required for `3a3e60a`. Website acceptance and physical-device acceptance remain separate gates.
+- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`. Website acceptance and physical-device acceptance remain separate gates.
