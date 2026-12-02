@@ -1,18 +1,24 @@
 package com.rain.browser.player
 
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Runs the approved video detection strategies in a single, deterministic sequence.
- *
- * Strategies own their bounded I/O timeout. The coordinator never blocks a thread and
- * invalidates late callbacks when a session is cancelled or replaced.
- */
+/** Runs all approved video strategies sequentially and invalidates stale work. */
 internal class VideoDetectionPipeline(
     strategies: List<Strategy>,
     private val isSessionCurrent: (Session) -> Boolean,
-    private val listener: Listener
+    private val listener: Listener,
+    private val timeoutExecutor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
+        Thread(task, "rain-video-pipeline-timeouts").apply { isDaemon = true }
+    },
+    private val playbackHandoffTimeoutMs: Long = PLAYBACK_HANDOFF_TIMEOUT_MS
 ) {
     enum class Method(val order: Int) {
         HTML5_VIDEO(1),
@@ -29,7 +35,10 @@ internal class VideoDetectionPipeline(
         val id: String,
         val generation: Long,
         val rawSource: String = "",
-        val elementId: String = ""
+        val elementId: String = "",
+        val pageUrl: String = "",
+        val sourceRevision: String = "",
+        val isIframe: Boolean = false
     ) {
         init {
             require(id.isNotBlank())
@@ -39,7 +48,12 @@ internal class VideoDetectionPipeline(
 
     data class Candidate(
         val url: String,
-        val mimeType: String? = null
+        val mimeType: String? = null,
+        val requestHeaders: Map<String, String> = emptyMap(),
+        val elementSource: String = url,
+        val sourceKind: String? = null,
+        val elementId: String = "",
+        val elementRevision: String = ""
     ) {
         init {
             require(url.isNotBlank())
@@ -52,6 +66,7 @@ internal class VideoDetectionPipeline(
         data object Unsupported : Result
         data class RetryableFailure(val reasonCode: String) : Result
         data object UserActionRequired : Result
+        /** sourceIdentity must be the SHA-256 identity returned by sourceIdentity(). */
         data class SecurityRejected(val sourceIdentity: String) : Result
     }
 
@@ -61,6 +76,7 @@ internal class VideoDetectionPipeline(
 
     interface Strategy {
         val method: Method
+        val timeoutMs: Long get() = DEFAULT_STRATEGY_TIMEOUT_MS
         fun attempt(session: Session, callback: (Result) -> Unit): Cancellation
     }
 
@@ -70,10 +86,7 @@ internal class VideoDetectionPipeline(
     }
 
     interface Listener {
-        /**
-         * The listener must validate and actually start the shared RAIN Player.
-         * Complete true only after playback evidence, not merely Media3 STATE_READY.
-         */
+        /** Complete true only after the shared Player produces actual playback evidence. */
         fun onPlayableSource(
             session: Session,
             method: Method,
@@ -81,7 +94,7 @@ internal class VideoDetectionPipeline(
             complete: (started: Boolean) -> Unit
         )
 
-        /** External-player launch is not native success. */
+        /** External-player launch is not native RAIN Player success. */
         fun onUserActionRequired(
             session: Session,
             method: Method,
@@ -90,6 +103,15 @@ internal class VideoDetectionPipeline(
         )
 
         fun onExhausted(session: Session)
+
+        /** Only sanitized method/result/reason metadata may be reported here. */
+        fun onDiagnostic(
+            session: Session,
+            method: Method,
+            outcome: String,
+            elapsedMs: Long,
+            reasonCode: String?
+        ) = Unit
     }
 
     private data class RunState(
@@ -98,7 +120,7 @@ internal class VideoDetectionPipeline(
         val rejectedSources: MutableSet<String> = mutableSetOf(),
         var nextIndex: Int = 0,
         var lastCandidate: Candidate? = null,
-        var suspended: Boolean = false,
+        @Volatile var suspended: Boolean = false,
         var activeCancellation: Cancellation? = null
     )
 
@@ -108,6 +130,12 @@ internal class VideoDetectionPipeline(
     init {
         require(orderedStrategies.map { it.method } == Method.entries.toList()) {
             "Video strategies must be registered exactly once in the approved order 1–8."
+        }
+        require(orderedStrategies.all { it.timeoutMs in 1L..MAX_STRATEGY_TIMEOUT_MS }) {
+            "Every strategy must have an explicit bounded timeout."
+        }
+        require(playbackHandoffTimeoutMs in 1L..MAX_STRATEGY_TIMEOUT_MS) {
+            "Playback evidence must have a bounded timeout."
         }
     }
 
@@ -128,11 +156,11 @@ internal class VideoDetectionPipeline(
 
     fun cancel(sessionId: String) {
         val state = activeRuns.remove(sessionId) ?: return
-        synchronized(state) {
+        val cancellation = synchronized(state) {
             state.cancelled.set(true)
-            state.activeCancellation?.cancel()
-            state.activeCancellation = null
+            state.activeCancellation.also { state.activeCancellation = null }
         }
+        runCatching { cancellation?.cancel() }
     }
 
     fun cancelAll() {
@@ -141,34 +169,104 @@ internal class VideoDetectionPipeline(
 
     private fun runNext(state: RunState) {
         if (!isActive(state) || state.suspended) return
-        if (state.nextIndex >= orderedStrategies.size) {
-            activeRuns.remove(state.session.id, state)
-            listener.onExhausted(state.session)
+        val strategy = synchronized(state) {
+            if (state.nextIndex >= orderedStrategies.size) null
+            else orderedStrategies[state.nextIndex++]
+        }
+        if (strategy == null) {
+            if (activeRuns.remove(state.session.id, state)) {
+                diagnostic(state, Method.BLOB_MSE, "exhausted", 0L, "all_methods_exhausted")
+                runCatching { listener.onExhausted(state.session) }
+            }
             return
         }
 
-        val strategy = orderedStrategies[state.nextIndex++]
+        val startedAt = System.nanoTime()
         val callbackDelivered = AtomicBoolean(false)
-        val cancellation = runCatching {
-            strategy.attempt(state.session) { result ->
-                if (!callbackDelivered.compareAndSet(false, true) || !isActive(state)) return@attempt
-                synchronized(state) { state.activeCancellation = null }
-                handleResult(state, strategy.method, result)
-            }
-        }.getOrElse {
-            if (callbackDelivered.compareAndSet(false, true) && isActive(state)) {
-                state.activeCancellation = null
-                runNext(state)
-            }
-            Cancellation { }
+        val cancellationRef = AtomicReference<Cancellation?>(null)
+        val timeoutFutureRef = AtomicReference<ScheduledFuture<*>?>(null)
+        lateinit var combinedCancellation: Cancellation
+
+        combinedCancellation = Cancellation {
+            timeoutFutureRef.get()?.cancel(false)
+            runCatching { cancellationRef.getAndSet(null)?.cancel() }
         }
-        // A strategy may answer synchronously and recursively advance the pipeline.
-        // Never let the completed strategy overwrite the next strategy's cancellation.
+
+        val timeoutFuture: ScheduledFuture<*> = timeoutExecutor.schedule({
+            if (callbackDelivered.compareAndSet(false, true) && isActive(state)) {
+                runCatching { cancellationRef.getAndSet(null)?.cancel() }
+                synchronized(state) {
+                    if (state.activeCancellation === combinedCancellation) {
+                        state.activeCancellation = null
+                    }
+                }
+                diagnostic(
+                    state,
+                    strategy.method,
+                    "timeout",
+                    elapsedMillis(startedAt),
+                    "strategy_timeout"
+                )
+                handleResult(
+                    state,
+                    strategy.method,
+                    Result.RetryableFailure("strategy_timeout")
+                )
+            }
+        }, strategy.timeoutMs, TimeUnit.MILLISECONDS)
+        timeoutFutureRef.set(timeoutFuture)
+
         synchronized(state) {
             if (isActive(state) && !callbackDelivered.get()) {
-                state.activeCancellation = cancellation
+                state.activeCancellation = combinedCancellation
             } else {
-                cancellation.cancel()
+                combinedCancellation.cancel()
+            }
+        }
+
+        try {
+            val strategyCancellation = strategy.attempt(state.session) { result ->
+                if (!callbackDelivered.compareAndSet(false, true)) return@attempt
+                timeoutFuture.cancel(false)
+                runCatching { cancellationRef.getAndSet(null)?.cancel() }
+                synchronized(state) {
+                    if (state.activeCancellation === combinedCancellation) {
+                        state.activeCancellation = null
+                    }
+                }
+                if (!isActive(state)) return@attempt
+                val reason = when (result) {
+                    is Result.RetryableFailure -> result.reasonCode
+                    is Result.SecurityRejected -> "security_policy_rejected"
+                    Result.Unsupported -> "strategy_unsupported"
+                    Result.NoMatch -> "no_match"
+                    Result.UserActionRequired -> "user_action_required"
+                    is Result.PlayableSource -> result.candidate.sourceKind ?: "candidate_validated"
+                }
+                diagnostic(
+                    state,
+                    strategy.method,
+                    resultName(result),
+                    elapsedMillis(startedAt),
+                    reason
+                )
+                handleResult(state, strategy.method, result)
+            }
+            cancellationRef.set(strategyCancellation)
+            if (callbackDelivered.get() || !isActive(state)) combinedCancellation.cancel()
+        } catch (error: Exception) {
+            if (callbackDelivered.compareAndSet(false, true)) {
+                combinedCancellation.cancel()
+                if (isActive(state)) {
+                    diagnostic(
+                        state,
+                        strategy.method,
+                        "error",
+                        elapsedMillis(startedAt),
+                        "strategy_exception"
+                    )
+                    runNext(state)
+                }
             }
         }
     }
@@ -177,52 +275,155 @@ internal class VideoDetectionPipeline(
         if (!isActive(state)) return
         when (result) {
             is Result.PlayableSource -> {
-                state.lastCandidate = result.candidate
-                val identity = result.candidate.url
-                if (identity in state.rejectedSources) {
+                val identity = sourceIdentity(result.candidate.url)
+                val isRejected = synchronized(state) {
+                    if (identity in state.rejectedSources) true
+                    else {
+                        state.lastCandidate = result.candidate
+                        false
+                    }
+                }
+                if (isRejected) {
                     runNext(state)
                     return
                 }
-                val playbackDecisionDelivered = AtomicBoolean(false)
-                listener.onPlayableSource(state.session, method, result.candidate) { started ->
-                    if (!playbackDecisionDelivered.compareAndSet(false, true) || !isActive(state)) {
-                        return@onPlayableSource
+
+                val handoffDelivered = AtomicBoolean(false)
+                val handoffStartedAt = System.nanoTime()
+                val handoffTimeout = timeoutExecutor.schedule({
+                    if (handoffDelivered.compareAndSet(false, true) && isActive(state)) {
+                        diagnostic(
+                            state,
+                            method,
+                            "handoff_timeout",
+                            elapsedMillis(handoffStartedAt),
+                            "playback_evidence_timeout"
+                        )
+                        clearActiveCancellation(state)
+                        runNext(state)
                     }
-                    if (started) {
-                        activeRuns.remove(state.session.id, state)
-                        state.cancelled.set(true)
+                }, playbackHandoffTimeoutMs, TimeUnit.MILLISECONDS)
+
+                val handoffCancellation = Cancellation {
+                    handoffTimeout.cancel(false)
+                }
+                synchronized(state) {
+                    if (isActive(state) && !handoffDelivered.get()) {
+                        state.activeCancellation = handoffCancellation
                     } else {
+                        handoffCancellation.cancel()
+                    }
+                }
+
+                try {
+                    listener.onPlayableSource(state.session, method, result.candidate) { started ->
+                        if (!handoffDelivered.compareAndSet(false, true)) return@onPlayableSource
+                        handoffTimeout.cancel(false)
+                        clearActiveCancellation(state)
+                        if (!isActive(state)) return@onPlayableSource
+                        if (started) {
+                            activeRuns.remove(state.session.id, state)
+                            state.cancelled.set(true)
+                            diagnostic(state, method, "playback_confirmed", elapsedMillis(handoffStartedAt), null)
+                        } else {
+                            diagnostic(state, method, "playback_failed", elapsedMillis(handoffStartedAt), "native_playback_failed")
+                            runNext(state)
+                        }
+                    }
+                } catch (error: Exception) {
+                    if (handoffDelivered.compareAndSet(false, true)) {
+                        handoffTimeout.cancel(false)
+                        clearActiveCancellation(state)
+                        diagnostic(state, method, "handoff_error", elapsedMillis(handoffStartedAt), "native_handoff_exception")
                         runNext(state)
                     }
                 }
             }
+
             Result.NoMatch, Result.Unsupported, is Result.RetryableFailure -> runNext(state)
+
             is Result.SecurityRejected -> {
-                state.rejectedSources += result.sourceIdentity
+                synchronized(state) {
+                    state.rejectedSources += result.sourceIdentity
+                    if (state.lastCandidate?.let { sourceIdentity(it.url) } == result.sourceIdentity) {
+                        state.lastCandidate = null
+                    }
+                }
                 runNext(state)
             }
+
             Result.UserActionRequired -> {
-                val candidate = state.lastCandidate
+                val candidate = synchronized(state) { state.lastCandidate }
                 if (candidate == null) {
                     runNext(state)
                     return
                 }
                 val userDecisionDelivered = AtomicBoolean(false)
-                listener.onUserActionRequired(state.session, method, candidate) { decision ->
-                    if (!userDecisionDelivered.compareAndSet(false, true) || !isActive(state)) {
-                        return@onUserActionRequired
+                try {
+                    listener.onUserActionRequired(state.session, method, candidate) { decision ->
+                        if (!userDecisionDelivered.compareAndSet(false, true) || !isActive(state)) {
+                            return@onUserActionRequired
+                        }
+                        when (decision) {
+                            UserActionDecision.CONTINUE_PIPELINE -> runNext(state)
+                            UserActionDecision.SUSPEND_PIPELINE -> state.suspended = true
+                        }
                     }
-                    when (decision) {
-                        UserActionDecision.CONTINUE_PIPELINE -> runNext(state)
-                        UserActionDecision.SUSPEND_PIPELINE -> state.suspended = true
-                    }
+                } catch (error: Exception) {
+                    if (userDecisionDelivered.compareAndSet(false, true)) runNext(state)
                 }
             }
         }
     }
 
+    private fun clearActiveCancellation(state: RunState) {
+        synchronized(state) { state.activeCancellation = null }
+    }
+
+    private fun diagnostic(
+        state: RunState,
+        method: Method,
+        outcome: String,
+        elapsedMs: Long,
+        reasonCode: String?
+    ) {
+        runCatching {
+            listener.onDiagnostic(
+                state.session,
+                method,
+                outcome,
+                elapsedMs.coerceAtLeast(0L),
+                reasonCode?.take(MAX_REASON_CODE_LENGTH)
+            )
+        }
+    }
+
+    private fun resultName(result: Result): String = when (result) {
+        is Result.PlayableSource -> "playable_source"
+        Result.NoMatch -> "no_match"
+        Result.Unsupported -> "unsupported"
+        is Result.RetryableFailure -> "retryable_failure"
+        Result.UserActionRequired -> "user_action_required"
+        is Result.SecurityRejected -> "security_rejected"
+    }
+
+    private fun elapsedMillis(startedAtNanos: Long): Long =
+        TimeUnit.NANOSECONDS.toMillis((System.nanoTime() - startedAtNanos).coerceAtLeast(0L))
+
     private fun isActive(state: RunState): Boolean =
         !state.cancelled.get() &&
             activeRuns[state.session.id] === state &&
-            isSessionCurrent(state.session)
+            runCatching { isSessionCurrent(state.session) }.getOrDefault(false)
+
+    companion object {
+        const val DEFAULT_STRATEGY_TIMEOUT_MS = 5_000L
+        const val MAX_STRATEGY_TIMEOUT_MS = 30_000L
+        const val PLAYBACK_HANDOFF_TIMEOUT_MS = 14_000L
+        private const val MAX_REASON_CODE_LENGTH = 64
+
+        fun sourceIdentity(source: String): String =
+            MessageDigest.getInstance("SHA-256")
+                .digest(source.toByteArray(StandardCharsets.UTF_8))
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
 }

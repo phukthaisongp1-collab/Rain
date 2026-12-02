@@ -107,6 +107,9 @@ import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
+import com.rain.browser.downloads.MediaNetworkObservationRegistry
+import com.rain.browser.player.VideoDetectionSourceProvider
+import com.rain.browser.player.OnlineVideoBridgeEnhancementScript
 import com.rain.browser.downloads.HlsPlaylistFetcher
 import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
@@ -114,6 +117,7 @@ import com.rain.browser.downloads.HlsVariant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.WeakHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.security.MessageDigest
 import com.rain.browser.data.SqliteStorage
 import androidx.core.view.WindowCompat
@@ -149,6 +153,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private val hlsExecutor = Executors.newSingleThreadExecutor()
     private val hlsPlaylistRegistries = ConcurrentHashMap<WebView, HlsPlaylistRegistry>()
+    private val networkObservationRegistries = ConcurrentHashMap<WebView, MediaNetworkObservationRegistry>()
     private val pendingAllowedNavigationUrls = WeakHashMap<WebView, String>()
     private val systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
     private var fullscreenCustomView: View? = null
@@ -207,7 +212,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var videoFitMode = VideoFitMode.FIT
     private var pendingCameraImageUri: Uri? = null
     private var pendingCameraImageFile: File? = null
-    private val playerValidationExecutor = Executors.newSingleThreadExecutor()
+    private val playerValidationExecutor = Executors.newCachedThreadPool()
+    private val pipelineTimeoutExecutor = Executors.newSingleThreadScheduledExecutor { task ->
+        Thread(task, "rain-player-pipeline-timeouts").apply { isDaemon = true }
+    }
     private val onlinePlayerHandler = Handler(Looper.getMainLooper())
     private var onlinePlayerStartupTimeout: Runnable? = null
     private lateinit var onlineVideoDetectionPipeline: VideoDetectionPipeline
@@ -215,21 +223,34 @@ class MainActivity : Activity(), WebViewCallbacks {
         val webView: WebView,
         val elementId: String,
         val rawSource: String,
+        val sourceRevision: String,
+        val isIframe: Boolean,
+        val pageUrl: String,
         val payload: JSONObject,
         val handoffKey: String
+    )
+    private data class ExternalPauseTarget(
+        val webView: WebView,
+        val elementId: String,
+        val elementSource: String,
+        val sourceRevision: String
     )
     private val onlinePipelineSessions = ConcurrentHashMap<String, PendingOnlinePipelineSession>()
     private var onlinePipelineGeneration = 0L
     private var pendingExternalPlayerSessionId: String? = null
     private val externalPlayerRequestCode = 9021
-    private val websiteFallbackMediaUrls = ConcurrentHashMap.newKeySet<String>()
+    private val websiteFallbackHandoffKeys = ConcurrentHashMap.newKeySet<String>()
+    private val externalPauseTargets = ConcurrentHashMap<String, ExternalPauseTarget>()
+    private var onlineFullscreenSequence = 0L
     private val pendingOnlineHandoffs = ConcurrentHashMap.newKeySet<String>()
-    private val fullscreenVideoPayloads = WeakHashMap<WebView, JSONObject>()
+    private val fullscreenVideoPayloads = ConcurrentHashMap<WebView, JSONObject>()
     private var onlinePlayerView: RainPlayerView? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
     private var onlinePlayerSource: String? = null
     private var onlinePlayerRawSource: String? = null
+    private var onlinePlayerElementSource: String? = null
+    private var onlinePlayerSourceRevision: String? = null
     private var onlinePlayerFullscreen = false
     private var onlinePlayerPip = false
     private var onlinePlayerPlaybackConfirmed = false
@@ -1604,6 +1625,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun createTrackedWebView(): WebView {
         val webView = webViewFactory.create(this)
         hlsPlaylistRegistries[webView] = HlsPlaylistRegistry()
+        networkObservationRegistries[webView] = MediaNetworkObservationRegistry()
         return webView
     }
 
@@ -1947,7 +1969,34 @@ class MainActivity : Activity(), WebViewCallbacks {
             externalPlayerRequestCode -> {
                 val sessionId = pendingExternalPlayerSessionId
                 pendingExternalPlayerSessionId = null
-                if (sessionId != null) onlineVideoDetectionPipeline.resume(sessionId)
+                if (sessionId != null) {
+                    val pending = onlinePipelineSessions[sessionId]
+                    val latest = pending?.let { fullscreenVideoPayloads[it.webView] }
+                    val stillCurrent = pending != null &&
+                        isPendingPayloadCurrent(pending, latest) &&
+                        tabManager.activeTab?.webView === pending.webView &&
+                        pending.webView.url.orEmpty() == pending.pageUrl &&
+                        !isFinishing && !isDestroyed
+                    if (stillCurrent) {
+                        onlineVideoDetectionPipeline.resume(sessionId)
+                    } else {
+                        onlineVideoDetectionPipeline.cancel(sessionId)
+                        if (pending != null) {
+                            onlinePipelineSessions.remove(sessionId)
+                            pendingOnlineHandoffs.remove(pending.handoffKey)
+                        }
+                        externalPauseTargets.remove(sessionId)?.let { target ->
+                            val shouldResume = tabManager.activeTab?.webView === target.webView
+                            restoreWebsiteElement(target, resume = shouldResume)
+                        }
+                        if (pending != null && latest != null &&
+                            tabManager.activeTab?.webView === pending.webView &&
+                            pending.webView.url.orEmpty() == pending.pageUrl
+                        ) {
+                            validateAndStartOnlinePlayer(pending.webView, latest)
+                        }
+                    }
+                }
             }
         }
     }
@@ -3466,10 +3515,18 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     override fun onVideoPlayerMessage(view: WebView, payload: JSONObject) {
         when (payload.optString("type")) {
-            "play" -> {
+            "play", "active", "iframe-active" -> {
                 val snapshot = JSONObject(payload.toString())
+                if (snapshot.optString("sourceRevision").isBlank()) {
+                    snapshot.put("sourceRevision", "0")
+                }
                 fullscreenVideoPayloads[view] = snapshot
-                if (fullscreenOwner === view && tabManager.activeTab?.webView === view) {
+                // An external player owns the foreground until its Activity result returns.
+                if (pendingExternalPlayerSessionId != null) return
+                val hasActivePipeline = onlinePipelineSessions.values.any { it.webView === view }
+                if (tabManager.activeTab?.webView === view &&
+                    (fullscreenOwner === view || hasActivePipeline || onlinePlayerWebView === view)
+                ) {
                     validateAndStartOnlinePlayer(view, snapshot)
                 }
             }
@@ -3482,18 +3539,98 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun onlineHandoffKey(view: WebView, elementId: String, rawSource: String): String =
-        "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}"
+    private fun onlineHandoffKey(
+        view: WebView,
+        elementId: String,
+        rawSource: String,
+        sourceRevision: String,
+        isIframe: Boolean
+    ): String =
+        "${System.identityHashCode(view)}:$elementId:${onlineResumeKey(rawSource)}:$sourceRevision:${if (isIframe) "iframe" else "document"}"
+
+    private fun createVideoDetectionSourceProvider(): VideoDetectionSourceProvider =
+        object : VideoDetectionSourceProvider {
+            override fun observedNetworkCandidates(
+                session: VideoDetectionPipeline.Session
+            ): Set<String> {
+                val pending = onlinePipelineSessions[session.id] ?: return emptySet()
+                return networkObservationRegistries[pending.webView]
+                    ?.snapshot()
+                    ?.map { it.url }
+                    ?.toSet()
+                    .orEmpty()
+            }
+
+            override fun query(
+                session: VideoDetectionPipeline.Session,
+                query: VideoDetectionSourceProvider.Query,
+                callback: (VideoDetectionSourceProvider.Observation?) -> Unit
+            ): VideoDetectionPipeline.Cancellation {
+                val pending = onlinePipelineSessions[session.id]
+                if (pending == null) {
+                    callback(null)
+                    return VideoDetectionPipeline.Cancellation { }
+                }
+
+                val elementId = JSONObject.quote(session.elementId)
+                val expression = when (query) {
+                    VideoDetectionSourceProvider.Query.ACTIVE_VIDEO ->
+                        "window.__rainQueryActiveVideoSource && window.__rainQueryActiveVideoSource($elementId)"
+                    VideoDetectionSourceProvider.Query.SAME_ORIGIN_IFRAME ->
+                        "(window.__rainFindIframeVideoSource && window.__rainFindIframeVideoSource($elementId)) || " +
+                            "(window.__rainFindActiveIframeVideoSource && window.__rainFindActiveIframeVideoSource())"
+                    VideoDetectionSourceProvider.Query.PLAYER_ADAPTER ->
+                        "window.__rainQueryPlayerAdapterSource && window.__rainQueryPlayerAdapterSource($elementId)"
+                    VideoDetectionSourceProvider.Query.BLOB_SOURCE ->
+                        "window.__rainResolveBlobSource && window.__rainResolveBlobSource($elementId)"
+                }
+                val script = "(function(){try{return $expression || null;}catch(error){return null;}})();"
+                val cancelled = AtomicBoolean(false)
+
+                runOnUiThread {
+                    if (cancelled.get()) return@runOnUiThread
+                    if (isFinishing || isDestroyed ||
+                        tabManager.findByWebView(pending.webView) == null
+                    ) {
+                        callback(null)
+                        return@runOnUiThread
+                    }
+                    runCatching {
+                        pending.webView.evaluateJavascript(script) { encoded ->
+                            if (cancelled.get()) return@evaluateJavascript
+                            val observation = runCatching {
+                                val jsonText = JSONTokener(encoded ?: "null").nextValue() as? String
+                                    ?: return@runCatching null
+                                val json = JSONObject(jsonText)
+                                VideoDetectionSourceProvider.Observation(
+                                    sourceUrl = json.optString("source").trim(),
+                                    elementSource = json.optString("elementSource").trim(),
+                                    mimeType = json.optString("mimeType").takeIf { it.isNotBlank() },
+                                    framework = json.optString("framework").takeIf { it.isNotBlank() },
+                                    sourceKind = json.optString("sourceKind").takeIf { it.isNotBlank() },
+                                    elementId = json.optString("elementId").trim(),
+                                    sourceRevision = json.optString("sourceRevision").trim()
+                                )
+                            }.getOrNull()
+                            if (!cancelled.get()) callback(observation)
+                        }
+                    }.onFailure {
+                        if (!cancelled.get()) callback(null)
+                    }
+                }
+                return VideoDetectionPipeline.Cancellation { cancelled.set(true) }
+            }
+        }
 
     private fun initializeOnlineVideoDetectionPipeline() {
         onlineVideoDetectionPipeline = VideoDetectionPipeline(
-            strategies = DefaultVideoDetectionStrategies.create(playerValidationExecutor),
+            strategies = DefaultVideoDetectionStrategies.create(
+                playerValidationExecutor,
+                createVideoDetectionSourceProvider()
+            ),
             isSessionCurrent = { session ->
-                val pending = onlinePipelineSessions[session.id]
-                pending != null &&
-                    session.generation == onlinePipelineGeneration &&
-                    tabManager.findByWebView(pending.webView) != null &&
-                    tabManager.activeTab?.webView === pending.webView
+                session.generation == onlinePipelineGeneration &&
+                    isOnlinePipelineSessionCurrent(session.id)
             },
             listener = object : VideoDetectionPipeline.Listener {
                 override fun onPlayableSource(
@@ -3508,19 +3645,26 @@ class MainActivity : Activity(), WebViewCallbacks {
                             complete(false)
                             return@runOnUiThread
                         }
+                        val targetElementId = candidate.elementId.ifBlank { pending.elementId }
+                        val targetRevision = candidate.elementRevision.ifBlank { pending.sourceRevision }
                         handoffFullscreenVideoToRainPlayer(
-                            pending.webView,
-                            pending.elementId,
-                            pending.rawSource,
-                            candidate.url,
-                            candidate.mimeType ?: "video/*",
-                            pending.payload,
-                            pending.handoffKey
+                            view = pending.webView,
+                            elementId = targetElementId,
+                            rawSource = pending.rawSource,
+                            source = candidate.url,
+                            mimeType = candidate.mimeType ?: "video/*",
+                            requestHeaders = candidate.requestHeaders,
+                            elementSource = candidate.elementSource.ifBlank { pending.rawSource },
+                            elementRevision = targetRevision,
+                            payload = pending.payload,
+                            handoffKey = pending.handoffKey,
+                            startupTimeoutMs = onlinePlaybackEvidenceTimeoutMs(method, candidate)
                         ) { started ->
                             complete(started)
                             if (started) {
                                 onlinePipelineSessions.remove(session.id)
                                 pendingOnlineHandoffs.remove(pending.handoffKey)
+                                externalPauseTargets.remove(session.id)
                             }
                         }
                     }
@@ -3534,18 +3678,24 @@ class MainActivity : Activity(), WebViewCallbacks {
                 ) {
                     runOnUiThread {
                         val pending = onlinePipelineSessions[session.id]
-                        if (pending == null || isFinishing || isDestroyed) {
+                        if (pending == null || isFinishing || isDestroyed ||
+                            !isOnlinePipelineSessionCurrent(session.id)
+                        ) {
                             complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
                             return@runOnUiThread
                         }
+                        val target = ExternalPauseTarget(
+                            webView = pending.webView,
+                            elementId = candidate.elementId.ifBlank { pending.elementId },
+                            elementSource = candidate.elementSource.ifBlank { pending.rawSource },
+                            sourceRevision = candidate.elementRevision.ifBlank { pending.sourceRevision }
+                        )
                         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(
                                 Uri.parse(candidate.url),
                                 candidate.mimeType?.takeIf { it.isNotBlank() } ?: "video/*"
                             )
                         }
-                        // Let Android's chooser resolve handlers; package visibility can make
-                        // resolveActivity return false even when a compatible app is installed.
                         RainAlertDialogBuilder(this@MainActivity)
                             .setTitle("เปิดวิดีโอด้วยแอปภายนอก")
                             .setMessage("RAIN Player เล่นแหล่งนี้ไม่ได้ ต้องการลองเปิดด้วยแอปเล่นวิดีโอที่ติดตั้งไว้หรือไม่?")
@@ -3556,16 +3706,35 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
                             }
                             .setPositiveButton("เลือกแอป") { _, _ ->
-                                runCatching {
-                                    pendingExternalPlayerSessionId = session.id
-                                    startActivityForResult(
-                                        Intent.createChooser(viewIntent, "เลือกแอปเล่นวิดีโอ"),
-                                        externalPlayerRequestCode
-                                    )
-                                    complete(VideoDetectionPipeline.UserActionDecision.SUSPEND_PIPELINE)
-                                }.onFailure {
-                                    pendingExternalPlayerSessionId = null
-                                    complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
+                                val pauseScript = buildWebsitePauseScript(target)
+                                target.webView.evaluateJavascript(pauseScript) { pauseResult ->
+                                    if (pauseResult != "true" || !isOnlinePipelineSessionCurrent(session.id)) {
+                                        if (pauseResult == "true") {
+                                            restoreWebsiteElement(
+                                                target,
+                                                resume = tabManager.activeTab?.webView === target.webView
+                                            )
+                                        }
+                                        complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
+                                        return@evaluateJavascript
+                                    }
+                                    try {
+                                        externalPauseTargets[session.id] = target
+                                        pendingExternalPlayerSessionId = session.id
+                                        startActivityForResult(
+                                            Intent.createChooser(viewIntent, "เลือกแอปเล่นวิดีโอ"),
+                                            externalPlayerRequestCode
+                                        )
+                                        complete(VideoDetectionPipeline.UserActionDecision.SUSPEND_PIPELINE)
+                                    } catch (error: Exception) {
+                                        pendingExternalPlayerSessionId = null
+                                        externalPauseTargets.remove(session.id)
+                                        restoreWebsiteElement(
+                                            target,
+                                            resume = tabManager.activeTab?.webView === target.webView
+                                        )
+                                        complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
+                                    }
                                 }
                             }
                             .show()
@@ -3574,9 +3743,16 @@ class MainActivity : Activity(), WebViewCallbacks {
 
                 override fun onExhausted(session: VideoDetectionPipeline.Session) {
                     runOnUiThread {
-                        val pending = onlinePipelineSessions.remove(session.id) ?: return@runOnUiThread
-                        pendingOnlineHandoffs.remove(pending.handoffKey)
-                        pendingExternalPlayerSessionId = null
+                        websiteFallbackHandoffKeys.add(session.id)
+                        val pending = onlinePipelineSessions.remove(session.id)
+                        if (pending != null) pendingOnlineHandoffs.remove(pending.handoffKey)
+                        if (pendingExternalPlayerSessionId == session.id) {
+                            pendingExternalPlayerSessionId = null
+                        }
+                        externalPauseTargets.remove(session.id)?.let { target ->
+                            val shouldResume = tabManager.activeTab?.webView === target.webView
+                            restoreWebsiteElement(target, resume = shouldResume)
+                        }
                         if (!isFinishing && !isDestroyed) {
                             Toast.makeText(
                                 this@MainActivity,
@@ -3586,8 +3762,66 @@ class MainActivity : Activity(), WebViewCallbacks {
                         }
                     }
                 }
-            }
+
+                override fun onDiagnostic(
+                    session: VideoDetectionPipeline.Session,
+                    method: VideoDetectionPipeline.Method,
+                    outcome: String,
+                    elapsedMs: Long,
+                    reasonCode: String?
+                ) {
+                    android.util.Log.d(
+                        "RAIN_VIDEO_PIPELINE",
+                        "generation=${session.generation} method=${method.order} outcome=$outcome elapsedMs=$elapsedMs reason=${reasonCode.orEmpty()}"
+                    )
+                }
+            },
+            timeoutExecutor = pipelineTimeoutExecutor
         )
+    }
+
+    private fun onlinePlaybackEvidenceTimeoutMs(
+        method: VideoDetectionPipeline.Method,
+        candidate: VideoDetectionPipeline.Candidate
+    ): Long = when {
+        method == VideoDetectionPipeline.Method.HLS_STREAMING -> 12_000L
+        candidate.sourceKind == "blob-fetch" -> 10_000L
+        method == VideoDetectionPipeline.Method.REQUEST_HEADERS -> 9_000L
+        method == VideoDetectionPipeline.Method.IN_APP_SCRIPT -> 8_000L
+        else -> 8_000L
+    }
+
+    private fun buildWebsitePauseScript(target: ExternalPauseTarget): String =
+        "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
+            JSONObject.quote(target.elementId) + "," +
+            JSONObject.quote(target.elementSource) + "," +
+            JSONObject.quote(target.sourceRevision) + ") : false;"
+
+    private fun restoreWebsiteElement(target: ExternalPauseTarget, resume: Boolean) {
+        if (target.elementId.isBlank()) return
+        val script = "window.__rainNativePlayerRestore && window.__rainNativePlayerRestore(" +
+            JSONObject.quote(target.elementId) + "," +
+            (if (resume) "true" else "false") + "," +
+            JSONObject.quote(target.elementSource) + "," +
+            JSONObject.quote(target.sourceRevision) + ");"
+        runCatching { target.webView.evaluateJavascript(script, null) }
+    }
+
+    private fun isPendingPayloadCurrent(
+        pending: PendingOnlinePipelineSession,
+        latest: JSONObject?
+    ): Boolean = latest != null &&
+        latest.optString("id") == pending.elementId &&
+        latest.optString("src").trim() == pending.rawSource &&
+        latest.optString("sourceRevision").ifBlank { "0" } == pending.sourceRevision &&
+        latest.optBoolean("isIframe") == pending.isIframe
+
+    private fun isOnlinePipelineSessionCurrent(sessionId: String): Boolean {
+        val pending = onlinePipelineSessions[sessionId] ?: return false
+        return tabManager.findByWebView(pending.webView) != null &&
+            tabManager.activeTab?.webView === pending.webView &&
+            isPendingPayloadCurrent(pending, fullscreenVideoPayloads[pending.webView]) &&
+            pending.webView.url.orEmpty() == pending.pageUrl
     }
 
     private fun cancelOnlinePipelineForWebView(view: WebView) {
@@ -3597,7 +3831,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                 onlineVideoDetectionPipeline.cancel(entry.key)
                 onlinePipelineSessions.remove(entry.key)
                 pendingOnlineHandoffs.remove(entry.value.handoffKey)
-                if (pendingExternalPlayerSessionId == entry.key) pendingExternalPlayerSessionId = null
+                if (pendingExternalPlayerSessionId != entry.key) {
+                    externalPauseTargets.remove(entry.key)?.let { restoreWebsiteElement(it, resume = false) }
+                }
             }
     }
 
@@ -3611,40 +3847,59 @@ class MainActivity : Activity(), WebViewCallbacks {
 
     private fun validateAndStartOnlinePlayer(
         view: WebView,
-        payload: JSONObject,
+        payload: JSONObject
     ) {
         val rawSource = payload.optString("src").trim()
         val elementId = payload.optString("id").trim()
-        if (elementId.isBlank() || rawSource.isBlank() ||
-            tabManager.findByWebView(view) == null ||
-            rawSource in websiteFallbackMediaUrls
-        ) return
+        val sourceRevision = payload.optString("sourceRevision").ifBlank { "0" }
+        val isIframe = payload.optBoolean("isIframe")
+        if (elementId.isBlank() || tabManager.findByWebView(view) == null) return
+        if (pendingExternalPlayerSessionId != null) return
 
+        val handoffKey = onlineHandoffKey(view, elementId, rawSource, sourceRevision, isIframe)
+        if (handoffKey in websiteFallbackHandoffKeys) return
+
+        if (onlinePlayerWebView === view && onlinePlayerElementId != elementId) {
+            closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = false)
+        }
         if (onlinePlayerWebView === view && onlinePlayerElementId == elementId) {
-            if (onlinePlayerRawSource == rawSource) return
+            if (onlinePlayerRawSource == rawSource &&
+                onlinePlayerSourceRevision == sourceRevision
+            ) return
             closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
         }
-
-        val handoffKey = onlineHandoffKey(view, elementId, rawSource)
         if (!pendingOnlineHandoffs.add(handoffKey)) return
 
-        onlinePipelineSessions.keys.toList().forEach(onlineVideoDetectionPipeline::cancel)
+        onlinePipelineSessions.entries.toList().forEach { entry ->
+            onlineVideoDetectionPipeline.cancel(entry.key)
+            pendingOnlineHandoffs.remove(entry.value.handoffKey)
+            if (pendingExternalPlayerSessionId != entry.key) {
+                externalPauseTargets.remove(entry.key)?.let { restoreWebsiteElement(it, resume = false) }
+            }
+        }
         onlinePipelineSessions.clear()
-        pendingExternalPlayerSessionId = null
         val generation = ++onlinePipelineGeneration
-        onlinePipelineSessions[handoffKey] = PendingOnlinePipelineSession(
+        val pageUrl = view.url.orEmpty()
+        val pending = PendingOnlinePipelineSession(
             webView = view,
             elementId = elementId,
             rawSource = rawSource,
+            sourceRevision = sourceRevision,
+            isIframe = isIframe,
+            pageUrl = pageUrl,
             payload = JSONObject(payload.toString()),
             handoffKey = handoffKey
         )
+        onlinePipelineSessions[handoffKey] = pending
         onlineVideoDetectionPipeline.start(
             VideoDetectionPipeline.Session(
                 id = handoffKey,
                 generation = generation,
                 rawSource = rawSource,
-                elementId = elementId
+                elementId = elementId,
+                pageUrl = pageUrl,
+                sourceRevision = sourceRevision,
+                isIframe = isIframe
             )
         )
     }
@@ -3655,32 +3910,51 @@ class MainActivity : Activity(), WebViewCallbacks {
         rawSource: String,
         source: String,
         mimeType: String,
+        requestHeaders: Map<String, String>,
+        elementSource: String,
+        elementRevision: String,
         payload: JSONObject,
         handoffKey: String,
+        startupTimeoutMs: Long,
         complete: (Boolean) -> Unit
     ) {
+        if (!isOnlinePipelineSessionCurrent(handoffKey)) {
+            complete(false)
+            return
+        }
+        val expectedSource = elementSource.ifBlank { rawSource }
         val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
-            JSONObject.quote(elementId) + "," + JSONObject.quote(rawSource) + ") : false;"
+            JSONObject.quote(elementId) + "," + JSONObject.quote(expectedSource) + "," +
+            JSONObject.quote(elementRevision) + ") : false;"
         view.evaluateJavascript(pauseScript) { result ->
             if (result != "true") {
                 pendingOnlineHandoffs.remove(handoffKey)
                 complete(false)
                 return@evaluateJavascript
             }
-            if (isFinishing || isDestroyed || tabManager.findByWebView(view) == null ||
-                tabManager.activeTab?.webView !== view
-            ) {
-                pendingOnlineHandoffs.remove(handoffKey)
-                view.evaluateJavascript(
-                    "window.__rainNativePlayerResume && window.__rainNativePlayerResume(" +
-                        JSONObject.quote(elementId) + ");",
-                    null
+            if (isFinishing || isDestroyed || !isOnlinePipelineSessionCurrent(handoffKey)) {
+                restoreWebsiteElement(
+                    ExternalPauseTarget(view, elementId, expectedSource, elementRevision),
+                    resume = tabManager.activeTab?.webView === view
                 )
+                pendingOnlineHandoffs.remove(handoffKey)
                 complete(false)
                 return@evaluateJavascript
             }
             if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = false)
-            startOnlinePlayer(view, elementId, source, mimeType, payload, complete)
+            startOnlinePlayer(
+                webView = view,
+                elementId = elementId,
+                source = source,
+                mimeType = mimeType,
+                payload = payload,
+                requestHeaders = requestHeaders,
+                elementSource = expectedSource,
+                sourceRevision = elementRevision,
+                startupTimeoutMs = startupTimeoutMs,
+                handoffKey = handoffKey,
+                onPlaybackResult = complete
+            )
         }
     }
 
@@ -3723,11 +3997,18 @@ class MainActivity : Activity(), WebViewCallbacks {
         source: String,
         mimeType: String,
         payload: JSONObject,
+        requestHeaders: Map<String, String>,
+        elementSource: String,
+        sourceRevision: String,
+        startupTimeoutMs: Long,
+        handoffKey: String,
         onPlaybackResult: (Boolean) -> Unit = {}
     ) {
         val rawSource = payload.optString("src").trim()
         if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId &&
-            onlinePlayerRawSource == rawSource
+            onlinePlayerRawSource == rawSource &&
+            onlinePlayerSourceRevision == sourceRevision &&
+            onlinePlayerSource == source
         ) {
             onPlaybackResult(onlinePlayerPlaybackConfirmed)
             return
@@ -3764,7 +4045,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                 onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
                 onlinePlayerStartupTimeout = null
                 onlinePlayerPlaybackConfirmed = false
-                websiteFallbackMediaUrls.add(payload.optString("src").trim())
+                websiteFallbackHandoffKeys.add(handoffKey)
+                externalPauseTargets.remove(handoffKey)
                 closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
                 onPlaybackResult(false)
                 Toast.makeText(
@@ -3774,19 +4056,25 @@ class MainActivity : Activity(), WebViewCallbacks {
                 ).show()
             },
             onPlaybackStarted = {
-                if (onlinePlayerWebView === webView && onlinePlayerElementId == elementId) {
+                if (onlinePlayerWebView === webView &&
+                    onlinePlayerElementId == elementId &&
+                    onlinePlayerSourceRevision == sourceRevision
+                ) {
                     onlinePlayerPlaybackConfirmed = true
                     onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
                     onlinePlayerStartupTimeout = null
                     onPlaybackResult(true)
                 }
-            }
+            },
+            requestHeaders = requestHeaders
         )
         onlinePlayerView = player
         onlinePlayerWebView = webView
         onlinePlayerElementId = elementId
         onlinePlayerSource = source
         onlinePlayerRawSource = rawSource
+        onlinePlayerElementSource = elementSource
+        onlinePlayerSourceRevision = sourceRevision
         webViewContainer.addView(
             player,
             FrameLayout.LayoutParams(dp(320), dp(180), android.view.Gravity.TOP or android.view.Gravity.LEFT)
@@ -3796,12 +4084,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             val startupTimeout = Runnable {
                 if (onlinePlayerView === player && !onlinePlayerPlaybackConfirmed) {
                     onlinePlayerStartupTimeout = null
+                    websiteFallbackHandoffKeys.add(handoffKey)
+                    externalPauseTargets.remove(handoffKey)
                     closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
                     onPlaybackResult(false)
                 }
             }
             onlinePlayerStartupTimeout = startupTimeout
-            onlinePlayerHandler.postDelayed(startupTimeout, ONLINE_PLAYER_START_EVIDENCE_TIMEOUT_MS)
+            onlinePlayerHandler.postDelayed(startupTimeout, startupTimeoutMs)
         }
         webView.evaluateJavascript(
             "window.__rainNativePlayerHide && window.__rainNativePlayerHide(" +
@@ -3844,12 +4134,16 @@ class MainActivity : Activity(), WebViewCallbacks {
     ) {
         val webView = onlinePlayerWebView
         val elementId = onlinePlayerElementId
+        val elementSource = onlinePlayerElementSource.orEmpty()
+        val sourceRevision = onlinePlayerSourceRevision.orEmpty()
         val player = onlinePlayerView
         onlinePlayerView = null
         onlinePlayerWebView = null
         onlinePlayerElementId = null
         onlinePlayerSource = null
         onlinePlayerRawSource = null
+        onlinePlayerElementSource = null
+        onlinePlayerSourceRevision = null
         onlinePlayerLastGeometry = null
         onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
         onlinePlayerStartupTimeout = null
@@ -3863,7 +4157,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             runCatching {
                 webView.evaluateJavascript(
                     "window.__rainNativePlayerRestore && window.__rainNativePlayerRestore(" +
-                        JSONObject.quote(elementId) + ", $resume);",
+                        JSONObject.quote(elementId) + ", $resume," +
+                        JSONObject.quote(elementSource) + "," +
+                        JSONObject.quote(sourceRevision) + ");",
                     null
                 )
             }
@@ -3987,14 +4283,25 @@ class MainActivity : Activity(), WebViewCallbacks {
         hlsPlaylistRegistries[view]?.add(url)
     }
 
+    override fun onMediaNetworkRequest(
+        view: WebView,
+        url: String,
+        method: String,
+        isMainFrame: Boolean
+    ) {
+        networkObservationRegistries[view]?.observe(url, method, isMainFrame)
+    }
+
     override fun onPageStarted(view: WebView, url: String) {
         cancelOnlinePipelineForWebView(view)
         if (onlinePlayerWebView === view) closeOnlinePlayer(restoreWebVideo = false)
         hlsPlaylistRegistries[view]?.clear()
+        networkObservationRegistries[view]?.clear()
+        fullscreenVideoPayloads.remove(view)
         val pendingPrefix = "${System.identityHashCode(view)}:"
         pendingOnlineHandoffs.filter { it.startsWith(pendingPrefix) }
             .forEach { pendingOnlineHandoffs.remove(it) }
-        websiteFallbackMediaUrls.clear()
+        websiteFallbackHandoffKeys.removeIf { it.startsWith(pendingPrefix) }
         runOnUiThread {
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
             tab.isLoading = true
@@ -4012,6 +4319,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             val isSavedPage = SavedPageRepository.isSavedPageUrl(url)
             if (!isSavedPage) {
                 view.evaluateJavascript(ONLINE_PLAYER_BRIDGE_SCRIPT, null)
+                view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null)
                 applyVideoFitMode(view)
             }
             val tab = tabManager.findByWebView(view) ?: return@runOnUiThread
@@ -4186,9 +4494,18 @@ class MainActivity : Activity(), WebViewCallbacks {
         progressBar.visibility = View.GONE
         statusText.visibility = View.GONE
         applyImmersiveFullscreen()
-        fullscreenVideoPayloads[view]?.let { payload ->
-            validateAndStartOnlinePlayer(view, payload)
+        view.evaluateJavascript(ONLINE_PLAYER_BRIDGE_SCRIPT, null)
+        view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null)
+        val payload = fullscreenVideoPayloads[view] ?: JSONObject().apply {
+            onlineFullscreenSequence += 1L
+            put("type", "active")
+            put("id", "rain-fullscreen-${System.identityHashCode(view)}-$onlineFullscreenSequence")
+            put("src", "")
+            put("sourceRevision", onlineFullscreenSequence.toString())
+            put("isIframe", false)
         }
+        fullscreenVideoPayloads[view] = payload
+        validateAndStartOnlinePlayer(view, payload)
     }
 
     override fun onHideCustomView(view: WebView) {
@@ -4245,6 +4562,11 @@ class MainActivity : Activity(), WebViewCallbacks {
         closeOnlinePlayer(restoreWebVideo = false)
         pendingOnlineHandoffs.clear()
         playerValidationExecutor.shutdownNow()
+        pipelineTimeoutExecutor.shutdownNow()
+        externalPauseTargets.clear()
+        fullscreenVideoPayloads.clear()
+        networkObservationRegistries.values.forEach(MediaNetworkObservationRegistry::clear)
+        networkObservationRegistries.clear()
         exitVideoFullscreen(notifyWebView = true)
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBackCallback)
         tabManager.clear().forEach { destroyWebView(it.webView) }
@@ -4258,6 +4580,8 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun destroyWebView(webView: WebView) {
         if (::onlineVideoDetectionPipeline.isInitialized) cancelOnlinePipelineForWebView(webView)
         hlsPlaylistRegistries.remove(webView)?.clear()
+        networkObservationRegistries.remove(webView)?.clear()
+        fullscreenVideoPayloads.remove(webView)
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.stopLoading()
         webView.webChromeClient = null
@@ -4269,7 +4593,6 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
-        private const val ONLINE_PLAYER_START_EVIDENCE_TIMEOUT_MS = 6_000L
         val RETRYABLE_VIDEO_STATUSES = setOf(
             VideoStatus.FAILED,
             VideoStatus.FAILED_CORRUPTED,
@@ -4324,6 +4647,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         sequence += 1;
                         video.dataset.rainPlayerId = 'rain-video-' + sequence + '-' + Math.random().toString(36).slice(2, 8);
                     }
+                    if (!video.dataset.rainPlayerRevision) video.dataset.rainPlayerRevision = '0';
                     return video.dataset.rainPlayerId;
                 }
 
@@ -4341,6 +4665,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                         src: source,
                         mimeType: mimeType,
                         currentTime: Number(video.currentTime) || 0,
+                        sourceRevision: String(Number(video.dataset.rainPlayerRevision) || 0),
+                        isIframe: false,
                         videoIndex: Array.prototype.indexOf.call(document.querySelectorAll('video'), video),
                         rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
                     }));
@@ -4366,6 +4692,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                     var video = event.target;
                     if (video instanceof HTMLVideoElement) {
                         notifiedSourceByVideo.delete(video);
+                        video.dataset.rainPlayerRevision = String(
+                            (Number(video.dataset.rainPlayerRevision) || 0) + 1
+                        );
                     }
                 }
 

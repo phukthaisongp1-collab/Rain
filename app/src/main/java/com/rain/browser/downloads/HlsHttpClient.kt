@@ -69,7 +69,12 @@ object HlsHttpClient {
                     throw error
                 }
                 response.close()
-                request = request.newBuilder().url(nextUrl).build()
+                val nextRequest = request.newBuilder().url(nextUrl)
+                val referer = request.header("Referer")
+                if (referer != null &&
+                    SafeMediaRequestHeaders.forTarget(mapOf("Referer" to referer), nextUrl).isEmpty()
+                ) nextRequest.removeHeader("Referer")
+                request = nextRequest.build()
             }
             throw IOException("Unable to resolve the media redirect chain.")
         }
@@ -109,18 +114,25 @@ object HlsHttpClient {
      * screening as the existing HLS downloader.
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    fun media3DataSourceFactory(): DataSource.Factory =
-        OkHttpDataSource.Factory(playbackClient).setUserAgent(USER_AGENT)
+    fun media3DataSourceFactory(requestHeaders: Map<String, String> = emptyMap()): DataSource.Factory {
+        val factory = OkHttpDataSource.Factory(playbackClient).setUserAgent(USER_AGENT)
+        val safeHeaders = SafeMediaRequestHeaders.sanitize(requestHeaders)
+        if (safeHeaders.isNotEmpty()) factory.setDefaultRequestProperties(safeHeaders)
+        return factory
+    }
 
     fun get(
         rawUrl: String,
         maximumBytes: Int,
-        accept: String = "*/*"
+        accept: String = "*/*",
+        requestHeaders: Map<String, String> = emptyMap(),
+        cancellation: MediaRequestCancellation? = null
     ): FetchedResponse {
         require(maximumBytes > 0)
         var currentUrl = HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl)
 
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
+            cancellation?.throwIfCancelled()
             val request = Request.Builder()
                 .url(currentUrl)
                 .get()
@@ -128,9 +140,17 @@ object HlsHttpClient {
                 .header("Accept", accept)
                 .header("Accept-Encoding", "identity")
                 .header("Connection", "close")
+                .apply {
+                    SafeMediaRequestHeaders.forTarget(requestHeaders, currentUrl)
+                        .forEach { (name, value) -> header(name, value) }
+                }
                 .build()
 
-            client.newCall(request).execute().use { response ->
+            val call = client.newCall(request)
+            if (cancellation != null) call.timeout().timeout(ONLINE_VALIDATION_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            cancellation?.register(call)
+            try {
+                call.execute().use { response ->
                 if (response.code == 401 || response.code == 403) {
                     throw IllegalArgumentException("แหล่งนี้จำกัดการเก็บวิดีโอออฟไลน์ RAIN ไม่สามารถข้ามข้อจำกัดได้")
                 }
@@ -168,6 +188,7 @@ object HlsHttpClient {
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         var total = 0
                         while (true) {
+                            cancellation?.throwIfCancelled()
                             val count = input.read(buffer)
                             if (count < 0) break
                             require(count <= maximumBytes - total) {
@@ -185,6 +206,8 @@ object HlsHttpClient {
                         body = bytes
                     )
                 }
+            } finally {
+                cancellation?.clear(call)
             }
         }
         throw IllegalArgumentException("ไม่สามารถตรวจสอบ HLS Redirect ได้")
@@ -342,6 +365,7 @@ object HlsHttpClient {
     private const val CONNECT_TIMEOUT_SECONDS = 8L
     private const val READ_TIMEOUT_SECONDS = 15L
     private const val CALL_TIMEOUT_SECONDS = 30L
+    private const val ONLINE_VALIDATION_CALL_TIMEOUT_SECONDS = 10L
     private const val MAX_REDIRECTS = 5
     private const val USER_AGENT = "RAIN Browser HLS"
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)

@@ -1,0 +1,351 @@
+package com.rain.browser.player
+
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONTokener
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+@RunWith(AndroidJUnit4::class)
+class OnlineVideoBridgeEnhancementTest {
+
+    @Test
+    fun detectsAndControlsVideoInSameOriginIframe() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="same" srcdoc="&lt;video id='frame-video' controls
+                    src='https://media.example.invalid/frame.mp4'&gt;&lt;/video&gt;"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var frame = document.getElementById('same');
+                    function inspect() {
+                        var doc = frame && frame.contentDocument;
+                        var video = doc && doc.querySelector('video');
+                        if (!video || !video.dataset.rainPlayerId) {
+                            setTimeout(inspect, 30);
+                            return;
+                        }
+                        video.dispatchEvent(new Event('play'));
+                        var id = video.dataset.rainPlayerId;
+                        var encodedSource = window.__rainFindIframeVideoSource(id);
+                        var source = encodedSource ? JSON.parse(encodedSource) : null;
+                        var revision = String(Number(video.dataset.rainPlayerRevision) || 0);
+                        var elementSource = video.currentSrc || video.src;
+                        var paused = window.__rainNativePlayerPause(id, elementSource, revision);
+                        window.__rainNativePlayerHide(id);
+                        var hiddenVisibility = video.style.visibility;
+                        window.__rainNativePlayerRestore(id, false, elementSource, revision);
+                        window.__rainTestResult = JSON.stringify({
+                            source: source,
+                            paused: paused,
+                            hiddenVisibility: hiddenVisibility,
+                            restoredVisibility: video.style.visibility,
+                            messages: window.__rainTestMessages
+                        });
+                    }
+                    inspect();
+                })();
+            """.trimIndent()
+        )
+
+        val source = result.getJSONObject("source")
+        assertEquals("https://media.example.invalid/frame.mp4", source.getString("source"))
+        assertEquals("same-origin-iframe", source.getString("sourceKind"))
+        assertTrue(result.getBoolean("paused"))
+        assertEquals("hidden", result.getString("hiddenVisibility"))
+        assertEquals("", result.getString("restoredVisibility"))
+        val messages = result.getJSONArray("messages")
+        assertTrue(messages.length() > 0)
+        val active = messages.getJSONObject(0)
+        assertEquals("iframe-active", active.getString("type"))
+        assertEquals("", active.getString("src"))
+        assertTrue(active.getBoolean("isIframe"))
+    }
+
+    @Test
+    fun identifiesOpaqueCrossOriginIframeAsBlockedWithoutReadingItsContent() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="opaque" sandbox="allow-scripts" allowfullscreen
+                    srcdoc="&lt;video controls src='https://media.example.invalid/cross.mp4'&gt;&lt;/video&gt;"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var frame = document.getElementById('opaque');
+                    function inspect() {
+                        var doc = null;
+                        try { doc = frame.contentDocument; } catch (error) {}
+                        if (!doc || doc.readyState !== 'complete') {
+                            setTimeout(inspect, 30);
+                            return;
+                        }
+                        var encoded = window.__rainFindActiveIframeVideoSource();
+                        var value = encoded ? JSON.parse(encoded) : { sourceKind: 'not-detected' };
+                        value.messages = window.__rainTestMessages;
+                        window.__rainTestResult = JSON.stringify(value);
+                    }
+                    inspect();
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("cross-origin-blocked", result.getString("sourceKind"))
+        assertEquals("", result.getString("source"))
+        assertEquals(0, result.getJSONArray("messages").length())
+    }
+
+    @Test
+    fun extractsOnlyKnownVideoJsPublicApiSource() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <div id="player">
+                    <video id="video" controls src="blob:https://fixture.example.invalid/opaque"></video>
+                  </div>
+                  <script>
+                    window.videojs = {
+                      getPlayers: function () {
+                        return {
+                          fixture: {
+                            el: function () { return document.getElementById('player'); },
+                            currentSrc: function () { return 'https://media.example.invalid/adapter.mp4'; },
+                            paused: function () { return false; }
+                          }
+                        };
+                      }
+                    };
+                  </script>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    window.__rainTestResult = window.__rainQueryPlayerAdapterSource(
+                        video.dataset.rainPlayerId
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("https://media.example.invalid/adapter.mp4", result.getString("source"))
+        assertEquals("videojs", result.getString("framework"))
+        assertEquals("player-api", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun resolvesBlobOnlyWhenTiedToAnExactFetchResponseUrl() {
+        val mediaUrl = "$BASE_URL/blob-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    fetch('/blob-video.mp4').then(function (response) {
+                        return response.blob();
+                    }).then(function (blob) {
+                        video.src = URL.createObjectURL(blob);
+                        window.__rainTestResult = window.__rainResolveBlobSource(
+                            video.dataset.rainPlayerId
+                        );
+                    }).catch(function (error) {
+                        window.__rainTestResult = JSON.stringify({ error: String(error) });
+                    });
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals(mediaUrl, result.getString("source"))
+        assertEquals("blob-fetch", result.getString("sourceKind"))
+        assertTrue(result.getString("elementSource").startsWith("blob:"))
+    }
+
+    @Test
+    fun identifiesMediaSourceWithoutInventingAPlayableDirectUrl() {
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    if (!window.MediaSource) {
+                        window.__rainTestResult = JSON.stringify({ available: false });
+                        return;
+                    }
+                    var mediaSource = new MediaSource();
+                    video.src = URL.createObjectURL(mediaSource);
+                    window.__rainTestResult = window.__rainResolveBlobSource(
+                        video.dataset.rainPlayerId
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("mse", result.getString("sourceKind"))
+        assertEquals("", result.getString("source"))
+        assertFalse(result.getString("elementSource").isBlank())
+    }
+
+    @Test
+    fun extractsOnlyKnownJwPlayerPublicApiSource() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <div id="player">
+                    <video id="video" controls></video>
+                  </div>
+                  <script>
+                    window.jwplayer = function () {
+                      return {
+                        getState: function () { return 'playing'; },
+                        getPlaylistItem: function () {
+                          return { file: 'https://media.example.invalid/jwplayer.mp4' };
+                        }
+                      };
+                    };
+                  </script>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    window.__rainTestResult = window.__rainQueryPlayerAdapterSource(
+                        video.dataset.rainPlayerId
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("https://media.example.invalid/jwplayer.mp4", result.getString("source"))
+        assertEquals("jwplayer", result.getString("framework"))
+        assertEquals("player-api", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun resolvesXhrBlobOnlyWhenTiedToItsExactResponseUrl() {
+        val mediaUrl = "$BASE_URL/xhr-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/xhr-video.mp4');
+                    xhr.responseType = 'blob';
+                    xhr.onload = function () {
+                        video.src = URL.createObjectURL(xhr.response);
+                        window.__rainTestResult = window.__rainResolveBlobSource(
+                            video.dataset.rainPlayerId
+                        );
+                    };
+                    xhr.onerror = function () {
+                        window.__rainTestResult = JSON.stringify({ error: 'xhr_failed' });
+                    };
+                    xhr.send();
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals(mediaUrl, result.getString("source"))
+        assertEquals("blob-fetch", result.getString("sourceKind"))
+    }
+
+    private fun runFixture(
+        html: String,
+        setupScript: String,
+        interceptedMediaUrl: String? = null
+    ): JSONObject {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val result = AtomicReference<String>()
+        val completed = CountDownLatch(1)
+        val webViewRef = AtomicReference<WebView>()
+
+        instrumentation.runOnMainSync {
+            val webView = WebView(instrumentation.targetContext)
+            webView.settings.javaScriptEnabled = true
+            webView.settings.mediaPlaybackRequiresUserGesture = false
+            webView.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    if (request.url.toString() == interceptedMediaUrl) {
+                        return WebResourceResponse(
+                            "video/mp4",
+                            "binary",
+                            ByteArrayInputStream(byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
+                        )
+                    }
+                    return null
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    view.evaluateJavascript(
+                        "window.__rainTestMessages = []; " +
+                            "window.RainNativeBridge = { postMessage: function(value) { " +
+                            "window.__rainTestMessages.push(JSON.parse(value)); } };",
+                        null
+                    )
+                    view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null)
+                    view.evaluateJavascript(setupScript, null)
+                    val handler = Handler(Looper.getMainLooper())
+                    val poll = object : Runnable {
+                        override fun run() {
+                            view.evaluateJavascript("window.__rainTestResult || null") { encoded ->
+                                if (encoded != null && encoded != "null") {
+                                    result.set(encoded)
+                                    completed.countDown()
+                                } else {
+                                    handler.postDelayed(this, 40L)
+                                }
+                            }
+                        }
+                    }
+                    handler.postDelayed(poll, 40L)
+                }
+            }
+            webViewRef.set(webView)
+            webView.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null)
+        }
+
+        try {
+            assertTrue("Production video bridge fixture did not complete", completed.await(10, TimeUnit.SECONDS))
+            val encoded = result.get() ?: throw AssertionError("No bridge result returned.")
+            val decoded = JSONTokener(encoded).nextValue() as? String
+                ?: throw AssertionError("Bridge returned an invalid JSON string.")
+            return JSONObject(decoded)
+        } finally {
+            instrumentation.runOnMainSync {
+                webViewRef.getAndSet(null)?.apply {
+                    stopLoading()
+                    webChromeClient = null
+                    webViewClient = WebViewClient()
+                    destroy()
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val BASE_URL = "https://fixture.example.invalid/"
+    }
+}

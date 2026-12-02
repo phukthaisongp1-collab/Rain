@@ -14,11 +14,18 @@ object HlsPlaylistFetcher {
         val contentType: String
     )
 
-    fun fetch(rawUrl: String): FetchedPlaylist {
+    fun fetch(
+        rawUrl: String,
+        requestHeaders: Map<String, String> = emptyMap(),
+        cancellation: MediaRequestCancellation? = null
+    ): FetchedPlaylist {
+        cancellation?.throwIfCancelled()
         val response = HlsHttpClient.get(
             rawUrl = rawUrl,
             maximumBytes = MAX_PLAYLIST_BYTES,
-            accept = "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, text/html, */*"
+            accept = "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, text/html, */*",
+            requestHeaders = requestHeaders,
+            cancellation = cancellation
         )
         val content = response.body.toString(StandardCharsets.UTF_8).removePrefix("\uFEFF")
         if (!content.startsWith("#EXTM3U")) {

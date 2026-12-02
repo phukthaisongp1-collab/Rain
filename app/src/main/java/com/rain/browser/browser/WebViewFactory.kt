@@ -23,6 +23,7 @@ interface WebViewCallbacks {
     fun onExternalNavigationRequested(view: WebView, url: String) = Unit
     fun onPageStarted(view: WebView, url: String)
     fun onHlsPlaylistCandidate(view: WebView, url: String) = Unit
+    fun onMediaNetworkRequest(view: WebView, url: String, method: String, isMainFrame: Boolean) = Unit
     fun onVideoPlayerMessage(view: WebView, payload: JSONObject) = Unit
     fun onPageFinished(view: WebView, url: String)
     fun onProgressChanged(view: WebView, progress: Int)
@@ -98,6 +99,12 @@ class WebViewFactory(
                     request: WebResourceRequest
                 ): android.webkit.WebResourceResponse? {
                     callbacks.onHlsPlaylistCandidate(view, request.url.toString())
+                    callbacks.onMediaNetworkRequest(
+                        view,
+                        request.url.toString(),
+                        request.method,
+                        request.isForMainFrame
+                    )
                     return null
                 }
 

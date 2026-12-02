@@ -1,65 +1,87 @@
 package com.rain.browser.player
 
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
+import com.rain.browser.downloads.MediaRequestCancellation
+import com.rain.browser.downloads.SafeMediaRequestHeaders
 import com.rain.browser.downloads.VideoPlaybackFormat
 import com.rain.browser.downloads.VideoPlaybackSourceResolver
-import java.util.concurrent.Executor
+import java.io.IOException
+import java.net.URI
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Safe Android/WebView adapters for the ordered pipeline.
- *
- * Strategies 3–4 and 6–8 deliberately fail closed until the project has a
- * deterministic source-attribution or approved security design for them.
- */
+/** Safe, ordered adapters for the eight owner-approved detection methods. */
 internal object DefaultVideoDetectionStrategies {
 
-    fun create(validationExecutor: Executor): List<VideoDetectionPipeline.Strategy> =
-        listOf(
-            ResolverStrategy(
-                method = VideoDetectionPipeline.Method.HTML5_VIDEO,
-                validationExecutor = validationExecutor,
-                acceptsSource = { source ->
-                    (source.startsWith("http://", true) ||
-                        source.startsWith("https://", true)) &&
-                        !HlsPlaylistUrlPolicy.isCandidate(source)
-                },
-                acceptsFormat = { it != VideoPlaybackFormat.HLS }
-            ),
-            ResolverStrategy(
-                method = VideoDetectionPipeline.Method.HLS_STREAMING,
-                validationExecutor = validationExecutor,
-                acceptsSource = HlsPlaylistUrlPolicy::isCandidate,
-                acceptsFormat = { it == VideoPlaybackFormat.HLS }
-            ),
-            ImmediateStrategy(VideoDetectionPipeline.Method.NETWORK_VIDEO) {
-                // Passive page-wide requests are not proof of active-video ownership.
-                VideoDetectionPipeline.Result.NoMatch
+    fun create(
+        validationExecutor: ExecutorService,
+        sourceProvider: VideoDetectionSourceProvider
+    ): List<VideoDetectionPipeline.Strategy> = listOf(
+        ResolverStrategy(
+            method = VideoDetectionPipeline.Method.HTML5_VIDEO,
+            timeoutMs = HTML5_TIMEOUT_MS,
+            validationExecutor = validationExecutor,
+            source = { it.rawSource },
+            elementSource = { it.rawSource },
+            acceptsSource = { source ->
+                (source.startsWith("http://", true) || source.startsWith("https://", true)) &&
+                    !HlsPlaylistUrlPolicy.isCandidate(source)
             },
-            ImmediateStrategy(VideoDetectionPipeline.Method.REQUEST_HEADERS) {
-                // WebView cookies, Authorization and signed credentials are never forwarded.
-                VideoDetectionPipeline.Result.Unsupported
-            },
-            ImmediateStrategy(VideoDetectionPipeline.Method.EXTERNAL_PLAYER) {
-                // The coordinator supplies the last validated candidate to the consent UI.
-                VideoDetectionPipeline.Result.UserActionRequired
-            },
-            ImmediateStrategy(VideoDetectionPipeline.Method.IFRAME_VIDEO) {
-                // No safe frame-scoped bridge exists in the current origin policy.
-                VideoDetectionPipeline.Result.Unsupported
-            },
-            ImmediateStrategy(VideoDetectionPipeline.Method.IN_APP_SCRIPT) {
-                // No reviewed, origin-scoped RAIN-owned adapter is enabled.
-                VideoDetectionPipeline.Result.Unsupported
-            },
-            ImmediateStrategy(VideoDetectionPipeline.Method.BLOB_MSE) {
-                // Opaque Blob/MSE sources remain unsupported without exact source proof.
-                VideoDetectionPipeline.Result.Unsupported
-            }
+            acceptsFormat = { it != VideoPlaybackFormat.HLS }
+        ),
+        ResolverStrategy(
+            method = VideoDetectionPipeline.Method.HLS_STREAMING,
+            timeoutMs = HLS_TIMEOUT_MS,
+            validationExecutor = validationExecutor,
+            source = { it.rawSource },
+            elementSource = { it.rawSource },
+            acceptsSource = HlsPlaylistUrlPolicy::isCandidate,
+            acceptsFormat = { it == VideoPlaybackFormat.HLS }
+        ),
+        NetworkVideoStrategy(validationExecutor, sourceProvider),
+        RequestHeadersStrategy(validationExecutor, sourceProvider),
+        ImmediateStrategy(
+            method = VideoDetectionPipeline.Method.EXTERNAL_PLAYER,
+            timeoutMs = EXTERNAL_PLAYER_TIMEOUT_MS
+        ) {
+            VideoDetectionPipeline.Result.UserActionRequired
+        },
+        ObservedSourceStrategy(
+            method = VideoDetectionPipeline.Method.IFRAME_VIDEO,
+            query = VideoDetectionSourceProvider.Query.SAME_ORIGIN_IFRAME,
+            timeoutMs = IFRAME_TIMEOUT_MS,
+            validationExecutor = validationExecutor,
+            sourceProvider = sourceProvider,
+            allowedSourceKinds = setOf("same-origin-iframe")
+        ),
+        ObservedSourceStrategy(
+            method = VideoDetectionPipeline.Method.IN_APP_SCRIPT,
+            query = VideoDetectionSourceProvider.Query.PLAYER_ADAPTER,
+            timeoutMs = SCRIPT_ADAPTER_TIMEOUT_MS,
+            validationExecutor = validationExecutor,
+            sourceProvider = sourceProvider,
+            allowedSourceKinds = setOf("player-api"),
+            allowedFrameworks = setOf("videojs", "jwplayer")
+        ),
+        ObservedSourceStrategy(
+            method = VideoDetectionPipeline.Method.BLOB_MSE,
+            query = VideoDetectionSourceProvider.Query.BLOB_SOURCE,
+            timeoutMs = BLOB_MSE_TIMEOUT_MS,
+            validationExecutor = validationExecutor,
+            sourceProvider = sourceProvider,
+            allowedSourceKinds = setOf("blob-fetch")
         )
+    )
 
     private class ResolverStrategy(
         override val method: VideoDetectionPipeline.Method,
-        private val validationExecutor: Executor,
+        override val timeoutMs: Long,
+        private val validationExecutor: ExecutorService,
+        private val source: (VideoDetectionPipeline.Session) -> String,
+        private val elementSource: (VideoDetectionPipeline.Session) -> String,
         private val acceptsSource: (String) -> Boolean,
         private val acceptsFormat: (VideoPlaybackFormat) -> Boolean
     ) : VideoDetectionPipeline.Strategy {
@@ -67,37 +89,167 @@ internal object DefaultVideoDetectionStrategies {
             session: VideoDetectionPipeline.Session,
             callback: (VideoDetectionPipeline.Result) -> Unit
         ): VideoDetectionPipeline.Cancellation {
-            val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
-            validationExecutor.execute {
-                val result = runCatching {
-                    val source = session.rawSource.trim()
-                    if (source.isBlank() || !acceptsSource(source)) {
-                        return@runCatching VideoDetectionPipeline.Result.NoMatch
-                    }
-                    val resolved = VideoPlaybackSourceResolver.resolve(source)
-                    if (!acceptsFormat(resolved.format)) {
-                        VideoDetectionPipeline.Result.NoMatch
-                    } else {
-                        VideoDetectionPipeline.Result.PlayableSource(
-                            VideoDetectionPipeline.Candidate(
-                                url = resolved.url,
-                                mimeType = resolved.mimeType
-                            )
-                        )
-                    }
-                }.getOrElse {
-                    // Resolver policy failures are terminal for this candidate; do not
-                    // turn a rejected credentialed source into an external-app bypass.
-                    VideoDetectionPipeline.Result.Unsupported
-                }
-                if (!cancelled.get()) callback(result)
+            val rawSource = source(session).trim()
+            if (rawSource.isBlank() || !acceptsSource(rawSource)) {
+                callback(VideoDetectionPipeline.Result.NoMatch)
+                return VideoDetectionPipeline.Cancellation { }
             }
-            return VideoDetectionPipeline.Cancellation { cancelled.set(true) }
+            return resolveCandidate(
+                validationExecutor = validationExecutor,
+                source = rawSource,
+                elementSource = elementSource(session).ifBlank { rawSource },
+                requestHeaders = emptyMap(),
+                sourceKind = if (method == VideoDetectionPipeline.Method.HLS_STREAMING) "hls" else "html5",
+                elementId = session.elementId,
+                elementRevision = session.sourceRevision,
+                acceptsFormat = acceptsFormat,
+                callback = callback
+            )
+        }
+    }
+
+    private class NetworkVideoStrategy(
+        private val validationExecutor: ExecutorService,
+        private val sourceProvider: VideoDetectionSourceProvider
+    ) : VideoDetectionPipeline.Strategy {
+        override val method = VideoDetectionPipeline.Method.NETWORK_VIDEO
+        override val timeoutMs = NETWORK_TIMEOUT_MS
+
+        override fun attempt(
+            session: VideoDetectionPipeline.Session,
+            callback: (VideoDetectionPipeline.Result) -> Unit
+        ): VideoDetectionPipeline.Cancellation {
+            return queryAndResolve(
+                session = session,
+                query = VideoDetectionSourceProvider.Query.ACTIVE_VIDEO,
+                validationExecutor = validationExecutor,
+                sourceProvider = sourceProvider,
+                includeSafeHeaders = false,
+                callback = callback
+            ) { observation ->
+                val source = observation.sourceUrl.trim()
+                val observed = sourceProvider.observedNetworkCandidates(session)
+                if (source.isBlank() || source !in observed) {
+                    VideoDetectionPipeline.Result.NoMatch
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
+    private class RequestHeadersStrategy(
+        private val validationExecutor: ExecutorService,
+        private val sourceProvider: VideoDetectionSourceProvider
+    ) : VideoDetectionPipeline.Strategy {
+        override val method = VideoDetectionPipeline.Method.REQUEST_HEADERS
+        override val timeoutMs = REQUEST_HEADERS_TIMEOUT_MS
+
+        override fun attempt(
+            session: VideoDetectionPipeline.Session,
+            callback: (VideoDetectionPipeline.Result) -> Unit
+        ): VideoDetectionPipeline.Cancellation {
+            if (session.isIframe) {
+                callback(VideoDetectionPipeline.Result.NoMatch)
+                return VideoDetectionPipeline.Cancellation { }
+            }
+            val source = session.rawSource.trim()
+            if (source.isNotBlank()) {
+                return resolveWithSafeReferer(session, source, source, callback)
+            }
+            return queryAndResolve(
+                session = session,
+                query = VideoDetectionSourceProvider.Query.ACTIVE_VIDEO,
+                validationExecutor = validationExecutor,
+                sourceProvider = sourceProvider,
+                includeSafeHeaders = true,
+                callback = callback
+            ) { observation ->
+                val sourceUrl = observation.sourceUrl.trim()
+                when {
+                    sourceUrl.isBlank() -> VideoDetectionPipeline.Result.NoMatch
+                    SafeMediaRequestHeaders.forPageAndMedia(session.pageUrl, sourceUrl).isEmpty() ->
+                        VideoDetectionPipeline.Result.Unsupported
+                    else -> null
+                }
+            }
+        }
+
+        private fun resolveWithSafeReferer(
+            session: VideoDetectionPipeline.Session,
+            source: String,
+            elementSource: String,
+            callback: (VideoDetectionPipeline.Result) -> Unit
+        ): VideoDetectionPipeline.Cancellation {
+            val headers = SafeMediaRequestHeaders.forPageAndMedia(session.pageUrl, source)
+            if (headers.isEmpty()) {
+                callback(VideoDetectionPipeline.Result.Unsupported)
+                return VideoDetectionPipeline.Cancellation { }
+            }
+            return resolveCandidate(
+                validationExecutor = validationExecutor,
+                source = source,
+                elementSource = elementSource,
+                requestHeaders = headers,
+                sourceKind = "safe-origin-referer",
+                elementId = session.elementId,
+                elementRevision = session.sourceRevision,
+                acceptsFormat = { true },
+                callback = callback
+            )
+        }
+    }
+
+    private class ObservedSourceStrategy(
+        override val method: VideoDetectionPipeline.Method,
+        private val query: VideoDetectionSourceProvider.Query,
+        override val timeoutMs: Long,
+        private val validationExecutor: ExecutorService,
+        private val sourceProvider: VideoDetectionSourceProvider,
+        private val allowedSourceKinds: Set<String>,
+        private val allowedFrameworks: Set<String> = emptySet()
+    ) : VideoDetectionPipeline.Strategy {
+        override fun attempt(
+            session: VideoDetectionPipeline.Session,
+            callback: (VideoDetectionPipeline.Result) -> Unit
+        ): VideoDetectionPipeline.Cancellation {
+            return queryAndResolve(
+                session = session,
+                query = query,
+                validationExecutor = validationExecutor,
+                sourceProvider = sourceProvider,
+                includeSafeHeaders = true,
+                callback = callback
+            ) { observation ->
+                when {
+                    method == VideoDetectionPipeline.Method.IFRAME_VIDEO &&
+                        observation.sourceKind == "cross-origin-blocked" ->
+                        VideoDetectionPipeline.Result.Unsupported
+
+                    observation.sourceKind !in allowedSourceKinds ->
+                        if (method == VideoDetectionPipeline.Method.BLOB_MSE &&
+                            observation.sourceKind in setOf("mse", "opaque-blob")
+                        ) VideoDetectionPipeline.Result.Unsupported
+                        else VideoDetectionPipeline.Result.NoMatch
+
+                    allowedFrameworks.isNotEmpty() &&
+                        observation.framework !in allowedFrameworks ->
+                        VideoDetectionPipeline.Result.Unsupported
+
+                    observation.sourceUrl.isBlank() ->
+                        VideoDetectionPipeline.Result.Unsupported
+
+                    else -> null
+                }
+            }.let { cancellation ->
+                cancellation
+            }
         }
     }
 
     private class ImmediateStrategy(
         override val method: VideoDetectionPipeline.Method,
+        override val timeoutMs: Long,
         private val result: () -> VideoDetectionPipeline.Result
     ) : VideoDetectionPipeline.Strategy {
         override fun attempt(
@@ -108,4 +260,152 @@ internal object DefaultVideoDetectionStrategies {
             return VideoDetectionPipeline.Cancellation { }
         }
     }
+
+    /**
+     * Queries a read-only WebView bridge, then resolves only the exact returned
+     * source. The validator never receives WebView cookies or authorization data.
+     */
+    private fun queryAndResolve(
+        session: VideoDetectionPipeline.Session,
+        query: VideoDetectionSourceProvider.Query,
+        validationExecutor: ExecutorService,
+        sourceProvider: VideoDetectionSourceProvider,
+        includeSafeHeaders: Boolean,
+        callback: (VideoDetectionPipeline.Result) -> Unit,
+        precondition: (VideoDetectionSourceProvider.Observation) -> VideoDetectionPipeline.Result?
+    ): VideoDetectionPipeline.Cancellation {
+        val cancelled = AtomicBoolean(false)
+        val queryCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
+        val resolverCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
+
+        val queryHandle = runCatching {
+            sourceProvider.query(session, query) { observation ->
+            if (cancelled.get()) return@query
+            if (observation == null) {
+                callback(VideoDetectionPipeline.Result.NoMatch)
+                return@query
+            }
+            val earlyResult = runCatching { precondition(observation) }
+                .getOrElse { VideoDetectionPipeline.Result.Unsupported }
+            if (earlyResult != null) {
+                callback(earlyResult)
+                return@query
+            }
+            val source = observation.sourceUrl.trim()
+            val headers = SafeMediaRequestHeaders.forPageAndMedia(session.pageUrl, source)
+            val resolved = resolveCandidate(
+                validationExecutor = validationExecutor,
+                source = source,
+                elementSource = observation.elementSource.ifBlank { source },
+                requestHeaders = if (includeSafeHeaders) headers else emptyMap(),
+                sourceKind = observation.sourceKind,
+                elementId = observation.elementId.ifBlank { session.elementId },
+                elementRevision = observation.sourceRevision.ifBlank { session.sourceRevision },
+                acceptsFormat = { true },
+                callback = callback
+            )
+            resolverCancellation.set(resolved)
+            if (cancelled.get()) resolved.cancel()
+            }
+        }.getOrElse {
+            callback(VideoDetectionPipeline.Result.RetryableFailure("source_query_failed"))
+            VideoDetectionPipeline.Cancellation { }
+        }
+        queryCancellation.set(queryHandle)
+        if (cancelled.get()) queryHandle.cancel()
+
+        return VideoDetectionPipeline.Cancellation {
+            cancelled.set(true)
+            queryCancellation.getAndSet(null)?.cancel()
+            resolverCancellation.getAndSet(null)?.cancel()
+        }
+    }
+
+    private fun resolveCandidate(
+        validationExecutor: ExecutorService,
+        source: String,
+        elementSource: String,
+        requestHeaders: Map<String, String>,
+        sourceKind: String?,
+        elementId: String,
+        elementRevision: String,
+        acceptsFormat: (VideoPlaybackFormat) -> Boolean,
+        callback: (VideoDetectionPipeline.Result) -> Unit
+    ): VideoDetectionPipeline.Cancellation {
+        val cancelled = AtomicBoolean(false)
+        val requestCancellation = MediaRequestCancellation()
+        val future: Future<*> = try {
+            validationExecutor.submit {
+                val result = runCatching {
+                    if (isSecurityRejectedUrl(source)) {
+                        return@runCatching VideoDetectionPipeline.Result.SecurityRejected(
+                            VideoDetectionPipeline.sourceIdentity(source)
+                        )
+                    }
+                    val resolved = VideoPlaybackSourceResolver.resolve(
+                        source,
+                        requestHeaders,
+                        requestCancellation
+                    )
+                    if (!acceptsFormat(resolved.format)) {
+                        VideoDetectionPipeline.Result.NoMatch
+                    } else {
+                        VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate(
+                                url = resolved.url,
+                                mimeType = resolved.mimeType,
+                                requestHeaders = SafeMediaRequestHeaders.sanitize(requestHeaders),
+                                elementSource = elementSource,
+                                sourceKind = sourceKind,
+                                elementId = elementId,
+                                elementRevision = elementRevision
+                            )
+                        )
+                    }
+                }.getOrElse { error ->
+                    classifyFailure(source, error)
+                }
+                if (!cancelled.get()) callback(result)
+            }
+        } catch (error: RejectedExecutionException) {
+            callback(VideoDetectionPipeline.Result.RetryableFailure("validation_executor_unavailable"))
+            return VideoDetectionPipeline.Cancellation { }
+        }
+        return VideoDetectionPipeline.Cancellation {
+            cancelled.set(true)
+            requestCancellation.cancel()
+            future.cancel(true)
+        }
+    }
+
+    private fun classifyFailure(
+        source: String,
+        error: Throwable
+    ): VideoDetectionPipeline.Result {
+        if (isSecurityRejectedUrl(source)) {
+            return VideoDetectionPipeline.Result.SecurityRejected(
+                VideoDetectionPipeline.sourceIdentity(source)
+            )
+        }
+        if (error is IOException || error.cause is IOException) {
+            return VideoDetectionPipeline.Result.RetryableFailure("source_network_failure")
+        }
+        return VideoDetectionPipeline.Result.Unsupported
+    }
+
+    private fun isSecurityRejectedUrl(source: String): Boolean {
+        if (!source.startsWith("http://", true) && !source.startsWith("https://", true)) {
+            return false
+        }
+        return runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(source) }.isFailure
+    }
+
+    private const val HTML5_TIMEOUT_MS = 8_000L
+    private const val HLS_TIMEOUT_MS = 12_000L
+    private const val NETWORK_TIMEOUT_MS = 8_000L
+    private const val REQUEST_HEADERS_TIMEOUT_MS = 8_000L
+    private const val EXTERNAL_PLAYER_TIMEOUT_MS = 1_500L
+    private const val IFRAME_TIMEOUT_MS = 8_000L
+    private const val SCRIPT_ADAPTER_TIMEOUT_MS = 8_000L
+    private const val BLOB_MSE_TIMEOUT_MS = 8_000L
 }

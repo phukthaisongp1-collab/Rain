@@ -1,0 +1,193 @@
+package com.rain.browser.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class DefaultVideoDetectionStrategiesTest {
+    @Test
+    fun methodOneRejectsCredentialBearingHtml5Source() {
+        assertTrue(attempt(0, session(rawSource = "https://media.example/video.mp4?token=private"))
+            is VideoDetectionPipeline.Result.SecurityRejected)
+    }
+
+    @Test
+    fun methodTwoRejectsCredentialBearingHlsSource() {
+        assertTrue(attempt(1, session(rawSource = "https://media.example/master.m3u8?signature=private"))
+            is VideoDetectionPipeline.Result.SecurityRejected)
+    }
+
+    @Test
+    fun methodThreeRequiresExactNetworkAttributionForMainAndIframeVideo() {
+        val url = "https://media.example/video.mp4?token=private"
+        val exact = attempt(2, session(), FakeProvider(setOf(url), observation(url, "html5")))
+        val iframeExact = attempt(
+            2,
+            session(isIframe = true),
+            FakeProvider(setOf(url), observation(url, "same-origin-iframe"))
+        )
+        val unrelated = attempt(
+            2,
+            session(),
+            FakeProvider(setOf("https://media.example/other.mp4"), observation(url, "html5"))
+        )
+        assertTrue(exact is VideoDetectionPipeline.Result.SecurityRejected)
+        assertTrue(iframeExact is VideoDetectionPipeline.Result.SecurityRejected)
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, unrelated)
+    }
+
+    @Test
+    fun methodFourUsesOnlySameOriginSafeRefererAndSkipsIframeSessions() {
+        val sameOrigin = attempt(
+            3,
+            session(
+                rawSource = "https://media.example/video.mp4?token=private",
+                pageUrl = "https://media.example/watch?session=private"
+            )
+        )
+        val crossOrigin = attempt(
+            3,
+            session(rawSource = "https://cdn.example/video.mp4", pageUrl = "https://media.example/watch")
+        )
+        val iframe = attempt(
+            3,
+            session(rawSource = "https://media.example/iframe.mp4", isIframe = true)
+        )
+        assertTrue(sameOrigin is VideoDetectionPipeline.Result.SecurityRejected)
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, crossOrigin)
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, iframe)
+    }
+
+    @Test
+    fun methodFiveRequestsUserAction() {
+        assertEquals(
+            VideoDetectionPipeline.Result.UserActionRequired,
+            attempt(4, session(rawSource = "https://media.example/video.mp4"))
+        )
+    }
+
+    @Test
+    fun methodSixUsesSameOriginIframeAndReportsCrossOriginBoundary() {
+        val url = "https://media.example/iframe-video.mp4?token=private"
+        val found = attempt(
+            5,
+            session(isIframe = true),
+            FakeProvider(observation = observation(url, "same-origin-iframe"))
+        )
+        val missing = attempt(5, session(isIframe = true), FakeProvider())
+        val crossOrigin = attempt(
+            5,
+            session(),
+            FakeProvider(
+                observation = VideoDetectionSourceProvider.Observation(
+                    sourceUrl = "",
+                    elementSource = "",
+                    sourceKind = "cross-origin-blocked"
+                )
+            )
+        )
+        assertTrue(found is VideoDetectionPipeline.Result.SecurityRejected)
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, missing)
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, crossOrigin)
+    }
+
+    @Test
+    fun methodSevenUsesOnlyReviewedVideoJsOrJwPlayerAdapters() {
+        val url = "https://media.example/adapter-video.mp4?token=private"
+        val supported = attempt(
+            6,
+            session(),
+            FakeProvider(observation = observation(url, "player-api", "videojs"))
+        )
+        val unknown = attempt(
+            6,
+            session(),
+            FakeProvider(observation = observation(url, "player-api", "unknown-player"))
+        )
+        assertTrue(supported is VideoDetectionPipeline.Result.SecurityRejected)
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, unknown)
+    }
+
+    @Test
+    fun methodEightUsesExactBlobFetchMappingAndFailsClosedForMse() {
+        val url = "https://media.example/blob-video.mp4?token=private"
+        val blob = attempt(7, session(), FakeProvider(observation = observation(url, "blob-fetch")))
+        val mse = attempt(
+            7,
+            session(),
+            FakeProvider(
+                observation = VideoDetectionSourceProvider.Observation(
+                    sourceUrl = "",
+                    elementSource = "blob:https://media.example/opaque",
+                    sourceKind = "mse"
+                )
+            )
+        )
+        assertTrue(blob is VideoDetectionPipeline.Result.SecurityRejected)
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, mse)
+    }
+
+    private fun attempt(
+        methodIndex: Int,
+        session: VideoDetectionPipeline.Session,
+        provider: VideoDetectionSourceProvider = FakeProvider()
+    ): VideoDetectionPipeline.Result {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val strategy = DefaultVideoDetectionStrategies.create(executor, provider)[methodIndex]
+            val completed = CountDownLatch(1)
+            var result: VideoDetectionPipeline.Result? = null
+            strategy.attempt(session) {
+                result = it
+                completed.countDown()
+            }
+            assertTrue("Strategy callback timed out", completed.await(2, TimeUnit.SECONDS))
+            return result ?: throw AssertionError("Strategy returned no result.")
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private fun session(
+        rawSource: String = "",
+        pageUrl: String = "https://media.example/watch",
+        isIframe: Boolean = false
+    ) = VideoDetectionPipeline.Session(
+        id = "strategy-test",
+        generation = 1L,
+        rawSource = rawSource,
+        elementId = "video-1",
+        pageUrl = pageUrl,
+        sourceRevision = "1",
+        isIframe = isIframe
+    )
+
+    private fun observation(source: String, kind: String, framework: String? = null) =
+        VideoDetectionSourceProvider.Observation(
+            sourceUrl = source,
+            elementSource = "blob:https://media.example/element",
+            framework = framework,
+            sourceKind = kind,
+            elementId = "video-1",
+            sourceRevision = "1"
+        )
+
+    private class FakeProvider(
+        private val networkCandidates: Set<String> = emptySet(),
+        private val observation: VideoDetectionSourceProvider.Observation? = null
+    ) : VideoDetectionSourceProvider {
+        override fun observedNetworkCandidates(session: VideoDetectionPipeline.Session) = networkCandidates
+
+        override fun query(
+            session: VideoDetectionPipeline.Session,
+            query: VideoDetectionSourceProvider.Query,
+            callback: (VideoDetectionSourceProvider.Observation?) -> Unit
+        ): VideoDetectionPipeline.Cancellation {
+            callback(observation)
+            return VideoDetectionPipeline.Cancellation { }
+        }
+    }
+}

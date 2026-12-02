@@ -21,22 +21,32 @@ object VideoSourceValidator {
         val container: VideoContainerValidator.Container
     )
 
-    fun validate(rawUrl: String, allowLoopbackForTests: Boolean = false): ValidatedSource {
+    fun validate(
+        rawUrl: String,
+        allowLoopbackForTests: Boolean = false,
+        requestHeaders: Map<String, String> = emptyMap(),
+        cancellation: MediaRequestCancellation? = null
+    ): ValidatedSource {
         var current = validatePublicUrl(rawUrl, allowLoopbackForTests)
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
+            cancellation?.throwIfCancelled()
             val connection = (current.toURL().openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
-                connectTimeout = CONNECT_TIMEOUT_MILLIS
-                readTimeout = READ_TIMEOUT_MILLIS
+                connectTimeout = if (cancellation == null) CONNECT_TIMEOUT_MILLIS else ONLINE_CONNECT_TIMEOUT_MILLIS
+                readTimeout = if (cancellation == null) READ_TIMEOUT_MILLIS else ONLINE_READ_TIMEOUT_MILLIS
                 requestMethod = "GET"
                 useCaches = false
                 setRequestProperty("Range", "bytes=0-${CONTAINER_PREFIX_BYTES - 1}")
                 setRequestProperty("Accept", "video/*")
                 setRequestProperty("Accept-Encoding", "identity")
                 setRequestProperty("Connection", "close")
+                SafeMediaRequestHeaders.forTarget(requestHeaders, current.toString())
+                    .forEach { (name, value) -> setRequestProperty(name, value) }
             }
+            cancellation?.register(connection)
 
             try {
+                cancellation?.throwIfCancelled()
                 val responseCode = connection.responseCode
                 if (responseCode in REDIRECT_CODES) {
                     require(redirectCount < MAX_REDIRECTS) { "Video source exceeded the redirect limit." }
@@ -90,7 +100,17 @@ object VideoSourceValidator {
                     "Video source is too small to contain a supported video container."
                 }
 
-                val prefix = connection.inputStream.use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+                val prefix = connection.inputStream.use { input ->
+                    val buffer = ByteArray(CONTAINER_PREFIX_BYTES)
+                    var total = 0
+                    while (total < buffer.size) {
+                        cancellation?.throwIfCancelled()
+                        val count = input.read(buffer, total, buffer.size - total)
+                        if (count < 0) break
+                        total += count
+                    }
+                    buffer.copyOf(total)
+                }
                 val container = VideoContainerValidator.detect(prefix)
                 val mimeType = normalizedMime
                     ?: VideoContainerValidator.mimeTypeForPath(current.path)
@@ -109,6 +129,7 @@ object VideoSourceValidator {
                     container = container
                 )
             } finally {
+                cancellation?.clear(connection)
                 connection.disconnect()
             }
         }
@@ -168,6 +189,8 @@ object VideoSourceValidator {
 
     private const val CONNECT_TIMEOUT_MILLIS = 8_000
     private const val READ_TIMEOUT_MILLIS = 8_000
+    private const val ONLINE_CONNECT_TIMEOUT_MILLIS = 3_000
+    private const val ONLINE_READ_TIMEOUT_MILLIS = 3_000
     private const val MAX_REDIRECTS = 5
     private const val CONTAINER_PREFIX_BYTES = 376
     private const val MIN_CONTAINER_BYTES = 8L

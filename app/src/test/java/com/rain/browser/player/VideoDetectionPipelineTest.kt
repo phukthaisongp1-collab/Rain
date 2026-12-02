@@ -3,6 +3,9 @@ package com.rain.browser.player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CopyOnWriteArrayList
 
 class VideoDetectionPipelineTest {
 
@@ -171,6 +174,141 @@ class VideoDetectionPipelineTest {
         assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
     }
 
+    @Test
+    fun strategyTimeoutAdvancesToTheNextMethod() {
+        val attempted = CopyOnWriteArrayList<VideoDetectionPipeline.Method>()
+        val exhausted = CountDownLatch(1)
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                if (method != VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                    callback(VideoDetectionPipeline.Result.NoMatch)
+                }
+            },
+            onExhausted = { exhausted.countDown() },
+            firstStrategyTimeoutMs = 25L
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("timeout-session", 7L))
+
+        assertTrue(exhausted.await(2, TimeUnit.SECONDS))
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
+    @Test
+    fun playbackEvidenceTimeoutAdvancesWithoutStartingAnotherPlayer() {
+        val attempted = CopyOnWriteArrayList<VideoDetectionPipeline.Method>()
+        val exhausted = CountDownLatch(1)
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                callback(
+                    if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                        VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/slow.mp4")
+                        )
+                    } else {
+                        VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onPlayable = { _, _, _, _ -> },
+            onExhausted = { exhausted.countDown() },
+            playbackHandoffTimeoutMs = 25L
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("handoff-timeout", 8L))
+
+        assertTrue(exhausted.await(2, TimeUnit.SECONDS))
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
+    @Test
+    fun securityRejectedSourceCannotBeRetriedByAnotherMethod() {
+        val source = "https://media.example/rejected.mp4"
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        var playableCallbacks = 0
+        val exhausted = mutableListOf<VideoDetectionPipeline.Session>()
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                callback(
+                    when (method) {
+                        VideoDetectionPipeline.Method.HTML5_VIDEO ->
+                            VideoDetectionPipeline.Result.SecurityRejected(
+                                VideoDetectionPipeline.sourceIdentity(source)
+                            )
+                        VideoDetectionPipeline.Method.HLS_STREAMING ->
+                            VideoDetectionPipeline.Result.PlayableSource(
+                                VideoDetectionPipeline.Candidate(source)
+                            )
+                        else -> VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onPlayable = { _, _, _, complete ->
+                playableCallbacks += 1
+                complete(true)
+            },
+            onExhausted = { exhausted += it }
+        )
+
+        val session = VideoDetectionPipeline.Session("security-rejected", 9L)
+        pipeline.start(session)
+
+        assertEquals(0, playableCallbacks)
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+        assertEquals(listOf(session), exhausted)
+    }
+
+    @Test
+    fun ignoresDuplicateResultFromOneStrategy() {
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        var playableCallbacks = 0
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                    callback(VideoDetectionPipeline.Result.NoMatch)
+                    callback(
+                        VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/late.mp4")
+                        )
+                    )
+                } else {
+                    callback(VideoDetectionPipeline.Result.NoMatch)
+                }
+            },
+            onPlayable = { _, _, _, complete ->
+                playableCallbacks += 1
+                complete(true)
+            }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("duplicate-callback", 10L))
+
+        assertEquals(0, playableCallbacks)
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
+    @Test
+    fun staleSessionDoesNotAdvanceAfterCallback() {
+        var current = true
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                current = false
+                callback(VideoDetectionPipeline.Result.NoMatch)
+            },
+            isSessionCurrent = { current }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("stale-session", 11L))
+
+        assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
+    }
+
     private fun pipeline(
         onAttempt: (VideoDetectionPipeline.Method, (VideoDetectionPipeline.Result) -> Unit) -> Unit,
         onPlayable: (
@@ -187,11 +325,20 @@ class VideoDetectionPipelineTest {
         ) -> Unit = { _, _, _, complete ->
             complete(VideoDetectionPipeline.UserActionDecision.CONTINUE_PIPELINE)
         },
-        onExhausted: (VideoDetectionPipeline.Session) -> Unit = {}
+        onExhausted: (VideoDetectionPipeline.Session) -> Unit = {},
+        isSessionCurrent: (VideoDetectionPipeline.Session) -> Boolean = { true },
+        firstStrategyTimeoutMs: Long? = null,
+        playbackHandoffTimeoutMs: Long = VideoDetectionPipeline.PLAYBACK_HANDOFF_TIMEOUT_MS
     ): VideoDetectionPipeline {
         val strategies = VideoDetectionPipeline.Method.entries.map { method ->
             object : VideoDetectionPipeline.Strategy {
                 override val method = method
+                override val timeoutMs: Long =
+                    if (method == VideoDetectionPipeline.Method.HTML5_VIDEO && firstStrategyTimeoutMs != null) {
+                        firstStrategyTimeoutMs
+                    } else {
+                        VideoDetectionPipeline.DEFAULT_STRATEGY_TIMEOUT_MS
+                    }
                 override fun attempt(
                     session: VideoDetectionPipeline.Session,
                     callback: (VideoDetectionPipeline.Result) -> Unit
@@ -203,7 +350,7 @@ class VideoDetectionPipelineTest {
         }
         return VideoDetectionPipeline(
             strategies = strategies,
-            isSessionCurrent = { true },
+            isSessionCurrent = isSessionCurrent,
             listener = object : VideoDetectionPipeline.Listener {
                 override fun onPlayableSource(
                     session: VideoDetectionPipeline.Session,
@@ -220,7 +367,8 @@ class VideoDetectionPipelineTest {
                 ) = onUserAction(session, method, candidate, complete)
 
                 override fun onExhausted(session: VideoDetectionPipeline.Session) = onExhausted(session)
-            }
+            },
+            playbackHandoffTimeoutMs = playbackHandoffTimeoutMs
         )
     }
 }

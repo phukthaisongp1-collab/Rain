@@ -35,7 +35,8 @@ class Media3PlayerEngine(
     private val onCompleted: () -> Unit,
     private val onFailure: (String) -> Unit,
     private val onBuffering: (Boolean) -> Unit = {},
-    private val onPlaybackStarted: () -> Unit = {}
+    private val onPlaybackStarted: () -> Unit = {},
+    requestHeaders: Map<String, String> = emptyMap()
 ) : PlayerEngine {
     private data class TrackSelectionEntry(
         val groupIndex: Int,
@@ -63,7 +64,7 @@ class Media3PlayerEngine(
             DefaultMediaSourceFactory(
                 DefaultDataSource.Factory(
                     context.applicationContext,
-                    HlsHttpClient.media3DataSourceFactory()
+                    HlsHttpClient.media3DataSourceFactory(requestHeaders)
                 ),
                 DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
             )
