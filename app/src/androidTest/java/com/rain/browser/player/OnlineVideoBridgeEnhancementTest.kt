@@ -457,11 +457,11 @@ class OnlineVideoBridgeEnhancementTest {
             """.trimIndent()
         )
 
-        assertEquals("null", result.getString("active"))
-        assertEquals("null", result.getString("adapter"))
-        assertEquals("null", result.getString("blob"))
-        assertEquals("null", result.getString("iframe"))
-        assertEquals("null", result.getString("activeIframe"))
+        assertTrue(result.isNull("active"))
+        assertTrue(result.isNull("adapter"))
+        assertTrue(result.isNull("blob"))
+        assertTrue(result.isNull("iframe"))
+        assertTrue(result.isNull("activeIframe"))
     }
 
     private fun runFixture(
