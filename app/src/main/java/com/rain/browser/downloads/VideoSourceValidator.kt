@@ -19,12 +19,15 @@ object VideoSourceValidator {
         cancellation?.throwIfCancelled()
         val response = HlsHttpClient.getPrefix(
             rawUrl = rawUrl,
-            maximumBytes = 1,
+            maximumBytes = EXTERNAL_SOURCE_PREFIX_BYTES,
             accept = "*/*",
             cancellation = cancellation
         )
         require(isExternalContentTypeAllowed(response.contentType)) {
-            "External player source is not a direct media response."
+            "External player source is not a supported direct-media response."
+        }
+        require(isExternalPlaylistPrefixAllowed(response.body)) {
+            "External HLS handoff is not enabled until its complete resource graph can be validated."
         }
         return response.finalUrl
     }
@@ -32,6 +35,11 @@ object VideoSourceValidator {
     internal fun isExternalContentTypeAllowed(contentType: String): Boolean {
         val normalized = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
         return normalized !in BLOCKED_EXTERNAL_CONTENT_TYPES
+    }
+
+    internal fun isExternalPlaylistPrefixAllowed(prefix: ByteArray): Boolean {
+        val text = prefix.toString(StandardCharsets.UTF_8).removePrefix("\uFEFF").trimStart()
+        return !text.startsWith("#EXTM3U", ignoreCase = true)
     }
 
     data class ValidatedSource(
@@ -280,8 +288,14 @@ object VideoSourceValidator {
         "text/xml",
         "application/json",
         "text/javascript",
-        "application/javascript"
+        "application/javascript",
+        "application/vnd.apple.mpegurl",
+        "application/x-mpegurl",
+        "application/mpegurl",
+        "audio/mpegurl",
+        "audio/x-mpegurl"
     )
+    private const val EXTERNAL_SOURCE_PREFIX_BYTES = 16
     private const val CONNECT_TIMEOUT_MILLIS = 8_000
     private const val READ_TIMEOUT_MILLIS = 8_000
     private const val ONLINE_CONNECT_TIMEOUT_MILLIS = 3_000

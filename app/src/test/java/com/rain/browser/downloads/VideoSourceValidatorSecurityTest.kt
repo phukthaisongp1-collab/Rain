@@ -50,6 +50,15 @@ class VideoSourceValidatorSecurityTest {
         org.junit.Assert.assertTrue(
             VideoSourceValidator.isExternalContentTypeAllowed("application/octet-stream")
         )
+        org.junit.Assert.assertFalse(
+            VideoSourceValidator.isExternalContentTypeAllowed("application/vnd.apple.mpegurl")
+        )
+        org.junit.Assert.assertFalse(
+            VideoSourceValidator.isExternalPlaylistPrefixAllowed("#EXTM3U\\n#EXT-X-VERSION:3".toByteArray())
+        )
+        org.junit.Assert.assertTrue(
+            VideoSourceValidator.isExternalPlaylistPrefixAllowed("ftyp".toByteArray())
+        )
     }
 
     @Test

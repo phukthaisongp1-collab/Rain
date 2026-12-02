@@ -346,6 +346,12 @@ internal object DefaultVideoDetectionStrategies {
                     }
                     return
                 }
+                if (HlsPlaylistUrlPolicy.isCandidate(source, mimeType)) {
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        callback(VideoDetectionPipeline.Result.Unsupported)
+                    }
+                    return
+                }
                 val future = try {
                     validationExecutor.submit {
                         val result = runCatching {
