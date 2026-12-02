@@ -628,7 +628,7 @@ class VideoDetectionPipelineTest {
         onPlayableCancellation: () -> VideoDetectionPipeline.Cancellation = {
             VideoDetectionPipeline.Cancellation { }
         },
-        onDiagnostic: (
+        onDiagnosticCallback: (
             VideoDetectionPipeline.Session,
             VideoDetectionPipeline.Method,
             String,
@@ -683,7 +683,7 @@ class VideoDetectionPipelineTest {
                     outcome: String,
                     elapsedMs: Long,
                     reasonCode: String?
-                ) = onDiagnostic(session, method, outcome, elapsedMs, reasonCode)
+                ) = onDiagnosticCallback(session, method, outcome, elapsedMs, reasonCode)
             },
             playbackHandoffTimeoutMs = playbackHandoffTimeoutMs
         )
