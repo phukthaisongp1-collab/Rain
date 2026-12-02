@@ -446,19 +446,28 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 5. Do not resume Auto Update work or start unrelated feature work until the owner reviews the 0.1.8 manual-update outcome.
 
 
-## 16. RAIN Player eight-method pipeline implementation handoff — 2026-12-02
+
+## 16. RAIN Player eight-method pipeline implementation handoff — 2026-12-03
 
 - **PR:** #93, https://github.com/phukthaisongp1-collab/Rain/pull/93
 - **Branch:** feature/rain-player-eight-method-pipeline
 - **Base:** approved specification merge b273274c290db311956fdb23e8d080c45e0bb049
+- **Current source head at this handoff update:** 58cef45aec9b4e4b13c5f7bbaab0730ed5255f13
 - **State:** Draft / open / not merged. Do not merge without explicit owner approval.
-- **Runtime order:** HTML5 Video → HLS → Network observation → safe header evaluation → consent-based external player → iframe → reviewed RAIN-owned script adapter → Blob/MSE.
-- **New coordinator:** app/src/main/java/com/rain/browser/player/VideoDetectionPipeline.kt
+- **Runtime order:** HTML5 Video → HLS → exact active-source network attribution → safe Referer fallback → consent-based external player → same-origin iframe → reviewed RAIN-owned player adapters → exact Blob source mapping / MSE feasibility.
+- **Coordinator:** app/src/main/java/com/rain/browser/player/VideoDetectionPipeline.kt
 - **Strategy adapters:** app/src/main/java/com/rain/browser/player/DefaultVideoDetectionStrategies.kt
-- **Playback evidence:** Media3PlayerEngine reports video first-frame rendering or audio-only position progression; RainPlayerView forwards the evidence; MainActivity uses a bounded 6-second startup-evidence window before restoring the website player and advancing.
-- **External player:** explicit confirmation before Android chooser; no compatible app or cancel advances; successful external launch suspends the pipeline and activity return resumes at method 6. External playback is not native RAIN Player success.
-- **Method disposition:** methods 1, 2 and 5 are implemented within safe capabilities; method 3 is diagnostic-only/no-match; methods 4, 6, 7 and 8 are explicit fail-closed unsupported adapters. No security boundary is weakened to force extraction.
-- **Tests:** app/src/test/java/com/rain/browser/player/VideoDetectionPipelineTest.kt covers exact order, early success, failed native handoff, external-player suspension/resume and stale callback cancellation. Existing HTML5 WebView instrumentation probe covers dynamic video/source mutation.
-- **Previous CI evidence:** Android Build #1346 / run 46769826582 passed on an earlier branch head. Subsequent regression coverage, lifecycle hardening and documentation synchronization advanced the branch. Use the PR Checks tab to verify the exact current head before completion.
-- **Physical-device acceptance:** not performed. No claim that the RAIN Player has been accepted on a real phone.
-- **Protected boundaries:** no app ID, version, Keystore, Signing Certificate, Release workflow, Auto Update or official distribution changes. Do not publish an APK/tag or merge PR #93 without the applicable owner approval.
+- **Method 1:** active HTML5 source plus dynamic video insertion/source mutation detection.
+- **Method 2:** exact active HLS source through existing playlist fetcher, validators, secure HTTP client and Media3 HLS.
+- **Method 3:** bounded passive GET observations; only an exact URL match to the active video element can be promoted. Unrelated requests are never candidates.
+- **Method 4:** only the dedicated later fallback may send an HTTPS same-origin Referer reduced to the origin root. No cookies, Authorization, bearer tokens, signed credentials, session identifiers or other secrets are forwarded. Cross-origin redirects strip Referer. Methods 1–3 and 6–8 do not send page-derived headers.
+- **Method 5:** explicit user confirmation before Android chooser. Cancel/no compatible app continues at method 6; launching an external player suspends the pipeline and returning to RAIN revalidates the session and resumes. External playback is not native success.
+- **Method 6:** same-origin iframe discovery and exact-source validation; cross-origin iframe DOM/source remains blocked by design.
+- **Method 7:** reviewed read-only adapters for Video.js, JW Player, hls.js and Shaka, each tied to the exact active HTMLVideoElement. Ambiguous JW variants, unknown frameworks, DASH and DRM are not guessed or bypassed.
+- **Method 8:** exact fetch/XHR Blob-to-object-URL mapping with bounded mappings and revoke cleanup. MSE-only buffers are detected but not reconstructed; a public HLS manifest exposed by hls.js/Shaka is handled by method 7.
+- **Playback evidence:** Media3 first-frame rendering or audio-only position progression; method-specific startup evidence windows (8–12 seconds) and a 14-second coordinator handoff guard. A detected URL or STATE_READY alone is not success.
+- **Duplicate/session handling:** source+safe-header candidate dedupe; stale bridge callback guard; cancellation/generation checks; website restore after failure/exhaustion.
+- **Tests:** added per-strategy successful candidate tests through an injectable resolver, safe-header policy tests, duplicate observation/candidate tests, timeout/retry/fallback tests, same-origin/cross-origin iframe probes, Video.js/JW Player/hls.js/Shaka adapters, fetch/XHR Blob mapping, object URL revocation and MSE fail-closed coverage.
+- **CI:** Android Build #1355 failed on earlier head 3188720b4b2c89ba7e67a5a0b213b398808e7486 because WebViewFactory.kt lacked the HlsPlaylistUrlPolicy import. The import was fixed afterward; later source/test commits followed. Exact-head CI for the current source head is still pending. Do not use earlier passing builds as final acceptance.
+- **Physical-device acceptance:** not performed. Do not test the phone before the authorized update is installed after GitHub code/CI work is complete.
+- **Protected boundaries:** no app ID/version metadata, Android Keystore, Signing Certificate, Release workflow, Auto Update or official distribution changes. No PR merge or Official APK publication without separate owner approval.
