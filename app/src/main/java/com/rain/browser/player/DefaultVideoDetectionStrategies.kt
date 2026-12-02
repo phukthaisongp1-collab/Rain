@@ -107,7 +107,7 @@ internal object DefaultVideoDetectionStrategies {
             callback: (VideoDetectionPipeline.Result) -> Unit
         ): VideoDetectionPipeline.Cancellation {
             val rawSource = source(session).trim()
-            if (rawSource.isBlank() || !acceptsSource(rawSource)) {
+            if (rawSource.isBlank() || !acceptsSource(session, rawSource)) {
                 callback(VideoDetectionPipeline.Result.NoMatch)
                 return VideoDetectionPipeline.Cancellation { }
             }
@@ -332,7 +332,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementRevision = observation.sourceRevision.ifBlank { session.sourceRevision },
                 acceptsFormat = { true },
                 sourceResolver = sourceResolver,
-                mimeType = observation.mimeType.ifBlank { session.mimeType },
+                mimeType = observation.mimeType.orEmpty().ifBlank { session.mimeType },
                 callback = callback
             )
             resolverCancellation.set(resolved)

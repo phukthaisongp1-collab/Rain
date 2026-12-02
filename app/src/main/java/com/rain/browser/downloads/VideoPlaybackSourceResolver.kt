@@ -32,7 +32,7 @@ object VideoPlaybackSourceResolver {
         declaredMimeType: String? = null
     ): ResolvedVideoPlaybackSource {
         val source = rawSource.trim()
-        if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source)) {
+        if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source, declaredMimeType)) {
             return resolveHls(source, requestHeaders, cancellation)
         }
 
