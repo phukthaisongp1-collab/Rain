@@ -319,6 +319,8 @@ internal class VideoDetectionPipeline(
                 val playbackConfirmed = AtomicBoolean(false)
                 val nativeHandoffCancellation = AtomicReference<Cancellation?>(null)
                 val handoffRegistrationCompleted = CountDownLatch(1)
+                val nativeCancellationStarted = AtomicBoolean(false)
+                val nativeCancellationCompleted = CountDownLatch(1)
                 val handoffTimeoutRef = AtomicReference<ScheduledFuture<*>?>(null)
                 val handoffStartedAt = System.nanoTime()
                 lateinit var handoffCancellation: Cancellation
@@ -328,8 +330,16 @@ internal class VideoDetectionPipeline(
                     handoffDelivered.set(true)
                     handoffTimeoutRef.get()?.cancel(false)
                     awaitUninterruptibly(handoffRegistrationCompleted)
-                    runCatching {
-                        nativeHandoffCancellation.getAndSet(null)?.cancel()
+                    if (nativeCancellationStarted.compareAndSet(false, true)) {
+                        try {
+                            runCatching {
+                                nativeHandoffCancellation.getAndSet(null)?.cancel()
+                            }
+                        } finally {
+                            nativeCancellationCompleted.countDown()
+                        }
+                    } else {
+                        awaitUninterruptibly(nativeCancellationCompleted)
                     }
                 }
                 val handoffTimeout = timeoutExecutor.schedule({
