@@ -105,7 +105,9 @@ class VideoDetectionPipelineTest {
                         VideoDetectionPipeline.Method.HTML5_VIDEO -> VideoDetectionPipeline.Result.PlayableSource(
                             VideoDetectionPipeline.Candidate("https://media.example/consented.mp4")
                         )
-                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER -> VideoDetectionPipeline.Result.UserActionRequired
+                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER -> VideoDetectionPipeline.Result.UserActionRequired(
+                            VideoDetectionPipeline.Candidate("https://media.example/external.mp4")
+                        )
                         else -> VideoDetectionPipeline.Result.NoMatch
                     }
                 )
@@ -137,7 +139,9 @@ class VideoDetectionPipelineTest {
                         VideoDetectionPipeline.Method.HTML5_VIDEO -> VideoDetectionPipeline.Result.PlayableSource(
                             VideoDetectionPipeline.Candidate("https://media.example/consented.mp4")
                         )
-                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER -> VideoDetectionPipeline.Result.UserActionRequired
+                        VideoDetectionPipeline.Method.EXTERNAL_PLAYER -> VideoDetectionPipeline.Result.UserActionRequired(
+                            VideoDetectionPipeline.Candidate("https://media.example/external.mp4")
+                        )
                         else -> VideoDetectionPipeline.Result.NoMatch
                     }
                 )

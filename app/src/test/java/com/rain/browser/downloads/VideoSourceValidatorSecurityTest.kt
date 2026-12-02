@@ -16,6 +16,18 @@ class VideoSourceValidatorSecurityTest {
     }
 
     @Test
+    fun externalPlayerUrlValidationUsesTheSameCredentialAndPrivateAddressPolicy() {
+        listOf(
+            "https://media.example/video.mp4?token=private",
+            "http://127.0.0.1/video.mp4"
+        ).forEach { url ->
+            org.junit.Assert.assertThrows(MediaSourceSecurityException::class.java) {
+                VideoSourceValidator.validateExternalSourceUrl(url)
+            }
+        }
+    }
+
+    @Test
     fun rejectsSensitiveAndSignedQueryParametersBeforeOpeningTheConnection() {
         val blockedUrls = listOf(
             "http://localhost/video.mp4?hdnea=secret",

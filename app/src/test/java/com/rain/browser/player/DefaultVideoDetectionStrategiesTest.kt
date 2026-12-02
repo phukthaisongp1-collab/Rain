@@ -2,6 +2,7 @@ package com.rain.browser.player
 
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.MediaRequestCancellation
+import com.rain.browser.downloads.MediaSourceSecurityException
 import com.rain.browser.downloads.ResolvedVideoPlaybackSource
 import com.rain.browser.downloads.VideoPlaybackFormat
 import org.junit.Assert.assertEquals
@@ -70,10 +71,26 @@ class DefaultVideoDetectionStrategiesTest {
 
     @Test
     fun methodFiveRequestsUserAction() {
-        assertEquals(
-            VideoDetectionPipeline.Result.UserActionRequired,
-            attempt(4, session(rawSource = "https://media.example/video.mp4"))
+        val result = attempt(
+            4,
+            session(rawSource = "https://media.example/unsupported-container"),
+            externalSourceValidator = { it }
         )
+        assertTrue(result is VideoDetectionPipeline.Result.UserActionRequired)
+        assertEquals(
+            "https://media.example/unsupported-container",
+            (result as VideoDetectionPipeline.Result.UserActionRequired).candidate.url
+        )
+    }
+
+    @Test
+    fun methodFiveRejectsCredentialBearingExternalSourcesBeforeConsent() {
+        val result = attempt(
+            4,
+            session(rawSource = "https://media.example/video.mp4?token=private"),
+            externalSourceValidator = { throw MediaSourceSecurityException("blocked") }
+        )
+        assertTrue(result is VideoDetectionPipeline.Result.SecurityRejected)
     }
 
     @Test
@@ -306,10 +323,16 @@ class DefaultVideoDetectionStrategiesTest {
                     format
                 )
             }
+        externalSourceValidator: (String) -> String = { it }
     ): VideoDetectionPipeline.Result {
         val executor = Executors.newSingleThreadExecutor()
         try {
-            val strategy = DefaultVideoDetectionStrategies.create(executor, provider, sourceResolver)[methodIndex]
+            val strategy = DefaultVideoDetectionStrategies.create(
+                executor,
+                provider,
+                sourceResolver,
+                externalSourceValidator
+            )[methodIndex]
             val completed = CountDownLatch(1)
             var result: VideoDetectionPipeline.Result? = null
             strategy.attempt(session) {
