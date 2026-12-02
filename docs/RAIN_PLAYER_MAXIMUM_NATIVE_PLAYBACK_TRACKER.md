@@ -16,7 +16,7 @@
 | Master plan and progress tracker | **Done — merged to main** | PR #94 merged after exact-head Android Build CI passed; merge commit `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | Eight-method implementation candidate | In progress — PR #93 | Source and tests are in the open PR; not counted as merged into `main` |
 | Integrated exact-head CI for PR #93 | **Passed — source head `0772dd7`** | Android Build Run #1391 passed on exact head `0772dd79e708c11e5efb840e22b2544eec17cbad`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke completed successfully |
-| Website-specific acceptance | Not run | Requires supported real website fixtures |
+| Website-specific acceptance | **Target matrix prepared — in-app execution pending** | Seven owner-selected website domains are documented below; public-page structure has been inspected where accessible, but no RAIN Android playback result is claimed |
 | Physical-device acceptance | Not run | Separate gate after an authorized update is installed and build/version recorded |
 | RAIN Player feature acceptance | Not complete | Requires all relevant acceptance gates and honest recording of unsupported cases |
 
@@ -66,7 +66,35 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | Website-specific acceptance | Not run | Record site, test case, result and limitation without storing private URLs/tokens |
 | Physical-device acceptance | Not run | After authorized update installation; record device, app version/build and test results separately |
 
-## 5. Work queue — do these next, in order
+## 5. Website-specific acceptance target matrix
+
+The owner-selected websites below are the required real-site acceptance set for this workstream. Public-page inspection is used only to identify a sensible watch-page fixture and visible player workflow; it does **not** prove that RAIN Player can play the media. Every row remains **Not run in RAIN Browser** until tested on the app and actual playback evidence is recorded.
+
+| # | Website / target fixture | Public-page observation for test setup | RAIN acceptance focus | Status |
+|---:|---|---|---|---|
+| 1 | [037-hdd.com](https://www.037-hdd.com/) — [Hoppers (2026)](https://www.037-hdd.com/2026/06/07/hoppers-2026-%E0%B9%80%E0%B8%94%E0%B9%89%E0%B8%87%E0%B9%82%E0%B8%94%E0%B8%94-%E0%B9%80%E0%B8%9B%E0%B8%A5%E0%B8%B5%E0%B9%88%E0%B8%A2%E0%B8%99%E0%B9%82%E0%B8%AB%E0%B8%A1%E0%B8%94%E0%B9%80%E0%B8%9B/) | Public page describes separate Thai and soundtrack player choices; exact media implementation remains unverified | Player selection, active-source ownership, multiple player controls, ad/preload exclusion | Not run |
+| 2 | [037hd4k.com](https://www.037hd4k.com/) — [Avengers Endgame Encore](https://www.037hd4k.com/avengers-endgame-encore/) | Watch page exposes a click-to-play area and a wide-screen control; underlying player/source type not established | User-initiated playback, fullscreen takeover, source detection and website recovery | Not run |
+| 3 | [24hd.today](https://www.24hd.today/) — [Second Life (2024)](https://www.24hd.today/second-life) | Search-indexed watch pages label a main Movie player; another page exposes an iframe player | Main player vs iframe attribution, same-origin/cross-origin fail-closed handling, episode/source selection | Not run |
+| 4 | [bokoaz.com](https://www.bokoaz.com/) — [Steve (2025)](https://www.bokoaz.com/movies/steve-2025/) | Watch page includes a receive/watch section and a timed skip control; exact primary media source remains unverified | Distinguish the actual media from timed overlays, ads and trailer embeds; no false-positive takeover | Not run |
+| 5 | [nungfree4k.co](https://nungfree4k.co/) | Public page could not be retrieved by the external inspection tool; this is not evidence that the site is down | Open directly in RAIN Browser; record reachability, player workflow and any site-side access requirement before classifying | Not run — manual access required |
+| 6 | [goseries4k.com](https://goseries4k.com/) — [Merry Berry Love (2026)](https://goseries4k.com/merry-berry-love/) | Series page exposes episode-oriented navigation; exact player implementation remains unverified | Episode switching, dynamic video/source replacement, stale-session cancellation and correct active episode | Not run |
+| 7 | [fwip-tv.com/visionquest](https://fwip-tv.com/visionquest/) | Series page exposes an episode-selection section with eight episodes | Episode selection, iframe/player ownership, source changes and preview-vs-main-player separation | Not run |
+
+### Required procedure for every website
+
+1. Open the listed watch page in the RAIN Android app and record the app build/version, date and network conditions.
+2. Start one user-selected title/episode using the website's normal controls. Do not use hidden endpoints, bypass access controls, or manually extract protected media URLs.
+3. Confirm which visible player is active, then trigger the existing RAIN fullscreen takeover flow.
+4. Record the ordered methods attempted (1–8), sanitized outcome/reason for each, and whether a candidate was tied to the exact active video/session.
+5. Count success only if the shared RAIN Player actually renders a video frame (or audio-only playback position progresses), while the website player is paused and no duplicate playback remains.
+6. If native playback fails, confirm that the same website player can resume. Record unsupported/blocked behavior honestly; do not weaken security rules to force a pass.
+7. On series pages, change episode/source and verify stale callbacks from the previous episode cannot take over. On all sites, watch for ads, preload requests, trailers and unrelated background media being misidentified.
+8. Keep website acceptance evidence separate from CI and physical-device acceptance. Do not store full signed URLs, query tokens, cookies, authorization values or personal data in the tracker.
+
+**Evidence status:** public-page inspection has been performed for the accessible fixtures above. Actual in-app website acceptance has not yet been run; no website is marked Passed.
+
+## 6. Work queue — do these next, in order
+
 
 | Priority | Next task | Why / expected result | Status |
 |---:|---|---|---|
@@ -76,10 +104,10 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | 4 | Close method 3 attribution gaps where safe evidence exists | Exclude main-frame navigations and retain exact active-source matching; WebView cannot reliably identify the owning element for arbitrary requests | In progress (PR) |
 | 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | Pending |
 | 6 | Run integrated exact-head CI after the final source change | Android Build Run #1391 passed on source head `0772dd7`; lint, debug build, unit tests, Android 16 instrumentation and install/launch smoke succeeded | **Done for current source head** |
-| 7 | Run website-specific acceptance cases | Confirm practical playback coverage and website fallbacks | Pending |
+| 7 | Run website-specific acceptance cases on the seven owner-selected sites | Execute the procedure in Section 5 and record per-site evidence; public-page inspection alone is not a pass | Pending — requires RAIN Android app execution |
 | 8 | Run physical-device acceptance after an authorized update is installed | Confirm actual device behavior; do not mix this status with GitHub progress | Pending |
 
-## 6. Regression cases that must not be forgotten
+## 7. Regression cases that must not be forgotten
 
 - A page contains two videos; the second video must not be selected while the first active video owns the session.
 - An advertisement, preload or background audio request must not be promoted as the active video.
@@ -92,7 +120,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 - Blob URL revocation and opaque MSE must not cause stale mapping or guessed source playback.
 - A successful RAIN Player playback must stop the pipeline and must not leave website audio/video playing.
 
-## 7. Definition of done
+## 8. Definition of done
 
 The workstream can be marked **Done** only when:
 1. the implementation PR is merged after the required review/approval and exact-head CI;
@@ -104,6 +132,6 @@ The workstream can be marked **Done** only when:
 
 A method being unsupported by design does not automatically block completion if the limitation is inherent to the platform/security model, has negative tests, and the website fallback works. It must never be falsely marked as implemented or successful.
 
-## 8. Change log
+## 9. Change log
 
-- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. External-player preflight now also rejects HTML/XML/JSON payload prefixes even when mislabeled as generic binary content. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`; the subsequent external-response validation and regression-fixture corrections were verified by Run #1391 on `0772dd7`. Website acceptance and physical-device acceptance remain separate gates.
+- **2026-12-03:** Added the seven-site owner-selected website acceptance matrix and a repeatable per-site test procedure. Public-page inspection identified watch-page fixtures and visible player workflows where accessible; all actual RAIN Browser website tests remain not run. Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. External-player preflight now also rejects HTML/XML/JSON payload prefixes even when mislabeled as generic binary content. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`; the subsequent external-response validation and regression-fixture corrections were verified by Run #1391 on `0772dd7`. Website acceptance and physical-device acceptance remain separate gates.
