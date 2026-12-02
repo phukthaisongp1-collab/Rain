@@ -12,8 +12,18 @@ import java.util.Locale
  * or credentials. Redirects and every resolved address are checked natively.
  */
 object VideoSourceValidator {
-    internal fun validateExternalSourceUrl(rawUrl: String): String =
-        validatePublicUrl(rawUrl, allowLoopbackForTests = false).toString()
+    internal fun validateExternalSourceUrl(
+        rawUrl: String,
+        cancellation: MediaRequestCancellation? = null
+    ): String {
+        cancellation?.throwIfCancelled()
+        return HlsHttpClient.getPrefix(
+            rawUrl = rawUrl,
+            maximumBytes = 1,
+            accept = "*/*",
+            cancellation = cancellation
+        ).finalUrl
+    }
 
     data class ValidatedSource(
         val finalUrl: String,
@@ -227,13 +237,7 @@ object VideoSourceValidator {
         addresses.forEach { address ->
             val testLoopback = allowLoopbackForTests && address.isLoopbackAddress
             requireMediaSourceSecurity(
-                testLoopback || (
-                    !address.isAnyLocalAddress &&
-                        !address.isLoopbackAddress &&
-                        !address.isLinkLocalAddress &&
-                        !address.isSiteLocalAddress &&
-                        !address.isMulticastAddress
-                    ),
+                testLoopback || HlsHttpClient.isPublicAddress(address),
                 "Video source resolves to a private or local network address."
             )
         }

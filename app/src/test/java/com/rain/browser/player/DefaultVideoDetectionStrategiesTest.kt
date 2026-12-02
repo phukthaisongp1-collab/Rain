@@ -86,7 +86,7 @@ class DefaultVideoDetectionStrategiesTest {
         val result = attempt(
             4,
             session(rawSource = "https://media.example/unsupported-container"),
-            externalSourceValidator = { it }
+            externalSourceValidator = { source, _ -> source }
         )
         assertTrue(result is VideoDetectionPipeline.Result.UserActionRequired)
         assertEquals(
@@ -117,7 +117,7 @@ class DefaultVideoDetectionStrategiesTest {
         val result = attempt(
             4,
             session(rawSource = "https://media.example/video.mp4?token=private"),
-            externalSourceValidator = { throw MediaSourceSecurityException("blocked") }
+            externalSourceValidator = { _, _ -> throw MediaSourceSecurityException("blocked") }
         )
         assertTrue(result is VideoDetectionPipeline.Result.SecurityRejected)
     }
@@ -352,7 +352,7 @@ class DefaultVideoDetectionStrategiesTest {
                     format
                 )
             }
-        externalSourceValidator: (String) -> String = { it }
+        externalSourceValidator: (String, MediaRequestCancellation) -> String = { source, _ -> source }
     ): VideoDetectionPipeline.Result {
         val executor = Executors.newSingleThreadExecutor()
         try {

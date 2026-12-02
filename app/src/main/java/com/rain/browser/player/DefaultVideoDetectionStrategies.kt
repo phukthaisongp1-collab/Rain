@@ -23,7 +23,7 @@ internal typealias SourceResolver = (
     String?
 ) -> ResolvedVideoPlaybackSource
 
-internal typealias ExternalSourceValidator = (String) -> String
+internal typealias ExternalSourceValidator = (String, MediaRequestCancellation) -> String
 
 /** Safe, ordered adapters for the eight owner-approved detection methods. */
 internal object DefaultVideoDetectionStrategies {
@@ -34,8 +34,8 @@ internal object DefaultVideoDetectionStrategies {
         sourceResolver: SourceResolver = { source, headers, cancellation, mimeType ->
             VideoPlaybackSourceResolver.resolve(source, headers, cancellation, mimeType)
         },
-        externalSourceValidator: ExternalSourceValidator = { source ->
-            VideoSourceValidator.validateExternalSourceUrl(source)
+        externalSourceValidator: ExternalSourceValidator = { source, cancellation ->
+            VideoSourceValidator.validateExternalSourceUrl(source, cancellation)
         }
     ): List<VideoDetectionPipeline.Strategy> = listOf(
         ResolverStrategy(
@@ -324,6 +324,7 @@ internal object DefaultVideoDetectionStrategies {
             val resultDelivered = AtomicBoolean(false)
             val queryCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
             val validationFuture = AtomicReference<Future<*>?>(null)
+            val requestCancellation = MediaRequestCancellation()
 
             fun validateExternalSource(
                 rawSource: String,
@@ -348,7 +349,7 @@ internal object DefaultVideoDetectionStrategies {
                 val future = try {
                     validationExecutor.submit {
                         val result = runCatching {
-                            val safeUrl = sourceValidator(source)
+                            val safeUrl = sourceValidator(source, requestCancellation)
                             VideoDetectionPipeline.Result.UserActionRequired(
                                 VideoDetectionPipeline.Candidate(
                                     url = safeUrl,
@@ -416,6 +417,7 @@ internal object DefaultVideoDetectionStrategies {
             return VideoDetectionPipeline.Cancellation {
                 cancelled.set(true)
                 queryCancellation.getAndSet(null)?.cancel()
+                requestCancellation.cancel()
                 validationFuture.getAndSet(null)?.cancel(true)
             }
         }
