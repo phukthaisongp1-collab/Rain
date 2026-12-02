@@ -25,6 +25,16 @@ internal typealias SourceResolver = (
 
 internal typealias ExternalSourceValidator = (String, MediaRequestCancellation) -> String
 
+private fun observationBelongsToSession(
+    session: VideoDetectionPipeline.Session,
+    observation: VideoDetectionSourceProvider.Observation
+): Boolean =
+    observation.elementId.isNotBlank() &&
+        observation.elementId == session.elementId &&
+        observation.sourceRevision.isNotBlank() &&
+        observation.sourceRevision == session.sourceRevision &&
+        (session.rawSource.isBlank() || observation.elementSource == session.rawSource)
+
 /** Safe, ordered adapters for the eight owner-approved detection methods. */
 internal object DefaultVideoDetectionStrategies {
 
@@ -392,7 +402,7 @@ internal object DefaultVideoDetectionStrategies {
                 val queryHandle = runCatching {
                     sourceProvider.query(session, VideoDetectionSourceProvider.Query.ACTIVE_VIDEO) { observation ->
                         if (cancelled.get() || resultDelivered.get()) return@query
-                        if (observation == null) {
+                        if (observation == null || !observationBelongsToSession(session, observation)) {
                             if (resultDelivered.compareAndSet(false, true)) {
                                 callback(VideoDetectionPipeline.Result.NoMatch)
                             }
@@ -455,6 +465,10 @@ internal object DefaultVideoDetectionStrategies {
                 .getOrElse { VideoDetectionPipeline.Result.Unsupported }
             if (earlyResult != null) {
                 callback(earlyResult)
+                return@query
+            }
+            if (!observationBelongsToSession(session, observation)) {
+                callback(VideoDetectionPipeline.Result.NoMatch)
                 return@query
             }
             val source = observation.sourceUrl.trim()
