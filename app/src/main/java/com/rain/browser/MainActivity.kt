@@ -116,7 +116,9 @@ import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.WeakHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.security.MessageDigest
 import com.rain.browser.data.SqliteStorage
@@ -236,6 +238,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val sourceRevision: String
     )
     private val onlinePipelineSessions = ConcurrentHashMap<String, PendingOnlinePipelineSession>()
+    @Volatile
     private var onlinePipelineGeneration = 0L
     private var pendingExternalPlayerSessionId: String? = null
     private val externalPlayerRequestCode = 9021
@@ -3817,6 +3820,28 @@ class MainActivity : Activity(), WebViewCallbacks {
         latest.optBoolean("isIframe") == pending.isIframe
 
     private fun isOnlinePipelineSessionCurrent(sessionId: String): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return isOnlinePipelineSessionCurrentOnMainThread(sessionId)
+        }
+
+        val result = AtomicBoolean(false)
+        val completed = CountDownLatch(1)
+        runOnUiThread {
+            try {
+                result.set(isOnlinePipelineSessionCurrentOnMainThread(sessionId))
+            } finally {
+                completed.countDown()
+            }
+        }
+        return try {
+            completed.await(2, TimeUnit.SECONDS) && result.get()
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
+
+    private fun isOnlinePipelineSessionCurrentOnMainThread(sessionId: String): Boolean {
         val pending = onlinePipelineSessions[sessionId] ?: return false
         return tabManager.findByWebView(pending.webView) != null &&
             tabManager.activeTab?.webView === pending.webView &&
