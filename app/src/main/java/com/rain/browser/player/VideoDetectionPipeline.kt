@@ -315,6 +315,7 @@ internal class VideoDetectionPipeline(
 
                 val handoffDelivered = AtomicBoolean(false)
                 val cancellationRequested = AtomicBoolean(false)
+                val playbackConfirmed = AtomicBoolean(false)
                 val nativeHandoffCancellation = AtomicReference<Cancellation?>(null)
                 val handoffTimeoutRef = AtomicReference<ScheduledFuture<*>?>(null)
                 val handoffStartedAt = System.nanoTime()
@@ -371,10 +372,16 @@ internal class VideoDetectionPipeline(
                     ) { started ->
                         if (!handoffDelivered.compareAndSet(false, true)) return@onPlayableSource
                         handoffTimeout.cancel(false)
-                        nativeHandoffCancellation.set(null)
+                        val completedHandoffCancellation = nativeHandoffCancellation.getAndSet(null)
                         clearActiveCancellation(state)
-                        if (!isActive(state)) return@onPlayableSource
+                        if (!isActive(state)) {
+                            if (!playbackConfirmed.get()) {
+                                runCatching { completedHandoffCancellation?.cancel() }
+                            }
+                            return@onPlayableSource
+                        }
                         if (started) {
+                            playbackConfirmed.set(true)
                             activeRuns.remove(state.session.id, state)
                             state.cancelled.set(true)
                             diagnostic(state, method, "playback_confirmed", elapsedMillis(handoffStartedAt), null)
@@ -387,7 +394,11 @@ internal class VideoDetectionPipeline(
                     if (cancellationRequested.get()) {
                         nativeHandoffCancellation.getAndSet(null)?.cancel()
                     } else if (handoffDelivered.get()) {
-                        nativeHandoffCancellation.compareAndSet(nativeCancellation, null)
+                        if (!isActive(state) && !playbackConfirmed.get()) {
+                            nativeHandoffCancellation.getAndSet(null)?.cancel()
+                        } else {
+                            nativeHandoffCancellation.compareAndSet(nativeCancellation, null)
+                        }
                     }
                 } catch (error: Exception) {
                     if (handoffDelivered.compareAndSet(false, true)) {
