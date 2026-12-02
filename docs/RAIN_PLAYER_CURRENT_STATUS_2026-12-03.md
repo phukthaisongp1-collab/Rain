@@ -13,14 +13,14 @@
 |---|---|---|
 | Master plan and tracker | Merged to `main` | PR #94; merge commit `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | RAIN Player implementation | In progress in PR #93 | PR is Open and Unmerged; base `main`; branch `feature/rain-player-eight-method-pipeline` |
-| Source snapshot audited | `4d89bfd653dedd0aba41c8a8afe1326758a9b85b` | PR #93 head at the time of this status review |
-| PR size at review | 34 changed files; 5,764 additions; 370 deletions | GitHub PR metadata |
-| Integrated CI | Passed | Android Build Run #1393, ID `46983720239`, completed successfully on exact source head `4d89bfd653dedd0aba41c8a8afe1326758a9b85b` |
+| Latest implementation source commit | `e31627d55a8f8b2d438947d9528be57094227bde` | Cancellable native handoff and regression tests are committed on PR #93 branch |
+| PR size at latest check | 35 changed files; 6,050 additions; 376 deletions | GitHub PR metadata after handoff fix |
+| Integrated CI | **Pending on latest source** | Run #1393 passed on older source head `4d89bfd`; Run #1396 was cancelled on intermediate source head `4f68f93`; final exact-head CI still required |
 | Website acceptance | Not run in RAIN Browser | Seven owner-selected sites are listed in the tracker; no actual in-app playback result is claimed |
 | Physical-device acceptance | Not run | Must be performed separately after an authorized update is installed |
 | Official APK / release | Not performed | No APK publication or release-workflow change is part of this work |
 
-**CI interpretation:** Run #1393 confirms the configured Android Build workflow passed for the recorded source commit. It does not prove all website players work, all eight methods are complete, or physical-device acceptance has passed.
+**CI interpretation:** Run #1393 confirms only the older recorded source commit. It does not verify the handoff fix. Final exact-head CI, website acceptance and physical-device acceptance remain separate gates.
 
 ## 2. Implementation coverage (candidate branch, not merged)
 
@@ -39,25 +39,22 @@ The implementation candidate contains the ordered eight-method pipeline and rela
 
 The pipeline must keep the approved order 1–8, stop only after actual shared RAIN Player playback evidence, and restore website playback when native playback fails.
 
-## 3. Newly confirmed source-level gap: cancellable native handoff
+## 3. Native handoff cancellation — source fix implemented, verification pending
 
-During review of `VideoDetectionPipeline.kt` and `MainActivity.kt` at source head `4d89bfd...`, a lifecycle gap was identified:
+A source-level gap was confirmed at the earlier source head `4d89bfd...`: the pipeline timeout cancelled its own timer but did not cancel the asynchronous native player startup.
 
-- The pipeline's playback-handoff cancellation currently cancels its timeout future, but does not expose/call a cancellation handle for the native player startup itself.
-- The MainActivity handoff starts `RainPlayerView` asynchronously and completes later from playback-start, playback-error or startup-timeout callbacks.
-- The WebView/session cancellation path cancels the pipeline and removes pending session bookkeeping, but does not clearly cancel an in-flight, not-yet-confirmed native player startup associated with that session.
-- Consequently, a timed-out or cancelled handoff may leave a native startup running while the pipeline proceeds to a later method. This risks overlapping attempts or stale playback callbacks.
+**Source fix implemented in PR #93:**
+- `VideoDetectionPipeline.Listener.onPlayableSource` now returns a cancellation handle for the native handoff.
+- Pipeline timeout and explicit session cancellation invoke that handle; timeout does not advance to the next method until the MainActivity has completed its main-thread cleanup action.
+- `MainActivity` cancellation marks the handoff invalid, cancels pending startup, releases the matching `RainPlayerView` when present, restores the matching website element, and removes pending handoff bookkeeping.
+- The active player is associated with its exact handoff key. Late start/error/close callbacks from an older handoff cannot close or confirm a newer player.
+- Regression tests cover timeout cancellation before method 2 begins, explicit session cancellation and ignored late completion.
 
-**Status: Confirmed gap; source fix and regression tests are not yet implemented in this status snapshot.**
+**Implementation source commit:** `e31627d55a8f8b2d438947d9528be57094227bde`.
 
-Required corrective work:
-1. Give each native handoff a cancellable lifecycle handle tied to its session/generation.
-2. On pipeline timeout, explicit cancellation, navigation/tab/lifecycle invalidation, cancel pending player startup and release/restore the correct website element before trying another method.
-3. Guard late callbacks so they cannot complete or mutate a newer session.
-4. Add deterministic tests for handoff timeout, explicit cancel, stale/late playback callbacks, cleanup and prevention of overlapping native players.
-5. Run the full configured CI workflow on the exact resulting source HEAD and update this report/tracker with the actual result.
+**Verification status: Pending.** Run #1396 was cancelled on an intermediate commit before the latest source update. The configured Android Build workflow must pass on the final PR head before this fix can be marked verified. Website and physical-device acceptance remain separate and have not been run.
 
-Do not solve this by weakening source validation, origin restrictions, credential policy or the fixed method order.
+Do not solve any remaining gap by weakening source validation, origin restrictions, credential policy or the fixed method order.
 
 ## 4. Website acceptance targets
 
@@ -100,4 +97,4 @@ No physical-device or website pass is claimed in this report.
 
 ## 7. Change history
 
-- **2026-12-03:** Created this status snapshot from the GitHub PR metadata, exact-head Actions run #1393 and source review of `VideoDetectionPipeline.kt` / `MainActivity.kt`. Recorded the native-handoff cancellation gap and the remaining verification gates. No source-code change is included in this status document.
+- **2026-12-03:** Updated after implementing session-bound native handoff cancellation and regression tests in PR #93. The latest implementation source commit is `e31627d55a8f8b2d438947d9528be57094227bde`. Final exact-head CI, seven-site in-app acceptance and physical-device acceptance remain pending.
