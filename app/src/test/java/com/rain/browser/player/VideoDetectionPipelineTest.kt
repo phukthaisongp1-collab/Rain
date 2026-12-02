@@ -555,7 +555,12 @@ class VideoDetectionPipelineTest {
             playbackHandoffTimeoutMs = 25L
         )
 
-        pipeline.start(VideoDetectionPipeline.Session("wait-for-cancel-registration", 18L))
+        val session = VideoDetectionPipeline.Session("wait-for-cancel-registration", 18L)
+        val startThread = Thread { pipeline.start(session) }.apply {
+            name = "video-pipeline-registration-test"
+            isDaemon = true
+            start()
+        }
 
         assertTrue(handoffListenerStarted.await(2, TimeUnit.SECONDS))
         assertTrue(
@@ -566,6 +571,8 @@ class VideoDetectionPipelineTest {
         releaseHandoffRegistration.countDown()
 
         assertTrue(exhausted.await(2, TimeUnit.SECONDS))
+        startThread.join(2_000)
+        assertTrue("Pipeline start thread should finish after registration is released", !startThread.isAlive)
         assertTrue(nativeStartupCancelled.get())
         assertEquals(VideoDetectionPipeline.Method.entries, attempted)
     }
