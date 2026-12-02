@@ -40,7 +40,8 @@ internal class VideoDetectionPipeline(
         val elementId: String = "",
         val pageUrl: String = "",
         val sourceRevision: String = "",
-        val isIframe: Boolean = false
+        val isIframe: Boolean = false,
+        val mimeType: String = ""
     ) {
         init {
             require(id.isNotBlank())

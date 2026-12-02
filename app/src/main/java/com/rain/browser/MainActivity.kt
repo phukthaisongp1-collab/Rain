@@ -3899,7 +3899,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                 elementId = elementId,
                 pageUrl = pageUrl,
                 sourceRevision = sourceRevision,
-                isIframe = isIframe
+                isIframe = isIframe,
+                mimeType = payload.optString("mimeType")
             )
         )
     }

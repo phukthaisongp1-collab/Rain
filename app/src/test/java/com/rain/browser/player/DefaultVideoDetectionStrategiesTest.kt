@@ -136,8 +136,8 @@ class DefaultVideoDetectionStrategiesTest {
 
         assertTrue(result is VideoDetectionPipeline.Result.PlayableSource)
         assertEquals(
-            VideoPlaybackFormat.HLS,
-            (result as VideoDetectionPipeline.Result.PlayableSource).candidate.format
+            "application/x-mpegURL",
+            (result as VideoDetectionPipeline.Result.PlayableSource).candidate.mimeType
         )
     }
 
@@ -233,13 +233,13 @@ class DefaultVideoDetectionStrategiesTest {
 
         assertTrue(html5 is VideoDetectionPipeline.Result.PlayableSource)
         assertEquals(
-            VideoPlaybackFormat.MP4,
-            (html5 as VideoDetectionPipeline.Result.PlayableSource).candidate.format
+            "video/mp4",
+            (html5 as VideoDetectionPipeline.Result.PlayableSource).candidate.mimeType
         )
         assertTrue(hls is VideoDetectionPipeline.Result.PlayableSource)
         assertEquals(
-            VideoPlaybackFormat.HLS,
-            (hls as VideoDetectionPipeline.Result.PlayableSource).candidate.format
+            "application/x-mpegURL",
+            (hls as VideoDetectionPipeline.Result.PlayableSource).candidate.mimeType
         )
     }
 
@@ -256,8 +256,8 @@ class DefaultVideoDetectionStrategiesTest {
 
         assertEquals(VideoDetectionPipeline.Result.NoMatch, html5)
         assertTrue(hls is VideoDetectionPipeline.Result.PlayableSource)
-        assertEquals(VideoPlaybackFormat.HLS,
-            (hls as VideoDetectionPipeline.Result.PlayableSource).candidate.format)
+        assertEquals("application/x-mpegURL",
+            (hls as VideoDetectionPipeline.Result.PlayableSource).candidate.mimeType)
     }
 
     @Test
