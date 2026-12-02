@@ -1,6 +1,9 @@
 package com.rain.browser.player
 
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
+import com.rain.browser.downloads.MediaRequestCancellation
+import com.rain.browser.downloads.ResolvedVideoPlaybackSource
+import com.rain.browser.downloads.VideoPlaybackFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -134,14 +137,69 @@ class DefaultVideoDetectionStrategiesTest {
         assertEquals(VideoDetectionPipeline.Result.Unsupported, mse)
     }
 
+    @Test
+    fun eachNativeStrategyCanReturnAResolvedPlayableCandidate() {
+        val directUrl = "https://media.example/video.mp4"
+        val hlsUrl = "https://media.example/master.m3u8"
+        val refererPage = "https://media.example/watch?private=session"
+        val cases = listOf(
+            Triple(0, session(rawSource = directUrl), FakeProvider()),
+            Triple(1, session(rawSource = hlsUrl), FakeProvider()),
+            Triple(2, session(), FakeProvider(setOf(directUrl), observation(directUrl, "html5"))),
+            Triple(3, session(rawSource = directUrl, pageUrl = refererPage), FakeProvider()),
+            Triple(5, session(isIframe = true), FakeProvider(observation = observation(directUrl, "same-origin-iframe"))),
+            Triple(6, session(), FakeProvider(observation = observation(hlsUrl, "player-api", "hlsjs"))),
+            Triple(6, session(), FakeProvider(observation = observation(hlsUrl, "player-api", "shaka"))),
+            Triple(7, session(), FakeProvider(observation = observation(directUrl, "blob-fetch")))
+        )
+
+        cases.forEach { (index, playbackSession, provider) ->
+            val result = attempt(index, playbackSession, provider)
+            assertTrue(
+                "Method ${index + 1} did not produce a playable candidate: $result",
+                result is VideoDetectionPipeline.Result.PlayableSource
+            )
+            val candidate = (result as VideoDetectionPipeline.Result.PlayableSource).candidate
+            val expectedMime = if (index == 1 || index == 6) "application/x-mpegURL" else "video/mp4"
+            assertEquals(expectedMime, candidate.mimeType)
+        }
+    }
+
+    @Test
+    fun methodFourPassesOnlyTheOriginReducedRefererToTheResolver() {
+        val source = "https://media.example/video.mp4"
+        var capturedHeaders = emptyMap<String, String>()
+        val result = attempt(
+            3,
+            session(rawSource = source, pageUrl = "https://media.example/watch/private?token=hidden"),
+            FakeProvider()
+        ) { url, headers, _ ->
+            capturedHeaders = headers
+            ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
+        }
+
+        assertTrue(result is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(mapOf("Referer" to "https://media.example/"), capturedHeaders)
+    }
+
     private fun attempt(
         methodIndex: Int,
         session: VideoDetectionPipeline.Session,
-        provider: VideoDetectionSourceProvider = FakeProvider()
+        provider: VideoDetectionSourceProvider = FakeProvider(),
+        sourceResolver: (String, Map<String, String>, MediaRequestCancellation) -> ResolvedVideoPlaybackSource =
+            { url, _, _ ->
+                val format = if (HlsPlaylistUrlPolicy.isCandidate(url)) VideoPlaybackFormat.HLS
+                    else VideoPlaybackFormat.MP4
+                ResolvedVideoPlaybackSource(
+                    url,
+                    if (format == VideoPlaybackFormat.HLS) "application/x-mpegURL" else "video/mp4",
+                    format
+                )
+            }
     ): VideoDetectionPipeline.Result {
         val executor = Executors.newSingleThreadExecutor()
         try {
-            val strategy = DefaultVideoDetectionStrategies.create(executor, provider)[methodIndex]
+            val strategy = DefaultVideoDetectionStrategies.create(executor, provider, sourceResolver)[methodIndex]
             val completed = CountDownLatch(1)
             var result: VideoDetectionPipeline.Result? = null
             strategy.attempt(session) {

@@ -4,6 +4,7 @@ import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.MediaRequestCancellation
 import com.rain.browser.downloads.SafeMediaRequestHeaders
 import com.rain.browser.downloads.VideoPlaybackFormat
+import com.rain.browser.downloads.ResolvedVideoPlaybackSource
 import com.rain.browser.downloads.VideoPlaybackSourceResolver
 import java.io.IOException
 import java.net.URI
@@ -13,12 +14,21 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+internal typealias SourceResolver = (
+    String,
+    Map<String, String>,
+    MediaRequestCancellation
+) -> ResolvedVideoPlaybackSource
+
 /** Safe, ordered adapters for the eight owner-approved detection methods. */
 internal object DefaultVideoDetectionStrategies {
 
     fun create(
         validationExecutor: ExecutorService,
-        sourceProvider: VideoDetectionSourceProvider
+        sourceProvider: VideoDetectionSourceProvider,
+        sourceResolver: SourceResolver = { source, headers, cancellation ->
+            VideoPlaybackSourceResolver.resolve(source, headers, cancellation)
+        }
     ): List<VideoDetectionPipeline.Strategy> = listOf(
         ResolverStrategy(
             method = VideoDetectionPipeline.Method.HTML5_VIDEO,
@@ -30,7 +40,8 @@ internal object DefaultVideoDetectionStrategies {
                 (source.startsWith("http://", true) || source.startsWith("https://", true)) &&
                     !HlsPlaylistUrlPolicy.isCandidate(source)
             },
-            acceptsFormat = { it != VideoPlaybackFormat.HLS }
+            acceptsFormat = { it != VideoPlaybackFormat.HLS },
+            sourceResolver = sourceResolver
         ),
         ResolverStrategy(
             method = VideoDetectionPipeline.Method.HLS_STREAMING,
@@ -39,10 +50,11 @@ internal object DefaultVideoDetectionStrategies {
             source = { it.rawSource },
             elementSource = { it.rawSource },
             acceptsSource = HlsPlaylistUrlPolicy::isCandidate,
-            acceptsFormat = { it == VideoPlaybackFormat.HLS }
+            acceptsFormat = { it == VideoPlaybackFormat.HLS },
+            sourceResolver = sourceResolver
         ),
-        NetworkVideoStrategy(validationExecutor, sourceProvider),
-        RequestHeadersStrategy(validationExecutor, sourceProvider),
+        NetworkVideoStrategy(validationExecutor, sourceProvider, sourceResolver),
+        RequestHeadersStrategy(validationExecutor, sourceProvider, sourceResolver),
         ImmediateStrategy(
             method = VideoDetectionPipeline.Method.EXTERNAL_PLAYER,
             timeoutMs = EXTERNAL_PLAYER_TIMEOUT_MS
@@ -55,7 +67,8 @@ internal object DefaultVideoDetectionStrategies {
             timeoutMs = IFRAME_TIMEOUT_MS,
             validationExecutor = validationExecutor,
             sourceProvider = sourceProvider,
-            allowedSourceKinds = setOf("same-origin-iframe")
+            allowedSourceKinds = setOf("same-origin-iframe"),
+            sourceResolver = sourceResolver
         ),
         ObservedSourceStrategy(
             method = VideoDetectionPipeline.Method.IN_APP_SCRIPT,
@@ -64,7 +77,8 @@ internal object DefaultVideoDetectionStrategies {
             validationExecutor = validationExecutor,
             sourceProvider = sourceProvider,
             allowedSourceKinds = setOf("player-api"),
-            allowedFrameworks = setOf("videojs", "jwplayer")
+            allowedFrameworks = setOf("videojs", "jwplayer", "hlsjs", "shaka"),
+            sourceResolver = sourceResolver
         ),
         ObservedSourceStrategy(
             method = VideoDetectionPipeline.Method.BLOB_MSE,
@@ -72,7 +86,8 @@ internal object DefaultVideoDetectionStrategies {
             timeoutMs = BLOB_MSE_TIMEOUT_MS,
             validationExecutor = validationExecutor,
             sourceProvider = sourceProvider,
-            allowedSourceKinds = setOf("blob-fetch")
+            allowedSourceKinds = setOf("blob-fetch"),
+            sourceResolver = sourceResolver
         )
     )
 
@@ -83,7 +98,8 @@ internal object DefaultVideoDetectionStrategies {
         private val source: (VideoDetectionPipeline.Session) -> String,
         private val elementSource: (VideoDetectionPipeline.Session) -> String,
         private val acceptsSource: (String) -> Boolean,
-        private val acceptsFormat: (VideoPlaybackFormat) -> Boolean
+        private val acceptsFormat: (VideoPlaybackFormat) -> Boolean,
+        private val sourceResolver: SourceResolver
     ) : VideoDetectionPipeline.Strategy {
         override fun attempt(
             session: VideoDetectionPipeline.Session,
@@ -103,6 +119,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementId = session.elementId,
                 elementRevision = session.sourceRevision,
                 acceptsFormat = acceptsFormat,
+                sourceResolver = sourceResolver,
                 callback = callback
             )
         }
@@ -110,7 +127,8 @@ internal object DefaultVideoDetectionStrategies {
 
     private class NetworkVideoStrategy(
         private val validationExecutor: ExecutorService,
-        private val sourceProvider: VideoDetectionSourceProvider
+        private val sourceProvider: VideoDetectionSourceProvider,
+        private val sourceResolver: SourceResolver
     ) : VideoDetectionPipeline.Strategy {
         override val method = VideoDetectionPipeline.Method.NETWORK_VIDEO
         override val timeoutMs = NETWORK_TIMEOUT_MS
@@ -124,6 +142,7 @@ internal object DefaultVideoDetectionStrategies {
                 query = VideoDetectionSourceProvider.Query.ACTIVE_VIDEO,
                 validationExecutor = validationExecutor,
                 sourceProvider = sourceProvider,
+                sourceResolver = sourceResolver,
                 includeSafeHeaders = false,
                 callback = callback
             ) { observation ->
@@ -140,7 +159,8 @@ internal object DefaultVideoDetectionStrategies {
 
     private class RequestHeadersStrategy(
         private val validationExecutor: ExecutorService,
-        private val sourceProvider: VideoDetectionSourceProvider
+        private val sourceProvider: VideoDetectionSourceProvider,
+        private val sourceResolver: SourceResolver
     ) : VideoDetectionPipeline.Strategy {
         override val method = VideoDetectionPipeline.Method.REQUEST_HEADERS
         override val timeoutMs = REQUEST_HEADERS_TIMEOUT_MS
@@ -162,6 +182,7 @@ internal object DefaultVideoDetectionStrategies {
                 query = VideoDetectionSourceProvider.Query.ACTIVE_VIDEO,
                 validationExecutor = validationExecutor,
                 sourceProvider = sourceProvider,
+                sourceResolver = sourceResolver,
                 includeSafeHeaders = true,
                 callback = callback
             ) { observation ->
@@ -195,6 +216,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementId = session.elementId,
                 elementRevision = session.sourceRevision,
                 acceptsFormat = { true },
+                sourceResolver = sourceResolver,
                 callback = callback
             )
         }
@@ -207,7 +229,8 @@ internal object DefaultVideoDetectionStrategies {
         private val validationExecutor: ExecutorService,
         private val sourceProvider: VideoDetectionSourceProvider,
         private val allowedSourceKinds: Set<String>,
-        private val allowedFrameworks: Set<String> = emptySet()
+        private val allowedFrameworks: Set<String> = emptySet(),
+        private val sourceResolver: SourceResolver
     ) : VideoDetectionPipeline.Strategy {
         override fun attempt(
             session: VideoDetectionPipeline.Session,
@@ -218,6 +241,7 @@ internal object DefaultVideoDetectionStrategies {
                 query = query,
                 validationExecutor = validationExecutor,
                 sourceProvider = sourceProvider,
+                sourceResolver = sourceResolver,
                 includeSafeHeaders = true,
                 callback = callback
             ) { observation ->
@@ -270,6 +294,7 @@ internal object DefaultVideoDetectionStrategies {
         query: VideoDetectionSourceProvider.Query,
         validationExecutor: ExecutorService,
         sourceProvider: VideoDetectionSourceProvider,
+        sourceResolver: SourceResolver,
         includeSafeHeaders: Boolean,
         callback: (VideoDetectionPipeline.Result) -> Unit,
         precondition: (VideoDetectionSourceProvider.Observation) -> VideoDetectionPipeline.Result?
@@ -302,6 +327,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementId = observation.elementId.ifBlank { session.elementId },
                 elementRevision = observation.sourceRevision.ifBlank { session.sourceRevision },
                 acceptsFormat = { true },
+                sourceResolver = sourceResolver,
                 callback = callback
             )
             resolverCancellation.set(resolved)
@@ -330,6 +356,7 @@ internal object DefaultVideoDetectionStrategies {
         elementId: String,
         elementRevision: String,
         acceptsFormat: (VideoPlaybackFormat) -> Boolean,
+        sourceResolver: SourceResolver,
         callback: (VideoDetectionPipeline.Result) -> Unit
     ): VideoDetectionPipeline.Cancellation {
         val cancelled = AtomicBoolean(false)
@@ -342,11 +369,7 @@ internal object DefaultVideoDetectionStrategies {
                             VideoDetectionPipeline.sourceIdentity(source)
                         )
                     }
-                    val resolved = VideoPlaybackSourceResolver.resolve(
-                        source,
-                        requestHeaders,
-                        requestCancellation
-                    )
+                    val resolved = sourceResolver(source, requestHeaders, requestCancellation)
                     if (!acceptsFormat(resolved.format)) {
                         VideoDetectionPipeline.Result.NoMatch
                     } else {

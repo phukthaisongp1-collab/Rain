@@ -1,5 +1,7 @@
 package com.rain.browser.player
 
+import com.rain.browser.downloads.SafeMediaRequestHeaders
+
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -118,6 +120,7 @@ internal class VideoDetectionPipeline(
         val session: Session,
         val cancelled: AtomicBoolean = AtomicBoolean(false),
         val rejectedSources: MutableSet<String> = mutableSetOf(),
+        val attemptedCandidates: MutableSet<String> = mutableSetOf(),
         var nextIndex: Int = 0,
         var lastCandidate: Candidate? = null,
         @Volatile var suspended: Boolean = false,
@@ -294,14 +297,19 @@ internal class VideoDetectionPipeline(
         when (result) {
             is Result.PlayableSource -> {
                 val identity = sourceIdentity(result.candidate.url)
-                val isRejected = synchronized(state) {
-                    if (identity in state.rejectedSources) true
-                    else {
-                        state.lastCandidate = result.candidate
-                        false
+                val candidateKey = candidateIdentity(result.candidate)
+                val skipReason = synchronized(state) {
+                    when {
+                        identity in state.rejectedSources -> "security_policy_rejected"
+                        !state.attemptedCandidates.add(candidateKey) -> "duplicate_candidate"
+                        else -> {
+                            state.lastCandidate = result.candidate
+                            null
+                        }
                     }
                 }
-                if (isRejected) {
+                if (skipReason != null) {
+                    diagnostic(state, method, "candidate_skipped", 0L, skipReason)
                     runNext(state)
                     return
                 }
@@ -400,6 +408,14 @@ internal class VideoDetectionPipeline(
                 }
             }
         }
+    }
+
+    private fun candidateIdentity(candidate: Candidate): String {
+        val safeHeaders = SafeMediaRequestHeaders.sanitize(candidate.requestHeaders)
+            .entries
+            .sortedBy { it.key.lowercase() }
+            .joinToString("\\n") { "${it.key.lowercase()}:${it.value}" }
+        return sourceIdentity(candidate.url + "\\n" + safeHeaders)
     }
 
     private fun clearActiveCancellation(state: RunState) {

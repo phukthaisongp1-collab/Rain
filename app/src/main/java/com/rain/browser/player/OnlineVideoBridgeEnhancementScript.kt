@@ -20,11 +20,11 @@ internal object OnlineVideoBridgeEnhancementScript {
             var observedDocuments = new WeakSet();
             var observedFrames = new WeakSet();
             var previousStyles = new WeakMap();
-            var sourceRevisions = new WeakMap();
             var activeIframeVideo = null;
             var blobSourceByBlob = new WeakMap();
             var blobSourceByUrl = new Map();
             var mediaSourceByUrl = new Map();
+            var MAX_TRACKED_OBJECT_URLS = 128;
             var sequence = 0;
 
             function isHttpUrl(value) {
@@ -400,6 +400,55 @@ internal object OnlineVideoBridgeEnhancementScript {
                 return '';
             }
 
+            function queryHlsJsAdapter(video, view) {
+                var candidates = [
+                    video.hls,
+                    video.hlsPlayer,
+                    view.hls,
+                    view.hlsPlayer,
+                    view.hlsInstance,
+                    view.player && view.player.hls
+                ];
+                for (var i = 0; i < candidates.length; i++) {
+                    try {
+                        var instance = candidates[i];
+                        if (!instance || instance.media !== video) continue;
+                        var source = normalizeAdapterSource(instance.url);
+                        if (isHttpUrl(source)) {
+                            return { source: source, framework: 'hlsjs' };
+                        }
+                    } catch (error) {}
+                }
+                return null;
+            }
+
+            function queryShakaAdapter(video, view) {
+                var candidates = [
+                    video.shakaPlayer,
+                    view.shakaPlayer,
+                    view.shakaPlayerInstance,
+                    view.player
+                ];
+                for (var i = 0; i < candidates.length; i++) {
+                    try {
+                        var instance = candidates[i];
+                        if (!instance || typeof instance.getMediaElement !== 'function' ||
+                            instance.getMediaElement() !== video) continue;
+                        var source = '';
+                        if (typeof instance.getManifestUri === 'function') {
+                            source = normalizeAdapterSource(instance.getManifestUri());
+                        }
+                        if (!source && typeof instance.getAssetUri === 'function') {
+                            source = normalizeAdapterSource(instance.getAssetUri());
+                        }
+                        if (isHttpUrl(source) && !/\.mpd(?:$|[?#])/i.test(source)) {
+                            return { source: source, framework: 'shaka' };
+                        }
+                    } catch (error) {}
+                }
+                return null;
+            }
+
             function queryFrameworkAdapter(video) {
                 var doc = video.ownerDocument;
                 var view = doc && doc.defaultView;
@@ -435,15 +484,21 @@ internal object OnlineVideoBridgeEnhancementScript {
                             var item = player.getPlaylistItem() || {};
                             var source = normalizeAdapterSource(item.file);
                             if (!source && Array.isArray(item.sources)) {
-                                var selected = item.sources.find(function (entry) {
-                                    return entry && isHttpUrl(normalizeAdapterSource(entry.file));
-                                });
-                                source = selected ? normalizeAdapterSource(selected.file) : '';
+                                var validSources = item.sources.map(function (entry) {
+                                    return entry ? normalizeAdapterSource(entry.file) : '';
+                                }).filter(isHttpUrl);
+                                if (validSources.length === 1) source = validSources[0];
                             }
                             if (isHttpUrl(source)) return { source: source, framework: 'jwplayer' };
                         }
                     }
                 } catch (error) {}
+
+                var hlsAdapter = queryHlsJsAdapter(video, view);
+                if (hlsAdapter) return hlsAdapter;
+
+                var shakaAdapter = queryShakaAdapter(video, view);
+                if (shakaAdapter) return shakaAdapter;
 
                 return null;
             }
@@ -527,12 +582,20 @@ internal object OnlineVideoBridgeEnhancementScript {
                 URL.createObjectURL = function (object) {
                     var objectUrl = originalCreateObjectUrl.call(this, object);
                     if (object && blobSourceByBlob.has(object)) {
-                        blobSourceByUrl.set(objectUrl, blobSourceByBlob.get(object));
+                        setBoundedUrlMapping(blobSourceByUrl, objectUrl, blobSourceByBlob.get(object));
                     } else if (window.MediaSource && object instanceof window.MediaSource) {
-                        mediaSourceByUrl.set(objectUrl, object);
+                        setBoundedUrlMapping(mediaSourceByUrl, objectUrl, object);
                     }
                     return objectUrl;
                 };
+                var originalRevokeObjectUrl = URL.revokeObjectURL;
+                if (typeof originalRevokeObjectUrl === 'function') {
+                    URL.revokeObjectURL = function (objectUrl) {
+                        blobSourceByUrl.delete(objectUrl);
+                        mediaSourceByUrl.delete(objectUrl);
+                        return originalRevokeObjectUrl.call(this, objectUrl);
+                    };
+                }
             } catch (error) {}
 
             window.__rainResolveBlobSource = function (id) {

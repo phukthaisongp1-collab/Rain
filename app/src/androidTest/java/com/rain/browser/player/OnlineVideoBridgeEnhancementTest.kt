@@ -266,6 +266,117 @@ class OnlineVideoBridgeEnhancementTest {
         assertEquals("blob-fetch", result.getString("sourceKind"))
     }
 
+    @Test
+    fun extractsHlsJsManifestOnlyFromTheInstanceBoundToTheActiveVideo() {
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    window.hls = {
+                        media: video,
+                        url: 'https://media.example.invalid/live/master.m3u8'
+                    };
+                    window.__rainTestResult = window.__rainQueryPlayerAdapterSource(
+                        video.dataset.rainPlayerId
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("https://media.example.invalid/live/master.m3u8", result.getString("source"))
+        assertEquals("hlsjs", result.getString("framework"))
+        assertEquals("player-api", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun extractsShakaManifestOnlyWhenItsPublicMediaElementMatches() {
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    window.shakaPlayer = {
+                        getMediaElement: function () { return video; },
+                        getManifestUri: function () {
+                            return 'https://media.example.invalid/shaka/master.m3u8';
+                        }
+                    };
+                    window.__rainTestResult = window.__rainQueryPlayerAdapterSource(
+                        video.dataset.rainPlayerId
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("https://media.example.invalid/shaka/master.m3u8", result.getString("source"))
+        assertEquals("shaka", result.getString("framework"))
+        assertEquals("player-api", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun rejectsJwPlayerAmbiguousVariantListWithoutAnActiveFile() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <div class="jwplayer" id="player"><video id="video" controls></video></div>
+                  <script>
+                    window.jwplayer = function () {
+                      return {
+                        getState: function () { return 'playing'; },
+                        getPlaylistItem: function () {
+                          return { sources: [
+                            { file: 'https://media.example.invalid/low.mp4' },
+                            { file: 'https://media.example.invalid/high.mp4' }
+                          ] };
+                        }
+                      };
+                    };
+                  </script>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    window.__rainTestResult = JSON.stringify({
+                        value: window.__rainQueryPlayerAdapterSource(video.dataset.rainPlayerId)
+                    });
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("null", result.getString("value"))
+    }
+
+    @Test
+    fun revokingBlobObjectUrlRemovesItsSourceAssociation() {
+        val mediaUrl = "$BASE_URL/blob-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    fetch('/blob-video.mp4').then(function (response) {
+                        return response.blob();
+                    }).then(function (blob) {
+                        var objectUrl = URL.createObjectURL(blob);
+                        video.src = objectUrl;
+                        URL.revokeObjectURL(objectUrl);
+                        window.__rainTestResult = window.__rainResolveBlobSource(
+                            video.dataset.rainPlayerId
+                        );
+                    }).catch(function (error) {
+                        window.__rainTestResult = JSON.stringify({ error: String(error) });
+                    });
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
     private fun runFixture(
         html: String,
         setupScript: String,

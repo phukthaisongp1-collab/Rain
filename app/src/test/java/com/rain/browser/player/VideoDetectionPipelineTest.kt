@@ -309,6 +309,68 @@ class VideoDetectionPipelineTest {
         assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
     }
 
+    @Test
+    fun retryableFailureAdvancesToTheNextStrategy() {
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                callback(
+                    if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                        VideoDetectionPipeline.Result.RetryableFailure("temporary_network_error")
+                    } else {
+                        VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("retryable-failure", 12L))
+
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
+    @Test
+    fun duplicateCandidateIsSkippedButSafeRefererVariantCanRetry() {
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        val handoffs = mutableListOf<VideoDetectionPipeline.Method>()
+        val url = "https://media.example/video.mp4"
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                callback(
+                    when (method) {
+                        VideoDetectionPipeline.Method.HTML5_VIDEO,
+                        VideoDetectionPipeline.Method.HLS_STREAMING ->
+                            VideoDetectionPipeline.Result.PlayableSource(
+                                VideoDetectionPipeline.Candidate(url)
+                            )
+                        VideoDetectionPipeline.Method.REQUEST_HEADERS ->
+                            VideoDetectionPipeline.Result.PlayableSource(
+                                VideoDetectionPipeline.Candidate(
+                                    url,
+                                    requestHeaders = mapOf("Referer" to "https://media.example/")
+                                )
+                            )
+                        else -> VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onPlayable = { _, method, _, complete ->
+                handoffs += method
+                complete(false)
+            }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("candidate-dedupe", 13L))
+
+        assertEquals(
+            listOf(VideoDetectionPipeline.Method.HTML5_VIDEO, VideoDetectionPipeline.Method.REQUEST_HEADERS),
+            handoffs
+        )
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
     private fun pipeline(
         onAttempt: (VideoDetectionPipeline.Method, (VideoDetectionPipeline.Result) -> Unit) -> Unit,
         onPlayable: (
