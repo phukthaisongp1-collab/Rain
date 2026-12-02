@@ -279,7 +279,10 @@ class VideoDetectionPipelineTest {
                             )
                         VideoDetectionPipeline.Method.EXTERNAL_PLAYER ->
                             VideoDetectionPipeline.Result.UserActionRequired(
-                                VideoDetectionPipeline.Candidate(source)
+                                VideoDetectionPipeline.Candidate(
+                                    url = "https://cdn.example/final.mp4",
+                                    elementSource = source
+                                )
                             )
                         else -> VideoDetectionPipeline.Result.NoMatch
                     }

@@ -379,9 +379,12 @@ internal class VideoDetectionPipeline(
             }
 
             is Result.UserActionRequired -> {
-                val candidateIdentity = sourceIdentity(result.candidate.url)
+                val candidateIdentities = setOf(
+                    sourceIdentity(result.candidate.url),
+                    sourceIdentity(result.candidate.elementSource)
+                )
                 val wasSecurityRejected = synchronized(state) {
-                    candidateIdentity in state.rejectedSources
+                    candidateIdentities.any { it in state.rejectedSources }
                 }
                 if (wasSecurityRejected) {
                     diagnostic(state, method, "user_action_blocked", 0L, "security_policy_rejected")
