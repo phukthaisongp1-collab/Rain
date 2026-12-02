@@ -299,10 +299,15 @@ class DefaultVideoDetectionStrategiesTest {
 
         cases.forEach { (index, playbackSession, provider) ->
             var capturedHeaders: Map<String, String>? = null
-            val result = attempt(index, playbackSession, provider) { url, headers, _, _ ->
-                capturedHeaders = headers
-                ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
-            }
+            val result = attempt(
+                index,
+                playbackSession,
+                provider,
+                sourceResolver = { url, headers, _, _ ->
+                    capturedHeaders = headers
+                    ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
+                }
+            )
             assertTrue("Method ${index + 1} did not resolve: $result",
                 result is VideoDetectionPipeline.Result.PlayableSource)
             assertEquals(emptyMap<String, String>(), capturedHeaders)
@@ -366,11 +371,12 @@ class DefaultVideoDetectionStrategiesTest {
         val result = attempt(
             3,
             session(rawSource = source, pageUrl = "https://media.example/watch/private?token=hidden"),
-            FakeProvider()
-        ) { url, headers, _, _ ->
-            capturedHeaders = headers
-            ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
-        }
+            FakeProvider(),
+            sourceResolver = { url, headers, _, _ ->
+                capturedHeaders = headers
+                ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
+            }
+        )
 
         assertTrue(result is VideoDetectionPipeline.Result.PlayableSource)
         assertEquals(mapOf("Referer" to "https://media.example/"), capturedHeaders)
