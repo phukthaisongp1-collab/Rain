@@ -68,7 +68,7 @@ internal class VideoDetectionPipeline(
         data object NoMatch : Result
         data object Unsupported : Result
         data class RetryableFailure(val reasonCode: String) : Result
-        data object UserActionRequired : Result
+        data class UserActionRequired(val candidate: Candidate) : Result
         /** sourceIdentity must be the SHA-256 identity returned by sourceIdentity(). */
         data class SecurityRejected(val sourceIdentity: String) : Result
     }
@@ -123,7 +123,6 @@ internal class VideoDetectionPipeline(
         val rejectedSources: MutableSet<String> = mutableSetOf(),
         val attemptedCandidates: MutableSet<String> = mutableSetOf(),
         var nextIndex: Int = 0,
-        var lastCandidate: Candidate? = null,
         @Volatile var suspended: Boolean = false,
         var activeCancellation: Cancellation? = null
     )
@@ -259,7 +258,7 @@ internal class VideoDetectionPipeline(
                     is Result.SecurityRejected -> "security_policy_rejected"
                     Result.Unsupported -> "strategy_unsupported"
                     Result.NoMatch -> "no_match"
-                    Result.UserActionRequired -> "user_action_required"
+                    is Result.UserActionRequired -> "user_action_required"
                     is Result.PlayableSource -> result.candidate.sourceKind ?: "candidate_validated"
                 }
                 diagnostic(
@@ -304,7 +303,6 @@ internal class VideoDetectionPipeline(
                         identity in state.rejectedSources -> "security_policy_rejected"
                         !state.attemptedCandidates.add(candidateKey) -> "duplicate_candidate"
                         else -> {
-                            state.lastCandidate = result.candidate
                             null
                         }
                     }
@@ -376,22 +374,14 @@ internal class VideoDetectionPipeline(
             is Result.SecurityRejected -> {
                 synchronized(state) {
                     state.rejectedSources += result.sourceIdentity
-                    if (state.lastCandidate?.let { sourceIdentity(it.url) } == result.sourceIdentity) {
-                        state.lastCandidate = null
-                    }
                 }
                 runNext(state)
             }
 
-            Result.UserActionRequired -> {
-                val candidate = synchronized(state) { state.lastCandidate }
-                if (candidate == null) {
-                    runNext(state)
-                    return
-                }
+            is Result.UserActionRequired -> {
                 val userDecisionDelivered = AtomicBoolean(false)
                 try {
-                    listener.onUserActionRequired(state.session, method, candidate) { decision ->
+                    listener.onUserActionRequired(state.session, method, result.candidate) { decision ->
                         if (!userDecisionDelivered.compareAndSet(false, true)) {
                             return@onUserActionRequired
                         }
@@ -446,7 +436,7 @@ internal class VideoDetectionPipeline(
         Result.NoMatch -> "no_match"
         Result.Unsupported -> "unsupported"
         is Result.RetryableFailure -> "retryable_failure"
-        Result.UserActionRequired -> "user_action_required"
+        is Result.UserActionRequired -> "user_action_required"
         is Result.SecurityRejected -> "security_rejected"
     }
 
