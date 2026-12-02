@@ -18,6 +18,7 @@ internal object OnlineVideoBridgeEnhancementScript {
 
             var videoById = new Map();
             var observedDocuments = new WeakSet();
+            var observedBlobViews = new WeakSet();
             var observedFrames = new WeakSet();
             var previousStyles = new WeakMap();
             var activeIframeVideo = null;
@@ -27,10 +28,10 @@ internal object OnlineVideoBridgeEnhancementScript {
             var MAX_TRACKED_OBJECT_URLS = 128;
             var sequence = 0;
 
-            function isHttpUrl(value) {
+            function isHttpUrl(value, baseUrl) {
                 if (typeof value !== 'string' || !value.trim()) return false;
                 try {
-                    var parsed = new URL(value, document.baseURI);
+                    var parsed = new URL(value, baseUrl || document.baseURI);
                     return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
                         !!parsed.hostname && !parsed.username && !parsed.password;
                 } catch (error) {
@@ -200,6 +201,7 @@ internal object OnlineVideoBridgeEnhancementScript {
             function attachDocument(doc, isIframe) {
                 if (!doc || observedDocuments.has(doc) || !isSameOriginDocument(doc)) return;
                 observedDocuments.add(doc);
+                if (doc.defaultView) installBlobTracking(doc.defaultView);
 
                 function onMediaEvent(event) {
                     var video = event.target;
@@ -393,11 +395,17 @@ internal object OnlineVideoBridgeEnhancementScript {
                 return null;
             };
 
-            function normalizeAdapterSource(value) {
-                if (typeof value === 'string') return value;
-                if (value && typeof value.src === 'string') return value.src;
-                if (value && typeof value.url === 'string') return value.url;
-                return '';
+            function normalizeAdapterSource(value, baseUrl) {
+                var raw = '';
+                if (typeof value === 'string') raw = value;
+                else if (value && typeof value.src === 'string') raw = value.src;
+                else if (value && typeof value.url === 'string') raw = value.url;
+                if (!raw) return '';
+                try {
+                    return new URL(raw, baseUrl || document.baseURI).toString();
+                } catch (error) {
+                    return '';
+                }
             }
 
             function queryHlsJsAdapter(video, view) {
@@ -413,8 +421,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                     try {
                         var instance = candidates[i];
                         if (!instance || instance.media !== video) continue;
-                        var source = normalizeAdapterSource(instance.url);
-                        if (isHttpUrl(source)) {
+                        var source = normalizeAdapterSource(instance.url, video.ownerDocument.baseURI);
+                        if (isHttpUrl(source, video.ownerDocument.baseURI)) {
                             return { source: source, framework: 'hlsjs' };
                         }
                     } catch (error) {}
@@ -436,10 +444,10 @@ internal object OnlineVideoBridgeEnhancementScript {
                             instance.getMediaElement() !== video) continue;
                         var source = '';
                         if (typeof instance.getManifestUri === 'function') {
-                            source = normalizeAdapterSource(instance.getManifestUri());
+                            source = normalizeAdapterSource(instance.getManifestUri(), video.ownerDocument.baseURI);
                         }
                         if (!source && typeof instance.getAssetUri === 'function') {
-                            source = normalizeAdapterSource(instance.getAssetUri());
+                            source = normalizeAdapterSource(instance.getAssetUri(), video.ownerDocument.baseURI);
                         }
                         if (isHttpUrl(source) && !/\.mpd(?:$|[?#])/i.test(source)) {
                             return { source: source, framework: 'shaka' };
@@ -465,8 +473,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                             var container = player.el();
                             if (!(container === video || (container && container.contains(video)))) continue;
                             if (typeof player.paused === 'function' && player.paused()) continue;
-                            var source = normalizeAdapterSource(player.currentSrc());
-                            if (isHttpUrl(source)) return { source: source, framework: 'videojs' };
+                            var source = normalizeAdapterSource(player.currentSrc(), doc.baseURI);
+                            if (isHttpUrl(source, doc.baseURI)) return { source: source, framework: 'videojs' };
                         }
                     }
                 } catch (error) {}
@@ -482,14 +490,14 @@ internal object OnlineVideoBridgeEnhancementScript {
                             if (typeof player.getState === 'function' &&
                                 player.getState() !== 'playing') continue;
                             var item = player.getPlaylistItem() || {};
-                            var source = normalizeAdapterSource(item.file);
+                            var source = normalizeAdapterSource(item.file, doc.baseURI);
                             if (!source && Array.isArray(item.sources)) {
                                 var validSources = item.sources.map(function (entry) {
-                                    return entry ? normalizeAdapterSource(entry.file) : '';
-                                }).filter(isHttpUrl);
+                                    return entry ? normalizeAdapterSource(entry.file, doc.baseURI) : '';
+                                }).filter(function (value) { return isHttpUrl(value, doc.baseURI); });
                                 if (validSources.length === 1) source = validSources[0];
                             }
-                            if (isHttpUrl(source)) return { source: source, framework: 'jwplayer' };
+                            if (isHttpUrl(source, doc.baseURI)) return { source: source, framework: 'jwplayer' };
                         }
                     }
                 } catch (error) {}
@@ -519,84 +527,112 @@ internal object OnlineVideoBridgeEnhancementScript {
                 });
             };
 
-            function rememberBlobSource(blob, url) {
-                if (!blob || !isHttpUrl(url)) return;
-                var isVideoMime = /^video\//i.test(blob.type || '');
-                var isVideoPath = /\.(mp4|m4v|webm|mov|mkv|avi|flv|mpg|mpeg|m3u8)(?:$|[?#])/i.test(url);
-                if (isVideoMime || isVideoPath) blobSourceByBlob.set(blob, url);
-            }
-
-            if (typeof window.fetch === 'function' && !window.fetch.__rainBlobObserver) {
-                var originalFetch = window.fetch;
-                var wrappedFetch = function () {
-                    var input = arguments[0];
-                    var requestedUrl = typeof input === 'string' ? input :
-                        (input && typeof input.url === 'string' ? input.url : '');
-                    return originalFetch.apply(this, arguments).then(function (response) {
-                        var responseUrl = response.url || requestedUrl;
-                        if (!isHttpUrl(responseUrl)) return response;
-                        try {
-                            var originalBlob = response.blob.bind(response);
-                            Object.defineProperty(response, 'blob', {
-                                configurable: true,
-                                value: function () {
-                                    return originalBlob().then(function (blob) {
-                                        rememberBlobSource(blob, responseUrl);
-                                        return blob;
-                                    });
-                                }
-                            });
-                        } catch (error) {}
-                        return response;
-                    });
-                };
-                wrappedFetch.__rainBlobObserver = true;
-                window.fetch = wrappedFetch;
-            }
-
-            try {
-                var originalXhrOpen = XMLHttpRequest.prototype.open;
-                var originalXhrSend = XMLHttpRequest.prototype.send;
-                XMLHttpRequest.prototype.open = function (method, url) {
-                    try {
-                        this.__rainRequestUrl = new URL(url, document.baseURI).toString();
-                    } catch (error) {
-                        this.__rainRequestUrl = '';
-                    }
-                    return originalXhrOpen.apply(this, arguments);
-                };
-                XMLHttpRequest.prototype.send = function () {
-                    this.addEventListener('load', function () {
-                        var responseUrl = this.responseURL || this.__rainRequestUrl || '';
-                        if (!isHttpUrl(responseUrl)) return;
-                        if (this.responseType === 'blob') {
-                            rememberBlobSource(this.response, responseUrl);
-                        }
-                    }, { once: true });
-                    return originalXhrSend.apply(this, arguments);
-                };
-            } catch (error) {}
-
-            try {
-                var originalCreateObjectUrl = URL.createObjectURL;
-                URL.createObjectURL = function (object) {
-                    var objectUrl = originalCreateObjectUrl.call(this, object);
-                    if (object && blobSourceByBlob.has(object)) {
-                        setBoundedUrlMapping(blobSourceByUrl, objectUrl, blobSourceByBlob.get(object));
-                    } else if (window.MediaSource && object instanceof window.MediaSource) {
-                        setBoundedUrlMapping(mediaSourceByUrl, objectUrl, object);
-                    }
-                    return objectUrl;
-                };
-                var originalRevokeObjectUrl = URL.revokeObjectURL;
-                if (typeof originalRevokeObjectUrl === 'function') {
-                    URL.revokeObjectURL = function (objectUrl) {
-                        blobSourceByUrl.delete(objectUrl);
-                        mediaSourceByUrl.delete(objectUrl);
-                        return originalRevokeObjectUrl.call(this, objectUrl);
-                    };
+            function rememberBlobSource(blob, url, baseUrl) {
+                var absoluteUrl = '';
+                try {
+                    absoluteUrl = new URL(url, baseUrl || document.baseURI).toString();
+                } catch (error) {
+                    return;
                 }
-            } catch (error) {}
+                if (!blob || !isHttpUrl(absoluteUrl)) return;
+                var isVideoMime = /^video\\//i.test(blob.type || '');
+                var isVideoPath = /\\.(mp4|m4v|webm|mov|mkv|avi|flv|mpg|mpeg|m3u8)(?:$|[?#])/i.test(absoluteUrl);
+                if (isVideoMime || isVideoPath) blobSourceByBlob.set(blob, absoluteUrl);
+            }
+
+            function installBlobTracking(view) {
+                if (!view || observedBlobViews.has(view)) return;
+                observedBlobViews.add(view);
+
+                if (typeof view.fetch === 'function') {
+                    try {
+                        var originalFetch = view.fetch;
+                        var wrappedFetch = function () {
+                            var input = arguments[0];
+                            var requestedUrl = typeof input === 'string' ? input :
+                                (input && typeof input.url === 'string' ? input.url : '');
+                            try {
+                                requestedUrl = requestedUrl
+                                    ? new view.URL(requestedUrl, view.document.baseURI).toString()
+                                    : '';
+                            } catch (error) {
+                                requestedUrl = '';
+                            }
+                            return originalFetch.apply(this, arguments).then(function (response) {
+                                var responseUrl = response.url || requestedUrl;
+                                if (!isHttpUrl(responseUrl, view.document.baseURI)) return response;
+                                try {
+                                    var originalBlob = response.blob.bind(response);
+                                    Object.defineProperty(response, 'blob', {
+                                        configurable: true,
+                                        value: function () {
+                                            return originalBlob().then(function (blob) {
+                                                rememberBlobSource(blob, responseUrl, view.document.baseURI);
+                                                return blob;
+                                            });
+                                        }
+                                    });
+                                } catch (error) {}
+                                return response;
+                            });
+                        };
+                        wrappedFetch.__rainBlobObserver = true;
+                        view.fetch = wrappedFetch;
+                    } catch (error) {}
+                }
+
+                try {
+                    var xhrPrototype = view.XMLHttpRequest && view.XMLHttpRequest.prototype;
+                    if (xhrPrototype && !xhrPrototype.__rainBlobObserver) {
+                        var originalXhrOpen = xhrPrototype.open;
+                        var originalXhrSend = xhrPrototype.send;
+                        xhrPrototype.open = function (method, url) {
+                            try {
+                                this.__rainRequestUrl = new view.URL(url, view.document.baseURI).toString();
+                            } catch (error) {
+                                this.__rainRequestUrl = '';
+                            }
+                            return originalXhrOpen.apply(this, arguments);
+                        };
+                        xhrPrototype.send = function () {
+                            this.addEventListener('load', function () {
+                                var responseUrl = this.responseURL || this.__rainRequestUrl || '';
+                                if (!isHttpUrl(responseUrl, view.document.baseURI)) return;
+                                if (this.responseType === 'blob') {
+                                    rememberBlobSource(this.response, responseUrl, view.document.baseURI);
+                                }
+                            }, { once: true });
+                            return originalXhrSend.apply(this, arguments);
+                        };
+                        xhrPrototype.__rainBlobObserver = true;
+                    }
+                } catch (error) {}
+
+                try {
+                    var urlConstructor = view.URL;
+                    if (urlConstructor && !urlConstructor.__rainBlobObserver) {
+                        var originalCreateObjectUrl = urlConstructor.createObjectURL;
+                        var originalRevokeObjectUrl = urlConstructor.revokeObjectURL;
+                        urlConstructor.createObjectURL = function (object) {
+                            var objectUrl = originalCreateObjectUrl.call(this, object);
+                            if (object && blobSourceByBlob.has(object)) {
+                                setBoundedUrlMapping(blobSourceByUrl, objectUrl, blobSourceByBlob.get(object));
+                            } else if (view.MediaSource && object instanceof view.MediaSource) {
+                                setBoundedUrlMapping(mediaSourceByUrl, objectUrl, object);
+                            }
+                            return objectUrl;
+                        };
+                        if (typeof originalRevokeObjectUrl === 'function') {
+                            urlConstructor.revokeObjectURL = function (objectUrl) {
+                                blobSourceByUrl.delete(objectUrl);
+                                mediaSourceByUrl.delete(objectUrl);
+                                return originalRevokeObjectUrl.call(this, objectUrl);
+                            };
+                        }
+                        urlConstructor.__rainBlobObserver = true;
+                    }
+                } catch (error) {}
+            }
 
             window.__rainResolveBlobSource = function (id) {
                 var video = findVideo(id) || findActiveVideo(document) || activeIframeVideo;

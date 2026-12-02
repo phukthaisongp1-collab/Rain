@@ -377,6 +377,40 @@ class OnlineVideoBridgeEnhancementTest {
         assertEquals("opaque-blob", result.getString("sourceKind"))
     }
 
+    @Test
+    fun mapsRelativeFetchBlobSourceInsideSameOriginIframe() {
+        val mediaUrl = "$BASE_URL/iframe-blob-video.mp4"
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="player-frame" srcdoc="<video id='video' controls></video>"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var frame = document.getElementById('player-frame');
+                    var frameWindow = frame.contentWindow;
+                    var frameVideo = frame.contentDocument.getElementById('video');
+                    frameWindow.fetch('iframe-blob-video.mp4').then(function (response) {
+                        return response.blob();
+                    }).then(function (blob) {
+                        var objectUrl = frameWindow.URL.createObjectURL(blob);
+                        frameVideo.src = objectUrl;
+                        window.__rainTestResult = window.__rainResolveBlobSource(
+                            frameVideo.dataset.rainPlayerId
+                        );
+                    }).catch(function (error) {
+                        window.__rainTestResult = JSON.stringify({ error: String(error) });
+                    });
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals(mediaUrl, result.getString("source"))
+        assertEquals("blob-fetch", result.getString("sourceKind"))
+    }
+
     private fun runFixture(
         html: String,
         setupScript: String,
