@@ -519,6 +519,57 @@ class VideoDetectionPipelineTest {
         assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
     }
 
+    @Test
+    fun timeoutWaitsForNativeCancellationRegistrationBeforeNextMethod() {
+        val attempted = CopyOnWriteArrayList<VideoDetectionPipeline.Method>()
+        val handoffListenerStarted = CountDownLatch(1)
+        val releaseHandoffRegistration = CountDownLatch(1)
+        val secondMethodStarted = CountDownLatch(1)
+        val exhausted = CountDownLatch(1)
+        val nativeStartupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                    callback(
+                        VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/late-registration.mp4")
+                        )
+                    )
+                } else {
+                    secondMethodStarted.countDown()
+                    callback(VideoDetectionPipeline.Result.NoMatch)
+                }
+            },
+            onPlayable = { _, _, _, _ ->
+                handoffListenerStarted.countDown()
+                assertTrue(
+                    "Test must release handoff registration",
+                    releaseHandoffRegistration.await(2, TimeUnit.SECONDS)
+                )
+            },
+            onPlayableCancellation = {
+                VideoDetectionPipeline.Cancellation { nativeStartupCancelled.set(true) }
+            },
+            onExhausted = { exhausted.countDown() },
+            playbackHandoffTimeoutMs = 25L
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("wait-for-cancel-registration", 18L))
+
+        assertTrue(handoffListenerStarted.await(2, TimeUnit.SECONDS))
+        assertFalse(
+            "The next strategy must not start before native cancellation is registered",
+            secondMethodStarted.await(100, TimeUnit.MILLISECONDS)
+        )
+
+        releaseHandoffRegistration.countDown()
+
+        assertTrue(exhausted.await(2, TimeUnit.SECONDS))
+        assertTrue(nativeStartupCancelled.get())
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
     private fun pipeline(
         onAttempt: (VideoDetectionPipeline.Method, (VideoDetectionPipeline.Result) -> Unit) -> Unit,
         onPlayable: (
