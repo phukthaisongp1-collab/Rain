@@ -535,8 +535,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                     return;
                 }
                 if (!blob || !isHttpUrl(absoluteUrl)) return;
-                var isVideoMime = /^video\\//i.test(blob.type || '');
-                var isVideoPath = /\\.(mp4|m4v|webm|mov|mkv|avi|flv|mpg|mpeg|m3u8)(?:$|[?#])/i.test(absoluteUrl);
+                var isVideoMime = /^video\//i.test(blob.type || '');
+                var isVideoPath = /\.(mp4|m4v|webm|mov|mkv|avi|flv|mpg|mpeg|m3u8)(?:$|[?#])/i.test(absoluteUrl);
                 if (isVideoMime || isVideoPath) blobSourceByBlob.set(blob, absoluteUrl);
             }
 
