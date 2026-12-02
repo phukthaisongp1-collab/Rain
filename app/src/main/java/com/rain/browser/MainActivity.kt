@@ -248,6 +248,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val pendingOnlineHandoffs = ConcurrentHashMap.newKeySet<String>()
     private val fullscreenVideoPayloads = ConcurrentHashMap<WebView, JSONObject>()
     private var onlinePlayerView: RainPlayerView? = null
+    private var onlinePlayerHandoffKey: String? = null
     private var onlinePlayerWebView: WebView? = null
     private var onlinePlayerElementId: String? = null
     private var onlinePlayerSource: String? = null
@@ -3639,8 +3640,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                     method: VideoDetectionPipeline.Method,
                     candidate: VideoDetectionPipeline.Candidate,
                     complete: (Boolean) -> Unit
-                ) {
+                ): VideoDetectionPipeline.Cancellation {
+                    val cancelled = AtomicBoolean(false)
+                    val nativeCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
                     runOnUiThread {
+                        if (cancelled.get()) return@runOnUiThread
                         val pending = onlinePipelineSessions[session.id]
                         if (pending == null) {
                             complete(false)
@@ -3648,7 +3652,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         }
                         val targetElementId = candidate.elementId.ifBlank { pending.elementId }
                         val targetRevision = candidate.elementRevision.ifBlank { pending.sourceRevision }
-                        handoffFullscreenVideoToRainPlayer(
+                        val cancellation = handoffFullscreenVideoToRainPlayer(
                             view = pending.webView,
                             elementId = targetElementId,
                             rawSource = pending.rawSource,
@@ -3661,12 +3665,19 @@ class MainActivity : Activity(), WebViewCallbacks {
                             handoffKey = pending.handoffKey,
                             startupTimeoutMs = onlinePlaybackEvidenceTimeoutMs(method, candidate)
                         ) { started ->
-                            complete(started)
-                            if (started) {
+                            if (!cancelled.get()) complete(started)
+                            if (started && !cancelled.get()) {
                                 onlinePipelineSessions.remove(session.id)
                                 pendingOnlineHandoffs.remove(pending.handoffKey)
                                 externalPauseTargets.remove(session.id)
                             }
+                        }
+                        nativeCancellation.set(cancellation)
+                        if (cancelled.get()) nativeCancellation.getAndSet(null)?.cancel()
+                    }
+                    return VideoDetectionPipeline.Cancellation {
+                        if (cancelled.compareAndSet(false, true)) {
+                            nativeCancellation.getAndSet(null)?.cancel()
                         }
                     }
                 }
@@ -3944,16 +3955,57 @@ class MainActivity : Activity(), WebViewCallbacks {
         handoffKey: String,
         startupTimeoutMs: Long,
         complete: (Boolean) -> Unit
-    ) {
+    ): VideoDetectionPipeline.Cancellation {
+        val cancelled = AtomicBoolean(false)
+        val websitePaused = AtomicBoolean(false)
+        val expectedSource = elementSource.ifBlank { rawSource }
+        val pauseTarget = ExternalPauseTarget(view, elementId, expectedSource, elementRevision)
+        val cancellation = VideoDetectionPipeline.Cancellation {
+            if (cancelled.compareAndSet(false, true)) {
+                val cleanup = {
+                    if (onlinePlayerHandoffKey == handoffKey) {
+                        closeOnlinePlayer(
+                            restoreWebVideo = true,
+                            resumeWebsiteVideo = true
+                        )
+                    } else if (websitePaused.get()) {
+                        restoreWebsiteElement(pauseTarget, resume = true)
+                    }
+                    pendingOnlineHandoffs.remove(handoffKey)
+                }
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    cleanup()
+                } else {
+                    val completed = CountDownLatch(1)
+                    runOnUiThread {
+                        try {
+                            cleanup()
+                        } finally {
+                            completed.countDown()
+                        }
+                    }
+                    try {
+                        completed.await(2, TimeUnit.SECONDS)
+                    } catch (error: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
+            }
+        }
+
         if (!isOnlinePipelineSessionCurrent(handoffKey)) {
             complete(false)
-            return
+            return cancellation
         }
-        val expectedSource = elementSource.ifBlank { rawSource }
         val pauseScript = "window.__rainNativePlayerPause ? window.__rainNativePlayerPause(" +
             JSONObject.quote(elementId) + "," + JSONObject.quote(expectedSource) + "," +
             JSONObject.quote(elementRevision) + ") : false;"
         view.evaluateJavascript(pauseScript) { result ->
+            if (result == "true") websitePaused.set(true)
+            if (cancelled.get()) {
+                if (result == "true") restoreWebsiteElement(pauseTarget, resume = true)
+                return@evaluateJavascript
+            }
             if (result != "true") {
                 pendingOnlineHandoffs.remove(handoffKey)
                 complete(false)
@@ -3961,7 +4013,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             }
             if (isFinishing || isDestroyed || !isOnlinePipelineSessionCurrent(handoffKey)) {
                 restoreWebsiteElement(
-                    ExternalPauseTarget(view, elementId, expectedSource, elementRevision),
+                    pauseTarget,
                     resume = tabManager.activeTab?.webView === view
                 )
                 pendingOnlineHandoffs.remove(handoffKey)
@@ -3969,6 +4021,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                 return@evaluateJavascript
             }
             if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = false)
+            if (cancelled.get()) {
+                restoreWebsiteElement(pauseTarget, resume = true)
+                return@evaluateJavascript
+            }
             startOnlinePlayer(
                 webView = view,
                 elementId = elementId,
@@ -3980,9 +4036,12 @@ class MainActivity : Activity(), WebViewCallbacks {
                 sourceRevision = elementRevision,
                 startupTimeoutMs = startupTimeoutMs,
                 handoffKey = handoffKey,
-                onPlaybackResult = complete
+                onPlaybackResult = { started ->
+                    if (!cancelled.get()) complete(started)
+                }
             )
         }
+        return cancellation
     }
 
     private fun startOfflineSaveForOnlineSource(
@@ -4058,8 +4117,10 @@ class MainActivity : Activity(), WebViewCallbacks {
             title = tab.title.ifBlank { "วิดีโอออนไลน์" },
             startPositionMs = resumePosition,
             onClose = {
-                closeOnlinePlayer(restoreWebVideo = true)
-                cancelOnlinePipelineForWebView(webView)
+                if (onlinePlayerHandoffKey == handoffKey) {
+                    closeOnlinePlayer(restoreWebVideo = true)
+                    cancelOnlinePipelineForWebView(webView)
+                }
             },
             onPositionChanged = { position ->
                 if (position > 0L) resumePrefs.edit().putLong(resumeKey, position).apply()
@@ -4069,21 +4130,24 @@ class MainActivity : Activity(), WebViewCallbacks {
             onFullscreenChanged = { setOnlinePlayerFullscreen(it) },
             onPipRequested = { enterOnlinePlayerPip() },
             onPlaybackError = { _ ->
-                onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
-                onlinePlayerStartupTimeout = null
-                onlinePlayerPlaybackConfirmed = false
-                websiteFallbackHandoffKeys.add(handoffKey)
-                externalPauseTargets.remove(handoffKey)
-                closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
-                onPlaybackResult(false)
-                Toast.makeText(
-                    this,
-                    "RAIN Player เล่นแหล่งนี้ไม่ได้ จึงกลับไปใช้เครื่องเล่นเว็บไซต์",
-                    Toast.LENGTH_LONG
-                ).show()
+                if (onlinePlayerHandoffKey == handoffKey) {
+                    onlinePlayerStartupTimeout?.let(onlinePlayerHandler::removeCallbacks)
+                    onlinePlayerStartupTimeout = null
+                    onlinePlayerPlaybackConfirmed = false
+                    websiteFallbackHandoffKeys.add(handoffKey)
+                    externalPauseTargets.remove(handoffKey)
+                    closeOnlinePlayer(restoreWebVideo = true, resumeWebsiteVideo = true)
+                    onPlaybackResult(false)
+                    Toast.makeText(
+                        this,
+                        "RAIN Player เล่นแหล่งนี้ไม่ได้ จึงกลับไปใช้เครื่องเล่นเว็บไซต์",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             },
             onPlaybackStarted = {
-                if (onlinePlayerWebView === webView &&
+                if (onlinePlayerHandoffKey == handoffKey &&
+                    onlinePlayerWebView === webView &&
                     onlinePlayerElementId == elementId &&
                     onlinePlayerSourceRevision == sourceRevision
                 ) {
@@ -4096,6 +4160,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             requestHeaders = requestHeaders
         )
         onlinePlayerView = player
+        onlinePlayerHandoffKey = handoffKey
         onlinePlayerWebView = webView
         onlinePlayerElementId = elementId
         onlinePlayerSource = source
@@ -4165,6 +4230,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val sourceRevision = onlinePlayerSourceRevision.orEmpty()
         val player = onlinePlayerView
         onlinePlayerView = null
+        onlinePlayerHandoffKey = null
         onlinePlayerWebView = null
         onlinePlayerElementId = null
         onlinePlayerSource = null

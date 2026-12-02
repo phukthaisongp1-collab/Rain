@@ -95,7 +95,7 @@ internal class VideoDetectionPipeline(
             method: Method,
             candidate: Candidate,
             complete: (started: Boolean) -> Unit
-        )
+        ): Cancellation
 
         /** External-player launch is not native RAIN Player success. */
         fun onUserActionRequired(
@@ -314,9 +314,28 @@ internal class VideoDetectionPipeline(
                 }
 
                 val handoffDelivered = AtomicBoolean(false)
+                val cancellationRequested = AtomicBoolean(false)
+                val nativeHandoffCancellation = AtomicReference<Cancellation?>(null)
+                val handoffTimeoutRef = AtomicReference<ScheduledFuture<*>?>(null)
                 val handoffStartedAt = System.nanoTime()
+                lateinit var handoffCancellation: Cancellation
+
+                handoffCancellation = Cancellation {
+                    cancellationRequested.set(true)
+                    handoffDelivered.set(true)
+                    handoffTimeoutRef.get()?.cancel(false)
+                    runCatching {
+                        nativeHandoffCancellation.getAndSet(null)?.cancel()
+                    }
+                }
                 val handoffTimeout = timeoutExecutor.schedule({
                     if (handoffDelivered.compareAndSet(false, true)) {
+                        synchronized(state) {
+                            if (state.activeCancellation === handoffCancellation) {
+                                state.activeCancellation = null
+                            }
+                        }
+                        handoffCancellation.cancel()
                         if (!isActive(state)) {
                             discardIfStale(state)
                             return@schedule
@@ -328,26 +347,31 @@ internal class VideoDetectionPipeline(
                             elapsedMillis(handoffStartedAt),
                             "playback_evidence_timeout"
                         )
-                        clearActiveCancellation(state)
                         runNext(state)
                     }
                 }, playbackHandoffTimeoutMs, TimeUnit.MILLISECONDS)
+                handoffTimeoutRef.set(handoffTimeout)
 
-                val handoffCancellation = Cancellation {
-                    handoffTimeout.cancel(false)
-                }
-                synchronized(state) {
+                val canStartHandoff = synchronized(state) {
                     if (isActive(state) && !handoffDelivered.get()) {
                         state.activeCancellation = handoffCancellation
+                        true
                     } else {
                         handoffCancellation.cancel()
+                        false
                     }
                 }
+                if (!canStartHandoff) return
 
                 try {
-                    listener.onPlayableSource(state.session, method, result.candidate) { started ->
+                    val nativeCancellation = listener.onPlayableSource(
+                        state.session,
+                        method,
+                        result.candidate
+                    ) { started ->
                         if (!handoffDelivered.compareAndSet(false, true)) return@onPlayableSource
                         handoffTimeout.cancel(false)
+                        nativeHandoffCancellation.set(null)
                         clearActiveCancellation(state)
                         if (!isActive(state)) return@onPlayableSource
                         if (started) {
@@ -359,9 +383,16 @@ internal class VideoDetectionPipeline(
                             runNext(state)
                         }
                     }
+                    nativeHandoffCancellation.set(nativeCancellation)
+                    if (cancellationRequested.get()) {
+                        nativeHandoffCancellation.getAndSet(null)?.cancel()
+                    } else if (handoffDelivered.get()) {
+                        nativeHandoffCancellation.compareAndSet(nativeCancellation, null)
+                    }
                 } catch (error: Exception) {
                     if (handoffDelivered.compareAndSet(false, true)) {
                         handoffTimeout.cancel(false)
+                        nativeHandoffCancellation.set(null)
                         clearActiveCancellation(state)
                         diagnostic(state, method, "handoff_error", elapsedMillis(handoffStartedAt), "native_handoff_exception")
                         runNext(state)

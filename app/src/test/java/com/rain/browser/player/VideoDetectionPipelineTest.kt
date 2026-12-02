@@ -443,6 +443,69 @@ class VideoDetectionPipelineTest {
         assertEquals(VideoDetectionPipeline.Method.entries, attempted)
     }
 
+    @Test
+    fun playbackHandoffTimeoutCancelsNativeStartupBeforeNextMethod() {
+        val attempted = CopyOnWriteArrayList<VideoDetectionPipeline.Method>()
+        val exhausted = CountDownLatch(1)
+        val nativeStartupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                    callback(
+                        VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/slow-start.mp4")
+                        )
+                    )
+                } else {
+                    assertTrue("Native startup must be cancelled before the next method", nativeStartupCancelled.get())
+                    callback(VideoDetectionPipeline.Result.NoMatch)
+                }
+            },
+            onPlayable = { _, _, _, _ -> },
+            onPlayableCancellation = {
+                VideoDetectionPipeline.Cancellation { nativeStartupCancelled.set(true) }
+            },
+            onExhausted = { exhausted.countDown() },
+            playbackHandoffTimeoutMs = 25L
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("cancel-startup-on-timeout", 16L))
+
+        assertTrue(exhausted.await(2, TimeUnit.SECONDS))
+        assertTrue(nativeStartupCancelled.get())
+        assertEquals(VideoDetectionPipeline.Method.entries, attempted)
+    }
+
+    @Test
+    fun cancellingSessionCancelsPendingNativeStartupAndIgnoresLateCompletion() {
+        val nativeStartupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        var lateCompletion: ((Boolean) -> Unit)? = null
+        val attempted = mutableListOf<VideoDetectionPipeline.Method>()
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                callback(
+                    VideoDetectionPipeline.Result.PlayableSource(
+                        VideoDetectionPipeline.Candidate("https://media.example/pending.mp4")
+                    )
+                )
+            },
+            onPlayable = { _, _, _, complete -> lateCompletion = complete },
+            onPlayableCancellation = {
+                VideoDetectionPipeline.Cancellation { nativeStartupCancelled.set(true) }
+            }
+        )
+        val session = VideoDetectionPipeline.Session("cancel-pending-startup", 17L)
+
+        pipeline.start(session)
+        pipeline.cancel(session.id)
+        lateCompletion?.invoke(true)
+
+        assertTrue(nativeStartupCancelled.get())
+        assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
+    }
+
     private fun pipeline(
         onAttempt: (VideoDetectionPipeline.Method, (VideoDetectionPipeline.Result) -> Unit) -> Unit,
         onPlayable: (
@@ -462,7 +525,10 @@ class VideoDetectionPipelineTest {
         onExhausted: (VideoDetectionPipeline.Session) -> Unit = {},
         isSessionCurrent: (VideoDetectionPipeline.Session) -> Boolean = { true },
         firstStrategyTimeoutMs: Long? = null,
-        playbackHandoffTimeoutMs: Long = VideoDetectionPipeline.PLAYBACK_HANDOFF_TIMEOUT_MS
+        playbackHandoffTimeoutMs: Long = VideoDetectionPipeline.PLAYBACK_HANDOFF_TIMEOUT_MS,
+        onPlayableCancellation: () -> VideoDetectionPipeline.Cancellation = {
+            VideoDetectionPipeline.Cancellation { }
+        }
     ): VideoDetectionPipeline {
         val strategies = VideoDetectionPipeline.Method.entries.map { method ->
             object : VideoDetectionPipeline.Strategy {
@@ -491,7 +557,10 @@ class VideoDetectionPipelineTest {
                     method: VideoDetectionPipeline.Method,
                     candidate: VideoDetectionPipeline.Candidate,
                     complete: (Boolean) -> Unit
-                ) = onPlayable(session, method, candidate, complete)
+                ): VideoDetectionPipeline.Cancellation {
+                    onPlayable(session, method, candidate, complete)
+                    return onPlayableCancellation()
+                }
 
                 override fun onUserActionRequired(
                     session: VideoDetectionPipeline.Session,
