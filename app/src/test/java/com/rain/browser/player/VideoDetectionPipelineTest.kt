@@ -593,7 +593,7 @@ class VideoDetectionPipelineTest {
                     throw IllegalStateException("Simulated cleanup failure")
                 }
             },
-            onDiagnosticCallback = { _, _, _, _, reasonCode ->
+            onDiagnostic = { _, _, _, _, reasonCode ->
                 if (reasonCode == "cleanup_failed") cleanupFailureReported.countDown()
             },
             playbackHandoffTimeoutMs = 25L
@@ -628,7 +628,7 @@ class VideoDetectionPipelineTest {
         onPlayableCancellation: () -> VideoDetectionPipeline.Cancellation = {
             VideoDetectionPipeline.Cancellation { }
         },
-        onDiagnosticCallback: (
+        onDiagnostic: (
             VideoDetectionPipeline.Session,
             VideoDetectionPipeline.Method,
             String,
@@ -683,7 +683,7 @@ class VideoDetectionPipelineTest {
                     outcome: String,
                     elapsedMs: Long,
                     reasonCode: String?
-                ) = onDiagnosticCallback(session, method, outcome, elapsedMs, reasonCode)
+                ) = onDiagnostic(session, method, outcome, elapsedMs, reasonCode)
             },
             playbackHandoffTimeoutMs = playbackHandoffTimeoutMs
         )
