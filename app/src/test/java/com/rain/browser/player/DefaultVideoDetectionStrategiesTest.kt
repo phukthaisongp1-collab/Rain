@@ -201,6 +201,51 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
+    fun methodSixRejectsObservationFromAnotherVideoElement() {
+        val source = "https://media.example/other-video.mp4"
+        val result = attempt(
+            5,
+            session(isIframe = true),
+            FakeProvider(observation = observation(source, "same-origin-iframe").copy(elementId = "video-2"))
+        )
+
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, result)
+    }
+
+    @Test
+    fun methodSevenRejectsAnObservationFromAnOlderSourceRevision() {
+        val source = "https://media.example/adapter-video.mp4"
+        val result = attempt(
+            6,
+            session(),
+            FakeProvider(observation = observation(source, "player-api", "videojs").copy(sourceRevision = "2"))
+        )
+
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, result)
+    }
+
+    @Test
+    fun methodFiveDoesNotOfferAnExternalSourceOwnedByAnotherVideoElement() {
+        var validatorCalled = false
+        val result = attempt(
+            4,
+            session(),
+            FakeProvider(observation = observation(
+                "https://media.example/other-video.mkv",
+                "html5",
+                mimeType = "video/x-matroska"
+            ).copy(elementId = "video-2")),
+            externalSourceValidator = { source, _ ->
+                validatorCalled = true
+                source
+            }
+        )
+
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, result)
+        assertTrue(!validatorCalled)
+    }
+
+    @Test
     fun methodSevenUsesOnlyReviewedVideoJsJwHlsJsOrShakaAdapters() {
         val url = "https://media.example/adapter-video.mp4?token=private"
         val supported = attempt(
