@@ -412,6 +412,58 @@ class OnlineVideoBridgeEnhancementTest {
         assertEquals("blob-fetch", result.getString("sourceKind"))
     }
 
+    @Test
+    fun bridgeQueriesNeverFallBackToAnotherActiveVideoElement() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <video id="top-video" controls src="blob:https://fixture.example.invalid/top"></video>
+                  <iframe id="same" srcdoc="&lt;video id='frame-video' controls src='https://media.example.invalid/frame.mp4'&gt;&lt;/video&gt;"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var topVideo = document.getElementById('top-video');
+                    Object.defineProperty(topVideo, 'paused', { configurable: true, get: function () { return false; } });
+                    window.videojs = {
+                        getPlayers: function () {
+                            return {
+                                fixture: {
+                                    el: function () { return topVideo; },
+                                    currentSrc: function () { return 'https://media.example.invalid/adapter.mp4'; },
+                                    paused: function () { return false; }
+                                }
+                            };
+                        }
+                    };
+                    function inspectFrame() {
+                        var frame = document.getElementById('same');
+                        var frameVideo = frame && frame.contentDocument && frame.contentDocument.querySelector('video');
+                        if (!frameVideo || !frameVideo.dataset.rainPlayerId) {
+                            setTimeout(inspectFrame, 20);
+                            return;
+                        }
+                        frameVideo.dispatchEvent(new Event('play'));
+                        window.__rainTestResult = JSON.stringify({
+                            active: window.__rainQueryActiveVideoSource('missing-video'),
+                            adapter: window.__rainQueryPlayerAdapterSource('missing-video'),
+                            blob: window.__rainResolveBlobSource('missing-video'),
+                            iframe: window.__rainFindIframeVideoSource('missing-video'),
+                            activeIframe: window.__rainFindActiveIframeVideoSource('missing-video')
+                        });
+                    }
+                    inspectFrame();
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("null", result.getString("active"))
+        assertEquals("null", result.getString("adapter"))
+        assertEquals("null", result.getString("blob"))
+        assertEquals("null", result.getString("iframe"))
+        assertEquals("null", result.getString("activeIframe"))
+    }
+
     private fun runFixture(
         html: String,
         setupScript: String,
