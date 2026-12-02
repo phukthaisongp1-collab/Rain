@@ -149,8 +149,7 @@ object HlsHttpClient {
         requestHeaders: Map<String, String>
     ): DataSpec {
         val retainedHeaders = dataSpec.httpRequestHeaders.filterKeys { name ->
-            name.lowercase(Locale.ROOT) !in BLOCKED_PLAYBACK_HEADERS &&
-                !name.equals("Referer", ignoreCase = true)
+            name.lowercase(Locale.ROOT) in ALLOWED_PLAYBACK_HEADERS
         }
         val targetHeaders = SafeMediaRequestHeaders.forTarget(
             requestHeaders,
@@ -505,16 +504,15 @@ object HlsHttpClient {
     private const val ONLINE_VALIDATION_CALL_TIMEOUT_SECONDS = 10L
     private const val MAX_REDIRECTS = 5
     private const val USER_AGENT = "RAIN Browser HLS"
-    private val BLOCKED_PLAYBACK_HEADERS = setOf(
-        "cookie",
-        "cookie2",
-        "authorization",
-        "proxy-authorization",
-        "x-api-key",
-        "api-key",
-        "x-auth-token",
-        "x-access-token",
-        "x-session-id"
+    private val ALLOWED_PLAYBACK_HEADERS = setOf(
+        "accept",
+        "accept-encoding",
+        "user-agent",
+        "range",
+        "if-range",
+        "if-none-match",
+        "if-modified-since",
+        "cache-control"
     )
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     private val RETRYABLE_HTTP_CODES = setOf(408, 425, 429) + (500..599)

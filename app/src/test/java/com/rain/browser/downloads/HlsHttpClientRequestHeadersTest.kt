@@ -33,7 +33,8 @@ class HlsHttpClientRequestHeadersTest {
                     "Accept" to "video/*",
                     "Cookie" to "session=private",
                     "Authorization" to "Bearer private",
-                    "X-Api-Key" to "private"
+                    "X-Api-Key" to "private",
+                    "X-Custom-Auth" to "private"
                 )
             )
 
