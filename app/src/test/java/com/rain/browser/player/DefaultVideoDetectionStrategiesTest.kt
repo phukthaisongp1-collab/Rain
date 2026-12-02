@@ -146,6 +146,26 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
+    fun methodFiveDoesNotOfferHlsManifestToExternalAppsWithoutResourceGraphValidation() {
+        val extensionBased = attempt(
+            4,
+            session(rawSource = "https://media.example/master.m3u8"),
+            externalSourceValidator = { source, _ -> source }
+        )
+        val mimeBased = attempt(
+            4,
+            session(
+                rawSource = "https://media.example/live/stream",
+                mimeType = "application/vnd.apple.mpegurl"
+            ),
+            externalSourceValidator = { source, _ -> source }
+        )
+
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, extensionBased)
+        assertEquals(VideoDetectionPipeline.Result.Unsupported, mimeBased)
+    }
+
+    @Test
     fun methodFiveRejectsCredentialBearingExternalSourcesBeforeConsent() {
         val result = attempt(
             4,
