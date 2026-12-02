@@ -558,9 +558,9 @@ class VideoDetectionPipelineTest {
         pipeline.start(VideoDetectionPipeline.Session("wait-for-cancel-registration", 18L))
 
         assertTrue(handoffListenerStarted.await(2, TimeUnit.SECONDS))
-        assertFalse(
+        assertTrue(
             "The next strategy must not start before native cancellation is registered",
-            secondMethodStarted.await(100, TimeUnit.MILLISECONDS)
+            !secondMethodStarted.await(100, TimeUnit.MILLISECONDS)
         )
 
         releaseHandoffRegistration.countDown()
