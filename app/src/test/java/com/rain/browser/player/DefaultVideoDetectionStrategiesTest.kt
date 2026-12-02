@@ -20,6 +20,18 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
+    fun methodOnePropagatesDnsOrRedirectSecurityRejectionFromTheResolver() {
+        val result = attempt(
+            0,
+            session(rawSource = "https://media.example/video.mp4"),
+            sourceResolver = { _, _, _, _ ->
+                throw MediaSourceSecurityException("blocked private redirect")
+            }
+        )
+        assertTrue(result is VideoDetectionPipeline.Result.SecurityRejected)
+    }
+
+    @Test
     fun methodTwoRejectsCredentialBearingHlsSource() {
         val source = "https://media.example/master.m3u8?token=private"
         assertTrue(HlsPlaylistUrlPolicy.isCandidate(source))
@@ -81,6 +93,23 @@ class DefaultVideoDetectionStrategiesTest {
             "https://media.example/unsupported-container",
             (result as VideoDetectionPipeline.Result.UserActionRequired).candidate.url
         )
+    }
+
+    @Test
+    fun methodFiveQueriesTheActiveVideoWhenFullscreenPayloadHasNoSource() {
+        val source = "https://media.example/unsupported-container"
+        val result = attempt(
+            4,
+            session(),
+            FakeProvider(observation = observation(source, "html5", mimeType = "video/x-matroska")),
+            externalSourceValidator = { it }
+        )
+
+        assertTrue(result is VideoDetectionPipeline.Result.UserActionRequired)
+        val candidate = (result as VideoDetectionPipeline.Result.UserActionRequired).candidate
+        assertEquals(source, candidate.url)
+        assertEquals("video/x-matroska", candidate.mimeType)
+        assertEquals("video-1", candidate.elementId)
     }
 
     @Test
