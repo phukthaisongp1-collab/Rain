@@ -34,7 +34,9 @@ internal object DefaultVideoDetectionStrategies {
         sourceResolver: SourceResolver = { source, headers, cancellation, mimeType ->
             VideoPlaybackSourceResolver.resolve(source, headers, cancellation, mimeType)
         },
-        externalSourceValidator: ExternalSourceValidator = VideoSourceValidator::validateExternalSourceUrl
+        externalSourceValidator: ExternalSourceValidator = { source ->
+            VideoSourceValidator.validateExternalSourceUrl(source)
+        }
     ): List<VideoDetectionPipeline.Strategy> = listOf(
         ResolverStrategy(
             method = VideoDetectionPipeline.Method.HTML5_VIDEO,
@@ -576,7 +578,7 @@ internal object DefaultVideoDetectionStrategies {
     private const val HLS_TIMEOUT_MS = 12_000L
     private const val NETWORK_TIMEOUT_MS = 8_000L
     private const val REQUEST_HEADERS_TIMEOUT_MS = 8_000L
-    private const val EXTERNAL_PLAYER_TIMEOUT_MS = 1_500L
+    private const val EXTERNAL_PLAYER_TIMEOUT_MS = 8_000L
     private const val IFRAME_TIMEOUT_MS = 8_000L
     private const val SCRIPT_ADAPTER_TIMEOUT_MS = 8_000L
     private const val BLOB_MSE_TIMEOUT_MS = 8_000L

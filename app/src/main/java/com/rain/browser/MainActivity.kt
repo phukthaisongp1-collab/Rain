@@ -3632,7 +3632,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                 session.generation == onlinePipelineGeneration &&
                     isOnlinePipelineSessionCurrent(session.id)
             },
-            timeoutExecutor = pipelineTimeoutExecutor,
             listener = object : VideoDetectionPipeline.Listener {
                 override fun onPlayableSource(
                     session: VideoDetectionPipeline.Session,
