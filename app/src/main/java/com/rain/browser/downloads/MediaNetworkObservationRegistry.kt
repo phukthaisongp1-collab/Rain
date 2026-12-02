@@ -4,7 +4,7 @@ import java.util.LinkedHashMap
 
 /** Bounded short-lived passive observations; no headers, cookies or response bodies are stored. */
 internal class MediaNetworkObservationRegistry(
-    private val maximumEntries: Int = DEFAULT_MAX_ENTRIES,
+    private val maximumEntries: Int = MAX_ENTRIES,
     private val maximumAgeMillis: Long = DEFAULT_MAX_AGE_MILLIS,
     private val clockNanos: () -> Long = System::nanoTime
 ) {
@@ -60,7 +60,6 @@ internal class MediaNetworkObservationRegistry(
 
     companion object {
         const val MAX_ENTRIES = 128
-        private const val DEFAULT_MAX_ENTRIES = 64
         private const val DEFAULT_MAX_AGE_MILLIS = 20_000L
         private const val MAX_MAX_AGE_MILLIS = 60_000L
         private const val NANOS_PER_MILLISECOND = 1_000_000L

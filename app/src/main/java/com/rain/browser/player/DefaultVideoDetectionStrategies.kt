@@ -300,12 +300,13 @@ internal object DefaultVideoDetectionStrategies {
         precondition: (VideoDetectionSourceProvider.Observation) -> VideoDetectionPipeline.Result?
     ): VideoDetectionPipeline.Cancellation {
         val cancelled = AtomicBoolean(false)
+        val queryResultDelivered = AtomicBoolean(false)
         val queryCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
         val resolverCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
 
         val queryHandle = runCatching {
             sourceProvider.query(session, query) { observation ->
-            if (cancelled.get()) return@query
+            if (cancelled.get() || !queryResultDelivered.compareAndSet(false, true)) return@query
             if (observation == null) {
                 callback(VideoDetectionPipeline.Result.NoMatch)
                 return@query
@@ -334,7 +335,9 @@ internal object DefaultVideoDetectionStrategies {
             if (cancelled.get()) resolved.cancel()
             }
         }.getOrElse {
-            callback(VideoDetectionPipeline.Result.RetryableFailure("source_query_failed"))
+            if (queryResultDelivered.compareAndSet(false, true)) {
+                callback(VideoDetectionPipeline.Result.RetryableFailure("source_query_failed"))
+            }
             VideoDetectionPipeline.Cancellation { }
         }
         queryCancellation.set(queryHandle)

@@ -182,6 +182,21 @@ class DefaultVideoDetectionStrategiesTest {
         assertEquals(mapOf("Referer" to "https://media.example/"), capturedHeaders)
     }
 
+    @Test
+    fun ignoresDuplicateWebViewObservationCallbacks() {
+        val url = "https://media.example/iframe-video.mp4"
+        val result = attempt(
+            5,
+            session(isIframe = true),
+            DuplicateObservationProvider(observation(url, "same-origin-iframe"))
+        )
+
+        assertTrue(
+            "Duplicate bridge callback replaced the first result: $result",
+            result is VideoDetectionPipeline.Result.PlayableSource
+        )
+    }
+
     private fun attempt(
         methodIndex: Int,
         session: VideoDetectionPipeline.Session,
@@ -236,6 +251,23 @@ class DefaultVideoDetectionStrategiesTest {
             elementId = "video-1",
             sourceRevision = "1"
         )
+
+    private class DuplicateObservationProvider(
+        private val value: VideoDetectionSourceProvider.Observation
+    ) : VideoDetectionSourceProvider {
+        override fun observedNetworkCandidates(session: VideoDetectionPipeline.Session): Set<String> =
+            emptySet()
+
+        override fun query(
+            session: VideoDetectionPipeline.Session,
+            query: VideoDetectionSourceProvider.Query,
+            callback: (VideoDetectionSourceProvider.Observation?) -> Unit
+        ): VideoDetectionPipeline.Cancellation {
+            callback(value)
+            callback(null)
+            return VideoDetectionPipeline.Cancellation { }
+        }
+    }
 
     private class FakeProvider(
         private val networkCandidates: Set<String> = emptySet(),
