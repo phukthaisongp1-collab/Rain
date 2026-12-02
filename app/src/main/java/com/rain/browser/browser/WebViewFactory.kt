@@ -98,13 +98,16 @@ class WebViewFactory(
                     view: WebView,
                     request: WebResourceRequest
                 ): android.webkit.WebResourceResponse? {
-                    callbacks.onHlsPlaylistCandidate(view, request.url.toString())
+                    val requestUrl = request.url.toString()
                     callbacks.onMediaNetworkRequest(
                         view,
-                        request.url.toString(),
+                        requestUrl,
                         request.method,
                         request.isForMainFrame
                     )
+                    if (HlsPlaylistUrlPolicy.isCandidate(requestUrl)) {
+                        callbacks.onHlsPlaylistCandidate(view, requestUrl)
+                    }
                     return null
                 }
 

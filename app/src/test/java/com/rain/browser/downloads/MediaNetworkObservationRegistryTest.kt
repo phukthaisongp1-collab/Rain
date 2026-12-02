@@ -7,18 +7,21 @@ import org.junit.Test
 
 class MediaNetworkObservationRegistryTest {
     @Test
-    fun recordsOnlySafeGetMediaRequests() {
+    fun recordsOnlySafeGetRequests() {
         val registry = MediaNetworkObservationRegistry()
         val direct = "https://media.example/video.mp4"
         val hls = "https://media.example/master.m3u8"
         registry.observe(direct, "GET", false)
         registry.observe(hls, "GET", true)
         registry.observe(direct, "POST", false)
-        registry.observe("https://media.example/page.html", "GET", true)
+        assertEquals(hls, HlsPlaylistUrlPolicy.validateHttpUrl(hls))
+        val page = "https://media.example/page.html"
+        registry.observe(page, "GET", true)
         registry.observe("https://media.example/video.mp4?token=private", "GET", false)
         assertTrue(registry.containsExact(direct))
         assertTrue(registry.containsExact(hls))
-        assertEquals(2, registry.snapshot().size)
+        assertTrue(registry.containsExact(page))
+        assertEquals(3, registry.snapshot().size)
     }
 
     @Test

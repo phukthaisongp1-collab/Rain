@@ -1,5 +1,6 @@
 package com.rain.browser.player
 
+import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,8 +17,11 @@ class DefaultVideoDetectionStrategiesTest {
 
     @Test
     fun methodTwoRejectsCredentialBearingHlsSource() {
-        assertTrue(attempt(1, session(rawSource = "https://media.example/master.m3u8?signature=private"))
-            is VideoDetectionPipeline.Result.SecurityRejected)
+        val source = "https://media.example/master.m3u8?token=private"
+        assertTrue(HlsPlaylistUrlPolicy.isCandidate(source))
+        assertTrue(runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(source) }.isFailure)
+        val result = attempt(1, session(rawSource = source))
+        assertTrue("Method 2 returned $result", result is VideoDetectionPipeline.Result.SecurityRejected)
     }
 
     @Test

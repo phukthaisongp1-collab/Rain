@@ -539,6 +539,19 @@ internal object OnlineVideoBridgeEnhancementScript {
                 var video = findVideo(id) || findActiveVideo(document) || activeIframeVideo;
                 if (!video) return null;
                 var elementSource = currentSource(video);
+                var elementId = videoId(video);
+                var sourceRevision = String(revision(video));
+                if (video.srcObject && window.MediaSource &&
+                    video.srcObject instanceof window.MediaSource) {
+                    return JSON.stringify({
+                        source: '',
+                        elementSource: 'mse:srcObject',
+                        mimeType: mimeType(video),
+                        sourceKind: 'mse',
+                        elementId: elementId,
+                        sourceRevision: sourceRevision
+                    });
+                }
                 var resolved = blobSourceByUrl.get(elementSource);
                 if (resolved && isHttpUrl(resolved)) {
                     return JSON.stringify({
@@ -546,8 +559,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                         elementSource: elementSource,
                         mimeType: mimeType(video),
                         sourceKind: 'blob-fetch',
-                        elementId: videoId(video),
-                        sourceRevision: String(revision(video))
+                        elementId: elementId,
+                        sourceRevision: sourceRevision
                     });
                 }
                 if (mediaSourceByUrl.has(elementSource)) {
@@ -556,8 +569,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                         elementSource: elementSource,
                         mimeType: mimeType(video),
                         sourceKind: 'mse',
-                        elementId: videoId(video),
-                        sourceRevision: String(revision(video))
+                        elementId: elementId,
+                        sourceRevision: sourceRevision
                     });
                 }
                 return JSON.stringify({
@@ -565,8 +578,8 @@ internal object OnlineVideoBridgeEnhancementScript {
                     elementSource: elementSource,
                     mimeType: mimeType(video),
                     sourceKind: elementSource.indexOf('blob:') === 0 ? 'opaque-blob' : 'not-blob',
-                    elementId: videoId(video),
-                    sourceRevision: String(revision(video))
+                    elementId: elementId,
+                    sourceRevision: sourceRevision
                 });
             };
 

@@ -149,7 +149,11 @@ internal class VideoDetectionPipeline(
     /** Resume only a deliberately suspended session after returning from external playback. */
     fun resume(sessionId: String) {
         val state = activeRuns[sessionId] ?: return
-        if (!isActive(state) || !state.suspended) return
+        if (!isActive(state)) {
+            discardIfStale(state)
+            return
+        }
+        if (!state.suspended) return
         state.suspended = false
         runNext(state)
     }
@@ -168,7 +172,11 @@ internal class VideoDetectionPipeline(
     }
 
     private fun runNext(state: RunState) {
-        if (!isActive(state) || state.suspended) return
+        if (!isActive(state)) {
+            discardIfStale(state)
+            return
+        }
+        if (state.suspended) return
         val strategy = synchronized(state) {
             if (state.nextIndex >= orderedStrategies.size) null
             else orderedStrategies[state.nextIndex++]
@@ -193,7 +201,11 @@ internal class VideoDetectionPipeline(
         }
 
         val timeoutFuture: ScheduledFuture<*> = timeoutExecutor.schedule({
-            if (callbackDelivered.compareAndSet(false, true) && isActive(state)) {
+            if (callbackDelivered.compareAndSet(false, true)) {
+                if (!isActive(state)) {
+                    discardIfStale(state)
+                    return@schedule
+                }
                 runCatching { cancellationRef.getAndSet(null)?.cancel() }
                 synchronized(state) {
                     if (state.activeCancellation === combinedCancellation) {
@@ -234,7 +246,10 @@ internal class VideoDetectionPipeline(
                         state.activeCancellation = null
                     }
                 }
-                if (!isActive(state)) return@attempt
+                if (!isActive(state)) {
+                    discardIfStale(state)
+                    return@attempt
+                }
                 val reason = when (result) {
                     is Result.RetryableFailure -> result.reasonCode
                     is Result.SecurityRejected -> "security_policy_rejected"
@@ -272,7 +287,10 @@ internal class VideoDetectionPipeline(
     }
 
     private fun handleResult(state: RunState, method: Method, result: Result) {
-        if (!isActive(state)) return
+        if (!isActive(state)) {
+            discardIfStale(state)
+            return
+        }
         when (result) {
             is Result.PlayableSource -> {
                 val identity = sourceIdentity(result.candidate.url)
@@ -291,7 +309,11 @@ internal class VideoDetectionPipeline(
                 val handoffDelivered = AtomicBoolean(false)
                 val handoffStartedAt = System.nanoTime()
                 val handoffTimeout = timeoutExecutor.schedule({
-                    if (handoffDelivered.compareAndSet(false, true) && isActive(state)) {
+                    if (handoffDelivered.compareAndSet(false, true)) {
+                        if (!isActive(state)) {
+                            discardIfStale(state)
+                            return@schedule
+                        }
                         diagnostic(
                             state,
                             method,
@@ -361,7 +383,11 @@ internal class VideoDetectionPipeline(
                 val userDecisionDelivered = AtomicBoolean(false)
                 try {
                     listener.onUserActionRequired(state.session, method, candidate) { decision ->
-                        if (!userDecisionDelivered.compareAndSet(false, true) || !isActive(state)) {
+                        if (!userDecisionDelivered.compareAndSet(false, true)) {
+                            return@onUserActionRequired
+                        }
+                        if (!isActive(state)) {
+                            discardIfStale(state)
                             return@onUserActionRequired
                         }
                         when (decision) {
@@ -414,6 +440,18 @@ internal class VideoDetectionPipeline(
         !state.cancelled.get() &&
             activeRuns[state.session.id] === state &&
             runCatching { isSessionCurrent(state.session) }.getOrDefault(false)
+
+    private fun discardIfStale(state: RunState) {
+        if (state.cancelled.get() || activeRuns[state.session.id] !== state) return
+        if (runCatching { isSessionCurrent(state.session) }.getOrDefault(false)) return
+        if (activeRuns.remove(state.session.id, state)) {
+            val cancellation = synchronized(state) {
+                state.cancelled.set(true)
+                state.activeCancellation.also { state.activeCancellation = null }
+            }
+            runCatching { cancellation?.cancel() }
+        }
+    }
 
     companion object {
         const val DEFAULT_STRATEGY_TIMEOUT_MS = 5_000L
