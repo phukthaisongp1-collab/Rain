@@ -27,6 +27,9 @@ object VideoSourceValidator {
         requestHeaders: Map<String, String> = emptyMap(),
         cancellation: MediaRequestCancellation? = null
     ): ValidatedSource {
+        if (cancellation != null && !allowLoopbackForTests) {
+            return validateOnlineWithSecureTransport(rawUrl, requestHeaders, cancellation)
+        }
         var current = validatePublicUrl(rawUrl, allowLoopbackForTests)
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
             cancellation?.throwIfCancelled()
@@ -134,6 +137,70 @@ object VideoSourceValidator {
             }
         }
         throw IllegalArgumentException("Unable to validate the video source redirect chain.")
+    }
+
+    private fun validateOnlineWithSecureTransport(
+        rawUrl: String,
+        requestHeaders: Map<String, String>,
+        cancellation: MediaRequestCancellation
+    ): ValidatedSource {
+        val source = validatePublicUrl(rawUrl, allowLoopbackForTests = false)
+        cancellation.throwIfCancelled()
+        val response = HlsHttpClient.getPrefix(
+            rawUrl = source.toString(),
+            maximumBytes = CONTAINER_PREFIX_BYTES,
+            accept = "video/*",
+            requestHeaders = requestHeaders,
+            cancellation = cancellation
+        )
+        require(response.statusCode == HttpURLConnection.HTTP_OK ||
+            response.statusCode == HttpURLConnection.HTTP_PARTIAL
+        ) { "Video source returned an unsupported HTTP response." }
+
+        if (response.statusCode == HttpURLConnection.HTTP_PARTIAL) {
+            val match = CONTENT_RANGE.matchEntire(response.contentRange)
+                ?: throw IllegalArgumentException("Video source returned an invalid byte range.")
+            val endOffset = match.groupValues[1].toLong()
+            val totalValue = match.groupValues[2]
+            require(totalValue == "*" || endOffset < totalValue.toLong()) {
+                "Video source returned an inconsistent byte range."
+            }
+            require(response.body.size.toLong() == endOffset + 1L) {
+                "Video source byte range length does not match its response body."
+            }
+        }
+
+        val rawMimeType = response.contentType
+            .substringBefore(';').trim().lowercase(Locale.ROOT)
+        val normalizedMime = VideoContainerValidator.normalizeMimeType(rawMimeType)
+        val genericMime = rawMimeType.isBlank() ||
+            rawMimeType == "application/octet-stream" ||
+            rawMimeType == "binary/octet-stream"
+        require(normalizedMime != null || genericMime) {
+            "Only recognized video media content types are supported."
+        }
+
+        val contentLength = response.contentLength
+        require(contentLength < 0L || contentLength >= MIN_CONTAINER_BYTES) {
+            "Video source is too small to contain a supported video container."
+        }
+        val container = VideoContainerValidator.detect(response.body)
+        val mimeType = normalizedMime
+            ?: VideoContainerValidator.mimeTypeForPath(URI(response.finalUrl).path)
+            ?: VideoContainerValidator.mimeTypeForContainer(container)
+            ?: throw IllegalArgumentException("Video source container is not supported.")
+        require(VideoContainerValidator.matchesMime(mimeType, container)) {
+            "Video response content does not match its declared container type."
+        }
+
+        return ValidatedSource(
+            finalUrl = response.finalUrl,
+            mimeType = mimeType,
+            contentLength = contentLength,
+            etag = response.etag,
+            lastModified = response.lastModified,
+            container = container
+        )
     }
 
     private fun validatePublicUrl(rawUrl: String, allowLoopbackForTests: Boolean): URI {
