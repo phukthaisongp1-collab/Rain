@@ -336,7 +336,7 @@ internal object OnlineVideoBridgeEnhancementScript {
             };
 
             window.__rainQueryActiveVideoSource = function (id) {
-                var video = findVideo(id) || findActiveVideo(document);
+                var video = findVideo(id);
                 if (!video) return null;
                 return JSON.stringify({
                     source: currentSource(video),
@@ -349,7 +349,7 @@ internal object OnlineVideoBridgeEnhancementScript {
             };
 
             window.__rainFindIframeVideoSource = function (id) {
-                var video = findVideo(id) || activeIframeVideo;
+                var video = findVideo(id);
                 if (!video || !isIframeDocument(video.ownerDocument) ||
                     !isSameOriginDocument(video.ownerDocument)) return null;
                 return JSON.stringify({
@@ -521,7 +521,7 @@ internal object OnlineVideoBridgeEnhancementScript {
             }
 
             window.__rainQueryPlayerAdapterSource = function (id) {
-                var video = findVideo(id) || findActiveVideo(document) || activeIframeVideo;
+                var video = findVideo(id);
                 if (!video) return null;
                 var adapter = queryFrameworkAdapter(video);
                 if (!adapter) return null;
@@ -644,7 +644,7 @@ internal object OnlineVideoBridgeEnhancementScript {
             }
 
             window.__rainResolveBlobSource = function (id) {
-                var video = findVideo(id) || findActiveVideo(document) || activeIframeVideo;
+                var video = findVideo(id);
                 if (!video) return null;
                 var elementSource = currentSource(video);
                 var elementId = videoId(video);
