@@ -570,6 +570,41 @@ class VideoDetectionPipelineTest {
         assertEquals(VideoDetectionPipeline.Method.entries, attempted)
     }
 
+    @Test
+    fun cleanupFailureStopsPipelineWithoutStartingNextMethod() {
+        val attempted = CopyOnWriteArrayList<VideoDetectionPipeline.Method>()
+        val cleanupFailureReported = CountDownLatch(1)
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                attempted += method
+                if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                    callback(
+                        VideoDetectionPipeline.Result.PlayableSource(
+                            VideoDetectionPipeline.Candidate("https://media.example/cleanup-failure.mp4")
+                        )
+                    )
+                } else {
+                    callback(VideoDetectionPipeline.Result.NoMatch)
+                }
+            },
+            onPlayable = { _, _, _, _ -> },
+            onPlayableCancellation = {
+                VideoDetectionPipeline.Cancellation {
+                    throw IllegalStateException("Simulated cleanup failure")
+                }
+            },
+            onDiagnostic = { _, _, _, _, reasonCode ->
+                if (reasonCode == "cleanup_failed") cleanupFailureReported.countDown()
+            },
+            playbackHandoffTimeoutMs = 25L
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("cleanup-failure-stops-pipeline", 19L))
+
+        assertTrue(cleanupFailureReported.await(2, TimeUnit.SECONDS))
+        assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
+    }
+
     private fun pipeline(
         onAttempt: (VideoDetectionPipeline.Method, (VideoDetectionPipeline.Result) -> Unit) -> Unit,
         onPlayable: (
@@ -592,7 +627,14 @@ class VideoDetectionPipelineTest {
         playbackHandoffTimeoutMs: Long = VideoDetectionPipeline.PLAYBACK_HANDOFF_TIMEOUT_MS,
         onPlayableCancellation: () -> VideoDetectionPipeline.Cancellation = {
             VideoDetectionPipeline.Cancellation { }
-        }
+        },
+        onDiagnostic: (
+            VideoDetectionPipeline.Session,
+            VideoDetectionPipeline.Method,
+            String,
+            Long,
+            String?
+        ) -> Unit = { _, _, _, _, _ -> }
     ): VideoDetectionPipeline {
         val strategies = VideoDetectionPipeline.Method.entries.map { method ->
             object : VideoDetectionPipeline.Strategy {
@@ -634,6 +676,14 @@ class VideoDetectionPipelineTest {
                 ) = onUserAction(session, method, candidate, complete)
 
                 override fun onExhausted(session: VideoDetectionPipeline.Session) = onExhausted(session)
+
+                override fun onDiagnostic(
+                    session: VideoDetectionPipeline.Session,
+                    method: VideoDetectionPipeline.Method,
+                    outcome: String,
+                    elapsedMs: Long,
+                    reasonCode: String?
+                ) = onDiagnostic(session, method, outcome, elapsedMs, reasonCode)
             },
             playbackHandoffTimeoutMs = playbackHandoffTimeoutMs
         )
