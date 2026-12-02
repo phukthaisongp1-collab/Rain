@@ -531,6 +531,35 @@ class OnlineVideoBridgeEnhancementTest {
 
 
     @Test
+    fun detectsExtensionlessHlsSourceFromTheSelectedHtml5SourceType() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <video id="video" controls>
+                    <source src="streams/live" type="application/vnd.apple.mpegurl">
+                  </video>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    Object.defineProperty(video, 'currentSrc', {
+                        configurable: true,
+                        get: function () { return '$BASE_URL' + 'streams/live'; }
+                    });
+                    window.__rainTestResult = JSON.stringify(
+                        window.__rainQueryActiveVideoSource(video.dataset.rainPlayerId)
+                    );
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("$BASE_URL/streams/live", result.getString("source"))
+        assertEquals("application/vnd.apple.mpegurl", result.getString("mimeType"))
+        assertEquals("html5", result.getString("sourceKind"))
+    }
+
+    @Test
     fun reportsMimeTypeForTheActuallySelectedSourceNotTheFirstSource() {
         val result = runFixture(
             html = """
