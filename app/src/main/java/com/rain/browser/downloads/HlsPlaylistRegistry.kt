@@ -59,23 +59,28 @@ object HlsPlaylistUrlPolicy {
 
     private fun validateHttpUrl(uri: URI) {
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        require((scheme == "http" || scheme == "https") &&
-            !uri.host.isNullOrBlank() &&
-            uri.rawUserInfo == null &&
-            uri.rawFragment == null
-        ) { "HLS media URL must be a valid HTTP(S) URL without credentials or fragments." }
-        require(!containsSensitiveQueryParameter(uri)) {
+        requireMediaSourceSecurity(
+            (scheme == "http" || scheme == "https") &&
+                !uri.host.isNullOrBlank() &&
+                uri.rawUserInfo == null &&
+                uri.rawFragment == null,
+            "HLS media URL must be a valid HTTP(S) URL without credentials or fragments."
+        )
+        requireMediaSourceSecurity(
+            !containsSensitiveQueryParameter(uri),
             "ไม่รองรับ URL ที่มี Token หรือข้อมูลยืนยันตัวตน"
-        }
+        )
         val host = uri.host.lowercase(Locale.ROOT)
-        require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local")) {
+        requireMediaSourceSecurity(
+            host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local"),
             "ไม่รองรับแหล่งสื่อจากเครือข่ายภายใน"
-        }
+        )
         if (IP_LITERAL.matches(host) || host.contains(':')) {
             val address = runCatching { InetAddress.getByName(host.trim('[', ']')) }.getOrNull()
-            require(address != null && HlsHttpClient.isPublicAddress(address)) {
+            requireMediaSourceSecurity(
+                address != null && HlsHttpClient.isPublicAddress(address),
                 "ไม่รองรับแหล่งสื่อจาก Private หรือ Local IP"
-            }
+            )
         }
     }
 

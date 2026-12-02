@@ -2,6 +2,7 @@ package com.rain.browser.player
 
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.MediaRequestCancellation
+import com.rain.browser.downloads.MediaSourceSecurityException
 import com.rain.browser.downloads.SafeMediaRequestHeaders
 import com.rain.browser.downloads.VideoPlaybackFormat
 import com.rain.browser.downloads.ResolvedVideoPlaybackSource
@@ -437,7 +438,7 @@ internal object DefaultVideoDetectionStrategies {
         source: String,
         error: Throwable
     ): VideoDetectionPipeline.Result {
-        if (isSecurityRejectedUrl(source)) {
+        if (errorChainContainsSecurityRejection(error) || isSecurityRejectedUrl(source)) {
             return VideoDetectionPipeline.Result.SecurityRejected(
                 VideoDetectionPipeline.sourceIdentity(source)
             )
@@ -446,6 +447,16 @@ internal object DefaultVideoDetectionStrategies {
             return VideoDetectionPipeline.Result.RetryableFailure("source_network_failure")
         }
         return VideoDetectionPipeline.Result.Unsupported
+    }
+
+    private fun errorChainContainsSecurityRejection(error: Throwable): Boolean {
+        var current: Throwable? = error
+        val visited = mutableSetOf<Throwable>()
+        while (current != null && visited.add(current)) {
+            if (current is MediaSourceSecurityException) return true
+            current = current.cause
+        }
+        return false
     }
 
     private fun isSecurityRejectedUrl(source: String): Boolean {

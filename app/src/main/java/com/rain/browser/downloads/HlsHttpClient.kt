@@ -450,9 +450,10 @@ object HlsHttpClient {
     }
 
     private fun requirePublicAddress(address: InetAddress) {
-        require(isPublicAddress(address)) {
+        requireMediaSourceSecurity(
+            isPublicAddress(address),
             "HLS Host เชื่อมต่อไปยังเครือข่ายภายในหรือ IP ที่ไม่ปลอดภัย"
-        }
+        )
     }
 
     internal fun isPublicAddress(address: InetAddress): Boolean {
@@ -524,10 +525,11 @@ internal object HlsPlaybackRedirectPolicy {
         val current = URI(currentUrl)
         val destination = current.resolve(URI(location))
         val nextUrl = HlsPlaylistUrlPolicy.validateHttpUrl(destination.toString())
-        require(
+        requireMediaSourceSecurity(
             !current.scheme.equals("https", true) ||
-                URI(nextUrl).scheme.equals("https", true)
-        ) { "Media redirects cannot downgrade HTTPS to HTTP." }
+                URI(nextUrl).scheme.equals("https", true),
+            "Media redirects cannot downgrade HTTPS to HTTP."
+        )
         return nextUrl
     }
 }
