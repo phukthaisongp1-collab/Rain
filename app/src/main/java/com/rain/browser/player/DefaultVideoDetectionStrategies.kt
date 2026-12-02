@@ -7,6 +7,7 @@ import com.rain.browser.downloads.SafeMediaRequestHeaders
 import com.rain.browser.downloads.VideoPlaybackFormat
 import com.rain.browser.downloads.ResolvedVideoPlaybackSource
 import com.rain.browser.downloads.VideoPlaybackSourceResolver
+import com.rain.browser.downloads.VideoSourceValidator
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.ExecutorService
@@ -22,6 +23,8 @@ internal typealias SourceResolver = (
     String?
 ) -> ResolvedVideoPlaybackSource
 
+internal typealias ExternalSourceValidator = (String) -> String
+
 /** Safe, ordered adapters for the eight owner-approved detection methods. */
 internal object DefaultVideoDetectionStrategies {
 
@@ -30,7 +33,8 @@ internal object DefaultVideoDetectionStrategies {
         sourceProvider: VideoDetectionSourceProvider,
         sourceResolver: SourceResolver = { source, headers, cancellation, mimeType ->
             VideoPlaybackSourceResolver.resolve(source, headers, cancellation, mimeType)
-        }
+        },
+        externalSourceValidator: ExternalSourceValidator = VideoSourceValidator::validateExternalSourceUrl
     ): List<VideoDetectionPipeline.Strategy> = listOf(
         ResolverStrategy(
             method = VideoDetectionPipeline.Method.HTML5_VIDEO,
@@ -59,12 +63,11 @@ internal object DefaultVideoDetectionStrategies {
         ),
         NetworkVideoStrategy(validationExecutor, sourceProvider, sourceResolver),
         RequestHeadersStrategy(validationExecutor, sourceProvider, sourceResolver),
-        ImmediateStrategy(
-            method = VideoDetectionPipeline.Method.EXTERNAL_PLAYER,
-            timeoutMs = EXTERNAL_PLAYER_TIMEOUT_MS
-        ) {
-            VideoDetectionPipeline.Result.UserActionRequired
-        },
+        ExternalPlayerStrategy(
+            validationExecutor = validationExecutor,
+            sourceProvider = sourceProvider,
+            sourceValidator = externalSourceValidator
+        ),
         ObservedSourceStrategy(
             method = VideoDetectionPipeline.Method.IFRAME_VIDEO,
             query = VideoDetectionSourceProvider.Query.SAME_ORIGIN_IFRAME,
@@ -299,17 +302,120 @@ internal object DefaultVideoDetectionStrategies {
         }
     }
 
-    private class ImmediateStrategy(
-        override val method: VideoDetectionPipeline.Method,
-        override val timeoutMs: Long,
-        private val result: () -> VideoDetectionPipeline.Result
+    /**
+     * Offers the active video's exact public URL to an external player even when
+     * its container or codec is outside Media3's supported native path.
+     */
+    private class ExternalPlayerStrategy(
+        private val validationExecutor: ExecutorService,
+        private val sourceProvider: VideoDetectionSourceProvider,
+        private val sourceValidator: ExternalSourceValidator
     ) : VideoDetectionPipeline.Strategy {
+        override val method = VideoDetectionPipeline.Method.EXTERNAL_PLAYER
+        override val timeoutMs = EXTERNAL_PLAYER_TIMEOUT_MS
+
         override fun attempt(
             session: VideoDetectionPipeline.Session,
             callback: (VideoDetectionPipeline.Result) -> Unit
         ): VideoDetectionPipeline.Cancellation {
-            callback(result())
-            return VideoDetectionPipeline.Cancellation { }
+            val cancelled = AtomicBoolean(false)
+            val resultDelivered = AtomicBoolean(false)
+            val queryCancellation = AtomicReference<VideoDetectionPipeline.Cancellation?>(null)
+            val validationFuture = AtomicReference<Future<*>?>(null)
+
+            fun validateExternalSource(
+                rawSource: String,
+                elementSource: String,
+                mimeType: String?,
+                elementId: String,
+                sourceRevision: String
+            ) {
+                val source = rawSource.trim()
+                if (source.isBlank()) {
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        callback(VideoDetectionPipeline.Result.NoMatch)
+                    }
+                    return
+                }
+                if (!source.startsWith("http://", true) && !source.startsWith("https://", true)) {
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        callback(VideoDetectionPipeline.Result.Unsupported)
+                    }
+                    return
+                }
+                val future = try {
+                    validationExecutor.submit {
+                        val result = runCatching {
+                            val safeUrl = sourceValidator(source)
+                            VideoDetectionPipeline.Result.UserActionRequired(
+                                VideoDetectionPipeline.Candidate(
+                                    url = safeUrl,
+                                    mimeType = mimeType?.takeIf { it.isNotBlank() },
+                                    requestHeaders = emptyMap(),
+                                    elementSource = elementSource.ifBlank { source },
+                                    sourceKind = "external-only",
+                                    elementId = elementId.ifBlank { session.elementId },
+                                    elementRevision = sourceRevision.ifBlank { session.sourceRevision }
+                                )
+                            )
+                        }.getOrElse { error ->
+                            classifyFailure(source, error)
+                        }
+                        if (!cancelled.get() && resultDelivered.compareAndSet(false, true)) {
+                            callback(result)
+                        }
+                    }
+                } catch (error: RejectedExecutionException) {
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        callback(VideoDetectionPipeline.Result.RetryableFailure("validation_executor_unavailable"))
+                    }
+                    return
+                }
+                validationFuture.set(future)
+                if (cancelled.get()) future.cancel(true)
+            }
+
+            if (session.rawSource.isNotBlank()) {
+                validateExternalSource(
+                    rawSource = session.rawSource,
+                    elementSource = session.rawSource,
+                    mimeType = session.mimeType,
+                    elementId = session.elementId,
+                    sourceRevision = session.sourceRevision
+                )
+            } else {
+                val queryHandle = runCatching {
+                    sourceProvider.query(session, VideoDetectionSourceProvider.Query.ACTIVE_VIDEO) { observation ->
+                        if (cancelled.get() || resultDelivered.get()) return@query
+                        if (observation == null) {
+                            if (resultDelivered.compareAndSet(false, true)) {
+                                callback(VideoDetectionPipeline.Result.NoMatch)
+                            }
+                        } else {
+                            validateExternalSource(
+                                rawSource = observation.sourceUrl,
+                                elementSource = observation.elementSource,
+                                mimeType = observation.mimeType ?: session.mimeType,
+                                elementId = observation.elementId,
+                                sourceRevision = observation.sourceRevision
+                            )
+                        }
+                    }
+                }.getOrElse {
+                    if (resultDelivered.compareAndSet(false, true)) {
+                        callback(VideoDetectionPipeline.Result.RetryableFailure("source_query_failed"))
+                    }
+                    VideoDetectionPipeline.Cancellation { }
+                }
+                queryCancellation.set(queryHandle)
+                if (cancelled.get()) queryHandle.cancel()
+            }
+
+            return VideoDetectionPipeline.Cancellation {
+                cancelled.set(true)
+                queryCancellation.getAndSet(null)?.cancel()
+                validationFuture.getAndSet(null)?.cancel(true)
+            }
         }
     }
 
