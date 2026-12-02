@@ -5,6 +5,7 @@ import com.rain.browser.downloads.SafeMediaRequestHeaders
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -317,6 +318,7 @@ internal class VideoDetectionPipeline(
                 val cancellationRequested = AtomicBoolean(false)
                 val playbackConfirmed = AtomicBoolean(false)
                 val nativeHandoffCancellation = AtomicReference<Cancellation?>(null)
+                val handoffRegistrationCompleted = CountDownLatch(1)
                 val handoffTimeoutRef = AtomicReference<ScheduledFuture<*>?>(null)
                 val handoffStartedAt = System.nanoTime()
                 lateinit var handoffCancellation: Cancellation
@@ -325,6 +327,7 @@ internal class VideoDetectionPipeline(
                     cancellationRequested.set(true)
                     handoffDelivered.set(true)
                     handoffTimeoutRef.get()?.cancel(false)
+                    awaitUninterruptibly(handoffRegistrationCompleted)
                     runCatching {
                         nativeHandoffCancellation.getAndSet(null)?.cancel()
                     }
@@ -358,11 +361,14 @@ internal class VideoDetectionPipeline(
                         state.activeCancellation = handoffCancellation
                         true
                     } else {
-                        handoffCancellation.cancel()
                         false
                     }
                 }
-                if (!canStartHandoff) return
+                if (!canStartHandoff) {
+                    handoffRegistrationCompleted.countDown()
+                    handoffCancellation.cancel()
+                    return
+                }
 
                 try {
                     val nativeCancellation = listener.onPlayableSource(
@@ -391,6 +397,7 @@ internal class VideoDetectionPipeline(
                         }
                     }
                     nativeHandoffCancellation.set(nativeCancellation)
+                    handoffRegistrationCompleted.countDown()
                     if (cancellationRequested.get()) {
                         nativeHandoffCancellation.getAndSet(null)?.cancel()
                     } else if (handoffDelivered.get()) {
@@ -401,6 +408,7 @@ internal class VideoDetectionPipeline(
                         }
                     }
                 } catch (error: Exception) {
+                    handoffRegistrationCompleted.countDown()
                     if (handoffDelivered.compareAndSet(false, true)) {
                         handoffTimeout.cancel(false)
                         nativeHandoffCancellation.set(null)
@@ -462,6 +470,19 @@ internal class VideoDetectionPipeline(
             .joinToString("\n") { "${it.key.lowercase()}:${it.value}" }
         val mimeType = candidate.mimeType.orEmpty().trim().lowercase()
         return sourceIdentity(listOf(candidate.url, mimeType, safeHeaders).joinToString("\n"))
+    }
+
+    private fun awaitUninterruptibly(latch: CountDownLatch) {
+        var interrupted = false
+        while (true) {
+            try {
+                latch.await()
+                break
+            } catch (error: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     private fun clearActiveCancellation(state: RunState) {
