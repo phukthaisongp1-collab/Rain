@@ -177,6 +177,59 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
+    fun doesNotMapFetchBlobResponsesFromPostRequests() {
+        val mediaUrl = "$BASE_URL/blob-post-response"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    fetch('/blob-post-response', { method: 'POST' }).then(function (response) {
+                        return response.blob();
+                    }).then(function (blob) {
+                        video.src = URL.createObjectURL(blob);
+                        window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                    }).catch(function (error) {
+                        window.__rainTestResult = JSON.stringify({ error: String(error) });
+                    });
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun doesNotMapXhrBlobResponsesFromPostRequests() {
+        val mediaUrl = "$BASE_URL/xhr-post-response"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/xhr-post-response');
+                    xhr.responseType = 'blob';
+                    xhr.onload = function () {
+                        video.src = URL.createObjectURL(xhr.response);
+                        window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                    };
+                    xhr.onerror = function () {
+                        window.__rainTestResult = JSON.stringify({ error: 'xhr_failed' });
+                    };
+                    xhr.send('request-body');
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
+    @Test
     fun identifiesMediaSourceWithoutInventingAPlayableDirectUrl() {
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
