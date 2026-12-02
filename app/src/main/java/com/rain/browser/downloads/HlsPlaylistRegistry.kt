@@ -1,6 +1,5 @@
 package com.rain.browser.downloads
 
-import android.net.Uri
 import java.net.InetAddress
 import java.net.URI
 import java.util.LinkedHashMap
@@ -114,23 +113,28 @@ object HlsPlaylistUrlPolicy {
 
     fun isCandidate(rawUrl: String, declaredMimeType: String? = null): Boolean {
         if (rawUrl.isBlank()) return false
-        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
+        val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return false
-        if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.fragment != null) return false
+        if (uri.host.isNullOrBlank() || uri.rawUserInfo != null || uri.rawFragment != null) return false
 
-        if (uri.path.orEmpty().contains(".m3u8", ignoreCase = true)) return true
+        if (uri.rawPath.orEmpty().contains(".m3u8", ignoreCase = true)) return true
         val normalizedMimeType = declaredMimeType
             ?.substringBefore(';')
             ?.trim()
             ?.lowercase(Locale.ROOT)
         if (normalizedMimeType in HLS_MIME_TYPES) return true
-        return runCatching {
-            uri.queryParameterNames.any { name ->
-                uri.getQueryParameters(name).any { value ->
-                    value.contains(".m3u8", ignoreCase = true)
-                }
+
+        return uri.rawQuery.orEmpty()
+            .split('&')
+            .asSequence()
+            .filter { it.isNotEmpty() }
+            .map { component -> component.substringAfter('=', missingDelimiterValue = "") }
+            .map { value ->
+                runCatching {
+                    java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8.name())
+                }.getOrDefault(value)
             }
-        }.getOrDefault(false)
+            .any { value -> value.contains(".m3u8", ignoreCase = true) }
     }
 }
