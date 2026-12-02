@@ -3995,11 +3995,16 @@ class MainActivity : Activity(), WebViewCallbacks {
                             completed.countDown()
                         }
                     }
-                    try {
-                        completed.await()
-                    } catch (error: InterruptedException) {
-                        Thread.currentThread().interrupt()
+                    var interrupted = false
+                    while (true) {
+                        try {
+                            completed.await()
+                            break
+                        } catch (error: InterruptedException) {
+                            interrupted = true
+                        }
                     }
+                    if (interrupted) Thread.currentThread().interrupt()
                 }
                 cleanupFailure.get()?.let {
                     throw IllegalStateException("Native player handoff cleanup failed.", it)
