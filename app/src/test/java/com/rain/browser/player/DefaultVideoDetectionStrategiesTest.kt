@@ -177,7 +177,7 @@ class DefaultVideoDetectionStrategiesTest {
 
         cases.forEach { (index, playbackSession, provider) ->
             var capturedHeaders: Map<String, String>? = null
-            val result = attempt(index, playbackSession, provider) { url, headers, _ ->
+            val result = attempt(index, playbackSession, provider) { url, headers, _, _ ->
                 capturedHeaders = headers
                 ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
             }
@@ -188,6 +188,23 @@ class DefaultVideoDetectionStrategiesTest {
     }
 
     @Test
+    fun methodTwoRecognizesExtensionlessHlsUsingTheDeclaredMimeType() {
+        val source = "https://media.example/live/stream"
+        val session = session(
+            rawSource = source,
+            mimeType = "application/vnd.apple.mpegurl"
+        )
+
+        val html5 = attempt(0, session)
+        val hls = attempt(1, session)
+
+        assertEquals(VideoDetectionPipeline.Result.NoMatch, html5)
+        assertTrue(hls is VideoDetectionPipeline.Result.PlayableSource)
+        assertEquals(VideoPlaybackFormat.HLS,
+            (hls as VideoDetectionPipeline.Result.PlayableSource).candidate.format)
+    }
+
+    @Test
     fun methodFourPassesOnlyTheOriginReducedRefererToTheResolver() {
         val source = "https://media.example/video.mp4"
         var capturedHeaders = emptyMap<String, String>()
@@ -195,7 +212,7 @@ class DefaultVideoDetectionStrategiesTest {
             3,
             session(rawSource = source, pageUrl = "https://media.example/watch/private?token=hidden"),
             FakeProvider()
-        ) { url, headers, _ ->
+        ) { url, headers, _, _ ->
             capturedHeaders = headers
             ResolvedVideoPlaybackSource(url, "video/mp4", VideoPlaybackFormat.MP4)
         }
@@ -223,9 +240,9 @@ class DefaultVideoDetectionStrategiesTest {
         methodIndex: Int,
         session: VideoDetectionPipeline.Session,
         provider: VideoDetectionSourceProvider = FakeProvider(),
-        sourceResolver: (String, Map<String, String>, MediaRequestCancellation) -> ResolvedVideoPlaybackSource =
-            { url, _, _ ->
-                val format = if (HlsPlaylistUrlPolicy.isCandidate(url)) VideoPlaybackFormat.HLS
+        sourceResolver: (String, Map<String, String>, MediaRequestCancellation, String?) -> ResolvedVideoPlaybackSource =
+            { url, _, _, mimeType ->
+                val format = if (HlsPlaylistUrlPolicy.isCandidate(url, mimeType)) VideoPlaybackFormat.HLS
                     else VideoPlaybackFormat.MP4
                 ResolvedVideoPlaybackSource(
                     url,
@@ -253,7 +270,8 @@ class DefaultVideoDetectionStrategiesTest {
     private fun session(
         rawSource: String = "",
         pageUrl: String = "https://media.example/watch",
-        isIframe: Boolean = false
+        isIframe: Boolean = false,
+        mimeType: String = ""
     ) = VideoDetectionPipeline.Session(
         id = "strategy-test",
         generation = 1L,
@@ -261,7 +279,8 @@ class DefaultVideoDetectionStrategiesTest {
         elementId = "video-1",
         pageUrl = pageUrl,
         sourceRevision = "1",
-        isIframe = isIframe
+        isIframe = isIframe,
+        mimeType = mimeType
     )
 
     private fun observation(source: String, kind: String, framework: String? = null) =

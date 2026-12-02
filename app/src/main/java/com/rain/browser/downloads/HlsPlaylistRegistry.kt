@@ -99,8 +99,15 @@ object HlsPlaylistUrlPolicy {
     }
 
     private val IP_LITERAL = Regex("[0-9]{1,3}(?:\\.[0-9]{1,3}){3}")
+    private val HLS_MIME_TYPES = setOf(
+        "application/vnd.apple.mpegurl",
+        "application/x-mpegurl",
+        "application/mpegurl",
+        "audio/mpegurl",
+        "audio/x-mpegurl"
+    )
 
-    fun isCandidate(rawUrl: String): Boolean {
+    fun isCandidate(rawUrl: String, declaredMimeType: String? = null): Boolean {
         if (rawUrl.isBlank()) return false
         val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
@@ -108,6 +115,11 @@ object HlsPlaylistUrlPolicy {
         if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.fragment != null) return false
 
         if (uri.path.orEmpty().contains(".m3u8", ignoreCase = true)) return true
+        val normalizedMimeType = declaredMimeType
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+        if (normalizedMimeType in HLS_MIME_TYPES) return true
         return runCatching {
             uri.queryParameterNames.any { name ->
                 uri.getQueryParameters(name).any { value ->

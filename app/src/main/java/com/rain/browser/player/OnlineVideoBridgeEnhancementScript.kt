@@ -423,7 +423,7 @@ internal object OnlineVideoBridgeEnhancementScript {
                         if (!instance || instance.media !== video) continue;
                         var source = normalizeAdapterSource(instance.url, video.ownerDocument.baseURI);
                         if (isHttpUrl(source, video.ownerDocument.baseURI)) {
-                            return { source: source, framework: 'hlsjs' };
+                            return { source: source, framework: 'hlsjs', mimeType: 'application/vnd.apple.mpegurl' };
                         }
                     } catch (error) {}
                 }
@@ -519,7 +519,7 @@ internal object OnlineVideoBridgeEnhancementScript {
                 return JSON.stringify({
                     source: adapter.source,
                     elementSource: currentSource(video),
-                    mimeType: mimeType(video),
+                    mimeType: adapter.mimeType || mimeType(video),
                     framework: adapter.framework,
                     sourceKind: 'player-api',
                     elementId: videoId(video),

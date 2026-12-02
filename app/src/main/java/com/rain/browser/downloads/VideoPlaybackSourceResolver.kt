@@ -28,7 +28,8 @@ object VideoPlaybackSourceResolver {
     internal fun resolve(
         rawSource: String,
         requestHeaders: Map<String, String> = emptyMap(),
-        cancellation: MediaRequestCancellation? = null
+        cancellation: MediaRequestCancellation? = null,
+        declaredMimeType: String? = null
     ): ResolvedVideoPlaybackSource {
         val source = rawSource.trim()
         if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source)) {

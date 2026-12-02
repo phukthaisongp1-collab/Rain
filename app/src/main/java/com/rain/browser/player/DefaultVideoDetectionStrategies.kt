@@ -17,7 +17,8 @@ import java.util.concurrent.atomic.AtomicReference
 internal typealias SourceResolver = (
     String,
     Map<String, String>,
-    MediaRequestCancellation
+    MediaRequestCancellation,
+    String?
 ) -> ResolvedVideoPlaybackSource
 
 /** Safe, ordered adapters for the eight owner-approved detection methods. */
@@ -26,8 +27,8 @@ internal object DefaultVideoDetectionStrategies {
     fun create(
         validationExecutor: ExecutorService,
         sourceProvider: VideoDetectionSourceProvider,
-        sourceResolver: SourceResolver = { source, headers, cancellation ->
-            VideoPlaybackSourceResolver.resolve(source, headers, cancellation)
+        sourceResolver: SourceResolver = { source, headers, cancellation, mimeType ->
+            VideoPlaybackSourceResolver.resolve(source, headers, cancellation, mimeType)
         }
     ): List<VideoDetectionPipeline.Strategy> = listOf(
         ResolverStrategy(
@@ -36,9 +37,9 @@ internal object DefaultVideoDetectionStrategies {
             validationExecutor = validationExecutor,
             source = { it.rawSource },
             elementSource = { it.rawSource },
-            acceptsSource = { source ->
+            acceptsSource = { session, source ->
                 (source.startsWith("http://", true) || source.startsWith("https://", true)) &&
-                    !HlsPlaylistUrlPolicy.isCandidate(source)
+                    !HlsPlaylistUrlPolicy.isCandidate(source, session.mimeType)
             },
             acceptsFormat = { it != VideoPlaybackFormat.HLS },
             sourceResolver = sourceResolver
@@ -49,7 +50,7 @@ internal object DefaultVideoDetectionStrategies {
             validationExecutor = validationExecutor,
             source = { it.rawSource },
             elementSource = { it.rawSource },
-            acceptsSource = HlsPlaylistUrlPolicy::isCandidate,
+            acceptsSource = { session, source -> HlsPlaylistUrlPolicy.isCandidate(source, session.mimeType) },
             acceptsFormat = { it == VideoPlaybackFormat.HLS },
             sourceResolver = sourceResolver
         ),
@@ -97,7 +98,7 @@ internal object DefaultVideoDetectionStrategies {
         private val validationExecutor: ExecutorService,
         private val source: (VideoDetectionPipeline.Session) -> String,
         private val elementSource: (VideoDetectionPipeline.Session) -> String,
-        private val acceptsSource: (String) -> Boolean,
+        private val acceptsSource: (VideoDetectionPipeline.Session, String) -> Boolean,
         private val acceptsFormat: (VideoPlaybackFormat) -> Boolean,
         private val sourceResolver: SourceResolver
     ) : VideoDetectionPipeline.Strategy {
@@ -120,6 +121,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementRevision = session.sourceRevision,
                 acceptsFormat = acceptsFormat,
                 sourceResolver = sourceResolver,
+                mimeType = session.mimeType,
                 callback = callback
             )
         }
@@ -217,6 +219,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementRevision = session.sourceRevision,
                 acceptsFormat = { true },
                 sourceResolver = sourceResolver,
+                mimeType = session.mimeType,
                 callback = callback
             )
         }
@@ -329,6 +332,7 @@ internal object DefaultVideoDetectionStrategies {
                 elementRevision = observation.sourceRevision.ifBlank { session.sourceRevision },
                 acceptsFormat = { true },
                 sourceResolver = sourceResolver,
+                mimeType = observation.mimeType.ifBlank { session.mimeType },
                 callback = callback
             )
             resolverCancellation.set(resolved)
@@ -360,6 +364,7 @@ internal object DefaultVideoDetectionStrategies {
         elementRevision: String,
         acceptsFormat: (VideoPlaybackFormat) -> Boolean,
         sourceResolver: SourceResolver,
+        mimeType: String?,
         callback: (VideoDetectionPipeline.Result) -> Unit
     ): VideoDetectionPipeline.Cancellation {
         val cancelled = AtomicBoolean(false)
@@ -372,7 +377,7 @@ internal object DefaultVideoDetectionStrategies {
                             VideoDetectionPipeline.sourceIdentity(source)
                         )
                     }
-                    val resolved = sourceResolver(source, requestHeaders, requestCancellation)
+                    val resolved = sourceResolver(source, requestHeaders, requestCancellation, mimeType)
                     if (!acceptsFormat(resolved.format)) {
                         VideoDetectionPipeline.Result.NoMatch
                     } else {
