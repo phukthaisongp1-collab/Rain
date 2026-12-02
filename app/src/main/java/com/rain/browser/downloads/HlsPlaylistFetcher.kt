@@ -14,7 +14,7 @@ object HlsPlaylistFetcher {
         val contentType: String
     )
 
-    fun fetch(
+    internal fun fetch(
         rawUrl: String,
         requestHeaders: Map<String, String> = emptyMap(),
         cancellation: MediaRequestCancellation? = null

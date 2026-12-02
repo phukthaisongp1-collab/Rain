@@ -21,7 +21,7 @@ object VideoSourceValidator {
         val container: VideoContainerValidator.Container
     )
 
-    fun validate(
+    internal fun validate(
         rawUrl: String,
         allowLoopbackForTests: Boolean = false,
         requestHeaders: Map<String, String> = emptyMap(),

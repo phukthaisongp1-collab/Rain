@@ -90,16 +90,13 @@ class OnlineVideoBridgeEnhancementTest {
             """.trimIndent(),
             setupScript = """
                 (function () {
-                    var frame = document.getElementById('opaque');
                     function inspect() {
-                        var doc = null;
-                        try { doc = frame.contentDocument; } catch (error) {}
-                        if (!doc || doc.readyState !== 'complete') {
+                        var encoded = window.__rainFindActiveIframeVideoSource();
+                        if (!encoded) {
                             setTimeout(inspect, 30);
                             return;
                         }
-                        var encoded = window.__rainFindActiveIframeVideoSource();
-                        var value = encoded ? JSON.parse(encoded) : { sourceKind: 'not-detected' };
+                        var value = JSON.parse(encoded);
                         value.messages = window.__rainTestMessages;
                         window.__rainTestResult = JSON.stringify(value);
                     }

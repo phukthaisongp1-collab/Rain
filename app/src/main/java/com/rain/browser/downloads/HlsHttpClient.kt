@@ -121,7 +121,7 @@ object HlsHttpClient {
         return factory
     }
 
-    fun get(
+    internal fun get(
         rawUrl: String,
         maximumBytes: Int,
         accept: String = "*/*",
@@ -205,6 +205,7 @@ object HlsHttpClient {
                         contentType = body.contentType()?.toString().orEmpty(),
                         body = bytes
                     )
+                }
                 }
             } finally {
                 cancellation?.clear(call)

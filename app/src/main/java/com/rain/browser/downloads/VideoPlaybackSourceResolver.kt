@@ -25,7 +25,7 @@ data class ResolvedVideoPlaybackSource(
  * to download the source.
  */
 object VideoPlaybackSourceResolver {
-    fun resolve(
+    internal fun resolve(
         rawSource: String,
         requestHeaders: Map<String, String> = emptyMap(),
         cancellation: MediaRequestCancellation? = null
