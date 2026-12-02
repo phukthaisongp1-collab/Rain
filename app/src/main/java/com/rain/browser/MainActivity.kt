@@ -3831,8 +3831,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                 onlineVideoDetectionPipeline.cancel(entry.key)
                 onlinePipelineSessions.remove(entry.key)
                 pendingOnlineHandoffs.remove(entry.value.handoffKey)
-                if (pendingExternalPlayerSessionId != entry.key) {
-                    externalPauseTargets.remove(entry.key)?.let { restoreWebsiteElement(it, resume = false) }
+                val externalTarget = externalPauseTargets.remove(entry.key)
+                if (pendingExternalPlayerSessionId == entry.key) {
+                    pendingExternalPlayerSessionId = null
+                } else {
+                    externalTarget?.let { restoreWebsiteElement(it, resume = false) }
                 }
             }
     }
