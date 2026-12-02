@@ -3960,16 +3960,23 @@ class MainActivity : Activity(), WebViewCallbacks {
         val websitePaused = AtomicBoolean(false)
         val expectedSource = elementSource.ifBlank { rawSource }
         val pauseTarget = ExternalPauseTarget(view, elementId, expectedSource, elementRevision)
+        fun shouldResumeWebsite(): Boolean =
+            !isFinishing && !isDestroyed &&
+                tabManager.activeTab?.webView === view &&
+                isOnlinePipelineSessionCurrent(handoffKey)
+
         val cancellation = VideoDetectionPipeline.Cancellation {
             if (cancelled.compareAndSet(false, true)) {
                 val cleanup = {
+                    val resumeWebsite = shouldResumeWebsite()
                     if (onlinePlayerHandoffKey == handoffKey) {
                         closeOnlinePlayer(
                             restoreWebVideo = true,
-                            resumeWebsiteVideo = true
+                            resumeWebsiteVideo = resumeWebsite
                         )
-                    } else if (websitePaused.get()) {
-                        restoreWebsiteElement(pauseTarget, resume = true)
+                    } else {
+                        // Restore after the already-enqueued pause script, even if its callback is pending.
+                        restoreWebsiteElement(pauseTarget, resume = resumeWebsite)
                     }
                     pendingOnlineHandoffs.remove(handoffKey)
                 }
@@ -4003,7 +4010,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         view.evaluateJavascript(pauseScript) { result ->
             if (result == "true") websitePaused.set(true)
             if (cancelled.get()) {
-                if (result == "true") restoreWebsiteElement(pauseTarget, resume = true)
+                if (result == "true") {
+                    restoreWebsiteElement(pauseTarget, resume = shouldResumeWebsite())
+                }
                 return@evaluateJavascript
             }
             if (result != "true") {
@@ -4014,7 +4023,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (isFinishing || isDestroyed || !isOnlinePipelineSessionCurrent(handoffKey)) {
                 restoreWebsiteElement(
                     pauseTarget,
-                    resume = tabManager.activeTab?.webView === view
+                    resume = shouldResumeWebsite()
                 )
                 pendingOnlineHandoffs.remove(handoffKey)
                 complete(false)
@@ -4022,7 +4031,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             }
             if (fullscreenOwner === view) exitVideoFullscreen(notifyWebView = false)
             if (cancelled.get()) {
-                restoreWebsiteElement(pauseTarget, resume = true)
+                restoreWebsiteElement(pauseTarget, resume = shouldResumeWebsite())
                 return@evaluateJavascript
             }
             startOnlinePlayer(
