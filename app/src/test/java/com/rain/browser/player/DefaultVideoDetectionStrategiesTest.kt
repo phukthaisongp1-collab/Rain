@@ -404,7 +404,7 @@ class DefaultVideoDetectionStrategiesTest {
                     if (format == VideoPlaybackFormat.HLS) "application/x-mpegURL" else "video/mp4",
                     format
                 )
-            }
+            },
         externalSourceValidator: (String, MediaRequestCancellation) -> String = { source, _ -> source }
     ): VideoDetectionPipeline.Result {
         val executor = Executors.newSingleThreadExecutor()
