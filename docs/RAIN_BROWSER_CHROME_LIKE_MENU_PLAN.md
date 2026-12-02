@@ -1136,3 +1136,26 @@ The owner confirmed that all eight advisor-recommended methods must operate as o
 - **Exact-head CI:** the PR Checks tab for the current head is authoritative. Earlier successful run #1346 passed on an earlier head; earlier runs cancelled when the branch advanced. Do not use those earlier runs as final acceptance.
 - **PR #93:** remains Draft/open/unmerged. No merge approval is implied.
 - **Physical device:** not tested; GitHub CI does not prove website-specific playback acceptance.
+
+
+## 48.2. RAIN Player eight-method implementation audit — 2026-12-03
+
+This section supersedes the implementation classification in Section 48 while preserving that section as the historical first pass.
+
+- **PR:** [#93 — RAIN Player eight-method detection pipeline](https://github.com/phukthaisongp1-collab/Rain/pull/93), Draft/open/unmerged.
+- **Current branch head at this tracker update:** 58cef45aec9b4e4b13c5f7bbaab0730ed5255f13.
+- **Runtime coordinator:** sequential order 1–8; one active session; bounded per-strategy and playback-evidence timeouts; stale-session cancellation; candidate de-duplication; stop only after Media3 first-frame/audio-progression evidence.
+- **Method 1:** HTML5 active source plus dynamic video/source mutation — implemented.
+- **Method 2:** validated public HLS manifest through existing secure fetch/Media3 path — implemented.
+- **Method 3:** passive GET observation plus exact active-element URL attribution — implemented; no page-wide timing or filename inference.
+- **Method 4:** dedicated same-origin HTTPS Referer fallback, reduced to origin root — implemented. Cookies/Authorization/tokens are never forwarded; redirects drop Referer on origin change.
+- **Method 5:** explicit user confirmation, Android chooser, suspend/resume and cancel/no-app continuation at method 6 — implemented in source; real-device chooser behavior remains unverified.
+- **Method 6:** same-origin iframe query and exact-source validation — implemented; cross-origin DOM/source access remains unsupported by design.
+- **Method 7:** reviewed public API adapters for Video.js, JW Player, hls.js and Shaka, bound to the exact active media element — implemented; unknown/ambiguous frameworks and DASH/DRM remain unsupported by design.
+- **Method 8:** exact fetch/XHR Blob source mapping, bounded object URL registry and revoke cleanup — implemented; opaque Blob and MSE-only buffer reconstruction remain unsupported by design.
+- **Regression evidence added:** successful candidate resolution for each native strategy via injectable resolver; safe-header isolation; duplicate bridge callback and candidate suppression; timeout/retry/fallback; iframe boundaries; four adapter fixtures; fetch/XHR Blob and MSE probes.
+- **CI correction:** Android Build #1355 failed on earlier head 3188720b4b2c89ba7e67a5a0b213b398808e7486 due a missing HlsPlaylistUrlPolicy import in WebViewFactory.kt. The import was fixed in a later commit; additional implementation/tests followed. Exact-head CI for current head remains pending.
+- **GitHub completion gate:** do not mark the work complete until current-head lint/build/unit tests/Android instrumentation pass and the PR files/spec/tracker agree.
+- **Physical-device gate:** Not run. It remains separate and starts only after the authorized app update is installed and its build/version is recorded.
+- **Protected boundaries:** no Keystore, Signing Certificate, Application ID, version metadata, Release workflow, Official APK, tag or merge change. PR #93 remains unmerged until the owner reviews the completed evidence and explicitly approves merge.
+
