@@ -62,8 +62,8 @@ class VideoSourceValidatorSecurityTest {
         listOf(
             "<!doctype html><html>".toByteArray(),
             "<?xml version='1.0'?>".toByteArray(),
-            "{\\"error\\":\\"unauthorized\\"}".toByteArray(),
-            "[{\\"error\\":true}]".toByteArray()
+            "{\"error\":\"unauthorized\"}".toByteArray(),
+            "[{\"error\":true}]".toByteArray()
         ).forEach { prefix ->
             org.junit.Assert.assertFalse(
                 VideoSourceValidator.isExternalResponsePrefixAllowed(prefix)
