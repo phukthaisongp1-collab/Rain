@@ -57,7 +57,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 | HLS website/fixture coverage | Not run / needs evidence | Realistic valid HLS and rejected/invalid playlist cases |
 | Network attribution negative cases | Not run / needs evidence | Ad, preload, background audio, unrelated request and multiple-video cases |
 | Request-header security tests | In progress (PR) | Same-origin allowed case and cross-origin/credential rejection |
-| External-player tests | In progress (PR) | Consent, no app, cancel, launch, return, unsupported container, blocked redirect |
+| External-player tests | In progress (PR) | Consent, no app, cancel, launch, return, unsupported container, blocked redirect, disguised HTML/XML/JSON response-prefix rejection |
 | Iframe tests | In progress (PR) | Same-origin supported; cross-origin blocked |
 | Adapter tests | In progress (PR) | Video.js, JW Player, hls.js, Shaka; wrong/ambiguous element rejected |
 | Blob/MSE tests | In progress (PR) | Exact GET fetch/XHR mapping and revoke cleanup; POST Blob responses and opaque Blob/MSE fail closed |
@@ -72,7 +72,7 @@ The status below is based on the source-level audit recorded in PR #93's technic
 |---:|---|---|---|
 | 1 | Merge the documentation-only plan/tracker PR | Canonical plan and tracker are on `main`; PR #94 exact-head CI passed | **Done** |
 | 2 | Inspect PR #93 current head, changed files, source diff and exact-head CI | Audited 33 changed files and current source/test diff; prior exact-head run #1375 passed | **Done — baseline audit** |
-| 3 | Review/fix only evidence-backed PR #93 gaps | Added exact active-element ID, source-revision and element-source ownership checks to native and external query paths; removed unrelated active-video fallback from bridge lookups; restricted Blob source mapping to GET responses and added POST regression fixtures | **In progress (PR)** |
+| 3 | Review/fix only evidence-backed PR #93 gaps | Added exact active-element ID, source-revision and element-source ownership checks to native and external query paths; removed unrelated active-video fallback from bridge lookups; restricted Blob source mapping to GET responses; added POST regression fixtures and external response-prefix rejection for mislabeled web documents | **In progress (PR)** |
 | 4 | Close method 3 attribution gaps where safe evidence exists | Exclude main-frame navigations and retain exact active-source matching; WebView cannot reliably identify the owning element for arbitrary requests | In progress (PR) |
 | 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | Pending |
 | 6 | Run integrated exact-head CI after the final source change | Prove the exact code under review builds and passes automated tests | Pending |
@@ -106,4 +106,4 @@ A method being unsupported by design does not automatically block completion if 
 
 ## 8. Change log
 
-- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`. Website acceptance and physical-device acceptance remain separate gates.
+- **2026-12-03:** Created the canonical maximum-native-playback master plan and tracker; PR #94 was merged to `main` after exact-head CI passed. Audited PR #93 and hardened active-video ownership across HTML5, iframe, adapters, Blob and external-player query paths; restricted Blob replay mapping to GET-only responses. Added unit and Android WebView instrumentation regression coverage. External-player preflight now also rejects HTML/XML/JSON payload prefixes even when mislabeled as generic binary content. PR #93 remains open. Exact-head CI Run #1386 passed on `35f24bd`; Method 3 now excludes main-frame navigations while retaining exact URL matching. Exact-head Android Build Run #1388 passed on `3da8318`. Website acceptance and physical-device acceptance remain separate gates.

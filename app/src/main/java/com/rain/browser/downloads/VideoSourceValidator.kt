@@ -29,17 +29,35 @@ object VideoSourceValidator {
         require(isExternalPlaylistPrefixAllowed(response.body)) {
             "External HLS handoff is not enabled until its complete resource graph can be validated."
         }
+        require(isExternalResponsePrefixAllowed(response.body)) {
+            "External player source returned a web document or non-media text payload."
+        }
         return response.finalUrl
     }
 
     internal fun isExternalContentTypeAllowed(contentType: String): Boolean {
         val normalized = contentType.substringBefore(';').trim().lowercase(Locale.ROOT)
-        return normalized !in BLOCKED_EXTERNAL_CONTENT_TYPES
+        return !normalized.startsWith("text/") &&
+            normalized !in BLOCKED_EXTERNAL_CONTENT_TYPES
     }
 
     internal fun isExternalPlaylistPrefixAllowed(prefix: ByteArray): Boolean {
         val text = prefix.toString(StandardCharsets.UTF_8).removePrefix("\uFEFF").trimStart()
         return !text.startsWith("#EXTM3U", ignoreCase = true)
+    }
+
+    /**
+     * Rejects HTML/XML/JSON-style text bodies even when a server mislabels them
+     * as application/octet-stream. Binary media signatures remain eligible.
+     */
+    internal fun isExternalResponsePrefixAllowed(prefix: ByteArray): Boolean {
+        val text = prefix.toString(StandardCharsets.UTF_8)
+            .removePrefix("\uFEFF")
+            .trimStart()
+        if (text.isEmpty()) return false
+        return !text.startsWith("<") &&
+            !text.startsWith("{") &&
+            !text.startsWith("[")
     }
 
     data class ValidatedSource(

@@ -48,6 +48,9 @@ class VideoSourceValidatorSecurityTest {
             VideoSourceValidator.isExternalContentTypeAllowed("application/octet-stream")
         )
         org.junit.Assert.assertFalse(
+            VideoSourceValidator.isExternalContentTypeAllowed("text/plain; charset=utf-8")
+        )
+        org.junit.Assert.assertFalse(
             VideoSourceValidator.isExternalContentTypeAllowed("application/vnd.apple.mpegurl")
         )
         org.junit.Assert.assertFalse(
@@ -55,6 +58,22 @@ class VideoSourceValidatorSecurityTest {
         )
         org.junit.Assert.assertTrue(
             VideoSourceValidator.isExternalPlaylistPrefixAllowed("ftyp".toByteArray())
+        )
+        listOf(
+            "<!doctype html><html>".toByteArray(),
+            "<?xml version='1.0'?>".toByteArray(),
+            "{\\"error\\":\\"unauthorized\\"}".toByteArray(),
+            "[{\\"error\\":true}]".toByteArray()
+        ).forEach { prefix ->
+            org.junit.Assert.assertFalse(
+                VideoSourceValidator.isExternalResponsePrefixAllowed(prefix)
+            )
+        }
+        org.junit.Assert.assertTrue(
+            VideoSourceValidator.isExternalResponsePrefixAllowed("ftyp".toByteArray())
+        )
+        org.junit.Assert.assertFalse(
+            VideoSourceValidator.isExternalResponsePrefixAllowed(byteArrayOf())
         )
     }
 
