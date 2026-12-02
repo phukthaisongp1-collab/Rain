@@ -3985,7 +3985,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         }
                     }
                     try {
-                        completed.await(2, TimeUnit.SECONDS)
+                        completed.await()
                     } catch (error: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
