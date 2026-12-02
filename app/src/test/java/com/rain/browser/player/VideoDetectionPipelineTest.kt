@@ -480,6 +480,7 @@ class VideoDetectionPipelineTest {
     @Test
     fun cancellingSessionCancelsPendingNativeStartupAndIgnoresLateCompletion() {
         val nativeStartupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val nativeCancellationCompleted = CountDownLatch(1)
         val handoffStarted = CountDownLatch(1)
         var lateCompletion: ((Boolean) -> Unit)? = null
         val attempted = CopyOnWriteArrayList<VideoDetectionPipeline.Method>()
@@ -497,7 +498,10 @@ class VideoDetectionPipelineTest {
                 handoffStarted.countDown()
             },
             onPlayableCancellation = {
-                VideoDetectionPipeline.Cancellation { nativeStartupCancelled.set(true) }
+                VideoDetectionPipeline.Cancellation {
+                    nativeStartupCancelled.set(true)
+                    nativeCancellationCompleted.countDown()
+                }
             }
         )
         val session = VideoDetectionPipeline.Session("cancel-pending-startup", 17L)
@@ -505,6 +509,10 @@ class VideoDetectionPipelineTest {
         pipeline.start(session)
         assertTrue("Native handoff should start before cancellation", handoffStarted.await(2, TimeUnit.SECONDS))
         pipeline.cancel(session.id)
+        assertTrue(
+            "Native cancellation handle should be invoked",
+            nativeCancellationCompleted.await(2, TimeUnit.SECONDS)
+        )
         lateCompletion?.invoke(true)
 
         assertTrue(nativeStartupCancelled.get())
