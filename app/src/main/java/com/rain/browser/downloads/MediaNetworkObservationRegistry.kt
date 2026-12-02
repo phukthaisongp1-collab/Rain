@@ -2,7 +2,7 @@ package com.rain.browser.downloads
 
 import java.util.LinkedHashMap
 
-/** Bounded short-lived passive observations; no headers, cookies or response bodies are stored. */
+/** Bounded short-lived passive GET observations; no headers, cookies or response bodies are stored. */
 internal class MediaNetworkObservationRegistry(
     private val maximumEntries: Int = MAX_ENTRIES,
     private val maximumAgeMillis: Long = DEFAULT_MAX_AGE_MILLIS,

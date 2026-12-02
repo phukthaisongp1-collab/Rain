@@ -16,12 +16,15 @@ class MediaNetworkObservationRegistryTest {
         registry.observe(direct, "POST", false)
         assertEquals(hls, HlsPlaylistUrlPolicy.validateHttpUrl(hls))
         val page = "https://media.example/page.html"
+        val extensionless = "https://cdn.example/stream?id=episode-1"
         registry.observe(page, "GET", true)
+        registry.observe(extensionless, "GET", false)
         registry.observe("https://media.example/video.mp4?token=private", "GET", false)
         assertTrue(registry.containsExact(direct))
         assertTrue(registry.containsExact(hls))
         assertTrue(registry.containsExact(page))
-        assertEquals(3, registry.snapshot().size)
+        assertTrue(registry.containsExact(extensionless))
+        assertEquals(4, registry.snapshot().size)
     }
 
     @Test
