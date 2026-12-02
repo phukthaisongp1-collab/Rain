@@ -12,6 +12,9 @@ import java.util.Locale
  * or credentials. Redirects and every resolved address are checked natively.
  */
 object VideoSourceValidator {
+    internal fun validateExternalSourceUrl(rawUrl: String): String =
+        validatePublicUrl(rawUrl, allowLoopbackForTests = false).toString()
+
     data class ValidatedSource(
         val finalUrl: String,
         val mimeType: String,
@@ -206,31 +209,33 @@ object VideoSourceValidator {
     private fun validatePublicUrl(rawUrl: String, allowLoopbackForTests: Boolean): URI {
         val uri = URI(rawUrl.trim())
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        require(scheme == "http" || scheme == "https") { "Only HTTP(S) video sources are supported." }
-        require(uri.rawUserInfo == null && uri.rawFragment == null) {
-            "Video source URL must not contain embedded credentials or fragments."
-        }
+        requireMediaSourceSecurity(scheme == "http" || scheme == "https", "Only HTTP(S) video sources are supported.")
+        requireMediaSourceSecurity(uri.rawUserInfo == null && uri.rawFragment == null,
+            "Video source URL must not contain embedded credentials or fragments.")
         val host = uri.host?.lowercase(Locale.ROOT)
-            ?: throw IllegalArgumentException("Video source URL has no valid host.")
-        require(!containsSensitiveQueryParameter(uri)) {
-            "Tokenized or credential-bearing media URLs are not supported."
-        }
-        require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") ||
-            allowLoopbackForTests && host == "localhost"
-        ) { "Local network video sources are not supported." }
+            ?: throw MediaSourceSecurityException("Video source URL has no valid host.")
+        requireMediaSourceSecurity(!containsSensitiveQueryParameter(uri),
+            "Tokenized or credential-bearing media URLs are not supported.")
+        requireMediaSourceSecurity(
+            host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") ||
+                allowLoopbackForTests && host == "localhost",
+            "Local network video sources are not supported."
+        )
 
         val addresses = InetAddress.getAllByName(host.trim('[', ']'))
-        require(addresses.isNotEmpty()) { "Video source host did not resolve." }
+        requireMediaSourceSecurity(addresses.isNotEmpty(), "Video source host did not resolve.")
         addresses.forEach { address ->
             val testLoopback = allowLoopbackForTests && address.isLoopbackAddress
-            require(testLoopback || (
-                !address.isAnyLocalAddress &&
-                    !address.isLoopbackAddress &&
-                    !address.isLinkLocalAddress &&
-                    !address.isSiteLocalAddress &&
-                    !address.isMulticastAddress
-                )
-            ) { "Video source resolves to a private or local network address." }
+            requireMediaSourceSecurity(
+                testLoopback || (
+                    !address.isAnyLocalAddress &&
+                        !address.isLoopbackAddress &&
+                        !address.isLinkLocalAddress &&
+                        !address.isSiteLocalAddress &&
+                        !address.isMulticastAddress
+                    ),
+                "Video source resolves to a private or local network address."
+            )
         }
         return uri
     }
