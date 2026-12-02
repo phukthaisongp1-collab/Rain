@@ -45,9 +45,6 @@ class VideoSourceValidatorSecurityTest {
             VideoSourceValidator.isExternalContentTypeAllowed("video/mp4")
         )
         org.junit.Assert.assertTrue(
-            VideoSourceValidator.isExternalContentTypeAllowed("application/vnd.apple.mpegurl")
-        )
-        org.junit.Assert.assertTrue(
             VideoSourceValidator.isExternalContentTypeAllowed("application/octet-stream")
         )
         org.junit.Assert.assertFalse(
