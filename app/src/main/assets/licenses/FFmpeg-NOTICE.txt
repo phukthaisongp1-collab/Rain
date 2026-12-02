@@ -1,0 +1,12 @@
+RAIN Browser uses the FFmpeg libraries from the FFmpeg project under the GNU Lesser General Public License (LGPL) version 2.1 or later.
+
+FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/3f92512fd1fd6f5e6d6eb45a156c352835314d69
+AndroidX Media source: https://github.com/androidx/media/tree/8c6678b657ede1e7883fc164ef73ed483c7796c3
+FlowVid Android build scripts and release manifest: https://github.com/flow-vid/flowvid-ffmpeg-android/tree/v1.11.1-1
+
+Pinned binary: flowvid-media3-ffmpeg-v1.11.1-1.aar
+SHA-256: 358bb85ae901d4245bb666becc1059a3ee8be138e16db9d3f6f19f5fde002c2c
+
+This extension provides audio decoding only for AC-3, E-AC-3, DTS/DTS-HD, MLP and TrueHD. It does not provide FFmpeg video decoding or general FFmpeg demuxing. Android platform decoders remain preferred.
+
+The binary is built in LGPL mode without GPL or nonfree components. Final public distribution remains subject to review of LGPL corresponding-source/relinking obligations and codec patent considerations.
