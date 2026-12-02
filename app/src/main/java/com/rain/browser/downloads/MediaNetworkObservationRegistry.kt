@@ -41,6 +41,16 @@ internal class MediaNetworkObservationRegistry(
         observations.values.toList()
     }
 
+    /**
+     * Returns only subresource GETs that may be compared with the active video's exact source.
+     * Main-frame navigations are never media candidates.
+     */
+    fun mediaCandidateUrls(): Set<String> = snapshot()
+        .asSequence()
+        .filterNot { it.isMainFrame }
+        .map { it.url }
+        .toSet()
+
     fun containsExact(rawUrl: String): Boolean {
         val safeUrl = runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl) }.getOrNull()
             ?: return false

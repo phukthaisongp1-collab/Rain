@@ -36,6 +36,17 @@ class MediaNetworkObservationRegistryTest {
     }
 
     @Test
+    fun mediaCandidatesExcludeMainFrameNavigations() {
+        val registry = MediaNetworkObservationRegistry()
+        val media = "https://media.example/video.mp4"
+        val navigation = "https://site.example/watch"
+        registry.observe(media, "GET", false)
+        registry.observe(navigation, "GET", true)
+
+        assertEquals(setOf(media), registry.mediaCandidateUrls())
+    }
+
+    @Test
     fun expiresOldObservations() {
         var now = 1_000_000_000L
         val registry = MediaNetworkObservationRegistry(

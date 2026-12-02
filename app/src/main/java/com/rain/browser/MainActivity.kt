@@ -3558,9 +3558,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             ): Set<String> {
                 val pending = onlinePipelineSessions[session.id] ?: return emptySet()
                 return networkObservationRegistries[pending.webView]
-                    ?.snapshot()
-                    ?.map { it.url }
-                    ?.toSet()
+                    ?.mediaCandidateUrls()
                     .orEmpty()
             }
 
