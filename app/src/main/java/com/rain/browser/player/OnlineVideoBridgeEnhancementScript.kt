@@ -362,9 +362,10 @@ internal object OnlineVideoBridgeEnhancementScript {
                 });
             };
 
-            window.__rainFindActiveIframeVideoSource = function () {
+            window.__rainFindActiveIframeVideoSource = function (id) {
                 if (activeIframeVideo && activeIframeVideo.isConnected &&
-                    isSameOriginDocument(activeIframeVideo.ownerDocument)) {
+                    isSameOriginDocument(activeIframeVideo.ownerDocument) &&
+                    (!id || activeIframeVideo.dataset.rainPlayerId === id)) {
                     return window.__rainFindIframeVideoSource(activeIframeVideo.dataset.rainPlayerId);
                 }
                 var frames = Array.prototype.slice.call(document.querySelectorAll('iframe'));
@@ -377,13 +378,13 @@ internal object OnlineVideoBridgeEnhancementScript {
                                 /(?:^|;\s*)fullscreen(?:\s|;|$)/i.test(
                                     frames[i].getAttribute('allow') || ''
                                 );
-                            if (document.fullscreenElement === frames[i] || frameAllowsFullscreen) {
+                            if (document.fullscreenElement === frames[i] || (!id && frameAllowsFullscreen)) {
                                 crossOriginFrameCandidate = true;
                             }
                             continue;
                         }
                         var video = findActiveVideo(child);
-                        if (video) {
+                        if (video && (!id || videoId(video) === id)) {
                             activeIframeVideo = video;
                             return window.__rainFindIframeVideoSource(videoId(video));
                         }
