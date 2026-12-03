@@ -118,12 +118,11 @@ The existing `.github/workflows/android-release.yml` is not version-agnostic:
 
 Changing Gradle metadata to 0.1.9 / code 10 without changing the existing workflow will make Signed Release Verification fail. Updating those hardcoded values would modify the protected Release workflow, which the owner has explicitly instructed us not to change. **Do not make either change without a new owner decision.**
 
-Available routes requiring owner choice:
-1. Use the original Termux signing procedure with the original Keystore to build/sign 0.1.9 / code 10 locally, then independently verify its certificate SHA-256 and APK identity. The Developer does not have direct access to the owner's local Keystore, so this requires the owner to confirm/provide the authorized local build/signing procedure (never send the Keystore password).
-2. Authorize a separate candidate-only GitHub Actions workflow that uses the same existing signing secret and produces/verifies an Actions artifact only, while leaving `android-release.yml` completely untouched and never publishing a Release. This is an additional workflow and requires explicit approval.
-3. Explicitly revise the no-Release-workflow-change boundary to permit only the version-specific expected values and asset naming to advance while preserving the existing workflow structure. This is not currently authorized.
+**Only compliant route to merge a higher-version candidate while keeping main CI green:** the owner must explicitly authorize updating only the version-specific literals in the existing `.github/workflows/android-release.yml` (expected versionName/versionCode, APK asset name, and release title/notes) to 0.1.9 / code 10, while preserving its triggers, jobs, signing checks, artifact flow and skipped publication behavior. No other workflow restructuring is proposed.
 
-Until one route is approved, do not change `versionName`/`versionCode`, do not build a candidate, and do not install anything on the phone. This is a delivery-process blocker, not an application-code defect.
+A Termux-local signature or a separate candidate workflow alone does not solve the main-branch problem: when a version bump is merged, the existing `android-release.yml` still runs on pushes to `main` and fails against its hardcoded 0.1.8 / code 9 expectations. Such a local/separate artifact would leave the repository's main version/workflow inconsistent and is not an approved substitute.
+
+Until the owner explicitly authorizes this narrow version-only workflow update, do not change `versionName`/`versionCode`, do not build a candidate, and do not install anything on the phone. If the owner keeps the no-workflow-change rule absolute, the next higher-version update cannot proceed under the current project configuration. This is a delivery-process blocker, not an application-code defect.
 
 
 ### Source audit findings recorded — 2026-12-04
