@@ -3,11 +3,11 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Target:** RAIN 0.1.8 Player follow-up
-- **Status:** PR #87 consolidates immediate Online fullscreen takeover, broad Media3 compatibility, FFmpeg audio fallback, local video selection, and the direct-download Player-validation gate. Exact-head Android CI and license/relinking review remain required; physical-device acceptance is separate and pending. PR #87 is open/unmerged; no Official APK or GitHub Release is authorized.
+- **Status:** PR #87 and the follow-up PR #93 are merged into `main`. Android Build #1419 and Signed Release Verification #34 passed on exact merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57`. Website and physical-device acceptance remain pending; LGPL/source-relinking and codec-patent review remain open for public distribution.
 - **Related plan:** [RAIN_OFFLINE_VIDEO_PLAN.md](RAIN_OFFLINE_VIDEO_PLAN.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
-- **Last updated:** 2026-12-01
+- **Last updated:** 2026-12-04
 
 ## 1. Objective
 
@@ -742,3 +742,13 @@ This section supersedes earlier statements in this specification that PR #87 is 
 - **Remaining evidence:** real-device codec/container matrix, takeover event-order/restore, seeking, local picker, ABI/native load, 16 KB alignment, APK size, performance, memory, battery, thermal and long-playback stability remain untested. Do not claim universal format support.
 - **Distribution gate:** LGPL corresponding-source/relinking, same-location source offer, notices/terms and codec-patent review remain OPEN for public distribution. This is not legal clearance and is separate from GitHub merge status.
 - No application ID, Keystore, Signing Certificate, version metadata or Release workflow change was made by PR #87. No Official APK/GitHub Release was created.
+
+
+## 26. Current integrated Player status — 2026-12-04
+
+- PR #87's shared Player/Media3/Offline validation work and PR #93's sequential eight-method online detection pipeline are both integrated in `main`.
+- Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` passed on exact merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57`.
+- The FFmpeg extension remains an audio fallback for the documented codecs only; it does not add a universal video decoder or general demuxer. Codec/container/device combinations require actual evidence.
+- All seven website playback cases, actual codec/container matrix, player handoff/restore, local picker, offline package, background/reboot/OEM behavior and Phase 6 remain Not run on the physical phone.
+- The open LGPL corresponding-source/relinking, same-location source offer, notices/terms and codec-patent gates remain mandatory before any public Official APK/GitHub Release.
+- The current signed artifact is 0.1.8 / versionCode 9, the same as the owner-confirmed installed version. The next planned candidate is 0.1.9 / code 10; do not change version metadata until the full pre-update audit is complete.
