@@ -89,7 +89,7 @@ Before installation, directly compare the installed phone app's signing-certific
 
 | Order | Task | Current status | Exit evidence |
 |---:|---|---|---|
-| 1 | Synchronize current GitHub state across project docs and trackers | In progress | PR #93 merge, exact CI runs, 0.1.8 installed state, and outstanding gates recorded consistently |
+| 1 | Synchronize current GitHub state across project docs and trackers | **Done in PR #95 branch** | PR #93 merge, exact CI runs, 0.1.8 installed state, outstanding gates, README version and Phase 6 E73–E87 gate aligned |
 | 2 | Complete source-level audit of integrated RAIN Player coordinator, all eight strategies, source validators, redirects, lifecycle and privacy boundaries | **Done — no evidence-backed source defect found** | Reviewed strategy/pipeline code, MainActivity handoff, Media3 playback evidence, URL/DNS/redirect policy and strategy/security/WebView tests; limitations retained fail-closed |
 | 3 | Audit remaining merged browser/UI/homepage/Saved Pages/Offline Video integration against approved specs and Phase 6 coverage | **Done — source/spec review complete** | Reviewed menu actions, forced Google homepage, tabs/session/group repositories, Saved Pages provider/viewer isolation, Offline HLS package/state validation and shared Player; visual artwork approximation remains a documented device-review gap |
 | 4 | Add/fix only necessary automated tests and source changes supported by the audit | **Done — no new code change justified** | Existing strategy/pipeline/security/WebView, tab/session, Saved Pages, HLS package and repository tests are present; exact-main CI #1419 passed. Do not add speculative scope |
