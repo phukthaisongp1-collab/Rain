@@ -176,3 +176,11 @@ This standing authorization supersedes older blanket wording that would require 
 - ก่อนติดตั้งต้องเปรียบเทียบ Signing Certificate SHA-256 ของแอปที่ติดตั้งจริงกับ fingerprint ที่ workflow คาดหวัง ห้ามถอนการติดตั้งหรือล้างข้อมูล
 - ไม่ได้เผยแพร่ Official APK/GitHub Release; ขั้นตอนเตรียม Release assets และ Publish ถูก Skip ใน workflow
 - เงื่อนไข LGPL corresponding-source/relinking, same-location source offer, notice/terms และ codec-patent ยังคงเป็น public-distribution gate แยกต่างหาก
+
+
+### 11.1 Candidate version/signing process conflict — 4 ธันวาคม 2026
+
+- `.github/workflows/android-release.yml` ยังคงล็อก `EXPECTED_VERSION_CODE=9`, `EXPECTED_VERSION_NAME=0.1.8` และชื่อ APK/Release เป็น 0.1.8
+- หากเปลี่ยน Gradle เป็น 0.1.9 / code 10 โดยไม่แก้ workflow เดิม ขั้น Signed Release Verification จะ Fail; แต่การแก้ workflow เดิมขัดกับกฎที่ห้ามเปลี่ยน Release workflow
+- **ห้ามแก้ workflow, version metadata หรือเริ่ม Build Candidate** จนกว่าเจ้าของจะเลือกแนวทางเซ็น APK ที่รักษา Keystore/Certificate เดิมและไม่ละเมิดข้อจำกัด Release workflow
+- แนวทางที่ต้องให้เจ้าของตัดสินใจ: ใช้ขั้นตอน Termux เดิมกับ Keystore เดิม, อนุญาต workflow Candidate-only แยกต่างหากที่ไม่แก้ `android-release.yml`, หรือแก้ข้อห้ามเฉพาะส่วน version-specific values อย่างชัดเจน
