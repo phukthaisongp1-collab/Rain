@@ -373,7 +373,7 @@ This section supersedes earlier tracker statements that Auto Update was active w
 This section supersedes stale 0.1.7 / PR-open status snapshots above while preserving them as historical records.
 
 - Owner-confirmed installed app: RAIN Browser 0.1.8 / versionCode 9 / `com.rain.browser`.
-- Current `main`: `f9491d79df3d462db8becd4bef59e9aa2004ca57`; PR #93 is merged and no PRs are open.
+- Current `main`: `f9491d79df3d462db8becd4bef59e9aa2004ca57`; PR #93 is merged; no implementation PRs are open. PR #95 is the documentation-only readiness synchronization.
 - Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` passed on the exact merge commit. The signed artifact is still 0.1.8 / code 9 and is not a higher-version update.
 - Next candidate target is planned as 0.1.9 / versionCode 10, but version metadata is not changed and no candidate has been built.
 - Auto Update remains paused for development/testing. Manual signed Actions artifact remains the test/update route; no Official APK/GitHub Release has been published.
