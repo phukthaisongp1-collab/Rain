@@ -179,7 +179,7 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "rain-0.1.9.apk" "rain-0.1.9.apk.sha256" "rain-update.json" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "rain-0.1.8.apk" "rain-0.1.8.apk.sha256" "rain-update.json" --title "RAIN 0.1.9" --notes "RAIN 0.1.9 signed release. The in-app updater verifies package identity, version, SHA-256 and signing certificate before opening Android Package Installer."
+            gh release create "$GITHUB_REF_NAME" "rain-0.1.9.apk" "rain-0.1.9.apk.sha256" "rain-update.json" --title "RAIN 0.1.9" --notes "RAIN 0.1.9 signed release. The in-app updater verifies package identity, version, SHA-256 and signing certificate before opening Android Package Installer."
           fi
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
