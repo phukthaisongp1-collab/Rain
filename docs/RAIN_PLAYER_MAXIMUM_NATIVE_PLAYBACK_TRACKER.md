@@ -24,7 +24,7 @@
 
 The status below describes the implementation now integrated in `main` by PR #93. CI passed on the exact merge commit; website-specific and physical-device acceptance remain separate and pending.
 
-| # | Method | Candidate implementation status | What is already present in PR #93 | Remaining work / next action |
+| # | Method | Integrated implementation status | What is present in main | Remaining work / next action |
 |---:|---|---|---|---|
 | 1 | HTML5 Video Detection | **Implemented in main; acceptance pending** | Active HTML5 source detection; dynamic video insertion and source mutation; exact source routed to existing resolver | Validate real website behavior, source changes and active-video ownership; record website/device evidence |
 | 2 | HLS Streaming | **Implemented in main; acceptance pending** | Exact active-video HLS candidate; existing playlist fetch/validation, secure transport and Media3 HLS path | Verify redirect/playlist edge cases and device/website playback; do not treat arbitrary observed M3U8 as playable |
@@ -52,7 +52,7 @@ The status below describes the implementation now integrated in `main` by PR #93
 
 | Verification item | Status | Completion evidence required |
 |---|---|---|
-| Focused unit tests for coordinator and strategy contracts | Passed in merged main CI | Timeout cancellation is asserted before method 2 starts; explicit session cancellation and late completion are covered. Final exact-head test result pending |
+| Focused unit tests for coordinator and strategy contracts | Passed in merged main CI | Timeout cancellation is asserted before method 2 starts; explicit session cancellation and late completion are covered. Android Build #1419 passed on the exact merge commit. |
 | HTML5 WebView instrumentation | Implemented in main; acceptance pending | Dynamic insertion, source mutation, active source and lifecycle cases pass |
 | HLS website/fixture coverage | Not run / needs evidence | Realistic valid HLS and rejected/invalid playlist cases |
 | Network attribution negative cases | Not run / needs evidence | Ad, preload, background audio, unrelated request and multiple-video cases |
@@ -62,7 +62,7 @@ The status below describes the implementation now integrated in `main` by PR #93
 | Adapter tests | Implemented in main; acceptance pending | Video.js, JW Player, hls.js, Shaka; wrong/ambiguous element rejected |
 | Blob/MSE tests | Implemented in main; acceptance pending | Exact GET fetch/XHR mapping and revoke cleanup; POST Blob responses and opaque Blob/MSE fail closed |
 | Lint + Android build + unit tests | Passed on exact merge commit #1419 | Previous successful runs cover earlier source commits only; final exact-head workflow result is required |
-| Android 16 instrumentation + install/launch smoke | Pending on final exact head | Passed on exact merge commit #1419 |
+| Android 16 instrumentation + install/launch smoke | Passed on exact merge commit #1419 | Android Build #1419 passed on exact merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57` |
 | Website-specific acceptance | Not run | Record site, test case, result and limitation without storing private URLs/tokens |
 | Physical-device acceptance | Not run | After authorized update installation; record device, app version/build and test results separately |
 
@@ -100,10 +100,10 @@ The owner-selected websites below are the required real-site acceptance set for 
 |---:|---|---|---|
 | 1 | Merge the documentation-only plan/tracker PR | Canonical plan and tracker are on `main`; PR #94 exact-head CI passed | **Done** |
 | 2 | Inspect PR #93 current head, changed files, source diff and exact-head CI | Audited 33 changed files and current source/test diff; prior exact-head run #1375 passed | **Done — baseline audit** |
-| 3 | Review/fix only evidence-backed PR #93 gaps | Added ownership checks, GET-only Blob mapping, external response-prefix validation, and cancellable native handoff tied to session lifecycle; added timeout/cancel/late-callback regression tests | **Implemented in main; acceptance pending; CI pending** |
-| 4 | Close method 3 attribution gaps where safe evidence exists | Exclude main-frame navigations and retain exact active-source matching; WebView cannot reliably identify the owning element for arbitrary requests | Implemented in main; acceptance pending |
-| 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | Pending |
-| 6 | Run integrated exact-head CI after the final source change | Run the configured Android Build workflow on the latest implementation and documentation commit; the prior Run #1396 was cancelled before final source head `e31627d` | Pending |
+| 3 | Review/fix only evidence-backed PR #93 gaps | Added ownership checks, GET-only Blob mapping, external response-prefix validation, and cancellable native handoff tied to session lifecycle; added timeout/cancel/late-callback regression tests | **Done — merged; exact-main CI passed; website/device acceptance pending** |
+| 4 | Close method 3 attribution gaps where safe evidence exists | Exclude main-frame navigations and retain exact active-source matching; WebView cannot reliably identify the owning element for arbitrary requests | **Done for safe evidence; retain fail-closed limitation; website/device acceptance pending** |
+| 5 | Verify methods 4–8 against the master plan and source-backed tests | Ensure security boundaries and conditional capability are real, not assumed | **Done — source/test audit and exact-main CI passed; documented limitations retained** |
+| 6 | Run integrated exact-head CI after the final source change | Run the configured Android Build workflow on the latest implementation and documentation commit; the prior Run #1396 was cancelled before final source head `e31627d` | **Done — Android Build #1419 and Signed Release Verification #34 passed on exact merge SHA** |
 | 7 | Run website-specific acceptance cases on the seven owner-selected sites | Execute the procedure in Section 5 and record per-site evidence; public-page inspection alone is not a pass | Pending — requires RAIN Android app execution |
 | 8 | Run physical-device acceptance after an authorized update is installed | Confirm actual device behavior; do not mix this status with GitHub progress | Pending |
 
