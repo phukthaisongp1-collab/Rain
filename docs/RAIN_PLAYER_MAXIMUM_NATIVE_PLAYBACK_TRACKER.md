@@ -1,12 +1,12 @@
 # RAIN Player — Maximum Native Playback Progress Tracker
 
 - **Project status:** **IN PROGRESS**
-- **Last updated:** 2026-12-03
+- **Last updated:** 2026-12-04
 - **Master plan:** [RAIN_PLAYER_MAXIMUM_NATIVE_PLAYBACK_PLAN.md](RAIN_PLAYER_MAXIMUM_NATIVE_PLAYBACK_PLAN.md)
 - **Technical specification:** [RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md](RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md)
 - **Integrated implementation:** PR #93 merged to `main` at `f9491d79df3d462db8becd4bef59e9aa2004ca57`
 
-> Status rule: `Done` means the task is implemented and its stated verification gate has passed. Code that exists only in an open PR is `Implemented in main; acceptance pending`, not merged/done. A method can be `Partial` or `Unsupported by design` without being forgotten; do not repeat work unless new evidence identifies a gap.
+> Status rule: `Done` means the task is implemented and its stated verification gate has passed. Code that exists only in an open PR is `In progress (PR)`, not merged/done. A method can be `Partial` or `Unsupported by design` without being forgotten; do not repeat work unless new evidence identifies a gap.
 
 ## 1. Overall status
 
@@ -140,7 +140,7 @@ A method being unsupported by design does not automatically block completion if 
 
 ## 10. Current integrated status — 2026-12-04 (supersedes earlier PR-open snapshots)
 
-- PR #93 is merged to `main` at `f9491d79df3d462db8becd4bef59e9aa2004ca57`; there are no open PRs at the time of this check.
+- PR #93 is merged to `main` at `f9491d79df3d462db8becd4bef59e9aa2004ca57`; there are no open implementation PRs; PR #95 is the documentation-only readiness synchronization.
 - Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` both passed on that exact merge commit.
 - The signed Actions artifact is versionName `0.1.8` / versionCode `9`, applicationId `com.rain.browser`. The owner confirmed 0.1.8 is already installed, so this artifact is not the next upgrade.
 - All seven website-specific acceptance cases remain Not run in RAIN Browser. Physical-device Phase 6 remains Not run until one authorized higher-version update is installed and its build is recorded.
