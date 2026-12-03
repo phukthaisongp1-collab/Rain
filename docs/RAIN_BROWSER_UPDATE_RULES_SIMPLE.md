@@ -1,8 +1,8 @@
 # กฎการอัปเดตแอป RAIN Browser (ฉบับเข้าใจง่าย)
 
 วันที่ปรับปรุง: 2 ธันวาคม 2026  
-สถานะผู้ใช้เดิมที่ยืนยันไว้: 0.1.5  
-Candidate ปัจจุบัน: 0.1.8 (versionCode 9)  
+สถานะเวอร์ชันที่เจ้าของยืนยันว่าติดตั้งอยู่: 0.1.8 (versionCode 9)  
+Candidate ถัดไปที่วางแผน: 0.1.9 (versionCode 10) — ยังไม่เริ่ม  
 PR #89: Merged
 
 เอกสารนี้เป็นกฎอ้างอิงสำหรับเจ้าของโครงการ, PM และ Developer ทุกคน หากจะเปลี่ยนกฎข้อใด ต้องได้รับอนุมัติจากเจ้าของโครงการก่อน
@@ -163,3 +163,16 @@ This standing authorization supersedes older blanket wording that would require 
 - การพัก Auto Update ไม่ได้ยกเลิกข้อกำหนด CI, signature verification, source/license review หรือข้อจำกัดการเผยแพร่สาธารณะ
 
 **สถานะเป้าหมายปัจจุบัน:** RAIN Browser 0.1.8 (versionCode 9) เป็น APK สำหรับดาวน์โหลดและติดตั้งด้วยตนเอง เมื่อ Signed Release Verification และการตรวจสอบไฟล์จริงผ่านครบถ้วน
+
+
+## 11. สถานะเตรียมอัปเดตหลัง PR #93 — 4 ธันวาคม 2026
+
+- เจ้าของยืนยันว่าโทรศัพท์ติดตั้ง RAIN Browser 0.1.8 / versionCode 9 อยู่แล้ว
+- PR #93 Merge เข้า `main` ที่ `f9491d79df3d462db8becd4bef59e9aa2004ca57` แล้ว
+- Android Build #1419 และ Signed Release Verification #34 ผ่านบน Merge Commit เดียวกัน โดย Signed Release workflow ตรวจ certificate SHA-256 ที่กำหนด, applicationId และ version metadata สำเร็จ
+- Signed artifact ดังกล่าวยังเป็น 0.1.8 / code 9 จึงไม่ใช่การอัปเดตที่สูงกว่าแอปบนโทรศัพท์ และห้ามใช้เป็น Candidate อัปเดตครั้งถัดไป
+- เป้าหมาย Candidate ถัดไปวางแผนเป็น 0.1.9 / versionCode 10 แต่ **ยังห้ามแก้ version metadata หรือ Build Candidate** จนกว่างาน pre-update audit และ automated verification ใน [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md) จะเสร็จ
+- ยังคงใช้ APK ที่ดาวน์โหลดและติดตั้งด้วยตนเอง; Auto Update development/testing remains paused. ห้ามเปลี่ยน Feature Flag, Launcher Activity หรือ updater runtime behavior
+- ก่อนติดตั้งต้องเปรียบเทียบ Signing Certificate SHA-256 ของแอปที่ติดตั้งจริงกับ fingerprint ที่ workflow คาดหวัง ห้ามถอนการติดตั้งหรือล้างข้อมูล
+- ไม่ได้เผยแพร่ Official APK/GitHub Release; ขั้นตอนเตรียม Release assets และ Publish ถูก Skip ใน workflow
+- เงื่อนไข LGPL corresponding-source/relinking, same-location source offer, notice/terms และ codec-patent ยังคงเป็น public-distribution gate แยกต่างหาก
