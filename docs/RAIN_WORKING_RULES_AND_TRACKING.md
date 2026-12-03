@@ -386,4 +386,5 @@ This section supersedes stale 0.1.7 / PR-open status snapshots above while prese
 
 - The existing `.github/workflows/android-release.yml` hardcodes versionName `0.1.8` / versionCode `9` in verification and release-asset steps. A 0.1.9 / code 10 Gradle change would fail Signed Release Verification unless those workflow values change.
 - The owner rule prohibits changing the existing Release workflow. Do not modify workflow or version metadata to work around this conflict.
-- Candidate preparation is blocked pending an owner decision between the original Termux signing route, a separately authorized candidate-only workflow that leaves `android-release.yml` untouched, or an explicit narrow revision to the workflow-change prohibition.
+- A local Termux signature or separate candidate workflow alone cannot prevent the existing `android-release.yml` from running and failing on a main-branch version bump.
+- The only route to merge 0.1.9 / code 10 while keeping main CI green is an explicit owner-approved update of only the version-specific expected values and asset/release naming in `android-release.yml`, preserving its workflow structure and steps. Without that narrow approval, keep version metadata unchanged and stop candidate preparation.
