@@ -94,8 +94,8 @@ Before installation, directly compare the installed phone app's signing-certific
 | 3 | Audit remaining merged browser/UI/homepage/Saved Pages/Offline Video integration against approved specs and Phase 6 coverage | Pending | No unreviewed implementation gap or unresolved GitHub-only defect |
 | 4 | Add/fix only necessary automated tests and source changes supported by the audit | Pending | Focused tests pass; no scope expansion or security weakening |
 | 5 | Run integrated lint, unit, build and Android 16 instrumentation CI on the final source commit | Pending after any code changes | All required jobs pass on exact final commit |
-| 6 | Prepare the next candidate once: 0.1.9 / versionCode 10 | Not started | Owner-approved version metadata, unchanged package/signing identity and Release workflow |
-| 7 | Build and verify one signed candidate artifact | Not started | Exact certificate fingerprint, app ID, version, APK digest and artifact provenance verified |
+| 6 | Prepare the next candidate once: 0.1.9 / versionCode 10 | **Blocked — owner decision required** | Current signed workflow hardcodes 0.1.8/code 9; no workflow change is permitted under the current rule |
+| 7 | Build and verify one signed candidate artifact | **Blocked by task 6** | Exact certificate fingerprint, app ID, version, APK digest and artifact provenance verified |
 | 8 | Compare the installed phone app's certificate and install the candidate over 0.1.8 | Pending owner/device action | In-place upgrade succeeds without uninstall/data clearing |
 | 9 | Run consolidated website and Phase 6 physical-device acceptance | Post-update only | Results/evidence recorded separately; defects fixed and retested if any |
 
@@ -106,3 +106,21 @@ Before installation, directly compare the installed phone app's signing-certific
 The next phone update is ready only when tasks 1–7 above are complete, the exact final source commit passes CI, the signed APK identity/certificate/version are verified, and the installed phone certificate comparison is prepared. Physical-device acceptance begins only after installation and remains a separate completion gate.
 
 ---
+
+
+## 7. Candidate signing/version gate — owner decision required
+
+The existing `.github/workflows/android-release.yml` is not version-agnostic:
+
+- The `Verify application identity and version metadata` step hardcodes `EXPECTED_VERSION_CODE=9` and `EXPECTED_VERSION_NAME=0.1.8`.
+- The `Prepare GitHub Release assets` step also hardcodes code 9/name 0.1.8, asset name `rain-0.1.8.apk`, and 0.1.8 release naming/notes.
+- The workflow has no dispatch input for an alternate version.
+
+Changing Gradle metadata to 0.1.9 / code 10 without changing the existing workflow will make Signed Release Verification fail. Updating those hardcoded values would modify the protected Release workflow, which the owner has explicitly instructed us not to change. **Do not make either change without a new owner decision.**
+
+Available routes requiring owner choice:
+1. Use the original Termux signing procedure with the original Keystore to build/sign 0.1.9 / code 10 locally, then independently verify its certificate SHA-256 and APK identity. The Developer does not have direct access to the owner's local Keystore, so this requires the owner to confirm/provide the authorized local build/signing procedure (never send the Keystore password).
+2. Authorize a separate candidate-only GitHub Actions workflow that uses the same existing signing secret and produces/verifies an Actions artifact only, while leaving `android-release.yml` completely untouched and never publishing a Release. This is an additional workflow and requires explicit approval.
+3. Explicitly revise the no-Release-workflow-change boundary to permit only the version-specific expected values and asset naming to advance while preserving the existing workflow structure. This is not currently authorized.
+
+Until one route is approved, do not change `versionName`/`versionCode`, do not build a candidate, and do not install anything on the phone. This is a delivery-process blocker, not an application-code defect.
