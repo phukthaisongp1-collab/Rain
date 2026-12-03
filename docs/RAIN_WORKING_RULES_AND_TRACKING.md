@@ -366,3 +366,17 @@ Historical status in earlier sections remains historical; use this section plus 
 - Once the 0.1.8 manual APK is verified, deliver the download route and record phone acceptance separately. Wait for the owner's review before resuming Auto Update or unrelated feature work.
 
 This section supersedes earlier tracker statements that Auto Update was active work for the current candidate. Historical implementation details remain as records only.
+
+
+## 41. Current pre-update readiness — 2026-12-04
+
+This section supersedes stale 0.1.7 / PR-open status snapshots above while preserving them as historical records.
+
+- Owner-confirmed installed app: RAIN Browser 0.1.8 / versionCode 9 / `com.rain.browser`.
+- Current `main`: `f9491d79df3d462db8becd4bef59e9aa2004ca57`; PR #93 is merged and no PRs are open.
+- Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` passed on the exact merge commit. The signed artifact is still 0.1.8 / code 9 and is not a higher-version update.
+- Next candidate target is planned as 0.1.9 / versionCode 10, but version metadata is not changed and no candidate has been built.
+- Auto Update remains paused for development/testing. Manual signed Actions artifact remains the test/update route; no Official APK/GitHub Release has been published.
+- RAIN Player website acceptance (seven sites) and all physical-device Phase 6 batches remain Not run until the one authorized higher-version candidate is installed and recorded.
+- Public distribution remains blocked by the open LGPL corresponding-source/relinking, same-location source offer, notice/terms and codec-patent gates. Do not bypass these or change the Release workflow.
+- Follow [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md) for the ordered pre-update work queue. Do not start device tests early or create interim phone updates.
