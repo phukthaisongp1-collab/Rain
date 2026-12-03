@@ -7,7 +7,7 @@ RAIN is an Android browser built with Kotlin, Android SDK, Gradle, and Android W
 - Application ID: `com.rain.browser`
 - Product name: `RAIN`
 - Current integrated version on `main`: `0.1.8` (versionCode `9`)
-- Next planned update: `0.1.9` (versionCode `10`; not yet prepared or approved)
+- Update candidate source prepared on PR #95: `0.1.9` (versionCode `10`; pending exact-head CI and signed artifact verification)
 - Minimum Android version: Android 16 (API 36)
 - Compile / target SDK: Android 16 (API 36)
 - JDK / JVM toolchain: 17
