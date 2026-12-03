@@ -12,6 +12,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -23,6 +24,7 @@ interface WebViewCallbacks {
     fun onExternalNavigationRequested(view: WebView, url: String) = Unit
     fun onPageStarted(view: WebView, url: String)
     fun onHlsPlaylistCandidate(view: WebView, url: String) = Unit
+    fun onMediaNetworkRequest(view: WebView, url: String, method: String, isMainFrame: Boolean) = Unit
     fun onVideoPlayerMessage(view: WebView, payload: JSONObject) = Unit
     fun onPageFinished(view: WebView, url: String)
     fun onProgressChanged(view: WebView, progress: Int)
@@ -97,7 +99,16 @@ class WebViewFactory(
                     view: WebView,
                     request: WebResourceRequest
                 ): android.webkit.WebResourceResponse? {
-                    callbacks.onHlsPlaylistCandidate(view, request.url.toString())
+                    val requestUrl = request.url.toString()
+                    callbacks.onMediaNetworkRequest(
+                        view,
+                        requestUrl,
+                        request.method,
+                        request.isForMainFrame
+                    )
+                    if (HlsPlaylistUrlPolicy.isCandidate(requestUrl)) {
+                        callbacks.onHlsPlaylistCandidate(view, requestUrl)
+                    }
                     return null
                 }
 

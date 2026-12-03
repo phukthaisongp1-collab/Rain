@@ -1,6 +1,5 @@
 package com.rain.browser.downloads
 
-import android.net.Uri
 import java.net.InetAddress
 import java.net.URI
 import java.util.LinkedHashMap
@@ -59,23 +58,28 @@ object HlsPlaylistUrlPolicy {
 
     private fun validateHttpUrl(uri: URI) {
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        require((scheme == "http" || scheme == "https") &&
-            !uri.host.isNullOrBlank() &&
-            uri.rawUserInfo == null &&
-            uri.rawFragment == null
-        ) { "HLS media URL must be a valid HTTP(S) URL without credentials or fragments." }
-        require(!containsSensitiveQueryParameter(uri)) {
+        requireMediaSourceSecurity(
+            (scheme == "http" || scheme == "https") &&
+                !uri.host.isNullOrBlank() &&
+                uri.rawUserInfo == null &&
+                uri.rawFragment == null,
+            "HLS media URL must be a valid HTTP(S) URL without credentials or fragments."
+        )
+        requireMediaSourceSecurity(
+            !containsSensitiveQueryParameter(uri),
             "ไม่รองรับ URL ที่มี Token หรือข้อมูลยืนยันตัวตน"
-        }
+        )
         val host = uri.host.lowercase(Locale.ROOT)
-        require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local")) {
+        requireMediaSourceSecurity(
+            host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local"),
             "ไม่รองรับแหล่งสื่อจากเครือข่ายภายใน"
-        }
+        )
         if (IP_LITERAL.matches(host) || host.contains(':')) {
             val address = runCatching { InetAddress.getByName(host.trim('[', ']')) }.getOrNull()
-            require(address != null && HlsHttpClient.isPublicAddress(address)) {
+            requireMediaSourceSecurity(
+                address != null && HlsHttpClient.isPublicAddress(address),
                 "ไม่รองรับแหล่งสื่อจาก Private หรือ Local IP"
-            }
+            )
         }
     }
 
@@ -99,21 +103,38 @@ object HlsPlaylistUrlPolicy {
     }
 
     private val IP_LITERAL = Regex("[0-9]{1,3}(?:\\.[0-9]{1,3}){3}")
+    private val HLS_MIME_TYPES = setOf(
+        "application/vnd.apple.mpegurl",
+        "application/x-mpegurl",
+        "application/mpegurl",
+        "audio/mpegurl",
+        "audio/x-mpegurl"
+    )
 
-    fun isCandidate(rawUrl: String): Boolean {
+    fun isCandidate(rawUrl: String, declaredMimeType: String? = null): Boolean {
         if (rawUrl.isBlank()) return false
-        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return false
+        val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return false
-        if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.fragment != null) return false
+        if (uri.host.isNullOrBlank() || uri.rawUserInfo != null || uri.rawFragment != null) return false
 
-        if (uri.path.orEmpty().contains(".m3u8", ignoreCase = true)) return true
-        return runCatching {
-            uri.queryParameterNames.any { name ->
-                uri.getQueryParameters(name).any { value ->
-                    value.contains(".m3u8", ignoreCase = true)
-                }
+        if (uri.rawPath.orEmpty().contains(".m3u8", ignoreCase = true)) return true
+        val normalizedMimeType = declaredMimeType
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+        if (normalizedMimeType in HLS_MIME_TYPES) return true
+
+        return uri.rawQuery.orEmpty()
+            .split('&')
+            .asSequence()
+            .filter { it.isNotEmpty() }
+            .map { component -> component.substringAfter('=', missingDelimiterValue = "") }
+            .map { value ->
+                runCatching {
+                    java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8.name())
+                }.getOrDefault(value)
             }
-        }.getOrDefault(false)
+            .any { value -> value.contains(".m3u8", ignoreCase = true) }
     }
 }

@@ -57,7 +57,9 @@ class RainPlayerView(
     private val onFullscreenChanged: (Boolean) -> Unit = {},
     private val onPipRequested: () -> Unit = {},
     private val onPlaybackError: (String) -> Unit = {},
-    private val onPlaybackPrepared: () -> Unit = {}
+    private val onPlaybackPrepared: () -> Unit = {},
+    private val onPlaybackStarted: () -> Unit = {},
+    private val requestHeaders: Map<String, String> = emptyMap()
 ) : FrameLayout(host), SurfaceHolder.Callback {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -471,6 +473,7 @@ class RainPlayerView(
                 surface = holder.surface,
                 source = source,
                 mimeType = mimeType,
+                requestHeaders = requestHeaders,
                 onPrepared = {
                     host.runOnUiThread {
                         if (released || generation != engineGeneration) return@runOnUiThread
@@ -520,6 +523,13 @@ class RainPlayerView(
                     host.runOnUiThread {
                         if (!released && generation == engineGeneration) {
                             bufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
+                        }
+                    }
+                },
+                onPlaybackStarted = {
+                    host.runOnUiThread {
+                        if (!released && generation == engineGeneration) {
+                            runCatching { onPlaybackStarted() }
                         }
                     }
                 }

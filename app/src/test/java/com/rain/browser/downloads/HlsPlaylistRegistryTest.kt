@@ -12,6 +12,14 @@ import org.robolectric.annotation.Config
 class HlsPlaylistRegistryTest {
 
     @Test
+    fun recognizesExtensionlessHlsFromDeclaredMimeType() {
+        val url = "https://media.example/live/stream"
+        assertTrue(HlsPlaylistUrlPolicy.isCandidate(url, "application/vnd.apple.mpegurl"))
+        assertTrue(HlsPlaylistUrlPolicy.isCandidate(url, "application/x-mpegURL; codecs=avc1"))
+        assertTrue(!HlsPlaylistUrlPolicy.isCandidate(url, "video/mp4"))
+    }
+
+    @Test
     fun storesOnlySafePublicHlsCandidates() {
         val registry = HlsPlaylistRegistry()
 

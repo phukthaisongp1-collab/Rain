@@ -444,3 +444,35 @@ The owner has explicitly directed that Auto Update be put on hold for now. This 
 3. Provide the owner a manual download route and manual install/update instructions.
 4. Record physical-device installation and acceptance separately.
 5. Do not resume Auto Update work or start unrelated feature work until the owner reviews the 0.1.8 manual-update outcome.
+
+
+
+## 16. RAIN Player eight-method pipeline implementation handoff — 2026-12-03
+
+- **PR:** #93, https://github.com/phukthaisongp1-collab/Rain/pull/93
+- **Branch:** feature/rain-player-eight-method-pipeline
+- **Base:** approved specification merge b273274c290db311956fdb23e8d080c45e0bb049
+- **Latest application-source commit before this documentation synchronization:** c15638e716944f74bc0fa38625197816cb54a002
+- **Latest source/test commit at this checkpoint:** 57b32077f321174b762dc1b8aca41ca6161a0c41
+- **State:** Draft / open / not merged. Do not merge without explicit owner approval.
+- **Runtime order:** HTML5 Video → HLS → exact active-source network attribution → safe Referer fallback → consent-based external player → same-origin iframe → reviewed RAIN-owned player adapters → exact Blob source mapping / MSE feasibility.
+- **Coordinator:** app/src/main/java/com/rain/browser/player/VideoDetectionPipeline.kt
+- **Strategy adapters:** app/src/main/java/com/rain/browser/player/DefaultVideoDetectionStrategies.kt
+- **Method 1:** active HTML5 source plus dynamic video insertion/source mutation detection.
+- **Method 2:** exact active HLS source through existing playlist fetcher, validators, secure HTTP client and Media3 HLS.
+- **Method 3:** bounded passive GET observations; only an exact URL match to the active video element can be promoted. Unrelated requests are never candidates.
+- **Method 4:** only the dedicated later fallback may send an HTTPS same-origin Referer reduced to the origin root. No cookies, Authorization, bearer tokens, signed credentials, session identifiers or other secrets are forwarded. Cross-origin redirects strip Referer. Methods 1–3 and 6–8 do not send page-derived headers.
+- **Method 5:** independently validates a bounded response prefix and redirect chain with screened DNS/socket transport, so safe direct-media sources unsupported by Media3's native container/codec set can still be offered to VLC/MX Player/1DM+ after explicit consent. HTML/login pages, DASH and HLS manifests are blocked; external HLS remains disabled until its complete resource graph can be validated. No cookies, Referer, Authorization, bearer tokens or signed query data are sent. Cancel/no compatible app continues at method 6; launching an external player suspends the pipeline and returning to RAIN revalidates the session and resumes. External playback is not native success.
+- **Method 6:** same-origin iframe discovery and exact-source validation; cross-origin iframe DOM/source remains blocked by design.
+- **Method 7:** reviewed read-only adapters for Video.js, JW Player, hls.js and Shaka, each tied to the exact active HTMLVideoElement. Ambiguous JW variants, unknown frameworks, DASH and DRM are not guessed or bypassed.
+- **Method 8:** exact fetch/XHR Blob-to-object-URL mapping with bounded mappings and revoke cleanup. MSE-only buffers are detected but not reconstructed; a public HLS manifest exposed by hls.js/Shaka is handled by method 7.
+- **Playback evidence:** Media3 first-frame rendering or audio-only position progression; method-specific startup evidence windows (8–12 seconds) and a 14-second coordinator handoff guard. A detected URL or STATE_READY alone is not success.
+- **Security handling:** URL, DNS/socket and redirect policy failures use typed MediaSourceSecurityException outcomes; both the original element URL and resolved candidate URL are checked so redirect aliases cannot be re-offered to method 5. No credential or page-derived header forwarding.
+- **Method 4 iframe handling:** confirmed same-origin iframe media may use the origin-root Referer; cross-origin iframe Referer remains blocked.
+- **External HLS boundary:** HLS MIME/URL candidates and extensionless `#EXTM3U` manifests are not offered to external apps until a complete segment/key/variant redirect and DNS/socket resource graph can be validated.
+- **External lifecycle:** tab/session cancellation while an external player is suspended clears the pending session ID and stale pause target.
+- **Duplicate/session handling:** source+safe-header+MIME candidate dedupe; stale bridge callback guard; cancellation/generation checks; Activity-owned timeout executor; website restore after failure/exhaustion.
+- **Tests:** added per-strategy successful candidate tests through an injectable resolver, safe-header policy tests, duplicate observation/candidate tests, timeout/retry/fallback tests, same-origin/cross-origin iframe probes, Video.js/JW Player/hls.js/Shaka adapters, fetch/XHR Blob mapping, object URL revocation and MSE fail-closed coverage; additional tests cover external fallback for native-unsupported media, active-source lookup, security rejection propagation, blocked re-prompt and MIME-variant retry.
+- **CI:** Android Build #1355 failed on earlier head 3188720b4b2c89ba7e67a5a0b213b398808e7486 because WebViewFactory.kt lacked the HlsPlaylistUrlPolicy import. The import was fixed afterward; later source/test commits followed. No check run is associated with the latest application-source head f4399fac04c6a42b592b039adbd550e28f308024 at this handoff checkpoint. Exact final-head CI remains pending. Do not use earlier passing builds as final acceptance.
+- **Physical-device acceptance:** not performed. Do not test the phone before the authorized update is installed after GitHub code/CI work is complete.
+- **Protected boundaries:** no app ID/version metadata, Android Keystore, Signing Certificate, Release workflow, Auto Update or official distribution changes. No PR merge or Official APK publication without separate owner approval.

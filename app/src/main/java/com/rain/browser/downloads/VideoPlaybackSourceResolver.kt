@@ -25,14 +25,19 @@ data class ResolvedVideoPlaybackSource(
  * to download the source.
  */
 object VideoPlaybackSourceResolver {
-    fun resolve(rawSource: String): ResolvedVideoPlaybackSource {
+    internal fun resolve(
+        rawSource: String,
+        requestHeaders: Map<String, String> = emptyMap(),
+        cancellation: MediaRequestCancellation? = null,
+        declaredMimeType: String? = null
+    ): ResolvedVideoPlaybackSource {
         val source = rawSource.trim()
-        if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source)) {
-            return resolveHls(source)
+        if (source.isNotBlank() && HlsPlaylistUrlPolicy.isCandidate(source, declaredMimeType)) {
+            return resolveHls(source, requestHeaders, cancellation)
         }
 
         if (source.startsWith("http://", true) || source.startsWith("https://", true)) {
-            return resolveDirect(HlsPlaylistUrlPolicy.validateHttpUrl(source))
+            return resolveDirect(HlsPlaylistUrlPolicy.validateHttpUrl(source), requestHeaders, cancellation)
         }
 
         require(!source.startsWith("blob:", true)) {
@@ -43,8 +48,16 @@ object VideoPlaybackSourceResolver {
         )
     }
 
-    private fun resolveDirect(source: String): ResolvedVideoPlaybackSource {
-        val validated = VideoSourceValidator.validate(source)
+    private fun resolveDirect(
+        source: String,
+        requestHeaders: Map<String, String>,
+        cancellation: MediaRequestCancellation?
+    ): ResolvedVideoPlaybackSource {
+        val validated = VideoSourceValidator.validate(
+            source,
+            requestHeaders = requestHeaders,
+            cancellation = cancellation
+        )
         val format = when (validated.container) {
             VideoContainerValidator.Container.MP4 -> VideoPlaybackFormat.MP4
             VideoContainerValidator.Container.EBML -> {
@@ -65,8 +78,12 @@ object VideoPlaybackSourceResolver {
         )
     }
 
-    private fun resolveHls(source: String): ResolvedVideoPlaybackSource {
-        val fetched = HlsPlaylistFetcher.fetch(source)
+    private fun resolveHls(
+        source: String,
+        requestHeaders: Map<String, String>,
+        cancellation: MediaRequestCancellation?
+    ): ResolvedVideoPlaybackSource {
+        val fetched = HlsPlaylistFetcher.fetch(source, requestHeaders, cancellation)
         HlsPlaybackPlaylistValidator.validate(fetched.finalUrl, fetched.content)
         val uri = URI(fetched.finalUrl)
         require(uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) {

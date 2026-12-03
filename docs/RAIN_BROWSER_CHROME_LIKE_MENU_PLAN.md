@@ -1093,3 +1093,89 @@ The owner confirmed that all eight advisor-recommended methods must operate as o
 - **Specification:** [RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md](RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md).
 - **Current status:** specification drafted on branch `docs/rain-player-eight-method-pipeline`; no application source code changed. Source-level implementation mapping, open technical decisions and tests must be completed before coding. GitHub implementation and post-update physical-device acceptance remain separate.
 - **Next step:** review the specification and resolve the eight source/test questions in its Section 10; then implement the coordinator and tests through a separate branch/PR. No PR merge, Official APK/Release, signing identity or Release workflow change is authorized by this documentation task.
+
+## 47. RAIN Player eight-method implementation — initial source pass — 2026-12-02
+
+- **Branch:** `feature/rain-player-eight-method-pipeline`, based on the approved eight-method specification merge `b273274c290db311956fdb23e8d080c45e0bb049`.
+- **Method 1 source change:** the existing main-document HTML5 bridge now observes dynamically inserted `<video>` elements and `src` attribute changes with a subtree `MutationObserver`. It retains the existing event listeners, exact-source session de-duplication, same-document boundary and geometry tracking. It does not inspect iframe documents or promote DOM visibility to playback permission.
+- **Method 1 instrumentation coverage:** added a WebView-provider probe for dynamically added video elements and source-attribute mutation records. This is a capability probe, not a complete end-to-end RAIN bridge acceptance test.
+- **Current source commits:** `a22f28876977ac09b20b5d03dd79808f1788ba82` (bridge) and `8c3314bd1ee9f29b0895574eec222e9a806b0580` (probe).
+- **Method 2:** existing HLS registry/fetcher/validator/Media3 path has not yet been changed. The audit confirmed that request observation is passive and page-wide; a registry candidate is not sufficient evidence that it belongs to the active video. Do not automatically hand off an arbitrary registry entry.
+- **Methods 3–8:** implementation remains pending. Method 3 needs deterministic active-session attribution; method 4 remains credential-free and does not forward WebView cookies/Authorization; method 5 requires explicit user consent; method 6 cannot weaken frame-origin policy; method 7 is limited to reviewed RAIN-owned adapters; method 8 remains fail-closed unless exact source ownership can be proven.
+- **Pipeline coordinator / native success evidence:** not implemented yet. In particular, Media3 currently reports preparation at `STATE_READY` but does not expose a dedicated first-frame/playback-progression callback through `PlayerEngine`. This must be addressed before claiming actual playback success.
+- **Verification:** no CI result is claimed for these new commits yet. Exact-head Android Build and the relevant instrumentation/unit tests are required before PR readiness.
+- **Device acceptance:** not run; remains separate and requires an authorized installed update.
+- **Protected boundaries:** no Keystore, Signing Certificate, app ID, version metadata, Release workflow or official distribution change.
+
+
+## 48. RAIN Player eight-method pipeline — integrated implementation pass — 2026-12-02
+
+- **PR:** [#93 — WIP: implement RAIN Player eight-method detection pipeline](https://github.com/phukthaisongp1-collab/Rain/pull/93). Draft only; not merged.
+- **Runtime coordinator:** VideoDetectionPipeline now registers and executes the eight strategies in the approved order. It uses typed outcomes, one active session identity, callback de-duplication, cancellation, stale-session checks, and stops only after the shared RAIN Player reports playback evidence.
+- **Method 1 — HTML5 Video Detection:** the existing bridge observes dynamically inserted main-document video elements and source changes. The pipeline resolves only the active video's exact public HTTP(S) source; HLS candidates are passed to method 2 instead.
+- **Method 2 — HLS Streaming Support:** the active video's exact .m3u8 source is fetched and validated by the existing HLS resolver/validator before the existing Media3 HLS path is attempted. Page-wide registry entries are not promoted to playback candidates because active-video ownership is not proven.
+- **Method 3 — Network Video Detection:** registered as a safe no-match path for now. Passive WebView resource requests are not deterministically attributed to the active video; arbitrary requests are not handed to Media3.
+- **Method 4 — HTTP Headers / Referer / Cookies:** registered as unsupported under the current policy. No WebView cookies, Authorization values, bearer tokens, signed credentials or session identifiers are forwarded. Referer forwarding remains out of scope pending a separate policy review.
+- **Method 5 — External Players:** after a validated RAIN Player attempt fails, RAIN asks before showing Android's app chooser. No compatible app or user cancellation advances to method 6. Launching an external app suspends this pipeline session; returning to RAIN resumes at method 6. External playback is not reported as RAIN Player success.
+- **Method 6 — Iframe Video Detection:** unsupported under the current frame-origin boundary. No cross-origin access, generic bridge exposure or weakening of WebMessageOriginPolicy was introduced.
+- **Method 7 — Browser Extensions / Userscripts:** unsupported until a specific RAIN-owned, origin-scoped script adapter is reviewed and approved. Desktop extensions are not claimed as Android WebView capabilities.
+- **Method 8 — Blob / MSE:** unsupported unless an exact public source can be proven. Opaque Blob/MSE extraction, memory inspection, DRM bypass and URL guessing remain prohibited.
+- **Playback evidence:** Media3PlayerEngine now reports video first-frame rendering, or audio-only playback position progression. RainPlayerView forwards that evidence to the online handoff. The fullscreen attempt has a bounded 6-second start-evidence window; on failure the website video is restored and the pipeline continues.
+- **Lifecycle / fallback:** navigation, tab changes, fullscreen exit, user close and Activity destruction cancel active attempts or invalidate late callbacks. Failed native attempts restore/resume the website video; successful native playback stops the pipeline and releases session bookkeeping.
+- **Tests added:** deterministic unit tests cover exact order, all-method fall-through, stop-on-success, failed native start, external-player suspension/resume and late callback cancellation. The earlier WebView instrumentation probe covers dynamic HTML5 video/source mutations.
+- **Verification checkpoint (superseded):** Android Build #1343 / run 46769656005 targeted an earlier commit and was cancelled when the branch advanced. The final exact-head CI result is recorded in Section 48.1 below.
+- **Current implementation classification:** methods 1, 2 and 5 are implemented within current safe capabilities; method 3 is diagnostic-only/no-match; methods 4, 6, 7 and 8 are explicit fail-closed unsupported adapters. This is an ordered eight-method pipeline, not a claim that all eight methods can extract every website's video.
+- **Device acceptance:** not run. Requires a later owner-authorized app update and separate real-device validation.
+- **Protected boundaries:** no change to app ID, version, Keystore, Signing Certificate, Release workflow, Auto Update, official APK publication or tag workflow. PR #93 must remain unmerged until the owner reviews the completed implementation and explicitly approves merge.
+
+
+## 48.1. Final implementation verification checkpoint — 2026-12-02
+
+- **Coordinator regression coverage:** added a separate test confirming that cancelling the external-player prompt continues with method 6; the existing tests cover exact order, all-method fall-through, native-success stop, native-start failure, external-player suspension/resume and stale callback cancellation.
+- **Additional lifecycle hardening:** ignore delayed `onHideCustomView` callbacks once RAIN has already taken over fullscreen, so a stale website callback cannot cancel the active native handoff.
+- **Exact-head CI:** the PR Checks tab for the current head is authoritative. Earlier successful run #1346 passed on an earlier head; earlier runs cancelled when the branch advanced. Do not use those earlier runs as final acceptance.
+- **PR #93:** remains Draft/open/unmerged. No merge approval is implied.
+- **Physical device:** not tested; GitHub CI does not prove website-specific playback acceptance.
+
+
+## 48.2. RAIN Player eight-method implementation audit — 2026-12-03
+
+This section supersedes the implementation classification in Section 48 while preserving that section as the historical first pass.
+
+- **PR:** [#93 — RAIN Player eight-method detection pipeline](https://github.com/phukthaisongp1-collab/Rain/pull/93), Draft/open/unmerged.
+- **Current branch head at this tracker update:** 58cef45aec9b4e4b13c5f7bbaab0730ed5255f13.
+- **Runtime coordinator:** sequential order 1–8; one active session; bounded per-strategy and playback-evidence timeouts; stale-session cancellation; candidate de-duplication; stop only after Media3 first-frame/audio-progression evidence.
+- **Method 1:** HTML5 active source plus dynamic video/source mutation — implemented.
+- **Method 2:** validated public HLS manifest through existing secure fetch/Media3 path — implemented.
+- **Method 3:** passive GET observation plus exact active-element URL attribution — implemented; no page-wide timing or filename inference.
+- **Method 4:** dedicated same-origin HTTPS Referer fallback, reduced to origin root — implemented. Cookies/Authorization/tokens are never forwarded; redirects drop Referer on origin change.
+- **Method 5:** explicit user confirmation, Android chooser, suspend/resume and cancel/no-app continuation at method 6 — implemented in source; real-device chooser behavior remains unverified.
+- **Method 6:** same-origin iframe query and exact-source validation — implemented; cross-origin DOM/source access remains unsupported by design.
+- **Method 7:** reviewed public API adapters for Video.js, JW Player, hls.js and Shaka, bound to the exact active media element — implemented; unknown/ambiguous frameworks and DASH/DRM remain unsupported by design.
+- **Method 8:** exact fetch/XHR Blob source mapping, bounded object URL registry and revoke cleanup — implemented; opaque Blob and MSE-only buffer reconstruction remain unsupported by design.
+- **Regression evidence added:** successful candidate resolution for each native strategy via injectable resolver; safe-header isolation; duplicate bridge callback and candidate suppression; timeout/retry/fallback; iframe boundaries; four adapter fixtures; fetch/XHR Blob and MSE probes.
+- **CI correction:** Android Build #1355 failed on earlier head 3188720b4b2c89ba7e67a5a0b213b398808e7486 due a missing HlsPlaylistUrlPolicy import in WebViewFactory.kt. The import was fixed in a later commit; additional implementation/tests followed. Exact-head CI for current head remains pending.
+- **GitHub completion gate:** do not mark the work complete until current-head lint/build/unit tests/Android instrumentation pass and the PR files/spec/tracker agree.
+- **Physical-device gate:** Not run. It remains separate and starts only after the authorized app update is installed and its build/version is recorded.
+- **Protected boundaries:** no Keystore, Signing Certificate, Application ID, version metadata, Release workflow, Official APK, tag or merge change. PR #93 remains unmerged until the owner reviews the completed evidence and explicitly approves merge.
+
+
+
+## 48.3. PR #93 external fallback and security classification correction — 2026-12-03
+
+This section supersedes the source-head and method-5 details in Section 48.2 while preserving its earlier implementation record.
+
+- **Latest application-source commit before this documentation synchronization:** `c15638e716944f74bc0fa38625197816cb54a002`.
+- **Latest source/test commit at this checkpoint:** `57b32077f321174b762dc1b8aca41ca6161a0c41`.
+- **Method 5 — External Players:** independent safe-source validation now permits an active public direct-media HTTP(S) URL to be offered even when its container/codec is not supported by Media3. Validation uses a bounded response prefix, existing HlsHttpClient transport, screened DNS/socket addresses and redirect policy; the chooser is shown only after explicit user confirmation. HTML/login pages, DASH and HLS manifests are blocked. HLS remains native-only in this pass because a complete segment/key/variant redirect graph cannot be guaranteed by a single external URL preflight.
+- **External privacy boundary:** no cookies, Referer, Authorization, bearer tokens, signed query values or page-derived headers are passed to external apps. Tokenized URLs, private/reserved addresses and blocked redirects fail closed.
+- **Security rejection:** a typed security exception distinguishes blocked URL/DNS/socket/redirect destinations from ordinary unsupported formats. The coordinator checks both the original element URL and the resolved candidate URL, so a redirect alias cannot re-offer a source rejected by an earlier method.
+- **Candidate identity:** de-duplication includes exact source, sanitized header fingerprint and MIME type, allowing a legitimate different MIME interpretation while preventing identical repeat handoffs.
+- **Method 4 iframe capability:** same-origin iframe sources may use the origin-root Referer when the iframe/page/media origin is confirmed equal; cross-origin iframe Referer is never forwarded.
+- **External HLS boundary:** method 5 rejects HLS MIME/URL candidates and extensionless `#EXTM3U` manifests. External HLS remains unsupported by design until the complete segment/key/variant redirect and DNS/socket resource graph can be validated.
+- **External lifecycle cleanup:** cancelling a tab/session while an external player is suspended clears the pending external session ID and stale pause target so a later Activity result cannot resume an obsolete pipeline.
+- **Lifecycle:** the pipeline uses the Activity-owned timeout executor and releases it with Activity destruction.
+- **Additional tests:** method-5 external fallback for a native-unsupported container; active-video source lookup for empty fullscreen payload; security rejection propagation; no external prompt for rejected sources; MIME-variant candidate retry.
+- **Current head:** documentation is being synchronized after the source changes. Exact-head CI has not yet run on the latest source head; earlier Build #1352 and #1355 results are historical and do not satisfy the final gate.
+- **Physical-device acceptance:** Not run. Batch G E73–E85 remains post-update only.
+- **PR #93:** Draft/open/unmerged. Do not merge, publish an Official APK, change app identity/signing or alter Release workflow without separate approval.

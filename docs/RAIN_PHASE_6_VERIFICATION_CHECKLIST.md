@@ -401,3 +401,28 @@ This section supersedes the old PR #83 Draft/open branch label at the top of thi
 - B05: exercise popup/new-window and ad-skip flows; blocked destinations must not replace the last committed page URL or session snapshot.
 - C03/C04: close the unwanted tabs, restart/restore the app, and confirm only the exact still-open tab snapshot returns. Explicitly verify the reported repeated/reappearing tab behavior.
 - These are not marked fixed solely from source review; record actual device evidence and defects if observed.
+
+
+## Additional Batch G — RAIN Player eight-method detection acceptance (post-update only)
+
+Run these cases only after the authorized update is installed over the existing app and the installed version/build is recorded. Do not use a device test as a prerequisite for finishing GitHub source work.
+
+- [ ] E73 / PIPE-01, 14: Play an ordinary public HTML5 MP4/WebM source. Confirm exact active-element attribution, one native handoff, visible first-frame evidence, website pause, and no second audible player. Repeat with a dynamically inserted video and a changed src.
+- [ ] E74 / PIPE-02: Play public HLS VOD and supported live HLS. Confirm manifest/variant/rendition validation, Media3 playback evidence, and correct fallback for invalid, tokenized, unsupported-codec or DRM-protected playlists.
+- [ ] E75 / PIPE-03: Load unrelated images/scripts/fonts and a video request on the same page. Confirm only the exact URL reported by the active video element and present in the bounded network observation registry can be handed off; no filename/timing guesses.
+- [ ] E76 / PIPE-04: Use same-origin HTTPS media that requires a Referer fallback. Confirm only the origin-root Referer is sent by method 4 after methods 1–3 fail. Confirm path/query/credentials are stripped, cross-origin redirects drop Referer, and Cookie/Authorization/token headers are never sent.
+- [ ] E77 / PIPE-05: Exercise external-player consent. Cancel, back out or test with no compatible app and confirm the pipeline resumes at method 6. Select an external app in a separate run; confirm website playback pauses, the in-app pipeline suspends, return to RAIN revalidates the session, and external playback is never counted as RAIN Player success.
+- [ ] E78 / PIPE-06: Play a supported video in a same-origin iframe and confirm exact-source handoff. Repeat with a cross-origin iframe and confirm no DOM/source access, no bridge-policy weakening and recoverable website playback.
+- [ ] E79 / PIPE-07: Use separate Video.js, JW Player, hls.js and Shaka fixtures. Confirm only the active video element's public API source is accepted; ambiguous JW source lists, unknown frameworks, DASH and DRM remain unsupported without guessing.
+- [ ] E80 / PIPE-08: Test a Blob created from an exact fetch().blob() response and an XHR responseType="blob" response. Confirm the original public URL is used only while the exact object-URL association exists; after revoke, source mapping is removed. Test opaque Blob and MSE-only sources and confirm no buffer extraction/reconstruction.
+- [ ] E81 / PIPE-09: Force methods 1–8 to return no match in sequence. Confirm strict order, one attempt at a time, method-specific timeout/fall-through, no duplicate same-source handoff, and immediate stop after first actual Media3 playback evidence.
+- [ ] E82 / PIPE-10: Change source, switch tabs, navigate, exit fullscreen and close the tab while validation/player startup is pending. Confirm old callbacks are ignored, pending requests/players are released, and website playback is restored only for the same still-active source/session.
+- [ ] E83 / PIPE-11: Force native playback failure at each supported method. Confirm no simultaneous audio/video, website restoration, truthful diagnostics, and no retry of a security-rejected source through another method.
+- [ ] E84 / PIPE-05: Use a public video source whose container/codec is not supported by Media3 but whose URL/redirect chain is publicly accessible. Confirm method 5 offers it only after consent, launches the chosen external handler, sends no page-derived headers, and does not report native success.
+- [ ] E85 / PIPE-05/07: Test external-source preflight with a tokenized URL, a private/reserved DNS destination, and a redirect to a private/reserved destination. Confirm each is blocked before the chooser and the rejected source is not retried through another method.
+- [ ] E86 / PIPE-05: Test an HLS manifest URL and an extensionless URL whose response is an HLS playlist. Confirm method 5 does not offer either to external apps while the HLS resource graph remains outside the approved external-handoff validator; native method 2 remains the only HLS path.
+- [ ] E87 / PIPE-04/13: Test same-origin iframe media with an origin-root Referer requirement. Confirm the safe origin-only header may be used, while a cross-origin iframe receives no page-derived Referer; canceling its external session and changing tabs must not resume a stale session.
+
+**Evidence record:** attach fixture/site, method, source category (never full signed URL), device/API level, app build, observed result, log reason code and pass/fail. Record external-app availability and Media3 decoder/first-frame evidence. Never include cookies, authorization headers, tokenized URLs or personal page data in the evidence.
+
+**Gate:** all E73–E83 remain Not run until the authorized update is installed. This is separate from PR #93 GitHub source completion and CI.

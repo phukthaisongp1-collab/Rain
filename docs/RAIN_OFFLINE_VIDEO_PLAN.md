@@ -781,3 +781,15 @@ This section supersedes earlier statements that the PR #87 Player/Offline compat
 - **GitHub development:** the approved PR #87 source scope is integrated and exact-head CI passed.
 - **Physical-device acceptance:** OV-08/OV-19, Phase 6, Player E63/E64, HLS-P01–P12 and HLS-L01–L11 remain Not run until a newer owner-authorized update is installed over the existing app and its version/build are recorded.
 - **Public distribution:** corresponding-source/relinking, same-location source offer, notices/terms and codec-patent review remain OPEN. Do not publish an Official APK/GitHub Release or alter the Release workflow under this status update.
+
+
+## 29. Online RAIN Player eight-method pipeline cross-reference — 2026-12-03
+
+The Online detection pipeline is tracked separately in RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md and PR #93. It reuses the existing shared RainPlayerView / PlayerEngine / Media3 playback path and does not create a second Player or change Offline repository, package, download-consent or retention behavior.
+
+- Methods 1–8 are sequential: HTML5, HLS, exact active-source network attribution, safe Referer fallback, consent-based external player, same-origin iframe, reviewed in-app player adapters, exact Blob source mapping/MSE feasibility.
+- Cookies, Authorization, bearer tokens, signed credentials, DRM, paywall bypass and opaque MSE buffer extraction remain prohibited.
+- Cross-origin iframe access remains blocked. Opaque Blob/MSE without an exact public source remains unsupported by design.
+- Current implementation and test status is recorded in the master tracker Section 48.3 and the current handoff Section 16. Exact-head CI remains the GitHub completion gate; real-device acceptance remains post-update only.
+- This Online pipeline does not authorize a change to Offline Save consent, package validation, storage, repository state transitions or the established Release workflow.
+
