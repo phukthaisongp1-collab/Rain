@@ -435,3 +435,8 @@ Run these cases only after the authorized update is installed over the existing 
 - Next candidate target is planned as 0.1.9 / versionCode 10. Do not change version metadata or prepare the signed candidate until the pre-update source audit and all GitHub-only work are complete.
 - Website acceptance for all seven selected sites and every physical-device batch remain Not run. They start only after the single higher-version candidate is installed and its build/version recorded.
 - See [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md) for the ordered pre-update gate and remaining work.
+
+
+## Candidate signing/version gate — 2026-12-04
+
+The current `.github/workflows/android-release.yml` hardcodes versionName `0.1.8` / versionCode `9` in both APK verification and release-asset preparation. A 0.1.9 / code 10 candidate cannot pass this signed workflow unless the existing workflow changes. Since the owner rule prohibits Release workflow changes, keep Gate 3 unchecked and do not change version metadata until an approved alternate signing route or a narrowly revised workflow boundary is recorded.
