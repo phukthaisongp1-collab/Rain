@@ -90,10 +90,10 @@ Before installation, directly compare the installed phone app's signing-certific
 | Order | Task | Current status | Exit evidence |
 |---:|---|---|---|
 | 1 | Synchronize current GitHub state across project docs and trackers | In progress | PR #93 merge, exact CI runs, 0.1.8 installed state, and outstanding gates recorded consistently |
-| 2 | Complete source-level audit of integrated RAIN Player coordinator, all eight strategies, source validators, redirects, lifecycle and privacy boundaries | In progress | Findings mapped to existing spec/tests; only evidence-backed fixes are made |
-| 3 | Audit remaining merged browser/UI/homepage/Saved Pages/Offline Video integration against approved specs and Phase 6 coverage | Pending | No unreviewed implementation gap or unresolved GitHub-only defect |
-| 4 | Add/fix only necessary automated tests and source changes supported by the audit | Pending | Focused tests pass; no scope expansion or security weakening |
-| 5 | Run integrated lint, unit, build and Android 16 instrumentation CI on the final source commit | Pending after any code changes | All required jobs pass on exact final commit |
+| 2 | Complete source-level audit of integrated RAIN Player coordinator, all eight strategies, source validators, redirects, lifecycle and privacy boundaries | **Done — no evidence-backed source defect found** | Reviewed strategy/pipeline code, MainActivity handoff, Media3 playback evidence, URL/DNS/redirect policy and strategy/security/WebView tests; limitations retained fail-closed |
+| 3 | Audit remaining merged browser/UI/homepage/Saved Pages/Offline Video integration against approved specs and Phase 6 coverage | **Done — source/spec review complete** | Reviewed menu actions, forced Google homepage, tabs/session/group repositories, Saved Pages provider/viewer isolation, Offline HLS package/state validation and shared Player; visual artwork approximation remains a documented device-review gap |
+| 4 | Add/fix only necessary automated tests and source changes supported by the audit | **Done — no new code change justified** | Existing strategy/pipeline/security/WebView, tab/session, Saved Pages, HLS package and repository tests are present; exact-main CI #1419 passed. Do not add speculative scope |
+| 5 | Run integrated lint, unit, build and Android 16 instrumentation CI on the final documentation-sync PR head | **In progress** | Android Build PR check is being retried after a runner failed while installing pinned Android SDK packages before Gradle started; require a passing run on the final PR head |
 | 6 | Prepare the next candidate once: 0.1.9 / versionCode 10 | **Blocked — owner decision required** | Current signed workflow hardcodes 0.1.8/code 9; no workflow change is permitted under the current rule |
 | 7 | Build and verify one signed candidate artifact | **Blocked by task 6** | Exact certificate fingerprint, app ID, version, APK digest and artifact provenance verified |
 | 8 | Compare the installed phone app's certificate and install the candidate over 0.1.8 | Pending owner/device action | In-place upgrade succeeds without uninstall/data clearing |
@@ -124,3 +124,13 @@ Available routes requiring owner choice:
 3. Explicitly revise the no-Release-workflow-change boundary to permit only the version-specific expected values and asset naming to advance while preserving the existing workflow structure. This is not currently authorized.
 
 Until one route is approved, do not change `versionName`/`versionCode`, do not build a candidate, and do not install anything on the phone. This is a delivery-process blocker, not an application-code defect.
+
+
+### Source audit findings recorded — 2026-12-04
+
+- RAIN Player automated coverage includes 23 strategy tests, 19 pipeline tests, 4 URL/source security tests, 5 safe-header tests, 5 network-observation tests and 20 Android WebView bridge instrumentation tests. The merged exact-main CI #1419 passed.
+- Offline HLS regression coverage includes 36 cases for parser/rendition rules, token/private URL rejection, package graph validation, READY gating, Live recovery, sequence integrity, cancellation, atomic replacement and error sanitization.
+- Saved Pages is isolated in a non-exported Activity and non-exported read-only ContentProvider with URI/path validation; its viewer disables JavaScript, file access and network loads and blocks navigation. Repository and origin-policy tests exist; provider/WebView runtime behavior remains in Phase 6 device acceptance.
+- Chrome-like Menu keeps Translate Page and Reading Mode deferred. H-02 uses live Google Search for homepage while address-bar plain-text search retains the persisted Google/DuckDuckGo selection.
+- The Neon UI local vector artwork remains a structural approximation rather than pixel-perfect reference artwork. This is a known visual acceptance gap, not a basis for inventing replacement assets without approval.
+- No app source code, app version metadata, signing identity or existing Release workflow has been changed in this pre-update audit.
