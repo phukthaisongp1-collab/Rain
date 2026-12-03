@@ -1186,7 +1186,7 @@ This section supersedes the source-head and method-5 details in Section 48.2 whi
 This dated status supersedes earlier 0.1.7 / PR-open snapshots while preserving them as history.
 
 - Owner-confirmed installed app: RAIN Browser 0.1.8 / versionCode 9.
-- Current `main`: `f9491d79df3d462db8becd4bef59e9aa2004ca57`; PR #93 is merged and no PRs are open.
+- Current `main`: `f9491d79df3d462db8becd4bef59e9aa2004ca57`; PR #93 is merged; no implementation PRs are open. PR #95 is the documentation-only readiness synchronization.
 - Android Build #1419 and Signed Release Verification #34 passed on the exact merge commit. The signed artifact is 0.1.8 / code 9, not an update for the installed 0.1.8.
 - RAIN Player's eight-method pipeline is integrated. Its conditional/fail-closed limitations remain; all seven website acceptance cases and physical-device Phase 6 remain Not run.
 - The next candidate is planned as 0.1.9 / versionCode 10. No version metadata change or candidate build has started. Complete the source/spec audit and all GitHub-only work before preparing the single phone update.
