@@ -1191,5 +1191,5 @@ This dated status supersedes earlier 0.1.7 / PR-open snapshots while preserving 
 - RAIN Player's eight-method pipeline is integrated. Its conditional/fail-closed limitations remain; all seven website acceptance cases and physical-device Phase 6 remain Not run.
 - The next candidate is planned as 0.1.9 / versionCode 10. No version metadata change or candidate build has started. Complete the source/spec audit and all GitHub-only work before preparing the single phone update.
 - Auto Update development/testing remains paused. Preserve the existing Keystore, certificate, application ID, Release workflow, data and security boundaries.
-- Public Official APK/GitHub Release remains blocked by the open LGPL corresponding-source/relinking and codec-patent review; no public Release was created.
+- A new public Official APK/GitHub Release remains blocked by the open LGPL corresponding-source/relinking and codec-patent review; no new Release was created for the current 0.1.8 candidate.
 - Authoritative pre-update work queue: [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md).
