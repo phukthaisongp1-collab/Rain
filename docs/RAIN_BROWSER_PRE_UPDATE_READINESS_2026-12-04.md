@@ -4,7 +4,7 @@
 - **Repository:** [phukthaisongp1-collab/Rain](https://github.com/phukthaisongp1-collab/Rain)
 - **Current main:** `f9491d79df3d462db8becd4bef59e9aa2004ca57`
 - **Owner-confirmed installed app:** RAIN Browser 0.1.8 / versionCode 9
-- **Next candidate target:** 0.1.9 / versionCode 10 (planned only; not changed or built)
+- **Next candidate target:** 0.1.9 / versionCode 10 (Gradle metadata prepared on PR #95 branch; exact-head CI and signed artifact verification pending)
 - **applicationId:** `com.rain.browser`
 - **Purpose:** Complete the approved GitHub/source/automated-verification work before preparing one consolidated update for the owner's phone.
 
@@ -93,9 +93,9 @@ Before installation, directly compare the installed phone app's signing-certific
 | 2 | Complete source-level audit of integrated RAIN Player coordinator, all eight strategies, source validators, redirects, lifecycle and privacy boundaries | **Done — no evidence-backed source defect found** | Reviewed strategy/pipeline code, MainActivity handoff, Media3 playback evidence, URL/DNS/redirect policy and strategy/security/WebView tests; limitations retained fail-closed |
 | 3 | Audit remaining merged browser/UI/homepage/Saved Pages/Offline Video integration against approved specs and Phase 6 coverage | **Done — source/spec review complete** | Reviewed menu actions, forced Google homepage, tabs/session/group repositories, Saved Pages provider/viewer isolation, Offline HLS package/state validation and shared Player; visual artwork approximation remains a documented device-review gap |
 | 4 | Add/fix only necessary automated tests and source changes supported by the audit | **Done — no new code change justified** | Existing strategy/pipeline/security/WebView, tab/session, Saved Pages, HLS package and repository tests are present; exact-main CI #1419 passed. Do not add speculative scope |
-| 5 | Run integrated lint, unit, build and Android 16 instrumentation CI on the final documentation-sync PR head | **In progress** | Build #1428 / run `47197259142` passed on prior PR head `bbcf37e6faad83b7827dcdc22dd69f7f94d1933d`; latest docs/workflow-only commits require exact-head CI confirmation |
-| 6 | Prepare the next candidate once: 0.1.9 / versionCode 10 | **Not started — workflow compatibility updated in PR #95 branch** | Owner approved changing only expected version/code and release asset/title/notes literals; Gradle version metadata and signed candidate remain unchanged pending completion of pre-update queue and final approval |
-| 7 | Build and verify one signed candidate artifact | **Blocked by task 6** | Exact certificate fingerprint, app ID, version, APK digest and artifact provenance verified |
+| 5 | Run integrated lint, unit, build and Android 16 instrumentation CI on the final pre-update PR head | **Done for pre-version baseline; rerun required after version bump** | Android Build #1432 / run `47202065038` passed on exact pre-version head `ddd9bb83e2b2690ac32aeb53c704cc74edac9c77`; the new Gradle version commit requires its own exact-head CI |
+| 6 | Prepare the next candidate once: 0.1.9 / versionCode 10 | **Source metadata prepared on PR #95 branch** | Gradle now declares versionName `0.1.9` / versionCode `10`; workflow version literals were owner-approved and updated. Exact-head CI remains pending |
+| 7 | Build and verify one signed candidate artifact | **Pending merge and main-branch signed workflow** | Verify exact certificate fingerprint, applicationId, version, APK SHA-256 and artifact provenance; no GitHub Release publication |
 | 8 | Compare the installed phone app's certificate and install the candidate over 0.1.8 | Pending owner/device action | In-place upgrade succeeds without uninstall/data clearing |
 | 9 | Run consolidated website and Phase 6 physical-device acceptance | Post-update only | Results/evidence recorded separately; defects fixed and retested if any |
 
@@ -108,22 +108,20 @@ The next phone update is ready only when tasks 1–7 above are complete, the exa
 ---
 
 
-## 7. Candidate signing/version gate — owner decision required
+## 7. Candidate signing/version gate — owner approval recorded
 
-The existing `.github/workflows/android-release.yml` is not version-agnostic:
+The owner explicitly approved updating only the version-specific literals in the existing `.github/workflows/android-release.yml` to support 0.1.9 / versionCode 10, while preserving the existing triggers, jobs, signing checks, certificate pin, artifact flow and publication conditions.
 
-- The `Verify application identity and version metadata` step hardcodes `EXPECTED_VERSION_CODE=9` and `EXPECTED_VERSION_NAME=0.1.8`.
-- The `Prepare GitHub Release assets` step also hardcodes code 9/name 0.1.8, asset name `rain-0.1.8.apk`, and 0.1.8 release naming/notes.
-- The workflow has no dispatch input for an alternate version.
+- The workflow now expects `EXPECTED_VERSION_CODE=10` and `EXPECTED_VERSION_NAME=0.1.9`.
+- APK asset and checksum names, release title and release notes use 0.1.9.
+- Gradle metadata is now prepared on this PR branch as versionCode `10` / versionName `0.1.9`.
+- No Keystore, Signing Certificate, applicationId, workflow structure, trigger, job, signing check or publication condition was changed.
+- Android Build #1432 / run `47202065038` passed on the immediately preceding PR head. A fresh exact-head Android Build is required after the Gradle version commit.
+- The signed candidate must be built by the existing `android-release.yml` workflow after the version-preparation changes are merged to `main`. The existing workflow runs on main pushes and uploads the signed APK artifact; its tag-gated Release asset preparation and publication steps must remain skipped.
+- Do not create a tag, publish a GitHub Release, or present the Actions artifact as an Official APK. The public-distribution legal/source gate remains open.
+- After the signed artifact exists, verify its certificate SHA-256, applicationId, version metadata and APK SHA-256. Compare the installed phone app certificate before asking the owner to install the candidate. Never uninstall or clear app data.
 
-Changing Gradle metadata to 0.1.9 / code 10 without changing the existing workflow will make Signed Release Verification fail. Updating those hardcoded values would modify the protected Release workflow, which the owner has explicitly instructed us not to change. **Do not make either change without a new owner decision.**
-
-**Only compliant route to merge a higher-version candidate while keeping main CI green:** the owner must explicitly authorize updating only the version-specific literals in the existing `.github/workflows/android-release.yml` (expected versionName/versionCode, APK asset name, and release title/notes) to 0.1.9 / code 10, while preserving its triggers, jobs, signing checks, artifact flow and skipped publication behavior. No other workflow restructuring is proposed.
-
-A Termux-local signature or a separate candidate workflow alone does not solve the main-branch problem: when a version bump is merged, the existing `android-release.yml` still runs on pushes to `main` and fails against its hardcoded 0.1.8 / code 9 expectations. Such a local/separate artifact would leave the repository's main version/workflow inconsistent and is not an approved substitute.
-
-Until the owner explicitly authorizes this narrow version-only workflow update, do not change `versionName`/`versionCode`, do not build a candidate, and do not install anything on the phone. If the owner keeps the no-workflow-change rule absolute, the next higher-version update cannot proceed under the current project configuration. This is a delivery-process blocker, not an application-code defect.
-
+A successful PR Build alone is not a signed candidate. Physical-device testing remains post-install and separate from CI.
 
 ### Source audit findings recorded — 2026-12-04
 
