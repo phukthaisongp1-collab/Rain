@@ -1,6 +1,6 @@
 # RAIN Browser — Neon Cyberpunk Kawaii UI Specification
 
-- **Status:** CEO-approved visual direction; source implementation and Android Build CI #702 passed; Phase 6 physical-device acceptance pending
+- **Status:** CEO-approved Neon UI implementation is merged through PR #85; exact-head Android Build #1185 passed. Current integrated main CI #1419 also passed. Physical-device visual/accessibility acceptance remains pending.
 - **Approval date:** 2026-11-30
 - **Implementation branch:** `feature/chrome-like-menu-implementation`
 - **Reference:** Three screenshots supplied by the CEO in the project conversation
@@ -203,3 +203,11 @@ The shared `RainPlayerView` controls are included in the reference-matching work
 - No Application ID, Keystore, Signing Certificate, version metadata or Release workflow change was included in the PR diff. No Official APK/GitHub Release was published.
 - **Not yet accepted visually:** physical-device testing remains pending until an authorized newer update is installed. Current local vector artwork remains a structural approximation and is not pixel-perfect against the supplied high-detail cityscape/mascot references.
 - Full changed-file inventory and evidence are in [RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md](RAIN_UI_REDESIGN_PR85_REPORT_2026-12-01.md).
+
+
+## 15. Current integrated visual status — 2026-12-04
+
+- PR #85 is merged; its exact-head Android Build #1185 passed. The current integrated main commit `f9491d79df3d462db8becd4bef59e9aa2004ca57` also passed Android Build #1419.
+- All app-owned UI surfaces covered by the approved implementation remain in the integrated baseline. This does not establish visual acceptance on the owner's phone.
+- The local vector artwork remains a structural approximation and is not pixel-perfect against the supplied high-detail cityscape/mascot references. Record this as a known visual gap; do not label it complete or silently introduce unapproved artwork.
+- Actual contrast, Thai/English typography, font scaling, responsive layout, touch targets, TalkBack, popup/menu appearance and mascot review remain in the one consolidated Phase 6 physical-device pass after the next authorized update is installed.

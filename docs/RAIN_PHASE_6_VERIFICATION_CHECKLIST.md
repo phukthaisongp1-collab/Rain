@@ -1,12 +1,12 @@
 # RAIN Browser — Phase 6 Consolidated Verification Checklist
 
-- **Current integrated baseline:** `main` at `f57b5d34c15a6fcadef2a62ce914c0553ad4ccd4` (PR #87 merged).
-- **Latest Player source:** PR #87 tested head `a4334cb0b7ae947b774698fb3d1524f31ae144b6`; Android Build #1294 / run `46724898697` passed on that exact head.
-- **Latest integrated documentation CI before this synchronization:** PR #88 head `72513aa6ef092637dda0892f1ce1748d3dd9499f`; Android Build #1305 / run `46730466951` passed all stages. The new documentation synchronization requires a fresh exact-head CI run.
-- **Target:** Physical Android device; perform one consolidated acceptance pass only after an authorized newer update is installed over the existing app.
+- **Current integrated baseline:** `main` at `f9491d79df3d462db8becd4bef59e9aa2004ca57` (PR #93 merged; includes PR #87 and later integrated work).
+- **Latest Player source:** PR #93 merged at `f9491d79df3d462db8becd4bef59e9aa2004ca57`; Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` passed on that exact merge commit.
+- **Latest PR #95 pre-version CI:** Android Build #1432 / run `47202065038` passed on exact head `ddd9bb83e2b2690ac32aeb53c704cc74edac9c77`. Gradle version metadata has since been prepared for 0.1.9 / code 10, so a fresh exact-head CI run is required.
+- **Target:** Physical Android device; perform one consolidated acceptance pass only after the single authorized higher-version update is installed over the existing app.
 - **Status:** Prepared; physical-device execution has not started.
 - **Execution order:** Complete implementation → pass exact-head automated verification → obtain approval and prepare a newer update candidate → install as an upgrade → record installed version/build → run batches A–F.
-- **Important version gate:** current main metadata remains versionName `0.1.7` / versionCode `8`, and the owner's previously confirmed phone installation predates PR #87. Do not try to install the same versionCode as an update. A higher version/build and any associated version/release preparation require explicit approval; do not change metadata or the Release workflow implicitly.
+- **Important version gate:** owner-confirmed installed app and current main metadata are versionName `0.1.8` / versionCode `9`. PR #95 now prepares candidate source metadata as `0.1.9` / versionCode `10`; the signed candidate is not yet built. Do not install a same-versionCode artifact as an update.
 - **Rule:** Record actual result, device/OS/WebView version, evidence, and defect ID. Never mark a test passed based on source review or CI alone.
 
 ## Mandatory pre-test gate — complete before Batch A–F
@@ -14,13 +14,13 @@
 
 **Do not start physical-device testing until every gate below is satisfied.** This is a required sequence, not optional guidance.
 
-- [x] **Gate 1 — Implementation complete:** approved Chrome-like Menu, H-02 homepage, Neon UI PR #85, and Player/Offline PR #87 source scopes are integrated in the current main baseline. Their historical exact-head CI evidence and current trackers/specifications are recorded. Physical-device acceptance remains a separate gate. No per-feature physical-device test cycle is required during development.
-- [ ] **Gate 2 — Automated verification complete:** source review, required unit tests, lint, build/package checks, emulator/instrumentation checks, and GitHub Actions CI must pass for the latest exact PR #88 head. The last completed exact-head run recorded here is Build #1305 on the preceding head `72513aa6ef092637dda0892f1ce1748d3dd9499f`; later documentation commits changed the PR head. Check PR #88's current head/check-run before marking this gate passed.
+- [x] **Gate 1 — Implementation complete:** approved Chrome-like Menu, H-02 homepage, Neon UI PR #85, Player/Offline PR #87, and eight-method pipeline PR #93 source scopes are integrated in the current main baseline. Their historical exact-head CI evidence and current trackers/specifications are recorded. Physical-device acceptance remains a separate gate. No per-feature physical-device test cycle is required during development.
+- [x] **Gate 2 — Automated verification complete for current main baseline:** Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` passed on exact merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57`. If source or documentation changes are merged afterward, rerun CI on the new exact main commit before keeping this gate checked.
 - [ ] **Gate 3 — Authorized update candidate ready:** candidate version/build and package identity are confirmed; existing Android Keystore, Signing Certificate, application ID, user data compatibility, and Release workflow are preserved. Official APK/GitHub Release creation or publication requires separate explicit CEO approval.
 - [ ] **Gate 4 — App updated on the real device:** install the authorized candidate as an upgrade over the existing RAIN installation using the established signing/update process. Do not uninstall the existing app, clear app data, or change signing identity to bypass a failed upgrade.
 - [ ] **Gate 5 — Installed build identified:** record device model, Android version, WebView version, installed RAIN version/build, and candidate commit before running any batch.
 
-**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing. Older PR #77/PR #83 candidate gate snapshots are historical; use the current integrated baseline and exact PR #88 head recorded at the top of this checklist.
+**Hard stop:** If any gate is incomplete, keep all A–F execution rows as **Not run**. CI/emulator/instrumentation results must never be copied into the physical-device result column. If the upgrade fails, record a blocker and resolve it before testing. Older PR #77/PR #83/PR #88 candidate gate snapshots are historical; use the current integrated baseline and exact main commit recorded at the top of this checklist.
 
 ## Parallel test batches
 
@@ -425,4 +425,18 @@ Run these cases only after the authorized update is installed over the existing 
 
 **Evidence record:** attach fixture/site, method, source category (never full signed URL), device/API level, app build, observed result, log reason code and pass/fail. Record external-app availability and Media3 decoder/first-frame evidence. Never include cookies, authorization headers, tokenized URLs or personal page data in the evidence.
 
-**Gate:** all E73–E83 remain Not run until the authorized update is installed. This is separate from PR #93 GitHub source completion and CI.
+**Gate:** all E73–E87 remain Not run until the authorized update is installed. This is separate from PR #93 GitHub source completion and CI.
+
+
+## Current pre-update status — 2026-12-04
+
+- PR #93 is merged; Android Build #1419 and Signed Release Verification #34 passed on exact main merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57`.
+- The owner confirmed RAIN Browser 0.1.8 / versionCode 9 is installed. The signed artifact from run #34 is also 0.1.8 / code 9 and is not a higher-version update.
+- Next candidate target is planned as 0.1.9 / versionCode 10. Do not change version metadata or prepare the signed candidate until the pre-update source audit and all GitHub-only work are complete.
+- Website acceptance for all seven selected sites and every physical-device batch remain Not run. They start only after the single higher-version candidate is installed and its build/version recorded.
+- See [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md) for the ordered pre-update gate and remaining work.
+
+
+## Candidate signing/version gate — 2026-12-04
+
+The current `.github/workflows/android-release.yml` hardcodes versionName `0.1.8` / versionCode `9` in both APK verification and release-asset preparation. A 0.1.9 / code 10 candidate cannot pass this signed workflow unless the existing workflow changes. Since the owner rule prohibits Release workflow changes, keep Gate 3 unchecked. A local Termux signing route or separate candidate workflow alone does not prevent the existing main-push workflow from failing on a version bump. The only route to merge 0.1.9 / code 10 and keep main CI green is explicit owner approval for a version-only update to the expected version/asset literals while preserving the existing workflow structure. Otherwise, do not change version metadata.

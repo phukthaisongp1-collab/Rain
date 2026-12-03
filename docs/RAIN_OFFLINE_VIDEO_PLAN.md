@@ -3,8 +3,8 @@
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android
 - **Document status:** แผน Offline Video เดิมและ task OV-01–OV-19 คงประวัติเดิม; เพิ่ม scope OV-20–OV-32 สำหรับ YouTube-like shared Player, Playback Takeover และ HLS Package ตามอนุมัติ CEO 2026-12-01
-- **Implementation status:** Existing MP4/WebM Offline path remains in place. PR #83 now contains the HLS VOD/Live Package source implementation and critical-path review fixes; source and documentation are synchronized on the current PR #83 branch. The latest exact-head Android Build on PR #83 must be green before GitHub development is considered complete; use the live PR checks as the source of truth. Physical-device acceptance remains deferred until the authorized 0.1.7 update is installed. Consolidated candidate PR #77 previously passed Build #854 on source head d633ea4a98604d5112161a833b7a6189179fd365; the later exact candidate Build #858 (46427298896, head b82700515c4af3fb7d15d03dd556efb6d4d1ac54) passed Lint, Debug APK, Unit Tests and Android 16 instrumentation but failed the final 30-second process smoke check. Logs showed UpdateGateActivity active in ActivityManager while pidof returned empty at the first sample; no app fatal exception/process-death event was found. A ps fallback was added to the smoke script. The current exact-head CI status is tracked by PR #77 checks. PRs #75 and #76 were closed without merge after consolidation into PR #77.
-- **Last updated:** 2026-12-01
+- **Implementation status:** Offline MP4/WebM and HLS VOD/Live Package source work is integrated in `main` through PR #83 and PR #87. The online eight-method detection pipeline is integrated through PR #93. Android Build #1419 and Signed Release Verification #34 passed on exact main merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57`. All actual-source, package, playback, lifecycle, background/reboot/OEM and website acceptance remains pending the single higher-version physical-device update. See the current readiness report for the ordered pre-update gate.
+- **Last updated:** 2026-12-04
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
 - **Working rules:** [RAIN_WORKING_RULES_AND_TRACKING.md](RAIN_WORKING_RULES_AND_TRACKING.md)
 - **Physical-device acceptance:** [RAIN_PHASE_6_VERIFICATION_CHECKLIST.md](RAIN_PHASE_6_VERIFICATION_CHECKLIST.md)
@@ -793,3 +793,12 @@ The Online detection pipeline is tracked separately in RAIN_PLAYER_EIGHT_METHOD_
 - Current implementation and test status is recorded in the master tracker Section 48.3 and the current handoff Section 16. Exact-head CI remains the GitHub completion gate; real-device acceptance remains post-update only.
 - This Online pipeline does not authorize a change to Offline Save consent, package validation, storage, repository state transitions or the established Release workflow.
 
+
+
+## 30. Current integrated Offline Video status — 2026-12-04
+
+- The approved Offline Video and shared Player implementation through PR #83/#87 is integrated in `main`; PR #93 adds only the online eight-method detection pipeline and reuses the same shared Player. It does not alter Offline Save consent, package validation, storage, retention or repository state transitions.
+- Android Build #1419 and Signed Release Verification #34 passed on exact main merge commit `f9491d79df3d462db8becd4bef59e9aa2004ca57`.
+- The actual-device acceptance cases remain Not run: full MP4/WebM/HLS source completion, package graph/readiness, alternate audio/subtitle renditions, Live capture/recovery, offline playback, notifications, background completion, reboot, low storage, process death and OEM restrictions.
+- Public distribution remains blocked by the separate LGPL corresponding-source/relinking and codec-patent review. Do not change Release workflow or claim legal clearance.
+- The owner-confirmed installed app is 0.1.8 / code 9. The next planned candidate is 0.1.9 / code 10; prepare only after the pre-update audit is complete, then run one consolidated Phase 6 pass.

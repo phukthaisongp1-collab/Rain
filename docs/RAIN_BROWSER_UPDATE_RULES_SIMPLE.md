@@ -1,8 +1,8 @@
 # กฎการอัปเดตแอป RAIN Browser (ฉบับเข้าใจง่าย)
 
-วันที่ปรับปรุง: 2 ธันวาคม 2026  
-สถานะผู้ใช้เดิมที่ยืนยันไว้: 0.1.5  
-Candidate ปัจจุบัน: 0.1.8 (versionCode 9)  
+วันที่ปรับปรุง: 4 ธันวาคม 2026  
+สถานะเวอร์ชันที่เจ้าของยืนยันว่าติดตั้งอยู่: 0.1.8 (versionCode 9)  
+Candidate ถัดไป: 0.1.9 (versionCode 10) — เตรียม metadata ใน PR #95 แล้ว; รอ exact-head CI และ signed artifact  
 PR #89: Merged
 
 เอกสารนี้เป็นกฎอ้างอิงสำหรับเจ้าของโครงการ, PM และ Developer ทุกคน หากจะเปลี่ยนกฎข้อใด ต้องได้รับอนุมัติจากเจ้าของโครงการก่อน
@@ -163,3 +163,36 @@ This standing authorization supersedes older blanket wording that would require 
 - การพัก Auto Update ไม่ได้ยกเลิกข้อกำหนด CI, signature verification, source/license review หรือข้อจำกัดการเผยแพร่สาธารณะ
 
 **สถานะเป้าหมายปัจจุบัน:** RAIN Browser 0.1.8 (versionCode 9) เป็น APK สำหรับดาวน์โหลดและติดตั้งด้วยตนเอง เมื่อ Signed Release Verification และการตรวจสอบไฟล์จริงผ่านครบถ้วน
+
+
+## 11. สถานะเตรียมอัปเดตหลัง PR #93 — 4 ธันวาคม 2026
+
+- เจ้าของยืนยันว่าโทรศัพท์ติดตั้ง RAIN Browser 0.1.8 / versionCode 9 อยู่แล้ว
+- PR #93 Merge เข้า `main` ที่ `f9491d79df3d462db8becd4bef59e9aa2004ca57` แล้ว
+- Android Build #1419 และ Signed Release Verification #34 ผ่านบน Merge Commit เดียวกัน โดย Signed Release workflow ตรวจ certificate SHA-256 ที่กำหนด, applicationId และ version metadata สำเร็จ
+- Signed artifact ดังกล่าวยังเป็น 0.1.8 / code 9 จึงไม่ใช่การอัปเดตที่สูงกว่าแอปบนโทรศัพท์ และห้ามใช้เป็น Candidate อัปเดตครั้งถัดไป
+- งาน pre-update audit ข้อ 1–5 เสร็จแล้ว โดย Android Build #1432 ผ่านบน PR #95 head ก่อน version bump; เจ้าของสั่งเตรียมแอปให้อัปเดต จึงเริ่มเตรียม Candidate 0.1.9 / code 10 ตาม standing authorization ในข้อ 9
+- ยังคงใช้ APK ที่ดาวน์โหลดและติดตั้งด้วยตนเอง; Auto Update development/testing remains paused. ห้ามเปลี่ยน Feature Flag, Launcher Activity หรือ updater runtime behavior
+- ก่อนติดตั้งต้องเปรียบเทียบ Signing Certificate SHA-256 ของแอปที่ติดตั้งจริงกับ fingerprint ที่ workflow คาดหวัง ห้ามถอนการติดตั้งหรือล้างข้อมูล
+- ไม่ได้เผยแพร่ Official APK/GitHub Release; ขั้นตอนเตรียม Release assets และ Publish ถูก Skip ใน workflow
+- เงื่อนไข LGPL corresponding-source/relinking, same-location source offer, notice/terms และ codec-patent ยังคงเป็น public-distribution gate แยกต่างหาก
+
+
+### 11.1 Candidate version/signing process conflict — resolved by owner approval, 4 ธันวาคม 2026
+
+- `.github/workflows/android-release.yml` ยังคงล็อก `EXPECTED_VERSION_CODE=9`, `EXPECTED_VERSION_NAME=0.1.8` และชื่อ APK/Release เป็น 0.1.8
+- หากเปลี่ยน Gradle เป็น 0.1.9 / code 10 โดยไม่แก้ workflow เดิม ขั้น Signed Release Verification จะ Fail; แต่การแก้ workflow เดิมขัดกับกฎที่ห้ามเปลี่ยน Release workflow
+- เจ้าของอนุมัติให้แก้เฉพาะ version-specific literals ใน workflow เดิม โดยคง Keystore/Certificate, applicationId, triggers, jobs, signing checks, artifact flow และ publication conditions เดิม
+- เนื่องจาก workflow เดิมทำงานบน Push เข้า `main` และตรวจค่ารุ่นแบบ Hardcode การเซ็นผ่าน Termux หรือเพิ่ม workflow แยกไม่ทำให้ workflow เดิมผ่านหลัง Merge version bump ได้
+- ได้ปรับเฉพาะค่า expected version, ชื่อ APK asset และ Release title/notes ใน `android-release.yml` บน PR #95 แล้ว โดยคงโครงสร้าง Trigger, Jobs, Signing checks และขั้นตอนทั้งหมดเดิม
+- Gradle metadata บน PR #95 ถูกเตรียมเป็น versionName `0.1.9` / versionCode `10`; ต้องผ่าน exact-head CI ก่อน Merge ตาม standing authorization ข้อ 9
+
+
+### 11.2 การเตรียม Candidate 0.1.9 — 4 ธันวาคม 2026
+
+- `app/build.gradle.kts` บน PR #95 ตั้งค่า versionName `0.1.9` / versionCode `10` แล้ว
+- Release Workflow บน PR #95 ปรับเฉพาะ version-specific literals ตามที่เจ้าของอนุมัติ; ไม่เปลี่ยนโครงสร้าง workflow
+- Android Build #1432 / run `47202065038` ผ่านบน PR head ก่อนเปลี่ยน Gradle; ต้องรอ CI รอบใหม่บน commit ที่รวม version bump
+- หลัง Merge เข้า `main` ให้ตรวจ Signed Release Verification artifact จาก workflow เดิม โดยต้องไม่สร้าง tag และต้องไม่มีการ Publish GitHub Release
+- Candidate ใช้สำหรับดาวน์โหลดและติดตั้งด้วยตนเองเท่านั้น; Auto Update ยังคงพักไว้
+- ก่อนติดตั้งจริง ต้องตรวจ certificate SHA-256 ของ APK และเปรียบเทียบกับ certificate ของแอปที่ติดตั้งบนโทรศัพท์ ห้ามถอนการติดตั้งหรือล้างข้อมูล

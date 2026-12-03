@@ -1,6 +1,6 @@
 # RAIN Browser — Search Homepage Specification
 
-- Status: Original H-01 custom homepage shipped in RAIN 0.1.6. CEO-approved follow-up H-02 (2026-12-01) supersedes its homepage presentation: use the live Google Search website as the forced homepage; implementation is tracked in PR for RAIN 0.1.7.
+- Status: H-01 shipped historically in 0.1.6. CEO-approved H-02 (forced live Google Search homepage) is integrated in `main` through PR #81; exact main CI passed after merge. Physical-device acceptance remains pending.
 - Approved: 2026-11-30
 - Implementation branch: `integration/rain-0.1.6-candidate` (consolidated from the homepage feature branch)
 - Base: `feature/chrome-like-menu-implementation`
@@ -129,3 +129,11 @@ The CEO selected the original Google Search website as the RAIN homepage after r
 - Target workstream: RAIN 0.1.7 follow-up.
 - Source entry points: `MainActivity.createTab()`, persisted-tab fallback, `loadHome()`, and the shared homepage loader.
 - Search Engine setting and `BrowserUrlResolver` are intentionally retained; no SettingsRepository behavior change is authorized.
+
+
+## 11. Current H-02 integration status — 2026-12-04
+
+- H-02 is integrated in `main`: New Tab, Home button and RAIN logo use the live Google Search website; the Google/DuckDuckGo setting continues to control address-bar plain-text searches and persists as specified.
+- The current integrated main commit `f9491d79df3d462db8becd4bef59e9aa2004ca57` passed Android Build #1419. Earlier PR #81 exact post-merge checks are retained in the master tracker history.
+- The owner-confirmed installed app is 0.1.8 / code 9. Real-device checks for homepage navigation, saved-tab restoration, provider persistence, Thai/English query behavior, keyboard/layout and TalkBack remain in Phase 6 after one higher-version update is installed.
+- H-01 custom homepage requirements remain historical only where H-02 explicitly supersedes them; do not reintroduce the old custom search UI or reserved information slots without a new approved specification.

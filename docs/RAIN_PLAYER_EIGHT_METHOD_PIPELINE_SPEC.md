@@ -2,10 +2,10 @@
 
 - **Repository:** `phukthaisongp1-collab/Rain`
 - **Platform:** Android / Android WebView
-- **Status:** Owner-approved implementation specification. PR #93 is under active source/test hardening; it is not complete until exact-head CI and integrated acceptance evidence pass.
+- **Status:** Owner-approved implementation is merged through PR #93 to `main`; exact-merge Android Build #1419 and Signed Release Verification #34 passed. Seven-site and physical-device acceptance remain pending.
 - **Related specification:** [RAIN_VIDEO_PLAYER_SPEC.md](RAIN_VIDEO_PLAYER_SPEC.md)
 - **Master tracker:** [RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md](RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md)
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-04
 
 ## 1. Owner-approved objective
 
@@ -355,3 +355,13 @@ This entry records source-level corrections made after the Section 10 audit. It 
 - **Method 5 hardening included in this head:** external-player preflight rejects `text/*` responses and HTML/XML/JSON-style response prefixes even when the server labels the body as generic binary data. Regression fixtures also verify malformed/mislabeled web payloads, valid binary prefixes and empty response prefixes.
 - **PR #93:** remains open and unmerged. This CI result does not authorize merging, publishing an Official APK or changing signing/release configuration.
 - **Remaining acceptance:** website-specific compatibility and physical-device testing have not been performed; keep them separate from GitHub CI and perform device testing only after an authorized update is installed.
+
+
+## 13. Integrated implementation and verification status — 2026-12-04
+
+- PR #93 is merged to `main` at `f9491d79df3d462db8becd4bef59e9aa2004ca57`.
+- Android Build #1419 / run `47009008383` passed lint, debug APK assembly, unit tests, KVM, Android 16 instrumentation, install/launch smoke and diagnostics upload on the exact merge commit.
+- The eight strategies are integrated in the approved order. Method 3 remains exact-active-source correlation only; method 4 remains same-origin HTTPS origin-root Referer only; method 5 is consent-based external fallback and is not native RAIN playback; method 6 is same-origin iframe only; method 7 is limited to reviewed RAIN-owned Video.js/JW Player/hls.js/Shaka adapters; method 8 maps only exact GET fetch/XHR Blob sources. Cross-origin iframe, opaque Blob/MSE reconstruction, DASH/DRM and arbitrary extensions/userscripts remain unsupported by design.
+- Pipeline cancellation, stale callback protection, bounded timeouts, actual playback evidence gate and matching website restoration are covered by the merged implementation and automated test suite. CI passing is not a substitute for actual website playback.
+- Seven selected websites remain Not run in RAIN Browser. Physical-device acceptance remains Not run until one higher-version update is installed and its build is recorded.
+- The signed Actions artifact from the merge workflow is 0.1.8 / code 9; the owner already has 0.1.8 installed. Next candidate target 0.1.9 / code 10 is planned but must not be set until the pre-update audit is complete.
