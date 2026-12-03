@@ -31,7 +31,7 @@
 | Signed artifact | `rain-signed-release-apk`, artifact ID `15672279538`, 7,208,752 bytes, expires 2026-12-17 |
 | Signed APK identity | `com.rain.browser`, versionName `0.1.8`, versionCode `9` |
 | Certificate check | CI verified expected SHA-256 `d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592` |
-| Official Release | No new Official Release for the 0.1.8/PR #93 candidate; the repository's older v0.1.6 release remains the only published release |
+| Official Release | No new Official Release for the 0.1.8/PR #93 candidate; the older v0.1.6 release remains the only published release |
 
 **Important:** The signed artifact from run #34 is still 0.1.8 / code 9. It is not a higher-version update for the owner's installed 0.1.8 / code 9 and must not be presented as the next update. The CI certificate check confirms the workflow's pinned certificate; a direct comparison with the certificate of the installed phone app has not yet been recorded.
 
