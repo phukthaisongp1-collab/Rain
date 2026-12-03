@@ -23,7 +23,7 @@
 | Item | Verified state |
 |---|---|
 | `main` | `f9491d79df3d462db8becd4bef59e9aa2004ca57` |
-| Open pull requests | No implementation PRs; PR #95 is the documentation-only readiness sync |
+| Open pull requests | PR #95 prepares the 0.1.9 / code 10 update candidate, synchronizing docs, approved workflow literals and Gradle version metadata |
 | PR #93 | Merged to `main` at the current merge commit |
 | PR #94 | Documentation plan/tracker merged at `851e97674e4bccccc3d42e260459a3a0ccd0f646` |
 | Android Build | #1419 / run [47009008383](https://github.com/phukthaisongp1-collab/Rain/actions/runs/47009008383) — success on exact main merge SHA |
