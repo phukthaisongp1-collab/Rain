@@ -380,3 +380,10 @@ This section supersedes stale 0.1.7 / PR-open status snapshots above while prese
 - RAIN Player website acceptance (seven sites) and all physical-device Phase 6 batches remain Not run until the one authorized higher-version candidate is installed and recorded.
 - Public distribution remains blocked by the open LGPL corresponding-source/relinking, same-location source offer, notice/terms and codec-patent gates. Do not bypass these or change the Release workflow.
 - Follow [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md) for the ordered pre-update work queue. Do not start device tests early or create interim phone updates.
+
+
+### Candidate version/signing gate — 2026-12-04
+
+- The existing `.github/workflows/android-release.yml` hardcodes versionName `0.1.8` / versionCode `9` in verification and release-asset steps. A 0.1.9 / code 10 Gradle change would fail Signed Release Verification unless those workflow values change.
+- The owner rule prohibits changing the existing Release workflow. Do not modify workflow or version metadata to work around this conflict.
+- Candidate preparation is blocked pending an owner decision between the original Termux signing route, a separately authorized candidate-only workflow that leaves `android-release.yml` untouched, or an explicit narrow revision to the workflow-change prohibition.
