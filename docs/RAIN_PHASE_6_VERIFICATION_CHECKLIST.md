@@ -425,7 +425,7 @@ Run these cases only after the authorized update is installed over the existing 
 
 **Evidence record:** attach fixture/site, method, source category (never full signed URL), device/API level, app build, observed result, log reason code and pass/fail. Record external-app availability and Media3 decoder/first-frame evidence. Never include cookies, authorization headers, tokenized URLs or personal page data in the evidence.
 
-**Gate:** all E73–E83 remain Not run until the authorized update is installed. This is separate from PR #93 GitHub source completion and CI.
+**Gate:** all E73–E87 remain Not run until the authorized update is installed. This is separate from PR #93 GitHub source completion and CI.
 
 
 ## Current pre-update status — 2026-12-04
