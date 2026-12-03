@@ -183,4 +183,6 @@ This standing authorization supersedes older blanket wording that would require 
 - `.github/workflows/android-release.yml` ยังคงล็อก `EXPECTED_VERSION_CODE=9`, `EXPECTED_VERSION_NAME=0.1.8` และชื่อ APK/Release เป็น 0.1.8
 - หากเปลี่ยน Gradle เป็น 0.1.9 / code 10 โดยไม่แก้ workflow เดิม ขั้น Signed Release Verification จะ Fail; แต่การแก้ workflow เดิมขัดกับกฎที่ห้ามเปลี่ยน Release workflow
 - **ห้ามแก้ workflow, version metadata หรือเริ่ม Build Candidate** จนกว่าเจ้าของจะเลือกแนวทางเซ็น APK ที่รักษา Keystore/Certificate เดิมและไม่ละเมิดข้อจำกัด Release workflow
-- แนวทางที่ต้องให้เจ้าของตัดสินใจ: ใช้ขั้นตอน Termux เดิมกับ Keystore เดิม, อนุญาต workflow Candidate-only แยกต่างหากที่ไม่แก้ `android-release.yml`, หรือแก้ข้อห้ามเฉพาะส่วน version-specific values อย่างชัดเจน
+- เนื่องจาก workflow เดิมทำงานบน Push เข้า `main` และตรวจค่ารุ่นแบบ Hardcode การเซ็นผ่าน Termux หรือเพิ่ม workflow แยกไม่ทำให้ workflow เดิมผ่านหลัง Merge version bump ได้
+- ทางเดียวที่จะ Merge 0.1.9 / code 10 โดยรักษา CI ของ main ให้ผ่าน คือเจ้าของอนุมัติให้แก้เฉพาะค่า expected version, ชื่อ APK asset และ Release title/notes ใน `android-release.yml` โดยคงโครงสร้าง Trigger, Jobs, Signing checks และขั้นตอนทั้งหมดเดิม
+- หากเจ้าของไม่อนุมัติข้อยกเว้นนี้ ต้องคง versionName/versionCode เดิมและหยุดการเตรียม Candidate
