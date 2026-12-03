@@ -2,11 +2,11 @@
 
 - **Current integrated baseline:** `main` at `f9491d79df3d462db8becd4bef59e9aa2004ca57` (PR #93 merged; includes PR #87 and later integrated work).
 - **Latest Player source:** PR #93 merged at `f9491d79df3d462db8becd4bef59e9aa2004ca57`; Android Build #1419 / run `47009008383` and Signed Release Verification #34 / run `47009008591` passed on that exact merge commit.
-- **Latest integrated documentation CI before this synchronization:** PR #88 head `72513aa6ef092637dda0892f1ce1748d3dd9499f`; Android Build #1305 / run `46730466951` passed all stages. The new documentation synchronization requires a fresh exact-head CI run.
+- **Latest PR #95 pre-version CI:** Android Build #1432 / run `47202065038` passed on exact head `ddd9bb83e2b2690ac32aeb53c704cc74edac9c77`. Gradle version metadata has since been prepared for 0.1.9 / code 10, so a fresh exact-head CI run is required.
 - **Target:** Physical Android device; perform one consolidated acceptance pass only after the single authorized higher-version update is installed over the existing app.
 - **Status:** Prepared; physical-device execution has not started.
 - **Execution order:** Complete implementation → pass exact-head automated verification → obtain approval and prepare a newer update candidate → install as an upgrade → record installed version/build → run batches A–F.
-- **Important version gate:** owner-confirmed installed app and current main metadata are versionName `0.1.8` / versionCode `9`. The next candidate is planned as `0.1.9` / versionCode `10` but has not been prepared. Do not install a same-versionCode artifact as an update; do not change version metadata until the pre-update readiness queue is complete.
+- **Important version gate:** owner-confirmed installed app and current main metadata are versionName `0.1.8` / versionCode `9`. PR #95 now prepares candidate source metadata as `0.1.9` / versionCode `10`; the signed candidate is not yet built. Do not install a same-versionCode artifact as an update.
 - **Rule:** Record actual result, device/OS/WebView version, evidence, and defect ID. Never mark a test passed based on source review or CI alone.
 
 ## Mandatory pre-test gate — complete before Batch A–F
