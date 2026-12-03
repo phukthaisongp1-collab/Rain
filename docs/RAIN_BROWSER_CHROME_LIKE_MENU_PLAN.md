@@ -1179,3 +1179,17 @@ This section supersedes the source-head and method-5 details in Section 48.2 whi
 - **Current head:** documentation is being synchronized after the source changes. Exact-head CI has not yet run on the latest source head; earlier Build #1352 and #1355 results are historical and do not satisfy the final gate.
 - **Physical-device acceptance:** Not run. Batch G E73–E85 remains post-update only.
 - **PR #93:** Draft/open/unmerged. Do not merge, publish an Official APK, change app identity/signing or alter Release workflow without separate approval.
+
+
+## 49. Current integrated baseline and one-update readiness — 2026-12-04
+
+This dated status supersedes earlier 0.1.7 / PR-open snapshots while preserving them as history.
+
+- Owner-confirmed installed app: RAIN Browser 0.1.8 / versionCode 9.
+- Current `main`: `f9491d79df3d462db8becd4bef59e9aa2004ca57`; PR #93 is merged and no PRs are open.
+- Android Build #1419 and Signed Release Verification #34 passed on the exact merge commit. The signed artifact is 0.1.8 / code 9, not an update for the installed 0.1.8.
+- RAIN Player's eight-method pipeline is integrated. Its conditional/fail-closed limitations remain; all seven website acceptance cases and physical-device Phase 6 remain Not run.
+- The next candidate is planned as 0.1.9 / versionCode 10. No version metadata change or candidate build has started. Complete the source/spec audit and all GitHub-only work before preparing the single phone update.
+- Auto Update development/testing remains paused. Preserve the existing Keystore, certificate, application ID, Release workflow, data and security boundaries.
+- Public Official APK/GitHub Release remains blocked by the open LGPL corresponding-source/relinking and codec-patent review; no public Release was created.
+- Authoritative pre-update work queue: [RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md](RAIN_BROWSER_PRE_UPDATE_READINESS_2026-12-04.md).
