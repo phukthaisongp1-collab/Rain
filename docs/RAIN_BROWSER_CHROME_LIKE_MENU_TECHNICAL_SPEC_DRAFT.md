@@ -405,3 +405,11 @@ This status supersedes the earlier research/design snapshots in Sections 10 and 
 - Current status: P5-06 implementation and automated CI are complete for GitHub development. This is not a security sign-off or actual-provider compatibility sign-off.
 - Still required on the physical device after authorized 0.1.7 installation: confirm the installed WebView provider renders the MHTML archive and embedded resources through the private content URI; verify no external network/navigation escape; verify missing/deleted archive behavior, delete-while-open behavior, provider non-accessibility to external packages, and ordinary browser WebView security settings.
 - Do not change normal WebView security policy, use file://, or transport MHTML through WebViewAssetLoader. Any newly discovered provider/security issue must be recorded and reviewed rather than bypassed.
+
+
+## 19. Current integrated menu / browser implementation status — 2026-12-04
+
+- The approved Chrome-like Menu implementation and related browser features are integrated in `main`; the current main commit `f9491d79df3d462db8becd4bef59e9aa2004ca57` passed Android Build #1419.
+- Automated CI and source integration do not replace Phase 6 acceptance for menu ordering/actions, tabs/Tab Groups/Recently Closed, bookmarks/history, DownloadManager behavior, Find in Page, Print/Share, Saved Pages MHTML rendering/security, permissions, navigation and tab-session restoration.
+- Translate Page and Reading Mode remain explicitly deferred and must not be added as active menu actions in this workstream.
+- Physical-device and accessibility acceptance remains pending until the single authorized higher-version candidate is installed. Do not start separate device cycles for individual features.
