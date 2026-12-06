@@ -17,7 +17,7 @@ class DirectVideoTransferEngineTest {
     @Test
     fun metadataProbeValidatesMimeBeforeTransferDestinationIsSelected() {
         val payload = mp4Payload()
-        val server = startServer(response(200, payload, "video/mp4", "ETag: \"probe-v1\"\\r\\n"))
+        val server = startServer(response(200, payload, "video/mp4", "ETag: \"probe-v1\"\r\n"))
         try {
             val metadata = DirectVideoTransferEngine(allowLoopbackForTests = true).probe(
                 sourceUrl = server.url + "/signed-resource?sig=opaque",
