@@ -223,6 +223,66 @@ class DirectVideoTransferEngineTest {
     }
 
     @Test
+    fun followsSameOriginRedirectAndKeepsAuthorizedRequestContext() {
+        val payload = mp4Payload()
+        val server = startServerSequence { url ->
+            listOf(
+                "HTTP/1.1 302 Found\\r\\nLocation: $url/final.mp4\\r\\n" +
+                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+                response(200, payload, "video/mp4").decodeToString()
+            )
+        }
+        val directory = Files.createTempDirectory("rain-direct-same-origin-redirect").toFile()
+        try {
+            val context = AuthorizedMediaRequestContext.create(
+                pageUrl = server.url + "/watch",
+                mediaUrl = server.url + "/video.mp4",
+                candidateFingerprint = "same-origin-redirect",
+                tabId = "same-origin-tab",
+                cookieHeader = "session=same-origin",
+                userAgent = "RAIN Test Agent"
+            )
+            val result = DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                sourceUrl = server.url + "/video.mp4",
+                stagingFile = File(directory, "video.mp4.part"),
+                managedDirectory = directory,
+                expectedMimeType = "video/mp4",
+                requestContext = context,
+                cancellation = MediaRequestCancellation()
+            )
+
+            assertEquals(payload.size.toLong(), result.bytesWritten)
+            val requests = server.request.get().split("\\n---REQUEST---\\n")
+            assertEquals(2, requests.size)
+            assertTrue(requests.all { it.contains("Cookie: session=same-origin") })
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsRedirectChainThatExceedsConfiguredLimit() {
+        val server = startServerSequence { url ->
+            (0..5).map { index ->
+                "HTTP/1.1 302 Found\\r\\nLocation: $url/redirect-$index\\r\\n" +
+                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+            }
+        }
+        try {
+            assertThrows(java.io.IOException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).probe(
+                    sourceUrl = server.url + "/start.mp4",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+            assertEquals(6, server.request.get().split("\\n---REQUEST---\\n").size)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun mapsAuthorizationAndExpiredHttpResponsesWithoutBypass() {
         listOf(401, 403).forEach { code ->
             val server = startServer("HTTP/1.1 $code Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
