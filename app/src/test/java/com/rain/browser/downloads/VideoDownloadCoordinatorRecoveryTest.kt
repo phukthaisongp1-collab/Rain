@@ -127,10 +127,10 @@ class VideoDownloadCoordinatorRecoveryTest {
                     socket.soTimeout = 5_000
                     val reader = socket.getInputStream().bufferedReader()
                     while (reader.readLine().orEmpty().isNotEmpty()) Unit
-                    val headers = "HTTP/1.1 200 OK\\r\\n" +
-                        "Content-Type: video/mp4\\r\\n" +
-                        "Content-Length: ${payload.size}\\r\\n" +
-                        "Connection: close\\r\\n\\r\\n"
+                    val headers = "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: video/mp4\r\n" +
+                        "Content-Length: ${payload.size}\r\n" +
+                        "Connection: close\r\n\r\n"
                     socket.getOutputStream().apply {
                         write(headers.toByteArray())
                         write(payload)
