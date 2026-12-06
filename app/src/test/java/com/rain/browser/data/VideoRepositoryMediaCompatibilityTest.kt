@@ -182,6 +182,47 @@ class VideoRepositoryMediaCompatibilityTest {
         }
     }
 
+
+    @Test
+    fun directPausePreservesManagedCheckpointForReauthorizedResume() {
+        val directory = Files.createTempDirectory("rain-direct-pause-state").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://media.example/movie.mp4?rain_source=pause-fingerprint",
+                title = "Pause sample",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 1L
+            )
+            val destination = File(directory, "movie.mp4")
+            val staging = com.rain.browser.downloads.ManagedVideoFileReplacement.stagingFile(destination)
+            staging.writeBytes(ByteArray(8) { it.toByte() })
+            assertNotNull(repository.startDirectTransfer(
+                id = record.id,
+                destination = destination,
+                resumeOffset = 8L,
+                etag = "\"v1\"",
+                now = 2L
+            ))
+            assertNotNull(repository.updateDirectProgress(
+                id = record.id,
+                bytesDownloaded = 8L,
+                totalBytes = 32L,
+                etag = "\"v1\"",
+                now = 3L
+            ))
+
+            assertEquals(VideoStatus.PAUSED, repository.markDirectPaused(record.id)?.status)
+            val queued = repository.resetForRetry(record.id, now = 4L)
+            assertEquals(VideoStatus.QUEUED, queued?.status)
+            assertEquals(8L, queued?.bytesDownloaded)
+            assertEquals("\"v1\"", queued?.etag)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun createVerifyingRecord(
         repository: VideoRepository,
         directory: File
