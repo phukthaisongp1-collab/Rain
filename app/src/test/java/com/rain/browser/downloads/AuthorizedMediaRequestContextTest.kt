@@ -61,10 +61,10 @@ class AuthorizedMediaRequestContextTest {
             mediaUrl = "https://media.example/video.mp4",
             candidateFingerprint = "fingerprint",
             tabId = "tab-1",
-            cookieHeader = "session=secret\\r\\nX-Injected: yes",
+            cookieHeader = "session=secret\r\nX-Injected: yes",
             observedRequestUrl = "https://media.example/video.mp4",
-            observedAuthorization = "Bearer secret\\nInjected: yes",
-            userAgent = "RAIN\\r\\nInjected: yes",
+            observedAuthorization = "Bearer secret\nInjected: yes",
+            userAgent = "RAIN\r\nInjected: yes",
             nowMillis = 100L
         )
         val headers = context.headersFor("https://media.example/video.mp4", nowMillis = 101L)
