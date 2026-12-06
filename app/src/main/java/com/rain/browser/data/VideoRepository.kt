@@ -20,7 +20,10 @@ enum class VideoStatus {
     FAILED_CORRUPTED,
     CANCELED,
     MISSING,
-    PAUSED_STORAGE
+    PAUSED_STORAGE,
+    NEEDS_AUTHORIZATION,
+    SOURCE_EXPIRED,
+    REDIRECT_REJECTED
 }
 
 data class VideoRecord(
@@ -64,7 +67,8 @@ class VideoRepository(
         thumbnailUrl: String = "",
         mimeType: String = "",
         userConfirmedPermission: Boolean = false,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        redactSourceUrl: Boolean = false
     ): VideoRecord {
         require(userConfirmedPermission) { "User authorization confirmation is required before downloading media." }
         require(isSafeWebUrl(url)) { "Video source URL must be a valid HTTP(S) URL." }
@@ -75,7 +79,7 @@ class VideoRepository(
         val safeTitle = sanitizeDisplayTitle(title)
         val record = VideoRecord(
             id = UUID.randomUUID().toString(),
-            url = url,
+            url = if (redactSourceUrl) redactedSourceReference(url) else url,
             title = safeTitle,
             thumbnailUrl = thumbnailUrl,
             mimeType = mimeType.trim().take(MAX_MIME_LENGTH),
@@ -172,6 +176,101 @@ class VideoRepository(
             bytesDownloaded = maxOf(current.bytesDownloaded, bytesDownloaded),
             updatedAt = now
         ).also(::persist)
+    }
+
+    /** Starts a new in-memory Direct Video transfer without persisting its ephemeral request ID. */
+    fun startDirectTransfer(
+        id: String,
+        destination: File,
+        totalBytes: Long = -1L,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        if (totalBytes < -1L || now < 0L) return null
+        val current = get(id) ?: return null
+        if (current.status != VideoStatus.QUEUED ||
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination)
+        ) return null
+        return current.copy(
+            filePath = destination.canonicalPath,
+            bytesDownloaded = 0L,
+            sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
+            downloadId = null,
+            status = VideoStatus.DOWNLOADING,
+            etag = "",
+            lastModified = "",
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    /** Stores only transfer counters and safe HTTP validators; request credentials are never persisted. */
+    fun updateDirectProgress(
+        id: String,
+        bytesDownloaded: Long,
+        totalBytes: Long,
+        etag: String = "",
+        lastModified: String = "",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        if (bytesDownloaded < 0L || totalBytes < -1L || now < 0L) return null
+        val current = get(id) ?: return null
+        if (current.status != VideoStatus.DOWNLOADING || current.downloadId != null) return null
+        return current.copy(
+            bytesDownloaded = bytesDownloaded,
+            sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
+            etag = etag.take(MAX_HEADER_LENGTH).ifBlank { current.etag },
+            lastModified = lastModified.take(MAX_HEADER_LENGTH).ifBlank { current.lastModified },
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun markNeedsAuthorization(
+        id: String,
+        reason: String = "ต้องยืนยันสิทธิ์การเข้าถึงแหล่งวิดีโออีกครั้ง",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? = markDirectFailureState(id, VideoStatus.NEEDS_AUTHORIZATION, reason, now)
+
+    fun markSourceExpired(
+        id: String,
+        reason: String = "ลิงก์วิดีโอหมดอายุ กรุณาตรวจจับแหล่งสื่อใหม่",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? = markDirectFailureState(id, VideoStatus.SOURCE_EXPIRED, reason, now)
+
+    fun markRedirectRejected(
+        id: String,
+        reason: String = "แหล่งวิดีโอเปลี่ยนเส้นทางไปยังปลายทางที่ไม่อนุญาต",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? = markDirectFailureState(id, VideoStatus.REDIRECT_REJECTED, reason, now)
+
+    private fun markDirectFailureState(
+        id: String,
+        status: VideoStatus,
+        reason: String,
+        now: Long
+    ): VideoRecord? {
+        if (now < 0L) return null
+        val current = get(id) ?: return null
+        if (current.mimeType == HLS_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
+        ) return null
+        return current.copy(
+            status = status,
+            downloadId = null,
+            lastError = reason.trim().take(MAX_ERROR_LENGTH),
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun redactedSourceReference(rawUrl: String): String {
+        val uri = URI(rawUrl.trim())
+        require((uri.scheme.equals("https", true) || uri.scheme.equals("http", true)) &&
+            !uri.host.isNullOrBlank() && uri.rawUserInfo == null
+        ) { "Video source URL must be a valid HTTP(S) URL." }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(rawUrl.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return URI(uri.scheme.lowercase(), null, uri.host.lowercase(), uri.port, uri.path, "rain_source=$digest", null)
+            .toASCIIString()
     }
 
     fun markVerifying(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
