@@ -824,14 +824,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
             .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
-                if (source.candidateId.isNotBlank() && (
-                        webView.url.orEmpty() != source.pageUrl ||
-                            downloadMediaCandidates[webView]?.find(source.candidateId) == null
-                    )
-                ) {
-                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
                 val repository = videoRepository
                 if (repository == null) {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
@@ -961,6 +953,14 @@ class MainActivity : Activity(), WebViewCallbacks {
                     "RAIN จะตรวจสอบแหล่ง MP4/WebM โดยตรงก่อนเริ่มเก็บ และจะไม่ใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
+                if (source.candidateId.isNotBlank() && (
+                        webView.url.orEmpty() != source.pageUrl ||
+                            downloadMediaCandidates[webView]?.find(source.candidateId) == null
+                    )
+                ) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 val repository = videoRepository
                 val coordinator = videoDownloadCoordinator
                 if (repository == null || coordinator == null) {
