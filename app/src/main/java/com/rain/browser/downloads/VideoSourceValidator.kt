@@ -72,11 +72,10 @@ object VideoSourceValidator {
         rawUrl: String,
         allowLoopbackForTests: Boolean = false,
         requestHeaders: Map<String, String> = emptyMap(),
-        cancellation: MediaRequestCancellation? = null,
-        authorizedContext: AuthorizedMediaRequestContext? = null
+        cancellation: MediaRequestCancellation? = null
     ): ValidatedSource {
         if (!allowLoopbackForTests) {
-            return validateWithSecureTransport(rawUrl, requestHeaders, cancellation, authorizedContext)
+            return validateWithSecureTransport(rawUrl, requestHeaders, cancellation)
         }
         var current = validatePublicUrl(rawUrl, allowLoopbackForTests)
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
@@ -190,8 +189,7 @@ object VideoSourceValidator {
     private fun validateWithSecureTransport(
         rawUrl: String,
         requestHeaders: Map<String, String>,
-        cancellation: MediaRequestCancellation?,
-        authorizedContext: AuthorizedMediaRequestContext?
+        cancellation: MediaRequestCancellation?
     ): ValidatedSource {
         val source = validatePublicUrl(rawUrl, allowLoopbackForTests = false)
         cancellation?.throwIfCancelled()
@@ -200,8 +198,7 @@ object VideoSourceValidator {
             maximumBytes = CONTAINER_PREFIX_BYTES,
             accept = "video/*",
             requestHeaders = requestHeaders,
-            cancellation = cancellation,
-            authorizedContext = authorizedContext
+            cancellation = cancellation
         )
         require(response.statusCode == HttpURLConnection.HTTP_OK ||
             response.statusCode == HttpURLConnection.HTTP_PARTIAL
