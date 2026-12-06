@@ -692,8 +692,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 selected.hlsUrl,
                                 pageTitle,
                                 webView,
-                                selected.candidateId,
-                                pageUrlAtScan
+                                selected.candidateId?.let {
+                                    MediaCandidateSelection(webView, it, pageUrlAtScan)
+                                }
                             )
                         }
                     }
@@ -713,9 +714,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showHlsDownloadConfirmation(
         url: String,
         pageTitle: String,
-        sourceWebView: WebView? = null,
-        candidateId: String? = null,
-        expectedPageUrl: String? = null
+        selection: MediaCandidateSelection? = null
     ) {
         RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการเก็บ HLS ไว้ดูออฟไลน์")
@@ -724,21 +723,21 @@ class MainActivity : Activity(), WebViewCallbacks {
                     "โดยไม่ส่ง Cookie, Authorization หรือ Referer จากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและตรวจสอบ Playlist") { _, _ ->
-                if (sourceWebView != null && (
-                        sourceWebView.url.orEmpty() != expectedPageUrl ||
-                            candidateId?.let { downloadMediaCandidates[sourceWebView]?.find(it) } == null
-                    )
-                ) {
+                if (selection != null && !isMediaCandidateCurrent(selection)) {
                     Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
-                fetchAndParseHlsPlaylist(url, pageTitle)
+                fetchAndParseHlsPlaylist(url, pageTitle, selection)
             }
             .setNegativeButton(R.string.dialog_cancel, null)
             .show()
     }
 
-    private fun fetchAndParseHlsPlaylist(url: String, pageTitle: String) {
+    private fun fetchAndParseHlsPlaylist(
+        url: String,
+        pageTitle: String,
+        selection: MediaCandidateSelection? = null
+    ) {
         val progress = RainAlertDialogBuilder(this)
             .setTitle("กำลังตรวจสอบ HLS Playlist")
             .setMessage("กำลังดึง Playlist โดยไม่ใช้ข้อมูลเข้าสู่ระบบจากเว็บไซต์")
@@ -755,11 +754,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { (playlist, parsed) ->
                     when (parsed) {
-                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(playlist.finalUrl, pageTitle, parsed)
+                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(
+                            playlist.finalUrl,
+                            pageTitle,
+                            parsed,
+                            selection
+                        )
                         is HlsParsedPlaylist.Media -> showHlsMediaPlaylistSummary(
                             playlist.finalUrl,
                             pageTitle,
-                            parsed
+                            parsed,
+                            selection
                         )
                     }
                 }.onFailure { error ->
@@ -784,7 +789,8 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showHlsMasterPlaylistSummary(
         playlistUrl: String,
         pageTitle: String,
-        playlist: HlsParsedPlaylist.Master
+        playlist: HlsParsedPlaylist.Master,
+        selection: MediaCandidateSelection? = null
     ) {
         val details = buildString {
             appendLine("หน้า: $pageTitle")
@@ -801,13 +807,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             appendLine()
             append("RAIN จะเก็บคุณภาพและแทร็กที่รองรับทั้งหมดไว้ใน HLS Package")
         }
-        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details, selection)
     }
 
     private fun showHlsMediaPlaylistSummary(
         playlistUrl: String,
         pageTitle: String,
-        playlist: HlsParsedPlaylist.Media
+        playlist: HlsParsedPlaylist.Media,
+        selection: MediaCandidateSelection? = null
     ) {
         val totalDuration = playlist.segments.sumOf { it.durationSeconds }
         val encryptedSegments = playlist.segments.count { it.key?.method == "AES-128" }
@@ -826,18 +833,23 @@ class MainActivity : Activity(), WebViewCallbacks {
                 append("RAIN จะเริ่มเก็บ Live หลังจากคุณยืนยัน และสามารถกด “หยุดและบันทึก” จากการแจ้งเตือนได้")
             }
         }
-        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details, selection)
     }
 
     private fun showHlsPackageConfirmation(
         playlistUrl: String,
         pageTitle: String,
-        details: String
+        details: String,
+        selection: MediaCandidateSelection? = null
     ) {
         RainAlertDialogBuilder(this)
             .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
             .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
+                if (selection != null && !isMediaCandidateCurrent(selection)) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 val repository = videoRepository
                 if (repository == null) {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
