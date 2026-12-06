@@ -183,21 +183,24 @@ class VideoRepository(
         id: String,
         destination: File,
         totalBytes: Long = -1L,
+        resumeOffset: Long = 0L,
+        etag: String = "",
+        lastModified: String = "",
         now: Long = System.currentTimeMillis()
     ): VideoRecord? {
-        if (totalBytes < -1L || now < 0L) return null
+        if (totalBytes < -1L || resumeOffset < 0L || now < 0L) return null
         val current = get(id) ?: return null
         if (current.status != VideoStatus.QUEUED ||
             !ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination)
         ) return null
         return current.copy(
             filePath = destination.canonicalPath,
-            bytesDownloaded = 0L,
+            bytesDownloaded = resumeOffset,
             sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
             downloadId = null,
             status = VideoStatus.DOWNLOADING,
-            etag = "",
-            lastModified = "",
+            etag = etag.take(MAX_HEADER_LENGTH),
+            lastModified = lastModified.take(MAX_HEADER_LENGTH),
             lastError = "",
             updatedAt = now
         ).also(::persist)
@@ -699,15 +702,24 @@ class VideoRepository(
                 VideoStatus.REDIRECT_REJECTED
             ) || now < 0L
         ) return null
+        val stagingFile = current.filePath.takeIf { it.isNotBlank() }
+            ?.let { ManagedVideoFileReplacement.stagingFile(File(it)) }
+        val preserveAuthorizedResume = current.status == VideoStatus.NEEDS_AUTHORIZATION &&
+            current.bytesDownloaded > 0L &&
+            (current.etag.isNotBlank() || current.lastModified.isNotBlank()) &&
+            stagingFile != null &&
+            ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingFile) &&
+            stagingFile.isFile &&
+            stagingFile.length() == current.bytesDownloaded
         return current.copy(
-            bytesDownloaded = 0L,
+            bytesDownloaded = if (preserveAuthorizedResume) current.bytesDownloaded else 0L,
             downloadId = null,
             // Keep the final managed path so a validated replacement can atomically replace it.
             filePath = current.filePath,
             status = VideoStatus.QUEUED,
             lastError = "",
-            etag = "",
-            lastModified = "",
+            etag = if (preserveAuthorizedResume) current.etag else "",
+            lastModified = if (preserveAuthorizedResume) current.lastModified else "",
             updatedAt = now
         ).also(::persist)
     }
