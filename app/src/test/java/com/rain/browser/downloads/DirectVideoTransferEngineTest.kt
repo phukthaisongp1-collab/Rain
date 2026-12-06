@@ -147,7 +147,7 @@ class DirectVideoTransferEngineTest {
     @Test
     fun mapsAuthorizationAndExpiredHttpResponsesWithoutBypass() {
         listOf(401, 403).forEach { code ->
-            val server = startServer("HTTP/1.1 $code Unauthorized\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
+            val server = startServer("HTTP/1.1 $code Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             val directory = Files.createTempDirectory("rain-direct-auth-$code").toFile()
             try {
                 assertThrows(AuthorizationRequiredException::class.java) {
@@ -166,7 +166,7 @@ class DirectVideoTransferEngineTest {
         }
 
         listOf(404, 410).forEach { code ->
-            val server = startServer("HTTP/1.1 $code Gone\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
+            val server = startServer("HTTP/1.1 $code Gone\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             val directory = Files.createTempDirectory("rain-direct-expired-$code").toFile()
             try {
                 assertThrows(SourceExpiredException::class.java) {
@@ -188,8 +188,8 @@ class DirectVideoTransferEngineTest {
     @Test
     fun rejects416ResumeAndNeverTreatsItAsCompleted() {
         val server = startServer(
-            "HTTP/1.1 416 Range Not Satisfiable\\r\\nContent-Range: bytes */32\\r\\n" +
-                "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+            "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */32\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\n\r\n"
         )
         val directory = Files.createTempDirectory("rain-direct-416").toFile()
         try {
