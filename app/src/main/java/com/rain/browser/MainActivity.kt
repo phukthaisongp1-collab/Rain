@@ -105,6 +105,7 @@ import com.rain.browser.downloads.VideoPlaybackSourceResolver
 import com.rain.browser.downloads.VideoPlaybackFormat
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
+import com.rain.browser.downloads.MediaCandidateAggregator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
 import com.rain.browser.downloads.MediaNetworkObservationRegistry
@@ -156,6 +157,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private val hlsExecutor = Executors.newSingleThreadExecutor()
     private val hlsPlaylistRegistries = ConcurrentHashMap<WebView, HlsPlaylistRegistry>()
+    private val downloadMediaCandidates = ConcurrentHashMap<WebView, MediaCandidateAggregator>()
     private val networkObservationRegistries = ConcurrentHashMap<WebView, MediaNetworkObservationRegistry>()
     private val pendingAllowedNavigationUrls = WeakHashMap<WebView, String>()
     private val systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
@@ -191,23 +193,37 @@ class MainActivity : Activity(), WebViewCallbacks {
         val url: String,
         val title: String,
         val mimeType: String,
-        val userAgent: String
+        val userAgent: String,
+        val selection: MediaCandidateSelection? = null
     )
 
-    private data class DetectedVideoSource(
+    private data class MediaCandidateSelection(
+        val webView: WebView,
+        val candidateId: String,
+        val pageUrl: String
+    )
+
+    private data class DetectedMediaSource(
         val url: String,
         val title: String,
         val mimeType: String,
         val videoIndex: Int,
         val width: Int,
         val height: Int,
-        val qualityLabel: String
+        val qualityLabel: String,
+        val mediaTag: String = "video",
+        val elementId: String = "",
+        val sourceRevision: String = "",
+        val candidateId: String = "",
+        val pageUrl: String = ""
     )
 
     private data class DetectedMediaOption(
         val label: String,
-        val directSource: DetectedVideoSource? = null,
-        val hlsUrl: String? = null
+        val directSource: DetectedMediaSource? = null,
+        val hlsUrl: String? = null,
+        val unavailableReason: String? = null,
+        val candidateId: String? = null
     )
 
     private enum class VideoFitMode { FIT, CROP }
@@ -497,11 +513,16 @@ class MainActivity : Activity(), WebViewCallbacks {
         val tab = tabManager.activeTab ?: return
         val webView = tab.webView
         val pageTitle = tab.title.ifBlank { tab.url }
+        val pageUrlAtScan = webView.url.orEmpty()
         webView.evaluateJavascript(VIDEO_SOURCE_SCAN_SCRIPT) { encodedResult ->
             if (isFinishing || isDestroyed) return@evaluateJavascript
+            if (tabManager.findByWebView(webView) == null || webView.url.orEmpty() != pageUrlAtScan) {
+                Toast.makeText(this, "หน้าเว็บเปลี่ยนไปแล้ว กรุณาตรวจจับสื่ออีกครั้ง", Toast.LENGTH_SHORT).show()
+                return@evaluateJavascript
+            }
             val sources = runCatching {
                 val decoded = JSONTokener(encodedResult).nextValue() as? String
-                    ?: throw IllegalArgumentException("Invalid video detection response.")
+                    ?: throw IllegalArgumentException("Invalid media detection response.")
                 val payload = JSONArray(decoded)
                 buildList {
                     for (index in 0 until payload.length()) {
@@ -511,68 +532,170 @@ class MainActivity : Activity(), WebViewCallbacks {
                             .substringBefore(';')
                             .trim()
                             .lowercase()
-                        val detectedMime = directVideoMime(url, declaredMime) ?: continue
-                        val videoIndex = item.optInt("videoIndex", -1)
-                        if (videoIndex < 0) continue
+                        val detectedMime = directMediaMime(url, declaredMime) ?: continue
+                        val mediaIndex = item.optInt("videoIndex", -1)
+                        if (mediaIndex < 0) continue
                         add(
-                            DetectedVideoSource(
+                            DetectedMediaSource(
                                 url = url,
                                 title = item.optString("title").trim().ifBlank { pageTitle },
                                 mimeType = detectedMime,
-                                videoIndex = videoIndex,
+                                videoIndex = mediaIndex,
                                 width = item.optString("width").toIntOrNull()?.takeIf { it > 0 } ?: 0,
                                 height = item.optString("height").toIntOrNull()?.takeIf { it > 0 } ?: 0,
-                                qualityLabel = item.optString("quality").trim().take(80)
+                                qualityLabel = item.optString("quality").trim().take(80),
+                                mediaTag = item.optString("mediaTag").ifBlank { "video" },
+                                elementId = item.optString("elementId"),
+                                sourceRevision = item.optString("sourceRevision")
                             )
                         )
                     }
                 }.distinctBy { it.url }
             }.getOrElse {
-                Toast.makeText(this, "ไม่สามารถอ่านข้อมูลวิดีโอจากหน้านี้ได้", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "ไม่สามารถอ่านข้อมูลสื่อจากหน้านี้ได้", Toast.LENGTH_SHORT).show()
                 return@evaluateJavascript
             }
 
+            val tabKey = System.identityHashCode(webView).toString()
+            val aggregator = downloadMediaCandidates.computeIfAbsent(webView) {
+                MediaCandidateAggregator()
+            }
+            sources.forEach { source ->
+                aggregator.upsert(
+                    MediaCandidateAggregator.Observation(
+                        url = source.url,
+                        tabId = tabKey,
+                        pageUrl = pageUrlAtScan,
+                        method = "MANUAL_DOM",
+                        mimeType = source.mimeType,
+                        title = source.title,
+                        width = source.width,
+                        height = source.height,
+                        sourceKind = source.mediaTag,
+                        elementId = source.elementId,
+                        sourceRevision = source.sourceRevision
+                    )
+                )
+            }
             val hlsUrls = hlsPlaylistRegistries[webView]?.snapshot().orEmpty()
-            if (sources.isEmpty() && hlsUrls.isEmpty()) {
+            hlsUrls.forEach { url ->
+                aggregator.upsert(
+                    MediaCandidateAggregator.Observation(
+                        url = url,
+                        tabId = tabKey,
+                        pageUrl = pageUrlAtScan,
+                        method = "HLS_REGISTRY",
+                        mimeType = "application/vnd.apple.mpegurl",
+                        title = pageTitle,
+                        sourceKind = "hls"
+                    )
+                )
+            }
+
+            val candidates = aggregator.snapshot(tabKey)
+            if (candidates.isEmpty()) {
                 Toast.makeText(
                     this,
-                    "ไม่พบวิดีโอหรือ HLS Playlist ที่รองรับในหน้านี้",
+                    "ไม่พบสื่อที่รองรับในหน้านี้",
                     Toast.LENGTH_LONG
                 ).show()
                 return@evaluateJavascript
             }
 
-            val options = buildList {
-                sources.forEach { source ->
-                    val dimensions = if (source.width > 0 && source.height > 0) {
-                        "${source.width}×${source.height}"
-                    } else {
-                        source.qualityLabel.ifBlank { "ไม่ทราบความละเอียด" }
+            val options = candidates.map { candidate ->
+                when (candidate.mediaKind) {
+                    MediaCandidateAggregator.MediaKind.DIRECT_VIDEO -> {
+                        val source = DetectedMediaSource(
+                            url = candidate.rawUrl,
+                            title = candidate.title,
+                            mimeType = candidate.mimeType.orEmpty(),
+                            videoIndex = -1,
+                            width = candidate.width ?: 0,
+                            height = candidate.height ?: 0,
+                            qualityLabel = "",
+                            mediaTag = "video",
+                            elementId = candidate.elementId.orEmpty(),
+                            sourceRevision = candidate.sourceRevision.orEmpty(),
+                            candidateId = candidate.id,
+                            pageUrl = candidate.pageUrl
+                        )
+                        val quality = if (source.width > 0 && source.height > 0) {
+                            source.width.toString() + "×" + source.height
+                        } else {
+                            "ไม่ทราบความละเอียด"
+                        }
+                        DetectedMediaOption(
+                            label = "Video · " + candidate.title + " · " + quality + "\n" + candidate.safeSourceLabel,
+                            directSource = source,
+                            candidateId = candidate.id
+                        )
                     }
-                    add(
-                        DetectedMediaOption(
-                            label = "MP4/WebM · ${source.title} · $dimensions\n${source.url}",
-                            directSource = source
+                    MediaCandidateAggregator.MediaKind.DIRECT_AUDIO -> {
+                        val source = DetectedMediaSource(
+                            url = candidate.rawUrl,
+                            title = candidate.title,
+                            mimeType = candidate.mimeType.orEmpty(),
+                            videoIndex = -1,
+                            width = 0,
+                            height = 0,
+                            qualityLabel = "",
+                            mediaTag = "audio",
+                            elementId = candidate.elementId.orEmpty(),
+                            sourceRevision = candidate.sourceRevision.orEmpty(),
+                            candidateId = candidate.id,
+                            pageUrl = candidate.pageUrl
                         )
+                        DetectedMediaOption(
+                            label = "Audio · " + candidate.title + "\n" + candidate.safeSourceLabel,
+                            directSource = source,
+                            unavailableReason = "ตรวจพบไฟล์เสียงแล้ว แต่ Audio Download Engine อยู่ใน Phase 5",
+                            candidateId = candidate.id
+                        )
+                    }
+                    MediaCandidateAggregator.MediaKind.HLS_MASTER,
+                    MediaCandidateAggregator.MediaKind.HLS_MEDIA,
+                    MediaCandidateAggregator.MediaKind.HLS_UNKNOWN -> DetectedMediaOption(
+                        label = "HLS · " + candidate.safeSourceLabel,
+                        hlsUrl = candidate.rawUrl,
+                        candidateId = candidate.id
                     )
-                }
-                hlsUrls.forEach { url ->
-                    val host = Uri.parse(url).host.orEmpty()
-                    add(
-                        DetectedMediaOption(
-                            label = "HLS Playlist · $host\n$url",
-                            hlsUrl = url
-                        )
+                    MediaCandidateAggregator.MediaKind.DASH_MANIFEST -> DetectedMediaOption(
+                        label = "DASH · " + candidate.safeSourceLabel,
+                        unavailableReason = "ตรวจพบ DASH Manifest แล้ว แต่ DASH Engine ต้องผ่าน Feasibility ใน Phase 5",
+                        candidateId = candidate.id
+                    )
+                    MediaCandidateAggregator.MediaKind.UNSUPPORTED -> DetectedMediaOption(
+                        label = "Unsupported · " + candidate.safeSourceLabel,
+                        unavailableReason = "รูปแบบสื่อนี้ยังไม่รองรับ หรือถูกระบุว่าเป็น Protected Source",
+                        candidateId = candidate.id
                     )
                 }
             }
 
             RainAlertDialogBuilder(this)
-                .setTitle("เลือกแหล่งวิดีโอหรือ HLS Playlist")
+                .setTitle("เลือกสื่อที่ตรวจพบ")
                 .setItems(options.map { it.label }.toTypedArray()) { _, which ->
+                    if (tabManager.findByWebView(webView) == null || webView.url.orEmpty() != pageUrlAtScan) {
+                        Toast.makeText(this, "รายการสื่อนี้หมดอายุแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                        return@setItems
+                    }
                     options.getOrNull(which)?.let { selected ->
-                        selected.directSource?.let { showVideoDownloadConfirmation(it, webView) }
-                        selected.hlsUrl?.let { showHlsDownloadConfirmation(it, pageTitle) }
+                        if (selected.candidateId?.let(aggregator::find) == null) {
+                            Toast.makeText(this, "รายการสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
+                        when {
+                            selected.unavailableReason != null ->
+                                Toast.makeText(this, selected.unavailableReason, Toast.LENGTH_LONG).show()
+                            selected.directSource != null -> showVideoDownloadConfirmation(selected.directSource, webView)
+                            selected.hlsUrl != null -> showHlsDownloadConfirmation(
+                                selected.hlsUrl,
+                                pageTitle,
+                                selected.candidateId?.let {
+                                    MediaCandidateSelection(webView, it, pageUrlAtScan)
+                                }
+                            )
+                        }
                     }
                 }
                 .setNegativeButton(R.string.dialog_cancel, null)
@@ -580,7 +703,18 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showHlsDownloadConfirmation(url: String, pageTitle: String) {
+    private fun isMediaCandidateCurrent(selection: MediaCandidateSelection): Boolean {
+        return !isFinishing && !isDestroyed &&
+            tabManager.findByWebView(selection.webView) != null &&
+            selection.webView.url.orEmpty() == selection.pageUrl &&
+            downloadMediaCandidates[selection.webView]?.find(selection.candidateId) != null
+    }
+
+    private fun showHlsDownloadConfirmation(
+        url: String,
+        pageTitle: String,
+        selection: MediaCandidateSelection? = null
+    ) {
         RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการเก็บ HLS ไว้ดูออฟไลน์")
             .setMessage(
@@ -588,13 +722,21 @@ class MainActivity : Activity(), WebViewCallbacks {
                     "โดยไม่ส่ง Cookie, Authorization หรือ Referer จากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและตรวจสอบ Playlist") { _, _ ->
-                fetchAndParseHlsPlaylist(url, pageTitle)
+                if (selection != null && !isMediaCandidateCurrent(selection)) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                fetchAndParseHlsPlaylist(url, pageTitle, selection)
             }
             .setNegativeButton(R.string.dialog_cancel, null)
             .show()
     }
 
-    private fun fetchAndParseHlsPlaylist(url: String, pageTitle: String) {
+    private fun fetchAndParseHlsPlaylist(
+        url: String,
+        pageTitle: String,
+        selection: MediaCandidateSelection? = null
+    ) {
         val progress = RainAlertDialogBuilder(this)
             .setTitle("กำลังตรวจสอบ HLS Playlist")
             .setMessage("กำลังดึง Playlist โดยไม่ใช้ข้อมูลเข้าสู่ระบบจากเว็บไซต์")
@@ -611,11 +753,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { (playlist, parsed) ->
                     when (parsed) {
-                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(playlist.finalUrl, pageTitle, parsed)
+                        is HlsParsedPlaylist.Master -> showHlsMasterPlaylistSummary(
+                            playlist.finalUrl,
+                            pageTitle,
+                            parsed,
+                            selection
+                        )
                         is HlsParsedPlaylist.Media -> showHlsMediaPlaylistSummary(
                             playlist.finalUrl,
                             pageTitle,
-                            parsed
+                            parsed,
+                            selection
                         )
                     }
                 }.onFailure { error ->
@@ -640,7 +788,8 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun showHlsMasterPlaylistSummary(
         playlistUrl: String,
         pageTitle: String,
-        playlist: HlsParsedPlaylist.Master
+        playlist: HlsParsedPlaylist.Master,
+        selection: MediaCandidateSelection? = null
     ) {
         val details = buildString {
             appendLine("หน้า: $pageTitle")
@@ -657,13 +806,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             appendLine()
             append("RAIN จะเก็บคุณภาพและแทร็กที่รองรับทั้งหมดไว้ใน HLS Package")
         }
-        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details, selection)
     }
 
     private fun showHlsMediaPlaylistSummary(
         playlistUrl: String,
         pageTitle: String,
-        playlist: HlsParsedPlaylist.Media
+        playlist: HlsParsedPlaylist.Media,
+        selection: MediaCandidateSelection? = null
     ) {
         val totalDuration = playlist.segments.sumOf { it.durationSeconds }
         val encryptedSegments = playlist.segments.count { it.key?.method == "AES-128" }
@@ -682,18 +832,23 @@ class MainActivity : Activity(), WebViewCallbacks {
                 append("RAIN จะเริ่มเก็บ Live หลังจากคุณยืนยัน และสามารถกด “หยุดและบันทึก” จากการแจ้งเตือนได้")
             }
         }
-        showHlsPackageConfirmation(playlistUrl, pageTitle, details)
+        showHlsPackageConfirmation(playlistUrl, pageTitle, details, selection)
     }
 
     private fun showHlsPackageConfirmation(
         playlistUrl: String,
         pageTitle: String,
-        details: String
+        details: String,
+        selection: MediaCandidateSelection? = null
     ) {
         RainAlertDialogBuilder(this)
             .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
             .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
+                if (selection != null && !isMediaCandidateCurrent(selection)) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 val repository = videoRepository
                 if (repository == null) {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
@@ -759,7 +914,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun showVideoSourceOptions(
-        candidates: List<DetectedVideoSource>,
+        candidates: List<DetectedMediaSource>,
         webView: WebView
     ) {
         val sources = candidates.distinctBy { it.url }
@@ -795,22 +950,25 @@ class MainActivity : Activity(), WebViewCallbacks {
             .show()
     }
 
-    private fun directVideoMime(rawUrl: String, declaredMime: String): String? {
+    private fun directMediaMime(rawUrl: String, declaredMime: String): String? {
         val uri = Uri.parse(rawUrl)
         val scheme = uri.scheme?.lowercase()
         if (scheme != "http" && scheme != "https") return null
         if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.fragment != null) return null
 
-        val path = uri.path.orEmpty()
-        val isMp4 = path.endsWith(".mp4", ignoreCase = true) || declaredMime == "video/mp4"
-        val isWebM = path.endsWith(".webm", ignoreCase = true) || declaredMime == "video/webm"
-        if (isMp4 == isWebM) return null
-
-        return if (isWebM) "video/webm" else "video/mp4"
+        val path = uri.path.orEmpty().lowercase()
+        return when {
+            path.endsWith(".mp4") || declaredMime == "video/mp4" -> "video/mp4"
+            path.endsWith(".webm") || declaredMime == "video/webm" -> "video/webm"
+            path.endsWith(".mp3") || declaredMime in setOf("audio/mpeg", "audio/mp3") -> "audio/mpeg"
+            path.endsWith(".aac") || declaredMime in setOf("audio/aac", "audio/x-aac") -> "audio/aac"
+            path.endsWith(".m4a") || declaredMime in setOf("audio/mp4", "audio/x-m4a", "audio/m4a") -> "audio/mp4"
+            else -> null
+        }
     }
 
     private fun showVideoDownloadConfirmation(
-        source: DetectedVideoSource,
+        source: DetectedMediaSource,
         webView: WebView
     ) {
         RainAlertDialogBuilder(this)
@@ -820,6 +978,14 @@ class MainActivity : Activity(), WebViewCallbacks {
                     "RAIN จะตรวจสอบแหล่ง MP4/WebM โดยตรงก่อนเริ่มเก็บ และจะไม่ใช้ Cookie หรือข้อมูลเข้าสู่ระบบจากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
+                if (source.candidateId.isNotBlank() && (
+                        webView.url.orEmpty() != source.pageUrl ||
+                            downloadMediaCandidates[webView]?.find(source.candidateId) == null
+                    )
+                ) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 val repository = videoRepository
                 val coordinator = videoDownloadCoordinator
                 if (repository == null || coordinator == null) {
@@ -836,7 +1002,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                     url = source.url,
                     title = source.title,
                     mimeType = source.mimeType,
-                    userAgent = userAgent
+                    userAgent = userAgent,
+                    selection = source.candidateId.takeIf { it.isNotBlank() }?.let {
+                        MediaCandidateSelection(webView, it, source.pageUrl)
+                    }
                 )
                 val notificationPermissionAsked = getSharedPreferences(
                     VIDEO_NOTIFICATION_PREFS,
@@ -1001,6 +1170,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun startConfirmedVideoDownload(pending: PendingVideoDownload) {
+        if (pending.selection?.let(::isMediaCandidateCurrent) == false) {
+            Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
         val repository = videoRepository ?: return
         val coordinator = videoDownloadCoordinator ?: return
         storageExecutor.execute {
@@ -3683,6 +3856,31 @@ class MainActivity : Activity(), WebViewCallbacks {
                     }
                 }
 
+                override fun onDownloadCandidate(
+                    session: VideoDetectionPipeline.Session,
+                    method: VideoDetectionPipeline.Method,
+                    candidate: VideoDetectionPipeline.Candidate
+                ) {
+                    val pending = onlinePipelineSessions[session.id] ?: return
+                    val webView = pending.webView
+                    val aggregator = downloadMediaCandidates.computeIfAbsent(webView) {
+                        MediaCandidateAggregator()
+                    }
+                    aggregator.upsert(
+                        MediaCandidateAggregator.Observation(
+                            url = candidate.url,
+                            tabId = System.identityHashCode(webView).toString(),
+                            pageUrl = pending.pageUrl,
+                            method = method.name,
+                            mimeType = candidate.mimeType,
+                            title = pending.payload.optString("title").ifBlank { "วิดีโอออนไลน์" },
+                            sourceKind = candidate.sourceKind,
+                            elementId = candidate.elementId.ifBlank { pending.elementId },
+                            sourceRevision = candidate.elementRevision.ifBlank { pending.sourceRevision }
+                        )
+                    )
+                }
+
                 override fun onUserActionRequired(
                     session: VideoDetectionPipeline.Session,
                     method: VideoDetectionPipeline.Method,
@@ -4079,7 +4277,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             if (format == VideoPlaybackFormat.HLS) {
                 showHlsDownloadConfirmation(source, title)
             } else {
-                val detected = DetectedVideoSource(
+                val detected = DetectedMediaSource(
                     url = source,
                     title = title,
                     mimeType = resolvedMimeType
@@ -4409,6 +4607,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         cancelOnlinePipelineForWebView(view)
         if (onlinePlayerWebView === view) closeOnlinePlayer(restoreWebVideo = false)
         hlsPlaylistRegistries[view]?.clear()
+        downloadMediaCandidates[view]?.clear()
         networkObservationRegistries[view]?.clear()
         fullscreenVideoPayloads.remove(view)
         val pendingPrefix = "${System.identityHashCode(view)}:"
@@ -4693,6 +4892,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun destroyWebView(webView: WebView) {
         if (::onlineVideoDetectionPipeline.isInitialized) cancelOnlinePipelineForWebView(webView)
         hlsPlaylistRegistries.remove(webView)?.clear()
+        downloadMediaCandidates.remove(webView)?.clear()
         networkObservationRegistries.remove(webView)?.clear()
         fullscreenVideoPayloads.remove(webView)
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
@@ -4928,20 +5128,22 @@ class MainActivity : Activity(), WebViewCallbacks {
                     try {
                         var parsed = new URL(candidate, document.baseURI);
                         return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-                            !!parsed.hostname;
+                            !!parsed.hostname && !parsed.username && !parsed.password;
                     } catch (error) {
                         return false;
                     }
                 }
 
-                return JSON.stringify(Array.from(document.querySelectorAll('video')).flatMap(function (video, videoIndex) {
-                    if (video.srcObject) return [];
-
-                    var rect = video.getBoundingClientRect();
-                    var style = window.getComputedStyle(video);
-                    var visible = !!(rect.width && rect.height) &&
-                        style.display !== 'none' && style.visibility !== 'hidden';
-                    if (!visible) return [];
+                return JSON.stringify(Array.from(document.querySelectorAll('video,audio')).flatMap(function (media, mediaIndex) {
+                    if (media.srcObject) return [];
+                    var mediaTag = media.tagName.toLowerCase();
+                    if (mediaTag === 'video') {
+                        var rect = media.getBoundingClientRect();
+                        var style = window.getComputedStyle(media);
+                        var visible = !!(rect.width && rect.height) &&
+                            style.display !== 'none' && style.visibility !== 'hidden';
+                        if (!visible) return [];
+                    }
 
                     var sources = [];
                     function addSource(url, type, width, height, quality) {
@@ -4955,21 +5157,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                         });
                     }
 
-                    addSource(
-                        video.currentSrc,
-                        video.getAttribute('type'),
-                        String(video.videoWidth || video.getAttribute('width') || ''),
-                        String(video.videoHeight || video.getAttribute('height') || ''),
-                        video.getAttribute('data-quality') || ''
-                    );
-                    addSource(
-                        video.src,
-                        video.getAttribute('type'),
-                        String(video.videoWidth || video.getAttribute('width') || ''),
-                        String(video.videoHeight || video.getAttribute('height') || ''),
-                        video.getAttribute('data-quality') || ''
-                    );
-                    video.querySelectorAll('source[src]').forEach(function (source) {
+                    var width = mediaTag === 'video'
+                        ? String(media.videoWidth || media.getAttribute('width') || '')
+                        : '';
+                    var height = mediaTag === 'video'
+                        ? String(media.videoHeight || media.getAttribute('height') || '')
+                        : '';
+                    addSource(media.currentSrc, media.getAttribute('type'), width, height,
+                        media.getAttribute('data-quality') || '');
+                    addSource(media.src, media.getAttribute('type'), width, height,
+                        media.getAttribute('data-quality') || '');
+                    media.querySelectorAll('source[src]').forEach(function (source) {
                         addSource(
                             source.src,
                             source.getAttribute('type'),
@@ -4984,7 +5182,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                             src: source.src,
                             type: source.type,
                             title: document.title || '',
-                            videoIndex: videoIndex,
+                            videoIndex: mediaIndex,
+                            mediaTag: mediaTag,
+                            elementId: media.id || (mediaTag + "-" + mediaIndex),
+                            sourceRevision: media.currentSrc || media.src || sources.map(function (item) { return item.src; }).join("|"),
                             width: source.width,
                             height: source.height,
                             quality: source.quality
@@ -4992,7 +5193,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                     });
                 }));
             })();
-        """.trimIndent()
+        """
 
         const val WELCOME_PAGE = """
             <!doctype html>
