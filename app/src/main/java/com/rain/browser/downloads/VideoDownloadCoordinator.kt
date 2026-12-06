@@ -131,10 +131,8 @@ class VideoDownloadCoordinator(
                             stagingFile = stagingFile,
                             managedDirectory = managedDirectory,
                             expectedMimeType = mime,
+                            userAgent = userAgent,
                             requestContext = requestContext,
-                            safeRequestHeaders = if (requestContext == null && userAgent.isNotBlank()) {
-                                mapOf("User-Agent" to userAgent)
-                            } else emptyMap(),
                             resumeOffset = offset,
                             previousEtag = if (offset > 0L) record.etag else "",
                             previousLastModified = if (offset > 0L) record.lastModified else "",
