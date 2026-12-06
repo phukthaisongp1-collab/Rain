@@ -64,7 +64,26 @@ class VideoDownloadCoordinator(
             requestContext.tabId.isNotBlank()
         ) { "Authorized media context is invalid." }
 
-        val mime = normalizeVideoMime(record.mimeType)
+        val metadata = try {
+            directEngine.probe(
+                sourceUrl = sourceUrl,
+                userAgent = userAgent,
+                requestContext = requestContext
+            )
+        } catch (error: AuthorizationRequiredException) {
+            repository.markNeedsAuthorization(record.id)
+            throw error
+        } catch (error: SourceExpiredException) {
+            repository.markSourceExpired(record.id)
+            throw error
+        } catch (error: RedirectRejectedException) {
+            repository.markRedirectRejected(record.id)
+            throw error
+        } catch (error: Exception) {
+            repository.markFailed(record.id, safeError(error))
+            throw error
+        }
+        val mime = metadata.mimeType
         val extension = VideoContainerValidator.extensionForMime(mime)
             ?: throw IllegalArgumentException("The validated video MIME type has no supported file extension.")
         if (!managedDirectory.exists() && !managedDirectory.mkdirs()) {
@@ -97,25 +116,41 @@ class VideoDownloadCoordinator(
             }
         }
         val resumeOffset = if (canResume) record.bytesDownloaded else 0L
-        if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
-            repository.markPausedForStorage(record.id, "พื้นที่จัดเก็บเหลือน้อย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง")
+        val requiredStorageBytes = if (metadata.contentLength >= 0L) {
+            if (metadata.contentLength > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
+                Long.MAX_VALUE
+            } else metadata.contentLength + STORAGE_SAFETY_MARGIN_BYTES
+        } else UNKNOWN_SIZE_MINIMUM_FREE_BYTES
+        if (managedDirectory.usableSpace < requiredStorageBytes) {
+            repository.markPausedForStorage(record.id, "พื้นที่จัดเก็บไม่เพียงพอ กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง")
             throw IllegalStateException("พื้นที่จัดเก็บไม่เพียงพอ")
+        }
+        if (record.filePath.isNotBlank() &&
+            runCatching { File(record.filePath).canonicalFile != destination.canonicalFile }.getOrDefault(true)
+        ) {
+            runCatching {
+                ManagedVideoFileReplacement.deleteStagingFile(File(record.filePath), managedDirectory)
+            }
         }
         if (repository.startDirectTransfer(
                 id = record.id,
                 destination = destination,
-                totalBytes = record.sizeBytes.takeIf { it > 0L } ?: -1L,
+                totalBytes = metadata.contentLength,
                 resumeOffset = resumeOffset,
-                etag = if (canResume) record.etag else "",
-                lastModified = if (canResume) record.lastModified else ""
+                etag = if (canResume) record.etag else metadata.etag,
+                lastModified = if (canResume) record.lastModified else metadata.lastModified,
+                mimeType = mime
             ) == null
-        ) throw IllegalStateException("Unable to persist the Direct Video transfer state.")
+        ) {
+            repository.markFailed(record.id, "Unable to persist the Direct Video transfer state.")
+            throw IllegalStateException("Unable to persist the Direct Video transfer state.")
+        }
 
         val job = DirectJob(MediaRequestCancellation()).apply {
             snapshot = TransferSnapshot(
                 VideoStatus.DOWNLOADING,
                 resumeOffset,
-                record.sizeBytes.takeIf { it > 0L } ?: -1L
+                metadata.contentLength
             )
         }
         check(directJobs.putIfAbsent(record.id, job) == null) {
