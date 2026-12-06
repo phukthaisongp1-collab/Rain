@@ -1191,6 +1191,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                     Toast.makeText(this, "แท็บต้นทางถูกปิดแล้ว กรุณาตรวจจับสื่อใหม่", Toast.LENGTH_SHORT).show()
                     return
                 }
+            if (selectedCandidate.tabId != tab.id.toString()) {
+                Toast.makeText(this, "แท็บต้นทางเปลี่ยนแปลงแล้ว กรุณาตรวจจับสื่อใหม่", Toast.LENGTH_SHORT).show()
+                return
+            }
             AuthorizedMediaRequestContext.fromWebView(
                 webView = selection.webView,
                 mediaUrl = pending.url,
