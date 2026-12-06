@@ -137,6 +137,8 @@ class VideoDownloadCoordinator(
                 runCatching { File(record.filePath).canonicalFile == targetFile.canonicalFile }.getOrDefault(false) &&
                 targetStaging.isFile &&
                 targetStaging.length() == record.bytesDownloaded &&
+                (record.sizeBytes <= 0L || metadata.contentLength <= 0L ||
+                    record.sizeBytes == metadata.contentLength) &&
                 (record.etag.isNotBlank() || record.lastModified.isNotBlank())
             if (!canResume) {
                 check(ManagedVideoFileReplacement.deleteStagingFile(targetFile, managedDirectory)) {
