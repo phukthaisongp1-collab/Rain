@@ -1,6 +1,6 @@
 # SPEC-06 — Phase 6: End-to-End Integration, QA and Candidate Verification
 
-**Status:** `WAITING_APPROVAL` · **Depends on:** ARC-01 + implemented Phase SPEC approvals · **Implementation:** NOT AUTHORIZED
+**Status:** `APPROVED` · **Depends on:** ARC-01 + implemented Phase SPEC approvals · **Implementation:** AUTHORIZED
 
 ## 1. Objective
 ตรวจเส้นทางที่ implement แล้วตั้งแต่ Detection → Selection → Queue → Engine → Validation → Library → Offline Player พร้อม regression ต่อ Browser Core และจัดเตรียม Candidate verification ตามกฎ Release/Update เดิม โดยแยก CI completion ออกจาก real-device acceptance
