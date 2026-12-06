@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Cancels the currently active validation request when a detection attempt expires. */
 internal class MediaRequestCancellation {
+    private val gate = Any()
     private val cancelled = AtomicBoolean(false)
     private val activeCall = AtomicReference<Call?>(null)
     private val activeConnection = AtomicReference<HttpURLConnection?>(null)
@@ -22,26 +23,53 @@ internal class MediaRequestCancellation {
     }
 
     fun register(call: Call) {
-        activeCall.set(call)
-        if (cancelled.get()) call.cancel()
+        synchronized(gate) {
+            if (cancelled.get()) {
+                call.cancel()
+            } else {
+                activeCall.set(call)
+            }
+        }
     }
 
     fun clear(call: Call) {
-        activeCall.compareAndSet(call, null)
+        synchronized(gate) {
+            activeCall.compareAndSet(call, null)
+        }
     }
 
     fun register(connection: HttpURLConnection) {
-        activeConnection.set(connection)
-        if (cancelled.get()) connection.disconnect()
+        synchronized(gate) {
+            if (cancelled.get()) {
+                connection.disconnect()
+            } else {
+                activeConnection.set(connection)
+            }
+        }
     }
 
     fun clear(connection: HttpURLConnection) {
-        activeConnection.compareAndSet(connection, null)
+        synchronized(gate) {
+            activeConnection.compareAndSet(connection, null)
+        }
+    }
+
+    /**
+     * Serializes each file write with cancellation. Once cancel() returns,
+     * no later write action can pass this gate.
+     */
+    fun runIfActive(action: () -> Unit) {
+        synchronized(gate) {
+            throwIfCancelled()
+            action()
+        }
     }
 
     fun cancel() {
-        if (!cancelled.compareAndSet(false, true)) return
-        activeCall.getAndSet(null)?.cancel()
-        activeConnection.getAndSet(null)?.disconnect()
+        synchronized(gate) {
+            if (!cancelled.compareAndSet(false, true)) return
+            activeCall.getAndSet(null)?.cancel()
+            activeConnection.getAndSet(null)?.disconnect()
+        }
     }
 }
