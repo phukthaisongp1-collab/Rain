@@ -65,6 +65,10 @@ internal class MediaCandidateAggregator(
             uri.rawUserInfo != null || uri.rawFragment != null
         ) return null
 
+        candidates.entries.removeAll { entry ->
+            entry.value.tabId == observation.tabId &&
+                entry.value.pageUrl != observation.pageUrl
+        }
         if (!observation.elementId.isNullOrBlank() && !observation.sourceRevision.isNullOrBlank()) {
             candidates.entries.removeAll { entry ->
                 entry.value.tabId == observation.tabId &&
@@ -144,8 +148,8 @@ internal class MediaCandidateAggregator(
             }
             mime.startsWith("audio/") || path.endsWith(".mp3") || path.endsWith(".aac") ||
                 path.endsWith(".m4a") || path.endsWith(".ogg") || path.endsWith(".opus") -> MediaKind.DIRECT_AUDIO
-            mime.startsWith("video/") || path.endsWith(".mp4") || path.endsWith(".webm") ||
-                path.endsWith(".mov") || path.endsWith(".m4v") || path.endsWith(".mkv") -> MediaKind.DIRECT_VIDEO
+            mime == "video/mp4" || mime == "video/webm" ||
+                path.endsWith(".mp4") || path.endsWith(".webm") -> MediaKind.DIRECT_VIDEO
             else -> MediaKind.UNSUPPORTED
         }
     }
