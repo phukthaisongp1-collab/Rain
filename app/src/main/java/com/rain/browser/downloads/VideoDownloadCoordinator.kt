@@ -323,7 +323,7 @@ class VideoDownloadCoordinator(
                 job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
             } else {
                 val latest = repository.get(record.id)
-                if (latest?.status in ACTIVE_STATUSES) {
+                if (latest != null && latest.status in ACTIVE_STATUSES) {
                     repository.markFailed(record.id, safeError(error))
                     destination?.let { ManagedVideoFileReplacement.deleteStagingFile(it, managedDirectory) }
                 }
