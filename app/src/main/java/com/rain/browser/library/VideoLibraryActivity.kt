@@ -363,6 +363,19 @@ class VideoLibraryActivity : Activity() {
             }
             row.addView(details)
             row.addView(info)
+            if (record.url.contains("rain_source=") && record.status == VideoStatus.DOWNLOADING) {
+                row.addView(Button(this).apply {
+                    styleNeonButton(this)
+                    text = "พักชั่วคราว"
+                    textSize = 11f
+                    setOnClickListener {
+                        isEnabled = false
+                        if (!coordinator.pause(record.id)) isEnabled = true
+                        handler.removeCallbacks(refreshTask)
+                        handler.post(refreshTask)
+                    }
+                })
+            }
             if (record.mimeType == HLS_MEDIA_MIME_TYPE &&
                 record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
             ) {
@@ -575,8 +588,20 @@ class VideoLibraryActivity : Activity() {
                     check(latest.status !in ACTIVE_STATUSES) {
                         "การยกเลิก HLS ยังไม่เสร็จ กรุณาลองอีกครั้ง"
                     }
-                } else if (current.status in ACTIVE_STATUSES && !coordinator.cancel(current.id)) {
-                    throw IllegalStateException("ไม่สามารถยกเลิกการเก็บวิดีโอได้")
+                } else if (current.status in ACTIVE_STATUSES) {
+                    if (!coordinator.cancel(current.id)) {
+                        throw IllegalStateException("ไม่สามารถยกเลิกการเก็บวิดีโอได้")
+                    }
+                    for (attempt in 0 until CANCEL_WAIT_ATTEMPTS) {
+                        val latest = repository.get(current.id) ?: break
+                        if (latest.status !in ACTIVE_STATUSES) break
+                        Thread.sleep(CANCEL_WAIT_INTERVAL_MS)
+                    }
+                    val latest = repository.get(current.id)
+                        ?: throw IllegalStateException("ไม่พบรายการวิดีโอ")
+                    check(latest.status !in ACTIVE_STATUSES) {
+                        "การยกเลิกการเก็บวิดีโอยังไม่เสร็จ กรุณาลองอีกครั้ง"
+                    }
                 }
                 if (current.mimeType == HLS_MEDIA_MIME_TYPE) {
                     check(HlsPackageDownloader.deleteManagedPackageArtifacts(managedDirectory(), current.id)) {
@@ -592,8 +617,18 @@ class VideoLibraryActivity : Activity() {
                         check(ManagedVideoPathPolicy.isManagedFile(directory, file)) {
                             "ไฟล์อยู่นอกพื้นที่จัดเก็บของ RAIN จึงไม่ลบไฟล์นี้"
                         }
+                        if (latest.url.contains("rain_source=")) {
+                            check(com.rain.browser.downloads.ManagedVideoFileReplacement.deleteStagingFile(file, directory)) {
+                                "ไม่สามารถลบไฟล์ชั่วคราววิดีโอได้"
+                            }
+                        }
                         val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
                         check(deleted) { "ไม่สามารถลบไฟล์วิดีโอได้" }
+                    } else if (latest.url.contains("rain_source=")) {
+                        val directory = managedDirectory()
+                        check(com.rain.browser.downloads.ManagedVideoFileReplacement.deleteStagingFile(file, directory)) {
+                            "ไม่สามารถลบไฟล์ชั่วคราววิดีโอได้"
+                        }
                     }
                 }
                 check(repository.removeMetadata(latest.id)) { "ไม่สามารถลบข้อมูลวิดีโอได้" }
@@ -653,6 +688,7 @@ class VideoLibraryActivity : Activity() {
         VideoStatus.CANCELED -> "ยกเลิกแล้ว"
         VideoStatus.MISSING -> "ไม่พบไฟล์ในเครื่อง"
         VideoStatus.PAUSED_STORAGE -> "หยุดชั่วคราว: พื้นที่ไม่เพียงพอ"
+        VideoStatus.PAUSED -> "หยุดชั่วคราว: รอการยืนยันเพื่อเก็บต่อ"
         VideoStatus.NEEDS_AUTHORIZATION -> "ต้องยืนยันสิทธิ์แหล่งวิดีโออีกครั้ง"
         VideoStatus.SOURCE_EXPIRED -> "ลิงก์วิดีโอหมดอายุ"
         VideoStatus.REDIRECT_REJECTED -> "ปฏิเสธการเปลี่ยนเส้นทางที่ไม่ปลอดภัย"
@@ -720,7 +756,8 @@ class VideoLibraryActivity : Activity() {
             VideoStatus.FAILED_CORRUPTED,
             VideoStatus.CANCELED,
             VideoStatus.MISSING,
-            VideoStatus.PAUSED_STORAGE
+            VideoStatus.PAUSED_STORAGE,
+            VideoStatus.PAUSED
         )
         val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(
             VideoStatus.READY,
