@@ -1,0 +1,111 @@
+=== BROWSER ACTIVITY REPORT ===
+=== CLASS DECLARATION ===
+249:public class BrowserActivity extends ThemableBrowserActivity implements View.OnClickListener {
+=== METHODS ===
+341:    public BrowserActivity() {
+355:    public static void G(BrowserActivity browserActivity, WebResourceRequest webResourceRequest, String str) {
+368:    public final void D(boolean z) {
+374:    public final void F() {
+379:    public final void H(int i, ArrayList arrayList, z40 z40Var, boolean z) {
+438:    public final void I() {
+446:    public final void J() {
+468:    public final void K() {
+477:    public final String L() {
+483:    public final String M() {
+489:    public final void N(jg3 jg3Var, String str) {
+501:    public final void O() {
+517:    public final void P() {
+578:    public final void Q(String str, boolean z) {
+583:    public final void R() {
+598:    public final void S(int i) {
+607:    public final void T() {
+656:    public final void U(View view, int i, WebChromeClient.CustomViewCallback customViewCallback) {
+697:    public final void V(String str, ArrayList arrayList, boolean z) {
+777:    public final void W() {
+784:    public final void X(int i) {
+791:    public final void Y(boolean z) {
+801:    public final void Z(boolean z) {
+811:    public final void a0(float f) {
+818:    public final void b0() {
+837:    public final void c0(int i, int i2) {
+863:    public final void d0(int i, int i2) {
+890:    public final boolean dispatchKeyEvent(KeyEvent keyEvent) {
+937:    public final void e0() {
+952:    public final void f0(String str, ArrayList arrayList, boolean z) {
+985:    public final void g0() {
+996:    public final void h0() {
+1010:    public final void i0(String str) {
+1063:    public final void j0(int i, ArrayList arrayList, z40 z40Var) {
+1100:    public final void k0(int i) {
+1110:    public final void l0(int i) {
+1143:    public final void m0(String str, boolean z) {
+1313:    public final void onActivityResult(int i, int i2, Intent intent) {
+1367:    public void onClick(View view) {
+1448:    public final void onConfigurationChanged(Configuration configuration) {
+1492:    public final void onCreate(Bundle bundle) {
+1624:    public final void onLayoutChange(View view2, int i6, int i7, int i8, int i9, int i10, int i11, int i12, int i13) {
+1649:    public final void onLayoutChange(View view2, int i6, int i7, int i8, int i9, int i10, int i11, int i12, int i13) {
+2005:    public final boolean onCreateOptionsMenu(Menu menu) {
+2024:    public final void onDestroy() {
+2045:    public void onEventMainThread(w35 w35Var) {
+2117:    public final boolean onMenuOpened(int i, Menu menu) {
+2133:    public final void onNewIntent(Intent intent) {
+2217:    public final boolean onOptionsItemSelected(MenuItem menuItem) {
+2305:    public final void onPause() {
+2413:    public final void onRestoreInstanceState(Bundle bundle) {
+2419:    public final void onResume() {
+2558:    public final void onWindowFocusChanged(boolean z) {
+2605:    public void setTabView(@NonNull View view) {
+2633:    public void onEventMainThread(lf4 lf4Var) {
+2646:    public void onEventMainThread(bl0 bl0Var) {
+2659:    public void onEventMainThread(ro3 ro3Var) {
+2722:    public void onEventMainThread(w84 w84Var) {
+2730:    public void onEventMainThread(um6 um6Var) {
+2745:    public void onEventMainThread(q42 q42Var) {
+2751:    public void onEventMainThread(ns6 ns6Var) {
+2756:    public void onEventMainThread(nl1 nl1Var) {
+2766:    public void onEventMainThread(p75 p75Var) {
+2776:    public void onEventMainThread(kh1 kh1Var) {
+2792:    public void onEventMainThread(k45 k45Var) {
+2808:    public void onEventMainThread(yj1 yj1Var) {
+2822:    public void onEventMainThread(d25 d25Var) {
+2827:    public void onEventMainThread(dl0 dl0Var) {
+=== WEBVIEW REFERENCES ===
+42:import android.webkit.WebChromeClient;
+292:    public WebChromeClient.CustomViewCallback V;
+612:            WebChromeClient.CustomViewCallback customViewCallback = this.V;
+644:            WebChromeClient.CustomViewCallback customViewCallback2 = this.V;
+656:    public final void U(View view, int i, WebChromeClient.CustomViewCallback customViewCallback) {
+1541:                startActivity(new Intent(this, (Class<?>) WebViewFailedActivity.class));
+=== MEDIA AND DOWNLOAD REFERENCES ===
+1:package videoplayer.videodownloader.downloader.activity;
+29:import android.view.GestureDetector;
+60:import com.mbridge.msdk.playercommon.exoplayer2.source.ExtractorMediaSource;
+237:import videoplayer.videodownloader.downloader.R;
+238:import videoplayer.videodownloader.downloader.activity.BrowserActivity;
+239:import videoplayer.videodownloader.downloader.ads.MyAppOpenManager;
+240:import videoplayer.videodownloader.downloader.app.DownloaderApp;
+241:import videoplayer.videodownloader.downloader.lifecycle.RateMainLife;
+242:import videoplayer.videodownloader.downloader.old.activity.BaseRequestPermissionActivity;
+243:import videoplayer.videodownloader.downloader.old.activity.WebsiteHelpActivity;
+244:import videoplayer.videodownloader.downloader.twelve.activity.SplashActivity;
+245:import videoplayer.videodownloader.downloader.twelve.activity.VideoPlayerActivity;
+373:    @Override // videoplayer.videodownloader.downloader.activity.ThemableBrowserActivity
+528:            boolean z = j37.z(DownloaderApp.b());
+748:                this.w.setImageResource(R.drawable.download_jump);
+1249:            boolean z2 = j37.z(DownloaderApp.b());
+1424:            d0(R.layout.download_guide_drawer, 3);
+1491:    @Override // videoplayer.videodownloader.downloader.old.activity.BaseRequestPermissionActivity, androidx.core.app.BaseActivity, androidx.fragment.app.FragmentActivity, androidx.activity.ComponentActivity, androidx.core.app.ComponentActivity, android.app.Activity
+1589:            this.v = findViewById(R.id.rl_download_fab);
+1590:            this.x = (ImageView) findViewById(R.id.download_fab_no_found);
+1591:            this.w = (ImageView) findViewById(R.id.download_fab);
+1592:            this.y = (TextView) findViewById(R.id.tv_videos_count);
+1610:            wl1Var.c = new GestureDetector(this, new vl1());
+1863:            if (intent != null && (intent.getFlags() & ExtractorMediaSource.DEFAULT_LOADING_CHECK_INTERVAL_BYTES) != 0) {
+1930:            DownloaderApp downloaderApp = xm6.a;
+1971:            DownloaderApp downloaderApp2 = xm6.a;
+2418:    @Override // videoplayer.videodownloader.downloader.activity.ThemableBrowserActivity, videoplayer.videodownloader.downloader.old.activity.BaseRequestPermissionActivity, androidx.core.app.BaseActivity, androidx.fragment.app.FragmentActivity, android.app.Activity
+2557:    @Override // videoplayer.videodownloader.downloader.activity.ThemableBrowserActivity, videoplayer.videodownloader.downloader.old.activity.BaseRequestPermissionActivity, android.app.Activity, android.view.Window.Callback
+2649:            VideoPlayerActivity.t = false;
+2709:            c0(R.layout.download_manual_drawer, 1);
+2711:            c0(R.layout.download_drawer, 2);
