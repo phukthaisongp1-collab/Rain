@@ -13,6 +13,8 @@ import java.io.File
 import java.net.InetAddress
 import java.net.URI
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Owns RAIN-managed direct MP4/WebM transfers.
@@ -29,12 +31,226 @@ class VideoDownloadCoordinator(
     private val appContext = context.applicationContext
     private val downloadManager: DownloadManager =
         appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    private val directExecutor = Executors.newCachedThreadPool()
+    private val directEngine = DirectVideoTransferEngine(allowLoopbackForTests)
+    private val directJobs = ConcurrentHashMap<String, DirectJob>()
+
+    private class DirectJob(val cancellation: MediaRequestCancellation) {
+        @Volatile var snapshot = TransferSnapshot(VideoStatus.DOWNLOADING, 0L, -1L)
+    }
 
     data class TransferSnapshot(
         val status: VideoStatus,
         val bytesDownloaded: Long,
         val totalBytes: Long,
         val reason: String = ""
+    )
+
+    /**
+     * Starts the new OkHttp Direct Video path. The raw source URL and request context
+     * remain in memory only; the repository record contains a redacted source reference.
+     */
+    fun enqueueDirect(
+        record: VideoRecord,
+        sourceUrl: String,
+        userAgent: String = "",
+        requestContext: AuthorizedMediaRequestContext? = null
+    ) {
+        require(record.status == VideoStatus.QUEUED) { "Only queued video records can be started." }
+        require(record.authorizationConfirmed) { "User authorization confirmation is required before downloading media." }
+        require(sourceUrl.isNotBlank()) { "A confirmed direct video source is required." }
+        require(requestContext == null ||
+            requestContext.candidateFingerprint.isNotBlank() &&
+            requestContext.tabId.isNotBlank()
+        ) { "Authorized media context is invalid." }
+
+        val mime = normalizeVideoMime(record.mimeType)
+        val extension = VideoContainerValidator.extensionForMime(mime)
+            ?: throw IllegalArgumentException("The validated video MIME type has no supported file extension.")
+        if (!managedDirectory.exists() && !managedDirectory.mkdirs()) {
+            repository.markFailed(record.id, "Unable to create RAIN video storage.")
+            throw IllegalStateException("Unable to create RAIN video storage.")
+        }
+        check(managedDirectory.isDirectory) { "RAIN video storage is not a directory." }
+        val expectedDirectory = appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+            ?.let { File(it, "RAIN").canonicalFile }
+            ?: throw IllegalStateException("RAIN video storage is unavailable.")
+        if (!allowLoopbackForTests && managedDirectory.canonicalFile != expectedDirectory) {
+            throw IllegalStateException("Video storage does not match RAIN-managed Movies storage.")
+        }
+        val destination = File(managedDirectory, "rain-video-${record.id}.$extension")
+        val stagingFile = ManagedVideoFileReplacement.stagingFile(destination)
+        check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination) &&
+            ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingFile)
+        ) { "Video destination is outside RAIN-managed storage." }
+        check(ManagedVideoFileReplacement.restoreBackupIfNeeded(destination, managedDirectory)) {
+            throw IllegalStateException("Unable to recover the previous managed video file.")
+        }
+
+        val canResume = record.bytesDownloaded > 0L &&
+            stagingFile.isFile &&
+            stagingFile.length() == record.bytesDownloaded &&
+            (record.etag.isNotBlank() || record.lastModified.isNotBlank())
+        if (!canResume) {
+            check(ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)) {
+                throw IllegalStateException("Unable to remove an incomplete temporary video file.")
+            }
+        }
+        val resumeOffset = if (canResume) record.bytesDownloaded else 0L
+        if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
+            repository.markPausedForStorage(record.id, "พื้นที่จัดเก็บเหลือน้อย กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง")
+            throw IllegalStateException("พื้นที่จัดเก็บไม่เพียงพอ")
+        }
+        if (repository.startDirectTransfer(
+                id = record.id,
+                destination = destination,
+                totalBytes = record.sizeBytes.takeIf { it > 0L } ?: -1L,
+                resumeOffset = resumeOffset,
+                etag = if (canResume) record.etag else "",
+                lastModified = if (canResume) record.lastModified else ""
+            ) == null
+        ) throw IllegalStateException("Unable to persist the Direct Video transfer state.")
+
+        val job = DirectJob(MediaRequestCancellation()).apply {
+            snapshot = TransferSnapshot(
+                VideoStatus.DOWNLOADING,
+                resumeOffset,
+                record.sizeBytes.takeIf { it > 0L } ?: -1L
+            )
+        }
+        check(directJobs.putIfAbsent(record.id, job) == null) {
+            "A Direct Video transfer is already active for this record."
+        }
+
+        try {
+            directExecutor.execute {
+                try {
+                    fun transfer(offset: Long): DirectVideoTransferEngine.Result =
+                        directEngine.transfer(
+                            sourceUrl = sourceUrl,
+                            stagingFile = stagingFile,
+                            managedDirectory = managedDirectory,
+                            expectedMimeType = mime,
+                            requestContext = requestContext,
+                            safeRequestHeaders = if (requestContext == null && userAgent.isNotBlank()) {
+                                mapOf("User-Agent" to userAgent)
+                            } else emptyMap(),
+                            resumeOffset = offset,
+                            previousEtag = if (offset > 0L) record.etag else "",
+                            previousLastModified = if (offset > 0L) record.lastModified else "",
+                            cancellation = job.cancellation
+                        ) { bytes, total, etag, lastModified ->
+                            job.cancellation.throwIfCancelled()
+                            if (managedDirectory.usableSpace < LOW_STORAGE_RESERVE_BYTES) {
+                                throw DirectTransferStorageException()
+                            }
+                            repository.updateDirectProgress(
+                                id = record.id,
+                                bytesDownloaded = bytes,
+                                totalBytes = total,
+                                etag = etag,
+                                lastModified = lastModified
+                            )
+                            job.snapshot = TransferSnapshot(VideoStatus.DOWNLOADING, bytes, total)
+                        }
+
+                    val result = try {
+                        transfer(resumeOffset)
+                    } catch (_: ResumeRejectedException) {
+                        if (resumeOffset <= 0L) throw ResumeRejectedException()
+                        check(ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)) {
+                            throw IllegalStateException("Unable to safely restart the video transfer.")
+                        }
+                        transfer(0L)
+                    }
+
+                    repository.updateDirectProgress(
+                        id = record.id,
+                        bytesDownloaded = result.bytesWritten,
+                        totalBytes = result.totalBytes,
+                        etag = result.etag,
+                        lastModified = result.lastModified
+                    )
+                    check(repository.markVerifying(record.id) != null) {
+                        "Unable to enter video verification state."
+                    }
+                    val durationMs = if (allowLoopbackForTests) 0L else
+                        VideoMediaInspector.inspect(stagingFile).durationMs
+                    val checksum = VideoChecksum.sha256(stagingFile)
+                    ManagedVideoFileReplacement.promote(stagingFile, destination, managedDirectory)
+                    val pending = repository.markFilePendingPlaybackValidation(
+                        id = record.id,
+                        file = destination,
+                        mimeType = result.mimeType,
+                        checksumSha256 = checksum,
+                        durationMs = durationMs
+                    ) ?: throw IllegalStateException("Unable to persist the validated video file.")
+                    job.snapshot = TransferSnapshot(
+                        pending.status,
+                        result.bytesWritten,
+                        result.totalBytes,
+                        "Waiting for the shared RAIN Player to validate playback."
+                    )
+                } catch (_: AuthorizationRequiredException) {
+                    repository.markNeedsAuthorization(record.id)
+                    job.snapshot = TransferSnapshot(
+                        VideoStatus.NEEDS_AUTHORIZATION,
+                        record.bytesDownloaded,
+                        record.sizeBytes,
+                        "ต้องยืนยันสิทธิ์การเข้าถึงแหล่งวิดีโออีกครั้ง"
+                    )
+                } catch (_: SourceExpiredException) {
+                    repository.markSourceExpired(record.id)
+                    job.snapshot = TransferSnapshot(
+                        VideoStatus.SOURCE_EXPIRED,
+                        record.bytesDownloaded,
+                        record.sizeBytes,
+                        "ลิงก์วิดีโอหมดอายุ กรุณาตรวจจับแหล่งสื่อใหม่"
+                    )
+                } catch (_: RedirectRejectedException) {
+                    repository.markRedirectRejected(record.id)
+                    job.snapshot = TransferSnapshot(
+                        VideoStatus.REDIRECT_REJECTED,
+                        record.bytesDownloaded,
+                        record.sizeBytes,
+                        "ปฏิเสธการเปลี่ยนเส้นทางที่ไม่ปลอดภัย"
+                    )
+                } catch (_: DirectTransferStorageException) {
+                    repository.markPausedForStorage(
+                        record.id,
+                        "พื้นที่จัดเก็บเหลือน้อย ระบบหยุดการเก็บวิดีโอเพื่อป้องกันไฟล์เสียหาย"
+                    )
+                    job.snapshot = TransferSnapshot(
+                        VideoStatus.PAUSED_STORAGE,
+                        repository.get(record.id)?.bytesDownloaded ?: 0L,
+                        repository.get(record.id)?.sizeBytes ?: -1L
+                    )
+                } catch (_: java.io.InterruptedIOException) {
+                    repository.markCanceled(record.id)
+                    ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
+                    job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+                } catch (error: Exception) {
+                    repository.markFailed(record.id, safeError(error))
+                    job.snapshot = TransferSnapshot(
+                        VideoStatus.FAILED,
+                        repository.get(record.id)?.bytesDownloaded ?: 0L,
+                        repository.get(record.id)?.sizeBytes ?: -1L,
+                        safeError(error)
+                    )
+                } finally {
+                    directJobs.remove(record.id, job)
+                }
+            }
+        } catch (error: Exception) {
+            directJobs.remove(record.id, job)
+            job.cancellation.cancel()
+            repository.markFailed(record.id, safeError(error))
+            throw error
+        }
+    }
+
+    private class DirectTransferStorageException : java.io.IOException(
+        "Insufficient storage for Direct Video transfer."
     )
 
     @Synchronized
