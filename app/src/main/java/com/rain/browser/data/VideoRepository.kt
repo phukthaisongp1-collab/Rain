@@ -69,8 +69,7 @@ class VideoRepository(
         thumbnailUrl: String = "",
         mimeType: String = "",
         userConfirmedPermission: Boolean = false,
-        now: Long = System.currentTimeMillis(),
-        redactSourceUrl: Boolean = false
+        now: Long = System.currentTimeMillis()
     ): VideoRecord {
         require(userConfirmedPermission) { "User authorization confirmation is required before downloading media." }
         require(isSafeWebUrl(url)) { "Video source URL must be a valid HTTP(S) URL." }
@@ -81,7 +80,7 @@ class VideoRepository(
         val safeTitle = sanitizeDisplayTitle(title)
         val record = VideoRecord(
             id = UUID.randomUUID().toString(),
-            url = if (redactSourceUrl) redactedSourceReference(url) else url,
+            url = url,
             title = safeTitle,
             thumbnailUrl = thumbnailUrl,
             mimeType = mimeType.trim().take(MAX_MIME_LENGTH),
