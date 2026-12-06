@@ -459,7 +459,7 @@ internal class DirectVideoTransferEngine(
         return uri.toString()
     }
 
-    private fun resolveRedirect(currentUrl: String, location: String): String {
+    internal fun resolveRedirect(currentUrl: String, location: String): String {
         val current = URI(currentUrl)
         val next = current.resolve(URI(location))
         val nextUrl = try {
