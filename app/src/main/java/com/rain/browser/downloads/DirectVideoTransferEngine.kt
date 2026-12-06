@@ -256,11 +256,13 @@ internal class DirectVideoTransferEngine(
 
         while (true) {
             cancellation.throwIfCancelled()
-            val requestHeaders = if (!allowOriginBoundHeaders) {
-                emptyMap()
+            val requestHeaders = requestContext?.headersFor(
+                currentUrl,
+                allowOriginBoundHeaders = allowOriginBoundHeaders
+            ) ?: if (allowOriginBoundHeaders) {
+                SafeMediaRequestHeaders.forTarget(safeRequestHeaders, currentUrl)
             } else {
-                requestContext?.headersFor(currentUrl)
-                    ?: SafeMediaRequestHeaders.forTarget(safeRequestHeaders, currentUrl)
+                emptyMap()
             }
             val request = Request.Builder()
                 .url(currentUrl)
