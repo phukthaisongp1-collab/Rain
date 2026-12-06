@@ -401,9 +401,9 @@ Deliverables:
 | RES-02 | สร้าง Decompiled Source และ inventory/research reports เบื้องต้น | DONE | เป็นเพียงข้อมูลตั้งต้น ไม่ใช่ข้อสรุปครบทุก flow |
 | RES-03 | All Video Downloader Full Research | IN_PROGRESS | วิเคราะห์ flow และ source/resource ให้ครบ; PR #96 แยกอยู่และยังไม่ merge |
 | RES-03A | สำรวจหน้าจอและ User Flow ของต้นแบบ | IN_PROGRESS | บันทึกทุกหน้าจอและ interaction |
-| RES-03B | วิเคราะห์ Media Detection และ metadata extraction | NOT_STARTED | ต้องมีหลักฐานรองรับ |
+| RES-03B | วิเคราะห์ Media Detection และ metadata extraction | IN_PROGRESS | พบ WebView callbacks, DownloadListener, parsing events และ candidate extraction เบื้องต้น; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03C | วิเคราะห์ formats, HLS/DASH และ quality selection | NOT_STARTED | สร้าง compatibility matrix |
-| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | NOT_STARTED | แยก confirmed/unknown |
+| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | พบ metadata routing, URL-keyed lists/maps และ asynchronous probing; ตัว transfer engine ยังไม่ยืนยัน |
 | RES-03E | วิเคราะห์ Background Download และ recovery | NOT_STARTED | ตรวจ Android services/notifications |
 | RES-03F | วิเคราะห์ Player, File Manager และ storage | NOT_STARTED | ผูกกับ resource/source evidence |
 | RES-04 | Chrome Android Research | NOT_STARTED | Reference matrix และ user flows |
@@ -561,3 +561,4 @@ Deliverables:
 | 2026-12-06 | จัดทำ Master Development Plan ฉบับใหม่ รวมแผนพัฒนา ตารางติดตาม และกฎการอัปเดต |
 | 2026-12-06 | ปรับปรุงเป้าหมายเป็น Full-Potential Download System เพิ่มรายละเอียด Media Detection, formats, HLS/DASH, Download Engine, Background Download, Player, File Manager และ Acceptance Criteria |
 | 2026-12-06 | ยืนยัน UI เดิม: Neon Cyberpunk, Neon Pink/Cyan, Homepage ใช้ Google Search โดยไม่ใช้ Logo/Wordmark และเว้นพื้นที่ใต้ช่องค้นหา |
+| 2026-12-06 | บันทึกผลวิจัยเบื้องต้นจาก Decompiled Source ของ All Video Downloader: WebView/DownloadListener, parsing flow, metadata routing และ HTTP probing; แยก Confirmed/Inference/Unknown และ next steps |
