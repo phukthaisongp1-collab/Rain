@@ -7,14 +7,14 @@ The purpose is to provide an easy-to-browse reference for RAIN Browser planning 
 ## Contents
 
 - [BrowserActivity report](BrowserActivity-Report.txt) — JADX-generated class summary and keyword matches.
-- [ThemableBrowserActivity report](ThemableBrowserActivity-Report.txt) — parent-class summary (to be added after its report is supplied).
 - [Analysis notes](ANALYSIS.md) — observed facts, limitations, and items requiring further investigation.
+- `ThemableBrowserActivity-Report.txt` — pending addition; the report exists on the research device, but its text has not yet been provided to this repository workflow.
 
 ## Research method and limitations
 
 The reports were generated from APK files using JADX. Decompiled output is an approximation of compiled bytecode, may contain obfuscated identifiers, and may omit or misrepresent behavior. Search results and method declarations alone do not establish what a method actually does.
 
-Use the reports as navigation aids. Verify important behavior against method bodies, resources, manifest entries, and controlled observations of the reference app before treating it as a design requirement.
+Use the reports as navigation aids. Verify important behavior against method bodies, resources, manifest entries, and controlled observations of the reference app before treating them as a design requirement.
 
 ## Use in RAIN
 
