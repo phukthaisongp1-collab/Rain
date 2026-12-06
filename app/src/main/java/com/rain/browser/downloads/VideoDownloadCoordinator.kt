@@ -52,7 +52,7 @@ class VideoDownloadCoordinator(
      * Starts the new OkHttp Direct Video path. The raw source URL and request context
      * remain in memory only; the repository record contains a redacted source reference.
      */
-    fun enqueueDirect(
+    internal fun enqueueDirect(
         record: VideoRecord,
         sourceUrl: String,
         userAgent: String = "",
