@@ -1,6 +1,9 @@
 package com.rain.browser.downloads
 
+import android.app.DownloadManager
 import android.content.Context
+import android.net.Uri
+import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
 import com.rain.browser.data.Storage
 import com.rain.browser.data.VideoRepository
@@ -100,6 +103,50 @@ class VideoDownloadCoordinatorRecoveryTest {
             assertEquals(8L, repository.get(record.id)?.bytesDownloaded)
             assertFalse(repository.get(record.id)?.url.orEmpty().contains("must-not-persist"))
             assertTrue(staging.isFile)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reconciliationKeepsAnActiveLegacyDownloadManagerRequestRunning() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory("rain-legacy-download-active").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://media.example/legacy-active.mp4",
+                title = "Active Legacy Download",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 20L
+            )
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val requestId = manager.enqueue(
+                DownloadManager.Request(Uri.parse("https://media.example/legacy-active.mp4"))
+                    .setDestinationInExternalFilesDir(
+                        context,
+                        Environment.DIRECTORY_MOVIES,
+                        "RAIN/legacy-active.part"
+                    )
+            )
+            assertTrue(requestId >= 0L)
+            assertNotNull(
+                repository.updateTransfer(
+                    id = record.id,
+                    downloadId = requestId,
+                    bytesDownloaded = 0L,
+                    totalBytes = -1L,
+                    mimeType = "video/mp4",
+                    now = 21L
+                )
+            )
+
+            val coordinator = VideoDownloadCoordinator(context, repository, directory)
+            val result = coordinator.reconcileAll().single()
+
+            assertEquals(VideoStatus.DOWNLOADING, result.status)
+            assertEquals(VideoStatus.DOWNLOADING, repository.get(record.id)?.status)
         } finally {
             directory.deleteRecursively()
         }
