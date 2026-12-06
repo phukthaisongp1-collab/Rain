@@ -206,7 +206,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         val qualityLabel: String,
         val mediaTag: String = "video",
         val elementId: String = "",
-        val sourceRevision: String = ""
+        val sourceRevision: String = "",
+        val candidateId: String = "",
+        val pageUrl: String = ""
     )
 
     private data class DetectedMediaOption(
@@ -606,7 +608,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                             qualityLabel = "",
                             mediaTag = "video",
                             elementId = candidate.elementId.orEmpty(),
-                            sourceRevision = candidate.sourceRevision.orEmpty()
+                            sourceRevision = candidate.sourceRevision.orEmpty(),
+                            candidateId = candidate.id,
+                            pageUrl = candidate.pageUrl
                         )
                         val quality = if (source.width > 0 && source.height > 0) {
                             source.width.toString() + "×" + source.height
@@ -630,7 +634,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                             qualityLabel = "",
                             mediaTag = "audio",
                             elementId = candidate.elementId.orEmpty(),
-                            sourceRevision = candidate.sourceRevision.orEmpty()
+                            sourceRevision = candidate.sourceRevision.orEmpty(),
+                            candidateId = candidate.id,
+                            pageUrl = candidate.pageUrl
                         )
                         DetectedMediaOption(
                             label = "Audio · " + candidate.title + "\n" + candidate.safeSourceLabel,
@@ -675,7 +681,13 @@ class MainActivity : Activity(), WebViewCallbacks {
                             selected.unavailableReason != null ->
                                 Toast.makeText(this, selected.unavailableReason, Toast.LENGTH_LONG).show()
                             selected.directSource != null -> showVideoDownloadConfirmation(selected.directSource, webView)
-                            selected.hlsUrl != null -> showHlsDownloadConfirmation(selected.hlsUrl, pageTitle)
+                            selected.hlsUrl != null -> showHlsDownloadConfirmation(
+                                selected.hlsUrl,
+                                pageTitle,
+                                webView,
+                                selected.candidateId,
+                                pageUrlAtScan
+                            )
                         }
                     }
                 }
@@ -684,7 +696,13 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
-    private fun showHlsDownloadConfirmation(url: String, pageTitle: String) {
+    private fun showHlsDownloadConfirmation(
+        url: String,
+        pageTitle: String,
+        sourceWebView: WebView? = null,
+        candidateId: String? = null,
+        expectedPageUrl: String? = null
+    ) {
         RainAlertDialogBuilder(this)
             .setTitle("ยืนยันสิทธิ์ในการเก็บ HLS ไว้ดูออฟไลน์")
             .setMessage(
@@ -692,6 +710,14 @@ class MainActivity : Activity(), WebViewCallbacks {
                     "โดยไม่ส่ง Cookie, Authorization หรือ Referer จากเว็บไซต์"
             )
             .setPositiveButton("ยืนยันและตรวจสอบ Playlist") { _, _ ->
+                if (sourceWebView != null && (
+                        sourceWebView.url.orEmpty() != expectedPageUrl ||
+                            candidateId?.let { downloadMediaCandidates[sourceWebView]?.find(it) } == null
+                    )
+                ) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 fetchAndParseHlsPlaylist(url, pageTitle)
             }
             .setNegativeButton(R.string.dialog_cancel, null)
@@ -798,6 +824,14 @@ class MainActivity : Activity(), WebViewCallbacks {
             .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
             .setMessage(details)
             .setPositiveButton("ยืนยันและเก็บไว้ออฟไลน์") { _, _ ->
+                if (source.candidateId.isNotBlank() && (
+                        webView.url.orEmpty() != source.pageUrl ||
+                            downloadMediaCandidates[webView]?.find(source.candidateId) == null
+                    )
+                ) {
+                    Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 val repository = videoRepository
                 if (repository == null) {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
