@@ -193,3 +193,75 @@
 - ไม่ bypass DRM, paywall, authentication หรือ anti-bot/access controls
 - ปกปิด Cookie, authorization headers, signed URLs, tokens และข้อมูลผู้ใช้ใน log/report
 - ยังไม่เริ่ม implementation จนกว่า Architecture Blueprint และ Technical Specification จะได้รับอนุมัติ
+
+
+## 9. Native string decoder and SQLiteOpenHelper — `y61.java`, `w50.java`, `Decoder.java`, `libdtcore.so`
+
+วันที่ตรวจเพิ่มเติม: 2026-12-06  
+แหล่งหลักฐาน: Decompiled Java source และ ARM64 split APK ที่ผู้ใช้ตรวจใน Termux
+
+### 9.1 Java-side decoder dispatch
+
+จาก `w50.l(String, String)`:
+
+- เมื่อ `Decoder.a == true` จะเรียก `Decoder.decodeBytesNative(str, str2)` และแปลงผลเป็น UTF-8 String
+- เมื่อ `Decoder.a == false` จะคืน bytes ของ argument แรกเป็น UTF-8 โดยตรง ซึ่งไม่ได้ยืนยันว่าเป็นผลถอดรหัส
+- `Decoder` static initializer พยายาม `System.loadLibrary("dtcore")`; หากสำเร็จตั้ง `Decoder.a = true` และหากล้มเหลวตั้งเป็น false
+- `Decoder` ประกาศ native methods ได้แก่ `decodeBytesNative`, `getAllJsonNative` และ `stringTwistNative`
+
+### 9.2 SQLite helper initialization — `defpackage/y61.java`
+
+ตรวจ source พบว่า:
+
+- `y61` extends `SQLiteOpenHelper` และใช้ singleton แบบ `volatile` พร้อม synchronized initialization
+- สร้าง helper ด้วย application context, database name ที่ได้จาก `w50.l(...)` และ database version `1`
+- schema SQL ถูก decode ผ่าน `w50.l(...)` แล้วเก็บใน field `b`
+- เปิด Write-Ahead Logging ด้วย `setWriteAheadLoggingEnabled(true)`
+- `onCreate(SQLiteDatabase)` เรียก `execSQL(this.b)`
+- `onUpgrade(SQLiteDatabase, int, int)` เป็น empty method ใน source ที่ตรวจ
+
+Confirmed: helper ใช้ SQLiteOpenHelper, DB version 1, WAL enabled และ executes schema SQL on create.  
+Unknown: database filename, decoded schema/table/column names, migration behavior เมื่อ version เปลี่ยน และเหตุผลที่ onUpgrade ว่าง
+
+### 9.3 Native library evidence — `libdtcore.so`
+
+ผู้ใช้ตรวจไฟล์ `RAIN-Research/split_config.arm64_v8a.apk` และพบ `lib/arm64-v8a/libdtcore.so` ขนาด 21,992 bytes; แตกสำเนาวิจัยไปยัง `RAIN-Research/Native/lib/arm64-v8a/libdtcore.so` โดยไม่แก้ APK ต้นฉบับ
+
+ผล `readelf -h` ยืนยัน ELF64, little-endian, shared object (DYN), machine AArch64.
+
+ผล `readelf -Ws` พบ exported JNI symbols:
+- `Java_industries_deepthought_decode_Decoder_decodeBytesNative`
+- `Java_industries_deepthought_decode_Decoder_getAllJsonNative`
+- `Java_industries_deepthought_decode_Decoder_stringTwistNative`
+- `JNI_OnLoad`
+- รวมถึง `decodeNative`, `decodeZipNative`, `decodeAudioNative`, `decodeStringNative`, `decodeStringServer`, `readFileNative`, `getAllIntroJson` และ `openAt`
+
+Dynamic dependencies ที่เห็นจาก `readelf -d`: `libandroid.so`, `liblog.so`, `libm.so`, `libdl.so`, `libc.so`. การไม่พบ SQLite/OpenSSL ใน NEEDED list ไม่ได้พิสูจน์ว่าไม่มี implementation หรือ static/internal use.
+
+`strings -a` พบชื่อ JNI symbols และข้อความ build toolchain; ยังไม่พบ URL, endpoint หรือชื่อ crypto algorithm ที่ยืนยันได้จาก string filter ที่ใช้
+
+### 9.4 Confirmed / Inferred / Unknown
+
+**Confirmed**
+- Java decoder ใช้ native dispatch เมื่อ `Decoder.a` เป็น true และพยายามโหลด `dtcore`.
+- ARM64 split APK มี `libdtcore.so`; ELF header และ JNI symbols ยืนยัน architecture และ exported entry points.
+- SQLite helper `y61` สร้าง database ผ่าน obfuscated database name/schema, version 1, WAL enabled และ empty `onUpgrade`.
+- Native library export มีฟังก์ชันด้าน byte/string/ZIP/audio decode และ file/JSON access ตามชื่อ symbols.
+
+**Inferred — ต้องตรวจ implementation เพิ่ม**
+- `dtcore` เป็นส่วนสำคัญของ string/config decoding path ใน Java.
+- Native library อาจรองรับการ decode ข้อมูลหลายชนิด แต่ชื่อ symbol เพียงอย่างเดียวไม่ยืนยัน input/output contract หรือ behavior.
+
+**Unknown / Research Required**
+- Algorithm, key derivation, parameter semantics และ exact behavior ของ `decodeBytesNative`.
+- Implementation ของ JNI methods และความสัมพันธ์ระหว่าง `decodeBytesNative`, `decodeNative`, `decodeZipNative` และ methods อื่น.
+- Decoded database filename/schema และ migration strategy.
+- ยังไม่ได้ตรวจ disassembly/decompilation ของ native function; ยังไม่มีข้อสรุป algorithm หรือ security properties.
+- ยังไม่ยืนยันว่า Native Library เกี่ยวข้องกับการถ่ายโอน bytes ของ media downloads; ห้ามเหมารวม decodeAudioNative เป็น download engine.
+
+### 9.5 Next research steps
+
+1. ตรวจ disassembly ของ exported `decodeBytesNative` และ JNI registration/dispatch โดยคงไฟล์ต้นฉบับแบบ read-only.
+2. ตรวจ JNI methods ที่เกี่ยวข้องเพื่อหา call graph และ input/output handling.
+3. ถอดรหัส database name/schema เฉพาะเพื่อทำความเข้าใจ metadata persistence โดยไม่เผยแพร่ secret/session data.
+4. เชื่อม native findings กลับไปยัง Java call sites ก่อนสรุปหน้าที่.
