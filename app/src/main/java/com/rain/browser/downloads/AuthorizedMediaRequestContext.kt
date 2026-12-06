@@ -12,6 +12,7 @@ import java.util.Locale
 internal class AuthorizedMediaRequestContext private constructor(
     private val pageOrigin: Origin?,
     private val mediaOrigin: Origin,
+    private val mediaUrl: String,
     private val cookieHeader: String,
     private val authorizationHeader: String,
     private val userAgent: String,
@@ -37,7 +38,9 @@ internal class AuthorizedMediaRequestContext private constructor(
         if (!allowOriginBoundHeaders || !mediaOrigin.matches(target)) return headers
 
         cookieHeader.takeIf(::isSafeHeaderValue)?.let { headers["Cookie"] = it }
-        authorizationHeader.takeIf(::isSafeHeaderValue)?.let { headers["Authorization"] = it }
+        authorizationHeader.takeIf {
+            isSafeHeaderValue(it) && sameExactUrl(targetUrl, mediaUrl)
+        }?.let { headers["Authorization"] = it }
         if (pageOrigin?.matches(target) == true) {
             headers["Referer"] = "${pageOrigin.scheme}://${pageOrigin.host}${pageOrigin.portSuffix()}/"
         }
@@ -122,6 +125,7 @@ internal class AuthorizedMediaRequestContext private constructor(
             return AuthorizedMediaRequestContext(
                 pageOrigin = pageOrigin,
                 mediaOrigin = mediaOrigin,
+                mediaUrl = mediaUrl.trim(),
                 cookieHeader = safeCookie,
                 authorizationHeader = authorization,
                 userAgent = safeUserAgent,
