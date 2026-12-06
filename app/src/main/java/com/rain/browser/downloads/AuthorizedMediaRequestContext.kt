@@ -141,7 +141,7 @@ internal class AuthorizedMediaRequestContext private constructor(
         }
 
         private fun isSafeHeaderValue(value: String): Boolean =
-            value.isNotBlank() && value.none { it == '\\r' || it == '\\n' || it == '\\u0000' }
+            value.isNotBlank() && value.none { it == '\r' || it == '\n' || it == '\u0000' }
 
         private fun Origin.portSuffix(): String =
             if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) "" else ":$port"
