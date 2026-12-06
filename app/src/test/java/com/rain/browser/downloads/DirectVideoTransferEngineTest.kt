@@ -14,6 +14,19 @@ import java.util.concurrent.atomic.AtomicReference
 class DirectVideoTransferEngineTest {
 
 
+
+    @Test
+    fun rejectsHttpsToHttpRedirectDowngrade() {
+        val engine = DirectVideoTransferEngine(allowLoopbackForTests = true)
+
+        assertThrows(RedirectRejectedException::class.java) {
+            engine.resolveRedirect(
+                currentUrl = "https://localhost/video.mp4",
+                location = "http://localhost/video.mp4"
+            )
+        }
+    }
+
     @Test
     fun metadataProbeValidatesMimeBeforeTransferDestinationIsSelected() {
         val payload = mp4Payload()
