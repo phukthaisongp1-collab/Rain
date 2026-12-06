@@ -38,7 +38,7 @@ class VideoDownloadCoordinator(
 
     private class DirectJob(val cancellation: MediaRequestCancellation) {
         val pauseRequested = AtomicBoolean(false)
-        @Volatile var snapshot = TransferSnapshot(VideoStatus.DOWNLOADING, 0L, -1L)
+        @Volatile var snapshot = TransferSnapshot(VideoStatus.QUEUED, 0L, -1L)
     }
 
     data class TransferSnapshot(
@@ -323,8 +323,9 @@ class VideoDownloadCoordinator(
                 job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
             } else {
                 val latest = repository.get(record.id)
-                if (latest?.status == VideoStatus.QUEUED) {
+                if (latest?.status in ACTIVE_STATUSES) {
                     repository.markFailed(record.id, safeError(error))
+                    destination?.let { ManagedVideoFileReplacement.deleteStagingFile(it, managedDirectory) }
                 }
             }
             throw error
