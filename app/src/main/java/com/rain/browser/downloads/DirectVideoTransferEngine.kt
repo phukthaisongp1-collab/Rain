@@ -87,9 +87,13 @@ internal class DirectVideoTransferEngine(
         var currentUrl = validateUrl(sourceUrl)
         val probeDeadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(PROBE_TIMEOUT_SECONDS)
         var redirectCount = 0
+        var allowOriginBoundHeaders = true
         while (true) {
             cancellation.throwIfCancelled()
-            val headers = requestContext?.headersFor(currentUrl).orEmpty()
+            val headers = requestContext?.headersFor(
+                currentUrl,
+                allowOriginBoundHeaders = allowOriginBoundHeaders
+            ).orEmpty()
             val request = Request.Builder()
                 .url(currentUrl)
                 .get()
@@ -118,7 +122,9 @@ internal class DirectVideoTransferEngine(
                         if (redirectCount >= MAX_REDIRECTS) throw IOException("Media source exceeded the redirect limit.")
                         val location = response.header("Location")
                             ?: throw IOException("Media source redirect has no destination.")
-                        currentUrl = resolveRedirect(currentUrl, location)
+                        val nextUrl = resolveRedirect(currentUrl, location)
+                        if (!sameOrigin(currentUrl, nextUrl)) allowOriginBoundHeaders = false
+                        currentUrl = nextUrl
                         redirectCount += 1
                         return@use
                     }
@@ -183,6 +189,12 @@ internal class DirectVideoTransferEngine(
         }
     }
 
+    private fun sameOrigin(firstUrl: String, secondUrl: String): Boolean {
+        val firstOrigin = AuthorizedMediaRequestContext.parseOrigin(firstUrl) ?: return false
+        val secondOrigin = AuthorizedMediaRequestContext.parseOrigin(secondUrl) ?: return false
+        return firstOrigin.matches(secondOrigin)
+    }
+
     private fun readPrefix(input: java.io.InputStream, maximumBytes: Int): ByteArray {
         val buffer = ByteArray(maximumBytes)
         var offset = 0
@@ -240,11 +252,16 @@ internal class DirectVideoTransferEngine(
         var currentUrl = validateUrl(sourceUrl)
         var redirectCount = 0
         var requestedOffset = resumeOffset
+        var allowOriginBoundHeaders = true
 
         while (true) {
             cancellation.throwIfCancelled()
-            val requestHeaders = requestContext?.headersFor(currentUrl)
-                ?: SafeMediaRequestHeaders.forTarget(safeRequestHeaders, currentUrl)
+            val requestHeaders = if (!allowOriginBoundHeaders) {
+                emptyMap()
+            } else {
+                requestContext?.headersFor(currentUrl)
+                    ?: SafeMediaRequestHeaders.forTarget(safeRequestHeaders, currentUrl)
+            }
             val request = Request.Builder()
                 .url(currentUrl)
                 .get()
@@ -280,6 +297,7 @@ internal class DirectVideoTransferEngine(
                         val location = response.header("Location")
                             ?: throw IOException("Media source redirect has no destination.")
                         val nextUrl = resolveRedirect(currentUrl, location)
+                        if (!sameOrigin(currentUrl, nextUrl)) allowOriginBoundHeaders = false
                         currentUrl = nextUrl
                         redirectCount += 1
                         return@use
