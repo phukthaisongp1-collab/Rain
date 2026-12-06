@@ -22,6 +22,7 @@ enum class VideoStatus {
     CANCELED,
     MISSING,
     PAUSED_STORAGE,
+    PAUSED,
     NEEDS_AUTHORIZATION,
     SOURCE_EXPIRED,
     REDIRECT_REJECTED
@@ -228,6 +229,24 @@ class VideoRepository(
             sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
             etag = etag.take(MAX_HEADER_LENGTH).ifBlank { current.etag },
             lastModified = lastModified.take(MAX_HEADER_LENGTH).ifBlank { current.lastModified },
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun markDirectPaused(
+        id: String,
+        reason: String = "หยุดการเก็บวิดีโอชั่วคราว",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        if (now < 0L) return null
+        val current = get(id) ?: return null
+        if (current.mimeType == HLS_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
+        ) return null
+        return current.copy(
+            status = VideoStatus.PAUSED,
+            downloadId = null,
+            lastError = reason.trim().take(MAX_ERROR_LENGTH),
             updatedAt = now
         ).also(::persist)
     }
@@ -702,6 +721,7 @@ class VideoRepository(
                 VideoStatus.CANCELED,
                 VideoStatus.MISSING,
                 VideoStatus.PAUSED_STORAGE,
+                VideoStatus.PAUSED,
                 VideoStatus.NEEDS_AUTHORIZATION,
                 VideoStatus.SOURCE_EXPIRED,
                 VideoStatus.REDIRECT_REJECTED
@@ -710,7 +730,7 @@ class VideoRepository(
         val stagingFile = current.filePath.takeIf { it.isNotBlank() }
             ?.let { ManagedVideoFileReplacement.stagingFile(File(it)) }
         val preserveAuthorizedResume = current.url.contains("rain_source=") &&
-            current.status in setOf(VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.FAILED, VideoStatus.PAUSED_STORAGE) &&
+            current.status in setOf(VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.FAILED, VideoStatus.PAUSED_STORAGE, VideoStatus.PAUSED) &&
             current.bytesDownloaded > 0L &&
             (current.etag.isNotBlank() || current.lastModified.isNotBlank()) &&
             stagingFile != null &&
