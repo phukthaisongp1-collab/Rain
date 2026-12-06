@@ -292,6 +292,100 @@ class DirectVideoTransferEngineTest {
 
 
     @Test
+    fun rejectsMalformedContentRangeBeforeAppendingResumeBytes() {
+        val payload = mp4Payload().copyOfRange(16, 32)
+        val server = startServer(response(
+            206,
+            payload,
+            "video/mp4",
+            "Content-Range: bytes malformed/32\\r\\nETag: \"v1\"\\r\\n"
+        ))
+        val directory = Files.createTempDirectory("rain-direct-malformed-range").toFile()
+        try {
+            val staging = File(directory, "video.mp4.part").apply {
+                writeBytes(mp4Payload().copyOfRange(0, 16))
+            }
+            assertThrows(java.io.IOException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                    sourceUrl = server.url + "/video.mp4",
+                    stagingFile = staging,
+                    managedDirectory = directory,
+                    expectedMimeType = "video/mp4",
+                    resumeOffset = 16L,
+                    previousEtag = "\"v1\"",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+            assertEquals(16L, staging.length())
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsChangedEtagWhenResumingPartialVideo() {
+        val payload = mp4Payload().copyOfRange(16, 32)
+        val server = startServer(response(
+            206,
+            payload,
+            "video/mp4",
+            "Content-Range: bytes 16-31/32\\r\\nETag: \"v2\"\\r\\n"
+        ))
+        val directory = Files.createTempDirectory("rain-direct-changed-etag").toFile()
+        try {
+            val staging = File(directory, "video.mp4.part").apply {
+                writeBytes(mp4Payload().copyOfRange(0, 16))
+            }
+            assertThrows(ResumeRejectedException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                    sourceUrl = server.url + "/video.mp4",
+                    stagingFile = staging,
+                    managedDirectory = directory,
+                    expectedMimeType = "video/mp4",
+                    resumeOffset = 16L,
+                    previousEtag = "\"v1\"",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+            assertEquals(16L, staging.length())
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun interruptedResponseCannotReturnSuccessfulTransferResult() {
+        val payload = mp4Payload()
+        val rawResponse = (
+            "HTTP/1.1 200 OK\\r\\n" +
+                "Content-Type: video/mp4\\r\\n" +
+                "Content-Length: ${payload.size + 16}\\r\\n" +
+                "Connection: close\\r\\n\\r\\n"
+            ).toByteArray() + payload
+        val server = startServer(rawResponse)
+        val directory = Files.createTempDirectory("rain-direct-interrupted").toFile()
+        try {
+            val staging = File(directory, "video.mp4.part")
+            assertThrows(java.io.IOException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                    sourceUrl = server.url + "/video.mp4",
+                    stagingFile = staging,
+                    managedDirectory = directory,
+                    expectedMimeType = "video/mp4",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+            assertTrue(staging.isFile)
+            assertTrue(staging.length() < payload.size + 16L)
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsPrivateNetworkSourceBeforeOpeningConnection() {
         val server = startServer(response(200, mp4Payload(), "video/mp4"))
         try {
