@@ -691,7 +691,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                             selected.hlsUrl != null -> showHlsDownloadConfirmation(
                                 selected.hlsUrl,
                                 pageTitle,
-                                webView,
                                 selected.candidateId?.let {
                                     MediaCandidateSelection(webView, it, pageUrlAtScan)
                                 }
