@@ -403,7 +403,7 @@ Deliverables:
 | RES-03A | สำรวจหน้าจอและ User Flow ของต้นแบบ | IN_PROGRESS | บันทึกทุกหน้าจอและ interaction |
 | RES-03B | วิเคราะห์ Media Detection และ metadata extraction | IN_PROGRESS | พบ WebView callbacks, DownloadListener, parsing events และ candidate extraction เบื้องต้น; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03C | วิเคราะห์ formats, HLS/DASH และ quality selection | NOT_STARTED | สร้าง compatibility matrix |
-| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | ยืนยัน `k41.d()` ส่ง event และใช้ `si6` ค้นหา/อัปเดต metadata record ผ่าน SQLite; archive audit ไม่พบ standalone runtime DB หรือ download output samples; ยังไม่ยืนยัน byte-transfer engine, queue state transitions หรือ file-output path; ดูรายงาน ZIP audit และบันทึก Native Analysis เดิม |
+| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | DONE (STATIC ANALYSIS; OWNER ACCEPTANCE PENDING) | Trace ครบระดับ static ตั้งแต่ `ht6`/metadata probe → `p64.m`/`el1` → service/`lk1`/`xk1` → HTTP Range/ETag → file write/SQLite/state/recovery; พบ launch executor 3 threads และ default network pool 3 (คนละ pool); HLS parse/segment/AES-128 path และ FFmpegKit post-process path; DASH support ยังไม่ยืนยัน; runtime/obfuscated details คงเป็น Unknowns. รายงาน [RES-03D Download Engine Static Research](research/RES-03D-DOWNLOAD-ENGINE-STATIC-RESEARCH-2026-12-06.md) |
 | RES-03E | วิเคราะห์ Background Download และ recovery | NOT_STARTED | ตรวจ Android services/notifications |
 | RES-03F | วิเคราะห์ Player, File Manager และ storage | NOT_STARTED | ผูกกับ resource/source evidence |
 | RES-04 | Chrome Android Research | NOT_STARTED | Reference matrix และ user flows |
@@ -558,7 +558,7 @@ Deliverables:
 
 | วันที่ | รายการ |
 |---|---|
-| 2026-12-06 | รับและตรวจ `RAIN-Research-Full.zip`: 69,944 entries, CRC ผ่าน, 3 APK, 4 DEX, 24 ARM64 native libraries; เปรียบเทียบ Decompiled/Browser-Report พบ 19 คู่ต่างกัน; เพิ่มรายงาน `docs/research/RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md`; ไม่อัปโหลด APK/Source/Assets และไม่เปลี่ยนโค้ดแอป |
+| 2026-12-06 | ปิด RES-03D ในขอบเขต Static Analysis (รอ owner acceptance): เพิ่มรายงาน `docs/research/RES-03D-DOWNLOAD-ENGINE-STATIC-RESEARCH-2026-12-06.md`; บันทึก task hand-off, engine/service, Range/ETag, SQLite/state/recovery, queue/pool, naming/storage, HLS parser/segments และ FFmpegKit post-process; แยก runtime/obfuscated/DASH uncertainties; RES-03E ยังไม่เริ่ม |\n| 2026-12-06 | รับและตรวจ `RAIN-Research-Full.zip`: 69,944 entries, CRC ผ่าน, 3 APK, 4 DEX, 24 ARM64 native libraries; เปรียบเทียบ Decompiled/Browser-Report พบ 19 คู่ต่างกัน; เพิ่มรายงาน `docs/research/RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md`; ไม่อัปโหลด APK/Source/Assets และไม่เปลี่ยนโค้ดแอป |
 | 2026-12-06 | ตรวจ `si6.java`: ยืนยัน SQLite `rawQuery` สำหรับ lookup และ `SQLiteDatabase.update` สำหรับ metadata record ผ่าน `k41.d()`; schema/column และเส้นทางเขียนไฟล์จริงยังต้องตรวจ |
 | 2026-12-06 | ตรวจ `k41.java`: ยืนยัน event dispatch ผ่าน `gu1` และ metadata record update/persistence ผ่าน `si6`; ปรับข้อสรุปว่า `k41.d()` ไม่ใช่หลักฐานของ Download Engine/byte transfer และอัปเดต RES-03D |
 | 2026-12-06 | จัดทำ Master Development Plan ฉบับใหม่ รวมแผนพัฒนา ตารางติดตาม และกฎการอัปเดต |
