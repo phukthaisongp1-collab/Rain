@@ -70,6 +70,56 @@ class MediaCandidateAggregatorTest {
     }
 
     @Test
+    fun changedElementRevisionInvalidatesItsOlderCandidates() {
+        val aggregator = MediaCandidateAggregator()
+        val oldCandidate = aggregator.upsert(
+            MediaCandidateAggregator.Observation(
+                url = "https://cdn.example/old.mp4",
+                tabId = "tab-1",
+                pageUrl = "https://site.example/watch",
+                method = "html5",
+                elementId = "video-1",
+                sourceRevision = "revision-1"
+            )
+        )
+        val newCandidate = aggregator.upsert(
+            MediaCandidateAggregator.Observation(
+                url = "https://cdn.example/new.mp4",
+                tabId = "tab-1",
+                pageUrl = "https://site.example/watch",
+                method = "html5",
+                elementId = "video-1",
+                sourceRevision = "revision-2"
+            )
+        )
+
+        assertNotNull(oldCandidate)
+        assertNotNull(newCandidate)
+        assertNull(aggregator.find(oldCandidate!!.id))
+        assertNotNull(aggregator.find(newCandidate!!.id))
+        assertEquals(1, aggregator.snapshot("tab-1").size)
+    }
+
+    @Test
+    fun multipleVariantsFromTheSameElementRevisionRemainAvailable() {
+        val aggregator = MediaCandidateAggregator()
+        listOf("low.mp4", "high.mp4").forEach { file ->
+            aggregator.upsert(
+                MediaCandidateAggregator.Observation(
+                    url = "https://cdn.example/" + file,
+                    tabId = "tab-1",
+                    pageUrl = "https://site.example/watch",
+                    method = "html5",
+                    elementId = "video-1",
+                    sourceRevision = "revision-1"
+                )
+            )
+        }
+
+        assertEquals(2, aggregator.snapshot("tab-1").size)
+    }
+
+    @Test
     fun candidatesAreScopedToTabAndCanBeRemoved() {
         val aggregator = MediaCandidateAggregator()
         aggregator.upsert(observation("https://cdn.example/a.mp4", tabId = "tab-1"))
