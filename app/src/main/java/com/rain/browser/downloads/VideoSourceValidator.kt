@@ -3,6 +3,7 @@ package com.rain.browser.downloads
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
