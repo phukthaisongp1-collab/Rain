@@ -9,6 +9,8 @@ import com.rain.browser.data.Storage
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +24,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class VideoDownloadCoordinatorRecoveryTest {
+    private class NoSpaceDirectory(path: String) : File(path) {
+        override fun getUsableSpace(): Long = 0L
+    }
+
     private class MemoryStorage : Storage {
         private val rows = mutableMapOf<String, LinkedHashMap<String, Map<String, String>>>()
 
@@ -105,6 +111,59 @@ class VideoDownloadCoordinatorRecoveryTest {
             assertTrue(staging.isFile)
         } finally {
             directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun directTransferMovesToPausedStorageWhenPreflightSpaceIsInsufficient() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val baseDirectory = Files.createTempDirectory("rain-direct-low-storage").toFile()
+        val directory = NoSpaceDirectory(baseDirectory.absolutePath)
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val payload = ByteArray(32).also { "ftyp".toByteArray().copyInto(it, 4) }
+        val serverThread = Thread {
+            runCatching {
+                server.accept().use { socket ->
+                    socket.soTimeout = 5_000
+                    val reader = socket.getInputStream().bufferedReader()
+                    while (reader.readLine().orEmpty().isNotEmpty()) Unit
+                    val headers = "HTTP/1.1 200 OK\\r\\n" +
+                        "Content-Type: video/mp4\\r\\n" +
+                        "Content-Length: ${payload.size}\\r\\n" +
+                        "Connection: close\\r\\n\\r\\n"
+                    socket.getOutputStream().apply {
+                        write(headers.toByteArray())
+                        write(payload)
+                        flush()
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val sourceUrl = "http://127.0.0.1:${server.localPort}/video.mp4"
+            val record = repository.enqueue(
+                url = repository.redactedSourceReference(sourceUrl),
+                title = "Low storage",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 30L
+            )
+            val coordinator = VideoDownloadCoordinator(
+                context,
+                repository,
+                directory,
+                allowLoopbackForTests = true
+            )
+
+            assertThrows(IllegalStateException::class.java) {
+                coordinator.enqueueDirect(record, sourceUrl)
+            }
+            assertEquals(VideoStatus.PAUSED_STORAGE, repository.get(record.id)?.status)
+        } finally {
+            server.close()
+            serverThread.join(1_000L)
+            baseDirectory.deleteRecursively()
         }
     }
 
