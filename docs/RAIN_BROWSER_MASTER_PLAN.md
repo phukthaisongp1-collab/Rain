@@ -564,3 +564,13 @@ Deliverables:
 | 2026-12-06 | ปรับปรุงเป้าหมายเป็น Full-Potential Download System เพิ่มรายละเอียด Media Detection, formats, HLS/DASH, Download Engine, Background Download, Player, File Manager และ Acceptance Criteria |
 | 2026-12-06 | ยืนยัน UI เดิม: Neon Cyberpunk, Neon Pink/Cyan, Homepage ใช้ Google Search โดยไม่ใช้ Logo/Wordmark และเว้นพื้นที่ใต้ช่องค้นหา |
 | 2026-12-06 | บันทึกผลวิจัยเบื้องต้นจาก Decompiled Source ของ All Video Downloader: WebView/DownloadListener, parsing flow, metadata routing และ HTTP probing; แยก Confirmed/Inference/Unknown และ next steps |
+
+
+### Research update — 2026-12-06 (SQLite helper and native decoder)
+
+- RES-03D remains `IN_PROGRESS`. Added evidence that `y61` is a singleton SQLiteOpenHelper (DB version 1, WAL enabled, schema executed in onCreate, empty onUpgrade) and that `si6` performs record lookup/update. Exact decoded schema and migration behavior remain unknown.
+- Native decoder investigation: ARM64 split APK contains `libdtcore.so` (21,992 bytes). ELF64/AArch64 confirmed; exported JNI symbols include `decodeBytesNative`, `getAllJsonNative`, `stringTwistNative`, `JNI_OnLoad`, plus decode/read helpers. `w50.l()` dispatches to `decodeBytesNative` when the native library loads successfully.
+- Native implementation, algorithms, parameters and security properties are **not yet verified**. Symbol names are not proof of runtime behavior. No download byte-transfer capability is inferred from these symbols.
+- Research artifacts were extracted to the local Termux workspace only; APK originals and project source/release configuration were not modified.
+- Next evidence task: inspect the `decodeBytesNative` disassembly and JNI call behavior, then decode/verify the SQLite schema.
+
