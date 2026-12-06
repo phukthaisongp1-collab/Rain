@@ -57,7 +57,7 @@ class VideoSourceValidatorSecurityTest {
             VideoSourceValidator.isExternalContentTypeAllowed("application/vnd.apple.mpegurl")
         )
         org.junit.Assert.assertFalse(
-            VideoSourceValidator.isExternalPlaylistPrefixAllowed("#EXTM3U\\n#EXT-X-VERSION:3".toByteArray())
+            VideoSourceValidator.isExternalPlaylistPrefixAllowed("#EXTM3U\n#EXT-X-VERSION:3".toByteArray())
         )
         org.junit.Assert.assertTrue(
             VideoSourceValidator.isExternalPlaylistPrefixAllowed("ftyp".toByteArray())
@@ -89,11 +89,11 @@ class VideoSourceValidatorSecurityTest {
                 socket.soTimeout = 5_000
                 val reader = socket.getInputStream().bufferedReader()
                 while (reader.readLine().isNotEmpty()) Unit
-                val headers = "HTTP/1.1 206 Partial Content\\r\\n" +
-                    "Content-Type: video/mp4\\r\\n" +
-                    "Content-Range: bytes 0-31/32\\r\\n" +
-                    "Content-Length: 32\\r\\n" +
-                    "Connection: close\\r\\n\\r\\n"
+                val headers = "HTTP/1.1 206 Partial Content\r\n" +
+                    "Content-Type: video/mp4\r\n" +
+                    "Content-Range: bytes 0-31/32\r\n" +
+                    "Content-Length: 32\r\n" +
+                    "Connection: close\r\n\r\n"
                 socket.getOutputStream().apply {
                     write(headers.toByteArray())
                     write(payload)
