@@ -122,6 +122,66 @@ class VideoRepositoryMediaCompatibilityTest {
         }
     }
 
+
+    @Test
+    fun directSourceReferenceNeverPersistsSignedQueryValues() {
+        val directory = Files.createTempDirectory("rain-source-redaction").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val signedUrl = "https://media.example/movie.mp4?token=top-secret&expires=123"
+            val reference = repository.redactedSourceReference(signedUrl)
+
+            assertEquals(false, reference.contains("top-secret"))
+            assertEquals(false, reference.contains("expires=123"))
+            assertEquals(true, reference.contains("rain_source="))
+            assertEquals(true, reference.startsWith("https://media.example/movie.mp4?"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun directTransferCanResumeOnlyAfterReauthorizationWithMatchingCheckpoint() {
+        val directory = Files.createTempDirectory("rain-direct-resume-state").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://media.example/movie.mp4?rain_source=opaque-fingerprint",
+                title = "Resume sample",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 1L
+            )
+            val destination = File(directory, "movie.mp4")
+            val staging = com.rain.browser.downloads.ManagedVideoFileReplacement.stagingFile(destination)
+            staging.writeBytes(ByteArray(8) { it.toByte() })
+
+            assertNotNull(repository.startDirectTransfer(
+                id = record.id,
+                destination = destination,
+                resumeOffset = 8L,
+                etag = "\"v1\"",
+                now = 2L
+            ))
+            assertNotNull(repository.updateDirectProgress(
+                id = record.id,
+                bytesDownloaded = 8L,
+                totalBytes = 32L,
+                etag = "\"v1\"",
+                now = 3L
+            ))
+            assertEquals(VideoStatus.NEEDS_AUTHORIZATION, repository.markNeedsAuthorization(record.id)?.status)
+
+            val queued = repository.resetForRetry(record.id, now = 4L)
+
+            assertEquals(VideoStatus.QUEUED, queued?.status)
+            assertEquals(8L, queued?.bytesDownloaded)
+            assertEquals("\"v1\"", queued?.etag)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun createVerifyingRecord(
         repository: VideoRepository,
         directory: File
