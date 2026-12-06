@@ -282,18 +282,26 @@ class VideoDownloadCoordinator(
                         repository.get(record.id)?.bytesDownloaded ?: 0L,
                         repository.get(record.id)?.sizeBytes ?: -1L
                     )
-                } catch (_: java.io.InterruptedIOException) {
-                    if (job.pauseRequested.get()) {
+                } catch (error: java.io.InterruptedIOException) {
+                    if (job.cancellation.isCancelled && job.pauseRequested.get()) {
                         repository.markDirectPaused(record.id)
                         job.snapshot = TransferSnapshot(
                             VideoStatus.PAUSED,
                             repository.get(record.id)?.bytesDownloaded ?: 0L,
                             repository.get(record.id)?.sizeBytes ?: -1L
                         )
-                    } else {
+                    } else if (job.cancellation.isCancelled) {
                         repository.markCanceled(record.id)
                         ManagedVideoFileReplacement.deleteStagingFile(targetFile, managedDirectory)
                         job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+                    } else {
+                        repository.markFailed(record.id, safeError(error))
+                        job.snapshot = TransferSnapshot(
+                            VideoStatus.FAILED,
+                            repository.get(record.id)?.bytesDownloaded ?: 0L,
+                            repository.get(record.id)?.sizeBytes ?: -1L,
+                            safeError(error)
+                        )
                     }
                 } catch (error: Exception) {
                     if (job.cancellation.isCancelled && job.pauseRequested.get()) {
