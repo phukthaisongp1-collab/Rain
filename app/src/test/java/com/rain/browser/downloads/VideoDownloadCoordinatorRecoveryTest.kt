@@ -1,0 +1,107 @@
+package com.rain.browser.downloads
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.rain.browser.data.Storage
+import com.rain.browser.data.VideoRepository
+import com.rain.browser.data.VideoStatus
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class VideoDownloadCoordinatorRecoveryTest {
+    private class MemoryStorage : Storage {
+        private val rows = mutableMapOf<String, LinkedHashMap<String, Map<String, String>>>()
+
+        override fun get(table: String, id: String): Map<String, String>? =
+            rows[table]?.get(id)?.plus("id" to id)
+
+        override fun set(table: String, id: String, values: Map<String, String>) {
+            rows.getOrPut(table) { linkedMapOf() }[id] = values
+        }
+
+        override fun query(
+            table: String,
+            selection: String?,
+            selectionArgs: Array<String>,
+            orderBy: String?,
+            limit: Int?
+        ): List<Map<String, String>> =
+            rows[table].orEmpty().map { (id, values) -> values + ("id" to id) }
+                .take(limit ?: Int.MAX_VALUE)
+
+        override fun delete(table: String, id: String?): Int {
+            val tableRows = rows[table] ?: return 0
+            if (id == null) {
+                val count = tableRows.size
+                tableRows.clear()
+                return count
+            }
+            return if (tableRows.remove(id) != null) 1 else 0
+        }
+    }
+
+    @Test
+    fun interruptedDirectTransferRequiresReauthorizationAfterCoordinatorRecreation() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory("rain-direct-process-restart").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val signedUrl = "https://media.example/video.mp4?token=must-not-persist"
+            val record = repository.enqueue(
+                url = repository.redactedSourceReference(signedUrl),
+                title = "Restart recovery",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 1L
+            )
+            val destination = File(directory, "rain-video-${record.id}.mp4")
+            val staging = ManagedVideoFileReplacement.stagingFile(destination).apply {
+                writeBytes(ByteArray(8) { it.toByte() })
+            }
+
+            assertNotNull(
+                repository.startDirectTransfer(
+                    id = record.id,
+                    destination = destination,
+                    totalBytes = 32L,
+                    resumeOffset = 8L,
+                    etag = "\"v1\"",
+                    mimeType = "video/mp4",
+                    now = 2L
+                )
+            )
+            assertNotNull(
+                repository.updateDirectProgress(
+                    id = record.id,
+                    bytesDownloaded = 8L,
+                    totalBytes = 32L,
+                    etag = "\"v1\"",
+                    now = 3L
+                )
+            )
+
+            // A newly constructed coordinator has no in-memory request context or active job.
+            val recreatedCoordinator = VideoDownloadCoordinator(context, repository, directory)
+            val result = recreatedCoordinator.reconcileAll().single()
+
+            assertEquals(VideoStatus.NEEDS_AUTHORIZATION, result.status)
+            assertEquals(8L, result.bytesDownloaded)
+            assertEquals(VideoStatus.NEEDS_AUTHORIZATION, repository.get(record.id)?.status)
+            assertEquals(8L, repository.get(record.id)?.bytesDownloaded)
+            assertFalse(repository.get(record.id)?.url.orEmpty().contains("must-not-persist"))
+            assertTrue(staging.isFile)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+}
