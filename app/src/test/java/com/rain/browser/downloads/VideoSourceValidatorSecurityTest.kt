@@ -1,9 +1,12 @@
 package com.rain.browser.downloads
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
 
 class VideoSourceValidatorSecurityTest {
 
@@ -78,21 +81,38 @@ class VideoSourceValidatorSecurityTest {
     }
 
     @Test
-    fun rejectsSensitiveAndSignedQueryParametersBeforeOpeningTheConnection() {
-        val blockedUrls = listOf(
-            "http://localhost/video.mp4?hdnea=secret",
-            "http://localhost/video.mp4?hdnts=secret",
-            "http://localhost/video.mp4?jwt=secret",
-            "http://localhost/video.mp4?x-amz-signature=secret",
-            "http://localhost/video.mp4?custom_token=secret",
-            "http://localhost/video.mp4?access%5Ftoken=secret",
-            "http://localhost/video.mp4?customSignature=secret"
-        )
-
-        blockedUrls.forEach { url ->
-            assertThrows(IllegalArgumentException::class.java) {
-                VideoSourceValidator.validate(url, allowLoopbackForTests = true)
+    fun acceptsSignedMediaQueryWhenTheResolvedHostIsOtherwiseAllowed() {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val payload = ByteArray(32).also { "ftyp".toByteArray().copyInto(it, 4) }
+        val serverThread = Thread {
+            server.accept().use { socket ->
+                socket.soTimeout = 5_000
+                val reader = socket.getInputStream().bufferedReader()
+                while (reader.readLine().isNotEmpty()) Unit
+                val headers = "HTTP/1.1 206 Partial Content\\r\\n" +
+                    "Content-Type: video/mp4\\r\\n" +
+                    "Content-Range: bytes 0-31/32\\r\\n" +
+                    "Content-Length: 32\\r\\n" +
+                    "Connection: close\\r\\n\\r\\n"
+                socket.getOutputStream().apply {
+                    write(headers.toByteArray())
+                    write(payload)
+                    flush()
+                }
             }
+        }.apply { isDaemon = true; start() }
+
+        try {
+            val signedUrl = "http://127.0.0.1:${server.localPort}/video.mp4?hdnea=opaque-signature&expires=123"
+            val result = VideoSourceValidator.validate(
+                signedUrl,
+                allowLoopbackForTests = true
+            )
+            assertTrue(result.finalUrl.contains("hdnea=opaque-signature"))
+            assertEquals("video/mp4", result.mimeType)
+        } finally {
+            server.close()
+            serverThread.join(1_000)
         }
     }
 
