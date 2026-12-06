@@ -392,9 +392,6 @@ class VideoDownloadCoordinator(
             if (record.status in ACTIVE_STATUSES) {
                 repository.markNeedsAuthorization(recordId)
             }
-            if (record.status in ACTIVE_STATUSES) {
-                repository.markFailed(recordId, "Video transfer has no persisted system request ID.")
-            }
             return null
         }
         val snapshot = query(requestId) ?: run {
