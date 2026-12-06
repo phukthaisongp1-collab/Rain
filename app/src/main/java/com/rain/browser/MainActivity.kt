@@ -204,14 +204,17 @@ class MainActivity : Activity(), WebViewCallbacks {
         val width: Int,
         val height: Int,
         val qualityLabel: String,
-        val mediaTag: String = "video"
+        val mediaTag: String = "video",
+        val elementId: String = "",
+        val sourceRevision: String = ""
     )
 
     private data class DetectedMediaOption(
         val label: String,
         val directSource: DetectedMediaSource? = null,
         val hlsUrl: String? = null,
-        val unavailableReason: String? = null
+        val unavailableReason: String? = null,
+        val candidateId: String? = null
     )
 
     private enum class VideoFitMode { FIT, CROP }
@@ -532,7 +535,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 width = item.optString("width").toIntOrNull()?.takeIf { it > 0 } ?: 0,
                                 height = item.optString("height").toIntOrNull()?.takeIf { it > 0 } ?: 0,
                                 qualityLabel = item.optString("quality").trim().take(80),
-                                mediaTag = item.optString("mediaTag").ifBlank { "video" }
+                                mediaTag = item.optString("mediaTag").ifBlank { "video" },
+                                elementId = item.optString("elementId"),
+                                sourceRevision = item.optString("sourceRevision")
                             )
                         )
                     }
@@ -557,7 +562,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                         title = source.title,
                         width = source.width,
                         height = source.height,
-                        sourceKind = source.mediaTag
+                        sourceKind = source.mediaTag,
+                        elementId = source.elementId,
+                        sourceRevision = source.sourceRevision
                     )
                 )
             }
@@ -597,7 +604,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                             width = candidate.width ?: 0,
                             height = candidate.height ?: 0,
                             qualityLabel = "",
-                            mediaTag = "video"
+                            mediaTag = "video",
+                            elementId = candidate.elementId.orEmpty(),
+                            sourceRevision = candidate.sourceRevision.orEmpty()
                         )
                         val quality = if (source.width > 0 && source.height > 0) {
                             source.width.toString() + "×" + source.height
@@ -606,7 +615,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                         }
                         DetectedMediaOption(
                             label = "Video · " + candidate.title + " · " + quality + "\n" + candidate.safeSourceLabel,
-                            directSource = source
+                            directSource = source,
+                            candidateId = candidate.id
                         )
                     }
                     MediaCandidateAggregator.MediaKind.DIRECT_AUDIO -> {
@@ -618,27 +628,33 @@ class MainActivity : Activity(), WebViewCallbacks {
                             width = 0,
                             height = 0,
                             qualityLabel = "",
-                            mediaTag = "audio"
+                            mediaTag = "audio",
+                            elementId = candidate.elementId.orEmpty(),
+                            sourceRevision = candidate.sourceRevision.orEmpty()
                         )
                         DetectedMediaOption(
                             label = "Audio · " + candidate.title + "\n" + candidate.safeSourceLabel,
                             directSource = source,
-                            unavailableReason = "ตรวจพบไฟล์เสียงแล้ว แต่ Audio Download Engine อยู่ใน Phase 5"
+                            unavailableReason = "ตรวจพบไฟล์เสียงแล้ว แต่ Audio Download Engine อยู่ใน Phase 5",
+                            candidateId = candidate.id
                         )
                     }
                     MediaCandidateAggregator.MediaKind.HLS_MASTER,
                     MediaCandidateAggregator.MediaKind.HLS_MEDIA,
                     MediaCandidateAggregator.MediaKind.HLS_UNKNOWN -> DetectedMediaOption(
                         label = "HLS · " + candidate.safeSourceLabel,
-                        hlsUrl = candidate.rawUrl
+                        hlsUrl = candidate.rawUrl,
+                        candidateId = candidate.id
                     )
                     MediaCandidateAggregator.MediaKind.DASH_MANIFEST -> DetectedMediaOption(
                         label = "DASH · " + candidate.safeSourceLabel,
-                        unavailableReason = "ตรวจพบ DASH Manifest แล้ว แต่ DASH Engine ต้องผ่าน Feasibility ใน Phase 5"
+                        unavailableReason = "ตรวจพบ DASH Manifest แล้ว แต่ DASH Engine ต้องผ่าน Feasibility ใน Phase 5",
+                        candidateId = candidate.id
                     )
                     MediaCandidateAggregator.MediaKind.UNSUPPORTED -> DetectedMediaOption(
                         label = "Unsupported · " + candidate.safeSourceLabel,
-                        unavailableReason = "รูปแบบสื่อนี้ยังไม่รองรับ หรือถูกระบุว่าเป็น Protected Source"
+                        unavailableReason = "รูปแบบสื่อนี้ยังไม่รองรับ หรือถูกระบุว่าเป็น Protected Source",
+                        candidateId = candidate.id
                     )
                 }
             }
@@ -651,6 +667,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                         return@setItems
                     }
                     options.getOrNull(which)?.let { selected ->
+                        if (selected.candidateId?.let(aggregator::find) == null) {
+                            Toast.makeText(this, "รายการสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
                         when {
                             selected.unavailableReason != null ->
                                 Toast.makeText(this, selected.unavailableReason, Toast.LENGTH_LONG).show()
@@ -5097,6 +5117,8 @@ class MainActivity : Activity(), WebViewCallbacks {
                             title: document.title || '',
                             videoIndex: mediaIndex,
                             mediaTag: mediaTag,
+                            elementId: media.id || (mediaTag + "-" + mediaIndex),
+                            sourceRevision: media.currentSrc || media.src || sources.map(function (item) { return item.src; }).join("|"),
                             width: source.width,
                             height: source.height,
                             quality: source.quality
