@@ -693,7 +693,10 @@ class VideoRepository(
                 VideoStatus.FAILED_CORRUPTED,
                 VideoStatus.CANCELED,
                 VideoStatus.MISSING,
-                VideoStatus.PAUSED_STORAGE
+                VideoStatus.PAUSED_STORAGE,
+                VideoStatus.NEEDS_AUTHORIZATION,
+                VideoStatus.SOURCE_EXPIRED,
+                VideoStatus.REDIRECT_REJECTED
             ) || now < 0L
         ) return null
         return current.copy(
