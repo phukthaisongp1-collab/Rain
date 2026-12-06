@@ -371,10 +371,27 @@ class DirectVideoTransferEngineTest {
         val request = AtomicReference("")
         val thread = Thread {
             runCatching {
-                val rawResponses = responseFactory(url)
-                require(rawResponses.isNotEmpty())
                 val capturedRequests = mutableListOf<String>()
-                repeat(rawResponses.size) { index ->
+                val rawResponses = mutableListOf<String>()
+                socket.accept().use { client ->
+                    client.soTimeout = 5_000
+                    val reader = client.getInputStream().bufferedReader()
+                    val lines = mutableListOf<String>()
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        lines += line
+                    }
+                    capturedRequests += lines.joinToString("\\n")
+                    request.set(capturedRequests.joinToString("\\n---REQUEST---\\n"))
+                    rawResponses += responseFactory(url)
+                    require(rawResponses.isNotEmpty())
+                    client.getOutputStream().apply {
+                        write(rawResponses.first().toByteArray())
+                        flush()
+                    }
+                }
+                for (index in 1 until rawResponses.size) {
                     socket.accept().use { client ->
                         client.soTimeout = 5_000
                         val reader = client.getInputStream().bufferedReader()
