@@ -398,12 +398,12 @@ Deliverables:
 | GOV-03 | กำหนด Keystore, Signing, application ID และ Release constraints | DONE | ต้องรักษาข้อกำหนดหัวข้อ 2 |
 | GOV-04 | กำหนด Device Testing หลังติดตั้ง Candidate ใหม่เท่านั้น | DONE | แยก Device Acceptance จาก GitHub progress |
 | RES-01 | เตรียม APK และ JADX ใน Termux | DONE | มีไฟล์วิจัยในเครื่องผู้ใช้ |
-| RES-02 | สร้าง Decompiled Source และ inventory/research reports เบื้องต้น | DONE | เป็นเพียงข้อมูลตั้งต้น ไม่ใช่ข้อสรุปครบทุก flow |
-| RES-03 | All Video Downloader Full Research | IN_PROGRESS | วิเคราะห์ flow และ source/resource ให้ครบ; PR #96 แยกอยู่และยังไม่ merge |
+| RES-02 | สร้าง Decompiled Source และ inventory/research reports เบื้องต้น | DONE | รับและตรวจ RAIN-Research-Full.zip แล้ว; ตรวจ CRC/โครงสร้าง/APK/DEX/Native/source-tree differences; รายงาน [RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md](research/RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md); เป็นหลักฐาน Static Analysis ไม่ใช่ข้อสรุปครบทุก flow |
+| RES-03 | All Video Downloader Full Research | IN_PROGRESS | วิเคราะห์ flow และ source/resource ให้ครบ; ตรวจ ZIP archive แล้วแต่ยังต้องเจาะลึก Runtime-related call paths และ feature evidence; PR #96 แยกอยู่และยังไม่ merge |
 | RES-03A | สำรวจหน้าจอและ User Flow ของต้นแบบ | IN_PROGRESS | บันทึกทุกหน้าจอและ interaction |
 | RES-03B | วิเคราะห์ Media Detection และ metadata extraction | IN_PROGRESS | พบ WebView callbacks, DownloadListener, parsing events และ candidate extraction เบื้องต้น; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03C | วิเคราะห์ formats, HLS/DASH และ quality selection | NOT_STARTED | สร้าง compatibility matrix |
-| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | ยืนยัน `k41.d()` ส่ง event และใช้ `si6` ค้นหา/อัปเดต metadata record ผ่าน SQLite; native decoder research เพิ่มเติมยังไม่ยืนยัน byte-transfer engine หรือ file-output path; ดู PHASE1-PRELIMINARY-FINDINGS.md |
+| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | ยืนยัน `k41.d()` ส่ง event และใช้ `si6` ค้นหา/อัปเดต metadata record ผ่าน SQLite; archive audit ไม่พบ standalone runtime DB หรือ download output samples; ยังไม่ยืนยัน byte-transfer engine, queue state transitions หรือ file-output path; ดูรายงาน ZIP audit และบันทึก Native Analysis เดิม |
 | RES-03E | วิเคราะห์ Background Download และ recovery | NOT_STARTED | ตรวจ Android services/notifications |
 | RES-03F | วิเคราะห์ Player, File Manager และ storage | NOT_STARTED | ผูกกับ resource/source evidence |
 | RES-04 | Chrome Android Research | NOT_STARTED | Reference matrix และ user flows |
@@ -558,6 +558,7 @@ Deliverables:
 
 | วันที่ | รายการ |
 |---|---|
+| 2026-12-06 | รับและตรวจ `RAIN-Research-Full.zip`: 69,944 entries, CRC ผ่าน, 3 APK, 4 DEX, 24 ARM64 native libraries; เปรียบเทียบ Decompiled/Browser-Report พบ 19 คู่ต่างกัน; เพิ่มรายงาน `docs/research/RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md`; ไม่อัปโหลด APK/Source/Assets และไม่เปลี่ยนโค้ดแอป |
 | 2026-12-06 | ตรวจ `si6.java`: ยืนยัน SQLite `rawQuery` สำหรับ lookup และ `SQLiteDatabase.update` สำหรับ metadata record ผ่าน `k41.d()`; schema/column และเส้นทางเขียนไฟล์จริงยังต้องตรวจ |
 | 2026-12-06 | ตรวจ `k41.java`: ยืนยัน event dispatch ผ่าน `gu1` และ metadata record update/persistence ผ่าน `si6`; ปรับข้อสรุปว่า `k41.d()` ไม่ใช่หลักฐานของ Download Engine/byte transfer และอัปเดต RES-03D |
 | 2026-12-06 | จัดทำ Master Development Plan ฉบับใหม่ รวมแผนพัฒนา ตารางติดตาม และกฎการอัปเดต |
@@ -587,3 +588,16 @@ Deliverables:
 - JNI function-table offsets are not assigned method names without mapping against JNI definitions and validating arguments. Android JNI reference: https://developer.android.com/ndk/guides/jni-tips
 - RES-03 / native research remains IN_PROGRESS; RES-03D remains IN_PROGRESS. No implementation, PR merge, release workflow, signing material or APK was changed.
 - The ZIP currently being created in Termux has not yet been received or inspected and is not counted as verified evidence.
+
+
+### Research update — 2026-12-06 (Full research ZIP archive audit)
+
+- The owner-provided `RAIN-Research-Full.zip` is now received and directly inspected. It is 113,644,054 bytes with 69,944 ZIP entries (65,745 files and 4,199 directory entries); ZIP CRC validation passed and no duplicate ZIP entry names were found.
+- The archive contains `base.apk`, `split_config.arm64_v8a.apk` and `split_config.xxhdpi.apk`. The base APK contains four DEX files; the ARM64 split contains 24 native libraries. The decoded manifest records package `videoplayer.videodownloader.downloader`, version 2.0.1 / code 101, min SDK 32, target SDK 36 and compile SDK 37.
+- `Decompiled` and `Browser-Report` each contain 32,863 files with identical relative-path inventories. SHA-256 comparison found 19 differing file pairs (11 third-party namespace paths and 8 `defpackage` paths); the 74 Java files under the application's package path are identical across both trees. Do not assume the two full source trees are interchangeable.
+- The standalone `Native/lib/arm64-v8a/libdtcore.so` is 21,992 bytes and SHA-256-identical to the copy inside the ARM64 split. This audit adds a hash match, not a new decoder-algorithm finding.
+- The archive contains no standalone `.db`, `.sqlite`, `.sqlite3`, `.wal`, `.m3u8` or `.mpd` files. This absence does not establish that the application lacks database or streaming-format support.
+- Confirmed archive facts, inferences, unknowns, full extension inventory, APK/DEX/native inventory, limitations and next research priorities are recorded in [RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md](research/RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md).
+- Historical note clarification: the earlier entry stating that the ZIP had not yet been received describes the state at that earlier point in time. It is superseded by this completed archive audit.
+- RES-02 archive verification is complete. RES-03 and its research subtasks remain `IN_PROGRESS`; Phase 1 is not complete. Download byte-transfer, queue lifecycle, background recovery, HLS/DASH behavior, Player workflows and Chrome Android research remain to be evidenced.
+- The ZIP, APKs, Decompiled Source and proprietary assets were not uploaded to the public repository. No application source, signing material, Release Workflow or APK was changed. PR #96 remains open and unmerged; no PR was merged and no Official APK was published.
