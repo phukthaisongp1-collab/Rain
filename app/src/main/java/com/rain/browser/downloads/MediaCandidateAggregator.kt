@@ -64,6 +64,14 @@ internal class MediaCandidateAggregator(
             uri.rawUserInfo != null || uri.rawFragment != null
         ) return null
 
+        if (!observation.elementId.isNullOrBlank() && !observation.sourceRevision.isNullOrBlank()) {
+            candidates.entries.removeAll { entry ->
+                entry.value.tabId == observation.tabId &&
+                    entry.value.elementId == observation.elementId &&
+                    entry.value.sourceRevision != observation.sourceRevision
+            }
+        }
+
         val kind = classify(observation, uri)
         val fingerprint = sha256(
             listOf(observation.tabId, kind.name, observation.url).joinToString("\u0000")
