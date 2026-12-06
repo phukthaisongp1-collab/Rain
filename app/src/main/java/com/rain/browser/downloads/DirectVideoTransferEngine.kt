@@ -22,6 +22,9 @@ internal class SourceExpiredException :
 internal class ResumeRejectedException :
     IOException("The server could not validate the existing partial transfer.")
 
+internal class RedirectRejectedException :
+    IOException("The media redirect destination was rejected by security policy.")
+
 internal class RetryableDirectTransferException(val statusCode: Int) :
     IOException("The media server returned a temporary HTTP error ($statusCode).")
 
@@ -79,7 +82,12 @@ internal class DirectVideoTransferEngine(
         previousEtag: String = "",
         previousLastModified: String = "",
         cancellation: MediaRequestCancellation,
-        onProgress: (bytesWritten: Long, totalBytes: Long) -> Unit = { _, _ -> }
+        onProgress: (
+            bytesWritten: Long,
+            totalBytes: Long,
+            etag: String,
+            lastModified: String
+        ) -> Unit = { _, _, _, _ -> }
     ): Result {
         require(resumeOffset >= 0L) { "Resume offset must not be negative." }
         require(ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingFile)) {
@@ -230,7 +238,12 @@ internal class DirectVideoTransferEngine(
                                 output.write(buffer, 0, count)
                                 responseBytes = nextResponseBytes
                                 written += count
-                                onProgress(written, totalBytes)
+                                onProgress(
+                                    written,
+                                    totalBytes,
+                                    response.header("ETag").orEmpty().take(MAX_HEADER_LENGTH),
+                                    response.header("Last-Modified").orEmpty().take(MAX_HEADER_LENGTH)
+                                )
                             }
                             output.fd.sync()
                             if (isPartial) {
@@ -295,9 +308,13 @@ internal class DirectVideoTransferEngine(
     private fun resolveRedirect(currentUrl: String, location: String): String {
         val current = URI(currentUrl)
         val next = current.resolve(URI(location))
-        val nextUrl = validateUrl(next.toString())
-        require(!current.scheme.equals("https", true) || URI(nextUrl).scheme.equals("https", true)) {
-            "Media redirects cannot downgrade HTTPS to HTTP."
+        val nextUrl = try {
+            validateUrl(next.toString())
+        } catch (error: IllegalArgumentException) {
+            throw RedirectRejectedException()
+        }
+        if (current.scheme.equals("https", true) && !URI(nextUrl).scheme.equals("https", true)) {
+            throw RedirectRejectedException()
         }
         return nextUrl
     }
