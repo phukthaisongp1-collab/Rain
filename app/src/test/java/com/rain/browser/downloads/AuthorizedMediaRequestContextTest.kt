@@ -11,12 +11,30 @@ class AuthorizedMediaRequestContextTest {
     @Test
     fun sendsCredentialsOnlyToTheExactMediaOrigin() {
         val context = createContext()
-        val headers = context.headersFor("https://media.example/video.mp4")
+        val headers = context.headersFor("https://media.example/video.mp4?sig=private")
 
         assertEquals("session=secret", headers["Cookie"])
         assertEquals("Bearer observed-secret", headers["Authorization"])
         assertEquals("RAIN Test Agent", headers["User-Agent"])
         assertEquals("https://media.example/", headers["Referer"])
+    }
+
+    @Test
+    fun doesNotSendAuthorizationToAnotherPathOnTheSameOrigin() {
+        val context = createContext()
+        val headers = context.headersFor("https://media.example/other-video.mp4?sig=private")
+
+        assertFalse(headers.containsKey("Authorization"))
+        assertEquals("session=secret", headers["Cookie"])
+    }
+
+    @Test
+    fun doesNotSendAuthorizationWithAnotherQueryOnTheSamePath() {
+        val context = createContext()
+        val headers = context.headersFor("https://media.example/video.mp4?sig=other")
+
+        assertFalse(headers.containsKey("Authorization"))
+        assertEquals("session=secret", headers["Cookie"])
     }
 
     @Test
