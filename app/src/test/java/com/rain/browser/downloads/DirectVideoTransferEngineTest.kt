@@ -227,8 +227,8 @@ class DirectVideoTransferEngineTest {
         val payload = mp4Payload()
         val server = startServerSequence { url ->
             listOf(
-                "HTTP/1.1 302 Found\\r\\nLocation: $url/final.mp4\\r\\n" +
-                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+                "HTTP/1.1 302 Found\r\nLocation: $url/final.mp4\r\n" +
+                    "Content-Length: 0\r\nConnection: close\r\n\r\n",
                 response(200, payload, "video/mp4").decodeToString()
             )
         }
@@ -265,8 +265,8 @@ class DirectVideoTransferEngineTest {
     fun rejectsRedirectChainThatExceedsConfiguredLimit() {
         val server = startServerSequence { url ->
             (0..5).map { index ->
-                "HTTP/1.1 302 Found\\r\\nLocation: $url/redirect-$index\\r\\n" +
-                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+                "HTTP/1.1 302 Found\r\nLocation: $url/redirect-$index\r\n" +
+                    "Content-Length: 0\r\nConnection: close\r\n\r\n"
             }
         }
         try {
