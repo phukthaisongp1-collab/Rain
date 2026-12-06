@@ -705,7 +705,8 @@ class VideoRepository(
         ) return null
         val stagingFile = current.filePath.takeIf { it.isNotBlank() }
             ?.let { ManagedVideoFileReplacement.stagingFile(File(it)) }
-        val preserveAuthorizedResume = current.status == VideoStatus.NEEDS_AUTHORIZATION &&
+        val preserveAuthorizedResume = current.url.contains("rain_source=") &&
+            current.status in setOf(VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.FAILED, VideoStatus.PAUSED_STORAGE) &&
             current.bytesDownloaded > 0L &&
             (current.etag.isNotBlank() || current.lastModified.isNotBlank()) &&
             stagingFile != null &&
