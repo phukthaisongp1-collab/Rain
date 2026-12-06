@@ -1,6 +1,8 @@
 # SPEC-02 — Phase 2: Direct Download and Authorized Session Context
 
 **Status:** `APPROVED` · **Depends on:** ARC-01 + SPEC-01 approval · **Implementation:** AUTHORIZED
+> **Owner scope override (2026-12-07):** Phase 2 implementation is limited to **Direct Video only**. Direct Audio is deferred to Phase 5. This explicit owner decision supersedes the broader Direct Video/Audio wording in the original objective and any generic Phase 2 references below. No Direct Audio implementation is included in DEV-02.
+
 
 ## 1. Objective
 ทำให้ Direct Video/Audio ที่ได้รับอนุญาตดาวน์โหลดได้จริง พร้อมควบคุม request headers, redirect, resume, progress, cancellation และความปลอดภัยของ session โดยไม่แตะ browser generic file/APK download path
