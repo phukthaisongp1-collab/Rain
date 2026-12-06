@@ -169,6 +169,60 @@ class DirectVideoTransferEngineTest {
 
 
     @Test
+    fun permanentlyStripsOriginBoundHeadersAfterCrossOriginRedirectEvenWhenRedirectReturns() {
+        val payload = mp4Payload()
+        lateinit var serverB: TestServer
+        val serverA = startServerSequence { serverAUrl ->
+            listOf(
+                "HTTP/1.1 302 Found\\r\\nLocation: ${serverB.url}/video.mp4\\r\\n" +
+                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+                response(200, payload, "video/mp4").decodeToString()
+            )
+        }
+        serverB = startServer(
+            "HTTP/1.1 302 Found\\r\\nLocation: ${serverA.url}/final.mp4\\r\\n" +
+                "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+        )
+        val directory = Files.createTempDirectory("rain-direct-redirect-return").toFile()
+        try {
+            val context = AuthorizedMediaRequestContext.create(
+                pageUrl = serverA.url + "/watch",
+                mediaUrl = serverA.url + "/video.mp4",
+                candidateFingerprint = "candidate-redirect-return",
+                tabId = "tab-redirect-return",
+                cookieHeader = "session=secret",
+                observedRequestUrl = serverA.url + "/video.mp4",
+                observedAuthorization = "Bearer secret",
+                userAgent = "RAIN Test Agent"
+            )
+
+            DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                sourceUrl = serverA.url + "/video.mp4",
+                stagingFile = File(directory, "video.mp4.part"),
+                managedDirectory = directory,
+                expectedMimeType = "video/mp4",
+                requestContext = context,
+                cancellation = MediaRequestCancellation()
+            )
+
+            val requestsToA = serverA.request.get().split("\\n---REQUEST---\\n")
+            assertEquals(2, requestsToA.size)
+            assertTrue(requestsToA[0].contains("Cookie: session=secret"))
+            assertTrue(requestsToA[0].contains("Authorization: Bearer secret"))
+            assertTrue(requestsToA[0].contains("Referer: ${serverA.url}/"))
+            assertFalse(requestsToA[1].contains("Cookie:"))
+            assertFalse(requestsToA[1].contains("Authorization:"))
+            assertFalse(requestsToA[1].contains("Referer:"))
+            assertFalse(serverB.request.get().contains("Cookie:"))
+            assertFalse(serverB.request.get().contains("Authorization:"))
+        } finally {
+            serverA.close()
+            serverB.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun mapsAuthorizationAndExpiredHttpResponsesWithoutBypass() {
         listOf(401, 403).forEach { code ->
             val server = startServer("HTTP/1.1 $code Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
@@ -310,6 +364,38 @@ class DirectVideoTransferEngineTest {
 
     private fun startServer(rawResponse: String): TestServer =
         startServer(rawResponse.toByteArray())
+
+    private fun startServerSequence(responseFactory: (String) -> List<String>): TestServer {
+        val socket = ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))
+        val url = "http://127.0.0.1:${socket.localPort}"
+        val rawResponses = responseFactory(url)
+        require(rawResponses.isNotEmpty())
+        val request = AtomicReference("")
+        val thread = Thread {
+            runCatching {
+                val capturedRequests = mutableListOf<String>()
+                repeat(rawResponses.size) { index ->
+                    socket.accept().use { client ->
+                        client.soTimeout = 5_000
+                        val reader = client.getInputStream().bufferedReader()
+                        val lines = mutableListOf<String>()
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                            lines += line
+                        }
+                        capturedRequests += lines.joinToString("\\n")
+                        request.set(capturedRequests.joinToString("\\n---REQUEST---\\n"))
+                        client.getOutputStream().apply {
+                            write(rawResponses[index].toByteArray())
+                            flush()
+                        }
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        return TestServer(url, request, socket, thread)
+    }
 
     private fun startServer(rawResponse: ByteArray): TestServer {
         val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
