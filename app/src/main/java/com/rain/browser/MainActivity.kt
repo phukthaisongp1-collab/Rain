@@ -1185,6 +1185,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
             return
         }
+        val observedAuthorization = selection?.let {
+            networkObservationRegistries[it.webView]?.authorizationForExact(pending.url)
+        }
         val requestContext = if (selection != null && selectedCandidate != null) {
             val tab = tabManager.findByWebView(selection.webView)
                 ?: run {
@@ -1200,7 +1203,9 @@ class MainActivity : Activity(), WebViewCallbacks {
                 mediaUrl = pending.url,
                 candidateFingerprint = selectedCandidate.sourceFingerprint,
                 tabId = tab.id.toString(),
-                userConfirmed = true
+                userConfirmed = true,
+                observedRequestUrl = pending.url.takeIf { observedAuthorization != null },
+                observedAuthorization = observedAuthorization
             )
         } else null
         val sourceReference = repository.redactedSourceReference(pending.url)
@@ -4631,9 +4636,10 @@ class MainActivity : Activity(), WebViewCallbacks {
         view: WebView,
         url: String,
         method: String,
-        isMainFrame: Boolean
+        isMainFrame: Boolean,
+        requestHeaders: Map<String, String>
     ) {
-        networkObservationRegistries[view]?.observe(url, method, isMainFrame)
+        networkObservationRegistries[view]?.observe(url, method, isMainFrame, requestHeaders)
     }
 
     override fun onPageStarted(view: WebView, url: String) {
