@@ -19,12 +19,14 @@ class MediaNetworkObservationRegistryTest {
         val extensionless = "https://cdn.example/stream?id=episode-1"
         registry.observe(page, "GET", true)
         registry.observe(extensionless, "GET", false)
-        registry.observe("https://media.example/video.mp4?token=private", "GET", false)
+        val signed = "https://media.example/video.mp4?token=private"
+        registry.observe(signed, "GET", false)
+        assertTrue(registry.containsExact(signed))
         assertTrue(registry.containsExact(direct))
         assertTrue(registry.containsExact(hls))
         assertTrue(registry.containsExact(page))
         assertTrue(registry.containsExact(extensionless))
-        assertEquals(4, registry.snapshot().size)
+        assertEquals(5, registry.snapshot().size)
     }
 
     @Test
