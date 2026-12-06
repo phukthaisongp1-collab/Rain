@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - "phase2/**"
+      - "feature/DEV-02-direct-download-auth-context-*"
   pull_request:
     branches:
       - "phase2/**"
+      - "feature/DEV-02-direct-download-auth-context-*"
   workflow_dispatch:
 
 permissions:
