@@ -97,6 +97,20 @@
 
 ข้อจำกัด: output ของ JADX มี warning เรื่อง duplicated blocks และ snippet ที่ได้รับยังไม่ครบทุกบรรทัด จึงไม่สรุปลำดับการเริ่ม download จริงจาก method นี้เพียงอย่างเดียว
 
+
+### 4.4 Callback/state update — `defpackage/k41.java`
+
+ตรวจเนื้อหา `k41.java` บรรทัด 1–110 แล้วพบว่า:
+
+- `k41.d(ht6)` ส่ง event object `um6` ซึ่งบรรจุ `ht6` ผ่าน `gu1.b().f(...)`
+- จากนั้นเลือกค้นหารายการข้อมูลด้วย `si6.E(context, ht6.p)` เมื่อ `ht6.c()` เป็นจริง หรือ `si6.o(context, ht6.a)` ในอีก branch
+- หากพบ `c25` และค่า `r` ยังไม่มากกว่า 0 จะกำหนด `c25.r = ht6.i` แล้วเรียก `si6.b0(context, c25)`
+- `k41.c(str, arrayList, boolean)` สร้าง `ns6` ที่บรรจุ URL, ArrayList และ flag ก่อนส่งผ่าน Event Bus เดียวกัน
+
+ข้อสรุป: จากโค้ดที่ตรวจ `k41.d()` ทำหน้าที่แจ้ง event และปรับปรุง/บันทึกข้อมูล metadata ของรายการ ไม่ใช่หลักฐานว่าเป็นตัวรับ bytes หรือ Download Engine โดยตรง ส่วน `k41.c()` เป็นการส่ง event ที่มี URL และรายการข้อมูลประกอบ
+
+ข้อควรระวัง: คลาส `k41` ยังมีเมธอดอื่นที่ไม่เกี่ยวกับ download flow โดยตรง เช่น `b(ms3)` ซึ่งสร้าง MediaCodec adapter; ห้ามเหมารวมว่าทั้งคลาสเป็นส่วนของระบบดาวน์โหลด
+
 ## 5. HTTP probing และ media URL extraction — `defpackage/l94.java`, Case 13
 
 ยืนยันได้ว่า `l94` เป็น synthetic class ที่ implements `Runnable` และมีหลาย switch cases; constructor ที่ถูกเรียกจาก `c69.d(...)` กำหนด case index เป็น 13 และส่ง `ht6` กับ `Context` เข้าไป
@@ -129,14 +143,15 @@
 
 ### Inferred — ต้องตรวจเพิ่ม
 - `c69` น่าจะทำหน้าที่ประสานงาน/จัดการรายการดาวน์โหลดหลายสถานะ
-- `k41` และ `q53.l` น่าจะเป็นส่วนหนึ่งของ callback/state coordination ระหว่างการตรวจ metadata กับ UI/engine
+- `k41.d(ht6)` ยืนยันการส่ง event และอัปเดต/บันทึก metadata record ผ่าน `si6`; ยังไม่ใช่หลักฐานของ byte-transfer engine
+- `k41.c(...)` ส่ง URL และรายการข้อมูลผ่าน Event Bus
 - `to0.i0(...)` น่าจะเป็นตัวแยกหรือสร้าง candidate media records แต่ต้องอ่าน implementation ก่อนยืนยันรายละเอียด
 
 ### Unknown / Research Required
 - ความหมายที่แน่นอนของ fields ใน `ht6` และ status values
 - กฎ media detection ใน `ug3.shouldInterceptRequest` และ `onLoadResource`
 - implementation ของ `to0.i0(...)` และโครงสร้าง `yn3`
-- implementation ของ `k41`, `q53`, `vx3` และ callback chain
+- implementation ของ `q53`, `vx3` และ callback chain ส่วน `k41.d()`/`k41.c()` ตรวจเบื้องต้นแล้ว แต่ยังต้องตามผู้รับ Event Bus และ storage implementation
 - ตัว Download Engine ที่รับ bytes, เขียนไฟล์, progress, pause/resume/cancel/retry
 - Service, WorkManager/foreground service, notifications และ process-death recovery
 - concurrent download policy, integrity checks, storage handling และ duplicate filename logic
@@ -145,7 +160,7 @@
 
 ## 7. Next Research Steps
 
-1. ตรวจ `k41.java` โดยเฉพาะ `d(ht6)` และ `c(...)` เพื่อระบุ callback/state coordination
+1. ตรวจผู้รับ Event Bus ของ `k41.d()`/`k41.c()` และ implementation ของ `si6` เพื่อยืนยัน persistence/state flow
 2. ตรวจ `q53.java` และจุดกำหนดค่า `q53.l`
 3. ตรวจ `vx3.java` และ `l94` call chain เพื่อแยก metadata probing ออกจาก download transfer
 4. ตรวจ `to0.java` และ `yn3` เพื่อยืนยัน media candidate extraction
