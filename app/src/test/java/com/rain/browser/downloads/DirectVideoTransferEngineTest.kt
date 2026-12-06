@@ -13,6 +13,27 @@ import java.util.concurrent.atomic.AtomicReference
 
 class DirectVideoTransferEngineTest {
 
+
+    @Test
+    fun metadataProbeValidatesMimeBeforeTransferDestinationIsSelected() {
+        val payload = mp4Payload()
+        val server = startServer(response(200, payload, "video/mp4", "ETag: \"probe-v1\"\\r\\n"))
+        try {
+            val metadata = DirectVideoTransferEngine(allowLoopbackForTests = true).probe(
+                sourceUrl = server.url + "/signed-resource?sig=opaque",
+                userAgent = "RAIN Probe Test",
+                cancellation = MediaRequestCancellation()
+            )
+            assertEquals("video/mp4", metadata.mimeType)
+            assertEquals(payload.size.toLong(), metadata.contentLength)
+            assertEquals("\"probe-v1\"", metadata.etag)
+            assertTrue(server.request.get().contains("Range: bytes=0-375"))
+            assertTrue(server.request.get().contains("User-Agent: RAIN Probe Test"))
+        } finally {
+            server.close()
+        }
+    }
+
     @Test
     fun downloadsSignedDirectVideoToManagedStagingFile() {
         val payload = mp4Payload()
