@@ -71,6 +71,121 @@ internal class DirectVideoTransferEngine(
             .build()
     }
 
+    data class Metadata(
+        val finalUrl: String,
+        val mimeType: String,
+        val contentLength: Long,
+        val etag: String,
+        val lastModified: String
+    )
+
+    /** Performs a bounded, origin-scoped metadata probe before choosing the output extension. */
+    fun probe(
+        sourceUrl: String,
+        userAgent: String = DEFAULT_USER_AGENT,
+        requestContext: AuthorizedMediaRequestContext? = null,
+        cancellation: MediaRequestCancellation = MediaRequestCancellation()
+    ): Metadata {
+        var currentUrl = validateUrl(sourceUrl)
+        var redirectCount = 0
+        while (true) {
+            cancellation.throwIfCancelled()
+            val headers = requestContext?.headersFor(currentUrl).orEmpty()
+            val request = Request.Builder()
+                .url(currentUrl)
+                .get()
+                .header("User-Agent", safeUserAgent(userAgent))
+                .header("Accept", "video/*,application/octet-stream;q=0.9,*/*;q=0.1")
+                .header("Accept-Encoding", "identity")
+                .header("Range", "bytes=0-${CONTAINER_PREFIX_BYTES - 1}")
+                .header("Connection", "close")
+                .apply {
+                    headers.forEach { (name, value) ->
+                        if (name.equals("Cookie", true) ||
+                            name.equals("Authorization", true) ||
+                            name.equals("Referer", true) ||
+                            name.equals("User-Agent", true)
+                        ) header(name, value)
+                    }
+                }
+                .build()
+            val call = client.newCall(request)
+            cancellation.register(call)
+            try {
+                call.execute().use { response ->
+                    cancellation.throwIfCancelled()
+                    if (response.code in REDIRECT_CODES) {
+                        if (redirectCount >= MAX_REDIRECTS) throw IOException("Media source exceeded the redirect limit.")
+                        val location = response.header("Location")
+                            ?: throw IOException("Media source redirect has no destination.")
+                        currentUrl = resolveRedirect(currentUrl, location)
+                        redirectCount += 1
+                        return@use
+                    }
+                    when (response.code) {
+                        401, 403 -> throw AuthorizationRequiredException()
+                        404, 410 -> throw SourceExpiredException()
+                        416 -> throw ResumeRejectedException()
+                        in RETRYABLE_HTTP_CODES -> throw RetryableDirectTransferException(response.code)
+                        200, 206 -> Unit
+                        else -> throw IOException("Media source returned HTTP ${response.code}.")
+                    }
+                    val body = response.body ?: throw IOException("Media source response has no body.")
+                    if (response.code == 206) {
+                        val range = parseContentRange(response.header("Content-Range").orEmpty())
+                            ?: throw IOException("Media source returned an invalid Content-Range.")
+                        if (range.start != 0L || range.total < 0L ||
+                            range.endInclusive - range.start + 1L != body.contentLength()
+                        ) throw IOException("Media source returned an incomplete metadata range.")
+                    }
+                    val prefix = body.byteStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+                    if (prefix.size < MINIMUM_VIDEO_BYTES) {
+                        throw IOException("Media source returned too few bytes to identify a video container.")
+                    }
+                    val rawMime = body.contentType()?.let { it.toString().substringBefore(';') }
+                        .orEmpty().trim().lowercase(Locale.ROOT)
+                    val normalizedMime = VideoContainerValidator.normalizeMimeType(rawMime)
+                    val genericMime = rawMime.isBlank() ||
+                        rawMime == "application/octet-stream" ||
+                        rawMime == "binary/octet-stream"
+                    if (normalizedMime == null && !genericMime) {
+                        throw IOException("The direct video response MIME type is not supported.")
+                    }
+                    val container = VideoContainerValidator.detect(prefix)
+                    val mimeType = normalizedMime
+                        ?: VideoContainerValidator.mimeTypeForPath(URI(currentUrl).path)
+                        ?: VideoContainerValidator.mimeTypeForContainer(container)
+                        ?: throw IOException("Video container is not supported.")
+                    if (!VideoContainerValidator.matchesMime(mimeType, container)) {
+                        throw IOException("Video response content does not match its declared container type.")
+                    }
+                    val totalBytes = if (response.code == 206) {
+                        parseContentRange(response.header("Content-Range").orEmpty())?.total ?: -1L
+                    } else body.contentLength()
+                    if (totalBytes >= 0L && totalBytes < MINIMUM_VIDEO_BYTES) {
+                        throw IOException("Video response is too small to contain a supported container.")
+                    }
+                    return Metadata(
+                        finalUrl = currentUrl,
+                        mimeType = mimeType,
+                        contentLength = totalBytes,
+                        etag = response.header("ETag").orEmpty().take(MAX_HEADER_LENGTH),
+                        lastModified = response.header("Last-Modified").orEmpty().take(MAX_HEADER_LENGTH)
+                    )
+                }
+            } finally {
+                cancellation.clear(call)
+            }
+        }
+    }
+
+    private fun safeUserAgent(value: String): String =
+        value.take(MAX_HEADER_LENGTH).takeIf {
+            it.isNotBlank() && it.none { character ->
+                character == '\r' || character == '\n' || character == '\u0000'
+            }
+        } ?: DEFAULT_USER_AGENT
+
     fun transfer(
         sourceUrl: String,
         stagingFile: File,
@@ -117,11 +232,7 @@ internal class DirectVideoTransferEngine(
             val request = Request.Builder()
                 .url(currentUrl)
                 .get()
-                .header("User-Agent", userAgent.take(MAX_HEADER_LENGTH).takeIf {
-                    it.isNotBlank() && it.none { character ->
-                        character == '\r' || character == '\n' || character == '\u0000'
-                    }
-                } ?: DEFAULT_USER_AGENT)
+                .header("User-Agent", safeUserAgent(userAgent))
                 .header("Accept", "video/*,application/octet-stream;q=0.9,*/*;q=0.1")
                 .header("Accept-Encoding", "identity")
                 .header("Connection", "close")
