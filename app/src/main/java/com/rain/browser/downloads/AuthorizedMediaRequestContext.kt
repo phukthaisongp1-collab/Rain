@@ -7,9 +7,7 @@ import java.util.Locale
 
 /**
  * Ephemeral credentials captured only for a user-confirmed media candidate.
- *
- * Secrets are never persisted. A redirect may retain credentials only while
- * it remains on the exact media origin for which this context was created.
+ * Secrets are never persisted and are stripped when a redirect leaves media origin.
  */
 internal class AuthorizedMediaRequestContext private constructor(
     private val pageOrigin: Origin?,
@@ -22,19 +20,11 @@ internal class AuthorizedMediaRequestContext private constructor(
     val createdAtMillis: Long,
     val expiresAtMillis: Long
 ) {
-    data class Origin(
-        val scheme: String,
-        val host: String,
-        val port: Int
-    ) {
+    data class Origin(val scheme: String, val host: String, val port: Int) {
         fun matches(other: Origin): Boolean =
             scheme == other.scheme && host == other.host && port == other.port
     }
 
-    /**
-     * Returns a new immutable context after explicit user confirmation.
-     * CookieManager is queried for the exact media URL, not the page URL.
-     */
     fun headersFor(targetUrl: String, nowMillis: Long = System.currentTimeMillis()): Map<String, String> {
         if (nowMillis < createdAtMillis || nowMillis >= expiresAtMillis) return emptyMap()
         val target = parseOrigin(targetUrl) ?: return emptyMap()
@@ -74,24 +64,42 @@ internal class AuthorizedMediaRequestContext private constructor(
             ttlMillis: Long = DEFAULT_TTL_MILLIS
         ): AuthorizedMediaRequestContext {
             require(userConfirmed) { "Explicit user authorization is required." }
+            val cookie = runCatching { CookieManager.getInstance().getCookie(mediaUrl).orEmpty() }
+                .getOrDefault("")
+            return create(
+                pageUrl = webView.url.orEmpty(),
+                mediaUrl = mediaUrl,
+                candidateFingerprint = candidateFingerprint,
+                tabId = tabId,
+                cookieHeader = cookie,
+                observedRequestUrl = observedRequestUrl,
+                observedAuthorization = observedAuthorization,
+                userAgent = runCatching { webView.settings.userAgentString }.getOrDefault(""),
+                nowMillis = nowMillis,
+                ttlMillis = ttlMillis
+            )
+        }
+
+        internal fun create(
+            pageUrl: String,
+            mediaUrl: String,
+            candidateFingerprint: String,
+            tabId: String,
+            cookieHeader: String,
+            observedRequestUrl: String? = null,
+            observedAuthorization: String? = null,
+            userAgent: String = "",
+            userConfirmed: Boolean = true,
+            nowMillis: Long = System.currentTimeMillis(),
+            ttlMillis: Long = DEFAULT_TTL_MILLIS
+        ): AuthorizedMediaRequestContext {
+            require(userConfirmed) { "Explicit user authorization is required." }
             require(candidateFingerprint.isNotBlank() && candidateFingerprint.length <= MAX_FINGERPRINT_LENGTH)
             require(tabId.isNotBlank() && tabId.length <= MAX_TAB_ID_LENGTH)
             require(nowMillis >= 0L && ttlMillis in 1L..DEFAULT_TTL_MILLIS)
             val mediaOrigin = parseOrigin(mediaUrl)
                 ?: throw IllegalArgumentException("Media URL must use HTTP(S) and contain a valid host.")
-            val pageOrigin = webView.url?.let(::parseOrigin)
-            val userAgent = runCatching { webView.settings.userAgentString }.getOrDefault("")
-                .take(MAX_USER_AGENT_LENGTH)
-                .takeIf(::isSafeHeaderValue)
-                .orEmpty()
-
-            // CookieManager resolves cookies against the exact media URL. No page cookies are copied.
-            val cookie = runCatching { CookieManager.getInstance().getCookie(mediaUrl).orEmpty() }
-                .getOrDefault("")
-                .take(MAX_COOKIE_LENGTH)
-                .takeIf(::isSafeHeaderValue)
-                .orEmpty()
-
+            val pageOrigin = parseOrigin(pageUrl)
             val observedOrigin = observedRequestUrl?.let(::parseOrigin)
             val authorization = if (
                 observedOrigin != null &&
@@ -101,17 +109,15 @@ internal class AuthorizedMediaRequestContext private constructor(
                 isSafeHeaderValue(observedAuthorization)
             ) observedAuthorization else ""
 
-            val expiresAt = if (nowMillis > Long.MAX_VALUE - ttlMillis) {
-                Long.MAX_VALUE
-            } else {
-                nowMillis + ttlMillis
-            }
+            val safeCookie = cookieHeader.take(MAX_COOKIE_LENGTH).takeIf(::isSafeHeaderValue).orEmpty()
+            val safeUserAgent = userAgent.take(MAX_USER_AGENT_LENGTH).takeIf(::isSafeHeaderValue).orEmpty()
+            val expiresAt = if (nowMillis > Long.MAX_VALUE - ttlMillis) Long.MAX_VALUE else nowMillis + ttlMillis
             return AuthorizedMediaRequestContext(
                 pageOrigin = pageOrigin,
                 mediaOrigin = mediaOrigin,
-                cookieHeader = cookie,
+                cookieHeader = safeCookie,
                 authorizationHeader = authorization,
-                userAgent = userAgent,
+                userAgent = safeUserAgent,
                 candidateFingerprint = candidateFingerprint,
                 tabId = tabId,
                 createdAtMillis = nowMillis,
@@ -119,19 +125,20 @@ internal class AuthorizedMediaRequestContext private constructor(
             )
         }
 
-        internal fun parseOrigin(rawUrl: String): Origin? = runCatching {
-            val uri = URI(rawUrl.trim())
+        internal fun parseOrigin(rawUrl: String): Origin? {
+            val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
             val scheme = uri.scheme?.lowercase(Locale.ROOT)
             val host = uri.host?.lowercase(Locale.ROOT)
             if (scheme !in setOf("http", "https") || host.isNullOrBlank() || uri.rawUserInfo != null) {
                 return null
             }
-            Origin(scheme, host, when {
+            val port = when {
                 uri.port >= 0 -> uri.port
                 scheme == "https" -> 443
                 else -> 80
-            })
-        }.getOrNull()
+            }
+            return Origin(scheme!!, host, port)
+        }
 
         private fun isSafeHeaderValue(value: String): Boolean =
             value.isNotBlank() && value.none { it == '\\r' || it == '\\n' || it == '\\u0000' }
