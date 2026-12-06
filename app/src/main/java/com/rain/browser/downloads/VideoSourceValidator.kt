@@ -257,8 +257,6 @@ object VideoSourceValidator {
             "Video source URL must not contain embedded credentials or fragments.")
         val host = uri.host?.lowercase(Locale.ROOT)
             ?: throw MediaSourceSecurityException("Video source URL has no valid host.")
-        requireMediaSourceSecurity(!containsSensitiveQueryParameter(uri),
-            "Tokenized or credential-bearing media URLs are not supported.")
         requireMediaSourceSecurity(
             host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") ||
                 allowLoopbackForTests && host == "localhost",
