@@ -236,6 +236,45 @@ class DirectVideoTransferEngineTest {
         }
     }
 
+
+    @Test
+    fun rejectsPrivateNetworkSourceBeforeOpeningConnection() {
+        val server = startServer(response(200, mp4Payload(), "video/mp4"))
+        try {
+            assertThrows(IllegalArgumentException::class.java) {
+                DirectVideoTransferEngine().probe(
+                    sourceUrl = server.url + "/video.mp4",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+            assertTrue(server.request.get().isEmpty())
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun rejectsTruncatedContentLengthDuringMetadataProbe() {
+        val payload = mp4Payload()
+        val rawResponse = (
+            "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: video/mp4\r\n" +
+                "Content-Length: ${payload.size + 16}\r\n" +
+                "Connection: close\r\n\r\n"
+            ).toByteArray() + payload
+        val server = startServer(rawResponse)
+        try {
+            assertThrows(java.io.IOException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).probe(
+                    sourceUrl = server.url + "/video.mp4",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+        } finally {
+            server.close()
+        }
+    }
+
     @Test
     fun rejectsHtmlPayloadDisguisedAsGenericBinary() {
         val html = "<html><body>not a video payload</body></html>".toByteArray()
