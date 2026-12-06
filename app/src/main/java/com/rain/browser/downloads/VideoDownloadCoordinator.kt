@@ -61,6 +61,9 @@ class VideoDownloadCoordinator(
         require(record.status == VideoStatus.QUEUED) { "Only queued video records can be started." }
         require(record.authorizationConfirmed) { "User authorization confirmation is required before downloading media." }
         require(sourceUrl.isNotBlank()) { "A confirmed direct video source is required." }
+        require(record.url == repository.redactedSourceReference(sourceUrl)) {
+            "Persisted source reference does not match the confirmed media URL."
+        }
         require(requestContext == null ||
             requestContext.candidateFingerprint.isNotBlank() &&
             requestContext.tabId.isNotBlank()
