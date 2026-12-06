@@ -98,6 +98,12 @@ internal class VideoDetectionPipeline(
             complete: (started: Boolean) -> Unit
         ): Cancellation
 
+        /**
+         * Reports a validated media source to the independent download-candidate flow.
+         * This callback must never affect playback handoff or pipeline progression.
+         */
+        fun onDownloadCandidate(session: Session, method: Method, candidate: Candidate) = Unit
+
         /** External-player launch is not native RAIN Player success. */
         fun onUserActionRequired(
             session: Session,
@@ -314,6 +320,8 @@ internal class VideoDetectionPipeline(
                     return
                 }
 
+                reportDownloadCandidate(state, method, result.candidate)
+
                 val handoffDelivered = AtomicBoolean(false)
                 val cancellationRequested = AtomicBoolean(false)
                 val playbackConfirmed = AtomicBoolean(false)
@@ -464,6 +472,7 @@ internal class VideoDetectionPipeline(
                     runNext(state)
                     return
                 }
+                reportDownloadCandidate(state, method, result.candidate)
                 val userDecisionDelivered = AtomicBoolean(false)
                 try {
                     listener.onUserActionRequired(state.session, method, result.candidate) { decision ->
@@ -510,6 +519,18 @@ internal class VideoDetectionPipeline(
 
     private fun clearActiveCancellation(state: RunState) {
         synchronized(state) { state.activeCancellation = null }
+    }
+
+    private fun reportDownloadCandidate(
+        state: RunState,
+        method: Method,
+        candidate: Candidate
+    ) {
+        runCatching {
+            listener.onDownloadCandidate(state.session, method, candidate)
+        }.onFailure {
+            diagnostic(state, method, "download_candidate_callback_failed", 0L, "candidate_callback_error")
+        }
     }
 
     private fun diagnostic(
