@@ -397,14 +397,14 @@ Exit criteria:
 | RES-04 | Chrome Android reference research | NOT_STARTED | ไม่ block download repair phases เว้นแต่ dependency ชัดเจน |
 | RES-05 | Consolidated Evidence Map / gap mapping | IN_PROGRESS | RES05-01..09 available evidence reviewed; overall ยังไม่ปิดเพราะ runtime/acceptance mapping/owner acceptance |
 | AUDIT-01 | ตรวจ Source Code จริงของ RAIN Download/Detection/HLS/Library/Player | DONE | Baseline commit `e75e82a570e8817ed6121543e354e56bc1ec9eee`; findings อยู่หัวข้อ 2 |
-| ARC-01 | Architecture Blueprint สำหรับ Download System | WAITING_APPROVAL | เพิ่ม `docs/architecture/ARC-01-DOWNLOAD-SYSTEM-ARCHITECTURE-2026-12-06.md`; เสนอ ADR-01..09 และ UIDT direction; รอ CEO review |
-| SPEC-01..06 | Technical Specifications และ Acceptance Criteria แยก Phase 1–6 | WAITING_APPROVAL | เพิ่ม `docs/specs/SPEC-01` ถึง `SPEC-06`; ทุก Phase รอ CEO approval ก่อน implementation |
-| DEV-01 | Phase 1 — Detection to Download Integration | BLOCKED | รอ ARC-01 และ SPEC-01 approval |
-| DEV-02 | Phase 2 — Direct Download and Authorized Session | BLOCKED | รอ ARC-01 และ SPEC-02 approval |
-| DEV-03 | Phase 3 — Existing HLS Engine Improvements | BLOCKED | รอ ARC-01 และ SPEC-03 approval |
-| DEV-04 | Phase 4 — Central Download Queue | BLOCKED | รอ ARC-01 และ SPEC-04 approval |
-| DEV-05 | Phase 5 — Audio and DASH/MPD | BLOCKED | รอ feasibility, ARC-01 และ SPEC-05 approval |
-| QA-01 | Phase 6 — Integration, automated QA and regression | BLOCKED | รอ ARC-01 และ SPEC-06 approval; แยกจาก Device Acceptance |
+| ARC-01 | Architecture Blueprint สำหรับ Download System | APPROVED | CEO อนุมัติ ARC-01, ADR-01..09 และ UIDT direction เมื่อ 2026-12-06 |
+| SPEC-01..06 | Technical Specifications และ Acceptance Criteria แยก Phase 1–6 | APPROVED | CEO อนุมัติ SPEC-01 ถึง SPEC-06 เมื่อ 2026-12-06; implementation ต้องเรียงตาม dependency/gates |
+| DEV-01 | Phase 1 — Detection to Download Integration | IN_PROGRESS | Approval ผ่านแล้ว; เริ่ม implementation ตาม SPEC-01 บน branch แยก; Online Player contract ต้องไม่เปลี่ยน |
+| DEV-02 | Phase 2 — Direct Download and Authorized Session | BLOCKED | รอ DEV-01 acceptance และ Phase 1 integration gate |
+| DEV-03 | Phase 3 — Existing HLS Engine Improvements | BLOCKED | รอ DEV-01/02 acceptance และ HLS integration gate |
+| DEV-04 | Phase 4 — Central Download Queue | BLOCKED | รอ DEV-01 ถึง DEV-03 acceptance ตาม dependency |
+| DEV-05 | Phase 5 — Audio and DASH/MPD | BLOCKED | Audio รอ Phase 1–4 integration; DASH ยังต้องผ่าน feasibility gate แยกต่างหาก |
+| QA-01 | Phase 6 — Integration, automated QA and regression | BLOCKED | รอ Phase 1–5 implementation/integration evidence; แยกจาก Device Acceptance |
 | REL-01 | Candidate build and artifact/signature/version verification | NOT_STARTED | ใช้ workflow เดิมเท่านั้น |
 | DEVTEST-01 | ติดตั้ง Candidate update ทับแอปเดิม | DEVICE_TEST_PENDING | เริ่มหลัง verification และผู้ใช้ยืนยันติดตั้ง |
 | DEVTEST-02 | Device Acceptance Test | DEVICE_TEST_PENDING | เริ่มหลัง DEVTEST-01 |
@@ -537,7 +537,7 @@ Exit criteria:
 
 | วันที่ | รายการ |
 |---|---|
-| 2026-12-06 | เพิ่ม ARC-01 Architecture Blueprint และ SPEC-01..06 แยกตาม Phase 1–6; สถานะ WAITING_APPROVAL; ยังไม่มี Source Code/Manifest/dependency/database/workflow changes และยังไม่อนุญาต implementation |
+| 2026-12-06 | CEO อนุมัติ ARC-01, ADR-01..09 และ SPEC-01..06; เปิด Approval Gate สำหรับ implementation ตามลำดับ Phase; DEV-01 เริ่ม IN_PROGRESS; DASH feasibility และ Candidate/Device/Release gates ยังคงแยกต่างหาก |
 | 2026-12-06 | แทนแผนพัฒนาเดิมด้วย Download System Repair Roadmap 6 ระยะ อ้างอิง Source Audit; คงกฎโครงการ/Update/Release/Device Testing เดิมในหัวข้อ 8–12 โดยไม่แก้ Release Workflow หรือ Source Code |
 | 2026-12-06 | ปิด RES-03A–RES-03F ในขอบเขต Static Analysis (รอ owner acceptance): เพิ่ม `docs/research/RES-03A-F-ALL-VIDEO-DOWNLOADER-STATIC-RESEARCH-2026-12-06.md`; รวม Browser/User Flow, Media Detection, HLS/DASH/quality evidence, Background Download/Recovery, Player/File Manager/Storage; RES-03D รายงานเชิงลึกแยกไฟล์; runtime unknowns คงไว้; RES-04 และ RES-05 ยังไม่เริ่ม |
 | 2026-12-06 | ปิด RES-03D ในขอบเขต Static Analysis (รอ owner acceptance): เพิ่มรายงาน `docs/research/RES-03D-DOWNLOAD-ENGINE-STATIC-RESEARCH-2026-12-06.md`; บันทึก task hand-off, engine/service, Range/ETag, SQLite/state/recovery, queue/pool, naming/storage, HLS parser/segments และ FFmpegKit post-process; แยก runtime/obfuscated/DASH uncertainties |
