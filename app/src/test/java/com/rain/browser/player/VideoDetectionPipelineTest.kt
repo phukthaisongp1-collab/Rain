@@ -612,6 +612,38 @@ class VideoDetectionPipelineTest {
         assertEquals(listOf(VideoDetectionPipeline.Method.HTML5_VIDEO), attempted)
     }
 
+    @Test
+    fun validatedDownloadCandidateIsReportedWithoutChangingPlaybackHandoff() {
+        val reported = mutableListOf<VideoDetectionPipeline.Candidate>()
+        var playbackHandoffs = 0
+        val candidate = VideoDetectionPipeline.Candidate(
+            url = "https://media.example/video.mp4",
+            mimeType = "video/mp4",
+            sourceKind = "html5"
+        )
+        val pipeline = pipeline(
+            onAttempt = { method, callback ->
+                callback(
+                    if (method == VideoDetectionPipeline.Method.HTML5_VIDEO) {
+                        VideoDetectionPipeline.Result.PlayableSource(candidate)
+                    } else {
+                        VideoDetectionPipeline.Result.NoMatch
+                    }
+                )
+            },
+            onPlayable = { _, _, _, complete ->
+                playbackHandoffs += 1
+                complete(true)
+            },
+            onCandidateReported = { _, _, found -> reported += found }
+        )
+
+        pipeline.start(VideoDetectionPipeline.Session("download-candidate", 20L))
+
+        assertEquals(listOf(candidate), reported)
+        assertEquals(1, playbackHandoffs)
+    }
+
     private fun pipeline(
         onAttempt: (VideoDetectionPipeline.Method, (VideoDetectionPipeline.Result) -> Unit) -> Unit,
         onPlayable: (
@@ -620,6 +652,11 @@ class VideoDetectionPipelineTest {
             VideoDetectionPipeline.Candidate,
             (Boolean) -> Unit
         ) -> Unit = { _, _, _, complete -> complete(false) },
+        onCandidateReported: (
+            VideoDetectionPipeline.Session,
+            VideoDetectionPipeline.Method,
+            VideoDetectionPipeline.Candidate
+        ) -> Unit = { _, _, _ -> },
         onUserAction: (
             VideoDetectionPipeline.Session,
             VideoDetectionPipeline.Method,
@@ -674,6 +711,12 @@ class VideoDetectionPipelineTest {
                     onPlayable(session, method, candidate, complete)
                     return onPlayableCancellation()
                 }
+
+                override fun onDownloadCandidate(
+                    session: VideoDetectionPipeline.Session,
+                    method: VideoDetectionPipeline.Method,
+                    candidate: VideoDetectionPipeline.Candidate
+                ) = onCandidateReported(session, method, candidate)
 
                 override fun onUserActionRequired(
                     session: VideoDetectionPipeline.Session,
