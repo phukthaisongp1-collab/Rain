@@ -105,6 +105,7 @@ import com.rain.browser.downloads.VideoPlaybackSourceResolver
 import com.rain.browser.downloads.VideoPlaybackFormat
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
+import com.rain.browser.downloads.AuthorizedMediaRequestContext
 import com.rain.browser.downloads.MediaCandidateAggregator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
@@ -1176,16 +1177,39 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
         val repository = videoRepository ?: return
         val coordinator = videoDownloadCoordinator ?: return
+        val selection = pending.selection
+        val selectedCandidate = selection?.let { selected ->
+            downloadMediaCandidates[selected.webView]?.find(selected.candidateId)
+        }
+        if (selection != null && selectedCandidate == null) {
+            Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val requestContext = if (selection != null && selectedCandidate != null) {
+            val tab = tabManager.findByWebView(selection.webView)
+                ?: run {
+                    Toast.makeText(this, "แท็บต้นทางถูกปิดแล้ว กรุณาตรวจจับสื่อใหม่", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            AuthorizedMediaRequestContext.fromWebView(
+                webView = selection.webView,
+                mediaUrl = pending.url,
+                candidateFingerprint = selectedCandidate.sourceFingerprint,
+                tabId = tab.id.toString(),
+                userConfirmed = true
+            )
+        } else null
+        val sourceReference = repository.redactedSourceReference(pending.url)
         storageExecutor.execute {
             try {
-                val existing = findExistingVideo(repository, pending.url)
+                val existing = findExistingVideo(repository, sourceReference)
                 if (existing != null) {
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed) showExistingVideoStatus(existing)
                     }
                     return@execute
                 }
-                val retryableRecord = repository.findByUrl(pending.url).firstOrNull {
+                val retryableRecord = repository.findByUrl(sourceReference).firstOrNull {
                     it.status in RETRYABLE_VIDEO_STATUSES
                 }
                 val record = if (retryableRecord != null) {
@@ -1193,13 +1217,18 @@ class MainActivity : Activity(), WebViewCallbacks {
                         ?: throw IllegalStateException("ไม่สามารถเตรียมไฟล์เดิมสำหรับเก็บออฟไลน์ทดแทนได้")
                 } else {
                     repository.enqueue(
-                        url = pending.url,
+                        url = sourceReference,
                         title = pending.title,
                         mimeType = pending.mimeType,
                         userConfirmedPermission = true
                     )
                 }
-                coordinator.enqueue(record, pending.userAgent)
+                coordinator.enqueueDirect(
+                    record = record,
+                    sourceUrl = pending.url,
+                    userAgent = pending.userAgent,
+                    requestContext = requestContext
+                )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
@@ -4911,7 +4940,10 @@ class MainActivity : Activity(), WebViewCallbacks {
             VideoStatus.FAILED_CORRUPTED,
             VideoStatus.CANCELED,
             VideoStatus.MISSING,
-            VideoStatus.PAUSED_STORAGE
+            VideoStatus.PAUSED_STORAGE,
+            VideoStatus.NEEDS_AUTHORIZATION,
+            VideoStatus.SOURCE_EXPIRED,
+            VideoStatus.REDIRECT_REJECTED
         )
 
         const val GOOGLE_HOME_URL = "https://www.google.com/"
