@@ -18,10 +18,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Owns RAIN-managed direct MP4/WebM transfers.
+ * Owns RAIN-managed Direct Video transfers and legacy DownloadManager reconciliation.
  *
- * It deliberately does not reuse WebView cookies or credentials and does not
- * modify the browser's generic file/APK download path.
+ * New transfers use an ephemeral, origin-scoped request context only after explicit
+ * user confirmation. The browser's generic file/APK download path remains unchanged.
  */
 class VideoDownloadCoordinator(
     context: Context,
