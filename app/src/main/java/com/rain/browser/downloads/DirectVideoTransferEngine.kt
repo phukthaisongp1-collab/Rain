@@ -142,7 +142,7 @@ internal class DirectVideoTransferEngine(
                         val nextUrl = resolveRedirect(currentUrl, location)
                         currentUrl = nextUrl
                         redirectCount += 1
-                        continue
+                        return@use
                     }
 
                     when (response.code) {
@@ -286,7 +286,7 @@ internal class DirectVideoTransferEngine(
         require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") ||
             allowLoopbackForTests && host == "localhost"
         ) { "Local network media sources are not supported." }
-        val addresses = InetAddress.getAllByName(host)
+        val addresses = InetAddress.getAllByName(host.trim('[', ']'))
         require(addresses.isNotEmpty()) { "Media source host did not resolve." }
         addresses.forEach(::requireAllowedAddress)
         return uri.toString()
