@@ -1,7 +1,7 @@
 # DEV-03 — HLS Capability Audit
 
 **Date:** 2026-12-07  
-**Status:** Baseline audit complete; code implementation not yet started  
+**Status:** Baseline audit complete; stable manifest identity and validated rendition-selection model implemented; package/UI/service integration remains in progress  
 **Baseline commit:** `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`  
 **Specification:** `docs/specs/SPEC-03-PHASE-3-HLS-ENGINE-IMPROVEMENTS-2026-12-06.md`
 
@@ -50,6 +50,15 @@ This audit covers the existing HLS implementation only. It does not authorize or
 4. The request path has no explicit Phase 2 authorized request-context argument for HLS child resources.
 5. Byte-range and discontinuity are rejected; map URI is supported but map byte-range is rejected.
 6. Service timeout/process-death behavior needs targeted Android instrumentation evidence; static inspection alone is not runtime proof.
+
+
+## Implementation progress — 2026-12-07
+
+- Added `HlsManifestIdentity`: stable SHA-256-derived IDs for variants and renditions; IDs do not expose raw source URLs or query secrets.
+- Added `HlsStreamSelection` and `resolveHlsStreamSelection`: resolves exactly one variant, enforces variant-to-group AUDIO/SUBTITLES membership, chooses a unique manifest-default audio track when unambiguous, treats no external audio group as muxed/in-band, and rejects missing or ambiguous choices.
+- Added unit tests for stable identity, secret non-disclosure, selected group mapping, manifest default audio, ambiguous audio rejection, unrelated group rejection, and in-band audio behavior.
+- Added dedicated Phase 3 lint/unit-test/debug-build workflow at `.github/workflows/phase3-hls-build-lint.yml`. It does not alter the Android release workflow.
+- Automated execution result is pending; no build/test pass is claimed until GitHub Actions reports it.
 
 ## Implementation order
 
