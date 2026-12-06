@@ -153,6 +153,10 @@ class DirectVideoTransferEngineTest {
                 cancellation = MediaRequestCancellation()
             )
 
+            val sourceRequest = redirect.request.get()
+            assertTrue(sourceRequest.contains("Cookie: session=secret"))
+            assertTrue(sourceRequest.contains("Authorization: Bearer secret"))
+            assertTrue(sourceRequest.contains("Referer: ${redirect.url}/"))
             val destinationRequest = destination.request.get()
             assertFalse(destinationRequest.contains("Cookie:"))
             assertFalse(destinationRequest.contains("Authorization:"))
