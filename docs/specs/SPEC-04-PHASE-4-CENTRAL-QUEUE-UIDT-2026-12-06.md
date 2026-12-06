@@ -1,6 +1,6 @@
 # SPEC-04 — Phase 4: Central Download Queue and Background Lifecycle
 
-**Status:** `WAITING_APPROVAL` · **Depends on:** ARC-01 + SPEC-01..03 approval · **Implementation:** NOT AUTHORIZED
+**Status:** `APPROVED` · **Depends on:** ARC-01 + SPEC-01..03 approval · **Implementation:** AUTHORIZED
 
 ## 1. Objective
 สร้าง Queue กลางให้ Direct และ HLS ใช้ lifecycle/state contract เดียวกัน และใช้ Android UIDT เป็น carrier หลักสำหรับ long-running downloads ที่ผู้ใช้เริ่มอย่างชัดเจน
