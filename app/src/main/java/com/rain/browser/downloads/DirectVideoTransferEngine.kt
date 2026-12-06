@@ -76,6 +76,7 @@ internal class DirectVideoTransferEngine(
         stagingFile: File,
         managedDirectory: File,
         expectedMimeType: String,
+        userAgent: String = DEFAULT_USER_AGENT,
         requestContext: AuthorizedMediaRequestContext? = null,
         safeRequestHeaders: Map<String, String> = emptyMap(),
         resumeOffset: Long = 0L,
@@ -116,7 +117,11 @@ internal class DirectVideoTransferEngine(
             val request = Request.Builder()
                 .url(currentUrl)
                 .get()
-                .header("User-Agent", DEFAULT_USER_AGENT)
+                .header("User-Agent", userAgent.take(MAX_HEADER_LENGTH).takeIf {
+                    it.isNotBlank() && it.none { character ->
+                        character == '\r' || character == '\n' || character == '\u0000'
+                    }
+                } ?: DEFAULT_USER_AGENT)
                 .header("Accept", "video/*,application/octet-stream;q=0.9,*/*;q=0.1")
                 .header("Accept-Encoding", "identity")
                 .header("Connection", "close")
@@ -167,6 +172,9 @@ internal class DirectVideoTransferEngine(
                     if (isPartial) {
                         val range = parseContentRange(response.header("Content-Range").orEmpty())
                             ?: throw IOException("Media source returned an invalid Content-Range.")
+                        if (range.total < 0L) {
+                            throw IOException("Media source did not declare the complete range size.")
+                        }
                         if (range.start != requestedOffset || range.endInclusive < range.start) {
                             throw ResumeRejectedException()
                         }
