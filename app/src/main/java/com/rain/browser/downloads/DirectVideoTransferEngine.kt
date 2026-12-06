@@ -131,15 +131,20 @@ internal class DirectVideoTransferEngine(
                         else -> throw IOException("Media source returned HTTP ${response.code}.")
                     }
                     val body = response.body ?: throw IOException("Media source response has no body.")
-                    if (response.code == 206) {
+                    val expectedRangeBytes = if (response.code == 206) {
                         val range = parseContentRange(response.header("Content-Range").orEmpty())
                             ?: throw IOException("Media source returned an invalid Content-Range.")
+                        val rangeBytes = range.endInclusive - range.start + 1L
                         if (range.start != 0L || range.total < 0L ||
-                            range.endInclusive - range.start + 1L != body.contentLength()
+                            rangeBytes > CONTAINER_PREFIX_BYTES ||
+                            (body.contentLength() >= 0L && rangeBytes != body.contentLength())
                         ) throw IOException("Media source returned an incomplete metadata range.")
-                    }
+                        rangeBytes
+                    } else null
                     val prefix = body.byteStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
-                    if (prefix.size < MINIMUM_VIDEO_BYTES) {
+                    if (prefix.size < MINIMUM_VIDEO_BYTES ||
+                        (expectedRangeBytes != null && prefix.size.toLong() != expectedRangeBytes)
+                    ) {
                         throw IOException("Media source returned too few bytes to identify a video container.")
                     }
                     val rawMime = body.contentType()?.let { it.toString().substringBefore(';') }
