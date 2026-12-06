@@ -138,7 +138,11 @@ class VideoRepository(
             mimeType = normalizedMimeType ?: current.mimeType,
             downloadId = downloadId,
             bytesDownloaded = bytesDownloaded,
-            sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
+            sizeBytes = when {
+                totalBytes >= 0L -> totalBytes
+                resumeOffset > 0L -> current.sizeBytes
+                else -> 0L
+            },
             status = VideoStatus.DOWNLOADING,
             etag = etag.take(MAX_HEADER_LENGTH).ifBlank { current.etag },
             lastModified = lastModified.take(MAX_HEADER_LENGTH).ifBlank { current.lastModified },
