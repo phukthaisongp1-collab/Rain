@@ -2,7 +2,7 @@ package com.rain.browser.downloads
 
 import java.util.LinkedHashMap
 
-/** Bounded short-lived passive GET observations; no headers, cookies or response bodies are stored. */
+/** Bounded short-lived passive GET observations; only an allowlisted Authorization value is retained in memory. */
 internal class MediaNetworkObservationRegistry(
     private val maximumEntries: Int = MAX_ENTRIES,
     private val maximumAgeMillis: Long = DEFAULT_MAX_AGE_MILLIS,
@@ -12,7 +12,8 @@ internal class MediaNetworkObservationRegistry(
         val url: String,
         val method: String,
         val isMainFrame: Boolean,
-        val observedAtNanos: Long
+        val observedAtNanos: Long,
+        val authorizationHeader: String? = null
     )
 
     private val lock = Any()
@@ -23,16 +24,31 @@ internal class MediaNetworkObservationRegistry(
         require(maximumAgeMillis in 1L..MAX_MAX_AGE_MILLIS)
     }
 
-    fun observe(rawUrl: String, method: String, isMainFrame: Boolean) {
+    fun observe(
+        rawUrl: String,
+        method: String,
+        isMainFrame: Boolean,
+        requestHeaders: Map<String, String> = emptyMap()
+    ) {
         if (!method.equals("GET", true)) return
         val safeUrl = runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl) }.getOrNull() ?: return
+        val authorization = if (isMainFrame) null else requestHeaders.entries
+            .firstOrNull { it.key.equals("Authorization", true) }
+            ?.value
+            ?.takeIf(::isSafeAuthorizationHeader)
         synchronized(lock) {
             pruneExpiredLocked()
             observations.remove(safeUrl)
             while (observations.size >= maximumEntries) {
                 observations.keys.firstOrNull()?.let(observations::remove) ?: break
             }
-            observations[safeUrl] = Observation(safeUrl, "GET", isMainFrame, clockNanos())
+            observations[safeUrl] = Observation(
+                safeUrl,
+                "GET",
+                isMainFrame,
+                clockNanos(),
+                authorization
+            )
         }
     }
 
@@ -57,6 +73,21 @@ internal class MediaNetworkObservationRegistry(
         return snapshot().any { it.url == safeUrl }
     }
 
+    /** Returns an authorization value only for a recent, exact-URL subresource GET observation. */
+    fun authorizationForExact(rawUrl: String): String? {
+        val safeUrl = runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl) }.getOrNull()
+            ?: return null
+        return synchronized(lock) {
+            pruneExpiredLocked()
+            observations[safeUrl]?.takeIf { !it.isMainFrame }?.authorizationHeader
+        }
+    }
+
+    private fun isSafeAuthorizationHeader(value: String): Boolean =
+        value.isNotBlank() &&
+            value.length <= MAX_AUTHORIZATION_LENGTH &&
+            value.none { it == '\r' || it == '\n' || it == '\u0000' }
+
     fun clear() = synchronized(lock) { observations.clear() }
 
     private fun pruneExpiredLocked() {
@@ -71,6 +102,7 @@ internal class MediaNetworkObservationRegistry(
     companion object {
         const val MAX_ENTRIES = 128
         private const val DEFAULT_MAX_AGE_MILLIS = 20_000L
+        private const val MAX_AUTHORIZATION_LENGTH = 4_096
         private const val MAX_MAX_AGE_MILLIS = 60_000L
         private const val NANOS_PER_MILLISECOND = 1_000_000L
     }
