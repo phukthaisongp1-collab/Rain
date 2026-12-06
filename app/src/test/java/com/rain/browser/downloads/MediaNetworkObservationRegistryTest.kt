@@ -98,7 +98,7 @@ class MediaNetworkObservationRegistryTest {
             unsafeUrl,
             "GET",
             false,
-            mapOf("Authorization" to "Bearer unsafe\\r\\nInjected: yes")
+            mapOf("Authorization" to "Bearer unsafe\r\nInjected: yes")
         )
 
         assertEquals(null, registry.authorizationForExact(navigationUrl))
