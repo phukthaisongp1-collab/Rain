@@ -403,7 +403,7 @@ Deliverables:
 | RES-03A | สำรวจหน้าจอและ User Flow ของต้นแบบ | IN_PROGRESS | บันทึกทุกหน้าจอและ interaction |
 | RES-03B | วิเคราะห์ Media Detection และ metadata extraction | IN_PROGRESS | พบ WebView callbacks, DownloadListener, parsing events และ candidate extraction เบื้องต้น; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03C | วิเคราะห์ formats, HLS/DASH และ quality selection | NOT_STARTED | สร้าง compatibility matrix |
-| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | ยืนยัน `k41.d()` ส่ง event และใช้ `si6` ค้นหา/อัปเดต metadata record ผ่าน SQLite; ยังไม่พบหลักฐาน byte-transfer engine หรือ file-output path; ดู PHASE1-PRELIMINARY-FINDINGS.md |
+| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | ยืนยัน `k41.d()` ส่ง event และใช้ `si6` ค้นหา/อัปเดต metadata record ผ่าน SQLite; native decoder research เพิ่มเติมยังไม่ยืนยัน byte-transfer engine หรือ file-output path; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03E | วิเคราะห์ Background Download และ recovery | NOT_STARTED | ตรวจ Android services/notifications |
 | RES-03F | วิเคราะห์ Player, File Manager และ storage | NOT_STARTED | ผูกกับ resource/source evidence |
 | RES-04 | Chrome Android Research | NOT_STARTED | Reference matrix และ user flows |
@@ -570,7 +570,20 @@ Deliverables:
 
 - RES-03D remains `IN_PROGRESS`. Added evidence that `y61` is a singleton SQLiteOpenHelper (DB version 1, WAL enabled, schema executed in onCreate, empty onUpgrade) and that `si6` performs record lookup/update. Exact decoded schema and migration behavior remain unknown.
 - Native decoder investigation: ARM64 split APK contains `libdtcore.so` (21,992 bytes). ELF64/AArch64 confirmed; exported JNI symbols include `decodeBytesNative`, `getAllJsonNative`, `stringTwistNative`, `JNI_OnLoad`, plus decode/read helpers. `w50.l()` dispatches to `decodeBytesNative` when the native library loads successfully.
-- Native implementation, algorithms, parameters and security properties are **not yet verified**. Symbol names are not proof of runtime behavior. No download byte-transfer capability is inferred from these symbols.
-- Research artifacts were extracted to the local Termux workspace only; APK originals and project source/release configuration were not modified.
-- Next evidence task: inspect the `decodeBytesNative` disassembly and JNI call behavior, then decode/verify the SQLite schema.
+- Native disassembly has now been inspected for decodeBytesNative, getAllJsonNative, stringTwistNative, decryptDataAndConvertToString and the Base64URL-style helper. Confirmed operations and unresolved questions are recorded in PHASE1-PRELIMINARY-FINDINGS.md.
+- Confirmed native observations include a Base64URL alphabet, strstr/strchr checks, buffer/XOR operations, low-byte extraction from UTF-16 code units, a 16-bit-data/key-byte XOR loop, and a getAllJsonNative path using setjmp/longjmp plus readFile.
+- Exact algorithms, key source, input/output contracts, file paths/content and Java call-site semantics remain unknown. No cryptographic strength, security property, JSON format or download byte-transfer capability is inferred from names or partial assembly.
+- Research artifacts remain local to the Termux workspace; APK originals and project source/release configuration were not modified.
+- Next evidence task: map native JNI calls to Java call sites and inspect the full decodeBytesNative branch logic, then continue SQLite schema verification.
 
+
+
+### Research update — 2026-12-06 (Native decoder disassembly follow-up)
+
+- Updated the All Video Downloader research report with disassembly evidence for lilllilili, decodeBytesNative, stringTwistNative, decryptDataAndConvertToString and getAllJsonNative.
+- Confirmed Base64URL-style alphabet/table and decode helper call; decodeBytesNative also calls strstr/strchr and contains buffer/XOR operations. Exact input markers, key derivation and output contract remain unknown.
+- Confirmed stringTwistNative extracts low bytes from UTF-16 code units before calling decryptDataAndConvertToString; the helper contains a loop XORing 16-bit data units with bytes from another buffer. This does not identify a standard cipher or establish security strength.
+- Confirmed getAllJsonNative has setjmp/longjmp error handling and calls readFile on a non-null-input branch. The target path and actual file format remain unknown; function name alone does not prove JSON content.
+- JNI function-table offsets are not assigned method names without mapping against JNI definitions and validating arguments. Android JNI reference: https://developer.android.com/ndk/guides/jni-tips
+- RES-03 / native research remains IN_PROGRESS; RES-03D remains IN_PROGRESS. No implementation, PR merge, release workflow, signing material or APK was changed.
+- The ZIP currently being created in Termux has not yet been received or inspected and is not counted as verified evidence.
