@@ -1,6 +1,6 @@
 # SPEC-02 — Phase 2: Direct Download and Authorized Session Context
 
-**Status:** `WAITING_APPROVAL` · **Depends on:** ARC-01 + SPEC-01 approval · **Implementation:** NOT AUTHORIZED
+**Status:** `APPROVED` · **Depends on:** ARC-01 + SPEC-01 approval · **Implementation:** AUTHORIZED
 
 ## 1. Objective
 ทำให้ Direct Video/Audio ที่ได้รับอนุญาตดาวน์โหลดได้จริง พร้อมควบคุม request headers, redirect, resume, progress, cancellation และความปลอดภัยของ session โดยไม่แตะ browser generic file/APK download path
