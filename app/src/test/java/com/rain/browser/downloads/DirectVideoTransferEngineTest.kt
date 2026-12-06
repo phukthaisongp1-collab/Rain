@@ -141,8 +141,7 @@ class DirectVideoTransferEngineTest {
                 cookieHeader = "session=secret",
                 observedRequestUrl = redirect.url + "/video.mp4",
                 observedAuthorization = "Bearer secret",
-                userAgent = "RAIN Test Agent",
-                nowMillis = 100L
+                userAgent = "RAIN Test Agent"
             )
             DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
                 sourceUrl = redirect.url + "/video.mp4",
