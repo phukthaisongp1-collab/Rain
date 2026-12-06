@@ -60,13 +60,13 @@ class DirectVideoTransferEngineTest {
                 managedDirectory = directory,
                 expectedMimeType = "video/mp4",
                 resumeOffset = 16L,
-                previousEtag = "v1",
+                previousEtag = "\"v1\"",
                 cancellation = MediaRequestCancellation()
             )
 
             assertEquals(32L, result.bytesWritten)
             assertTrue(server.request.get().contains("Range: bytes=16-"))
-            assertTrue(server.request.get().contains("If-Range: v1"))
+            assertTrue(server.request.get().contains("If-Range: \"v1\""))
             assertTrue(staging.readBytes().contentEquals(payload))
         } finally {
             server.close()
