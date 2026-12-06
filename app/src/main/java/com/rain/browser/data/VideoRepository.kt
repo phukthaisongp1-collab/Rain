@@ -187,15 +187,19 @@ class VideoRepository(
         resumeOffset: Long = 0L,
         etag: String = "",
         lastModified: String = "",
+        mimeType: String? = null,
         now: Long = System.currentTimeMillis()
     ): VideoRecord? {
         if (totalBytes < -1L || resumeOffset < 0L || now < 0L) return null
+        val normalizedMime = mimeType?.let(VideoContainerValidator::normalizeMimeType)
+        if (mimeType != null && normalizedMime == null) return null
         val current = get(id) ?: return null
         if (current.status != VideoStatus.QUEUED ||
             !ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination)
         ) return null
         return current.copy(
             filePath = destination.canonicalPath,
+            mimeType = normalizedMime ?: current.mimeType,
             bytesDownloaded = resumeOffset,
             sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
             downloadId = null,
