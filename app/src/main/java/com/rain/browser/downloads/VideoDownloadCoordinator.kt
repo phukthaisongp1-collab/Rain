@@ -15,6 +15,7 @@ import java.net.URI
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns RAIN-managed direct MP4/WebM transfers.
@@ -36,6 +37,7 @@ class VideoDownloadCoordinator(
     private val directJobs = ACTIVE_DIRECT_JOBS
 
     private class DirectJob(val cancellation: MediaRequestCancellation) {
+        val pauseRequested = AtomicBoolean(false)
         @Volatile var snapshot = TransferSnapshot(VideoStatus.DOWNLOADING, 0L, -1L)
     }
 
@@ -259,11 +261,27 @@ class VideoDownloadCoordinator(
                         repository.get(record.id)?.sizeBytes ?: -1L
                     )
                 } catch (_: java.io.InterruptedIOException) {
-                    repository.markCanceled(record.id)
-                    ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
-                    job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+                    if (job.pauseRequested.get()) {
+                        repository.markDirectPaused(record.id)
+                        job.snapshot = TransferSnapshot(
+                            VideoStatus.PAUSED,
+                            repository.get(record.id)?.bytesDownloaded ?: 0L,
+                            repository.get(record.id)?.sizeBytes ?: -1L
+                        )
+                    } else {
+                        repository.markCanceled(record.id)
+                        ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
+                        job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+                    }
                 } catch (error: Exception) {
-                    if (job.cancellation.isCancelled) {
+                    if (job.cancellation.isCancelled && job.pauseRequested.get()) {
+                        repository.markDirectPaused(record.id)
+                        job.snapshot = TransferSnapshot(
+                            VideoStatus.PAUSED,
+                            repository.get(record.id)?.bytesDownloaded ?: 0L,
+                            repository.get(record.id)?.sizeBytes ?: -1L
+                        )
+                    } else if (job.cancellation.isCancelled) {
                         repository.markCanceled(record.id)
                         ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
                         job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
@@ -611,6 +629,16 @@ class VideoDownloadCoordinator(
                 "Unknown DownloadManager status."
             )
         }
+    }
+
+    @Synchronized
+    fun pause(recordId: String): Boolean {
+        val record = repository.get(recordId) ?: return false
+        if (record.status != VideoStatus.DOWNLOADING) return false
+        val job = directJobs[recordId] ?: return false
+        if (!job.pauseRequested.compareAndSet(false, true)) return false
+        job.cancellation.cancel()
+        return true
     }
 
     @Synchronized
