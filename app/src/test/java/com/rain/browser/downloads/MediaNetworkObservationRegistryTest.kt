@@ -61,6 +61,50 @@ class MediaNetworkObservationRegistryTest {
         assertTrue(registry.snapshot().isEmpty())
     }
 
+
+    @Test
+    fun capturesOnlyRecentExactSubresourceAuthorizationHeader() {
+        val registry = MediaNetworkObservationRegistry()
+        val mediaUrl = "https://cdn.example/video.mp4?asset=1"
+        registry.observe(
+            mediaUrl,
+            "GET",
+            false,
+            mapOf(
+                "Authorization" to "Bearer observed-secret",
+                "Cookie" to "session=must-not-be-retained",
+                "X-Custom" to "ignored"
+            )
+        )
+
+        assertEquals("Bearer observed-secret", registry.authorizationForExact(mediaUrl))
+        assertEquals(null, registry.authorizationForExact("https://cdn.example/video.mp4?asset=2"))
+        assertEquals(setOf(mediaUrl), registry.mediaCandidateUrls())
+        assertFalse(registry.snapshot().any { it.authorizationHeader == "session=must-not-be-retained" })
+    }
+
+    @Test
+    fun neverCapturesMainFrameOrUnsafeAuthorizationHeaders() {
+        val registry = MediaNetworkObservationRegistry()
+        val navigationUrl = "https://site.example/watch"
+        val unsafeUrl = "https://cdn.example/video.mp4"
+        registry.observe(
+            navigationUrl,
+            "GET",
+            true,
+            mapOf("Authorization" to "Bearer main-frame-secret")
+        )
+        registry.observe(
+            unsafeUrl,
+            "GET",
+            false,
+            mapOf("Authorization" to "Bearer unsafe\\r\\nInjected: yes")
+        )
+
+        assertEquals(null, registry.authorizationForExact(navigationUrl))
+        assertEquals(null, registry.authorizationForExact(unsafeUrl))
+    }
+
     @Test
     fun boundsStoredObservations() {
         val registry = MediaNetworkObservationRegistry(maximumEntries = 2)
