@@ -15,6 +15,7 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +110,36 @@ class VideoDownloadCoordinatorRecoveryTest {
             assertEquals(8L, repository.get(record.id)?.bytesDownloaded)
             assertFalse(repository.get(record.id)?.url.orEmpty().contains("must-not-persist"))
             assertTrue(staging.isFile)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun directVideoRetryCannotFallBackToLegacyDownloadManager() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory("rain-direct-retry-guard").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val signedUrl = "https://media.example/video.mp4?token=do-not-reuse"
+            val record = repository.enqueue(
+                url = repository.redactedSourceReference(signedUrl),
+                title = "Direct retry guard",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 25L
+            )
+            assertNotNull(repository.markFailed(record.id, "Previous direct transfer failed."))
+            val coordinator = VideoDownloadCoordinator(context, repository, directory)
+
+            assertThrows(IllegalArgumentException::class.java) {
+                coordinator.retry(record.id)
+            }
+
+            val unchanged = repository.get(record.id)
+            assertEquals(VideoStatus.FAILED, unchanged?.status)
+            assertEquals(null, unchanged?.downloadId)
+            assertFalse(unchanged?.url.orEmpty().contains("do-not-reuse"))
         } finally {
             directory.deleteRecursively()
         }
