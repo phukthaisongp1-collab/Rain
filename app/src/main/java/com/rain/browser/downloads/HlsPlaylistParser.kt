@@ -27,7 +27,13 @@ data class HlsRendition(
     val forced: Boolean,
     val characteristics: String?,
     val channels: String?
-)
+) {
+    val stableId: String
+        get() = HlsManifestIdentity.fingerprint(
+            type, groupId, name, url, language, isDefault.toString(),
+            autoselect.toString(), forced.toString(), characteristics, channels
+        )
+}
 
 data class HlsVariant(
     val url: String,
@@ -39,6 +45,12 @@ data class HlsVariant(
     val audioGroup: String? = null,
     val subtitleGroup: String? = null
 ) {
+    val stableId: String
+        get() = HlsManifestIdentity.fingerprint(
+            url, bandwidth.toString(), averageBandwidth?.toString(),
+            width?.toString(), height?.toString(), codecs, audioGroup, subtitleGroup
+        )
+
     val label: String
         get() = if (width != null && height != null) {
             "${width}×${height} · ${bandwidth / 1_000} kbps"
