@@ -403,7 +403,7 @@ Deliverables:
 | RES-03A | สำรวจหน้าจอและ User Flow ของต้นแบบ | IN_PROGRESS | บันทึกทุกหน้าจอและ interaction |
 | RES-03B | วิเคราะห์ Media Detection และ metadata extraction | IN_PROGRESS | พบ WebView callbacks, DownloadListener, parsing events และ candidate extraction เบื้องต้น; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03C | วิเคราะห์ formats, HLS/DASH และ quality selection | NOT_STARTED | สร้าง compatibility matrix |
-| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | เพิ่มหลักฐาน `k41.d()` ส่ง event และอัปเดต/บันทึก metadata record ผ่าน `si6`; ยังไม่พบหลักฐานว่าเป็น byte-transfer engine; ดู PHASE1-PRELIMINARY-FINDINGS.md |
+| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | IN_PROGRESS | ยืนยัน `k41.d()` ส่ง event และใช้ `si6` ค้นหา/อัปเดต metadata record ผ่าน SQLite; ยังไม่พบหลักฐาน byte-transfer engine หรือ file-output path; ดู PHASE1-PRELIMINARY-FINDINGS.md |
 | RES-03E | วิเคราะห์ Background Download และ recovery | NOT_STARTED | ตรวจ Android services/notifications |
 | RES-03F | วิเคราะห์ Player, File Manager และ storage | NOT_STARTED | ผูกกับ resource/source evidence |
 | RES-04 | Chrome Android Research | NOT_STARTED | Reference matrix และ user flows |
@@ -558,6 +558,7 @@ Deliverables:
 
 | วันที่ | รายการ |
 |---|---|
+| 2026-12-06 | ตรวจ `si6.java`: ยืนยัน SQLite `rawQuery` สำหรับ lookup และ `SQLiteDatabase.update` สำหรับ metadata record ผ่าน `k41.d()`; schema/column และเส้นทางเขียนไฟล์จริงยังต้องตรวจ |
 | 2026-12-06 | ตรวจ `k41.java`: ยืนยัน event dispatch ผ่าน `gu1` และ metadata record update/persistence ผ่าน `si6`; ปรับข้อสรุปว่า `k41.d()` ไม่ใช่หลักฐานของ Download Engine/byte transfer และอัปเดต RES-03D |
 | 2026-12-06 | จัดทำ Master Development Plan ฉบับใหม่ รวมแผนพัฒนา ตารางติดตาม และกฎการอัปเดต |
 | 2026-12-06 | ปรับปรุงเป้าหมายเป็น Full-Potential Download System เพิ่มรายละเอียด Media Detection, formats, HLS/DASH, Download Engine, Background Download, Player, File Manager และ Acceptance Criteria |
