@@ -17,9 +17,10 @@ internal class MediaNetworkObservationRegistry(
         val observedAtNanos: Long,
         val authorizationHeader: String? = null
     ) {
-        override fun toString(): String =
-            "Observation(method=$method, isMainFrame=$isMainFrame, authorizationHeader=" +
-                if (authorizationHeader.isNullOrBlank()) "absent)" else "[redacted])"
+        override fun toString(): String {
+            val authorizationState = if (authorizationHeader.isNullOrBlank()) "absent" else "[redacted]"
+            return "Observation(method=$method, isMainFrame=$isMainFrame, authorizationHeader=$authorizationState)"
+        }
     }
 
     private val lock = Any()
