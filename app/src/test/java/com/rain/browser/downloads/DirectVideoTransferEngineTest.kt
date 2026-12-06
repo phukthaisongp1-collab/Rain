@@ -172,16 +172,16 @@ class DirectVideoTransferEngineTest {
     fun permanentlyStripsOriginBoundHeadersAfterCrossOriginRedirectEvenWhenRedirectReturns() {
         val payload = mp4Payload()
         lateinit var serverB: TestServer
-        val serverA = startServerSequence { serverAUrl ->
+        val serverA = startServerSequence { _ ->
             listOf(
-                "HTTP/1.1 302 Found\\r\\nLocation: ${serverB.url}/video.mp4\\r\\n" +
-                    "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n",
+                "HTTP/1.1 302 Found\r\nLocation: ${serverB.url}/video.mp4\r\n" +
+                    "Content-Length: 0\r\nConnection: close\r\n\r\n",
                 response(200, payload, "video/mp4").decodeToString()
             )
         }
         serverB = startServer(
-            "HTTP/1.1 302 Found\\r\\nLocation: ${serverA.url}/final.mp4\\r\\n" +
-                "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+            "HTTP/1.1 302 Found\r\nLocation: ${serverA.url}/final.mp4\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\n\r\n"
         )
         val directory = Files.createTempDirectory("rain-direct-redirect-return").toFile()
         try {
@@ -368,11 +368,11 @@ class DirectVideoTransferEngineTest {
     private fun startServerSequence(responseFactory: (String) -> List<String>): TestServer {
         val socket = ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}"
-        val rawResponses = responseFactory(url)
-        require(rawResponses.isNotEmpty())
         val request = AtomicReference("")
         val thread = Thread {
             runCatching {
+                val rawResponses = responseFactory(url)
+                require(rawResponses.isNotEmpty())
                 val capturedRequests = mutableListOf<String>()
                 repeat(rawResponses.size) { index ->
                     socket.accept().use { client ->
