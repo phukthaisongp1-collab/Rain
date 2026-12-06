@@ -4945,6 +4945,7 @@ class MainActivity : Activity(), WebViewCallbacks {
             VideoStatus.CANCELED,
             VideoStatus.MISSING,
             VideoStatus.PAUSED_STORAGE,
+            VideoStatus.PAUSED,
             VideoStatus.NEEDS_AUTHORIZATION,
             VideoStatus.SOURCE_EXPIRED,
             VideoStatus.REDIRECT_REJECTED
