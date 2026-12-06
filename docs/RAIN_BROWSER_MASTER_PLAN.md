@@ -401,7 +401,7 @@ Exit criteria:
 | SPEC-01..06 | Technical Specifications และ Acceptance Criteria แยก Phase 1–6 | APPROVED | CEO อนุมัติ SPEC-01 ถึง SPEC-06 เมื่อ 2026-12-06; implementation ต้องเรียงตาม dependency/gates |
 | DEV-01 | Phase 1 — Detection to Download Integration | DONE | Merged PR #101, merge commit `db63d65c7bceb07baeb306c4678a7523ef40ec4d`; historical automated tests and install/launch smoke evidence recorded |
 | DEV-02 | Phase 2 — Direct Video Download and Authorized Session | DONE (IMPLEMENTATION + CI) | Branch `feature/DEV-02-direct-download-auth-context-20261207`, commit `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`; CI run `47713057191` SUCCESS (Android lint + debug build); test report 307 tests / 38 suites / 0 failures / 0 errors / 0 skipped; Direct Audio explicitly deferred to Phase 5 |
-| DEV-03 | Phase 3 — Existing HLS Engine Improvements | IN_PROGRESS | Owner authorized start; branch `feature/DEV-03-hls-engine-improvements-20261207` created from Phase 2 verified head; implementation/verification in progress under SPEC-03 |
+| DEV-03 | Phase 3 — Existing HLS Engine Improvements | IN_PROGRESS | Owner authorized start; branch `feature/DEV-03-hls-engine-improvements-20261207` created from Phase 2 verified head; HLS capability audit committed; code implementation and verification are next |
 | DEV-04 | Phase 4 — Central Download Queue | BLOCKED | รอ DEV-01 ถึง DEV-03 acceptance ตาม dependency |
 | DEV-05 | Phase 5 — Audio and DASH/MPD | BLOCKED | Audio รอ Phase 1–4 integration; DASH ยังต้องผ่าน feasibility gate แยกต่างหาก |
 | QA-01 | Phase 6 — Integration, automated QA and regression | BLOCKED | รอ Phase 1–5 implementation/integration evidence; แยกจาก Device Acceptance |
