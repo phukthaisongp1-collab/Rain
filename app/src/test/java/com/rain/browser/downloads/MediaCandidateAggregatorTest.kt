@@ -17,6 +17,54 @@ class MediaCandidateAggregatorTest {
     }
 
     @Test
+    fun onlyExistingMp4AndWebmDirectVideoFormatsAreMarkedDownloadable() {
+        val aggregator = MediaCandidateAggregator()
+        assertEquals(
+            MediaCandidateAggregator.MediaKind.DIRECT_VIDEO,
+            aggregator.upsert(observation("https://cdn.example/movie.mp4"))?.mediaKind
+        )
+        assertEquals(
+            MediaCandidateAggregator.MediaKind.DIRECT_VIDEO,
+            aggregator.upsert(observation("https://cdn.example/movie.webm"))?.mediaKind
+        )
+        assertEquals(
+            MediaCandidateAggregator.MediaKind.UNSUPPORTED,
+            aggregator.upsert(observation("https://cdn.example/movie.mkv"))?.mediaKind
+        )
+        assertEquals(
+            MediaCandidateAggregator.MediaKind.UNSUPPORTED,
+            aggregator.upsert(observation("https://cdn.example/movie.mov", mimeType = "video/quicktime"))?.mediaKind
+        )
+    }
+
+    @Test
+    fun newPageInSameTabInvalidatesPreviousPageCandidates() {
+        val aggregator = MediaCandidateAggregator()
+        val previous = aggregator.upsert(
+            MediaCandidateAggregator.Observation(
+                url = "https://cdn.example/old.mp4",
+                tabId = "tab-1",
+                pageUrl = "https://site.example/old",
+                method = "manual"
+            )
+        )
+        val current = aggregator.upsert(
+            MediaCandidateAggregator.Observation(
+                url = "https://cdn.example/new.mp4",
+                tabId = "tab-1",
+                pageUrl = "https://site.example/new",
+                method = "manual"
+            )
+        )
+
+        assertNotNull(previous)
+        assertNotNull(current)
+        assertNull(aggregator.find(previous!!.id))
+        assertNotNull(aggregator.find(current!!.id))
+        assertEquals(1, aggregator.snapshot("tab-1").size)
+    }
+
+    @Test
     fun classifiesHlsAndDashWithoutGuessingPlaylistType() {
         val aggregator = MediaCandidateAggregator()
         val hls = aggregator.upsert(observation("https://cdn.example/master.m3u8"))
