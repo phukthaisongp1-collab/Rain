@@ -25,12 +25,16 @@ internal class AuthorizedMediaRequestContext private constructor(
             scheme == other.scheme && host == other.host && port == other.port
     }
 
-    fun headersFor(targetUrl: String, nowMillis: Long = System.currentTimeMillis()): Map<String, String> {
+    fun headersFor(
+        targetUrl: String,
+        allowOriginBoundHeaders: Boolean = true,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Map<String, String> {
         if (nowMillis < createdAtMillis || nowMillis >= expiresAtMillis) return emptyMap()
         val target = parseOrigin(targetUrl) ?: return emptyMap()
         val headers = linkedMapOf<String, String>()
         userAgent.takeIf(::isSafeHeaderValue)?.let { headers["User-Agent"] = it }
-        if (!mediaOrigin.matches(target)) return headers
+        if (!allowOriginBoundHeaders || !mediaOrigin.matches(target)) return headers
 
         cookieHeader.takeIf(::isSafeHeaderValue)?.let { headers["Cookie"] = it }
         authorizationHeader.takeIf(::isSafeHeaderValue)?.let { headers["Authorization"] = it }
