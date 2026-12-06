@@ -193,7 +193,14 @@ class MainActivity : Activity(), WebViewCallbacks {
         val url: String,
         val title: String,
         val mimeType: String,
-        val userAgent: String
+        val userAgent: String,
+        val selection: MediaCandidateSelection? = null
+    )
+
+    private data class MediaCandidateSelection(
+        val webView: WebView,
+        val candidateId: String,
+        val pageUrl: String
     )
 
     private data class DetectedMediaSource(
@@ -696,6 +703,13 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
+    private fun isMediaCandidateCurrent(selection: MediaCandidateSelection): Boolean {
+        return !isFinishing && !isDestroyed &&
+            tabManager.findByWebView(selection.webView) != null &&
+            selection.webView.url.orEmpty() == selection.pageUrl &&
+            downloadMediaCandidates[selection.webView]?.find(selection.candidateId) != null
+    }
+
     private fun showHlsDownloadConfirmation(
         url: String,
         pageTitle: String,
@@ -977,7 +991,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                     url = source.url,
                     title = source.title,
                     mimeType = source.mimeType,
-                    userAgent = userAgent
+                    userAgent = userAgent,
+                    selection = source.candidateId.takeIf { it.isNotBlank() }?.let {
+                        MediaCandidateSelection(webView, it, source.pageUrl)
+                    }
                 )
                 val notificationPermissionAsked = getSharedPreferences(
                     VIDEO_NOTIFICATION_PREFS,
@@ -1142,6 +1159,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     }
 
     private fun startConfirmedVideoDownload(pending: PendingVideoDownload) {
+        if (pending.selection?.let(::isMediaCandidateCurrent) == false) {
+            Toast.makeText(this, "แหล่งสื่อนี้เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
         val repository = videoRepository ?: return
         val coordinator = videoDownloadCoordinator ?: return
         storageExecutor.execute {
@@ -4860,6 +4881,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun destroyWebView(webView: WebView) {
         if (::onlineVideoDetectionPipeline.isInitialized) cancelOnlinePipelineForWebView(webView)
         hlsPlaylistRegistries.remove(webView)?.clear()
+        downloadMediaCandidates.remove(webView)?.clear()
         networkObservationRegistries.remove(webView)?.clear()
         fullscreenVideoPayloads.remove(webView)
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
