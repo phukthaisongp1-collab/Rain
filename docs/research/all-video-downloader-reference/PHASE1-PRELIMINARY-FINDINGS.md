@@ -1,0 +1,165 @@
+# All Video Downloader & Player — Phase 1 Preliminary Findings
+
+วันที่บันทึก: 2026-12-06  
+สถานะ: **ข้อมูลเบื้องต้นจาก Decompiled Source — ยังไม่ใช่ผลวิจัยฉบับสมบูรณ์**  
+แหล่งข้อมูล: APK ที่ผู้ใช้เตรียมไว้ใน Termux และ JADX decompiled source ภายใต้ `~/storage/shared/Download/RAIN-Research/`
+
+## 1. ขอบเขตและข้อจำกัดของหลักฐาน
+
+- APK ที่ตรวจไว้ก่อนหน้าเป็น package `videoplayer.videodownloader.downloader`, versionName `2.0.1`, versionCode `101`; ใช้ JADX 1.5.7 และมีรายงาน decompilation errors 256 รายการ
+- Decompiled source อาจไม่สมบูรณ์ ชื่อคลาส/เมธอดจำนวนมากถูก obfuscate และบางคลาสเป็น synthetic dispatcher ที่รวมหลายงานไว้ใน switch เดียว
+- รายงานนี้บันทึกเฉพาะสิ่งที่เชื่อมโยงกับโค้ดที่ตรวจแล้ว ไม่ถือว่าการพบชื่อคลาสหรือ header ที่ถูกเข้ารหัสเป็นหลักฐานยืนยันความสามารถปลายทาง
+- ยังไม่มีการยืนยันพฤติกรรม runtime ครบทุกกรณี และยังไม่ได้ตรวจ Download Engine/Service จนถึงตัวเขียนข้อมูลลงไฟล์
+
+## 2. Browser และ WebView integration
+
+### 2.1 BrowserActivity
+
+จากรายงานและโค้ดที่ตรวจ:
+- `BrowserActivity` สืบทอดจาก `ThemableBrowserActivity`
+- ใน `onCreate` มีการตั้งค่า UI ที่เกี่ยวกับ Download FAB, parsing view, จำนวนวิดีโอ และ download drawer
+- Event handler ที่รับ `ro3` แสดง flow สถานะ parsing: สถานะหนึ่งเพิ่ม URL และแสดง parsing view; อีกสถานะหนึ่งซ่อน parsing view; เมื่อสถานะสำเร็จจะตรวจรายการผ่าน `c69.M().J(url)` และ `c69.M().D(url)` ก่อนเปิด manual/automatic download drawer
+- ข้อสังเกตนี้ยืนยันการเชื่อม Browser UI กับ media parsing/download selection flow แต่ยังไม่ยืนยันทุกเงื่อนไขการตรวจจับ
+
+### 2.2 WebView setup — `defpackage/qg3.java`
+
+พบการตั้งค่า:
+- `setWebChromeClient(new gg3(...))`
+- `setWebViewClient(new ug3(...))`
+- `setDownloadListener(new kg3())`
+- WebSettings ที่เห็นใน snippet มี DOM storage, cache, database และ zoom settings
+
+จึงยืนยันได้ว่า WebView ใช้ทั้ง WebChromeClient, WebViewClient และ Android DownloadListener เป็นจุดเชื่อมต่อหลักบางส่วน
+
+### 2.3 DownloadListener — `defpackage/kg3.java`
+
+พบว่า `kg3` implements Android `DownloadListener`:
+- `onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength)` รับ metadata จาก WebView
+- อ่าน URL/title ของหน้าเว็บปัจจุบันจาก WebView
+- เรียก `l40.l(...)` เพื่อตรวจเงื่อนไขก่อนส่งต่อ
+- ส่งข้อมูลไป `c69.M().A(...)`
+- `c69.A(...)` สร้างข้อมูลรายการ `ht6`, อ่าน Cookie ผ่าน `CookieManager.getInstance().getCookie(url)`, ประเมินชื่อไฟล์ด้วย `URLUtil.guessFileName` และเรียก `j(...)`
+
+ข้อสรุป: มีเส้นทางรับไฟล์ดาวน์โหลดมาตรฐานจาก WebView พร้อม metadata และ Cookie ของ URL ที่เกี่ยวข้อง แต่ยังไม่สรุปว่าทุก Cookie/Header ถูกส่งไปยังทุก download transport
+
+## 3. Media parsing และ request observation
+
+### 3.1 WebViewClient — `defpackage/ug3.java`
+
+จาก grep พบ callback:
+- `onLoadResource`
+- `onPageFinished`
+- `onPageStarted`
+- `shouldInterceptRequest`
+- `shouldOverrideUrlLoading`
+- error callbacks รวมถึง HTTP/renderer errors
+
+มี snippet ของ `shouldInterceptRequest` ที่อ่าน request/response-related data บางส่วน แต่ยังไม่ได้ไล่ method เต็มและยังไม่สามารถยืนยันกฎตรวจจับ media, MIME filters หรือ URL patterns ได้
+
+### 3.2 Browser event และ download drawer
+
+จาก `BrowserActivity` event handler:
+- มีสถานะ parsing และ URL ที่ถูกส่งเข้ามา
+- ใช้ `c69.M().J(url)` เพื่ออ่านรายการที่เกี่ยวข้องกับ URL
+- ใช้ `c69.M().D(url)` เป็นเงื่อนไขเพิ่มเติมก่อนเลือก drawer
+- เปิด `download_manual_drawer` หรือ `download_drawer` ตามผลตรวจ
+
+ความหมายเชิง UX ที่ยืนยันได้: แอปมีทั้งเส้นทางแสดงรายการให้ผู้ใช้จัดการ/เลือก และเส้นทางเปิด drawer ดาวน์โหลดอีกแบบหนึ่ง แต่ยังไม่ทราบกฎการตัดสินใจทั้งหมด
+
+## 4. Download metadata, deduplication และ scheduling — `defpackage/c69.java`
+
+### 4.1 Entry point `A(...)`
+
+พบว่า:
+- สร้าง metadata object `ht6` ผ่าน `si6.G(...)`
+- เก็บ content length ที่รับเข้ามา
+- อ่าน Cookie ของ URL ผ่าน Android CookieManager
+- เดาชื่อไฟล์ด้วย `URLUtil.guessFileName` และประเมินชนิด/นามสกุลผ่าน `xj.F().E(...)`
+- ส่งต่อเข้า `j(context, ht6)`
+
+### 4.2 Queue/waiting map
+
+จาก `j(...)` และ `l(ht6)`:
+- มีการตัดสินใจว่าจะส่งเข้า `d(context, ht6)` หรือเก็บไว้ใน map
+- `l(ht6)` เก็บรายการเป็น ArrayList ภายใน HashMap โดยใช้ URL เป็น key
+- `D(url)` ตรวจรายการที่ได้จาก `J(url)` และใช้สถานะของรายการประกอบการตัดสินใจ
+
+ข้อควรระวัง: ยังไม่ทราบความหมายของทุก field/status ใน `ht6`; จึงยังไม่เรียกกลไกนี้ว่า concurrent download queue ที่สมบูรณ์
+
+### 4.3 Processing method `d(context, ht6)`
+
+จาก snippet ที่ตรวจ:
+- มี map อีกชุดสำหรับติดตามรายการตาม URL
+- มีการเตรียมข้อมูลเพิ่มเติมผ่าน `oo0.x(...)` เมื่อข้อมูลบาง field ว่าง
+- มีการตรวจค่า `ht6.i` ซึ่งสัมพันธ์กับขนาดข้อมูล
+- พบการส่งงานผ่าน `x76.i().p(new l94(...))` ในกรณีที่ต้องตรวจ/เติมข้อมูล
+- พบการเรียก `k41.c(...)` และ `k41.d(ht6)` ในบางเส้นทาง
+
+ข้อจำกัด: output ของ JADX มี warning เรื่อง duplicated blocks และ snippet ที่ได้รับยังไม่ครบทุกบรรทัด จึงไม่สรุปลำดับการเริ่ม download จริงจาก method นี้เพียงอย่างเดียว
+
+## 5. HTTP probing และ media URL extraction — `defpackage/l94.java`, Case 13
+
+ยืนยันได้ว่า `l94` เป็น synthetic class ที่ implements `Runnable` และมีหลาย switch cases; constructor ที่ถูกเรียกจาก `c69.d(...)` กำหนด case index เป็น 13 และส่ง `ht6` กับ `Context` เข้าไป
+
+จาก Case 13:
+- สร้าง Request ด้วย `r55` และ URL จาก `ht6.a`
+- เพิ่ม request headers จาก fields `ht6.n` และ `ht6.m` เมื่อมีค่า (ชื่อ header ถูก obfuscate ใน decompiled output จึงยังไม่ระบุชื่อจริง)
+- ส่ง request ผ่าน `c15` โดยเลือก `qr7.s()` หรือ `qr7.t()` ตาม branch
+- อ่าน response status และ headers ผ่าน `b75`
+- มี branch ที่อ่านข้อมูลขนาดไฟล์/ชนิดข้อมูล แล้วอัปเดต `ht6.i` และแจ้ง `q53.l.d(ht6)`
+- ใน branch ที่ `ht6.c()` เป็นจริง พบการ parse URL/list ผ่าน `jp0`, เลือก URL หนึ่งรายการจาก list, สร้าง request พร้อม headers เพิ่มเติม และอ่านค่าจาก response
+- ใน branch ปกติ พบการเรียก `to0.i0(...)` เพื่อสร้างรายการ candidate `yn3`; จากนั้นสร้าง `ht6` ใหม่และส่งต่อด้วย `c69.M().f(context, ht6)`
+
+ข้อสรุปที่ปลอดภัย:
+- มี HTTP request/probing เพื่ออ่าน metadata จาก response
+- มีการแยก URL/candidate media ออกจากข้อมูลที่ได้ และส่ง candidate กลับเข้าสู่ระบบจัดการรายการ
+- มีการคำนวณขนาดข้อมูลใน branch ที่ parse URL/list โดยใช้ค่าจาก response และตัวแปรจำนวนรายการ/ขนาดช่วง
+- **ยังไม่มีหลักฐานเพียงพอที่จะยืนยันว่าเป็น HTTP byte-range download หรือ segmented download จริง**; ห้ามตีความสูตรคำนวณที่เห็นว่าเป็นหลักฐานของ Range support โดยไม่ตรวจ request/response semantics เพิ่ม
+- ไม่ควรถอดรหัสหรือเผยแพร่ URL token, Cookie หรือข้อมูล session จริงในรายงาน
+
+## 6. Confirmed / Inferred / Unknown
+
+### Confirmed from inspected source
+- WebView ถูกติดตั้ง WebChromeClient, WebViewClient และ DownloadListener
+- DownloadListener รับ URL, User-Agent, Content-Disposition, MIME type และ content length
+- มีการอ่าน Cookie ผ่าน Android CookieManager ใน entry point `c69.A(...)`
+- มี media parsing state และ download drawer flow ใน BrowserActivity
+- มี metadata object `ht6`, URL-keyed maps/lists และการตรวจรายการก่อนส่งต่อ
+- Case 13 ของ `l94` ทำ HTTP request/probing และมีเส้นทางสร้าง media candidates ผ่าน `to0.i0(...)`
+
+### Inferred — ต้องตรวจเพิ่ม
+- `c69` น่าจะทำหน้าที่ประสานงาน/จัดการรายการดาวน์โหลดหลายสถานะ
+- `k41` และ `q53.l` น่าจะเป็นส่วนหนึ่งของ callback/state coordination ระหว่างการตรวจ metadata กับ UI/engine
+- `to0.i0(...)` น่าจะเป็นตัวแยกหรือสร้าง candidate media records แต่ต้องอ่าน implementation ก่อนยืนยันรายละเอียด
+
+### Unknown / Research Required
+- ความหมายที่แน่นอนของ fields ใน `ht6` และ status values
+- กฎ media detection ใน `ug3.shouldInterceptRequest` และ `onLoadResource`
+- implementation ของ `to0.i0(...)` และโครงสร้าง `yn3`
+- implementation ของ `k41`, `q53`, `vx3` และ callback chain
+- ตัว Download Engine ที่รับ bytes, เขียนไฟล์, progress, pause/resume/cancel/retry
+- Service, WorkManager/foreground service, notifications และ process-death recovery
+- concurrent download policy, integrity checks, storage handling และ duplicate filename logic
+- HLS/M3U8, DASH/MPD, audio/video quality selection และ stream assembly
+- Player/File Manager integration และ runtime behavior
+
+## 7. Next Research Steps
+
+1. ตรวจ `k41.java` โดยเฉพาะ `d(ht6)` และ `c(...)` เพื่อระบุ callback/state coordination
+2. ตรวจ `q53.java` และจุดกำหนดค่า `q53.l`
+3. ตรวจ `vx3.java` และ `l94` call chain เพื่อแยก metadata probing ออกจาก download transfer
+4. ตรวจ `to0.java` และ `yn3` เพื่อยืนยัน media candidate extraction
+5. ตรวจ `ug3.java` แบบเจาะจงใน `shouldInterceptRequest` และ `onLoadResource`
+6. ไล่จาก callback ไปยัง Service/Executor/Network client และ file output
+7. ตรวจ manifest, services, receivers, permissions, notification และ storage implementation
+8. ศึกษา HLS/DASH, Player และ File Manager ต่อจากหลักฐาน source/resources
+9. ทำ Chrome Android research แยกเป็น workstream ของ Phase 1
+10. รวม Feature Inventory และ Evidence Map ก่อนขอปิด Phase 1
+
+## 8. Security and Research Boundaries
+
+- ใช้ผลวิจัยเพื่อออกแบบ implementation ใหม่ของ RAIN เท่านั้น ไม่คัดลอก proprietary source/assets/branding
+- ทดสอบเฉพาะเว็บไซต์และสื่อที่ผู้ใช้มีสิทธิ์เข้าถึง
+- ไม่ bypass DRM, paywall, authentication หรือ anti-bot/access controls
+- ปกปิด Cookie, authorization headers, signed URLs, tokens และข้อมูลผู้ใช้ใน log/report
+- ยังไม่เริ่ม implementation จนกว่า Architecture Blueprint และ Technical Specification จะได้รับอนุมัติ
