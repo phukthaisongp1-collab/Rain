@@ -1,6 +1,6 @@
 # SPEC-05 — Phase 5: Audio and DASH/MPD Engines
 
-**Status:** `WAITING_APPROVAL` · **Depends on:** ARC-01 + SPEC-01..04 approval · **Implementation:** NOT AUTHORIZED
+**Status:** `APPROVED` · **Depends on:** ARC-01 + SPEC-01..04 approval · **Implementation:** AUTHORIZED
 
 ## 1. Objective
 เพิ่ม Direct Audio formats และ DASH/MPD ตาม compatibility/feasibility ที่พิสูจน์ได้ โดยใช้ Central Queue, validation, Library และ Offline Player เดิม และไม่กล่าวอ้างรองรับ format/stream ที่ยังไม่ได้ทดสอบ
