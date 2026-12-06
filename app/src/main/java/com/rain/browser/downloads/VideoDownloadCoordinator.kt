@@ -387,7 +387,11 @@ class VideoDownloadCoordinator(
     @Synchronized
     fun refresh(recordId: String): TransferSnapshot? {
         val record = repository.get(recordId) ?: return null
+        directJobs[recordId]?.let { return it.snapshot }
         val requestId = record.downloadId ?: run {
+            if (record.status in ACTIVE_STATUSES) {
+                repository.markNeedsAuthorization(recordId)
+            }
             if (record.status in ACTIVE_STATUSES) {
                 repository.markFailed(recordId, "Video transfer has no persisted system request ID.")
             }
@@ -577,6 +581,10 @@ class VideoDownloadCoordinator(
     fun cancel(recordId: String): Boolean {
         val record = repository.get(recordId) ?: return false
         if (record.status !in ACTIVE_STATUSES) return false
+        directJobs[recordId]?.let { job ->
+            job.cancellation.cancel()
+            return true
+        }
         val requestId = record.downloadId
         if (requestId != null && downloadManager.remove(requestId) == 0) {
             val stillPresent = query(requestId) != null
@@ -620,8 +628,18 @@ class VideoDownloadCoordinator(
         val knownRequestIds = records.mapNotNull { it.downloadId }.toSet()
         records.filter { it.status in ACTIVE_STATUSES && it.mimeType != HLS_MEDIA_MIME_TYPE }.forEach { record ->
             val result = if (record.downloadId == null) {
-                repository.markFailed(record.id, "Video transfer has no persisted system request ID.")
-                TransferSnapshot(VideoStatus.FAILED, record.bytesDownloaded, record.sizeBytes)
+                val activeJob = directJobs[record.id]
+                if (activeJob != null) {
+                    activeJob.snapshot
+                } else {
+                    repository.markNeedsAuthorization(record.id)
+                    TransferSnapshot(
+                        VideoStatus.NEEDS_AUTHORIZATION,
+                        record.bytesDownloaded,
+                        record.sizeBytes,
+                        "ต้องยืนยันสิทธิ์การเข้าถึงแหล่งวิดีโออีกครั้ง"
+                    )
+                }
             } else {
                 refresh(record.id) ?: TransferSnapshot(
                     VideoStatus.FAILED,
