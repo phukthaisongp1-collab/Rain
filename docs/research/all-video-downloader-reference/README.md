@@ -7,8 +7,8 @@ The purpose is to provide an easy-to-browse reference for RAIN Browser planning 
 ## Contents
 
 - [BrowserActivity report](BrowserActivity-Report.txt) — JADX-generated class summary and keyword matches.
+- [ThemableBrowserActivity report](ThemableBrowserActivity-Report.txt) — JADX-generated class summary and keyword matches.
 - [Analysis notes](ANALYSIS.md) — observed facts, limitations, and items requiring further investigation.
-- `ThemableBrowserActivity-Report.txt` — pending addition; the report exists on the research device, but its text has not yet been provided to this repository workflow.
 
 ## Research method and limitations
 
