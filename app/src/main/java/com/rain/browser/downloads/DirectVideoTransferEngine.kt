@@ -128,10 +128,53 @@ internal class DirectVideoTransferEngine(
                         redirectCount += 1
                         return@use
                     }
+                    if (response.code == 416) {
+                        val totalBytes = parseUnsatisfiedContentRange(
+                            response.header("Content-Range").orEmpty()
+                        ) ?: throw ResumeRejectedException()
+                        if (requestedOffset <= 0L || totalBytes != requestedOffset ||
+                            !stagingFile.isFile || stagingFile.length() != totalBytes ||
+                            !matchesPreviousValidator(
+                                response.header("ETag").orEmpty(),
+                                response.header("Last-Modified").orEmpty(),
+                                previousEtag,
+                                previousLastModified
+                            )
+                        ) throw ResumeRejectedException()
+
+                        val prefix = stagingFile.inputStream().use {
+                            readPrefix(it, CONTAINER_PREFIX_BYTES)
+                        }
+                        val container = VideoContainerValidator.detect(prefix)
+                        val expectedMime = VideoContainerValidator.normalizeMimeType(expectedMimeType)
+                            ?: throw IOException("The expected video MIME type is not supported.")
+                        val responseMime = response.header("Content-Type")
+                            ?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                        val normalizedResponseMime = VideoContainerValidator.normalizeMimeType(responseMime)
+                        if (responseMime.isNotBlank() &&
+                            normalizedResponseMime == null &&
+                            responseMime != "application/octet-stream" &&
+                            responseMime != "binary/octet-stream"
+                        ) throw IOException("The resumed video response MIME type is not supported.")
+                        if (normalizedResponseMime != null && normalizedResponseMime != expectedMime) {
+                            throw ResumeRejectedException()
+                        }
+                        if (prefix.size < MINIMUM_VIDEO_BYTES ||
+                            !VideoContainerValidator.matchesMime(expectedMime, container)
+                        ) throw ResumeRejectedException()
+
+                        return Result(
+                            mimeType = expectedMime,
+                            bytesWritten = totalBytes,
+                            totalBytes = totalBytes,
+                            etag = response.header("ETag").orEmpty().take(MAX_HEADER_LENGTH),
+                            lastModified = response.header("Last-Modified").orEmpty().take(MAX_HEADER_LENGTH)
+                        )
+                    }
+
                     when (response.code) {
                         401, 403 -> throw AuthorizationRequiredException()
                         404, 410 -> throw SourceExpiredException()
-                        416 -> throw ResumeRejectedException()
                         in RETRYABLE_HTTP_CODES -> throw RetryableDirectTransferException(response.code)
                         200, 206 -> Unit
                         else -> throw IOException("Media source returned HTTP ${response.code}.")
@@ -500,6 +543,11 @@ internal class DirectVideoTransferEngine(
         val total: Long
     )
 
+    private fun parseUnsatisfiedContentRange(value: String): Long? {
+        val match = UNSATISFIED_CONTENT_RANGE.matchEntire(value.trim()) ?: return null
+        return match.groupValues[1].toLongOrNull()
+    }
+
     private fun parseContentRange(value: String): ContentRange? {
         val match = CONTENT_RANGE.matchEntire(value.trim()) ?: return null
         val start = match.groupValues[1].toLongOrNull() ?: return null
@@ -522,5 +570,6 @@ internal class DirectVideoTransferEngine(
         val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         val RETRYABLE_HTTP_CODES = setOf(408, 425, 429) + (500..599)
         val CONTENT_RANGE = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+|\\*)", RegexOption.IGNORE_CASE)
+        val UNSATISFIED_CONTENT_RANGE = Regex("bytes \\*/([0-9]+)", RegexOption.IGNORE_CASE)
     }
 }
