@@ -3,12 +3,13 @@ package com.rain.browser.downloads
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
+import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
- * Verifies a public direct-video response. Optional ephemeral credentials are
- * applied only to their authorized origin; redirects and resolved addresses are rechecked.
+ * Verifies a public, directly accessible video response without site cookies
+ * or credentials. Redirects and every resolved address are checked natively.
  */
 object VideoSourceValidator {
     internal fun validateExternalSourceUrl(
@@ -258,6 +259,8 @@ object VideoSourceValidator {
             "Video source URL must not contain embedded credentials or fragments.")
         val host = uri.host?.lowercase(Locale.ROOT)
             ?: throw MediaSourceSecurityException("Video source URL has no valid host.")
+        requireMediaSourceSecurity(!containsSensitiveQueryParameter(uri),
+            "Tokenized or credential-bearing media URLs are not supported.")
         requireMediaSourceSecurity(
             host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") ||
                 allowLoopbackForTests && host == "localhost",
@@ -275,7 +278,6 @@ object VideoSourceValidator {
         }
         return uri
     }
-
 
     private val BLOCKED_EXTERNAL_CONTENT_TYPES = setOf(
         "text/html",
