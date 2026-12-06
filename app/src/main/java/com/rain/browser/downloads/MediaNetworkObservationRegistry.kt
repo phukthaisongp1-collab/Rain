@@ -1,6 +1,8 @@
 package com.rain.browser.downloads
 
 import java.util.LinkedHashMap
+import java.net.URI
+import java.util.Locale
 
 /** Bounded short-lived passive GET observations; only an allowlisted Authorization value is retained in memory. */
 internal class MediaNetworkObservationRegistry(
@@ -31,7 +33,7 @@ internal class MediaNetworkObservationRegistry(
         requestHeaders: Map<String, String> = emptyMap()
     ) {
         if (!method.equals("GET", true)) return
-        val safeUrl = runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl) }.getOrNull() ?: return
+        val safeUrl = runCatching { validateObservationUrl(rawUrl) }.getOrNull() ?: return
         val authorization = if (isMainFrame) null else requestHeaders.entries
             .firstOrNull { it.key.equals("Authorization", true) }
             ?.value
@@ -68,19 +70,27 @@ internal class MediaNetworkObservationRegistry(
         .toSet()
 
     fun containsExact(rawUrl: String): Boolean {
-        val safeUrl = runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl) }.getOrNull()
+        val safeUrl = runCatching { validateObservationUrl(rawUrl) }.getOrNull()
             ?: return false
         return snapshot().any { it.url == safeUrl }
     }
 
     /** Returns an authorization value only for a recent, exact-URL subresource GET observation. */
     fun authorizationForExact(rawUrl: String): String? {
-        val safeUrl = runCatching { HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl) }.getOrNull()
+        val safeUrl = runCatching { validateObservationUrl(rawUrl) }.getOrNull()
             ?: return null
         return synchronized(lock) {
             pruneExpiredLocked()
             observations[safeUrl]?.takeIf { !it.isMainFrame }?.authorizationHeader
         }
+    }
+
+    private fun validateObservationUrl(rawUrl: String): String {
+        val uri = URI(rawUrl.trim())
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        require(scheme == "http" || scheme == "https")
+        require(!uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawFragment == null)
+        return uri.toASCIIString()
     }
 
     private fun isSafeAuthorizationHeader(value: String): Boolean =
