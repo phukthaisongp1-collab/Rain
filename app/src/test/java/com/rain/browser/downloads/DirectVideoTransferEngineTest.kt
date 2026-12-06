@@ -15,7 +15,7 @@ class DirectVideoTransferEngineTest {
     @Test
     fun downloadsSignedDirectVideoToManagedStagingFile() {
         val payload = mp4Payload()
-        val server = startServer(response(200, payload, "video/mp4", "ETag: \"v1\"\\r\\n"))
+        val server = startServer(response(200, payload, "video/mp4", "ETag: \"v1\"\r\n"))
         val directory = Files.createTempDirectory("rain-direct-video").toFile()
         try {
             val staging = File(directory, "video.mp4.part")
@@ -47,7 +47,7 @@ class DirectVideoTransferEngineTest {
             206,
             partial,
             "video/mp4",
-            "Content-Range: bytes 16-31/32\\r\\nETag: \"v1\"\\r\\n"
+            "Content-Range: bytes 16-31/32\r\nETag: \"v1\"\r\n"
         ))
         val directory = Files.createTempDirectory("rain-direct-resume").toFile()
         try {
@@ -77,7 +77,7 @@ class DirectVideoTransferEngineTest {
     @Test
     fun restartsFromZeroWhenServerIgnoresRangeAndReturns200() {
         val payload = mp4Payload()
-        val server = startServer(response(200, payload, "video/mp4", "ETag: \"v2\"\\r\\n"))
+        val server = startServer(response(200, payload, "video/mp4", "ETag: \"v2\"\r\n"))
         val directory = Files.createTempDirectory("rain-direct-restart").toFile()
         try {
             val staging = File(directory, "video.mp4.part").apply {
@@ -106,8 +106,8 @@ class DirectVideoTransferEngineTest {
         val payload = mp4Payload()
         val destination = startServer(response(200, payload, "video/mp4"))
         val redirect = startServer(
-            "HTTP/1.1 302 Found\\r\\nLocation: ${destination.url}/video.mp4\\r\\n" +
-                "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+            "HTTP/1.1 302 Found\r\nLocation: ${destination.url}/video.mp4\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\n\r\n"
         )
         val directory = Files.createTempDirectory("rain-direct-redirect").toFile()
         try {
@@ -171,7 +171,7 @@ class DirectVideoTransferEngineTest {
                         if (line.isEmpty()) break
                         lines += line
                     }
-                    request.set(lines.joinToString("\\n"))
+                    request.set(lines.joinToString("\n"))
                     client.getOutputStream().apply {
                         write(rawResponse)
                         flush()
@@ -189,11 +189,11 @@ class DirectVideoTransferEngineTest {
         extraHeaders: String = ""
     ): ByteArray {
         val reason = if (status == 206) "Partial Content" else "OK"
-        val headers = "HTTP/1.1 $status $reason\\r\\n" +
-            "Content-Type: $mimeType\\r\\n" +
-            "Content-Length: ${body.size}\\r\\n" +
+        val headers = "HTTP/1.1 $status $reason\r\n" +
+            "Content-Type: $mimeType\r\n" +
+            "Content-Length: ${body.size}\r\n" +
             extraHeaders +
-            "Connection: close\\r\\n\\r\\n"
+            "Connection: close\r\n\r\n"
         return headers.toByteArray() + body
     }
 
