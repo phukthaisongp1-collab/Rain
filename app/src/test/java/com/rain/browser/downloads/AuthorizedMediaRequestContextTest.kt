@@ -77,8 +77,8 @@ class AuthorizedMediaRequestContextTest {
     private fun createContext(
         observedRequestUrl: String = "https://media.example/video.mp4",
         userConfirmed: Boolean = true,
-        nowMillis: Long = 1_000L,
-        ttlMillis: Long = 1_000L
+        nowMillis: Long = System.currentTimeMillis(),
+        ttlMillis: Long = 60_000L
     ) = AuthorizedMediaRequestContext.create(
         pageUrl = "https://media.example/watch/episode",
         mediaUrl = "https://media.example/video.mp4?sig=private",
