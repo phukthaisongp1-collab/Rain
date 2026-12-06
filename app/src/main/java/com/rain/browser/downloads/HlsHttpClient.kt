@@ -258,7 +258,8 @@ object HlsHttpClient {
         maximumBytes: Int,
         accept: String = "video/*",
         requestHeaders: Map<String, String> = emptyMap(),
-        cancellation: MediaRequestCancellation? = null
+        cancellation: MediaRequestCancellation? = null,
+        authorizedContext: AuthorizedMediaRequestContext? = null
     ): FetchedResponse {
         require(maximumBytes > 0)
         var currentUrl = HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl)
@@ -275,8 +276,9 @@ object HlsHttpClient {
                 .header("Connection", "close")
                 .header("Range", "bytes=0-${maximumBytes - 1}")
                 .apply {
-                    SafeMediaRequestHeaders.forTarget(requestHeaders, currentUrl)
-                        .forEach { (name, value) -> header(name, value) }
+                    val safeHeaders = authorizedContext?.headersFor(currentUrl)
+                        ?: SafeMediaRequestHeaders.forTarget(requestHeaders, currentUrl)
+                    safeHeaders.forEach { (name, value) -> header(name, value) }
                 }
                 .build()
 
