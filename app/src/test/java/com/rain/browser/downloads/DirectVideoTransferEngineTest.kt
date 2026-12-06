@@ -365,6 +365,39 @@ class DirectVideoTransferEngineTest {
 
 
     @Test
+    fun reconciles416OnlyWhenLocalSizeAndValidatorProveTheFileIsComplete() {
+        val payload = mp4Payload()
+        val server = startServer(
+            "HTTP/1.1 416 Range Not Satisfiable\r\n" +
+                "Content-Range: bytes */\${payload.size}\r\n" +
+                "Content-Type: video/mp4\r\n" +
+                "ETag: \"v1\"\r\n" +
+                "Content-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+        val directory = Files.createTempDirectory("rain-direct-416-complete").toFile()
+        try {
+            val staging = File(directory, "video.mp4.part").apply { writeBytes(payload) }
+            val result = DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                sourceUrl = server.url + "/video.mp4",
+                stagingFile = staging,
+                managedDirectory = directory,
+                expectedMimeType = "video/mp4",
+                resumeOffset = payload.size.toLong(),
+                previousEtag = "\"v1\"",
+                cancellation = MediaRequestCancellation()
+            )
+
+            assertEquals(payload.size.toLong(), result.bytesWritten)
+            assertEquals(payload.size.toLong(), result.totalBytes)
+            assertEquals(payload.size.toLong(), staging.length())
+            assertEquals("\"v1\"", result.etag)
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsMalformedContentRangeBeforeAppendingResumeBytes() {
         val payload = mp4Payload().copyOfRange(16, 32)
         val server = startServer(response(
