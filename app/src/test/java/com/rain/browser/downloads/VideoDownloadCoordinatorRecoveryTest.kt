@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class VideoDownloadCoordinatorRecoveryTest {
     private class MemoryStorage : Storage {
         private val rows = mutableMapOf<String, LinkedHashMap<String, Map<String, String>>>()
