@@ -234,14 +234,18 @@ class VideoDownloadCoordinator(
                     val durationMs = if (allowLoopbackForTests) 0L else
                         VideoMediaInspector.inspect(targetStaging).durationMs
                     val checksum = VideoChecksum.sha256(targetStaging)
-                    ManagedVideoFileReplacement.promote(targetStaging, targetFile, managedDirectory)
-                    val pending = repository.markFilePendingPlaybackValidation(
-                        id = record.id,
-                        file = targetFile,
-                        mimeType = result.mimeType,
-                        checksumSha256 = checksum,
-                        durationMs = durationMs
-                    ) ?: throw IllegalStateException("Unable to persist the validated video file.")
+                    val pending = synchronized(job) {
+                        // Cancellation must win before the atomic promotion boundary.
+                        job.cancellation.throwIfCancelled()
+                        ManagedVideoFileReplacement.promote(targetStaging, targetFile, managedDirectory)
+                        repository.markFilePendingPlaybackValidation(
+                            id = record.id,
+                            file = targetFile,
+                            mimeType = result.mimeType,
+                            checksumSha256 = checksum,
+                            durationMs = durationMs
+                        ) ?: throw IllegalStateException("Unable to persist the validated video file.")
+                    }
                     job.snapshot = TransferSnapshot(
                         pending.status,
                         result.bytesWritten,
@@ -672,11 +676,13 @@ class VideoDownloadCoordinator(
 
     @Synchronized
     fun pause(recordId: String): Boolean {
-        val record = repository.get(recordId) ?: return false
-        if (record.status != VideoStatus.DOWNLOADING) return false
         val job = directJobs[recordId] ?: return false
-        if (!job.pauseRequested.compareAndSet(false, true)) return false
-        job.cancellation.cancel()
+        synchronized(job) {
+            val record = repository.get(recordId) ?: return false
+            if (record.status != VideoStatus.DOWNLOADING) return false
+            if (!job.pauseRequested.compareAndSet(false, true)) return false
+            job.cancellation.cancel()
+        }
         return true
     }
 
@@ -685,7 +691,11 @@ class VideoDownloadCoordinator(
         val record = repository.get(recordId) ?: return false
         if (record.status !in ACTIVE_STATUSES) return false
         directJobs[recordId]?.let { job ->
-            job.cancellation.cancel()
+            synchronized(job) {
+                val latest = repository.get(recordId) ?: return false
+                if (latest.status !in ACTIVE_STATUSES) return false
+                job.cancellation.cancel()
+            }
             return true
         }
         val requestId = record.downloadId
