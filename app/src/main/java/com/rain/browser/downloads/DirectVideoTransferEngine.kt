@@ -85,6 +85,7 @@ internal class DirectVideoTransferEngine(
         cancellation: MediaRequestCancellation = MediaRequestCancellation()
     ): Metadata {
         var currentUrl = validateUrl(sourceUrl)
+        val probeDeadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(PROBE_TIMEOUT_SECONDS)
         var redirectCount = 0
         while (true) {
             cancellation.throwIfCancelled()
@@ -108,6 +109,7 @@ internal class DirectVideoTransferEngine(
                 }
                 .build()
             val call = client.newCall(request)
+            call.timeout().deadlineNanoTime(probeDeadlineNanos)
             cancellation.register(call)
             try {
                 call.execute().use { response ->
@@ -488,6 +490,7 @@ internal class DirectVideoTransferEngine(
         const val CONNECT_TIMEOUT_SECONDS = 15L
         const val READ_TIMEOUT_SECONDS = 30L
         const val CALL_TIMEOUT_SECONDS = 0L
+        const val PROBE_TIMEOUT_SECONDS = 30L
         const val MAX_REDIRECTS = 5
         const val MAX_HEADER_LENGTH = 1_024
         const val MINIMUM_VIDEO_BYTES = 8L
