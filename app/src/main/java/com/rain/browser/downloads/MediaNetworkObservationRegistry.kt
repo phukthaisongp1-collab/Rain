@@ -16,7 +16,11 @@ internal class MediaNetworkObservationRegistry(
         val isMainFrame: Boolean,
         val observedAtNanos: Long,
         val authorizationHeader: String? = null
-    )
+    ) {
+        override fun toString(): String =
+            "Observation(method=$method, isMainFrame=$isMainFrame, authorizationHeader=" +
+                if (authorizationHeader.isNullOrBlank()) "absent)" else "[redacted])"
+    }
 
     private val lock = Any()
     private val observations = LinkedHashMap<String, Observation>()
