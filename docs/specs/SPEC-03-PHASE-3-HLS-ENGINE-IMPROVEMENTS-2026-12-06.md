@@ -1,6 +1,6 @@
 # SPEC-03 — Phase 3: Existing HLS Engine Improvements
 
-**Status:** `WAITING_APPROVAL` · **Depends on:** ARC-01 + SPEC-01 + SPEC-02 approval · **Implementation:** NOT AUTHORIZED
+**Status:** `APPROVED` · **Depends on:** ARC-01 + SPEC-01 + SPEC-02 approval · **Implementation:** AUTHORIZED
 
 ## 1. Objective
 ปรับปรุง HLS engine ที่มีอยู่ โดยไม่เขียนใหม่ทั้งหมด ให้ผู้ใช้เลือก Variant/Audio/Subtitle Rendition ได้ถูกต้อง จัดการ playlist/segment/recovery และตรวจสอบ package ได้ครบ โดยไม่ bypass DRM หรือ protected stream
