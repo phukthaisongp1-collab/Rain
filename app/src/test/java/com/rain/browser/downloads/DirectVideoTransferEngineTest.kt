@@ -298,7 +298,7 @@ class DirectVideoTransferEngineTest {
             206,
             payload,
             "video/mp4",
-            "Content-Range: bytes malformed/32\\r\\nETag: \"v1\"\\r\\n"
+            "Content-Range: bytes malformed/32\r\nETag: \"v1\"\r\n"
         ))
         val directory = Files.createTempDirectory("rain-direct-malformed-range").toFile()
         try {
@@ -330,7 +330,7 @@ class DirectVideoTransferEngineTest {
             206,
             payload,
             "video/mp4",
-            "Content-Range: bytes 16-31/32\\r\\nETag: \"v2\"\\r\\n"
+            "Content-Range: bytes 16-31/32\r\nETag: \"v2\"\r\n"
         ))
         val directory = Files.createTempDirectory("rain-direct-changed-etag").toFile()
         try {
@@ -359,10 +359,10 @@ class DirectVideoTransferEngineTest {
     fun interruptedResponseCannotReturnSuccessfulTransferResult() {
         val payload = mp4Payload()
         val rawResponse = (
-            "HTTP/1.1 200 OK\\r\\n" +
-                "Content-Type: video/mp4\\r\\n" +
-                "Content-Length: ${payload.size + 16}\\r\\n" +
-                "Connection: close\\r\\n\\r\\n"
+            "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: video/mp4\r\n" +
+                "Content-Length: ${payload.size + 16}\r\n" +
+                "Connection: close\r\n\r\n"
             ).toByteArray() + payload
         val server = startServer(rawResponse)
         val directory = Files.createTempDirectory("rain-direct-interrupted").toFile()
