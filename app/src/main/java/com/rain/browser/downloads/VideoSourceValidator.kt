@@ -3,11 +3,12 @@ package com.rain.browser.downloads
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
- * Verifies a public, directly accessible video response without site cookies
- * or credentials. Redirects and every resolved address are checked natively.
+ * Verifies a public direct-video response. Optional ephemeral credentials are
+ * applied only to their authorized origin; redirects and resolved addresses are rechecked.
  */
 object VideoSourceValidator {
     internal fun validateExternalSourceUrl(
