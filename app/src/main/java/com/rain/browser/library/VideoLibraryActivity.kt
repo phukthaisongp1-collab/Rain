@@ -378,7 +378,7 @@ class VideoLibraryActivity : Activity() {
                     }
                 })
             }
-            if (record.status in RETRY_STATUSES) {
+            if (record.status in RETRY_STATUSES && !record.url.contains("rain_source=")) {
                 row.addView(Button(this).apply {
                 styleNeonButton(this)
                     text = "ลองอีกครั้ง"
