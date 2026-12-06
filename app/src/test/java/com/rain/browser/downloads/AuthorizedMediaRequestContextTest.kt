@@ -40,6 +40,23 @@ class AuthorizedMediaRequestContextTest {
     }
 
     @Test
+    fun doesNotAcceptAuthorizationObservedForDifferentPathOnSameOrigin() {
+        val context = createContext(observedRequestUrl = "https://media.example/other-video.mp4?sig=private")
+        val headers = context.headersFor("https://media.example/video.mp4?sig=private")
+
+        assertFalse(headers.containsKey("Authorization"))
+        assertEquals("session=secret", headers["Cookie"])
+    }
+
+    @Test
+    fun doesNotAcceptAuthorizationObservedForDifferentQueryOnSamePath() {
+        val context = createContext(observedRequestUrl = "https://media.example/video.mp4?sig=old")
+        val headers = context.headersFor("https://media.example/video.mp4?sig=private")
+
+        assertFalse(headers.containsKey("Authorization"))
+    }
+
+    @Test
     fun rejectsContextWithoutExplicitUserConfirmation() {
         assertThrows(IllegalArgumentException::class.java) {
             createContext(userConfirmed = false)
@@ -75,7 +92,7 @@ class AuthorizedMediaRequestContextTest {
     }
 
     private fun createContext(
-        observedRequestUrl: String = "https://media.example/video.mp4",
+        observedRequestUrl: String = "https://media.example/video.mp4?sig=private",
         userConfirmed: Boolean = true,
         nowMillis: Long = System.currentTimeMillis(),
         ttlMillis: Long = 60_000L
