@@ -139,7 +139,7 @@ internal class DirectVideoTransferEngine(
                         ) throw IOException("Media source returned an incomplete metadata range.")
                         rangeBytes
                     } else null
-                    val prefix = body.byteStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+                    val prefix = body.byteStream().use { readPrefix(it, CONTAINER_PREFIX_BYTES) }
                     if (prefix.size < MINIMUM_VIDEO_BYTES ||
                         (expectedRangeBytes != null && prefix.size.toLong() != expectedRangeBytes)
                     ) {
@@ -179,6 +179,18 @@ internal class DirectVideoTransferEngine(
                 cancellation.clear(call)
             }
         }
+    }
+
+    private fun readPrefix(input: java.io.InputStream, maximumBytes: Int): ByteArray {
+        val buffer = ByteArray(maximumBytes)
+        var offset = 0
+        while (offset < maximumBytes) {
+            val count = input.read(buffer, offset, maximumBytes - offset)
+            if (count < 0) break
+            if (count == 0) continue
+            offset += count
+        }
+        return buffer.copyOf(offset)
     }
 
     private fun safeUserAgent(value: String): String =
@@ -384,7 +396,7 @@ internal class DirectVideoTransferEngine(
                     if (totalBytes >= 0L && stagingFile.length() != totalBytes) {
                         throw IOException("Downloaded video size does not match the server's declared total.")
                     }
-                    val prefix = stagingFile.inputStream().use { it.readNBytes(CONTAINER_PREFIX_BYTES) }
+                    val prefix = stagingFile.inputStream().use { readPrefix(it, CONTAINER_PREFIX_BYTES) }
                     val container = VideoContainerValidator.detect(prefix)
                     val mimeType = normalizedResponseMime
                         ?: normalizedExpectedMime
