@@ -1,6 +1,7 @@
 package com.rain.browser.data
 
 import com.rain.browser.downloads.ManagedVideoPathPolicy
+import com.rain.browser.downloads.ManagedVideoFileReplacement
 import com.rain.browser.downloads.HlsPackageValidator
 import com.rain.browser.downloads.VideoChecksum
 import com.rain.browser.downloads.VideoContainerValidator
@@ -665,7 +666,7 @@ class VideoRepository(
 
     fun markCanceled(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
-        if (current.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING) || now < 0L) return null
+        if (current.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING) || now < 0L) return null
         return current.copy(
             status = VideoStatus.CANCELED,
             downloadId = null,
