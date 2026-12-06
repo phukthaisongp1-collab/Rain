@@ -1,258 +1,563 @@
 # RAIN Browser — Master Development Plan
 
-เอกสารนี้เป็นแหล่งอ้างอิงหลัก (Single Source of Truth) สำหรับทิศทางการพัฒนา RAIN Browser, ลำดับงาน, ตารางติดตาม, กฎและขั้นตอนการอัปเดตแอป ทุกการเปลี่ยนสถานะต้องปรับปรุงตารางในเอกสารนี้เพื่อป้องกันงานซ้ำหรือข้อมูลขัดแย้ง
+เอกสารนี้เป็นแหล่งอ้างอิงหลัก (Single Source of Truth) สำหรับเป้าหมาย สถาปัตยกรรม ลำดับพัฒนา UI/UX ข้อกำหนดทางเทคนิค ตารางติดตามงาน และกฎการอัปเดต RAIN Browser ทุกการเปลี่ยนสถานะต้องบันทึกในเอกสารนี้เพื่อป้องกันงานซ้ำและข้อมูลขัดแย้ง
 
-> สถานะเอกสาร: แผนหลักฉบับใหม่ รอเจ้าของโครงการตรวจสอบและอนุมัติผ่าน Pull Request  
-> หลักการ: วิเคราะห์ก่อน ออกแบบและเขียนสเปกให้ชัดเจนก่อนพัฒนา ไม่เริ่มเขียนระบบใดจนกว่าเจ้าของโครงการจะอนุมัติ Technical Specification ของระบบนั้น
+> สถานะเอกสาร: ฉบับปรับปรุง — เพิ่มเป้าหมาย Full-Potential Download System และยืนยันแนวทาง UI เดิม  
+> หลักการ: ศึกษาต้นแบบให้ครบ → ออกแบบ → จัดทำ Specification → ขออนุมัติ → พัฒนา → ตรวจสอบ  
+> ห้ามเริ่ม implementation ของระบบใดก่อนมี Technical Specification ของระบบนั้นที่เจ้าของโครงการอนุมัติ
 
-## 1. เป้าหมายและแนวทาง
+## 1. เป้าหมายและแนวทางโครงการ
 
-- พัฒนา RAIN Browser ใหม่โดยใช้ Repository เดิม `phukthaisongp1-collab/Rain` และเก็บ Git history เดิมไว้
-- ออกแบบโครงสร้างแอปใหม่ ไม่ยึดติดกับสถาปัตยกรรมเดิม เว้นแต่ข้อจำกัดด้านตัวตนแอป การลงนาม และการอัปเดตที่ต้องรักษา
-- ใช้ Google Chrome Android เป็นแอปอ้างอิงด้านประสบการณ์ Browser
-- ใช้ All Video Downloader & Player เป็นแอปอ้างอิงด้านการตรวจจับสื่อ การดาวน์โหลด และการเล่นวิดีโอ
-- ศึกษาพฤติกรรมและโครงสร้างจากหลักฐานที่ตรวจสอบได้ แยกข้อเท็จจริงออกจากข้อสันนิษฐาน ห้ามสรุปความสามารถจากชื่อคลาสหรือเมธอดที่ถูก obfuscate เพียงอย่างเดียว
-- พัฒนาเป็นระบบย่อยตามลำดับ โดยแต่ละระบบต้องมี Blueprint และ Technical Specification ที่เจ้าของอนุมัติก่อนเริ่ม implementation
+- พัฒนา RAIN Browser ใหม่โดยใช้ Repository เดิม `phukthaisongp1-collab/Rain` และรักษา Git history เดิม
+- ไม่ยึดติดกับสถาปัตยกรรมเดิม หากจำเป็นสามารถออกแบบโครงสร้างใหม่ได้ แต่ต้องรักษาข้อจำกัดด้าน Application ID, Keystore, Signing และ Release
+- ใช้ Google Chrome Android เป็นต้นแบบด้าน Browser และประสบการณ์ใช้งาน
+- ใช้ All Video Downloader & Player เป็นต้นแบบหลักด้าน Browser Download, Media Detection, Download Manager, Download Engine, Background Download, Video Player และ File Management
+- เป้าหมายระบบดาวน์โหลดคือ **Full-Potential / Feature-Parity Target**: ความสามารถที่แอปต้นแบบมีต้องถูกนำมาศึกษาและกำหนดเป็นเป้าหมายของ RAIN ไม่ลดขอบเขตเหลือเพียงการดาวน์โหลดไฟล์ MP4 ทั่วไป
+- คำว่า Feature Parity หมายถึงการสร้างความสามารถและประสบการณ์ใช้งานเทียบเท่าจากการศึกษาพฤติกรรม ไม่ใช่การคัดลอก Source Code, Assets, Branding หรือทรัพย์สินทางปัญญาของแอปต้นแบบโดยไม่ได้รับอนุญาต
+- หากความสามารถใดติดข้อจำกัดด้าน Android, เว็บไซต์, รูปแบบสื่อ, สิทธิ์เข้าถึง หรือ DRM ให้บันทึกหลักฐาน ข้อจำกัด และทางเลือก ห้ามแอบอ้างว่ารองรับ
+- แยก Confirmed Facts, Assumptions, Unknowns และ Research Required ให้ชัดเจน
 - ใช้เครื่องมือและบริการฟรีเป็นหลัก เว้นแต่เจ้าของอนุมัติค่าใช้จ่ายเป็นกรณีไป
 
-## 2. ข้อกำหนดและขอบเขตที่ห้ามละเมิด
+## 2. Reference Applications
 
-### 2.1 ตัวตนและการลงนามแอป
+### 2.1 Google Chrome Android — Browser Reference
 
-- ต้องรักษา application ID เดิม: `com.rain.browser` เว้นแต่เจ้าของอนุมัติการเปลี่ยนแปลงเป็นลายลักษณ์อักษร
-- ห้ามเปลี่ยน Android Keystore เดิม
-- ห้ามเปลี่ยน Signing Certificate เดิม ต้องตรวจสอบ certificate fingerprint ให้ตรงกับแอปที่ติดตั้งอยู่ก่อนสร้าง Candidate APK
-- ห้ามถอนการติดตั้งแอปเดิมหรือสั่งล้างข้อมูลแอปเพื่อแก้ปัญหาการอัปเดต
-- versionCode ของ Candidate/Release ใหม่ต้องสูงกว่าเวอร์ชันที่ติดตั้ง/เผยแพร่ก่อนหน้า และ versionName ต้องตรงกับแผนเวอร์ชันที่อนุมัติ
+ศึกษาและใช้เป็นแนวทางด้าน:
+- Browser Core และ WebView lifecycle
+- Navigation, Address Bar และ Search
+- Tab Management และ Session Restoration
+- Homepage และ Browser UI
+- Browser Menu และ Context Actions
+- History และ Bookmarks
+- Downloads integration
+- Settings, Permissions, Privacy และ Security
+- Browser interaction, loading, error และ offline states
 
-### 2.2 Release และการเผยแพร่
+### 2.2 All Video Downloader & Player — Download/Media Reference
 
-- ต้องรักษา Release workflow เดิมที่ `.github/workflows/android-release.yml` ห้ามเปลี่ยนโครงสร้างหรือพฤติกรรมโดยไม่ได้รับอนุมัติล่วงหน้า
-- ห้ามสร้าง Git tag เพื่อเผยแพร่ Official Release และห้ามเผยแพร่ Official APK/GitHub Release หากเจ้าของยังไม่ได้อนุมัติอย่างชัดเจน
-- ห้าม Merge Pull Request เอง ให้เจ้าของเป็นผู้ตัดสินใจขั้นสุดท้าย
-- Candidate APK จาก GitHub Actions ใช้ตรวจสอบและติดตั้งอัปเดตด้วยตนเองได้ แต่ไม่ถือเป็น Official Release
-- การเปลี่ยน version-specific literals ใน Release workflow ต้องได้รับอนุมัติก่อน แม้จะไม่เปลี่ยนโครงสร้าง workflow ก็ตาม
+ศึกษาให้ครบทั้งหน้าจอ User Flow, APK Manifest, Permissions, Resources, Decompiled Source และ runtime behavior เท่าที่ตรวจสอบได้ โดยครอบคลุม:
+- In-app Browser และการนำทางไปยังเว็บไซต์
+- Media Detection และการแจ้งเตือนเมื่อพบสื่อ
+- Video / Audio Detection
+- Media URL และ Request Metadata
+- การจัดการ Cookie, Session และ HTTP Headers
+- การแสดงรายการสื่อที่ตรวจพบ
+- การแสดงชนิดสื่อ ความละเอียด คุณภาพ และขนาดโดยประมาณ
+- การเลือกคุณภาพ/Representation
+- Download Queue และ Concurrent Downloads
+- Download Engine, Progress, Speed และ ETA
+- Pause, Resume, Cancel, Retry และ Error Recovery
+- Background Download และ Notification
+- HLS / M3U8 และการจัดการ Playlist/Segments
+- MPEG-DASH / MPD และ Representations
+- File Naming, Storage, Duplicate Handling และ Integrity
+- Download History และ Download Details
+- Video Player, Playback Controls และ Playlist
+- File Manager และการจัดการไฟล์
+- Settings, Permissions, Storage และข้อจำกัดของระบบ
 
-### 2.3 Auto Update
+ห้ามสรุปการทำงานจากชื่อคลาสหรือเมธอดที่ถูก obfuscate เพียงอย่างเดียว ต้องเชื่อมโยงหลักฐานจาก source/resource กับพฤติกรรมที่ยืนยันได้
 
-- ระบบ In-App/Auto Update ถูกพักงานตามคำสั่งเจ้าของโครงการเมื่อ 2 ธันวาคม 2026
-- ห้ามพัฒนา ทดสอบ เปิดใช้งาน ปิดใช้งาน หรือเปลี่ยน Feature Flag, Launcher Activity หรือ runtime behavior ที่เกี่ยวข้อง จนกว่าเจ้าของจะสั่งให้กลับมาดำเนินการ
-- แนวทางอัปเดตปัจจุบันคือดาวน์โหลด Candidate APK จาก GitHub Actions แล้วติดตั้งด้วยตนเองผ่าน Android Package Installer
+## 3. Full-Potential Download System — Product Requirements
 
-### 2.4 การทดสอบบนมือถือจริง
+ระบบดาวน์โหลดเป็นหนึ่งในระบบหลักของ RAIN และต้องถูกวิจัย/ออกแบบอย่างละเอียด ไม่ตัดความสามารถเพียงเพราะ implementation ซับซ้อน
 
-- **ห้ามทดสอบบนมือถือจริงระหว่างการพัฒนารายระบบหรือระหว่างทำงานย่อย**
-- การทดสอบบนมือถือจริงจะเริ่มได้เมื่อมี Candidate/เวอร์ชันใหม่ที่ผ่านการตรวจสอบและติดตั้งอัปเดตลงบนมือถือแล้วเท่านั้น
-- หลังติดตั้งอัปเดต จึงดำเนินการ Device Acceptance Test ตามรายการทดสอบที่กำหนด
-- ห้ามถอนการติดตั้งแอปเดิม ห้าม Clear Data และต้องติดตั้งทับแอปเดิมเพื่อยืนยันว่าอัปเดตได้จริง
-- สถานะงานพัฒนาใน GitHub/CI ต้องแยกจากสถานะการยอมรับบนอุปกรณ์จริง ห้ามใช้การยังไม่ทดสอบมือถือมาเปลี่ยนสถานะงานพัฒนาที่เสร็จแล้วให้เป็นไม่เสร็จ
+### 3.1 Media Detection
 
-### 2.5 สิทธิ์ใช้งานและการเผยแพร่สาธารณะ
+เป้าหมาย:
+- ตรวจจับวิดีโอและเสียงจากหน้าเว็บที่ผู้ใช้เปิด
+- ตรวจจับ media URL และ metadata จากแหล่งที่เข้าถึงได้
+- ตรวจจับสื่อจาก browser/network events ตามขอบเขต API และสิทธิ์ที่มี
+- ตรวจจับแหล่งสื่อที่มีหลายคุณภาพหรือหลาย Representation
+- ตรวจจับ Playlist/Manifest และ Segment-based media
+- จัดการ URL ที่มี query/token หรืออายุการใช้งานจำกัดโดยไม่เปิดเผยข้อมูลลับใน log
+- ลดรายการซ้ำและรวมรายการที่เป็นสื่อเดียวกัน
+- แสดงรายการตรวจพบพร้อมชื่อ ชนิด ความละเอียด ขนาดโดยประมาณ และแหล่งที่มาเมื่อข้อมูลมี
+- แยกสถานะ Detected, Available, Unsupported, Expired และ Requires Authentication ตามหลักฐานที่มี
 
-- ต้องคง License, Copyright Notice และ Third-party notices ที่จำเป็นในตัวแอปและ source distribution
-- ก่อนเผยแพร่สาธารณะ ต้องตรวจสอบ LGPL corresponding source/relinking obligations รวมถึงวิธีเข้าถึง source ที่สอดคล้องกับเงื่อนไขใบอนุญาต
-- ต้องตรวจสอบ codec และ patent licensing obligations ก่อนเผยแพร่สาธารณะ
-- ประเด็นเหล่านี้เป็น Public Distribution Gate; ห้ามถือว่าผ่านแล้วจนกว่าจะมีหลักฐานและการอนุมัติ
+### 3.2 Media Format and Streaming Coverage
 
-## 3. แผนพัฒนาและลำดับงาน
+ต้องทำ Compatibility Matrix โดยศึกษาอย่างน้อย:
+- Direct files: MP4, WebM และรูปแบบไฟล์วิดีโออื่นที่ต้นแบบรองรับ
+- Audio: MP3, AAC, M4A และรูปแบบเสียงอื่นที่ต้นแบบรองรับ
+- HLS: M3U8, master/media playlists และ segments
+- MPEG-DASH: MPD, representations และ segments
+- Progressive download และ byte-range requests
+- รูปแบบ/Container/Codec เพิ่มเติมที่พบจากการวิจัยต้นแบบ
+
+ต้องแยกความสามารถ 4 ระดับให้ชัด:
+1. Detect — ตรวจพบแหล่งสื่อ
+2. Download — รับข้อมูลสื่อได้
+3. Assemble/Remux — รวม segment หรือจัดรูปแบบ container เมื่อจำเป็นและได้รับอนุญาต
+4. Playback — เล่นไฟล์ผลลัพธ์ได้ด้วย Player ที่รองรับ
+
+การตรวจพบไม่ได้แปลว่าดาวน์โหลดหรือเล่นได้เสมอ ต้องรายงานแต่ละระดับแยกกัน
+
+### 3.3 Quality and Media Selection
+
+- ตรวจจับความละเอียด/Representation ที่มี
+- แสดงตัวเลือกคุณภาพและรูปแบบ
+- แสดงขนาดโดยประมาณเมื่อคำนวณได้
+- แสดง Audio/Video track และข้อมูลที่เกี่ยวข้องเมื่อมี
+- ให้ผู้ใช้เลือกก่อนเริ่มดาวน์โหลด
+- จัดการกรณีเสียงและภาพแยก stream ตามรูปแบบที่รองรับ
+- ระบุกรณีที่ต้อง mux/remux และตรวจสอบผลลัพธ์หลังประกอบไฟล์
+
+### 3.4 Download Engine and Queue
+
+เป้าหมาย:
+- ดาวน์โหลดไฟล์จริงพร้อม progress
+- รองรับหลายรายการพร้อมกันและกำหนด concurrency
+- Queue และจัดลำดับงาน
+- Pause / Resume / Cancel / Retry
+- Resume ต่อจากเดิมเมื่อ Server รองรับ Range/Resume และเงื่อนไขของ stream อนุญาต
+- ตรวจสอบ Content-Length, bytes received และ file integrity เมื่อข้อมูลรองรับ
+- จัดการ timeout, network loss, HTTP errors, expired URL และ storage errors
+- จัดการชื่อไฟล์ ชื่อซ้ำ นามสกุล และ MIME type อย่างปลอดภัย
+- ป้องกันไฟล์ไม่สมบูรณ์ถูกแสดงเป็นไฟล์สำเร็จ
+- บันทึกสถานะให้กู้คืนได้หลัง process ถูกระบบปิด
+- แสดงความเร็วและเวลาคงเหลือเมื่อคำนวณได้
+
+### 3.5 Streaming Download and Assembly
+
+- วิเคราะห์และรองรับ HLS/DASH ตามผลการวิจัยและสิทธิ์การเข้าถึง
+- จัดการ playlist, segment ordering, initialization segment และ representation metadata ตามชนิด stream
+- ตรวจสอบความครบถ้วนของ segment ก่อนประกอบผลลัพธ์
+- รองรับการเลือกคุณภาพตามโครงสร้าง stream ที่ต้นทางเปิดให้เข้าถึง
+- ระบุข้อจำกัด codec/container และการ mux/remux
+- ห้ามเปลี่ยนแปลงหรือถอดระบบป้องกันเนื้อหาเพื่อให้ได้ไฟล์ที่ไม่ได้รับอนุญาต
+
+### 3.6 Background Download
+
+- ทำงานต่อเมื่อผู้ใช้ออกจากหน้าเว็บหรือสลับแอป
+- ใช้ Android background execution API ที่เหมาะสมตามรุ่น Android
+- แสดง Notification และสถานะที่ผู้ใช้ควบคุมได้
+- รองรับการกู้คืน queue/state หลัง process death เท่าที่ระบบอนุญาต
+- จัดการข้อจำกัด Battery Optimization, Doze, network และ foreground service requirements
+- แจ้งผู้ใช้เมื่อจำเป็นต้องได้รับ permission หรือการตั้งค่าเพิ่มเติม
+
+### 3.7 Download Manager UI
+
+ต้องออกแบบและรองรับ:
+- Active / Queued / Paused / Completed / Failed
+- Progress, speed, size และ ETA เมื่อมีข้อมูล
+- Pause / Resume / Cancel / Retry
+- รายละเอียดงานดาวน์โหลดและ error reason
+- เปิดไฟล์ที่สำเร็จ
+- ลบรายการและเลือกว่าจะลบไฟล์จริงด้วยหรือไม่
+- ค้นหา เรียงลำดับ และกรองรายการ
+- ป้องกันการแสดงสถานะสำเร็จก่อนตรวจสอบไฟล์เสร็จ
+
+### 3.8 Video Player
+
+- เล่นไฟล์ที่ดาวน์โหลดและรูปแบบที่กำหนดใน Player Compatibility Matrix
+- Play / Pause, Seek, Fullscreen, Volume และ Playback Speed
+- รองรับ Playlist/Queue ตามสเปก
+- จดจำตำแหน่งเล่นตามข้อกำหนด
+- Subtitle/Audio track selection เมื่อรูปแบบและ Player รองรับ
+- แสดง error ที่เข้าใจได้เมื่อ codec/container ไม่รองรับ
+- เชื่อมโยงกับ Download Manager และ File Manager
+
+### 3.9 File Manager and Download Library
+
+- แสดงไฟล์ดาวน์โหลดและแยกประเภท
+- ค้นหา เรียงลำดับ และกรองไฟล์
+- แสดงรายละเอียดไฟล์และ metadata
+- เปิด/เล่น/แชร์/เปลี่ยนชื่อ/ลบตาม permission
+- จัดการโฟลเดอร์และ Storage Access Framework
+- ตรวจสอบไฟล์หาย ไฟล์ซ้ำ และไฟล์ไม่สมบูรณ์
+- ปฏิบัติตาม Scoped Storage ของ Android
+
+### 3.10 Security, Privacy and Access Boundaries
+
+- ใช้ Cookie/Session/Headers เฉพาะบริบทที่ผู้ใช้มีสิทธิ์เข้าถึง
+- ปกป้อง token, signed URL, Cookie และข้อมูลส่วนตัว ไม่บันทึกลง log โดยไม่จำเป็น
+- ตรวจสอบ URL, redirect, MIME type และชื่อไฟล์
+- ไม่ข้าม DRM, paywall, authentication, access control หรือข้อจำกัดที่เจ้าของเนื้อหาใช้ป้องกัน
+- ไม่ดึงข้อมูลจากพื้นที่ที่ผู้ใช้ไม่มีสิทธิ์เข้าถึง
+- หากสื่อถูกป้องกันหรือไม่สามารถดาวน์โหลดอย่างถูกต้องได้ ให้แจ้งข้อจำกัดอย่างชัดเจน
+
+### 3.11 Download Acceptance Criteria
+
+ระบบดาวน์โหลดจะถือว่าผ่านเมื่อ Specification ของแต่ละ capability มี testable acceptance criteria และมีหลักฐานทดสอบอย่างน้อย:
+- ตรวจจับไฟล์ direct media ที่รองรับ
+- แสดง metadata และคุณภาพได้ตรงกับแหล่งข้อมูล
+- ดาวน์โหลดและตรวจสอบไฟล์สำเร็จ
+- Pause/Resume ทำงานเมื่อ server/stream รองรับ
+- Retry และ error recovery ไม่ทำให้ไฟล์เสียหาย
+- Queue และ concurrent jobs ไม่ทำให้สถานะปะปน
+- Background job รักษาสถานะได้ตามข้อจำกัด Android
+- HLS/DASH แต่ละรูปแบบผ่าน test cases ที่ระบุไว้
+- Player เล่นไฟล์ผลลัพธ์ตาม compatibility matrix
+- File Manager จัดการไฟล์และ permission ได้ถูกต้อง
+- Security/privacy checks ผ่าน
+- ข้อจำกัดที่ไม่รองรับถูกระบุ ไม่แสดงเป็น success ปลอม
+
+## 4. UI/UX Design — Existing Approved Direction
+
+ต้องรักษาแนวทาง UI เดิมที่เจ้าของโครงการยืนยันแล้ว ห้ามเปลี่ยนธีมเอง
+
+### 4.1 Visual Direction
+- Theme: Neon Cyberpunk
+- Main accents: Neon Pink และ Cyan
+- ใช้ภาพอ้างอิงเดิมเป็นแนวทาง
+- ออกแบบ Mobile-first และให้ใช้งานจริงได้
+- ใช้ visual system เดียวกันทุกหน้าจอ เมนู Dialog และ Popup
+- เน้น contrast, readability, touch target และ responsive layout
+
+### 4.2 Homepage
+- มีช่องค้นหา Google เป็นช่องค้นหาหลัก
+- ไม่ใส่ Google Logo หรือ Wordmark ในงานออกแบบ
+- พื้นที่ใต้ช่องค้นหาปล่อยว่างไว้สำหรับการขยายในอนาคต
+- ไม่เพิ่ม shortcut/information tiles โดยไม่มีการอนุมัติใหม่
+
+### 4.3 Screen Inventory
+- Homepage
+- Browser Screen
+- Navigation / Address Bar
+- Tab Manager
+- Browser Menu
+- Media Detection Panel
+- Download Manager
+- Download Details
+- Video Player
+- File Manager
+- History
+- Bookmarks
+- Settings
+- Privacy / Security
+- Loading, Empty, Offline, Error, Permission Denied และ Completed States
+- Dialogs และ Popups
+
+## 5. Seven Development Phases
 
 ### Phase 1 — Reference Research
 
-1. ศึกษา Google Chrome Android: หน้าหลัก, address/search bar, navigation, tab management, menu, history, bookmarks, downloads, settings, privacy และ security
-2. ศึกษา All Video Downloader & Player: หน้าจอ, browser, media detection, download flow, supported media types, background download, player, playlist และ file management
-3. จัดทำแผนผัง flow และ evidence map เชื่อมโยงพฤติกรรมที่สังเกตได้กับ resource/source references
-4. บันทึกข้อเท็จจริง ข้อสันนิษฐาน ข้อจำกัด และสิ่งที่ยังต้องตรวจสอบแยกจากกัน
+1. ศึกษา Chrome Android ด้าน Browser, tabs, navigation, homepage, menu, history, bookmarks, settings และ security
+2. ศึกษา All Video Downloader ทุก flow โดยให้ความสำคัญกับ Media Detection และ Download System
+3. ทำ Full Feature Inventory แยกทุกหน้าจอและทุก capability
+4. สร้าง Compatibility Matrix สำหรับ media formats, protocols, containers และ playback
+5. เชื่อมโยงพฤติกรรมกับ APK resources, manifest, decompiled source และหลักฐานที่ยืนยันได้
+6. ทำ Evidence Map แยก Confirmed / Assumption / Unknown / Research Required
+7. บันทึกข้อจำกัดและความแตกต่างระหว่าง Detect, Download, Assemble และ Playback
+
+Deliverables:
+- Chrome Android Research Report
+- All Video Downloader Full Research Report
+- Full Feature Inventory
+- Media/Protocol Compatibility Matrix
+- Evidence Map
+- User Flow Diagrams
 
 ### Phase 2 — New Architecture Blueprint
 
-1. กำหนด module boundaries และ data flow ของแอปใหม่
+1. กำหนด module boundaries และ data flow
 2. ออกแบบ Browser Core และ WebView lifecycle
-3. ออกแบบ navigation, tab/session state และ persistence
-4. ออกแบบ media detection, download engine, background execution และ player integration
-5. ระบุ permission, security, privacy, storage และ error handling
-6. ตรวจสอบความเข้ากันได้กับ application ID, signing identity และ release constraints
+3. ออกแบบ navigation, tabs, session state และ persistence
+4. ออกแบบ Media Detection pipeline และ event/data contracts
+5. ออกแบบ Download Engine, scheduler, queue, persistence และ recovery
+6. ออกแบบ HLS/DASH processing และ assembly boundaries ตามหลักฐาน/ข้อกำหนด
+7. ออกแบบ Background Download และ Android lifecycle integration
+8. ออกแบบ Player, File Manager และ storage integration
+9. กำหนด security, privacy, permissions, logging และ error handling
+10. ตรวจสอบ compatibility กับ Application ID, signing และ release constraints
+
+Deliverables:
+- Architecture Blueprint
+- Module Diagram
+- Data Flow Diagrams
+- Download Pipeline Diagram
+- Storage/Data Model
+- Dependency Map
+- Security and Permission Model
 
 ### Phase 3 — UI/UX Design
 
-1. ทำ information architecture และ navigation map
-2. ออกแบบ homepage, browser screen, tabs, menu และ settings
-3. ออกแบบ download manager, detected media UI, player และ file manager
-4. จัดทำ state designs: loading, empty, error, permission denied, offline และ completed
-5. ตรวจสอบความสอดคล้องของ visual system ทุกหน้าจอ
+1. จัดทำ Information Architecture และ Navigation Map
+2. ออกแบบ Homepage/Browser/Navigation/Tabs/Menu
+3. ออกแบบ Media Detection และ Download Manager ทุกสถานะ
+4. ออกแบบ Download Details, Quality Selection และ Error States
+5. ออกแบบ Player และ File Manager
+6. ออกแบบ Settings, Privacy และ Security
+7. สร้าง Design System ตาม Neon Cyberpunk Pink/Cyan direction เดิม
+8. ตรวจสอบ usability, accessibility, contrast และ mobile layout
+
+Deliverables:
+- UI/UX Specification
+- Screen Inventory
+- Navigation Flow
+- Design System
+- Screen States and Interaction Specification
 
 ### Phase 4 — Technical Specifications and Approval
 
-- จัดทำ Blueprint และ Technical Specification แยกตามระบบ
-- ทุกสเปกต้องระบุ scope, input/output, states, data model, APIs/interfaces, permissions, error handling, acceptance criteria และ dependencies
-- ส่งให้เจ้าของตรวจสอบและอนุมัติ
-- ห้ามเริ่ม implementation ของระบบที่ยังไม่ได้รับอนุมัติ
-- เมื่อมีการแก้สเปกที่กระทบ scope หรือ architecture ต้องบันทึกการอนุมัติใหม่
+จัดทำ Specification แยกตามระบบ โดยทุกฉบับต้องระบุ:
+- Scope / Non-goals
+- User Flow
+- Input / Output
+- State Machine
+- Data Model
+- API / Module Interfaces
+- Permissions
+- Security / Privacy
+- Error Handling / Recovery
+- Dependencies
+- Compatibility Matrix เมื่อเกี่ยวข้อง
+- Acceptance Criteria และ Test Cases
+- Known Limitations
+
+ส่งให้เจ้าของตรวจสอบและอนุมัติก่อนเริ่ม implementation ของระบบนั้น การแก้ scope/architecture ภายหลังต้องบันทึกและขออนุมัติใหม่
 
 ### Phase 5 — Development
 
-พัฒนาทีละระบบตามลำดับ dependency ที่อนุมัติ:
-
-1. Project foundation และ Browser Core
-2. Navigation และ Address/Search Bar
-3. Tab Management และ Session State
-4. Homepage และ Browser UI
+พัฒนาตาม dependency และ Specification ที่อนุมัติแล้ว:
+1. Project Foundation และ Browser Core
+2. Navigation / Address Bar / Search
+3. Tab Management / Session
+4. Homepage / Browser UI
 5. Media Detection
-6. Download Manager และ Download Engine
-7. Background Download และ Notification
-8. Video Player และ Playback Integration
-9. File Manager / Download Library
-10. History และ Bookmarks
-11. Settings, Privacy และ Security
+6. Media Metadata / Quality Selection
+7. Download Queue / Download Engine
+8. Direct File Download / Resume / Retry
+9. HLS / DASH Processing ตามขอบเขตที่อนุมัติ
+10. Background Download / Notifications
+11. Download Manager UI
+12. Video Player / Playback Integration
+13. File Manager / Download Library
+14. History / Bookmarks
+15. Settings / Privacy / Security
+16. System Integration
 
-แต่ละงานต้องมี branch/PR, implementation summary, automated/local verification ตามความเหมาะสม และอัปเดตตารางติดตาม ห้ามทำงานซ้ำหากมีรายการที่เสร็จแล้ว เว้นแต่มี issue หรือคำสั่งแก้ไขชัดเจน
+แต่ละงานต้องอ้าง Task ID, ทำผ่าน Branch/PR, มี implementation summary และ verification evidence ห้ามพัฒนาฟีเจอร์นอกสเปก
 
 ### Phase 6 — Integration and QA
 
-1. ตรวจสอบ integration ระหว่าง modules
-2. รัน build, static checks และ automated tests ที่กำหนด
-3. ตรวจสอบ regression และ data migration โดยไม่ใช้การทดสอบบนมือถือจริงก่อนติดตั้ง Candidate ใหม่
-4. สร้าง Candidate APK ผ่าน workflow เดิม
-5. ตรวจสอบ artifact, package ID, version metadata, SHA-256 และ signing certificate
-6. เมื่อ Candidate ผ่านการตรวจสอบและติดตั้งอัปเดตลงมือถือแล้ว จึงเริ่ม Device Acceptance Test
-7. บันทึกผลทดสอบจริง แยก Passed / Failed / Blocked พร้อมหลักฐาน
+1. Module integration และ contract verification
+2. Build, static analysis และ automated/local tests
+3. Media detection test matrix
+4. Download engine test matrix: direct, resume, retry, queue, concurrency, interruption
+5. HLS/DASH test matrix ตามรูปแบบที่รองรับ
+6. Background execution และ recovery tests
+7. Player/file integrity tests
+8. Security/privacy/permission tests
+9. Regression และ data migration checks
+10. สร้าง Candidate APK ผ่าน Release workflow เดิม
+11. ตรวจ package ID, version metadata, SHA-256 และ signing certificate
+12. เริ่ม Device Acceptance หลัง Candidate ผ่าน verification และติดตั้งอัปเดตบนมือถือแล้วเท่านั้น
+
+Deliverables:
+- Integration Report
+- QA Report
+- Compatibility/Test Matrix Results
+- Candidate APK
+- Artifact and Signing Verification Report
 
 ### Phase 7 — Release Preparation
 
-1. ปิดประเด็น build, signing, version และ regression
-2. ตรวจสอบ Public Distribution Gate ด้าน LGPL/source offer/notices และ codec/patent
+1. ตรวจ build, signing, version และ regression
+2. ตรวจ Public Distribution Gate: LGPL corresponding source/relinking, source availability, notices/terms และ codec/patent obligations
 3. จัดทำ release notes และ checksum
 4. ส่ง Candidate และหลักฐานให้เจ้าของตรวจสอบ
-5. เผยแพร่ Official Release ได้ต่อเมื่อได้รับอนุมัติชัดเจนเท่านั้น
+5. รออนุมัติก่อนสร้าง tag หรือเผยแพร่ Official APK/GitHub Release
 
-## 4. ระบบที่ต้องศึกษาและพัฒนา
+## 6. System Breakdown
 
-| ลำดับ | ระบบ | Reference หลัก | ผลลัพธ์ที่ต้องมี |
+| ลำดับ | ระบบ | Reference | Required Outcome |
 |---:|---|---|---|
-| 1 | Browser Core | Chrome Android | Browser lifecycle, WebView, navigation core |
-| 2 | Navigation / Address Bar | Chrome Android | URL input, search, loading, navigation controls |
-| 3 | Tab Management | Chrome Android | Create/switch/close/restore tabs และ session state |
-| 4 | Homepage / Browser UI | Chrome Android | Screen structure, menu, responsive states |
-| 5 | Media Detection | All Video Downloader | Detection rules, media metadata, supported sources |
-| 6 | Download Manager / Engine | All Video Downloader | Queue, progress, retry, storage, errors |
-| 7 | Background Download | All Video Downloader | Background execution, notification, recovery |
-| 8 | Video Player | All Video Downloader | Playback, controls, formats, playlist |
-| 9 | File Manager | All Video Downloader | Browse, sort, open, delete และ file actions |
-| 10 | History / Bookmarks | Chrome Android | Persistence, search, edit, delete |
-| 11 | Settings / Security | Chrome Android | Permissions, privacy, site settings, app settings |
+| 1 | Browser Core | Chrome Android | Browser lifecycle, rendering, navigation core |
+| 2 | Navigation / Address Bar | Chrome Android | URL/search, loading, navigation controls |
+| 3 | Tab Management | Chrome Android | Create/switch/close/restore tabs |
+| 4 | Homepage / Browser UI | Chrome Android + approved RAIN UI | Neon Cyberpunk UI and browser screens |
+| 5 | Media Detection | All Video Downloader | Media discovery, deduplication, metadata |
+| 6 | Media/Quality Selection | All Video Downloader | Format, quality and representation selection |
+| 7 | Download Queue / Engine | All Video Downloader | Queue, concurrency, progress, retry, resume |
+| 8 | HLS/DASH Processing | All Video Downloader | Playlist/manifest/segment handling where permitted |
+| 9 | Background Download | All Video Downloader | Android background execution and recovery |
+| 10 | Download Manager UI | All Video Downloader | Active/paused/completed/failed management |
+| 11 | Video Player | All Video Downloader | Playback and supported media formats |
+| 12 | File Manager | All Video Downloader | Browse, search, sort and file operations |
+| 13 | History / Bookmarks | Chrome Android | Persistent history and bookmarks |
+| 14 | Settings / Privacy / Security | Chrome Android | Permissions, privacy and site controls |
 
-## 5. ตารางติดตามงานหลัก
+## 7. Task Tracking
 
-**ความหมายสถานะ**
-- `DONE`: มีผลลัพธ์ที่ตรวจสอบได้แล้ว
+### Status Definitions
+- `DONE`: มี deliverable/evidence ที่ตรวจสอบได้
 - `IN_PROGRESS`: กำลังดำเนินการ
 - `NOT_STARTED`: ยังไม่เริ่ม
 - `WAITING_APPROVAL`: รอเจ้าของอนุมัติ
-- `BLOCKED`: ติดข้อจำกัดหรือรอข้อมูลที่จำเป็น
-- `DEVICE_TEST_PENDING`: งานพัฒนาพร้อมแล้ว แต่รอการติดตั้งเวอร์ชันใหม่ก่อนทดสอบมือถือจริง
+- `BLOCKED`: ติดข้อจำกัดหรือขาดข้อมูล
+- `DEVICE_TEST_PENDING`: งานพัฒนา/CI พร้อมแล้ว แต่รอ Candidate ใหม่ติดตั้งบนมือถือก่อนทดสอบจริง
 
-| ID | งาน | สถานะเริ่มต้น | ผลลัพธ์/หมายเหตุ |
+### Main Tracker
+
+| ID | งาน | สถานะตั้งต้น | Deliverable / หมายเหตุ |
 |---|---|---|---|
 | GOV-01 | ยืนยันแนวทางสร้าง RAIN ใหม่โดยใช้ Repository เดิม | DONE | เจ้าของกำหนดทิศทางแล้ว |
 | GOV-02 | กำหนด Chrome และ All Video Downloader เป็น reference apps | DONE | ใช้เป็นต้นแบบคนละขอบเขต |
-| GOV-03 | กำหนดข้อจำกัด Keystore, Signing, application ID และ Release workflow | DONE | ต้องรักษาข้อกำหนดในหัวข้อ 2 |
-| GOV-04 | กำหนดให้ทดสอบมือถือหลังติดตั้งเวอร์ชันใหม่เท่านั้น | DONE | แยก Device Acceptance ออกจาก GitHub progress |
-| RES-01 | ดึง APK ต้นแบบและเตรียมเครื่องมือ JADX ใน Termux | DONE | มีไฟล์วิจัยในเครื่องผู้ใช้ |
-| RES-02 | Decompiled source และสร้าง inventory/research reports เบื้องต้น | DONE | มี Class/Resource/Media reports; ยังไม่ใช่ข้อสรุปการทำงาน |
-| RES-03 | วิเคราะห์ All Video Downloader จากหลักฐานให้ครบ flow | IN_PROGRESS | ต้อง map source/resource กับพฤติกรรมจริง; PR #96 ยังเป็น PR แยกและยังไม่ merge |
-| RES-04 | ศึกษา Google Chrome Android อย่างเป็นระบบ | NOT_STARTED | ต้องทำ reference matrix และ flow |
-| RES-05 | สรุป evidence map และรายการข้อเท็จจริง/ข้อสันนิษฐาน | NOT_STARTED | เป็น output ปิด Phase 1 |
-| ARC-01 | ออกแบบ New Architecture Blueprint | NOT_STARTED | เริ่มหลัง reference research เพียงพอ |
-| UX-01 | จัดทำ UI/UX flow และ visual system | NOT_STARTED | ครอบคลุมทุกหน้าจอ |
-| SPEC-01 | จัดทำ Technical Specifications แยกตามระบบ | NOT_STARTED | ต้องได้รับอนุมัติก่อน implementation |
-| DEV-01 | พัฒนา Browser Core | NOT_STARTED | รอ architecture/spec approval |
-| DEV-02 | พัฒนา Navigation และ Address Bar | NOT_STARTED | รอ dependency และ spec |
-| DEV-03 | พัฒนา Tab Management | NOT_STARTED | รอ dependency และ spec |
-| DEV-04 | พัฒนา Homepage และ Browser UI | NOT_STARTED | รอ UX/spec approval |
-| DEV-05 | พัฒนา Media Detection | NOT_STARTED | รอ research/spec approval |
-| DEV-06 | พัฒนา Download Manager และ Engine | NOT_STARTED | รอ architecture/spec approval |
-| DEV-07 | พัฒนา Background Download | NOT_STARTED | รอ download engine/spec |
-| DEV-08 | พัฒนา Video Player | NOT_STARTED | รอ research/spec approval |
-| DEV-09 | พัฒนา File Manager | NOT_STARTED | รอ data model/spec |
-| DEV-10 | พัฒนา History และ Bookmarks | NOT_STARTED | รอ architecture/spec approval |
-| DEV-11 | พัฒนา Settings, Privacy และ Security | NOT_STARTED | รอ security/spec approval |
+| GOV-03 | กำหนด Keystore, Signing, application ID และ Release constraints | DONE | ต้องรักษาข้อกำหนดหัวข้อ 2 |
+| GOV-04 | กำหนด Device Testing หลังติดตั้ง Candidate ใหม่เท่านั้น | DONE | แยก Device Acceptance จาก GitHub progress |
+| RES-01 | เตรียม APK และ JADX ใน Termux | DONE | มีไฟล์วิจัยในเครื่องผู้ใช้ |
+| RES-02 | สร้าง Decompiled Source และ inventory/research reports เบื้องต้น | DONE | เป็นเพียงข้อมูลตั้งต้น ไม่ใช่ข้อสรุปครบทุก flow |
+| RES-03 | All Video Downloader Full Research | IN_PROGRESS | วิเคราะห์ flow และ source/resource ให้ครบ; PR #96 แยกอยู่และยังไม่ merge |
+| RES-03A | สำรวจหน้าจอและ User Flow ของต้นแบบ | IN_PROGRESS | บันทึกทุกหน้าจอและ interaction |
+| RES-03B | วิเคราะห์ Media Detection และ metadata extraction | NOT_STARTED | ต้องมีหลักฐานรองรับ |
+| RES-03C | วิเคราะห์ formats, HLS/DASH และ quality selection | NOT_STARTED | สร้าง compatibility matrix |
+| RES-03D | วิเคราะห์ Download Engine, queue, pause/resume/retry | NOT_STARTED | แยก confirmed/unknown |
+| RES-03E | วิเคราะห์ Background Download และ recovery | NOT_STARTED | ตรวจ Android services/notifications |
+| RES-03F | วิเคราะห์ Player, File Manager และ storage | NOT_STARTED | ผูกกับ resource/source evidence |
+| RES-04 | Chrome Android Research | NOT_STARTED | Reference matrix และ user flows |
+| RES-05 | Consolidated Evidence Map / Feature Inventory | NOT_STARTED | ปิด Phase 1 |
+| ARC-01 | New Architecture Blueprint | NOT_STARTED | เริ่มเมื่อ research เพียงพอ |
+| UX-01 | UI/UX Specification | NOT_STARTED | ต้องรักษา Neon Pink/Cyan direction |
+| SPEC-01 | Technical Specifications and Approval | NOT_STARTED | อนุมัติแยกระบบก่อน implementation |
+| DEV-01 | Browser Core | NOT_STARTED | รอ architecture/spec approval |
+| DEV-02 | Navigation / Address Bar | NOT_STARTED | รอ dependency/spec |
+| DEV-03 | Tab Management | NOT_STARTED | รอ dependency/spec |
+| DEV-04 | Homepage / Browser UI | NOT_STARTED | รอ UX/spec approval |
+| DEV-05 | Media Detection | NOT_STARTED | รอ research/spec approval |
+| DEV-06 | Media Metadata / Quality Selection | NOT_STARTED | รอ detection/spec |
+| DEV-07 | Download Queue / Engine | NOT_STARTED | รอ architecture/spec approval |
+| DEV-08 | HLS/DASH Processing | NOT_STARTED | รอ compatibility research/spec |
+| DEV-09 | Background Download | NOT_STARTED | รอ engine/spec |
+| DEV-10 | Download Manager UI | NOT_STARTED | รอ UX/spec |
+| DEV-11 | Video Player | NOT_STARTED | รอ research/spec |
+| DEV-12 | File Manager | NOT_STARTED | รอ data model/spec |
+| DEV-13 | History / Bookmarks | NOT_STARTED | รอ architecture/spec |
+| DEV-14 | Settings / Privacy / Security | NOT_STARTED | รอ security/spec |
 | QA-01 | Integration, automated/local QA และ regression | NOT_STARTED | ไม่รวม device acceptance |
-| REL-01 | Build Candidate และตรวจ artifact/signature/version | NOT_STARTED | ใช้ workflow เดิม |
-| DEVTEST-01 | ติดตั้ง Candidate ใหม่ทับแอปเดิมบนมือถือ | DEVICE_TEST_PENDING | ทำหลัง Candidate ผ่าน verification เท่านั้น |
-| DEVTEST-02 | Device Acceptance Test หลังอัปเดต | DEVICE_TEST_PENDING | เริ่มได้หลัง DEVTEST-01 เท่านั้น |
-| LEGAL-01 | ตรวจ LGPL/source offer/notices และ codec/patent gate | BLOCKED | ต้องเคลียร์ก่อน public distribution |
-| REL-02 | เจ้าของอนุมัติ Official Release | WAITING_APPROVAL | ห้ามเผยแพร่ก่อนอนุมัติ |
+| REL-01 | Candidate Build และ artifact/signature/version verification | NOT_STARTED | ใช้ workflow เดิม |
+| DEVTEST-01 | ติดตั้ง Candidate ใหม่ทับแอปเดิมบนมือถือ | DEVICE_TEST_PENDING | ทำหลัง verification เท่านั้น |
+| DEVTEST-02 | Device Acceptance Test หลังอัปเดต | DEVICE_TEST_PENDING | เริ่มหลัง DEVTEST-01 |
+| LEGAL-01 | LGPL/source offer/notices และ codec/patent review | BLOCKED | Public Distribution Gate |
+| REL-02 | Owner approval สำหรับ Official Release | WAITING_APPROVAL | ห้ามเผยแพร่ก่อนอนุมัติ |
 
-### กฎการอัปเดตตาราง
+### Tracker Update Rules
 
-1. อัปเดตสถานะทันทีเมื่อมีการส่งมอบงานหรือพบ blocker
-2. เปลี่ยนเป็น `DONE` ได้เมื่อมีหลักฐาน เช่น commit/PR, เอกสาร, build result หรือผลตรวจสอบที่ระบุได้
-3. งานที่ยังไม่ผ่านการอนุมัติห้ามเลื่อนเป็น implementation
-4. งาน Device Test คงสถานะรอไว้จนกว่าจะติดตั้งเวอร์ชันใหม่ลงมือถือ
-5. เมื่อมีการเปลี่ยน scope ให้เพิ่ม/แก้รายการในตารางก่อนเริ่มงาน ห้ามสร้างรายการซ้ำโดยไม่ตรวจ ID เดิม
-6. ทุก PR ต้องระบุ Task ID ที่เกี่ยวข้อง และหลังปิดงานต้องใส่ PR/commit/deliverable ไว้ในคอลัมน์ผลลัพธ์
+1. อัปเดตสถานะเมื่อมี deliverable หรือ blocker ใหม่
+2. เปลี่ยนเป็น DONE เมื่อมีหลักฐาน เช่น commit/PR, report, build หรือ test result
+3. งานที่ยังไม่อนุมัติห้ามเลื่อนเข้าสู่ implementation
+4. แยก Device Test Pending จาก Development Completion
+5. ใช้ Task ID เดิม ไม่สร้างงานซ้ำ
+6. ทุก PR ต้องระบุ Task ID และบันทึก commit/PR/deliverable
+7. หาก scope เปลี่ยน ให้แก้ tracker และขออนุมัติก่อนเริ่มงานที่เปลี่ยน
 
-## 6. กฎและขั้นตอนการอัปเดตแอป
+## 8. Project Constraints and Update Rules
 
-### 6.1 ก่อนเริ่มทำ Candidate
+### 8.1 App Identity and Signing
 
-1. ตรวจสอบ branch และสถานะ `main` ล่าสุด
-2. ตรวจสอบ versionName/versionCode ปัจจุบันจาก source/build metadata และ Release ล่าสุด ห้ามอาศัยเอกสารเก่าหรือคาดเดา
-3. ตรวจสอบ application ID ว่ายังคงเป็น `com.rain.browser`
-4. ตรวจสอบว่า signing configuration ใช้ Keystore เดิม และมีวิธีเข้าถึง key อย่างปลอดภัย
-5. ยืนยัน certificate fingerprint จาก APK เดิม/Release ที่เชื่อถือได้ เพื่อใช้เทียบกับ Candidate
-6. ตรวจสอบว่าไม่มีการแก้ Release workflow นอกเหนือจากที่ได้รับอนุมัติ
+- ต้องรักษา application ID `com.rain.browser` เว้นแต่เจ้าของอนุมัติเป็นลายลักษณ์อักษร
+- ห้ามเปลี่ยน Android Keystore เดิม
+- ห้ามเปลี่ยน Signing Certificate เดิม
+- ตรวจ certificate fingerprint ให้ตรงกับแอปเดิมก่อน Candidate installation
+- versionCode ใหม่ต้องสูงกว่าเวอร์ชันเดิม และ versionName ต้องเป็นไปตามแผนที่อนุมัติ
+- ห้ามถอนการติดตั้งแอปเดิมหรือ Clear Data เพื่อแก้ปัญหาอัปเดต
 
-### 6.2 สร้างและตรวจสอบ Candidate
+### 8.2 Release Workflow and Approval
 
-1. ทำงานผ่าน feature branch และ Pull Request
-2. รัน CI/build ตาม workflow เดิม
-3. ตรวจสอบว่า workflow ทำงานกับ commit/PR head ที่ต้องการจริง
-4. ดาวน์โหลด Candidate artifact จาก GitHub Actions
-5. ตรวจสอบ package ID, versionName, versionCode และ SHA-256
-6. ตรวจสอบ signing certificate fingerprint ให้ตรงกับแอปเดิม
-7. หากตรวจสอบข้อใดไม่ผ่าน ให้หยุด ห้ามนำไปติดตั้งอัปเดต
+- รักษา `.github/workflows/android-release.yml` ห้ามเปลี่ยนโครงสร้างหรือพฤติกรรมโดยไม่มีอนุมัติ
+- ห้ามเปลี่ยน version-specific literals ใน workflow โดยไม่มีอนุมัติ
+- ห้าม Merge PR เอง เว้นแต่เจ้าของสั่งให้ merge อย่างชัดเจน
+- ห้ามสร้าง tag หรือเผยแพร่ Official APK/GitHub Release โดยไม่มีอนุมัติ
+- Candidate APK สำหรับทดสอบไม่ใช่ Official Release
 
-### 6.3 ติดตั้งอัปเดตบนมือถือ
+### 8.3 Auto Update
 
-1. ยืนยันว่า Candidate ผ่าน build และ signing verification แล้ว
-2. ดาวน์โหลด APK ลงมือถือ
-3. ติดตั้งทับแอป RAIN Browser เดิมผ่าน Android Package Installer
-4. ผู้ใช้ต้องเป็นผู้ยืนยันการติดตั้งเอง ห้าม silent install
-5. ห้ามถอนการติดตั้งแอปเดิมและห้าม Clear Data
-6. หาก Android แจ้ง signature/package/version conflict ให้หยุดและเก็บ error; ห้ามแก้ด้วยการลบแอปเดิม
+- In-App/Auto Update ถูกพักงานตามคำสั่งเจ้าของโครงการเมื่อ 2 ธันวาคม 2026
+- ห้ามพัฒนา ทดสอบ เปิด/ปิด Feature Flag, เปลี่ยน Launcher Activity หรือ runtime behavior ที่เกี่ยวข้องจนกว่าเจ้าของจะสั่งให้กลับมาทำ
+- แนวทางปัจจุบันคือดาวน์โหลด Candidate APK จาก GitHub Actions และติดตั้งด้วยตนเองผ่าน Android Package Installer
 
-### 6.4 Device Acceptance Test
+### 8.4 Device Testing
 
-เริ่มขั้นตอนนี้ได้หลังติดตั้ง Candidate/เวอร์ชันใหม่ลงมือถือเรียบร้อยแล้วเท่านั้น
+- ห้ามทดสอบบนมือถือจริงระหว่างพัฒนารายระบบหรือทำงานย่อย
+- เริ่ม Real Device Acceptance Test หลัง Candidate ผ่าน verification และติดตั้งอัปเดตลงมือถือแล้วเท่านั้น
+- ติดตั้งทับแอปเดิมผ่าน Android Package Installer โดยผู้ใช้เป็นผู้ยืนยัน
+- ห้ามถอนการติดตั้งหรือ Clear Data
+- แยก Development/CI status จาก Device Acceptance status
 
-- บันทึก versionName/versionCode ก่อนและหลังอัปเดตเท่าที่ตรวจสอบได้
-- ตรวจว่าแอปติดตั้งทับได้และเปิดใช้งานได้
-- ตรวจข้อมูลผู้ใช้และข้อมูลที่ต้องคงอยู่
-- ทดสอบเฉพาะ acceptance criteria ของงานที่รวมอยู่ใน Candidate
-- บันทึก Passed / Failed / Blocked พร้อมขั้นตอนทำซ้ำและหลักฐาน
-- หากพบปัญหา ให้สร้าง issue/PR แก้ไขและอัปเดต tracker; การทดสอบซ้ำบนมือถือให้ทำเมื่อมี Candidate ใหม่ที่ติดตั้งอัปเดตแล้ว
+### 8.5 Legal and Public Distribution
 
-### 6.5 อนุมัติและเผยแพร่
+- คง License, Copyright Notice และ Third-party notices ที่จำเป็น
+- ตรวจ LGPL corresponding source/relinking obligations และ source availability
+- ตรวจ codec/patent licensing obligations
+- ไม่ข้าม DRM, authentication หรือ access control ของเว็บไซต์
+- Public Distribution Gate ต้องมีหลักฐานและการอนุมัติก่อนเผยแพร่
 
+## 9. Candidate Update Procedure
+
+### 9.1 Pre-build Verification
+1. ตรวจ branch และ main ล่าสุด
+2. ตรวจ versionName/versionCode จาก source/build metadata และ Release จริง
+3. ยืนยัน application ID
+4. ตรวจ signing configuration และการเข้าถึง Keystore เดิมอย่างปลอดภัย
+5. ยืนยัน certificate fingerprint จาก APK เดิม/Release ที่เชื่อถือได้
+6. ตรวจว่า Release workflow ไม่ถูกแก้โดยไม่ได้รับอนุมัติ
+
+### 9.2 Candidate Build and Verification
+1. ทำงานผ่าน feature branch และ PR
+2. ใช้ CI/build workflow เดิม
+3. ตรวจว่า workflow build commit/PR head ที่ถูกต้อง
+4. ดาวน์โหลด Candidate artifact
+5. ตรวจ package ID, versionName, versionCode และ SHA-256
+6. ตรวจ signing certificate fingerprint
+7. หากรายการใดไม่ผ่าน ให้หยุด ห้ามติดตั้ง Candidate
+
+### 9.3 Installation and Device Acceptance
+1. ดาวน์โหลด Candidate ที่ผ่าน verification แล้ว
+2. ติดตั้งทับ RAIN Browser เดิมผ่าน Android Package Installer
+3. ให้ผู้ใช้ยืนยันการติดตั้ง
+4. ห้าม silent install, uninstall หรือ Clear Data
+5. หาก signature/package/version conflict ให้หยุดและเก็บ error ห้ามแก้ด้วยการลบแอปเดิม
+6. หลังติดตั้งสำเร็จจึงเริ่ม acceptance tests ตาม scope ของ Candidate
+7. บันทึก Passed / Failed / Blocked พร้อมหลักฐานและขั้นตอนทำซ้ำ
+
+### 9.4 Official Release Gate
 1. สรุป CI, artifact verification, device acceptance และ known issues
-2. ตรวจ Public Distribution Gate ด้าน LGPL, corresponding source/relinking, notices และ codec/patent
-3. ส่งหลักฐานให้เจ้าของพิจารณา
-4. ห้ามสร้าง tag, Merge PR หรือเผยแพร่ Official APK/GitHub Release จนกว่าเจ้าของอนุมัติอย่างชัดเจน
-5. การอนุมัติ Candidate สำหรับทดสอบ ไม่ถือเป็นการอนุมัติ Official Release
+2. ตรวจ LGPL/source offer/notices และ codec/patent
+3. ส่งหลักฐานให้เจ้าของตรวจสอบ
+4. รอคำสั่งอนุมัติอย่างชัดเจนก่อน merge/tag/publish ตามขอบเขตที่อนุมัติ
+5. การอนุมัติ Candidate สำหรับทดสอบไม่เท่ากับการอนุมัติ Official Release
 
-## 7. วิธีทำงานร่วมกันและป้องกันงานวนซ้ำ
+## 10. Research Workspace and Existing PR
 
-- ก่อนเริ่มทุกงาน ให้ตรวจเอกสารนี้ ตารางติดตาม PR/issue และ branch ที่เกี่ยวข้อง
-- ใช้ Task ID เป็นตัวอ้างอิงหลักใน branch, commit, PR และรายงาน
-- ก่อนสร้างงานใหม่ ให้ตรวจว่ามี Task ID หรือ PR ที่ทำเรื่องเดียวกันอยู่แล้วหรือไม่
-- ทำทีละระบบตาม dependency และ approval gate
-- ห้ามเริ่ม implementation จากแนวคิดหรือภาพอ้างอิงเพียงอย่างเดียว ต้องมี Technical Specification ที่อนุมัติแล้ว
-- เมื่อส่งมอบแต่ละงาน ให้บันทึกไฟล์/โมดูลที่เปลี่ยน, commit/PR, ผลตรวจสอบ และงานถัดไป
-- ถ้าข้อมูลไม่พอหรือหลักฐานขัดแย้งกัน ให้หยุดและถามเจ้าของ ไม่เดา
-- ห้ามรวมสถานะ GitHub/CI กับผลทดสอบเครื่องจริงเป็นสถานะเดียวกัน
+- Research workspace ใน Termux: `~/storage/shared/Download/RAIN-Research/`
+- มี APK, Decompiled source และรายงาน inventory เบื้องต้นที่เจ้าของเตรียมไว้
+- ใช้ไฟล์ที่มีอยู่ก่อน ห้ามสร้าง ZIP/source bundle ขนาดใหญ่โดยไม่จำเป็น
+- ค้นหาเฉพาะ package/class/resource ที่เกี่ยวข้องกับ Task ปัจจุบัน
+- PR #96 (`docs: add All Video Downloader reference research`) เป็น PR แยกที่ยังเปิดอยู่ ณ เวลาปรับปรุงแผนนี้ ห้าม merge หรือปิดโดยไม่มีคำสั่งเจ้าของ และต้องตรวจสอบความเข้ากันได้ของเอกสารก่อนดำเนินการในอนาคต
 
-## 8. บันทึกการเปลี่ยนแปลงเอกสาร
+## 11. Collaboration and Anti-duplication Rules
+
+- ก่อนเริ่มทุกงาน ให้ตรวจ Master Plan, tracker, GitHub branches, PRs และ issues
+- ใช้ Task ID ใน branch, commit, PR และรายงาน
+- ตรวจงานที่มีอยู่ก่อนสร้าง Task/PR ใหม่
+- ทำงานตาม dependency และ approval gates
+- ห้ามเริ่ม implementation จากภาพอ้างอิงหรือแนวคิดเพียงอย่างเดียว
+- ทุก deliverable ต้องระบุไฟล์ที่เปลี่ยน, commit/PR, verification และงานถัดไป
+- หากข้อมูลไม่ครบหรือหลักฐานขัดแย้งกัน ให้หยุดและถามเจ้าของ
+- ห้ามรวม GitHub/CI กับ Real Device Acceptance เป็นสถานะเดียวกัน
+
+## 12. Reporting Format
+
+ทุกรายงานความคืบหน้าต้องระบุ:
+- Current Phase
+- Task ID
+- Current Status
+- Completed Work
+- Evidence / References
+- Files and Deliverables
+- Verification Results
+- Remaining Work
+- Blockers / Dependencies
+- Next Proposed Task
+- Approval Required
+
+ห้ามรายงาน DONE หากไม่มีหลักฐานหรือ Acceptance Criteria รองรับ
+
+## 13. Change Log
 
 | วันที่ | รายการ |
 |---|---|
-| 2026-12-06 | จัดทำ Master Development Plan ฉบับใหม่ รวมแผนพัฒนา ตารางติดตาม กฎและขั้นตอนอัปเดตไว้ในเอกสารเดียว |
+| 2026-12-06 | จัดทำ Master Development Plan ฉบับใหม่ รวมแผนพัฒนา ตารางติดตาม และกฎการอัปเดต |
+| 2026-12-06 | ปรับปรุงเป้าหมายเป็น Full-Potential Download System เพิ่มรายละเอียด Media Detection, formats, HLS/DASH, Download Engine, Background Download, Player, File Manager และ Acceptance Criteria |
+| 2026-12-06 | ยืนยัน UI เดิม: Neon Cyberpunk, Neon Pink/Cyan, Homepage ใช้ Google Search โดยไม่ใช้ Logo/Wordmark และเว้นพื้นที่ใต้ช่องค้นหา |
