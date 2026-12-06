@@ -105,6 +105,7 @@ import com.rain.browser.downloads.VideoPlaybackSourceResolver
 import com.rain.browser.downloads.VideoPlaybackFormat
 import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
+import com.rain.browser.downloads.MediaCandidateAggregator
 import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
 import com.rain.browser.downloads.MediaNetworkObservationRegistry
@@ -156,6 +157,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private val storageExecutor = Executors.newSingleThreadExecutor()
     private val hlsExecutor = Executors.newSingleThreadExecutor()
     private val hlsPlaylistRegistries = ConcurrentHashMap<WebView, HlsPlaylistRegistry>()
+    private val downloadMediaCandidates = ConcurrentHashMap<WebView, MediaCandidateAggregator>()
     private val networkObservationRegistries = ConcurrentHashMap<WebView, MediaNetworkObservationRegistry>()
     private val pendingAllowedNavigationUrls = WeakHashMap<WebView, String>()
     private val systemBackCallback = OnBackInvokedCallback { handleSystemBack() }
@@ -3683,6 +3685,31 @@ class MainActivity : Activity(), WebViewCallbacks {
                     }
                 }
 
+                override fun onDownloadCandidate(
+                    session: VideoDetectionPipeline.Session,
+                    method: VideoDetectionPipeline.Method,
+                    candidate: VideoDetectionPipeline.Candidate
+                ) {
+                    val pending = onlinePipelineSessions[session.id] ?: return
+                    val webView = pending.webView
+                    val aggregator = downloadMediaCandidates.computeIfAbsent(webView) {
+                        MediaCandidateAggregator()
+                    }
+                    aggregator.upsert(
+                        MediaCandidateAggregator.Observation(
+                            url = candidate.url,
+                            tabId = System.identityHashCode(webView).toString(),
+                            pageUrl = pending.pageUrl,
+                            method = method.name,
+                            mimeType = candidate.mimeType,
+                            title = pending.payload.optString("title").ifBlank { "วิดีโอออนไลน์" },
+                            sourceKind = candidate.sourceKind,
+                            elementId = candidate.elementId.ifBlank { pending.elementId },
+                            sourceRevision = candidate.elementRevision.ifBlank { pending.sourceRevision }
+                        )
+                    )
+                }
+
                 override fun onUserActionRequired(
                     session: VideoDetectionPipeline.Session,
                     method: VideoDetectionPipeline.Method,
@@ -4409,6 +4436,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         cancelOnlinePipelineForWebView(view)
         if (onlinePlayerWebView === view) closeOnlinePlayer(restoreWebVideo = false)
         hlsPlaylistRegistries[view]?.clear()
+        downloadMediaCandidates[view]?.clear()
         networkObservationRegistries[view]?.clear()
         fullscreenVideoPayloads.remove(view)
         val pendingPrefix = "${System.identityHashCode(view)}:"
