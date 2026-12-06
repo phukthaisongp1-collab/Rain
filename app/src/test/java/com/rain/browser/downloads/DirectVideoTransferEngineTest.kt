@@ -3,6 +3,7 @@ package com.rain.browser.downloads
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
 import java.net.InetAddress
@@ -138,6 +139,96 @@ class DirectVideoTransferEngineTest {
         } finally {
             redirect.close()
             destination.close()
+            directory.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun mapsAuthorizationAndExpiredHttpResponsesWithoutBypass() {
+        listOf(401, 403).forEach { code ->
+            val server = startServer("HTTP/1.1 $code Unauthorized\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
+            val directory = Files.createTempDirectory("rain-direct-auth-$code").toFile()
+            try {
+                assertThrows(AuthorizationRequiredException::class.java) {
+                    DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                        sourceUrl = server.url + "/video.mp4",
+                        stagingFile = File(directory, "video.mp4.part"),
+                        managedDirectory = directory,
+                        expectedMimeType = "video/mp4",
+                        cancellation = MediaRequestCancellation()
+                    )
+                }
+            } finally {
+                server.close()
+                directory.deleteRecursively()
+            }
+        }
+
+        listOf(404, 410).forEach { code ->
+            val server = startServer("HTTP/1.1 $code Gone\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
+            val directory = Files.createTempDirectory("rain-direct-expired-$code").toFile()
+            try {
+                assertThrows(SourceExpiredException::class.java) {
+                    DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                        sourceUrl = server.url + "/video.mp4",
+                        stagingFile = File(directory, "video.mp4.part"),
+                        managedDirectory = directory,
+                        expectedMimeType = "video/mp4",
+                        cancellation = MediaRequestCancellation()
+                    )
+                }
+            } finally {
+                server.close()
+                directory.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun rejects416ResumeAndNeverTreatsItAsCompleted() {
+        val server = startServer(
+            "HTTP/1.1 416 Range Not Satisfiable\\r\\nContent-Range: bytes */32\\r\\n" +
+                "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n"
+        )
+        val directory = Files.createTempDirectory("rain-direct-416").toFile()
+        try {
+            val staging = File(directory, "video.mp4.part").apply { writeBytes(ByteArray(16)) }
+            assertThrows(ResumeRejectedException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                    sourceUrl = server.url + "/video.mp4",
+                    stagingFile = staging,
+                    managedDirectory = directory,
+                    expectedMimeType = "video/mp4",
+                    resumeOffset = 16L,
+                    previousEtag = "\"v1\"",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+            assertEquals(16L, staging.length())
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsHtmlPayloadDisguisedAsGenericBinary() {
+        val html = "<html><body>not a video payload</body></html>".toByteArray()
+        val server = startServer(response(200, html, "application/octet-stream"))
+        val directory = Files.createTempDirectory("rain-direct-html").toFile()
+        try {
+            assertThrows(java.io.IOException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                    sourceUrl = server.url + "/video.mp4",
+                    stagingFile = File(directory, "video.mp4.part"),
+                    managedDirectory = directory,
+                    expectedMimeType = "video/mp4",
+                    cancellation = MediaRequestCancellation()
+                )
+            }
+        } finally {
+            server.close()
             directory.deleteRecursively()
         }
     }
