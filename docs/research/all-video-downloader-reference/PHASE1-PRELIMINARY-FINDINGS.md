@@ -111,6 +111,20 @@
 
 ข้อควรระวัง: คลาส `k41` ยังมีเมธอดอื่นที่ไม่เกี่ยวกับ download flow โดยตรง เช่น `b(ms3)` ซึ่งสร้าง MediaCodec adapter; ห้ามเหมารวมว่าทั้งคลาสเป็นส่วนของระบบดาวน์โหลด
 
+
+### 4.5 SQLite-backed download record lookup/update — `defpackage/si6.java`
+
+ตรวจ snippet ของ `si6.java` เพิ่มเติมแล้วพบหลักฐานดังนี้:
+
+- `si6.E(context, str)` เรียก `y61.b(context).rawQuery(..., new String[]{str})` แล้วแปลง Cursor เป็น `c25` ผ่าน `C(cursor)` เมื่อพบแถว
+- `si6.o(context, str)` ใช้ SQLite `rawQuery(...)` และแปลงผลเป็น `c25` ในลักษณะเดียวกัน
+- `si6.b0(context, c25)` สร้าง `ContentValues` แล้วเรียก `SQLiteDatabase.update(...)` โดยใช้ `c25.m()` เป็นค่าที่จะบันทึก
+- โค้ดปิด Cursor ในเส้นทางปกติและ exception handling ที่มองเห็นใน snippet
+
+ข้อสรุปที่ยืนยันได้: เส้นทางที่ `k41.d(ht6)` เรียกใช้ `si6.E/o/b0` เชื่อมกับ SQLite database สำหรับค้นหา record และอัปเดตข้อมูล record จริง ไม่ใช่เพียงเก็บสถานะไว้ใน in-memory map เท่านั้น
+
+ข้อจำกัด: ชื่อตาราง, column และ SQL ถูกซ่อนด้วย string obfuscation ใน snippet ที่ได้รับ จึงยังไม่ระบุ schema, ความหมายของ column ที่อัปเดต, transaction policy, index หรือความทนทานต่อ process death จากหลักฐานชุดนี้เพียงอย่างเดียว และการพบ SQLite ใน metadata path ยังไม่ยืนยันว่าไฟล์ดาวน์โหลดจริงถูกเขียนผ่าน SQLite (ไฟล์จริงย่อมต้องตรวจเส้นทาง I/O แยกต่างหาก)
+
 ## 5. HTTP probing และ media URL extraction — `defpackage/l94.java`, Case 13
 
 ยืนยันได้ว่า `l94` เป็น synthetic class ที่ implements `Runnable` และมีหลาย switch cases; constructor ที่ถูกเรียกจาก `c69.d(...)` กำหนด case index เป็น 13 และส่ง `ht6` กับ `Context` เข้าไป
@@ -139,6 +153,7 @@
 - มีการอ่าน Cookie ผ่าน Android CookieManager ใน entry point `c69.A(...)`
 - มี media parsing state และ download drawer flow ใน BrowserActivity
 - มี metadata object `ht6`, URL-keyed maps/lists และการตรวจรายการก่อนส่งต่อ
+- เส้นทาง `k41.d()` ใช้ `si6.E/o()` ค้นหา record ผ่าน SQLite `rawQuery` และ `si6.b0()` อัปเดต record ผ่าน `SQLiteDatabase.update`
 - Case 13 ของ `l94` ทำ HTTP request/probing และมีเส้นทางสร้าง media candidates ผ่าน `to0.i0(...)`
 
 ### Inferred — ต้องตรวจเพิ่ม
@@ -151,7 +166,7 @@
 - ความหมายที่แน่นอนของ fields ใน `ht6` และ status values
 - กฎ media detection ใน `ug3.shouldInterceptRequest` และ `onLoadResource`
 - implementation ของ `to0.i0(...)` และโครงสร้าง `yn3`
-- implementation ของ `q53`, `vx3` และ callback chain ส่วน `k41.d()`/`k41.c()` ตรวจเบื้องต้นแล้ว แต่ยังต้องตามผู้รับ Event Bus และ storage implementation
+- implementation ของ `q53`, `vx3` และ callback chain; schema/column/transaction/index ของ SQLite ใน `si6` ยังไม่ทราบ และยังต้องตรวจ file-output path แยกจาก metadata database
 - ตัว Download Engine ที่รับ bytes, เขียนไฟล์, progress, pause/resume/cancel/retry
 - Service, WorkManager/foreground service, notifications และ process-death recovery
 - concurrent download policy, integrity checks, storage handling และ duplicate filename logic
@@ -160,7 +175,7 @@
 
 ## 7. Next Research Steps
 
-1. ตรวจผู้รับ Event Bus ของ `k41.d()`/`k41.c()` และ implementation ของ `si6` เพื่อยืนยัน persistence/state flow
+1. ตรวจผู้รับ Event Bus ของ `k41.d()`/`k41.c()` และ implementation ส่วนที่เหลือของ `si6`/`y61` เพื่อระบุ SQLite schema และ persistence/state flow
 2. ตรวจ `q53.java` และจุดกำหนดค่า `q53.l`
 3. ตรวจ `vx3.java` และ `l94` call chain เพื่อแยก metadata probing ออกจาก download transfer
 4. ตรวจ `to0.java` และ `yn3` เพื่อยืนยัน media candidate extraction
