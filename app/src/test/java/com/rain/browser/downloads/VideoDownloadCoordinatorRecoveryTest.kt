@@ -104,4 +104,41 @@ class VideoDownloadCoordinatorRecoveryTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun reconciliationMarksMissingLegacyDownloadManagerRequestAsFailed() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = Files.createTempDirectory("rain-legacy-download-reconcile").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val record = repository.enqueue(
+                url = "https://media.example/legacy-video.mp4",
+                title = "Legacy Download",
+                mimeType = "video/mp4",
+                userConfirmedPermission = true,
+                now = 10L
+            )
+            assertNotNull(
+                repository.updateTransfer(
+                    id = record.id,
+                    downloadId = 987654321L,
+                    bytesDownloaded = 12L,
+                    totalBytes = 64L,
+                    mimeType = "video/mp4",
+                    now = 11L
+                )
+            )
+
+            val coordinator = VideoDownloadCoordinator(context, repository, directory)
+            val result = coordinator.reconcileAll().single()
+
+            assertEquals(VideoStatus.FAILED, result.status)
+            assertEquals(VideoStatus.FAILED, repository.get(record.id)?.status)
+            assertTrue(repository.get(record.id)?.lastError.orEmpty()
+                .contains("DownloadManager no longer has this request"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
