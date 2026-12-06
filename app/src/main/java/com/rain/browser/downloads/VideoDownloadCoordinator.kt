@@ -712,6 +712,9 @@ class VideoDownloadCoordinator(
         require(record.status in setOf(VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED, VideoStatus.MISSING)) {
             "Only failed or canceled videos can be retried."
         }
+        require(!(record.downloadId == null && record.url.contains("rain_source="))) {
+            "Direct Video retry requires fresh source detection and renewed authorization."
+        }
         if (record.filePath.isNotBlank()) {
             val finalFile = File(record.filePath)
             check(ManagedVideoFileReplacement.deleteStagingFile(finalFile, managedDirectory)) {
