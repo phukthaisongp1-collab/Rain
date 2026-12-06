@@ -1,7 +1,7 @@
 # DEV-03 — HLS Capability Audit
 
 **Date:** 2026-12-07  
-**Status:** Baseline audit complete; implementation in progress  
+**Status:** Baseline audit complete; code implementation not yet started  
 **Baseline commit:** `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`  
 **Specification:** `docs/specs/SPEC-03-PHASE-3-HLS-ENGINE-IMPROVEMENTS-2026-12-06.md`
 
