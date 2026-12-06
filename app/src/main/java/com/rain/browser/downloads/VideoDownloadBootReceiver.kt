@@ -37,11 +37,15 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                     val interruptedIds = mutableSetOf<String>()
 
                     repository.list().filter { it.status in ACTIVE_STATUSES }.forEach { record ->
-                        val stopped = if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
-                            repository.markHlsCanceled(record.id)
-                        } else {
-                            coordinator.cancel(record.id)
-                            repository.get(record.id)?.takeIf { it.status == VideoStatus.CANCELED }
+                        val stopped = when {
+                            record.mimeType == HLS_MEDIA_MIME_TYPE ->
+                                repository.markHlsCanceled(record.id)
+                            record.downloadId == null ->
+                                repository.markNeedsAuthorization(record.id)
+                            else -> {
+                                coordinator.cancel(record.id)
+                                repository.get(record.id)?.takeIf { it.status == VideoStatus.CANCELED }
+                            }
                         }
                         if (stopped?.status == VideoStatus.CANCELED) interruptedIds += record.id
                     }
