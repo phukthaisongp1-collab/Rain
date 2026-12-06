@@ -201,7 +201,11 @@ class VideoRepository(
             filePath = destination.canonicalPath,
             mimeType = normalizedMime ?: current.mimeType,
             bytesDownloaded = resumeOffset,
-            sizeBytes = if (totalBytes >= 0L) totalBytes else current.sizeBytes,
+            sizeBytes = when {
+                totalBytes >= 0L -> totalBytes
+                resumeOffset > 0L -> current.sizeBytes
+                else -> 0L
+            },
             downloadId = null,
             status = VideoStatus.DOWNLOADING,
             etag = etag.take(MAX_HEADER_LENGTH),
