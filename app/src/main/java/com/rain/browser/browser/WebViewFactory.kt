@@ -25,6 +25,13 @@ interface WebViewCallbacks {
     fun onPageStarted(view: WebView, url: String)
     fun onHlsPlaylistCandidate(view: WebView, url: String) = Unit
     fun onMediaNetworkRequest(view: WebView, url: String, method: String, isMainFrame: Boolean) = Unit
+    fun onMediaNetworkRequest(
+        view: WebView,
+        url: String,
+        method: String,
+        isMainFrame: Boolean,
+        requestHeaders: Map<String, String>
+    ) = onMediaNetworkRequest(view, url, method, isMainFrame)
     fun onVideoPlayerMessage(view: WebView, payload: JSONObject) = Unit
     fun onPageFinished(view: WebView, url: String)
     fun onProgressChanged(view: WebView, progress: Int)
@@ -104,7 +111,8 @@ class WebViewFactory(
                         view,
                         requestUrl,
                         request.method,
-                        request.isForMainFrame
+                        request.isForMainFrame,
+                        request.requestHeaders
                     )
                     if (HlsPlaylistUrlPolicy.isCandidate(requestUrl)) {
                         callbacks.onHlsPlaylistCandidate(view, requestUrl)
