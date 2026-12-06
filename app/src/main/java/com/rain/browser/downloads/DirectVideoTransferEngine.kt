@@ -390,7 +390,9 @@ internal class DirectVideoTransferEngine(
                                         "Media server sent more bytes than declared by Content-Range."
                                     }
                                 }
-                                output.write(buffer, 0, count)
+                                cancellation.runIfActive {
+                                    output.write(buffer, 0, count)
+                                }
                                 responseBytes = nextResponseBytes
                                 written += count
                                 onProgress(
@@ -400,6 +402,7 @@ internal class DirectVideoTransferEngine(
                                     response.header("Last-Modified").orEmpty().take(MAX_HEADER_LENGTH)
                                 )
                             }
+                            cancellation.throwIfCancelled()
                             output.fd.sync()
                             if (isPartial) {
                                 val range = parseContentRange(response.header("Content-Range").orEmpty())
