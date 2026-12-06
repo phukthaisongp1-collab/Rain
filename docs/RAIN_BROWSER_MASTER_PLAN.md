@@ -219,7 +219,7 @@ Exit criteria:
 
 ### Phase 2 — Direct Download and Authorized Session Context (P0)
 
-เป้าหมาย: ทำให้ Direct Video/Audio download ทำงานกับ public และ authorized sources โดยไม่รั่ว session/credentials
+เป้าหมาย: ทำให้ Direct Video download ทำงานกับ public และ authorized sources โดยไม่รั่ว session/credentials (ตาม owner scope override: Direct Audio ย้ายไป Phase 5)
 
 งาน:
 1. ตรวจ DownloadManager path และข้อจำกัดการควบคุม lifecycle
@@ -234,7 +234,7 @@ Exit criteria:
 Deliverables:
 - Request Context Security Design
 - Direct Download Specification
-- Direct Video/Audio implementation slice
+- Direct Video implementation slice เท่านั้น; Direct Audio อยู่ Phase 5
 - Security and HTTP Test Evidence
 
 Exit criteria:
@@ -399,9 +399,9 @@ Exit criteria:
 | AUDIT-01 | ตรวจ Source Code จริงของ RAIN Download/Detection/HLS/Library/Player | DONE | Baseline commit `e75e82a570e8817ed6121543e354e56bc1ec9eee`; findings อยู่หัวข้อ 2 |
 | ARC-01 | Architecture Blueprint สำหรับ Download System | APPROVED | CEO อนุมัติ ARC-01, ADR-01..09 และ UIDT direction เมื่อ 2026-12-06 |
 | SPEC-01..06 | Technical Specifications และ Acceptance Criteria แยก Phase 1–6 | APPROVED | CEO อนุมัติ SPEC-01 ถึง SPEC-06 เมื่อ 2026-12-06; implementation ต้องเรียงตาม dependency/gates |
-| DEV-01 | Phase 1 — Detection to Download Integration | IN_PROGRESS | Approval ผ่านแล้ว; เริ่ม implementation ตาม SPEC-01 บน branch แยก; Online Player contract ต้องไม่เปลี่ยน |
-| DEV-02 | Phase 2 — Direct Download and Authorized Session | BLOCKED | รอ DEV-01 acceptance และ Phase 1 integration gate |
-| DEV-03 | Phase 3 — Existing HLS Engine Improvements | BLOCKED | รอ DEV-01/02 acceptance และ HLS integration gate |
+| DEV-01 | Phase 1 — Detection to Download Integration | DONE | Merged PR #101, merge commit `db63d65c7bceb07baeb306c4678a7523ef40ec4d`; historical automated tests and install/launch smoke evidence recorded |
+| DEV-02 | Phase 2 — Direct Video Download and Authorized Session | DONE (IMPLEMENTATION + CI) | Branch `feature/DEV-02-direct-download-auth-context-20261207`, commit `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`; CI run `47713057191` SUCCESS (Android lint + debug build); test report 307 tests / 38 suites / 0 failures / 0 errors / 0 skipped; Direct Audio explicitly deferred to Phase 5 |
+| DEV-03 | Phase 3 — Existing HLS Engine Improvements | IN_PROGRESS | Owner authorized start; branch `feature/DEV-03-hls-engine-improvements-20261207` created from Phase 2 verified head; implementation/verification in progress under SPEC-03 |
 | DEV-04 | Phase 4 — Central Download Queue | BLOCKED | รอ DEV-01 ถึง DEV-03 acceptance ตาม dependency |
 | DEV-05 | Phase 5 — Audio and DASH/MPD | BLOCKED | Audio รอ Phase 1–4 integration; DASH ยังต้องผ่าน feasibility gate แยกต่างหาก |
 | QA-01 | Phase 6 — Integration, automated QA and regression | BLOCKED | รอ Phase 1–5 implementation/integration evidence; แยกจาก Device Acceptance |
@@ -420,6 +420,21 @@ Exit criteria:
 5. ใช้ Task ID เดิม ไม่สร้างงานซ้ำ
 6. ทุก PR ต้องระบุ Task ID และบันทึก commit/PR/deliverable
 7. หาก scope เปลี่ยน ให้แก้ tracker และขออนุมัติก่อนเริ่มงานที่เปลี่ยน
+
+### Phase 2 Closure Record — 2026-12-07
+
+- Implementation scope closed as **Direct Video only**. Direct Audio is deferred to Phase 5 by explicit owner instruction; this overrides older generic Direct Video/Audio wording in this roadmap and SPEC-02 objective/deliverable references.
+- Verified source branch: `feature/DEV-02-direct-download-auth-context-20261207`, commit `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`.
+- CI evidence: [Phase 2 Build and Lint run #47713057191](https://github.com/phukthaisongp1-collab/Rain/actions/runs/47713057191) completed successfully; Android lint and debug build passed.
+- Downloaded automated test report: **307 tests, 38 suites, 0 failures, 0 errors, 0 skipped**.
+- Scope review found no change to `.github/workflows/android-release.yml`; generic browser file/APK download path remains outside Phase 2.
+- Real-device testing, Candidate APK, Official APK, GitHub Release, and PR merge remain deferred until Phase 6 / explicit owner approval. No claim of device acceptance is made.
+
+### Owner Scope Override — Phase 2
+
+- Phase 2 contains Direct Video only.
+- Direct Audio is Phase 5 work and must not be implemented under DEV-02.
+- This override controls where older roadmap/spec wording conflicts.
 
 ## 8. Project Constraints and Update Rules
 
@@ -536,6 +551,7 @@ Exit criteria:
 ## 13. Change Log
 
 | วันที่ | รายการ |
+| 2026-12-07 | ปิด DEV-01/DEV-02 ตามหลักฐาน: DEV-01 merged PR #101; DEV-02 Direct Video only, CI #47713057191 success, 307 tests/38 suites ผ่าน; Direct Audio ย้าย Phase 5; Device Acceptance/Candidate/Release คงรอ Phase 6; เริ่ม DEV-03 บน branch แยก |
 |---|---|
 | 2026-12-06 | CEO อนุมัติ ARC-01, ADR-01..09 และ SPEC-01..06; เปิด Approval Gate สำหรับ implementation ตามลำดับ Phase; DEV-01 เริ่ม IN_PROGRESS; DASH feasibility และ Candidate/Device/Release gates ยังคงแยกต่างหาก |
 | 2026-12-06 | แทนแผนพัฒนาเดิมด้วย Download System Repair Roadmap 6 ระยะ อ้างอิง Source Audit; คงกฎโครงการ/Update/Release/Device Testing เดิมในหัวข้อ 8–12 โดยไม่แก้ Release Workflow หรือ Source Code |
