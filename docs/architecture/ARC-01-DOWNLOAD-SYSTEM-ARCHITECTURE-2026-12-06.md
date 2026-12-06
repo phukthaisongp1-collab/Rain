@@ -2,7 +2,7 @@
 
 **Project:** RAIN Browser  
 **Date:** 2026-12-06  
-**Status:** `WAITING_APPROVAL`  
+**Status:** `APPROVED`  
 **Architecture baseline:** `main` at `e75e82a570e8817ed6121543e354e56bc1ec9eee`  
 **Roadmap:** `docs/RAIN_BROWSER_MASTER_PLAN.md` (PR #99)  
 **Scope:** Download System Repair Roadmap — Phases 1–6
@@ -300,6 +300,6 @@ Diagnostics may include engine, phase, elapsed time, byte counts and reason code
 
 ## 15. Approval Gate
 
-ARC-01 is ready for CEO review. Approval should explicitly accept or reject ADR-01 through ADR-09 and the UIDT direction. Rejected decisions must be revised before Technical Specifications are treated as implementation-authoritative.
+CEO approval recorded on 2026-12-06: ARC-01 and ADR-01 through ADR-09, including the UIDT direction, are approved as the governing architecture for the six approved phase specifications. Implementation must still follow each phase's scope and gates.
 
 **No implementation is authorized by this document alone.** Each Phase SPEC must also be approved before its implementation begins.
