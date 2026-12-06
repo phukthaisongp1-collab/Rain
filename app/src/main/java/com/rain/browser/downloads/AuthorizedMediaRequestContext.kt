@@ -109,8 +109,12 @@ internal class AuthorizedMediaRequestContext private constructor(
                 isSafeHeaderValue(observedAuthorization)
             ) observedAuthorization else ""
 
-            val safeCookie = cookieHeader.take(MAX_COOKIE_LENGTH).takeIf(::isSafeHeaderValue).orEmpty()
-            val safeUserAgent = userAgent.take(MAX_USER_AGENT_LENGTH).takeIf(::isSafeHeaderValue).orEmpty()
+            val safeCookie = cookieHeader.takeIf {
+                it.length <= MAX_COOKIE_LENGTH && isSafeHeaderValue(it)
+            }.orEmpty()
+            val safeUserAgent = userAgent.takeIf {
+                it.length <= MAX_USER_AGENT_LENGTH && isSafeHeaderValue(it)
+            }.orEmpty()
             val expiresAt = if (nowMillis > Long.MAX_VALUE - ttlMillis) Long.MAX_VALUE else nowMillis + ttlMillis
             return AuthorizedMediaRequestContext(
                 pageOrigin = pageOrigin,
