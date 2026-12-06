@@ -635,7 +635,7 @@ class VideoDetectionPipelineTest {
                 playbackHandoffs += 1
                 complete(true)
             },
-            onDownloadCandidate = { _, _, found -> reported += found }
+            onCandidateReported = { _, _, found -> reported += found }
         )
 
         pipeline.start(VideoDetectionPipeline.Session("download-candidate", 20L))
@@ -652,7 +652,7 @@ class VideoDetectionPipelineTest {
             VideoDetectionPipeline.Candidate,
             (Boolean) -> Unit
         ) -> Unit = { _, _, _, complete -> complete(false) },
-        onDownloadCandidate: (
+        onCandidateReported: (
             VideoDetectionPipeline.Session,
             VideoDetectionPipeline.Method,
             VideoDetectionPipeline.Candidate
@@ -716,7 +716,7 @@ class VideoDetectionPipelineTest {
                     session: VideoDetectionPipeline.Session,
                     method: VideoDetectionPipeline.Method,
                     candidate: VideoDetectionPipeline.Candidate
-                ) = onDownloadCandidate(session, method, candidate)
+                ) = onCandidateReported(session, method, candidate)
 
                 override fun onUserActionRequired(
                     session: VideoDetectionPipeline.Session,
