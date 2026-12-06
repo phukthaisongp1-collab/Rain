@@ -275,8 +275,8 @@ object HlsHttpClient {
                 .header("Connection", "close")
                 .header("Range", "bytes=0-${maximumBytes - 1}")
                 .apply {
-                    val safeHeaders = SafeMediaRequestHeaders.forTarget(requestHeaders, currentUrl)
-                    safeHeaders.forEach { (name, value) -> header(name, value) }
+                    SafeMediaRequestHeaders.forTarget(requestHeaders, currentUrl)
+                        .forEach { (name, value) -> header(name, value) }
                 }
                 .build()
 
