@@ -653,6 +653,9 @@ class VideoLibraryActivity : Activity() {
         VideoStatus.CANCELED -> "ยกเลิกแล้ว"
         VideoStatus.MISSING -> "ไม่พบไฟล์ในเครื่อง"
         VideoStatus.PAUSED_STORAGE -> "หยุดชั่วคราว: พื้นที่ไม่เพียงพอ"
+        VideoStatus.NEEDS_AUTHORIZATION -> "ต้องยืนยันสิทธิ์แหล่งวิดีโออีกครั้ง"
+        VideoStatus.SOURCE_EXPIRED -> "ลิงก์วิดีโอหมดอายุ"
+        VideoStatus.REDIRECT_REJECTED -> "ปฏิเสธการเปลี่ยนเส้นทางที่ไม่ปลอดภัย"
     }
 
     private fun formatDate(timestamp: Long): String =
@@ -722,7 +725,10 @@ class VideoLibraryActivity : Activity() {
         val VISIBLE_STATUSES = ACTIVE_STATUSES + RETRY_STATUSES + setOf(
             VideoStatus.READY,
             VideoStatus.PENDING_PLAYER_VALIDATION,
-            VideoStatus.MISSING
+            VideoStatus.MISSING,
+            VideoStatus.NEEDS_AUTHORIZATION,
+            VideoStatus.SOURCE_EXPIRED,
+            VideoStatus.REDIRECT_REJECTED
         )
         const val CANCEL_WAIT_ATTEMPTS = 100
         const val CANCEL_WAIT_INTERVAL_MS = 100L
