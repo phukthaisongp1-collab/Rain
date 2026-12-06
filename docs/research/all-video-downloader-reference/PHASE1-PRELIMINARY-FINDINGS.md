@@ -265,3 +265,84 @@ Dynamic dependencies ที่เห็นจาก `readelf -d`: `libandroid.so
 2. ตรวจ JNI methods ที่เกี่ยวข้องเพื่อหา call graph และ input/output handling.
 3. ถอดรหัส database name/schema เฉพาะเพื่อทำความเข้าใจ metadata persistence โดยไม่เผยแพร่ secret/session data.
 4. เชื่อม native findings กลับไปยัง Java call sites ก่อนสรุปหน้าที่.
+
+
+## 9.6 Native decoder disassembly — libdtcore.so (เพิ่มเติม, 2026-12-06)
+
+หลักฐานจากคำสั่ง objdump/readelf ที่ผู้ใช้รันใน Termux บนไฟล์ RAIN-Research/Native/lib/arm64-v8a/libdtcore.so
+
+### lilllilili — Base64URL-style decoder
+
+**Confirmed**
+- พบ alphabet table ที่ .rodata address 0x1228 เป็น ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ ซึ่งตรงกับ Base64URL alphabet.
+- ฟังก์ชัน lilllilili อยู่ที่ 0x2a40 ขนาด 844 bytes (0x34c) และมีรูปแบบการรวมกลุ่มอักขระ 4 ตัวเป็นข้อมูลสูงสุด 3 bytes พร้อมจัดการ padding/กลุ่มท้ายตาม assembly ที่ตรวจ.
+- decodeBytesNative มี call ไปยัง lilllilili@plt ที่ 0x44a0.
+
+**ข้อจำกัด**
+- การพบ Base64URL decoder ใน native library ไม่ได้พิสูจน์ว่า input ทุกชนิดของแอปถูกเข้ารหัสด้วยรูปแบบนี้ หรือเป็นกลไกป้องกันข้อมูลที่มีความปลอดภัย.
+
+### decodeBytesNative — JNI byte decoding path
+
+**Confirmed**
+- JNI function อยู่ที่ 0x4300 ขนาด 1,252 bytes (0x4e4).
+- disassembly ก่อนหน้าแสดงการใช้ getpid, fopen, fgets, fclose ใน branch หนึ่ง, การเรียก JNI เพื่อรับ/สร้างข้อมูล Java, การจัดสรร buffer และการแปลงข้อมูลด้วย XOR.
+- มีการเรียก lilllilili@plt และมีการเรียก strstr@plt ที่ 0x4498 รวมถึง strchr@plt ที่ 0x44c8, 0x44d8, 0x44e8, 0x44f8, 0x473c, 0x474c, 0x475c และ 0x476c.
+- การกรอง output ด้วย grep แสดงเฉพาะ call ที่ตรง pattern จึงไม่ใช่ disassembly ครบทุกคำสั่ง.
+
+**Unknown**
+- ยังไม่ยืนยัน input contract, รูปแบบ prefix/marker, ความหมายของอักขระที่ตรวจ, XOR key/ตาราง, output format และความสัมพันธ์กับข้อมูล JSON/config.
+- ยังไม่สรุปว่าเป็น cryptographic encryption หรือเป็นเพียง obfuscation/encoding.
+
+### stringTwistNative และ decryptDataAndConvertToString
+
+**Confirmed**
+- stringTwistNative อยู่ที่ 0x3bc4 ขนาด 480 bytes (0x1e0); assembly แสดงการแปลงข้อมูลจาก Java UTF-16 โดยคัด low byte ของ code unit ลง buffer แบบ byte ต่อเนื่อง แล้วเรียก decryptDataAndConvertToString@plt ที่ 0x3d30.
+- decryptDataAndConvertToString อยู่ที่ 0x3380 ขนาด 540 bytes (0x21c).
+- ในลูป 0x34e0–0x3530 มีการอ่าน 16-bit unit (ldrh), อ่าน key byte จากอีก buffer (ldrb), ทำ XOR (eor) และเขียนกลับเป็น 16-bit unit (strh) เมื่อผลไม่เป็นศูนย์; ตัวชี้ข้อมูลขยับ 4 bytes ต่อรอบ และ key pointer ขยับ 1 byte ต่อรอบ.
+- มีการเรียก JNI หลายตำแหน่งผ่าน function table; ยังไม่ระบุชื่อ JNI function จาก offset เพียงอย่างเดียว.
+
+**Unknown**
+- ยังไม่ทราบแหล่งที่มาของ key buffer, สูตรคำนวณ index อย่างครบถ้วน, ความหมายของ UTF-16 buffer, string literals ที่ถูกส่งเข้า JNI และผลลัพธ์ที่ caller คาดหวัง.
+- ห้ามสรุปว่าเป็น cipher มาตรฐานหรืออ้างระดับความปลอดภัยจาก XOR loop เพียงอย่างเดียว.
+
+### getAllJsonNative — file-read/error-handling path
+
+**Confirmed**
+- JNI function อยู่ที่ 0x3714.
+- เรียก setjmp@plt; ใน error branch เรียก JNI callback ที่รับ string constants แล้วกำหนดผลลัพธ์เป็น null.
+- ใน branch ที่มี input string ไม่เป็น null เรียก readFile@plt และส่งผลกลับ Java.
+- มี longjmp@plt ใน branch ที่ input เป็น null หลังการตั้ง jump context.
+
+**Unknown**
+- ยังไม่ทราบไฟล์ที่อ่าน, รูปแบบข้อมูล, ความหมายของ arguments ที่ส่งให้ readFile หรือว่าเนื้อหาเป็น JSON จริงหรือไม่. ชื่อ getAllJsonNative เพียงอย่างเดียวไม่เพียงพอที่จะยืนยัน data format.
+
+### JNI interpretation boundary
+
+Android JNI documentation อธิบายว่า JNIEnv เป็น interface ผ่าน function table; ดังนั้น indirect calls ผ่าน offset ใน assembly เป็นการเรียกผ่าน JNI table ได้ แต่การระบุชื่อ method ต้อง map offset กับ JNI specification/header และตรวจชนิด/ลำดับ arguments ให้ตรงกัน. เอกสารอ้างอิง: https://developer.android.com/ndk/guides/jni-tips
+
+### Updated Confirmed / Inferred / Unknown
+
+**Confirmed**
+- Native library มี Base64URL-style alphabet/decoder path.
+- decodeBytesNative มีการเรียก Base64URL-style decoder, ตรวจข้อความด้วย strstr/strchr และมี buffer/XOR operations ใน assembly ที่ตรวจ.
+- stringTwistNative แปลง low byte จาก Java UTF-16 code units ก่อนเรียก helper.
+- decryptDataAndConvertToString มี XOR ระหว่าง 16-bit data units กับ key bytes จากอีก buffer.
+- getAllJsonNative มี setjmp/longjmp error path และเรียก readFile ใน branch ปกติที่ตรวจ.
+
+**Inferred — ต้องตรวจเพิ่ม**
+- Native functions เหล่านี้น่าจะเป็นส่วนหนึ่งของ data/config/string decoding และ file access layer.
+- ชื่อ getAllJsonNative และ symbol names บ่งชี้เจตนาของผู้พัฒนา แต่ยังไม่ยืนยัน data format หรือ behavior ทั้งหมด.
+
+**Unknown / Research Required**
+- Java call sites และ caller-provided arguments ของ JNI methods ทั้งหมด.
+- Exact decode pipeline, marker/prefix rules, XOR key source/index semantics และ output contracts.
+- readFile implementation, file path source และ actual file contents.
+- ความสัมพันธ์ระหว่าง native decode path กับ download/media engine; ยังไม่มีหลักฐานว่าเป็น byte-transfer engine.
+
+### Next research steps
+
+1. ตรวจ Java call sites ของ decodeBytesNative, getAllJsonNative และ stringTwistNative เพื่อ map arguments/return values.
+2. ตรวจ disassembly รอบ 0x4460–0x4520 และ 0x4700–0x47e0 แบบเต็มเพื่อเข้าใจ branches ที่ strstr/strchr ใช้.
+3. ตรวจ readFile implementation และผู้เรียก โดยไม่เปิดเผย tokens, cookies หรือข้อมูล session.
+4. เชื่อม native decoder กับ Java decoder/config call chain ก่อนสรุปหน้าที่.
+5. ZIP bundle ที่ Termux กำลังสร้างยังไม่ใช่หลักฐานที่ตรวจแล้ว; ปรับ inventory หลังได้รับและตรวจไฟล์จริงเท่านั้น.
