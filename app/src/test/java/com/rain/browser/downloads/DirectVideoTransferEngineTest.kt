@@ -369,7 +369,7 @@ class DirectVideoTransferEngineTest {
         val payload = mp4Payload()
         val server = startServer(
             "HTTP/1.1 416 Range Not Satisfiable\r\n" +
-                "Content-Range: bytes */\${payload.size}\r\n" +
+                "Content-Range: bytes */${payload.size}\r\n" +
                 "Content-Type: video/mp4\r\n" +
                 "ETag: \"v1\"\r\n" +
                 "Content-Length: 0\r\nConnection: close\r\n\r\n"
