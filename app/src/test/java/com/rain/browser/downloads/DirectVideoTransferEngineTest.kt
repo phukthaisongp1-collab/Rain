@@ -429,6 +429,41 @@ class DirectVideoTransferEngineTest {
     }
 
     @Test
+    fun cancellationDuringTransferStopsFurtherFileWritesAndCannotSucceed() {
+        val payload = ByteArray(32 * 1024).also {
+            "ftyp".toByteArray().copyInto(it, 4)
+        }
+        val server = startServer(response(200, payload, "video/mp4"))
+        val directory = Files.createTempDirectory("rain-direct-cancel").toFile()
+        val cancellation = MediaRequestCancellation()
+        try {
+            val staging = File(directory, "video.mp4.part")
+            var bytesAtCancellation = -1L
+            assertThrows(java.io.InterruptedIOException::class.java) {
+                DirectVideoTransferEngine(allowLoopbackForTests = true).transfer(
+                    sourceUrl = server.url + "/video.mp4",
+                    stagingFile = staging,
+                    managedDirectory = directory,
+                    expectedMimeType = "video/mp4",
+                    cancellation = cancellation
+                ) { bytes, _, _, _ ->
+                    if (bytesAtCancellation < 0L) {
+                        bytesAtCancellation = bytes
+                        cancellation.cancel()
+                    }
+                }
+            }
+
+            assertTrue(bytesAtCancellation > 0L)
+            assertEquals(bytesAtCancellation, staging.length())
+            assertTrue(staging.length() < payload.size.toLong())
+        } finally {
+            server.close()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun interruptedResponseCannotReturnSuccessfulTransferResult() {
         val payload = mp4Payload()
         val rawResponse = (
