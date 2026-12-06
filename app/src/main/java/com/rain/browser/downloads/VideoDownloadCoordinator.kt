@@ -66,106 +66,123 @@ class VideoDownloadCoordinator(
             requestContext.tabId.isNotBlank()
         ) { "Authorized media context is invalid." }
 
-        val metadata = try {
-            directEngine.probe(
-                sourceUrl = sourceUrl,
-                userAgent = userAgent,
-                requestContext = requestContext
-            )
-        } catch (error: AuthorizationRequiredException) {
-            repository.markNeedsAuthorization(record.id)
-            throw error
-        } catch (error: SourceExpiredException) {
-            repository.markSourceExpired(record.id)
-            throw error
-        } catch (error: RedirectRejectedException) {
-            repository.markRedirectRejected(record.id)
-            throw error
-        } catch (error: Exception) {
-            repository.markFailed(record.id, safeError(error))
-            throw error
-        }
-        val mime = metadata.mimeType
-        val extension = VideoContainerValidator.extensionForMime(mime)
-            ?: throw IllegalArgumentException("The validated video MIME type has no supported file extension.")
-        if (!managedDirectory.exists() && !managedDirectory.mkdirs()) {
-            repository.markFailed(record.id, "Unable to create RAIN video storage.")
-            throw IllegalStateException("Unable to create RAIN video storage.")
-        }
-        check(managedDirectory.isDirectory) { "RAIN video storage is not a directory." }
-        val expectedDirectory = appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-            ?.let { File(it, "RAIN").canonicalFile }
-            ?: throw IllegalStateException("RAIN video storage is unavailable.")
-        if (!allowLoopbackForTests && managedDirectory.canonicalFile != expectedDirectory) {
-            throw IllegalStateException("Video storage does not match RAIN-managed Movies storage.")
-        }
-        val destination = File(managedDirectory, "rain-video-${record.id}.$extension")
-        val stagingFile = ManagedVideoFileReplacement.stagingFile(destination)
-        check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, destination) &&
-            ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingFile)
-        ) { "Video destination is outside RAIN-managed storage." }
-        check(ManagedVideoFileReplacement.restoreBackupIfNeeded(destination, managedDirectory)) {
-            throw IllegalStateException("Unable to recover the previous managed video file.")
-        }
-
-        val canResume = record.bytesDownloaded > 0L &&
-            stagingFile.isFile &&
-            stagingFile.length() == record.bytesDownloaded &&
-            (record.etag.isNotBlank() || record.lastModified.isNotBlank())
-        if (!canResume) {
-            check(ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)) {
-                throw IllegalStateException("Unable to remove an incomplete temporary video file.")
-            }
-        }
-        val resumeOffset = if (canResume) record.bytesDownloaded else 0L
-        val requiredStorageBytes = if (metadata.contentLength >= 0L) {
-            if (metadata.contentLength > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
-                Long.MAX_VALUE
-            } else metadata.contentLength + STORAGE_SAFETY_MARGIN_BYTES
-        } else UNKNOWN_SIZE_MINIMUM_FREE_BYTES
-        if (managedDirectory.usableSpace < requiredStorageBytes) {
-            repository.markPausedForStorage(record.id, "พื้นที่จัดเก็บไม่เพียงพอ กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง")
-            throw IllegalStateException("พื้นที่จัดเก็บไม่เพียงพอ")
-        }
-        if (record.filePath.isNotBlank() &&
-            runCatching { File(record.filePath).canonicalFile != destination.canonicalFile }.getOrDefault(true)
-        ) {
-            runCatching {
-                ManagedVideoFileReplacement.deleteStagingFile(File(record.filePath), managedDirectory)
-            }
-        }
-        if (repository.startDirectTransfer(
-                id = record.id,
-                destination = destination,
-                totalBytes = metadata.contentLength,
-                resumeOffset = resumeOffset,
-                etag = if (canResume) record.etag else metadata.etag,
-                lastModified = if (canResume) record.lastModified else metadata.lastModified,
-                mimeType = mime
-            ) == null
-        ) {
-            repository.markFailed(record.id, "Unable to persist the Direct Video transfer state.")
-            throw IllegalStateException("Unable to persist the Direct Video transfer state.")
-        }
-
-        val job = DirectJob(MediaRequestCancellation()).apply {
-            snapshot = TransferSnapshot(
-                VideoStatus.DOWNLOADING,
-                resumeOffset,
-                metadata.contentLength
-            )
-        }
+        val job = DirectJob(MediaRequestCancellation())
         check(directJobs.putIfAbsent(record.id, job) == null) {
             "A Direct Video transfer is already active for this record."
         }
+        var destination: File? = null
+        var stagingFile: File? = null
 
         try {
+            val metadata = try {
+                directEngine.probe(
+                    sourceUrl = sourceUrl,
+                    userAgent = userAgent,
+                    requestContext = requestContext,
+                    cancellation = job.cancellation
+                ).also { job.cancellation.throwIfCancelled() }
+            } catch (error: Exception) {
+                when {
+                    job.cancellation.isCancelled -> {
+                        repository.markCanceled(record.id)
+                        job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+                    }
+                    error is AuthorizationRequiredException -> {
+                        repository.markNeedsAuthorization(record.id)
+                        job.snapshot = TransferSnapshot(VideoStatus.NEEDS_AUTHORIZATION, 0L, -1L, "ต้องยืนยันสิทธิ์การเข้าถึงแหล่งวิดีโออีกครั้ง")
+                    }
+                    error is SourceExpiredException -> {
+                        repository.markSourceExpired(record.id)
+                        job.snapshot = TransferSnapshot(VideoStatus.SOURCE_EXPIRED, 0L, -1L, "ลิงก์วิดีโอหมดอายุ กรุณาตรวจจับแหล่งสื่อใหม่")
+                    }
+                    error is RedirectRejectedException -> {
+                        repository.markRedirectRejected(record.id)
+                        job.snapshot = TransferSnapshot(VideoStatus.REDIRECT_REJECTED, 0L, -1L, "ปฏิเสธการเปลี่ยนเส้นทางที่ไม่ปลอดภัย")
+                    }
+                    else -> {
+                        repository.markFailed(record.id, safeError(error))
+                        job.snapshot = TransferSnapshot(VideoStatus.FAILED, 0L, -1L, safeError(error))
+                    }
+                }
+                throw error
+            }
+
+            val mime = metadata.mimeType
+            val extension = VideoContainerValidator.extensionForMime(mime)
+                ?: throw IllegalArgumentException("The validated video MIME type has no supported file extension.")
+            if (!managedDirectory.exists() && !managedDirectory.mkdirs()) {
+                throw IllegalStateException("Unable to create RAIN video storage.")
+            }
+            check(managedDirectory.isDirectory) { "RAIN video storage is not a directory." }
+            val expectedDirectory = appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+                ?.let { File(it, "RAIN").canonicalFile }
+                ?: throw IllegalStateException("RAIN video storage is unavailable.")
+            if (!allowLoopbackForTests && managedDirectory.canonicalFile != expectedDirectory) {
+                throw IllegalStateException("Video storage does not match RAIN-managed Movies storage.")
+            }
+
+            val targetFile = File(managedDirectory, "rain-video-\${record.id}.$extension")
+            destination = targetFile
+            val targetStaging = ManagedVideoFileReplacement.stagingFile(targetFile)
+            stagingFile = targetStaging
+            check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, targetFile) &&
+                ManagedVideoPathPolicy.isManagedFile(managedDirectory, targetStaging)
+            ) { "Video destination is outside RAIN-managed storage." }
+            check(ManagedVideoFileReplacement.restoreBackupIfNeeded(targetFile, managedDirectory)) {
+                throw IllegalStateException("Unable to recover the previous managed video file.")
+            }
+
+            val canResume = record.bytesDownloaded > 0L &&
+                record.filePath.isNotBlank() &&
+                runCatching { File(record.filePath).canonicalFile == targetFile.canonicalFile }.getOrDefault(false) &&
+                targetStaging.isFile &&
+                targetStaging.length() == record.bytesDownloaded &&
+                (record.etag.isNotBlank() || record.lastModified.isNotBlank())
+            if (!canResume) {
+                check(ManagedVideoFileReplacement.deleteStagingFile(targetFile, managedDirectory)) {
+                    throw IllegalStateException("Unable to remove an incomplete temporary video file.")
+                }
+            }
+            val resumeOffset = if (canResume) record.bytesDownloaded else 0L
+            val requiredStorageBytes = if (metadata.contentLength >= 0L) {
+                if (metadata.contentLength > Long.MAX_VALUE - STORAGE_SAFETY_MARGIN_BYTES) {
+                    Long.MAX_VALUE
+                } else metadata.contentLength + STORAGE_SAFETY_MARGIN_BYTES
+            } else UNKNOWN_SIZE_MINIMUM_FREE_BYTES
+            if (managedDirectory.usableSpace < requiredStorageBytes) {
+                repository.markPausedForStorage(
+                    record.id,
+                    "พื้นที่จัดเก็บไม่เพียงพอ กรุณาเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง"
+                )
+                job.snapshot = TransferSnapshot(VideoStatus.PAUSED_STORAGE, 0L, metadata.contentLength)
+                throw IllegalStateException("พื้นที่จัดเก็บไม่เพียงพอ")
+            }
+            if (record.filePath.isNotBlank() &&
+                runCatching { File(record.filePath).canonicalFile != targetFile.canonicalFile }.getOrDefault(true)
+            ) {
+                runCatching {
+                    ManagedVideoFileReplacement.deleteStagingFile(File(record.filePath), managedDirectory)
+                }
+            }
+            job.cancellation.throwIfCancelled()
+            if (repository.startDirectTransfer(
+                    id = record.id,
+                    destination = targetFile,
+                    totalBytes = metadata.contentLength,
+                    resumeOffset = resumeOffset,
+                    etag = if (canResume) record.etag else metadata.etag,
+                    lastModified = if (canResume) record.lastModified else metadata.lastModified,
+                    mimeType = mime
+                ) == null
+            ) throw IllegalStateException("Unable to persist the Direct Video transfer state.")
+
+            job.snapshot = TransferSnapshot(VideoStatus.DOWNLOADING, resumeOffset, metadata.contentLength)
             directExecutor.execute {
                 try {
                     fun transfer(offset: Long): DirectVideoTransferEngine.Result =
                         directEngine.transfer(
                             sourceUrl = sourceUrl,
-                            stagingFile = stagingFile,
+                            stagingFile = targetStaging,
                             managedDirectory = managedDirectory,
                             expectedMimeType = mime,
                             userAgent = userAgent,
@@ -193,7 +210,7 @@ class VideoDownloadCoordinator(
                         transfer(resumeOffset)
                     } catch (_: ResumeRejectedException) {
                         if (resumeOffset <= 0L) throw ResumeRejectedException()
-                        check(ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)) {
+                        check(ManagedVideoFileReplacement.deleteStagingFile(targetFile, managedDirectory)) {
                             throw IllegalStateException("Unable to safely restart the video transfer.")
                         }
                         transfer(0L)
@@ -210,12 +227,12 @@ class VideoDownloadCoordinator(
                         "Unable to enter video verification state."
                     }
                     val durationMs = if (allowLoopbackForTests) 0L else
-                        VideoMediaInspector.inspect(stagingFile).durationMs
-                    val checksum = VideoChecksum.sha256(stagingFile)
-                    ManagedVideoFileReplacement.promote(stagingFile, destination, managedDirectory)
+                        VideoMediaInspector.inspect(targetStaging).durationMs
+                    val checksum = VideoChecksum.sha256(targetStaging)
+                    ManagedVideoFileReplacement.promote(targetStaging, targetFile, managedDirectory)
                     val pending = repository.markFilePendingPlaybackValidation(
                         id = record.id,
-                        file = destination,
+                        file = targetFile,
                         mimeType = result.mimeType,
                         checksumSha256 = checksum,
                         durationMs = durationMs
@@ -230,24 +247,24 @@ class VideoDownloadCoordinator(
                     repository.markNeedsAuthorization(record.id)
                     job.snapshot = TransferSnapshot(
                         VideoStatus.NEEDS_AUTHORIZATION,
-                        record.bytesDownloaded,
-                        record.sizeBytes,
+                        repository.get(record.id)?.bytesDownloaded ?: 0L,
+                        repository.get(record.id)?.sizeBytes ?: -1L,
                         "ต้องยืนยันสิทธิ์การเข้าถึงแหล่งวิดีโออีกครั้ง"
                     )
                 } catch (_: SourceExpiredException) {
                     repository.markSourceExpired(record.id)
                     job.snapshot = TransferSnapshot(
                         VideoStatus.SOURCE_EXPIRED,
-                        record.bytesDownloaded,
-                        record.sizeBytes,
+                        repository.get(record.id)?.bytesDownloaded ?: 0L,
+                        repository.get(record.id)?.sizeBytes ?: -1L,
                         "ลิงก์วิดีโอหมดอายุ กรุณาตรวจจับแหล่งสื่อใหม่"
                     )
                 } catch (_: RedirectRejectedException) {
                     repository.markRedirectRejected(record.id)
                     job.snapshot = TransferSnapshot(
                         VideoStatus.REDIRECT_REJECTED,
-                        record.bytesDownloaded,
-                        record.sizeBytes,
+                        repository.get(record.id)?.bytesDownloaded ?: 0L,
+                        repository.get(record.id)?.sizeBytes ?: -1L,
                         "ปฏิเสธการเปลี่ยนเส้นทางที่ไม่ปลอดภัย"
                     )
                 } catch (_: DirectTransferStorageException) {
@@ -270,7 +287,7 @@ class VideoDownloadCoordinator(
                         )
                     } else {
                         repository.markCanceled(record.id)
-                        ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
+                        ManagedVideoFileReplacement.deleteStagingFile(targetFile, managedDirectory)
                         job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
                     }
                 } catch (error: Exception) {
@@ -283,7 +300,7 @@ class VideoDownloadCoordinator(
                         )
                     } else if (job.cancellation.isCancelled) {
                         repository.markCanceled(record.id)
-                        ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
+                        ManagedVideoFileReplacement.deleteStagingFile(targetFile, managedDirectory)
                         job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
                     } else {
                         repository.markFailed(record.id, safeError(error))
@@ -300,8 +317,16 @@ class VideoDownloadCoordinator(
             }
         } catch (error: Exception) {
             directJobs.remove(record.id, job)
-            job.cancellation.cancel()
-            repository.markFailed(record.id, safeError(error))
+            if (job.cancellation.isCancelled) {
+                repository.markCanceled(record.id)
+                destination?.let { ManagedVideoFileReplacement.deleteStagingFile(it, managedDirectory) }
+                job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+            } else {
+                val latest = repository.get(record.id)
+                if (latest?.status == VideoStatus.QUEUED) {
+                    repository.markFailed(record.id, safeError(error))
+                }
+            }
             throw error
         }
     }
