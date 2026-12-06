@@ -1,6 +1,6 @@
 # SPEC-01 — Phase 1: Detection-to-Download Integration
 
-**Status:** `WAITING_APPROVAL` · **Depends on:** ARC-01 approval · **Implementation:** NOT AUTHORIZED
+**Status:** `APPROVED` · **Depends on:** ARC-01 approval · **Implementation:** AUTHORIZED
 
 ## 1. Objective
 แยกการตรวจพบสื่อเพื่อดาวน์โหลดออกจาก Online/RAIN Player handoff และสร้าง Candidate flow กลางที่ให้ผู้ใช้เลือกก่อนสร้าง Download Task โดยไม่เปลี่ยนพฤติกรรมการเล่นวิดีโอของเว็บไซต์
