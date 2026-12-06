@@ -405,8 +405,8 @@ internal class DirectVideoTransferEngine(
                         ?: VideoContainerValidator.mimeTypeForContainer(container)
                         ?: VideoContainerValidator.mimeTypeForPath(currentUrl.substringBefore('?'))
                         ?: throw IOException("Video container is not supported.")
-                    require(VideoContainerValidator.matchesMime(mimeType, container)) {
-                        "Video response content does not match its declared container type."
+                    if (!VideoContainerValidator.matchesMime(mimeType, container)) {
+                        throw IOException("Video response content does not match its declared container type.")
                     }
                     return Result(
                         mimeType = mimeType,
