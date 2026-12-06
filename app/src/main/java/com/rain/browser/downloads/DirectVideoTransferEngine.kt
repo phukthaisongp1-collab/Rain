@@ -156,8 +156,8 @@ internal class DirectVideoTransferEngine(
                     }
                     val container = VideoContainerValidator.detect(prefix)
                     val mimeType = normalizedMime
-                        ?: VideoContainerValidator.mimeTypeForPath(URI(currentUrl).path)
                         ?: VideoContainerValidator.mimeTypeForContainer(container)
+                        ?: VideoContainerValidator.mimeTypeForPath(URI(currentUrl).path)
                         ?: throw IOException("Video container is not supported.")
                     if (!VideoContainerValidator.matchesMime(mimeType, container)) {
                         throw IOException("Video response content does not match its declared container type.")
@@ -400,14 +400,14 @@ internal class DirectVideoTransferEngine(
                     val container = VideoContainerValidator.detect(prefix)
                     val mimeType = normalizedResponseMime
                         ?: normalizedExpectedMime
-                        ?: VideoContainerValidator.mimeTypeForPath(currentUrl.substringBefore('?'))
                         ?: VideoContainerValidator.mimeTypeForContainer(container)
+                        ?: VideoContainerValidator.mimeTypeForPath(currentUrl.substringBefore('?'))
                         ?: throw IOException("Video container is not supported.")
                     require(VideoContainerValidator.matchesMime(mimeType, container)) {
                         "Video response content does not match its declared container type."
                     }
                     return Result(
-                            mimeType = mimeType,
+                        mimeType = mimeType,
                         bytesWritten = stagingFile.length(),
                         totalBytes = totalBytes,
                         etag = response.header("ETag").orEmpty().take(MAX_HEADER_LENGTH),
