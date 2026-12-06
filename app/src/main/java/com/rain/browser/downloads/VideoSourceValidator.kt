@@ -3,8 +3,6 @@ package com.rain.browser.downloads
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
-import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
@@ -73,10 +71,11 @@ object VideoSourceValidator {
         rawUrl: String,
         allowLoopbackForTests: Boolean = false,
         requestHeaders: Map<String, String> = emptyMap(),
-        cancellation: MediaRequestCancellation? = null
+        cancellation: MediaRequestCancellation? = null,
+        authorizedContext: AuthorizedMediaRequestContext? = null
     ): ValidatedSource {
         if (!allowLoopbackForTests) {
-            return validateWithSecureTransport(rawUrl, requestHeaders, cancellation)
+            return validateWithSecureTransport(rawUrl, requestHeaders, cancellation, authorizedContext)
         }
         var current = validatePublicUrl(rawUrl, allowLoopbackForTests)
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
@@ -190,7 +189,8 @@ object VideoSourceValidator {
     private fun validateWithSecureTransport(
         rawUrl: String,
         requestHeaders: Map<String, String>,
-        cancellation: MediaRequestCancellation?
+        cancellation: MediaRequestCancellation?,
+        authorizedContext: AuthorizedMediaRequestContext?
     ): ValidatedSource {
         val source = validatePublicUrl(rawUrl, allowLoopbackForTests = false)
         cancellation?.throwIfCancelled()
@@ -199,7 +199,8 @@ object VideoSourceValidator {
             maximumBytes = CONTAINER_PREFIX_BYTES,
             accept = "video/*",
             requestHeaders = requestHeaders,
-            cancellation = cancellation
+            cancellation = cancellation,
+            authorizedContext = authorizedContext
         )
         require(response.statusCode == HttpURLConnection.HTTP_OK ||
             response.statusCode == HttpURLConnection.HTTP_PARTIAL
@@ -259,8 +260,6 @@ object VideoSourceValidator {
             "Video source URL must not contain embedded credentials or fragments.")
         val host = uri.host?.lowercase(Locale.ROOT)
             ?: throw MediaSourceSecurityException("Video source URL has no valid host.")
-        requireMediaSourceSecurity(!containsSensitiveQueryParameter(uri),
-            "Tokenized or credential-bearing media URLs are not supported.")
         requireMediaSourceSecurity(
             host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local") ||
                 allowLoopbackForTests && host == "localhost",
@@ -279,24 +278,6 @@ object VideoSourceValidator {
         return uri
     }
 
-    private fun containsSensitiveQueryParameter(uri: URI): Boolean {
-        val blocked = setOf(
-            "token", "access_token", "auth", "authorization", "key",
-            "signature", "sig", "policy", "credential", "session", "cookie",
-            "jwt", "api_key", "apikey", "hdnea", "hdnts", "sessionid",
-            "password", "pass", "key_pair_id", "x_amz_signature",
-            "x_amz_credential", "x_amz_security_token"
-        )
-        return uri.rawQuery.orEmpty().split('&').any { component ->
-            val rawName = component.substringBefore('=')
-            val decodedName = runCatching {
-                URLDecoder.decode(rawName, StandardCharsets.UTF_8.name())
-            }.getOrDefault(rawName)
-            val normalizedName = decodedName.lowercase(Locale.ROOT).replace('-', '_')
-            normalizedName in blocked || normalizedName.endsWith("_token") ||
-                normalizedName.endsWith("token") || normalizedName.contains("signature")
-        }
-    }
 
     private val BLOCKED_EXTERNAL_CONTENT_TYPES = setOf(
         "text/html",
