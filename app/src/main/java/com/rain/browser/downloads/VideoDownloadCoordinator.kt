@@ -31,9 +31,9 @@ class VideoDownloadCoordinator(
     private val appContext = context.applicationContext
     private val downloadManager: DownloadManager =
         appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    private val directExecutor = Executors.newCachedThreadPool()
+    private val directExecutor = DIRECT_EXECUTOR
     private val directEngine = DirectVideoTransferEngine(allowLoopbackForTests)
-    private val directJobs = ConcurrentHashMap<String, DirectJob>()
+    private val directJobs = ACTIVE_DIRECT_JOBS
 
     private class DirectJob(val cancellation: MediaRequestCancellation) {
         @Volatile var snapshot = TransferSnapshot(VideoStatus.DOWNLOADING, 0L, -1L)
@@ -228,13 +228,19 @@ class VideoDownloadCoordinator(
                     ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
                     job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
                 } catch (error: Exception) {
-                    repository.markFailed(record.id, safeError(error))
-                    job.snapshot = TransferSnapshot(
-                        VideoStatus.FAILED,
-                        repository.get(record.id)?.bytesDownloaded ?: 0L,
-                        repository.get(record.id)?.sizeBytes ?: -1L,
-                        safeError(error)
-                    )
+                    if (job.cancellation.isCancelled) {
+                        repository.markCanceled(record.id)
+                        ManagedVideoFileReplacement.deleteStagingFile(destination, managedDirectory)
+                        job.snapshot = TransferSnapshot(VideoStatus.CANCELED, 0L, -1L)
+                    } else {
+                        repository.markFailed(record.id, safeError(error))
+                        job.snapshot = TransferSnapshot(
+                            VideoStatus.FAILED,
+                            repository.get(record.id)?.bytesDownloaded ?: 0L,
+                            repository.get(record.id)?.sizeBytes ?: -1L,
+                            safeError(error)
+                        )
+                    }
                 } finally {
                     directJobs.remove(record.id, job)
                 }
@@ -799,6 +805,8 @@ class VideoDownloadCoordinator(
         private const val WAITING_FOR_NETWORK = "WAITING_FOR_NETWORK"
         const val MAX_USER_AGENT_LENGTH = 512
         const val MAX_VALIDATOR_HEADER_LENGTH = 1_024
+        private val DIRECT_EXECUTOR = Executors.newCachedThreadPool()
+        private val ACTIVE_DIRECT_JOBS = ConcurrentHashMap<String, DirectJob>()
         val ACTIVE_STATUSES = setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
         val IPV4_LITERAL = Regex("^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$")
     }
