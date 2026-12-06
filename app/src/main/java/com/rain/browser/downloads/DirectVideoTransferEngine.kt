@@ -36,7 +36,6 @@ internal class DirectVideoTransferEngine(
     private val allowLoopbackForTests: Boolean = false
 ) {
     data class Result(
-        val finalUrl: String,
         val mimeType: String,
         val bytesWritten: Long,
         val totalBytes: Long,
@@ -72,7 +71,6 @@ internal class DirectVideoTransferEngine(
     }
 
     data class Metadata(
-        val finalUrl: String,
         val mimeType: String,
         val contentLength: Long,
         val etag: String,
@@ -171,7 +169,6 @@ internal class DirectVideoTransferEngine(
                         throw IOException("Video response is too small to contain a supported container.")
                     }
                     return Metadata(
-                        finalUrl = currentUrl,
                         mimeType = mimeType,
                         contentLength = totalBytes,
                         etag = response.header("ETag").orEmpty().take(MAX_HEADER_LENGTH),
@@ -398,8 +395,7 @@ internal class DirectVideoTransferEngine(
                         "Video response content does not match its declared container type."
                     }
                     return Result(
-                        finalUrl = currentUrl,
-                        mimeType = mimeType,
+                            mimeType = mimeType,
                         bytesWritten = stagingFile.length(),
                         totalBytes = totalBytes,
                         etag = response.header("ETag").orEmpty().take(MAX_HEADER_LENGTH),
