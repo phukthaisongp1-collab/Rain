@@ -104,10 +104,9 @@ internal class AuthorizedMediaRequestContext private constructor(
             val mediaOrigin = parseOrigin(mediaUrl)
                 ?: throw IllegalArgumentException("Media URL must use HTTP(S) and contain a valid host.")
             val pageOrigin = parseOrigin(pageUrl)
-            val observedOrigin = observedRequestUrl?.let(::parseOrigin)
             val authorization = if (
-                observedOrigin != null &&
-                mediaOrigin.matches(observedOrigin) &&
+                observedRequestUrl != null &&
+                sameExactUrl(observedRequestUrl, mediaUrl) &&
                 observedAuthorization != null &&
                 observedAuthorization.length <= MAX_AUTHORIZATION_LENGTH &&
                 isSafeHeaderValue(observedAuthorization)
@@ -131,6 +130,18 @@ internal class AuthorizedMediaRequestContext private constructor(
                 createdAtMillis = nowMillis,
                 expiresAtMillis = expiresAt
             )
+        }
+
+        private fun sameExactUrl(firstUrl: String, secondUrl: String): Boolean {
+            val firstUri = runCatching { URI(firstUrl.trim()).normalize() }.getOrNull() ?: return false
+            val secondUri = runCatching { URI(secondUrl.trim()).normalize() }.getOrNull() ?: return false
+            val firstOrigin = parseOrigin(firstUrl) ?: return false
+            val secondOrigin = parseOrigin(secondUrl) ?: return false
+            return firstOrigin.matches(secondOrigin) &&
+                firstUri.rawPath.orEmpty().ifEmpty { "/" } ==
+                secondUri.rawPath.orEmpty().ifEmpty { "/" } &&
+                firstUri.rawQuery == secondUri.rawQuery &&
+                firstUri.rawFragment == secondUri.rawFragment
         }
 
         internal fun parseOrigin(rawUrl: String): Origin? {
