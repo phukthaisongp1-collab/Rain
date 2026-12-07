@@ -329,6 +329,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                     QueueTaskState.RUNNING,
                     QueueTaskState.VERIFYING,
                     QueueTaskState.QUEUED,
+                    QueueTaskState.SCHEDULED,
                     QueueTaskState.PAUSED
                 )
             ) return@runInTransaction false
@@ -360,7 +361,8 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                     QueueTaskState.VERIFYING,
                     QueueTaskState.PENDING_PLAYER_VALIDATION,
                     QueueTaskState.PAUSED,
-                    QueueTaskState.QUEUED
+                    QueueTaskState.QUEUED,
+                    QueueTaskState.SCHEDULED
                 )
             ) return@runInTransaction false
             val values = ContentValues().apply {
