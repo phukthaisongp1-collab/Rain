@@ -215,7 +215,7 @@ internal class DashDownloadEngine(
         writeSynced(file, JSONObject().put("files", entries).toString().toByteArray(Charsets.UTF_8))
     }
 
-    private fun buildLocalManifest(
+    internal fun buildLocalManifest(
         manifest: DashManifest,
         video: DashRepresentation,
         audio: DashRepresentation,
@@ -225,15 +225,22 @@ internal class DashDownloadEngine(
         fun escape(value: String) = value.replace("&", "&amp;").replace("\"", "&quot;")
             .replace("<", "&lt;").replace(">", "&gt;")
         fun adaptation(item: DashRepresentation, files: List<File>, content: String): String {
+            require(files.size == item.segments.size + 1) {
+                "DASH local package segment count does not match the selected Representation."
+            }
             val init = content + "/" + files.first().name
-            val segments = files.drop(1).mapIndexed { index, file ->
+            val timeline = item.segments.joinToString("") { segment ->
+                "<S t=\"" + segment.time + "\" d=\"" + segment.duration + "\"/>"
+            }
+            val segments = files.drop(1).map { file ->
                 "<SegmentURL media=\"" + content + "/" + escape(file.name) + "\"/>"
             }.joinToString("")
             return "<AdaptationSet contentType=\"" + content + "\" mimeType=\"" + escape(item.mimeType) +
                 "\" lang=\"" + escape(item.language) + "\"><Representation id=\"" + escape(item.id) +
                 "\" bandwidth=\"" + item.bandwidth + "\" codecs=\"" + escape(item.codecs) +
-                "\" mimeType=\"" + escape(item.mimeType) + "\"><SegmentList><Initialization sourceURL=\"" +
-                init + "\"/>" + segments +
+                "\" mimeType=\"" + escape(item.mimeType) + "\"><SegmentList timescale=\"" + item.timescale +
+                "\"><Initialization sourceURL=\"" + init + "\"/><SegmentTimeline>" + timeline +
+                "</SegmentTimeline>" + segments +
                 "</SegmentList></Representation></AdaptationSet>"
         }
         val durationSeconds = manifest.durationMs / 1000L
