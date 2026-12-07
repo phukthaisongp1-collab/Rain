@@ -48,7 +48,7 @@ jobs:
           fi
       - name: Run lint, debug build, and all unit tests
         run: ./gradlew --no-daemon --stacktrace lint assembleDebug testDebugUnitTest
-      - name: Run Android 16 queue instrumentation only
+      - name: Run Android 16 queue instrumentation with KVM
         if: steps.kvm.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -72,9 +72,32 @@ jobs:
               timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
             fi
             exit "$test_status"
-      - name: Report skipped queue instrumentation
+      - name: Run Android 16 queue instrumentation with bounded TCG fallback
         if: steps.kvm.outputs.available != 'true'
-        run: echo "Queue instrumentation was not run because this runner has no usable /dev/kvm. Build and JVM unit-test results remain valid; Phase 4 instrumentation remains pending." >> "$GITHUB_STEP_SUMMARY"
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          disable-linux-hw-accel: true
+          emulator-boot-timeout: 600
+          script: |
+            set +e
+            mkdir -p artifacts/queue
+            timeout 12m ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
+            test_status=$?
+            adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
+            adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
+            adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
+            adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
+            if [[ "$test_status" -ne 0 ]]; then
+              timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
+            fi
+            exit "$test_status"
       - name: Upload Phase 4 queue reports and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
