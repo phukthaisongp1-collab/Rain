@@ -41,9 +41,10 @@
 ## 3. CI history and current verification
 
 - Run #149 (`47826086732`) completed as **cancelled**. Build, lint, unit tests, queue instrumentation and WebView instrumentation steps were marked successful, but diagnostics were still running and no artifacts were uploaded.
-- Run #150 (`47847471722`) was started after hardening the workflow; it runs the previous source commit before the FIFO and migration-test additions.
-- Runs #151–#154 were superseded while the latest branch commits were pushed. This is expected for pending runs in the same GitHub Actions concurrency group; the active run was not replaced.
-- Run #155 (`47848035825`) targets the latest source commit, including FIFO and migration coverage. Its result must be checked before claiming CI acceptance.
+- Run #150 (`47847471722`) is still active on the pre-FIFO/migration-test source. Its lint, debug build and unit-test step passed; the isolated WebView diagnostic passed and uploaded its artifact. Android 16 queue instrumentation is running.
+- Ad hoc Run #3 (`47847481242`) passed its Android 16 queue instrumentation step; diagnostic capture/upload is still running.
+- Runs #151–#161 were superseded while the branch received the FIFO, concurrency, migration and runtime UIDT test additions. The active Run #150 was not cancelled.
+- Run #162 (`47848931317`) targets the latest source commit, including simultaneous-worker concurrency, FIFO, SQLite migration-preservation and Android 16 UIDT runtime tests. It is pending behind the active run and is the required final CI evidence.
 
 Workflow hardening committed:
 - Increase job timeout to 50 minutes.
@@ -53,8 +54,8 @@ Workflow hardening committed:
 
 ## 4. Remaining closeout gates
 
-1. Run #155 must finish successfully and upload the queue reports/artifacts.
-2. Inspect the unit-test and Android 16 instrumentation reports, including the new FIFO and SQLite migration tests.
+1. Run #162 must finish successfully and upload the queue reports/artifacts.
+2. Inspect the unit-test and Android 16 instrumentation reports, including the new concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
 3. Confirm there are no missing reports or unresolved critical failures.
 4. Record final test counts and artifact links here and in the Master Plan.
 5. Keep physical-device acceptance separate; do not uninstall, clear data, or test on the owner's phone during Phase 4.
