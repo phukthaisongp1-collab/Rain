@@ -75,8 +75,10 @@ class DownloadQueueManager(
             stagingPath = "",
             finalPath = ""
         )
-        if (task.state == com.rain.browser.data.QueueTaskState.PAUSED) {
-            check(queueRepository.retry(task.taskId)) { "Unable to resume the paused queue task." }
+        if (task.state in RESUMABLE_QUEUE_STATES &&
+            task.state != com.rain.browser.data.QueueTaskState.QUEUED
+        ) {
+            check(queueRepository.retry(task.taskId)) { "Unable to resume the HLS queue task." }
         }
         DownloadQueueRequestContextRegistry.putHls(
             record.id,
@@ -216,6 +218,72 @@ class DownloadQueueManager(
                 storage.close()
             }
         }
+
+        /**
+         * Reconciles queue work left active after process death without scheduling a new UIDT job.
+         * Request authorization is intentionally ephemeral, so tasks without a live request handle
+         * must wait for the user to authorize the source again.
+         */
+        fun reconcileInterruptedTasks(context: Context) {
+            val appContext = context.applicationContext
+            if (DownloadQueueJobService.hasActiveOrPendingJob(appContext)) return
+            val moviesDirectory = appContext.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
+            val storage = SqliteStorage(appContext)
+            try {
+                val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val queueRepository = DownloadQueueRepository(storage)
+                val interruptedStates = setOf(
+                    com.rain.browser.data.QueueTaskState.QUEUED,
+                    com.rain.browser.data.QueueTaskState.SCHEDULED,
+                    com.rain.browser.data.QueueTaskState.RUNNING,
+                    com.rain.browser.data.QueueTaskState.PAUSING,
+                    com.rain.browser.data.QueueTaskState.RETRY_WAIT,
+                    com.rain.browser.data.QueueTaskState.WAITING_FOR_NETWORK,
+                    com.rain.browser.data.QueueTaskState.VERIFYING
+                )
+
+                queueRepository.list(interruptedStates).forEach { task ->
+                    val hasRequestContext = when (task.engine) {
+                        QueueEngine.DIRECT -> DownloadQueueRequestContextRegistry.direct(task.videoId) != null
+                        QueueEngine.HLS -> DownloadQueueRequestContextRegistry.hls(task.videoId) != null
+                    }
+                    if (hasRequestContext) return@forEach
+
+                    val current = queueRepository.get(task.taskId) ?: return@forEach
+                    val record = videoRepository.get(task.videoId) ?: return@forEach
+                    when (record.status) {
+                        com.rain.browser.data.VideoStatus.READY -> {
+                            queueRepository.markReadyAfterPlayerValidation(task.taskId, current.generation)
+                            return@forEach
+                        }
+                        com.rain.browser.data.VideoStatus.PENDING_PLAYER_VALIDATION -> {
+                            queueRepository.markPendingPlayerValidation(task.taskId, current.generation)
+                            return@forEach
+                        }
+                        com.rain.browser.data.VideoStatus.NEEDS_AUTHORIZATION,
+                        com.rain.browser.data.VideoStatus.SOURCE_EXPIRED -> Unit
+                        else -> when (task.engine) {
+                            QueueEngine.HLS -> videoRepository.markHlsNeedsAuthorization(record.id)
+                            QueueEngine.DIRECT -> videoRepository.markNeedsAuthorization(record.id)
+                        }
+                    }
+
+                    val latest = queueRepository.get(task.taskId) ?: return@forEach
+                    if (latest.state != com.rain.browser.data.QueueTaskState.NEEDS_AUTHORIZATION) {
+                        queueRepository.transition(
+                            taskId = latest.taskId,
+                            expectedState = latest.state,
+                            nextState = com.rain.browser.data.QueueTaskState.NEEDS_AUTHORIZATION,
+                            expectedGeneration = latest.generation,
+                            safeErrorCode = "PROCESS_RESTART_AUTH_REQUIRED"
+                        )
+                    }
+                }
+            } finally {
+                storage.close()
+            }
+        }
+
 
         fun decodeSelection(encoded: String): HlsStreamSelection? {
             if (encoded.isBlank()) return null
