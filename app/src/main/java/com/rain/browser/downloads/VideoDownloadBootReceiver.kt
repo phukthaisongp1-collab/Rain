@@ -28,7 +28,7 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                             .edit()
                             .putStringSet(PENDING_RESUME_IDS, emptySet())
-                            .apply()
+                            .commit()
                         return@Thread
                     }
                 val managedDirectory = File(moviesDirectory, "RAIN")
@@ -49,7 +49,9 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                                 repository.get(record.id)?.takeIf { it.status == VideoStatus.CANCELED }
                             }
                         }
-                        if (stopped?.status in setOf(VideoStatus.CANCELED, VideoStatus.NEEDS_AUTHORIZATION)) interruptedIds += record.id
+                        if (stopped?.status in setOf(VideoStatus.CANCELED, VideoStatus.NEEDS_AUTHORIZATION)) {
+                            interruptedIds += record.id
+                        }
                     }
 
                     val queueRepository = DownloadQueueRepository(storage)
@@ -85,10 +87,11 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                         }
                     }
 
-                    context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                    val persisted = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                         .edit()
                         .putStringSet(PENDING_RESUME_IDS, interruptedIds)
-                        .apply()
+                        .commit()
+                    check(persisted) { "Unable to persist reboot recovery state." }
                 } finally {
                     storage.close()
                 }
