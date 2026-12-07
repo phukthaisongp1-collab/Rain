@@ -489,19 +489,21 @@ class DownloadQueueJobService : JobService() {
                 return@synchronized JobScheduler.RESULT_SUCCESS
             }
             if (scheduler.getPendingJob(JOB_ID) != null) return@synchronized JobScheduler.RESULT_SUCCESS
-            val job = JobInfo.Builder(
+            val result = scheduler.schedule(buildJobInfo(context))
+            check(result == JobScheduler.RESULT_SUCCESS) {
+                "Android rejected the user-initiated download job. Keep RAIN visible and try again."
+            }
+            result
+        }
+
+        internal fun buildJobInfo(context: Context): JobInfo =
+            JobInfo.Builder(
                 JOB_ID,
                 ComponentName(context, DownloadQueueJobService::class.java)
             )
                 .setUserInitiated(true)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .build()
-            val result = scheduler.schedule(job)
-            check(result == JobScheduler.RESULT_SUCCESS) {
-                "Android rejected the user-initiated download job. Keep RAIN visible and try again."
-            }
-            result
-        }
 
         fun cancel(context: Context) {
             context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
