@@ -417,7 +417,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
             QueueTaskState.WAITING_FOR_NETWORK to setOf(QueueTaskState.QUEUED, QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.NEEDS_AUTHORIZATION),
             QueueTaskState.NEEDS_AUTHORIZATION to setOf(QueueTaskState.QUEUED, QueueTaskState.PAUSED, QueueTaskState.CANCELED),
             QueueTaskState.RETRY_WAIT to setOf(QueueTaskState.QUEUED, QueueTaskState.FAILED, QueueTaskState.CANCELED, QueueTaskState.NEEDS_AUTHORIZATION),
-            QueueTaskState.VERIFYING to setOf(QueueTaskState.PENDING_PLAYER_VALIDATION, QueueTaskState.PAUSED, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED, QueueTaskState.CANCELED),
+            QueueTaskState.VERIFYING to setOf(QueueTaskState.PENDING_PLAYER_VALIDATION, QueueTaskState.PAUSED, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED, QueueTaskState.CANCELED, QueueTaskState.NEEDS_AUTHORIZATION),
             QueueTaskState.PENDING_PLAYER_VALIDATION to setOf(QueueTaskState.READY, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED),
             QueueTaskState.PAUSED_STORAGE to setOf(QueueTaskState.QUEUED, QueueTaskState.CANCELED)
         )
