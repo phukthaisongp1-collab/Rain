@@ -425,6 +425,7 @@ class HlsDownloadService : Service() {
             }
             worker.shutdown()
         }
+        requestContexts.clear()
         serviceRunning = false
         super.onDestroy()
     }
