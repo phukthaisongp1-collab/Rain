@@ -49,7 +49,7 @@ class VideoDownloadBootReceiverTest {
     @Test
     fun rebootRequiresFreshAuthorizationAndDoesNotScheduleUidtAutomatically() {
         val record = videoRepository.enqueue(
-            url = "https://media.example/master.m3u8?token=private",
+            url = "https://media.example/master.m3u8",
             title = "Interrupted HLS",
             mimeType = HLS_MEDIA_MIME_TYPE,
             userConfirmedPermission = true,
