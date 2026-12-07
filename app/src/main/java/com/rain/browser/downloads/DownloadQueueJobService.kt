@@ -96,7 +96,7 @@ class DownloadQueueJobService : JobService() {
                 }
             }
         } finally {
-            if (activeParameters === params) {
+            if (activeParameters === params && !shuttingDown) {
                 activeParameters = null
                 jobFinished(params, false)
             }
@@ -220,7 +220,21 @@ class DownloadQueueJobService : JobService() {
                     )
                 }
             }
-            VideoStatus.READY -> finishQueueTask(task, QueueTaskState.READY, "")
+            VideoStatus.READY -> {
+                val verifying = queueRepository.transition(
+                    task.taskId, QueueTaskState.RUNNING, QueueTaskState.VERIFYING,
+                    task.generation, workerId = "uidt-${activeParameters?.jobId ?: -1}"
+                )
+                if (verifying && queueRepository.transition(
+                    task.taskId, QueueTaskState.VERIFYING, QueueTaskState.PENDING_PLAYER_VALIDATION,
+                    task.generation
+                )) {
+                    queueRepository.transition(
+                        task.taskId, QueueTaskState.PENDING_PLAYER_VALIDATION, QueueTaskState.READY,
+                        task.generation
+                    )
+                }
+            }
             VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.SOURCE_EXPIRED ->
                 finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
             VideoStatus.PAUSED_STORAGE ->
