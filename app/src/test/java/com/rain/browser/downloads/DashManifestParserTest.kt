@@ -154,13 +154,12 @@ class DashManifestParserTest {
         assertEquals(3L, video.segments[1].duration)
         assertEquals(1L, video.timescale)
 
-        val untimed = xml.replace(
-            """<SegmentList timescale="1">
-                    <Initialization sourceURL="v-init.mp4"/>
-                    <SegmentTimeline><S t="0" d="1"/><S d="3"/></SegmentTimeline>""",
-            """<SegmentList>
-                    <Initialization sourceURL="v-init.mp4"/>"""
-        )
+        val untimed = xml
+            .replace("""<SegmentList timescale="1">""", """<SegmentList>""")
+            .replace(
+                """<SegmentTimeline><S t="0" d="1"/><S d="3"/></SegmentTimeline>""",
+                ""
+            )
         assertThrows(IllegalArgumentException::class.java) {
             parser.parse(untimed.toByteArray(), "https://media.example/manifest.mpd")
         }
