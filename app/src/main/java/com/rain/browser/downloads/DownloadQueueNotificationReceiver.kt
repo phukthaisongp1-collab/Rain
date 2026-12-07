@@ -4,9 +4,12 @@ import android.app.JobScheduler
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
+import java.io.File
 import com.rain.browser.data.DownloadQueueRepository
 import com.rain.browser.data.QueueTaskState
 import com.rain.browser.data.SqliteStorage
+import com.rain.browser.data.VideoRepository
 
 /** Applies queue-wide notification actions before stopping the active UIDT batch. */
 class DownloadQueueNotificationReceiver : BroadcastReceiver() {
@@ -19,6 +22,10 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
             val storage = SqliteStorage(context.applicationContext)
             try {
                 val repository = DownloadQueueRepository(storage)
+                val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+                val videoRepository = moviesDirectory?.let {
+                    VideoRepository(storage, File(it, "RAIN"))
+                }
                 val cancel = action == ACTION_CANCEL_QUEUE
                 repository.list().forEach { task ->
                     val latest = repository.get(task.taskId) ?: return@forEach
@@ -41,7 +48,12 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                         expectedGeneration = latest.generation,
                         safeErrorCode = if (cancel) "USER_CANCELED" else ""
                     )
-                    if (cancel) DownloadQueueRequestContextRegistry.remove(task.videoId)
+                    if (cancel) {
+                        videoRepository?.markQueueCanceled(task.videoId)
+                        DownloadQueueRequestContextRegistry.remove(task.videoId)
+                    } else if (latest.state != QueueTaskState.RUNNING) {
+                        videoRepository?.markQueuePaused(task.videoId)
+                    }
                 }
             } catch (_: Exception) {
                 // A notification action must not crash the Android system process.
