@@ -117,7 +117,7 @@ class HlsDownloadServiceInstrumentedTest {
             tables[table]?.get(id)
 
         override fun set(table: String, id: String, values: Map<String, String>) {
-            tables.getOrPut(table) { mutableMapOf() }[id] = values.toMap()
+            tables.getOrPut(table) { mutableMapOf() }[id] = values.toMap() + ("id" to id)
         }
 
         override fun query(
