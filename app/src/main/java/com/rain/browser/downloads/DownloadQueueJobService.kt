@@ -167,9 +167,24 @@ class DownloadQueueJobService : JobService() {
                 record = videoRepository.resetForRetry(record.id) ?: record
             }
         }
-        if (record.status == VideoStatus.NEEDS_AUTHORIZATION) {
-            finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
-            return
+        when (record.status) {
+            VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.SOURCE_EXPIRED -> {
+                finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
+                return
+            }
+            VideoStatus.PAUSED_STORAGE -> {
+                finishQueueTask(task, QueueTaskState.PAUSED_STORAGE, "STORAGE_LOW")
+                return
+            }
+            VideoStatus.FAILED_CORRUPTED -> {
+                finishQueueTask(task, QueueTaskState.FAILED_CORRUPTED, "OUTPUT_CORRUPTED")
+                return
+            }
+            VideoStatus.MISSING, VideoStatus.REDIRECT_REJECTED -> {
+                finishQueueTask(task, QueueTaskState.FAILED, "TRANSFER_FAILED")
+                return
+            }
+            else -> Unit
         }
         if (record.status in setOf(VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.READY)) {
             finishQueueTaskFromVideo(task, record)
@@ -501,8 +516,7 @@ class DownloadQueueJobService : JobService() {
             VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING
         )
         private val RETRYABLE_VIDEO_STATES = setOf(
-            VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED,
-            VideoStatus.MISSING, VideoStatus.PAUSED_STORAGE, VideoStatus.PAUSED
+            VideoStatus.FAILED, VideoStatus.CANCELED, VideoStatus.PAUSED
         )
 
         private val SCHEDULER_LOCK = Any()
