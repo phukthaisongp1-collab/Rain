@@ -26,7 +26,6 @@ class DownloadQueueNotificationReceiverTest {
     private lateinit var storage: SqliteStorage
     private lateinit var videoRepository: VideoRepository
     private lateinit var queueRepository: DownloadQueueRepository
-    private lateinit var receiver: DownloadQueueNotificationReceiver
 
     @Before
     fun setUp() {
@@ -36,7 +35,6 @@ class DownloadQueueNotificationReceiverTest {
         val movies = context.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES)!!
         videoRepository = VideoRepository(storage, File(movies, "RAIN"))
         queueRepository = DownloadQueueRepository(storage)
-        receiver = DownloadQueueNotificationReceiver()
     }
 
     @After
@@ -50,8 +48,7 @@ class DownloadQueueNotificationReceiverTest {
         val record = createRecord("pause-video")
         val task = createTask(record.id)
 
-        receiver.onReceive(
-            context,
+        context.sendBroadcast(
             Intent(context, DownloadQueueNotificationReceiver::class.java)
                 .setAction(DownloadQueueNotificationReceiver.ACTION_PAUSE_QUEUE)
         )
@@ -96,8 +93,7 @@ class DownloadQueueNotificationReceiverTest {
         val task = createTask(record.id)
         assertNotNull(queueRepository.claimNext("worker-1", LEASE_MS, NOW))
 
-        receiver.onReceive(
-            context,
+        context.sendBroadcast(
             Intent(context, DownloadQueueNotificationReceiver::class.java)
                 .setAction(DownloadQueueNotificationReceiver.ACTION_CANCEL_QUEUE)
         )
