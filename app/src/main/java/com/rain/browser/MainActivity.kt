@@ -331,6 +331,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 // Reconcile legacy DownloadManager requests on every startup.
                 runCatching { coordinator.reconcileAll() }
                 runCatching { DownloadQueueManager.reconcilePlayerReady(applicationContext) }
+                runCatching { DownloadQueueManager.reconcileInterruptedTasks(applicationContext) }
 
                 val bootInterruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
                     videoRepository?.get(id)?.takeIf {
