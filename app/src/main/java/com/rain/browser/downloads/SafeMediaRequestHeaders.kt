@@ -54,3 +54,47 @@ internal object SafeMediaRequestHeaders {
         return "https://$authority/"
     }
 }
+
+
+/**
+ * Sanitizes headers supplied by AuthorizedMediaRequestContext for HLS requests.
+ * Origin and expiry decisions are made by the context for each target URL.
+ */
+internal object HlsAuthorizedRequestHeaders {
+    private val limits = mapOf(
+        "user-agent" to 512,
+        "cookie" to 8_192,
+        "authorization" to 4_096,
+        "referer" to 2_048
+    )
+
+    fun sanitize(headers: Map<String, String>): Map<String, String> {
+        val result = linkedMapOf<String, String>()
+        headers.forEach { (rawName, rawValue) ->
+            val name = rawName.lowercase(Locale.ROOT)
+            val canonical = when (name) {
+                "user-agent" -> "User-Agent"
+                "cookie" -> "Cookie"
+                "authorization" -> "Authorization"
+                "referer" -> "Referer"
+                else -> return@forEach
+            }
+            if (canonical in result) return@forEach
+            val value = rawValue.trim()
+            if (value.isBlank() || value.length > (limits[name] ?: 0) ||
+                value.any { it == '\\r' || it == '\\n' || it == '\\u0000' }
+            ) return@forEach
+            if (name == "referer" && !isSafeReferer(value)) return@forEach
+            result[canonical] = value
+        }
+        return result
+    }
+
+    private fun isSafeReferer(value: String): Boolean {
+        val uri = runCatching { URI(value) }.getOrNull() ?: return false
+        return uri.scheme?.lowercase(Locale.ROOT) in setOf("http", "https") &&
+            !uri.host.isNullOrBlank() && uri.rawUserInfo == null &&
+            uri.rawQuery == null && uri.rawFragment == null &&
+            (uri.rawPath.isNullOrBlank() || uri.rawPath == "/")
+    }
+}
