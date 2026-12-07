@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Environment
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
+import com.rain.browser.data.DownloadQueueRepository
+import com.rain.browser.data.QueueTaskState
 import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
@@ -39,7 +41,7 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                     repository.list().filter { it.status in ACTIVE_STATUSES }.forEach { record ->
                         val stopped = when {
                             record.mimeType == HLS_MEDIA_MIME_TYPE ->
-                                repository.markHlsCanceled(record.id)
+                                repository.markHlsNeedsAuthorization(record.id)
                             record.downloadId == null ->
                                 repository.markNeedsAuthorization(record.id)
                             else -> {
@@ -47,7 +49,37 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                                 repository.get(record.id)?.takeIf { it.status == VideoStatus.CANCELED }
                             }
                         }
-                        if (stopped?.status == VideoStatus.CANCELED) interruptedIds += record.id
+                        if (stopped?.status in setOf(VideoStatus.CANCELED, VideoStatus.NEEDS_AUTHORIZATION)) interruptedIds += record.id
+                    }
+
+                    val queueRepository = DownloadQueueRepository(storage)
+                    queueRepository.list(
+                        setOf(
+                            QueueTaskState.QUEUED,
+                            QueueTaskState.SCHEDULED,
+                            QueueTaskState.RUNNING,
+                            QueueTaskState.PAUSING,
+                            QueueTaskState.RETRY_WAIT,
+                            QueueTaskState.WAITING_FOR_NETWORK
+                        )
+                    ).forEach { task ->
+                        val current = queueRepository.get(task.taskId) ?: return@forEach
+                        val video = repository.get(task.videoId)
+                        if (video != null) {
+                            if (task.engine == com.rain.browser.data.QueueEngine.HLS) {
+                                repository.markHlsNeedsAuthorization(video.id)
+                            } else {
+                                repository.markNeedsAuthorization(video.id)
+                            }
+                            queueRepository.transition(
+                                taskId = task.taskId,
+                                expectedState = current.state,
+                                nextState = QueueTaskState.NEEDS_AUTHORIZATION,
+                                expectedGeneration = current.generation,
+                                safeErrorCode = "REBOOT_AUTH_REQUIRED"
+                            )
+                            interruptedIds += task.videoId
+                        }
                     }
 
                     context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
