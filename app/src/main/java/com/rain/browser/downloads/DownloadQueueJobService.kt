@@ -68,6 +68,7 @@ class DownloadQueueJobService : JobService() {
         }
         shuttingDown = false
         activeParameters = params
+        queueRepository.recoverInterruptedTasks()
         setNotification(
             params,
             NOTIFICATION_ID,
@@ -134,6 +135,23 @@ class DownloadQueueJobService : JobService() {
         }
         if (record.status in RETRYABLE_VIDEO_STATES) {
             record = videoRepository.resetForRetry(record.id) ?: record
+        }
+        if (record.status in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)) {
+            val requestAvailable = when (task.engine) {
+                QueueEngine.DIRECT -> DownloadQueueRequestContextRegistry.direct(record.id) != null
+                QueueEngine.HLS -> DownloadQueueRequestContextRegistry.hls(record.id) != null
+            }
+            if (!requestAvailable) {
+                if (task.engine == QueueEngine.HLS) {
+                    videoRepository.markHlsNeedsAuthorization(record.id)
+                } else {
+                    videoRepository.markNeedsAuthorization(record.id)
+                }
+                record = videoRepository.get(record.id) ?: record
+            } else {
+                videoRepository.markFailed(record.id, "TRANSFER_INTERRUPTED")
+                record = videoRepository.resetForRetry(record.id) ?: record
+            }
         }
         if (record.status == VideoStatus.NEEDS_AUTHORIZATION) {
             finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
