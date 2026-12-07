@@ -334,7 +334,10 @@ class DashManifestParser(
         require(node.name != "ContentProtection" && node.name != "SegmentBase") {
             "Protected content or SegmentBase addressing is not supported."
         }
-        require(node.attributes.keys.none { it.startsWith("xlink:", true) }) { "DASH XLink is not supported." }
+        require(node.name.substringAfter(':', node.name) != "pssh" &&
+            node.attributes.keys.none { it.startsWith("xlink:", true) || (it.startsWith("xmlns:", true) && it.contains("xlink", true)) }
+        ) { "DASH XLink and DRM metadata are not supported." }
+        require(node.name != "BaseURL" || node.children.isEmpty()) { "Nested DASH BaseURL is invalid." }
         node.children.forEach(::rejectProtectedFeatures)
     }
 
