@@ -125,6 +125,26 @@ class DownloadQueueRepositoryTest {
     }
 
     @Test
+    fun freshUidtBatchRecoversInterruptedLeaseAndInvalidatesOldGeneration() {
+        val task = enqueue("video-1", "a")
+        val firstLease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
+
+        assertEquals(1, repository.recoverInterruptedTasks(NOW + 1))
+        val recovered = repository.get(task.taskId)!!
+        assertEquals(QueueTaskState.QUEUED, recovered.state)
+        assertEquals(firstLease.generation + 1, recovered.generation)
+        assertTrue(recovered.leaseOwner.isEmpty())
+
+        val secondLease = repository.claimNext("worker-2", LEASE_MS, NOW + 2)!!
+        assertFalse(repository.checkpoint(
+            task.taskId, "worker-1", firstLease.generation, 100, 1, now = NOW + 3
+        ))
+        assertTrue(repository.checkpoint(
+            task.taskId, "worker-2", secondLease.generation, 200, 2, now = NOW + 4
+        ))
+    }
+
+    @Test
     fun expiredLeaseReturnsTaskToFifoQueueForRecovery() {
         val task = enqueue("video-1", "a")
         repository.claimNext("worker-1", LEASE_MS, NOW)
