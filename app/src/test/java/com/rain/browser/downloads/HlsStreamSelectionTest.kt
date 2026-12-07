@@ -228,7 +228,8 @@ class HlsStreamSelectionTest {
                 """
                 #EXTM3U
                 #EXT-X-VERSION:7
-                #EXT-X-STREAM-INF:BANDWIDTH=1000000
+                #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English"
+                #EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio"
                 video-v0/index.m3u8
                 """.trimIndent()
             )
@@ -281,6 +282,80 @@ class HlsStreamSelectionTest {
                 HlsParsedPlaylist.Master(listOf(variant, duplicate)),
                 HlsStreamSelection(variant.stableId)
             )
+        }
+    }
+
+    @Test
+    fun packageValidatorRejectsMultipleVariantsAndUnselectedRenditions() {
+        val root = java.nio.file.Files.createTempDirectory("rain-hls-selected-graph").toFile()
+        try {
+            val videoDirectory = java.io.File(root, "video-v0")
+            assertTrue(videoDirectory.mkdirs())
+            java.io.File(videoDirectory, "segment-000000.ts").writeBytes(byteArrayOf(1, 2, 3))
+            java.io.File(videoDirectory, "index.m3u8").writeText(
+                "#EXTM3U\\n#EXT-X-TARGETDURATION:4\\n#EXT-X-MEDIA-SEQUENCE:0\\n#EXTINF:4,\\nsegment-000000.ts\\n#EXT-X-ENDLIST\\n"
+            )
+            java.io.File(root, "selection.properties").writeText(
+                "schemaVersion=1\\nvariantId=0123456789abcdef0123456789abcdef\\n"
+            )
+            val master = java.io.File(root, "master.m3u8")
+            master.writeText(
+                "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\\nvideo-v0/index.m3u8\\n" +
+                    "#EXT-X-STREAM-INF:BANDWIDTH=2000000\\nvideo-v0/index.m3u8\\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            master.writeText(
+                "#EXTM3U\\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\\\"other\\\",NAME=\\\"English\\\"\\n" +
+                    "#EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO=\\\"audio\\\"\\nvideo-v0/index.m3u8\\n"
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun packageValidatorRejectsMissingSequenceGapsAndDiscontinuities() {
+        val root = java.nio.file.Files.createTempDirectory("rain-hls-sequence-validation").toFile()
+        try {
+            val videoDirectory = java.io.File(root, "video-v0")
+            assertTrue(videoDirectory.mkdirs())
+            java.io.File(videoDirectory, "segment-000000.ts").writeBytes(byteArrayOf(1, 2, 3))
+            val media = java.io.File(videoDirectory, "index.m3u8")
+            java.io.File(root, "master.m3u8").writeText(
+                "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\\nvideo-v0/index.m3u8\\n"
+            )
+            val valid = "#EXTM3U\\n#EXT-X-TARGETDURATION:4\\n#EXT-X-MEDIA-SEQUENCE:0\\n" +
+                "#EXTINF:4,\\nsegment-000000.ts\\n#EXT-X-ENDLIST\\n"
+            media.writeText(valid)
+            HlsPackageValidator.validate(root)
+
+            media.writeText(valid.replace("#EXT-X-MEDIA-SEQUENCE:0\\n", ""))
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            media.writeText(valid.replace("#EXTINF:4,\\n", "#EXTINF:4,\\n#EXT-X-GAP\\n"))
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            media.writeText(valid.replace("#EXTINF:4,\\n", "#EXTINF:4,\\n#EXT-X-DISCONTINUITY\\n"))
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+
+            media.writeText(valid.replace("#EXTINF:4,\\n", "#EXTINF:4,\\n#EXT-X-BYTERANGE:100@0\\n"))
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+        } finally {
+            root.deleteRecursively()
         }
     }
 
