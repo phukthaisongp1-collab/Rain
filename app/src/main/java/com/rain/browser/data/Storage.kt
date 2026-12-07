@@ -28,6 +28,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         createTabSessionTable(db)
         createDismissedDownloadsTable(db)
         createTabGroupsTable(db)
+        createQueueTasksTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -56,6 +57,9 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         if (oldVersion < 9) {
             createTabGroupsTable(db)
         }
+        if (oldVersion < 10) {
+            createQueueTasksTable(db)
+        }
     }
 
     private fun createSavedPagesTable(db: SQLiteDatabase) {
@@ -77,6 +81,43 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     private fun createTabGroupsTable(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS tab_groups (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL)")
+    }
+
+    private fun createQueueTasksTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS queue_tasks (
+                task_id TEXT PRIMARY KEY NOT NULL,
+                video_id TEXT NOT NULL,
+                engine TEXT NOT NULL,
+                state TEXT NOT NULL,
+                selection_fingerprint TEXT NOT NULL,
+                selection_data TEXT NOT NULL DEFAULT '',
+                source_fingerprint TEXT NOT NULL,
+                staging_path TEXT NOT NULL DEFAULT '',
+                final_path TEXT NOT NULL DEFAULT '',
+                bytes_checkpoint INTEGER NOT NULL DEFAULT 0,
+                segment_checkpoint INTEGER NOT NULL DEFAULT 0,
+                etag TEXT NOT NULL DEFAULT '',
+                last_modified TEXT NOT NULL DEFAULT '',
+                safe_error_code TEXT NOT NULL DEFAULT '',
+                generation INTEGER NOT NULL DEFAULT 0,
+                version INTEGER NOT NULL DEFAULT 0,
+                lease_owner TEXT NOT NULL DEFAULT '',
+                lease_expires_at INTEGER NOT NULL DEFAULT 0,
+                user_initiated INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS queue_tasks_schedule_idx ON queue_tasks(state, created_at ASC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS queue_tasks_video_idx ON queue_tasks(video_id)")
+        db.execSQL(
+            """CREATE UNIQUE INDEX IF NOT EXISTS queue_tasks_active_fingerprint_idx
+                ON queue_tasks(engine, source_fingerprint, selection_fingerprint)
+                WHERE state IN ('QUEUED', 'SCHEDULED', 'RUNNING', 'PAUSING', 'PAUSED',
+                    'WAITING_FOR_NETWORK', 'NEEDS_AUTHORIZATION', 'RETRY_WAIT',
+                    'VERIFYING', 'PENDING_PLAYER_VALIDATION', 'PAUSED_STORAGE')""".trimIndent()
+        )
     }
 
     private fun createBookmarkFoldersTable(db: SQLiteDatabase) {
@@ -114,6 +155,17 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS videos_status_created_idx ON videos(status, created_at DESC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS videos_expiry_idx ON videos(is_liked, expires_at)")
+    }
+
+    /** Runs queue mutations under one SQLite transaction. The callback must not retain the database. */
+    internal fun <T> runInTransaction(block: (SQLiteDatabase) -> T): T {
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            block(db).also { db.setTransactionSuccessful() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     override fun get(table: String, id: String): Map<String, String>? {
@@ -159,7 +211,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
-        const val DATABASE_VERSION = 9
-        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed", "tab_session", "dismissed_downloads", "tab_groups")
+        const val DATABASE_VERSION = 10
+        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed", "tab_session", "dismissed_downloads", "tab_groups", "queue_tasks")
     }
 }
