@@ -201,6 +201,59 @@ class StorageMigrationTest {
         }
     }
 
+
+    @Test
+    fun upgradingVersion10AddsAudioAndTypedQueueOwnerColumnsWithoutChangingExistingRows() {
+        val databaseFile = context.getDatabasePath(DATABASE_NAME)
+        databaseFile.parentFile?.mkdirs()
+        val version10Database = SQLiteDatabase.openOrCreateDatabase(databaseFile.absolutePath, null)
+        try {
+            version10Database.execSQL(
+                "CREATE TABLE bookmarks (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, folder TEXT NOT NULL, created_at INTEGER NOT NULL)"
+            )
+            version10Database.execSQL(
+                "INSERT INTO bookmarks VALUES ('keep-bookmark', 'https://example.com', 'Keep', 'Default', 11)"
+            )
+            version10Database.execSQL(
+                "CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL)"
+            )
+            version10Database.execSQL(
+                "INSERT INTO videos VALUES ('keep-video', 'https://example.com/video.mp4', 'Keep video', 'READY')"
+            )
+            version10Database.execSQL(
+                "CREATE TABLE queue_tasks (task_id TEXT PRIMARY KEY NOT NULL, video_id TEXT NOT NULL, state TEXT NOT NULL)"
+            )
+            version10Database.execSQL(
+                "INSERT INTO queue_tasks VALUES ('keep-task', 'keep-video', 'QUEUED')"
+            )
+            version10Database.version = 10
+        } finally {
+            version10Database.close()
+        }
+
+        val upgraded = SqliteStorage(context)
+        try {
+            val bookmark = upgraded.query("bookmarks").single()
+            assertEquals("keep-bookmark", bookmark["id"])
+            assertEquals("https://example.com", bookmark["url"])
+            assertEquals("Keep", bookmark["title"])
+
+            val video = upgraded.query("videos").single()
+            assertEquals("keep-video", video["id"])
+            assertEquals("READY", video["status"])
+
+            val queueTask = upgraded.query("queue_tasks").single()
+            assertEquals("keep-task", queueTask["task_id"])
+            assertEquals("keep-video", queueTask["video_id"])
+            assertEquals("VIDEO", queueTask["media_type"])
+            assertEquals("keep-video", queueTask["media_id"])
+            assertTrue("audio_records table must be created", upgraded.query("audio_records").isEmpty())
+            assertEquals(11, upgraded.readableDatabase.version)
+        } finally {
+            upgraded.close()
+        }
+    }
+
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
     }
