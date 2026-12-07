@@ -188,7 +188,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
 
             val candidate = db.query(
                 TABLE, null, "state = ?", arrayOf(QueueTaskState.QUEUED.name),
-                null, null, "created_at ASC, task_id ASC", "1"
+                null, null, "created_at ASC, rowid ASC", "1"
             ).use { if (it.moveToFirst()) it.toQueueTask() else null } ?: return@runInTransaction null
 
             val values = ContentValues().apply {
