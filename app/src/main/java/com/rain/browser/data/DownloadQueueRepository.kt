@@ -268,6 +268,36 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         }
     }
 
+    fun updatePaths(
+        taskId: String,
+        workerId: String,
+        generation: Long,
+        stagingPath: String,
+        finalPath: String,
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
+        require(workerId.isNotBlank())
+        require(stagingPath.length <= MAX_PATH_LENGTH && finalPath.length <= MAX_PATH_LENGTH)
+        require(now >= 0L)
+        return storage.runInTransaction { db ->
+            val current = getInTransaction(db, taskId) ?: return@runInTransaction false
+            if (current.state != QueueTaskState.RUNNING || current.generation != generation ||
+                current.leaseOwner != workerId
+            ) return@runInTransaction false
+            val values = ContentValues().apply {
+                put("staging_path", stagingPath)
+                put("final_path", finalPath)
+                put("version", current.version + 1L)
+                put("updated_at", now)
+            }
+            db.update(
+                TABLE, values,
+                "task_id = ? AND state = ? AND generation = ? AND lease_owner = ? AND version = ?",
+                arrayOf(taskId, QueueTaskState.RUNNING.name, generation.toString(), workerId, current.version.toString())
+            ) == 1
+        }
+    }
+
     /** Explicit retry creates a new generation so late callbacks from the old worker cannot win. */
     fun retry(taskId: String, now: Long = System.currentTimeMillis()): Boolean {
         require(now >= 0L)
