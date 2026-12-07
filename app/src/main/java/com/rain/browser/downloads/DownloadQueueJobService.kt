@@ -1,0 +1,423 @@
+package com.rain.browser.downloads
+
+import android.app.JobInfo
+import android.app.JobParameters
+import android.app.JobScheduler
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Environment
+import com.rain.browser.data.DownloadQueueRepository
+import com.rain.browser.data.QueueEngine
+import com.rain.browser.data.QueueTask
+import com.rain.browser.data.QueueTaskState
+import com.rain.browser.data.SqliteStorage
+import com.rain.browser.data.VideoRecord
+import com.rain.browser.data.VideoRepository
+import com.rain.browser.data.VideoStatus
+import com.rain.browser.library.VideoLibraryActivity
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Runs the shared Direct + HLS queue as one user-initiated data transfer job.
+ * This service deliberately does not start a dataSync foreground service.
+ */
+class DownloadQueueJobService : JobService() {
+    private val queueController = Executors.newSingleThreadExecutor()
+    private val transferWorkers = Executors.newFixedThreadPool(DownloadQueueRepository.GLOBAL_CONCURRENCY_LIMIT)
+    private val hlsCancellations = ConcurrentHashMap<String, HlsDownloadCancellation>()
+    private val activeDirectIds = ConcurrentHashMap.newKeySet<String>()
+
+    private lateinit var storage: SqliteStorage
+    private lateinit var videoRepository: VideoRepository
+    private lateinit var queueRepository: DownloadQueueRepository
+    private lateinit var managedDirectory: File
+    private lateinit var notificationManager: NotificationManager
+    private lateinit var directCoordinator: VideoDownloadCoordinator
+    private lateinit var hlsEngine: HlsDownloadEngine
+
+    @Volatile private var shuttingDown = false
+    @Volatile private var activeParameters: JobParameters? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val moviesDirectory = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+            ?: throw IllegalStateException("RAIN video storage is unavailable.")
+        managedDirectory = File(moviesDirectory, "RAIN")
+        storage = SqliteStorage(this)
+        videoRepository = VideoRepository(storage, managedDirectory)
+        queueRepository = DownloadQueueRepository(storage)
+        directCoordinator = VideoDownloadCoordinator(this, videoRepository, managedDirectory)
+        hlsEngine = HlsDownloadEngine(videoRepository, managedDirectory)
+        notificationManager = getSystemService(NotificationManager::class.java)
+        createNotificationChannel()
+    }
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        shuttingDown = false
+        activeParameters = params
+        setNotification(
+            params,
+            NOTIFICATION_ID,
+            buildNotification("กำลังเตรียมรายการดาวน์โหลด", null),
+            JOB_END_NOTIFICATION_POLICY_DETACH
+        )
+        queueController.execute { runQueueBatch(params) }
+        return true
+    }
+
+    private fun runQueueBatch(params: JobParameters) {
+        try {
+            while (!shuttingDown && !Thread.currentThread().isInterrupted) {
+                val batch = buildList {
+                    repeat(DownloadQueueRepository.GLOBAL_CONCURRENCY_LIMIT) {
+                        val task = queueRepository.claimNext(
+                            workerId = "uidt-${params.jobId}",
+                            leaseDurationMs = TASK_LEASE_MILLIS
+                        ) ?: return@repeat
+                        add(task)
+                    }
+                }
+                if (batch.isEmpty()) break
+
+                val futures = batch.map { task ->
+                    transferWorkers.submit { processTask(task) }
+                }
+                futures.forEach { future ->
+                    runCatching { future.get() }
+                }
+            }
+        } finally {
+            if (activeParameters === params) {
+                activeParameters = null
+                jobFinished(params, false)
+            }
+        }
+    }
+
+    private fun processTask(task: QueueTask) {
+        if (shuttingDown) return
+        val currentTask = queueRepository.get(task.taskId) ?: return
+        if (currentTask.state != QueueTaskState.RUNNING) return
+
+        var record = videoRepository.get(task.videoId)
+        if (record == null) {
+            finishQueueTask(task, QueueTaskState.FAILED, "VIDEO_RECORD_MISSING")
+            return
+        }
+        if (record.status in RETRYABLE_VIDEO_STATES) {
+            record = videoRepository.resetForRetry(record.id) ?: record
+        }
+        if (record.status == VideoStatus.NEEDS_AUTHORIZATION) {
+            finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
+            return
+        }
+        if (record.status != VideoStatus.QUEUED) {
+            finishQueueTask(task, QueueTaskState.FAILED, "VIDEO_NOT_QUEUED")
+            return
+        }
+
+        when (task.engine) {
+            QueueEngine.DIRECT -> processDirectTask(task, record)
+            QueueEngine.HLS -> processHlsTask(task, record)
+        }
+    }
+
+    private fun processDirectTask(task: QueueTask, record: VideoRecord) {
+        val request = DownloadQueueRequestContextRegistry.direct(record.id)
+        if (request == null) {
+            videoRepository.markNeedsAuthorization(record.id)
+            finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_CONTEXT_LOST")
+            return
+        }
+
+        activeDirectIds.add(record.id)
+        try {
+            directCoordinator.enqueueDirect(
+                record = record,
+                sourceUrl = request.sourceUrl,
+                userAgent = request.userAgent,
+                requestContext = request.requestContext
+            )
+            while (!shuttingDown && !Thread.currentThread().isInterrupted) {
+                val snapshot = directCoordinator.refresh(record.id)
+                val latest = videoRepository.get(record.id) ?: break
+                updateNotification(latest.title, snapshot?.bytesDownloaded, snapshot?.totalBytes)
+                if (latest.status !in ACTIVE_VIDEO_STATES) break
+                Thread.sleep(DIRECT_POLL_INTERVAL_MILLIS)
+            }
+        } catch (error: Exception) {
+            if (!shuttingDown) {
+                videoRepository.get(record.id)?.takeIf { it.status in ACTIVE_VIDEO_STATES }?.let {
+                    videoRepository.markFailed(record.id, VideoDownloadErrorSanitizer.sanitize(error))
+                }
+            }
+        } finally {
+            activeDirectIds.remove(record.id)
+            DownloadQueueRequestContextRegistry.remove(record.id)
+        }
+        videoRepository.get(record.id)?.let { finishQueueTaskFromVideo(task, it) }
+    }
+
+    private fun processHlsTask(task: QueueTask, record: VideoRecord) {
+        val request = DownloadQueueRequestContextRegistry.hls(record.id)
+        if (request == null) {
+            videoRepository.markHlsNeedsAuthorization(record.id)
+            finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_CONTEXT_LOST")
+            return
+        }
+
+        val cancellation = HlsDownloadCancellation()
+        hlsCancellations[record.id] = cancellation
+        try {
+            val selection = request.selection ?: DownloadQueueManager.decodeSelection(task.selectionData)
+            hlsEngine.execute(
+                recordId = record.id,
+                requestedSelection = selection,
+                requestContext = request.requestContext,
+                cancellation = cancellation,
+                onProgress = { progress ->
+                    updateNotification(
+                        progress.record.title,
+                        progress.bytes,
+                        null,
+                        progress.completedSegments,
+                        progress.totalSegments
+                    )
+                },
+                onStateChanged = { updated -> publishRecordState(updated) }
+            )
+        } catch (_: Exception) {
+            // The engine persists a sanitized VideoStatus and verified HLS checkpoints.
+        } finally {
+            hlsCancellations.remove(record.id, cancellation)
+            DownloadQueueRequestContextRegistry.remove(record.id)
+        }
+        videoRepository.get(record.id)?.let { finishQueueTaskFromVideo(task, it) }
+    }
+
+    private fun finishQueueTaskFromVideo(task: QueueTask, record: VideoRecord) {
+        val current = queueRepository.get(task.taskId) ?: return
+        if (current.state != QueueTaskState.RUNNING) return
+        when (record.status) {
+            VideoStatus.PENDING_PLAYER_VALIDATION -> {
+                val verifying = queueRepository.transition(
+                    task.taskId, QueueTaskState.RUNNING, QueueTaskState.VERIFYING,
+                    task.generation, workerId = "uidt-${activeParameters?.jobId ?: -1}"
+                )
+                if (verifying) {
+                    queueRepository.transition(
+                        task.taskId, QueueTaskState.VERIFYING, QueueTaskState.PENDING_PLAYER_VALIDATION,
+                        task.generation
+                    )
+                }
+            }
+            VideoStatus.READY -> finishQueueTask(task, QueueTaskState.READY, "")
+            VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.SOURCE_EXPIRED ->
+                finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
+            VideoStatus.PAUSED_STORAGE ->
+                finishQueueTask(task, QueueTaskState.PAUSED_STORAGE, "STORAGE_LOW")
+            VideoStatus.PAUSED ->
+                finishQueueTask(task, QueueTaskState.PAUSED, "")
+            VideoStatus.CANCELED ->
+                finishQueueTask(task, QueueTaskState.CANCELED, "")
+            VideoStatus.FAILED_CORRUPTED ->
+                finishQueueTask(task, QueueTaskState.FAILED_CORRUPTED, "OUTPUT_CORRUPTED")
+            VideoStatus.FAILED, VideoStatus.MISSING, VideoStatus.REDIRECT_REJECTED ->
+                finishQueueTask(task, QueueTaskState.FAILED, "TRANSFER_FAILED")
+            else -> Unit
+        }
+    }
+
+    private fun finishQueueTask(task: QueueTask, state: QueueTaskState, errorCode: String) {
+        val current = queueRepository.get(task.taskId) ?: return
+        if (current.state != QueueTaskState.RUNNING) return
+        queueRepository.transition(
+            taskId = task.taskId,
+            expectedState = QueueTaskState.RUNNING,
+            nextState = state,
+            expectedGeneration = current.generation,
+            safeErrorCode = errorCode,
+            workerId = current.leaseOwner
+        )
+    }
+
+    private fun updateNotification(
+        title: String,
+        bytes: Long?,
+        totalBytes: Long?,
+        completedSegments: Int = 0,
+        totalSegments: Int = 0
+    ) {
+        val params = activeParameters ?: return
+        val progress = when {
+            totalSegments > 0 -> "$completedSegments/$totalSegments segments"
+            bytes != null -> "${formatBytes(bytes)} / ${totalBytes?.takeIf { it >= 0L }?.let(::formatBytes) ?: "—"}"
+            else -> "กำลังเก็บวิดีโอออฟไลน์"
+        }
+        setNotification(
+            params,
+            NOTIFICATION_ID,
+            buildNotification(title, progress),
+            JOB_END_NOTIFICATION_POLICY_DETACH
+        )
+    }
+
+    private fun publishRecordState(record: VideoRecord) {
+        notificationManager.notify(
+            record.id.hashCode(),
+            Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("RAIN: บันทึกแพ็กเกจแล้ว")
+                .setContentText(record.title.take(120))
+                .setAutoCancel(true)
+                .build()
+        )
+    }
+
+    private fun buildNotification(title: String, progress: String?): Notification {
+        val openLibrary = PendingIntent.getActivity(
+            this,
+            NOTIFICATION_ID,
+            Intent(this, VideoLibraryActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val pauseQueue = PendingIntent.getBroadcast(
+            this,
+            NOTIFICATION_ID + 1,
+            Intent(this, DownloadQueueNotificationReceiver::class.java)
+                .setAction(DownloadQueueNotificationReceiver.ACTION_PAUSE_QUEUE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val cancelQueue = PendingIntent.getBroadcast(
+            this,
+            NOTIFICATION_ID + 2,
+            Intent(this, DownloadQueueNotificationReceiver::class.java)
+                .setAction(DownloadQueueNotificationReceiver.ACTION_CANCEL_QUEUE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title.take(120))
+            .setContentText(progress ?: "กำลังประมวลผลรายการดาวน์โหลด")
+            .setContentIntent(openLibrary)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_media_pause,
+                    "หยุดชั่วคราว",
+                    pauseQueue
+                ).build()
+            )
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    "ยกเลิกทั้งหมด",
+                    cancelQueue
+                ).build()
+            )
+            .build()
+    }
+
+    private fun createNotificationChannel() {
+        notificationManager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "RAIN Download Queue", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Progress and controls for user-initiated offline downloads" }
+        )
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        shuttingDown = true
+        val userStopped = params.stopReason == JobParameters.STOP_REASON_USER
+        activeDirectIds.forEach { recordId -> runCatching { directCoordinator.cancel(recordId) } }
+        hlsCancellations.values.forEach { cancellation ->
+            if (userStopped) cancellation.cancel() else cancellation.requestTimeout()
+        }
+
+        queueRepository.list(setOf(QueueTaskState.RUNNING, QueueTaskState.PAUSING)).forEach { task ->
+            val latest = queueRepository.get(task.taskId) ?: return@forEach
+            val paused = when (latest.state) {
+                QueueTaskState.RUNNING -> queueRepository.transition(
+                    latest.taskId, QueueTaskState.RUNNING, QueueTaskState.PAUSED,
+                    latest.generation, workerId = latest.leaseOwner
+                )
+                QueueTaskState.PAUSING -> queueRepository.transition(
+                    latest.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
+                    latest.generation
+                )
+                else -> false
+            }
+            if (paused && !userStopped && latest.state == QueueTaskState.RUNNING) {
+                queueRepository.retry(latest.taskId)
+            }
+        }
+        return !userStopped
+    }
+
+    override fun onDestroy() {
+        shuttingDown = true
+        hlsCancellations.values.forEach(HlsDownloadCancellation::cancel)
+        activeDirectIds.forEach { runCatching { directCoordinator.cancel(it) } }
+        queueController.shutdownNow()
+        transferWorkers.shutdownNow()
+        Thread({
+            runCatching { queueController.awaitTermination(5L, TimeUnit.SECONDS) }
+            runCatching { transferWorkers.awaitTermination(5L, TimeUnit.SECONDS) }
+            runCatching { storage.close() }
+        }, "rain-queue-storage-close").start()
+        DownloadQueueRequestContextRegistry.clear()
+        super.onDestroy()
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes < 1_048_576L -> "${bytes.coerceAtLeast(0L) / 1024L} KB"
+        bytes < 1_073_741_824L -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)
+        else -> String.format(java.util.Locale.ROOT, "%.2f GB", bytes / 1_073_741_824.0)
+    }
+
+    companion object {
+        const val JOB_ID = 3702
+        private const val CHANNEL_ID = "rain_download_queue"
+        private const val NOTIFICATION_ID = 3702
+        private const val TASK_LEASE_MILLIS = 10L * 60L * 1000L
+        private const val DIRECT_POLL_INTERVAL_MILLIS = 750L
+        private val ACTIVE_VIDEO_STATES = setOf(
+            VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING
+        )
+        private val RETRYABLE_VIDEO_STATES = setOf(
+            VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED,
+            VideoStatus.MISSING, VideoStatus.PAUSED_STORAGE, VideoStatus.PAUSED
+        )
+
+        fun schedule(context: Context): Int {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+                ?: throw IllegalStateException("Android JobScheduler is unavailable.")
+            if (scheduler.getPendingJob(JOB_ID) != null) return JobScheduler.RESULT_SUCCESS
+            val job = JobInfo.Builder(
+                JOB_ID,
+                ComponentName(context, DownloadQueueJobService::class.java)
+            )
+                .setUserInitiated(true)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .build()
+            val result = scheduler.schedule(job)
+            check(result == JobScheduler.RESULT_SUCCESS) {
+                "Android rejected the user-initiated download job. Keep RAIN visible and try again."
+            }
+            return result
+        }
+
+        fun cancel(context: Context) {
+            context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
+        }
+    }
+}
