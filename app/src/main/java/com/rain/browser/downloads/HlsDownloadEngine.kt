@@ -82,7 +82,7 @@ class HlsDownloadEngine(
                 }
             } else {
                 packageDownloader.downloadVod(
-                    recordId, record.url, cancellation,
+                    recordId, sourceUrl, cancellation,
                     selection = selectedStreams, requestHeadersFor = requestHeadersFor
                 ) { progress ->
                     cancellation.throwIfCancelled()
