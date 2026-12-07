@@ -4,6 +4,7 @@ import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.rain.browser.data.DownloadQueueRepository
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
@@ -20,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -95,9 +97,14 @@ class VideoDownloadBootReceiverTest {
     private fun awaitState(taskId: String, expected: QueueTaskState) {
         val deadline = System.currentTimeMillis() + 3_000L
         while (System.currentTimeMillis() < deadline) {
-            if (queueRepository.get(taskId)?.state == expected) return
+            shadowOf(Looper.getMainLooper()).idle()
+            if (queueRepository.get(taskId)?.state == expected) {
+                shadowOf(Looper.getMainLooper()).idle()
+                return
+            }
             Thread.sleep(10L)
         }
+        shadowOf(Looper.getMainLooper()).idle()
         assertEquals(expected, queueRepository.get(taskId)?.state)
     }
 
