@@ -13,6 +13,7 @@ import com.rain.browser.data.VideoStatus
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -122,6 +123,102 @@ class DownloadQueueRecoveryTest {
         assertEquals(QueueTaskState.QUEUED, queueRepository.get(task.taskId)?.state)
         assertEquals(1, scheduleRequests)
         assertNull(context.getSystemService(JobScheduler::class.java)?.getPendingJob(DownloadQueueJobService.JOB_ID))
+    }
+
+    @Test
+    fun directAndHlsKeepRawUrlsAndCredentialsOutOfPersistentQueueDatabase() {
+        val directUrl = "https://media.example/direct.mp4?token=direct-db-secret&expires=111"
+        val hlsUrl = "https://media.example/master.m3u8?token=hls-db-secret&expires=222"
+        val directCookie = "session=direct-cookie-secret"
+        val hlsCookie = "session=hls-cookie-secret"
+        val directAuthorization = "Bearer direct-auth-secret"
+        val hlsAuthorization = "Bearer hls-auth-secret"
+
+        val directRecord = videoRepository.enqueue(
+            url = videoRepository.redactedSourceReference(directUrl),
+            title = "Direct security audit",
+            mimeType = "video/mp4",
+            userConfirmedPermission = true,
+            now = NOW
+        )
+        val hlsRecord = videoRepository.enqueue(
+            url = videoRepository.redactedSourceReference(hlsUrl),
+            title = "HLS security audit",
+            mimeType = com.rain.browser.data.HLS_MEDIA_MIME_TYPE,
+            userConfirmedPermission = true,
+            now = NOW
+        )
+        val directContext = AuthorizedMediaRequestContext.create(
+            pageUrl = "https://page.example/watch",
+            mediaUrl = directUrl,
+            candidateFingerprint = "direct-candidate",
+            tabId = "direct-tab",
+            cookieHeader = directCookie,
+            observedRequestUrl = directUrl,
+            observedAuthorization = directAuthorization,
+            nowMillis = NOW
+        )
+        val hlsContext = AuthorizedMediaRequestContext.create(
+            pageUrl = "https://page.example/watch",
+            mediaUrl = hlsUrl,
+            candidateFingerprint = "hls-candidate",
+            tabId = "hls-tab",
+            cookieHeader = hlsCookie,
+            observedRequestUrl = hlsUrl,
+            observedAuthorization = hlsAuthorization,
+            nowMillis = NOW
+        )
+
+        var scheduleRequests = 0
+        val manager = DownloadQueueManager(
+            context,
+            storage,
+            videoRepository,
+            queueRepository,
+            scheduleQueue = { scheduleRequests += 1 }
+        )
+        manager.enqueueDirect(directRecord, directUrl, "RAIN-Test-Agent", directContext)
+        manager.enqueueHls(hlsRecord, hlsUrl, null, hlsContext)
+
+        val tasks = queueRepository.list()
+        assertEquals(setOf(QueueEngine.DIRECT, QueueEngine.HLS), tasks.map { it.engine }.toSet())
+        assertEquals(2, tasks.size)
+        assertEquals(2, scheduleRequests)
+
+        val persistedRows = storage.query("videos") + storage.query("queue_tasks")
+        val secretValues = listOf(
+            "direct-db-secret",
+            "hls-db-secret",
+            "direct-cookie-secret",
+            "hls-cookie-secret",
+            "direct-auth-secret",
+            "hls-auth-secret",
+            "token=",
+            "expires="
+        )
+        assertFalse(
+            "Raw signed URLs, cookies and authorization values must not be persisted",
+            persistedRows.flatMap { it.values }.any { value ->
+                secretValues.any(value::contains)
+            }
+        )
+        assertEquals(
+            "https://media.example/direct.mp4?rain_source=" +
+                DownloadQueueManager.sha256(directUrl),
+            videoRepository.get(directRecord.id)?.url
+        )
+        assertEquals(
+            "https://media.example/master.m3u8?rain_source=" +
+                DownloadQueueManager.sha256(hlsUrl),
+            videoRepository.get(hlsRecord.id)?.url
+        )
+
+        assertEquals(directUrl, DownloadQueueRequestContextRegistry.direct(directRecord.id)?.sourceUrl)
+        assertEquals(hlsUrl, DownloadQueueRequestContextRegistry.hls(hlsRecord.id)?.sourceUrl)
+        assertEquals(directCookie, directContext.headersFor(directUrl, nowMillis = NOW)["Cookie"])
+        assertEquals(directAuthorization, directContext.headersFor(directUrl, nowMillis = NOW)["Authorization"])
+        assertEquals(hlsCookie, hlsContext.headersFor(hlsUrl, nowMillis = NOW)["Cookie"])
+        assertEquals(hlsAuthorization, hlsContext.headersFor(hlsUrl, nowMillis = NOW)["Authorization"])
     }
 
     private fun enqueueTask(videoId: String, engine: QueueEngine) = queueRepository.enqueue(
