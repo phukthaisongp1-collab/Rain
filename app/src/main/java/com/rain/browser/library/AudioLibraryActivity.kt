@@ -248,6 +248,9 @@ class AudioLibraryActivity : Activity() {
                             }
                             return@runCatching
                         }
+                        if (current.status !in setOf(AudioStatus.READY, AudioStatus.MISSING)) {
+                            DownloadQueueManager.cancelTask(this, current.id)
+                        }
                         val file = current.filePath.takeIf { it.isNotBlank() }?.let(::File)
                         if (file != null && file.exists()) {
                             check(ManagedVideoPathPolicy.isManagedFile(managedDirectory, file))
