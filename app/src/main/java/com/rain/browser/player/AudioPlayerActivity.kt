@@ -42,7 +42,7 @@ class AudioPlayerActivity : Activity() {
         persistenceWorker.execute {
             val record = runCatching { repository?.get(audioId) }.getOrNull()
             val file = record?.filePath?.takeIf { it.isNotBlank() }?.let(::File)
-            val validStatus = record?.status in setOf(
+            val validStatus = record != null && record.status in setOf(
                 AudioStatus.READY,
                 AudioStatus.PENDING_PLAYER_VALIDATION
             )
@@ -64,7 +64,7 @@ class AudioPlayerActivity : Activity() {
             if (!integrityValid || record == null || file == null) {
                 if (record?.status == AudioStatus.READY && file?.exists() != true) {
                     repository?.markMissing(audioId)
-                } else if (record?.status == AudioStatus.PENDING_PLAYER_VALIDATION) {
+                } else if (record != null) {
                     repository?.markCorrupted(audioId, "Audio file failed integrity validation.")
                 }
                 runOnUiThread { showError("ไฟล์เสียงหายไปหรือไม่ผ่านการตรวจสอบความสมบูรณ์") }
