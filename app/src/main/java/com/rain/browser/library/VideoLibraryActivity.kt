@@ -130,8 +130,15 @@ class VideoLibraryActivity : Activity() {
             textSize = 11f
             setOnClickListener { openLocalVideoPicker() }
         }
+        val openAudioLibrary = Button(this).apply {
+            styleNeonButton(this)
+            text = "คลังเสียง"
+            textSize = 11f
+            setOnClickListener { startActivity(Intent(this@VideoLibraryActivity, AudioLibraryActivity::class.java)) }
+        }
         header.addView(back)
         header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(openAudioLibrary)
         header.addView(openLocalVideo)
         root.addView(header)
 
