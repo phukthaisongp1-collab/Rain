@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-07  
 **Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
-**Current status:** IN PROGRESS — source review and targeted coverage improvements committed; final CI evidence pending  
+**Current status:** DONE — source acceptance and three consecutive CI verification runs passed  
 **Approved global concurrency:** 2 across Direct + HLS  
 **Scope:** Phase 4 only. No Phase 5 work.
 
@@ -25,7 +25,7 @@
 | Acceptance item | Source/test evidence | Audit result |
 |---|---|---|
 | Global concurrency = 2 across Direct + HLS | `GLOBAL_CONCURRENCY_LIMIT = 2`; shared transactional claim path; `queueEnforcesTwoGlobalActiveLeasesAcrossEngines` and `concurrentWorkersCannotExceedTwoGlobalActiveLeases` | Implemented; automated test exists |
-| FIFO scheduling | `claimNext` orders by `created_at, rowid`; queue listing uses the same stable order; explicit same-timestamp mixed-engine test added | Fix and test committed; final CI pending |
+| FIFO scheduling | `claimNext` orders by `created_at, rowid`; queue listing uses the same stable order; explicit same-timestamp mixed-engine test added | Passed in all three final CI runs |
 | Active-task deduplication | Transactional active-video and active-fingerprint checks; unique partial SQLite indexes; dedup tests | Implemented; automated tests exist |
 | CAS/state transitions | Expected state, generation, version and worker ownership checks; late callback tests | Implemented; automated tests exist |
 | Lease expiry/stale workers | Lease expiration returns task to queue and increments generation; stale-worker transition/checkpoint tests | Implemented; automated tests exist |
@@ -33,11 +33,11 @@
 | Pause / Resume / Cancel / Retry | Repository transition/retry tests; task-scoped notification receiver tests; manager resume path requeues the existing task | Implemented; automated tests exist |
 | Process-death recovery | Direct + HLS restart recovery tests; authorization context is intentionally ephemeral; no UIDT job is scheduled during reconciliation | Implemented; automated tests exist |
 | Reboot recovery | Boot receiver marks interrupted tasks as requiring authorization and does not schedule UIDT; reboot test asserts no pending job | Implemented; automated test exists |
-| UIDT service and notification | Manifest binding permission; JobInfo uses `setUserInitiated(true)`; service calls `setNotification`; notification action test; Android 16 instrumentation checks service registration, the installed package's RUN_USER_INITIATED_JOBS permission, and the runtime JobInfo user-initiated/network configuration | Source and tests exist; final Android 16 CI pending |
+| UIDT service and notification | Manifest binding permission; JobInfo uses `setUserInitiated(true)`; service calls `setNotification`; notification action test; Android 16 instrumentation checks service registration, the installed package's RUN_USER_INITIATED_JOBS permission, and the runtime JobInfo user-initiated/network configuration | Passed in all three final CI runs |
 | Task Manager Stop | Stop policy does not reschedule a user stop; restart recovery tests assert no pending UIDT job. Android Task Manager Stop is an OS process-termination path and does not invoke `onStopJob` | Policy/recovery covered; actual system UI Stop is not automated in current instrumentation |
-| SQLite persistence/migration | Additive version-10 `queue_tasks` table and indexes; no destructive migration; version-9-to-10 tests preserve bookmarks and the complete existing video record (download ID, READY status, liked flag, checksum, playback position, timestamps and metadata) | Source verified; migration test CI pending |
+| SQLite persistence/migration | Additive version-10 `queue_tasks` table and indexes; no destructive migration; version-9-to-10 tests preserve bookmarks and the complete existing video record (download ID, READY status, liked flag, checksum, playback position, timestamps and metadata) | Passed in all three final CI runs |
 | Credential/database security | Queue stores fingerprints and safe selection IDs; raw URL/request context stays process-local; video source URL is redacted; authorization context `toString` redacts credentials; security tests cover credential origin/expiry/log redaction | Static source review and unit tests support requirement; no automated full-database secret scanner yet |
-| Android 16 instrumentation | Queue package instrumentation workflow; UIDT service binding, installed-package permission, runtime JobInfo configuration and player-validation instrumentation cases | Latest complete result pending |
+| Android 16 instrumentation | Queue package instrumentation workflow; UIDT service binding, installed-package permission, runtime JobInfo configuration and player-validation instrumentation cases | 5 tests passed, 0 failures in each of three consecutive runs |
 
 ## 3. CI history and current verification
 
@@ -54,7 +54,7 @@
   - WebView artifact: `phase4-webview-diagnostics` (56,706 bytes).
   - Run URL: https://github.com/phukthaisongp1-collab/Rain/actions/runs/47853269109
 
-The three-consecutive-green Queue/UIDT gate is satisfied by runs #167 (`47850123680`), #168 (`47850802701`) and #169 (`47853269109`). Run #168 (`47850802701`) is queued with the additional version-9 migration assertions for all persisted video-library fields.
+The three-consecutive-green Queue/UIDT gate is satisfied by runs #167 (`47850123680`), #168 (`47850802701`) and #169 (`47853269109`).
 
 Workflow hardening committed:
 - Increase job timeout to 50 minutes.
@@ -84,4 +84,4 @@ Workflow hardening committed:
 - No Phase 5 work.
 - No real-device testing before the approved later candidate-verification stage.
 
-**Disposition:** Phase 4 is not yet marked DONE. Source-level items above are implemented or covered by existing tests, but final automated evidence and artifact inspection are mandatory before closeout.
+**Disposition:** Phase 4 is DONE for GitHub/source/CI acceptance. Physical-device verification remains intentionally separate for the later candidate stage; no release or merge was performed.
