@@ -118,6 +118,10 @@ class HlsDownloadEngine(
                     )
                 }
                 cancellation.isCancelled() -> repository.markHlsCanceled(recordId)
+                error is AuthorizationRequiredException ||
+                    error.message.orEmpty().contains("401") ||
+                    error.message.orEmpty().contains("403") ->
+                    repository.markHlsNeedsAuthorization(recordId)
                 isInsufficientVideoStorage(error) ->
                     repository.markPausedForStorage(recordId, safeError(error))
                 repository.get(recordId)?.status != VideoStatus.FAILED_CORRUPTED ->
