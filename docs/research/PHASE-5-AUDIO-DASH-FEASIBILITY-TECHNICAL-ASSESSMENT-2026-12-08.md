@@ -1,7 +1,9 @@
 # Phase 5 — Audio / DASH Feasibility Technical Assessment
 
 **Date:** 2026-12-08  
-**Status:** OWNER APPROVED — FEASIBILITY / SPECIFICATION ONLY; IMPLEMENTATION NOT AUTHORIZED  
+**Status:** OWNER APPROVED — FEASIBILITY / SPECIFICATION COMPLETE; IMPLEMENTATION AUTHORIZED BY SEPARATE SPEC APPROVALS (2026-12-08)
+
+**Owner approval record:** On 2026-12-08, the owner explicitly approved implementation of SPEC-05A Direct Audio and SPEC-05B MPEG-DASH. Implementation is authorized only within those two approved specifications. All project-level constraints remain in force.  
 **Repository:** `phukthaisongp1-collab/Rain`  
 **Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
 **Branch head checked before this document:** `85bdff6abcdeadbe540af9a3955199461d3876c3`  
