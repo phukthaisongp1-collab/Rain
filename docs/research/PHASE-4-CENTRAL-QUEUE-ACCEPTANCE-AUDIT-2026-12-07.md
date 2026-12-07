@@ -44,7 +44,7 @@
 - Run #150 (`47847471722`) completed successfully against the source before the FIFO/concurrency/migration additions. Lint, debug build and all 351 unit tests passed (0 failures); queue Android 16 instrumentation passed (3 tests, 0 failures). Artifact `phase4-queue-verification` was uploaded (93,292 bytes). The separate non-blocking WebView diagnostic had 1 failing smoke test because `WebView.getCurrentWebViewPackage()` and a URL getter were called from the instrumentation thread instead of the main thread; this is a test-harness thread violation, not an observed app crash. The test was corrected in commit `6782693`.
 - Ad hoc Run #3 (`47847481242`) completed successfully: Android 16 queue instrumentation passed (3 tests, 0 failures), diagnostic capture and artifact upload all passed; artifact `phase4-adhoc-android16-instrumentation` is available (11,036 bytes).
 - Runs #151–#164 were superseded/cancelled as newer source and documentation commits were pushed. The active Run #150 was not cancelled.
-- Run #165 (`47849131327`) was superseded by the WebView smoke-test fix. Run #166 (latest source, including concurrency/FIFO/migration/UIDT runtime tests and the main-thread WebView diagnostic fix) is the final full verification run to inspect.
+- Run #165 (`47849131327`) was superseded by the WebView smoke-test fix. Run #165's unit report contained 354 tests with 1 failure: the new concurrency test generated invalid SHA-256 fingerprint characters (`g`/`h`) and failed input validation before exercising concurrent claims. FIFO and SQLite migration tests passed. The test data was corrected to use valid hexadecimal values in commit `2efb897`; no production source change was needed. Android 16 instrumentation was skipped because the unit-test step failed. Run #167 (`47850123680`) targets the corrected latest source and is pending.
 
 Workflow hardening committed:
 - Increase job timeout to 50 minutes.
@@ -55,7 +55,7 @@ Workflow hardening committed:
 
 ## 4. Remaining closeout gates
 
-1. Run #166 must finish successfully and upload the queue reports/artifacts.
+1. Run #167 must finish successfully and upload the queue reports/artifacts.
 2. Inspect the unit-test and Android 16 instrumentation reports, including the new concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
 3. Confirm there are no missing reports or unresolved critical failures.
 4. Record final test counts and artifact links here and in the Master Plan.
