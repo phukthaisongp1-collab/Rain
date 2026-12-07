@@ -4205,6 +4205,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                 pendingAudioDownload = null
                 pending?.let(::startConfirmedAudioDownload)
             }
+            REQUEST_DASH_NOTIFICATION -> {
+                val pending = pendingDashDownload
+                pendingDashDownload = null
+                pending?.let(::startConfirmedDashDownload)
+            }
             REQUEST_SITE_PERMISSION -> completeWebPermissionRequest(
                 permissions.isNotEmpty() && permissions.all(::isRuntimePermissionGranted)
             )
@@ -5559,6 +5564,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         const val REQUEST_IMAGE_PICKER = 4104
         const val REQUEST_VIDEO_NOTIFICATION = 4105
         const val REQUEST_AUDIO_NOTIFICATION = 4106
+        const val REQUEST_DASH_NOTIFICATION = 4107
         const val REQUEST_CAMERA_CAPTURE = 4106
         const val EXTRA_SHOW_VIDEO_DOWNLOADS = "rain_extra_show_video_downloads"
         const val HISTORY_DAY_MILLIS = 24L * 60 * 60 * 1000
