@@ -61,6 +61,36 @@ class DownloadQueueNotificationReceiverTest {
     }
 
     @Test
+    fun taskScopedPauseLeavesOtherQueueItemsRunning() {
+        val first = createRecord("task-pause-one")
+        val second = createRecord("task-pause-two")
+        val firstTask = createTask(first.id)
+        val secondTask = createTask(second.id)
+
+        assertEquals(true, DownloadQueueManager.pauseTask(context, first.id))
+
+        awaitState(firstTask.taskId, QueueTaskState.PAUSED)
+        assertEquals(QueueTaskState.QUEUED, queueRepository.get(secondTask.taskId)?.state)
+        assertEquals(VideoStatus.PAUSED, videoRepository.get(first.id)?.status)
+        assertEquals(VideoStatus.QUEUED, videoRepository.get(second.id)?.status)
+    }
+
+    @Test
+    fun taskScopedCancelLeavesOtherQueueItemsQueued() {
+        val first = createRecord("task-cancel-one")
+        val second = createRecord("task-cancel-two")
+        val firstTask = createTask(first.id)
+        val secondTask = createTask(second.id)
+
+        assertEquals(true, DownloadQueueManager.cancelTask(context, first.id))
+
+        awaitState(firstTask.taskId, QueueTaskState.CANCELED)
+        assertEquals(QueueTaskState.QUEUED, queueRepository.get(secondTask.taskId)?.state)
+        assertEquals(VideoStatus.CANCELED, videoRepository.get(first.id)?.status)
+        assertEquals(VideoStatus.QUEUED, videoRepository.get(second.id)?.status)
+    }
+
+    @Test
     fun cancelNotificationWinsForRunningTaskAndUpdatesLibraryState() {
         val record = createRecord("cancel-video")
         val task = createTask(record.id)
