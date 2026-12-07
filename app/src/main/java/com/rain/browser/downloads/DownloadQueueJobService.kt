@@ -75,7 +75,7 @@ class DownloadQueueJobService : JobService() {
             params,
             NOTIFICATION_ID,
             buildNotification("กำลังเตรียมรายการดาวน์โหลด", null),
-            JOB_END_NOTIFICATION_POLICY_DETACH
+            JOB_END_NOTIFICATION_POLICY_REMOVE
         )
         queueController.execute { runQueueBatch(params) }
         return true
