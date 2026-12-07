@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 
 /**
  * Owns user-authorized HLS transfers independently of an Activity lifecycle.
- * All network access remains in HlsHttpClient and never receives WebView credentials.
+ * HLS requests may use an ephemeral, origin-bound authorization context captured after confirmation.
  */
 class HlsDownloadService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
@@ -132,17 +132,24 @@ class HlsDownloadService : Service() {
             cancellation.throwIfCancelled()
             publishProgress(record, record.bytesDownloaded, 0, 0)
             val packageDownloader = HlsPackageDownloader(managedDirectory)
+            val requestContext = requestContexts[recordId]
+            val requestHeadersFor: (String) -> Map<String, String> = { targetUrl ->
+                requestContext?.headersFor(targetUrl).orEmpty()
+            }
             if (requestedSelection != null) {
                 packageDownloader.persistSelection(recordId, requestedSelection)
             }
             val selectedStreams = requestedSelection ?: packageDownloader.loadPersistedSelection(recordId)
             val persistedLiveCapture = packageDownloader.hasPersistedLiveCapture(recordId)
-            val live = persistedLiveCapture || isLiveSource(record.url, cancellation, selectedStreams).also { detectedLive ->
+            val live = persistedLiveCapture || isLiveSource(record.url, cancellation, selectedStreams, requestHeadersFor).also { detectedLive ->
                 if (detectedLive) packageDownloader.markLiveCaptureIntent(recordId)
             }
             val result = if (live) {
                 publishProgress(record, record.bytesDownloaded, 0, 0, liveCapture = true)
-                packageDownloader.captureLive(recordId, record.url, cancellation, selectedStreams) { progress ->
+                packageDownloader.captureLive(
+                    recordId, record.url, cancellation,
+                    selection = selectedStreams, requestHeadersFor = requestHeadersFor
+                ) { progress ->
                     cancellation.throwIfCancelled()
                     repository.updateHlsProgress(recordId, progress.bytesDownloaded)
                     publishProgress(
@@ -151,7 +158,10 @@ class HlsDownloadService : Service() {
                     )
                 }
             } else {
-                packageDownloader.downloadVod(recordId, record.url, cancellation, selectedStreams) { progress ->
+                packageDownloader.downloadVod(
+                    recordId, record.url, cancellation,
+                    selection = selectedStreams, requestHeadersFor = requestHeadersFor
+                ) { progress ->
                     cancellation.throwIfCancelled()
                     repository.updateHlsProgress(recordId, progress.bytesDownloaded)
                     publishProgress(
@@ -184,16 +194,20 @@ class HlsDownloadService : Service() {
             publishRecordState(recordId)
         } finally {
             cancellations.remove(recordId, cancellation)
+            requestContexts.remove(recordId)
         }
     }
 
     private fun isLiveSource(
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
-        selection: HlsStreamSelection?
+        selection: HlsStreamSelection?,
+        requestHeadersFor: (String) -> Map<String, String>
     ): Boolean {
         cancellation.throwIfCancelled()
-        val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(sourceUrl) }
+        val fetched = retryHlsNetworkOperation(cancellation) {
+            HlsPlaylistFetcher.fetch(sourceUrl, requestHeadersFor(sourceUrl))
+        }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val mediaUrls = when (parsed) {
             is HlsParsedPlaylist.Media -> return !parsed.endList
@@ -212,7 +226,9 @@ class HlsDownloadService : Service() {
         var hasLiveStream = false
         mediaUrls.forEach { mediaUrl ->
             cancellation.throwIfCancelled()
-            val child = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(mediaUrl) }
+            val child = retryHlsNetworkOperation(cancellation) {
+                HlsPlaylistFetcher.fetch(mediaUrl, requestHeadersFor(mediaUrl))
+            }
             val media = HlsPlaylistParser.parse(child.finalUrl, child.content, allowLive = true)
             require(media is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
             if (!media.endList) hasLiveStream = true
@@ -387,6 +403,7 @@ class HlsDownloadService : Service() {
     companion object {
         @Volatile
         private var serviceRunning = false
+        private val requestContexts = ConcurrentHashMap<String, AuthorizedMediaRequestContext>()
 
         fun isRunning(): Boolean = serviceRunning
 
@@ -411,7 +428,13 @@ class HlsDownloadService : Service() {
             VideoStatus.PAUSED_STORAGE
         )
 
-        fun start(context: Context, recordId: String, selection: HlsStreamSelection? = null) {
+        fun start(
+            context: Context,
+            recordId: String,
+            selection: HlsStreamSelection? = null,
+            requestContext: AuthorizedMediaRequestContext? = null
+        ) {
+            requestContext?.let { requestContexts[recordId] = it }
             val intent = Intent(context, HlsDownloadService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_RECORD_ID, recordId)
