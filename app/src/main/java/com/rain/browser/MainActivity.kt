@@ -87,6 +87,8 @@ import com.rain.browser.data.TabGroupRepository
 import com.rain.browser.data.TabGroup
 import com.rain.browser.data.TabSessionEntry
 import com.rain.browser.data.SavedPageRepository
+import com.rain.browser.data.AudioRepository
+import com.rain.browser.data.AudioStatus
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.SqliteStorage
 import com.rain.browser.player.VideoPlayerActivity
@@ -155,6 +157,8 @@ class MainActivity : Activity(), WebViewCallbacks {
     private lateinit var tabGroupRepository: TabGroupRepository
     private lateinit var savedPageRepository: SavedPageRepository
     private var videoRepository: VideoRepository? = null
+    private var audioRepository: AudioRepository? = null
+    private var pendingAudioDownload: PendingAudioDownload? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
     private var pendingVideoDownload: PendingVideoDownload? = null
     private val storageExecutor = Executors.newSingleThreadExecutor()
@@ -193,6 +197,14 @@ class MainActivity : Activity(), WebViewCallbacks {
     private data class HomeShortcut(val name: String, val url: String)
 
     private data class PendingVideoDownload(
+        val url: String,
+        val title: String,
+        val mimeType: String,
+        val userAgent: String,
+        val selection: MediaCandidateSelection? = null
+    )
+
+    private data class PendingAudioDownload(
         val url: String,
         val title: String,
         val mimeType: String,
@@ -307,6 +319,9 @@ class MainActivity : Activity(), WebViewCallbacks {
         recentlyClosedRepository = RecentlyClosedRepository(storage)
         downloadRepository = DownloadRepository(storage, contentResolver)
         tabGroupRepository = TabGroupRepository(storage)
+        getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { musicDirectory ->
+            audioRepository = AudioRepository(storage, File(musicDirectory, "RAIN"))
+        }
         getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { moviesDirectory ->
             val managedVideoDirectory = File(moviesDirectory, "RAIN")
             videoRepository = VideoRepository(storage, managedVideoDirectory)
@@ -623,7 +638,6 @@ class MainActivity : Activity(), WebViewCallbacks {
                         DetectedMediaOption(
                             label = "Audio · " + candidate.title + "\n" + candidate.safeSourceLabel,
                             directSource = source,
-                            unavailableReason = "ตรวจพบไฟล์เสียงแล้ว แต่ Audio Download Engine อยู่ใน Phase 5",
                             candidateId = candidate.id
                         )
                     }
@@ -662,7 +676,13 @@ class MainActivity : Activity(), WebViewCallbacks {
                         when {
                             selected.unavailableReason != null ->
                                 Toast.makeText(this, selected.unavailableReason, Toast.LENGTH_LONG).show()
-                            selected.directSource != null -> showVideoDownloadConfirmation(selected.directSource, webView)
+                            selected.directSource != null -> {
+                                if (selected.directSource.mediaTag == "audio") {
+                                    showAudioDownloadConfirmation(selected.directSource, webView)
+                                } else {
+                                    showVideoDownloadConfirmation(selected.directSource, webView)
+                                }
+                            }
                             selected.hlsUrl != null -> showHlsDownloadConfirmation(
                                 selected.hlsUrl,
                                 pageTitle,
@@ -1098,6 +1118,153 @@ class MainActivity : Activity(), WebViewCallbacks {
             path.endsWith(".aac") || declaredMime in setOf("audio/aac", "audio/x-aac") -> "audio/aac"
             path.endsWith(".m4a") || declaredMime in setOf("audio/mp4", "audio/x-m4a", "audio/m4a") -> "audio/mp4"
             else -> null
+        }
+    }
+
+    private fun showAudioDownloadConfirmation(
+        source: DetectedMediaSource,
+        webView: WebView
+    ) {
+        RainAlertDialogBuilder(this)
+            .setTitle("ยืนยันสิทธิ์ในการเก็บเสียงไว้ฟังออฟไลน์")
+            .setMessage(
+                "โปรดยืนยันว่าคุณมีสิทธิ์เก็บไฟล์เสียงนี้ไว้ฟังออฟไลน์ RAIN จะตรวจสอบชนิดไฟล์และ codec ก่อนนำเข้า Player " +
+                    "และจะไม่ส่ง Cookie หรือ Authorization ไปยัง Origin อื่น"
+            )
+            .setPositiveButton("ยืนยันและเก็บเสียงออฟไลน์") { _, _ ->
+                if (source.candidateId.isNotBlank() && (
+                        webView.url.orEmpty() != source.pageUrl ||
+                            downloadMediaCandidates[webView]?.find(source.candidateId) == null
+                    )
+                ) {
+                    Toast.makeText(this, "แหล่งเสียงเปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                if (audioRepository == null || videoRepository == null) {
+                    Toast.makeText(this, "พื้นที่จัดเก็บเสียงของ RAIN ยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val pending = PendingAudioDownload(
+                    url = source.url,
+                    title = source.title,
+                    mimeType = source.mimeType,
+                    userAgent = runCatching { webView.settings.userAgentString }.getOrDefault(""),
+                    selection = source.candidateId.takeIf { it.isNotBlank() }?.let {
+                        MediaCandidateSelection(webView, it, source.pageUrl)
+                    }
+                )
+                val permissionAsked = getSharedPreferences(VIDEO_NOTIFICATION_PREFS, MODE_PRIVATE)
+                    .getBoolean(VIDEO_NOTIFICATION_PERMISSION_ASKED, false)
+                if (!isRuntimePermissionGranted(Manifest.permission.POST_NOTIFICATIONS) && !permissionAsked) {
+                    pendingAudioDownload = pending
+                    getSharedPreferences(VIDEO_NOTIFICATION_PREFS, MODE_PRIVATE)
+                        .edit().putBoolean(VIDEO_NOTIFICATION_PERMISSION_ASKED, true).apply()
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_AUDIO_NOTIFICATION)
+                } else {
+                    startConfirmedAudioDownload(pending)
+                }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun startConfirmedAudioDownload(pending: PendingAudioDownload) {
+        if (pending.selection?.let(::isMediaCandidateCurrent) == false) {
+            Toast.makeText(this, "แหล่งเสียงเปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val repository = audioRepository ?: return
+        val videoRepo = videoRepository ?: return
+        val selection = pending.selection
+        val candidate = selection?.let { downloadMediaCandidates[it.webView]?.find(it.candidateId) }
+        if (selection != null && candidate == null) {
+            Toast.makeText(this, "แหล่งเสียงเปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val requestContext = if (selection != null && candidate != null) {
+            val tab = tabManager.findByWebView(selection.webView)
+                ?: run {
+                    Toast.makeText(this, "แท็บต้นทางถูกปิดแล้ว กรุณาตรวจจับเสียงใหม่", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            if (candidate.tabId != tab.id.toString()) {
+                Toast.makeText(this, "แท็บต้นทางเปลี่ยนแปลงแล้ว กรุณาตรวจจับเสียงใหม่", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val observedAuthorization =
+                networkObservationRegistries[selection.webView]?.authorizationForExact(pending.url)
+            AuthorizedMediaRequestContext.fromWebView(
+                webView = selection.webView,
+                mediaUrl = pending.url,
+                candidateFingerprint = candidate.sourceFingerprint,
+                tabId = tab.id.toString(),
+                userConfirmed = true,
+                observedRequestUrl = pending.url.takeIf { observedAuthorization != null },
+                observedAuthorization = observedAuthorization
+            )
+        } else null
+
+        storageExecutor.execute {
+            try {
+                val existing = repository.findBySource(pending.url).firstOrNull {
+                    it.status in setOf(
+                        AudioStatus.QUEUED, AudioStatus.DOWNLOADING, AudioStatus.VERIFYING,
+                        AudioStatus.PENDING_PLAYER_VALIDATION, AudioStatus.READY
+                    )
+                }
+                if (existing != null) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(this, "พบรายการเสียงนี้อยู่ในคลังหรือกำลังดาวน์โหลดแล้ว", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    return@execute
+                }
+                val retryable = repository.findBySource(pending.url).firstOrNull {
+                    it.status in setOf(
+                        AudioStatus.FAILED, AudioStatus.FAILED_CORRUPTED, AudioStatus.CANCELED,
+                        AudioStatus.MISSING, AudioStatus.PAUSED, AudioStatus.PAUSED_STORAGE,
+                        AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED
+                    )
+                }
+                val record = if (retryable != null) {
+                    repository.resetForRetry(retryable.id)
+                        ?: throw IllegalStateException("ไม่สามารถเตรียมรายการเสียงเดิมสำหรับดาวน์โหลดใหม่ได้")
+                } else {
+                    repository.enqueue(
+                        sourceUrl = pending.url,
+                        title = pending.title,
+                        mimeType = pending.mimeType,
+                        userConfirmedPermission = true
+                    )
+                }
+                val queueStorage = SqliteStorage(applicationContext)
+                try {
+                    DownloadQueueManager(this, queueStorage, videoRepo).enqueueAudio(
+                        record = record,
+                        sourceUrl = pending.url,
+                        userAgent = pending.userAgent,
+                        requestContext = requestContext
+                    )
+                } finally {
+                    queueStorage.close()
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(this, "เพิ่มเสียงลงในคิวดาวน์โหลดออฟไลน์แล้ว", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        RainAlertDialogBuilder(this)
+                            .setTitle("ไม่สามารถเริ่มเก็บเสียงออฟไลน์ได้")
+                            .setMessage(VideoDownloadErrorSanitizer.sanitize(error))
+                            .setPositiveButton(R.string.dialog_close, null)
+                            .show()
+                    }
+                }
+            }
         }
     }
 
@@ -3762,6 +3929,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                 pendingVideoDownload = null
                 pending?.let(::startConfirmedVideoDownload)
             }
+            REQUEST_AUDIO_NOTIFICATION -> {
+                val pending = pendingAudioDownload
+                pendingAudioDownload = null
+                pending?.let(::startConfirmedAudioDownload)
+            }
             REQUEST_SITE_PERMISSION -> completeWebPermissionRequest(
                 permissions.isNotEmpty() && permissions.all(::isRuntimePermissionGranted)
             )
@@ -5115,6 +5287,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         const val REQUEST_VOICE_SEARCH = 4103
         const val REQUEST_IMAGE_PICKER = 4104
         const val REQUEST_VIDEO_NOTIFICATION = 4105
+        const val REQUEST_AUDIO_NOTIFICATION = 4106
         const val REQUEST_CAMERA_CAPTURE = 4106
         const val EXTRA_SHOW_VIDEO_DOWNLOADS = "rain_extra_show_video_downloads"
         const val HISTORY_DAY_MILLIS = 24L * 60 * 60 * 1000
