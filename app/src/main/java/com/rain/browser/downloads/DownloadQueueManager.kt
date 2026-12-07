@@ -44,7 +44,7 @@ class DownloadQueueManager(
             record.id,
             DirectQueueRequest(sourceUrl, userAgent, requestContext)
         )
-        HlsDownloadService.schedule(context)
+        DownloadQueueJobService.schedule(context)
         return task
     }
 
@@ -69,7 +69,7 @@ class DownloadQueueManager(
             record.id,
             HlsQueueRequest(selection, requestContext)
         )
-        HlsDownloadService.schedule(context)
+        DownloadQueueJobService.schedule(context)
         return task
     }
 
