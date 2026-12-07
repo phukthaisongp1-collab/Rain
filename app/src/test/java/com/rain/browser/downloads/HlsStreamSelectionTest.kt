@@ -262,4 +262,25 @@ class HlsStreamSelectionTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun rejectsDuplicateManifestVariantsWithTheSameStableIdentity() {
+        val variant = HlsVariant(
+            "https://media.example/video.m3u8?token=secret",
+            1_000_000L,
+            null,
+            1280,
+            720,
+            "avc1"
+        )
+        val duplicate = variant.copy()
+        assertEquals(variant.stableId, duplicate.stableId)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            resolveHlsStreamSelection(
+                HlsParsedPlaylist.Master(listOf(variant, duplicate)),
+                HlsStreamSelection(variant.stableId)
+            )
+        }
+    }
 }
