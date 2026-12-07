@@ -76,6 +76,11 @@ class DownloadQueueRepositoryTest {
         val second = enqueue("hls-second", "b", QueueEngine.HLS)
         val third = enqueue("direct-third", "c", QueueEngine.DIRECT)
 
+        assertEquals(
+            listOf(first.taskId, second.taskId, third.taskId),
+            repository.list().map { it.taskId }
+        )
+
         val firstLease = repository.claimNext("worker-1", LEASE_MS, NOW)
         val secondLease = repository.claimNext("worker-2", LEASE_MS, NOW)
 
