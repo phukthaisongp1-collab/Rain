@@ -184,9 +184,19 @@ class DownloadQueueJobService : JobService() {
                 userAgent = request.userAgent,
                 requestContext = request.requestContext
             )
+            videoRepository.get(record.id)?.filePath?.takeIf { it.isNotBlank() }?.let { finalPath ->
+                val stagingPath = ManagedVideoFileReplacement.stagingFile(File(finalPath)).canonicalPath
+                queueRepository.updatePaths(
+                    task.taskId, task.leaseOwner, task.generation, stagingPath, File(finalPath).canonicalPath
+                )
+            }
             while (!shuttingDown && !Thread.currentThread().isInterrupted) {
                 val snapshot = directCoordinator.refresh(record.id)
                 val latest = videoRepository.get(record.id) ?: break
+                queueRepository.checkpoint(
+                    task.taskId, task.leaseOwner, task.generation,
+                    latest.bytesDownloaded, 0L, latest.etag, latest.lastModified
+                )
                 updateNotification(latest.title, snapshot?.bytesDownloaded, snapshot?.totalBytes)
                 if (latest.status !in ACTIVE_VIDEO_STATES) break
                 Thread.sleep(DIRECT_POLL_INTERVAL_MILLIS)
@@ -214,6 +224,10 @@ class DownloadQueueJobService : JobService() {
 
         val cancellation = HlsDownloadCancellation()
         hlsCancellations[record.id] = cancellation
+        val packagePath = File(managedDirectory, "rain-hls-${record.id}").canonicalPath
+        queueRepository.updatePaths(
+            task.taskId, task.leaseOwner, task.generation, packagePath, packagePath
+        )
         try {
             val selection = request.selection ?: DownloadQueueManager.decodeSelection(task.selectionData)
             hlsEngine.execute(
@@ -223,6 +237,10 @@ class DownloadQueueJobService : JobService() {
                 requestContext = request.requestContext,
                 cancellation = cancellation,
                 onProgress = { progress ->
+                    queueRepository.checkpoint(
+                        task.taskId, task.leaseOwner, task.generation,
+                        progress.bytes, progress.completedSegments.toLong()
+                    )
                     updateNotification(
                         progress.record.title,
                         progress.bytes,
