@@ -111,6 +111,35 @@ class StorageMigrationTest {
         }
     }
 
+    @Test
+    fun upgradingVersion9AddsQueueWithoutChangingLegacyDownloadOrLibraryRows() {
+        val databaseFile = context.getDatabasePath(DATABASE_NAME)
+        databaseFile.parentFile?.mkdirs()
+        val version9Database = SQLiteDatabase.openOrCreateDatabase(databaseFile.absolutePath, null)
+        try {
+            version9Database.execSQL(
+                "CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, download_id INTEGER, status TEXT NOT NULL)"
+            )
+            version9Database.execSQL(
+                "INSERT INTO videos (id, download_id, status) VALUES ('legacy-video', 987654, 'READY')"
+            )
+            version9Database.version = 9
+        } finally {
+            version9Database.close()
+        }
+
+        val storage = SqliteStorage(context)
+        try {
+            val legacyVideo = storage.query("videos").single()
+            assertEquals("legacy-video", legacyVideo["id"])
+            assertEquals("987654", legacyVideo["download_id"])
+            assertEquals("READY", legacyVideo["status"])
+            assertTrue("queue_tasks table must be added during version 9 migration", storage.query("queue_tasks").isEmpty())
+        } finally {
+            storage.close()
+        }
+    }
+
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
     }
