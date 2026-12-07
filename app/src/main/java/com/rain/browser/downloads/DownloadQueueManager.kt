@@ -113,22 +113,31 @@ class DownloadQueueManager(
 
         fun markPlayerReady(context: Context, videoId: String) {
             val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
-            val managedDirectory = File(moviesDirectory, "RAIN")
             val storage = SqliteStorage(context.applicationContext)
             try {
-                val videoRepository = VideoRepository(storage, managedDirectory)
+                val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
                 if (videoRepository.get(videoId)?.status != com.rain.browser.data.VideoStatus.READY) return
                 val queueRepository = DownloadQueueRepository(storage)
-                queueRepository.list(setOf(com.rain.browser.data.QueueTaskState.PENDING_PLAYER_VALIDATION))
-                    .filter { it.videoId == videoId }
-                    .forEach { task ->
-                        queueRepository.transition(
-                            taskId = task.taskId,
-                            expectedState = com.rain.browser.data.QueueTaskState.PENDING_PLAYER_VALIDATION,
-                            nextState = com.rain.browser.data.QueueTaskState.READY,
-                            expectedGeneration = task.generation
-                        )
-                    }
+                queueRepository.list().filter { it.videoId == videoId }.forEach { task ->
+                    queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                }
+            } finally {
+                storage.close()
+            }
+        }
+
+        fun reconcilePlayerReady(context: Context) {
+            val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
+            val storage = SqliteStorage(context.applicationContext)
+            try {
+                val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val readyIds = videoRepository.list(com.rain.browser.data.VideoStatus.READY)
+                    .mapTo(mutableSetOf()) { it.id }
+                if (readyIds.isEmpty()) return
+                val queueRepository = DownloadQueueRepository(storage)
+                queueRepository.list().filter { it.videoId in readyIds }.forEach { task ->
+                    queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                }
             } finally {
                 storage.close()
             }
