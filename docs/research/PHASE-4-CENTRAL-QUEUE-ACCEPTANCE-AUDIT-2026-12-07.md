@@ -1,0 +1,71 @@
+# Phase 4 — Central Queue / UIDT Acceptance Audit
+
+**Audit date:** 2026-12-07  
+**Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
+**Current status:** IN PROGRESS — source review and targeted coverage improvements committed; final CI evidence pending  
+**Approved global concurrency:** 2 across Direct + HLS  
+**Scope:** Phase 4 only. No Phase 5 work.
+
+## 1. Evidence reviewed
+
+- `DownloadQueueRepository.kt` and its SQLite schema in `Storage.kt`
+- `DownloadQueueManager.kt`
+- `DownloadQueueJobService.kt`
+- `DownloadQueueNotificationReceiver.kt`
+- `VideoDownloadBootReceiver.kt`
+- `VideoRepository.kt`
+- `AuthorizedMediaRequestContext.kt`
+- Queue repository, JobService, notification, recovery, boot receiver and coordinator JVM/Robolectric tests
+- `HlsDownloadServiceInstrumentedTest.kt`
+- UIDT reference implementation review and the Phase 4 baseline audit
+
+## 2. Acceptance matrix
+
+| Acceptance item | Source/test evidence | Audit result |
+|---|---|---|
+| Global concurrency = 2 across Direct + HLS | `GLOBAL_CONCURRENCY_LIMIT = 2`; shared transactional claim path; `queueEnforcesTwoGlobalActiveLeasesAcrossEngines` | Implemented; automated test exists |
+| FIFO scheduling | `claimNext` orders by `created_at, rowid`; queue listing uses the same stable order; explicit same-timestamp mixed-engine test added | Fix and test committed; final CI pending |
+| Active-task deduplication | Transactional active-video and active-fingerprint checks; unique partial SQLite indexes; dedup tests | Implemented; automated tests exist |
+| CAS/state transitions | Expected state, generation, version and worker ownership checks; late callback tests | Implemented; automated tests exist |
+| Lease expiry/stale workers | Lease expiration returns task to queue and increments generation; stale-worker transition/checkpoint tests | Implemented; automated tests exist |
+| Direct + HLS share one queue | Both adapters call the same `DownloadQueueRepository.enqueue`; engine is a task attribute | Source verified; mixed-engine concurrency test exists |
+| Pause / Resume / Cancel / Retry | Repository transition/retry tests; task-scoped notification receiver tests; manager resume path requeues the existing task | Implemented; automated tests exist |
+| Process-death recovery | Direct + HLS restart recovery tests; authorization context is intentionally ephemeral; no UIDT job is scheduled during reconciliation | Implemented; automated tests exist |
+| Reboot recovery | Boot receiver marks interrupted tasks as requiring authorization and does not schedule UIDT; reboot test asserts no pending job | Implemented; automated test exists |
+| UIDT service and notification | Manifest binding permission; JobInfo uses `setUserInitiated(true)`; service calls `setNotification`; notification action test; Android 16 instrumentation checks service registration | Source and tests exist; final Android 16 CI pending |
+| Task Manager Stop | Stop policy does not reschedule a user stop; restart recovery tests assert no pending UIDT job. Android Task Manager Stop is an OS process-termination path and does not invoke `onStopJob` | Policy/recovery covered; actual system UI Stop is not automated in current instrumentation |
+| SQLite persistence/migration | Additive version-10 `queue_tasks` table and indexes; no destructive migration; version-9-to-10 bookmark-preservation migration test added | Source verified; migration test CI pending |
+| Credential/database security | Queue stores fingerprints and safe selection IDs; raw URL/request context stays process-local; video source URL is redacted; authorization context `toString` redacts credentials; security tests cover credential origin/expiry/log redaction | Static source review and unit tests support requirement; no automated full-database secret scanner yet |
+| Android 16 instrumentation | Queue package instrumentation workflow; UIDT service binding and player-validation instrumentation cases | Latest complete result pending |
+
+## 3. CI history and current verification
+
+- Run #149 (`47826086732`) completed as **cancelled**. Build, lint, unit tests, queue instrumentation and WebView instrumentation steps were marked successful, but diagnostics were still running and no artifacts were uploaded.
+- Run #150 (`47847471722`) was started after hardening the workflow; it runs the previous source commit before the FIFO and migration-test additions.
+- Runs #151–#154 were superseded while the latest branch commits were pushed. This is expected for pending runs in the same GitHub Actions concurrency group; the active run was not replaced.
+- Run #155 (`47848035825`) targets the latest source commit, including FIFO and migration coverage. Its result must be checked before claiming CI acceptance.
+
+Workflow hardening committed:
+- Increase job timeout to 50 minutes.
+- Bound diagnostic collection to an 8-minute step and use command-level timeouts for adb collection.
+- Disable cancellation of an active run by a newer push on the same branch.
+- Keep hardware KVM required for queue instrumentation; no TCG fallback and no paid runner.
+
+## 4. Remaining closeout gates
+
+1. Run #155 must finish successfully and upload the queue reports/artifacts.
+2. Inspect the unit-test and Android 16 instrumentation reports, including the new FIFO and SQLite migration tests.
+3. Confirm there are no missing reports or unresolved critical failures.
+4. Record final test counts and artifact links here and in the Master Plan.
+5. Keep physical-device acceptance separate; do not uninstall, clear data, or test on the owner's phone during Phase 4.
+
+## 5. Guardrails
+
+- No PR merge.
+- No Candidate/Official APK build or publication.
+- Do not change Application ID, original Keystore, Signing Certificate, or Release workflow.
+- No paid runner or paid service.
+- No Phase 5 work.
+- No real-device testing before the approved later candidate-verification stage.
+
+**Disposition:** Phase 4 is not yet marked DONE. Source-level items above are implemented or covered by existing tests, but final automated evidence and artifact inspection are mandatory before closeout.
