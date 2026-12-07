@@ -394,7 +394,7 @@ class DownloadQueueJobService : JobService() {
         )
     }
 
-    private fun buildNotification(title: String, progress: String?): Notification {
+    internal fun buildNotification(title: String, progress: String?): Notification {
         val openLibrary = PendingIntent.getActivity(
             this,
             NOTIFICATION_ID,
@@ -422,6 +422,13 @@ class DownloadQueueJobService : JobService() {
             .setContentIntent(openLibrary)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .addAction(
+                Notification.Action.Builder(
+                    android.R.drawable.ic_menu_view,
+                    "เปิดคลังวิดีโอ",
+                    openLibrary
+                ).build()
+            )
             .addAction(
                 Notification.Action.Builder(
                     android.R.drawable.ic_media_pause,
