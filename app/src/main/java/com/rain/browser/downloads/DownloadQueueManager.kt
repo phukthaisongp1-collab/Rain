@@ -130,14 +130,20 @@ class DownloadQueueManager(
                         com.rain.browser.data.VideoStatus.PAUSED,
                         com.rain.browser.data.VideoStatus.PAUSED_STORAGE,
                         com.rain.browser.data.VideoStatus.CANCELED,
-                        com.rain.browser.data.VideoStatus.FAILED
+                        com.rain.browser.data.VideoStatus.FAILED,
+                        com.rain.browser.data.VideoStatus.NEEDS_AUTHORIZATION,
+                        com.rain.browser.data.VideoStatus.SOURCE_EXPIRED
                     )
                 ) {
                     if (videoRepository.resetForRetry(videoId) == null) return false
                 }
-                if (!queueRepository.retry(task.taskId)) return false
-                DownloadQueueJobService.schedule(context)
-                return true
+                if (task.state != com.rain.browser.data.QueueTaskState.QUEUED &&
+                    !queueRepository.retry(task.taskId)
+                ) return false
+                return runCatching {
+                    DownloadQueueJobService.schedule(context)
+                    true
+                }.getOrDefault(false)
             } finally {
                 storage.close()
             }
