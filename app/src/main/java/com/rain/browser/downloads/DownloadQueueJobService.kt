@@ -135,6 +135,7 @@ class DownloadQueueJobService : JobService() {
             finishQueueTask(task, QueueTaskState.FAILED, "VIDEO_RECORD_MISSING")
             return
         }
+        if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) return
         if (record.status == VideoStatus.VERIFYING && task.engine == QueueEngine.HLS) {
             val recoveredPackage = hlsEngine.validateRecoveredPackage(record.id)
             if (recoveredPackage?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
@@ -151,6 +152,10 @@ class DownloadQueueJobService : JobService() {
         }
         if (record.status in RETRYABLE_VIDEO_STATES) {
             record = videoRepository.resetForRetry(record.id) ?: record
+        }
+        if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) {
+            videoRepository.markQueuePaused(record.id, "Download queue interrupted.")
+            return
         }
         if (record.status in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)) {
             val requestAvailable = when (task.engine) {
