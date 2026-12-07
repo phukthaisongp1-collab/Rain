@@ -127,13 +127,14 @@ class DirectAudioDownloadEngine(
             if (stagingFile.length() <= 0L || stagingFile.length() > MAX_AUDIO_BYTES) {
                 throw IOException("Downloaded audio size is outside the supported limit.")
             }
-            if (managedDirectory.usableSpace < MINIMUM_REMAINING_BYTES) {
-                repository.markPausedStorage(recordId)
-                throw AudioStorageException()
-            }
             repository.markVerifying(recordId)
                 ?: throw IllegalStateException("Audio record could not enter verification.")
-            val validation = AudioContainerValidator.validate(stagingFile, transfer.mimeType)
+            val validation = try {
+                AudioContainerValidator.validate(stagingFile, transfer.mimeType)
+            } catch (error: Exception) {
+                repository.markCorrupted(recordId, "Audio container or codec validation failed.")
+                throw error
+            }
             require(validation.mimeType == initial.mimeType) {
                 "Downloaded audio format differs from the confirmed format."
             }
@@ -406,7 +407,6 @@ class DirectAudioDownloadEngine(
 
     private companion object {
         const val MAX_AUDIO_BYTES = 1_073_741_824L
-        const val MINIMUM_REMAINING_BYTES = 1_048_576L
         const val MAX_PREFIX_BYTES = 64 * 1024
         const val MAX_HEADER_LENGTH = 1024
         const val MAX_ERROR_LENGTH = 512
