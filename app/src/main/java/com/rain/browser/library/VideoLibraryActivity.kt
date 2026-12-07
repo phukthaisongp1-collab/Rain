@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import android.os.Environment
+import android.webkit.WebSettings
 import android.provider.OpenableColumns
 import android.os.Handler
 import android.os.Looper
@@ -32,8 +33,8 @@ import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
+import com.rain.browser.downloads.DownloadQueueManager
 import com.rain.browser.downloads.VideoContainerValidator
-import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsSegmentDownloader
 import com.rain.browser.downloads.HlsPackageDownloader
 import com.rain.browser.downloads.HlsPackageValidator
@@ -363,14 +364,18 @@ class VideoLibraryActivity : Activity() {
             }
             row.addView(details)
             row.addView(info)
-            if (record.url.contains("rain_source=") && record.status == VideoStatus.DOWNLOADING) {
+            if (record.url.contains("rain_source=") &&
+                record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
+            ) {
                 row.addView(Button(this).apply {
                     styleNeonButton(this)
                     text = "พักชั่วคราว"
                     textSize = 11f
                     setOnClickListener {
                         isEnabled = false
-                        if (!coordinator.pause(record.id)) isEnabled = true
+                        if (!DownloadQueueManager.pauseTask(this@VideoLibraryActivity, record.id)) {
+                            isEnabled = true
+                        }
                         handler.removeCallbacks(refreshTask)
                         handler.post(refreshTask)
                     }
@@ -385,7 +390,7 @@ class VideoLibraryActivity : Activity() {
                     textSize = 11f
                     setOnClickListener {
                         isEnabled = false
-                        HlsDownloadService.cancel(this@VideoLibraryActivity, record.id)
+                        DownloadQueueManager.cancelTask(this@VideoLibraryActivity, record.id)
                         handler.removeCallbacks(refreshTask)
                         handler.post(refreshTask)
                     }
@@ -400,12 +405,32 @@ class VideoLibraryActivity : Activity() {
                         isEnabled = false
                         worker.execute {
                             val result = runCatching {
-                                if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
-                                    val queued = repository.resetForRetry(record.id)
-                                        ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับลองใหม่ได้")
-                                    HlsDownloadService.start(this@VideoLibraryActivity, queued.id)
-                                } else {
-                                    coordinator.retry(record.id)
+                                val sourceUrl = record.url
+                                val sourceReference = repository.redactedSourceReference(sourceUrl)
+                                val queued = repository.resetForRetry(record.id)
+                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการสำหรับลองใหม่ได้")
+                                val safeRecord = repository.updateSourceReference(queued.id, sourceReference)
+                                    ?: throw IllegalStateException("ไม่สามารถปกป้อง URL ต้นทางก่อนเข้าคิวได้")
+                                val queueStorage = SqliteStorage(applicationContext)
+                                try {
+                                    val queueManager = DownloadQueueManager(this@VideoLibraryActivity, queueStorage, repository)
+                                    if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+                                        val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+                                            ?: throw IllegalStateException("พื้นที่เก็บวิดีโอไม่พร้อมใช้งาน")
+                                        val selection = HlsPackageDownloader(File(movies, "RAIN"))
+                                            .loadPersistedSelection(record.id)
+                                            ?: throw IllegalStateException("กรุณาเปิดหน้าเว็บต้นทางและเลือกคุณภาพ HLS อีกครั้ง")
+                                        queueManager.enqueueHls(safeRecord, sourceUrl, selection, null)
+                                    } else {
+                                        queueManager.enqueueDirect(
+                                            safeRecord,
+                                            sourceUrl,
+                                            WebSettings.getDefaultUserAgent(this@VideoLibraryActivity),
+                                            null
+                                        )
+                                    }
+                                } finally {
+                                    queueStorage.close()
                                 }
                             }
                             runOnUiThread {
