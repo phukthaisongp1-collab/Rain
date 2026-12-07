@@ -106,7 +106,9 @@ Official references:
 
 A unit test that only checks `DownloadQueueStopPolicy.shouldReschedule(STOP_REASON_USER)` is not sufficient to prove user-Stop behavior, because the real Task Manager Stop path does not invoke onStopJob. The important acceptance path is process termination with durable queue state, no automatic UIDT reschedule, and an explicit later user action before a new batch starts.
 
-The current RAIN code has durable task checkpoints and recovers RUNNING/VERIFYING tasks when a new UIDT job starts. However, MainActivity startup currently reconciles player readiness and legacy DownloadManager requests; it does not independently reconcile stale RUNNING/VERIFYING queue tasks after a process death when no new UIDT job is scheduled. This is a Phase 4 recovery gap to close and test. Recovery must not itself schedule a UIDT job.
+The initial source review found that MainActivity startup did not independently reconcile stale RUNNING/VERIFYING queue tasks when no new UIDT job was scheduled. The Phase 4 implementation branch has since added `DownloadQueueManager.reconcileInterruptedTasks(...)` to startup reconciliation. It checks for an active or pending UIDT job, preserves tasks that still have an in-memory request context, restores the READY / PENDING_PLAYER_VALIDATION gates, and marks interrupted tasks without authorization context as NEEDS_AUTHORIZATION. It does not schedule a UIDT job. Android 16 automated tests were added for Direct + HLS recovery and for HLS reauthorization retry; CI verification is pending.
+
+The same implementation review also found and corrected three related state/lifecycle gaps: HLS reauthorization now retries an existing NEEDS_AUTHORIZATION queue task; queue cancellation is allowed while a task is PENDING_PLAYER_VALIDATION; and DownloadQueueJobService clears its static active-service reference when destroyed. These changes remain subject to passing CI and full SPEC-04 acceptance.
 
 ## 5. Review conclusions
 
@@ -115,7 +117,7 @@ The current RAIN code has durable task checkpoints and recovers RUNNING/VERIFYIN
 3. The reference's three-thread network setting is not a reason to change RAIN's approved global concurrency of two.
 4. The reference's raw URL persistence must not be copied; RAIN's credential/signed-URL redaction requirement is stricter.
 5. The reference's `onStopJob() = true` must not be copied because it conflicts with RAIN's user-Stop policy and Android's actual Task Manager Stop lifecycle.
-6. RAIN already implements the main UIDT declaration/scheduling/notification shape, but process-death recovery outside a newly started JobService needs additional implementation and automated tests.
+6. RAIN implements the main UIDT declaration/scheduling/notification shape. Process-death recovery, HLS reauthorization retry, player-gate cancellation and service lifecycle cleanup have now been added on the Phase 4 branch; automated verification is pending.
 7. This review is static research only. It does not establish reference-app runtime behavior and does not authorize copying proprietary implementation code.
 
 ## 6. Guardrails
