@@ -161,6 +161,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         nextState: QueueTaskState,
         expectedGeneration: Long,
         safeErrorCode: String = "",
+        workerId: String? = null,
         now: Long = System.currentTimeMillis()
     ): Boolean {
         require(now >= 0L)
@@ -170,7 +171,9 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         }
         return storage.runInTransaction { db ->
             val current = getInTransaction(db, taskId) ?: return@runInTransaction false
-            if (current.state != expectedState || current.generation != expectedGeneration) {
+            if (current.state != expectedState || current.generation != expectedGeneration ||
+                (workerId != null && current.leaseOwner != workerId)
+            ) {
                 return@runInTransaction false
             }
             val values = ContentValues().apply {
