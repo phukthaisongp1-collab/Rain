@@ -453,7 +453,6 @@ class DownloadQueueJobService : JobService() {
             runCatching { transferWorkers.awaitTermination(5L, TimeUnit.SECONDS) }
             runCatching { storage.close() }
         }, "rain-queue-storage-close").start()
-        DownloadQueueRequestContextRegistry.clear()
         super.onDestroy()
     }
 
