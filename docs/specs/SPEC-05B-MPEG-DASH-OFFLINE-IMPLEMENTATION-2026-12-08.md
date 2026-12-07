@@ -2,10 +2,10 @@
 
 **Date:** 2026-12-08  
 **Status:** DRAFT FOR OWNER APPROVAL — implementation NOT authorized  
-**Repository:** \`phukthaisongp1-collab/Rain\`  
-**Branch:** \`feature/DEV-04-central-download-queue-uidt-20261207\`  
+**Repository:** `phukthaisongp1-collab/Rain`  
+**Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
 **Scope dependency:** Phase 5 Audio / DASH Feasibility Technical Assessment  
-**Application ID:** \`com.rain.browser\`
+**Application ID:** `com.rain.browser`
 
 > This is an implementation proposal only. No application source, database, manifest, dependency, release workflow, APK, or signing material is changed by this document. Source implementation may begin only after the owner explicitly approves this SPEC.
 
@@ -19,14 +19,14 @@ DASH candidate classification already exists. There is currently no MPD parser, 
 
 <badge>GO — limited clear VOD profile</badge>
 
-- MPD type: static VOD only (\`type="static"\`).
+- MPD type: static VOD only (`type="static"`).
 - Exactly one Period with a finite duration.
 - One selected video Representation and one selected audio Representation.
 - Fragmented MP4 (fMP4) initialization and media segments only.
-- Initial codec profile: H.264/AVC video (\`avc1\`) and AAC-LC audio (\`mp4a.40.2\`), subject to actual device decoder availability and Media3 playback validation.
+- Initial codec profile: H.264/AVC video (`avc1`) and AAC-LC audio (`mp4a.40.2`), subject to actual device decoder availability and Media3 playback validation.
 - Segment addressing:
-  - \`SegmentTemplate\` with \`initialization\`, \`media\`, and either a finite \`SegmentTimeline\` or finite \`duration\`-based sequence.
-  - \`SegmentList\` with a finite \`SegmentURL\` list and optional single byte ranges.
+  - `SegmentTemplate` with `initialization`, `media`, and either a finite `SegmentTimeline` or finite `duration`-based sequence.
+  - `SegmentList` with a finite `SegmentURL` list and optional single byte ranges.
 - Relative and absolute HTTP(S) segment URLs after safe BaseURL resolution.
 - Cross-origin segment retrieval only when no origin-bound credentials are sent to that origin.
 - Offline package output; not an MP4 remux or single-file conversion.
@@ -36,9 +36,9 @@ DASH candidate classification already exists. There is currently no MPD parser, 
 Fail closed for:
 
 - Dynamic/live MPD, low-latency DASH, time-shift buffers or open-ended timelines.
-- DRM, \`ContentProtection\`, encrypted segments, license URLs, key systems or access-control bypass.
+- DRM, `ContentProtection`, encrypted segments, license URLs, key systems or access-control bypass.
 - More than one Period, XLink, external XML entities/DTDs, malformed or oversized XML.
-- \`SegmentBase\`, \`indexRange\`, unsupported segment addressing, unbounded negative SegmentTimeline repeats, multiple alternative BaseURLs, or unsupported URL template operators.
+- `SegmentBase`, `indexRange`, unsupported segment addressing, unbounded negative SegmentTimeline repeats, multiple alternative BaseURLs, or unsupported URL template operators.
 - WebM, Matroska, MPEG-TS or other non-fMP4 segment formats in the first profile.
 - Unsupported codecs, unsupported decoder profiles, text/subtitle tracks, trick-play, multiple audio tracks or audio-only DASH.
 - Rewriting or extracting content from DRM-protected, paywalled or authentication-restricted sources.
@@ -46,17 +46,17 @@ Fail closed for:
 
 ## 4. Verified current source constraints
 
-1. \`MediaCandidateAggregator\` classifies \`.mpd\`, \`application/dash+xml\` and MPEG-DASH MIME observations as \`DASH_MANIFEST\`; no parser or download path is present.
-2. \`DownloadQueueRepository.QueueEngine\` currently contains only \`DIRECT\` and \`HLS\`; the global concurrency limit is 2.
-3. \`DownloadQueueJobService\` dispatches Direct/HLS only. DASH must be a new engine branch while preserving the existing UIDT job, worker pool, leases, generation/CAS and notification behavior.
-4. HLS classes (\`HlsDownloadEngine\`, HLS playlist parser/downloader and \`HlsPackageValidator\`) are HLS-specific and must not be reused as if they parse MPD.
-5. Existing persistent media records use \`VideoRecord\` / \`VideoRepository\`; the existing player path recognizes direct files and HLS packages but not DASH packages.
-6. The current dependency catalog uses Media3 1.11.1 and includes ExoPlayer, decoder, HLS and OkHttp datasource. It does not include \`media3-exoplayer-dash\`.
-7. \`RainPlayerView\` is the existing shared player UI. The Player activity and media-source setup need a minimal DASH package path; no player redesign is in scope.
+1. `MediaCandidateAggregator` classifies `.mpd`, `application/dash+xml` and MPEG-DASH MIME observations as `DASH_MANIFEST`; no parser or download path is present.
+2. `DownloadQueueRepository.QueueEngine` currently contains only `DIRECT` and `HLS`; the global concurrency limit is 2.
+3. `DownloadQueueJobService` dispatches Direct/HLS only. DASH must be a new engine branch while preserving the existing UIDT job, worker pool, leases, generation/CAS and notification behavior.
+4. HLS classes (`HlsDownloadEngine`, HLS playlist parser/downloader and `HlsPackageValidator`) are HLS-specific and must not be reused as if they parse MPD.
+5. Existing persistent media records use `VideoRecord` / `VideoRepository`; the existing player path recognizes direct files and HLS packages but not DASH packages.
+6. The current dependency catalog uses Media3 1.11.1 and includes ExoPlayer, decoder, HLS and OkHttp datasource. It does not include `media3-exoplayer-dash`.
+7. `RainPlayerView` is the existing shared player UI. The Player activity and media-source setup need a minimal DASH package path; no player redesign is in scope.
 
 ## 5. Manifest parser contract
 
-Create \`DashManifestParser\` using a secure, bounded XML parser.
+Create `DashManifestParser` using a secure, bounded XML parser.
 
 ### 5.1 Input and URL safety
 
@@ -73,7 +73,7 @@ Create \`DashManifestParser\` using a secure, bounded XML parser.
 
 Accept only:
 
-- MPD root with \`type="static"\` (missing type is not assumed static).
+- MPD root with `type="static"` (missing type is not assumed static).
 - One Period with finite, positive duration.
 - One usable video AdaptationSet and one usable audio AdaptationSet.
 - At least one Representation in each; user selects exactly one per set.
@@ -86,10 +86,10 @@ Reject duplicate/ambiguous IDs, unresolved template tokens, malformed durations,
 
 Support only:
 
-- \`initialization\` and \`media\` templates.
-- \`$RepresentationID$\`, \`$Number$\`, \`$Time$\`, and \`$Bandwidth$\` tokens.
-- \`startNumber\` and positive \`timescale\`.
-- Finite \`SegmentTimeline\` entries with non-negative repeat counts.
+- `initialization` and `media` templates.
+- `$RepresentationID$`, `$Number$`, `$Time$`, and `$Bandwidth$` tokens.
+- `startNumber` and positive `timescale`.
+- Finite `SegmentTimeline` entries with non-negative repeat counts.
 - Finite duration-based expansion when Period duration and segment duration make the segment count deterministic.
 
 Reject negative/open-ended repeats, unresolved tokens, unsupported formatting modifiers, missing initialization data, unbounded expansion, and templates that resolve outside HTTP(S).
@@ -98,12 +98,12 @@ Reject negative/open-ended repeats, unresolved tokens, unsupported formatting mo
 
 Support only:
 
-- Finite ordered \`SegmentURL\` entries.
-- Optional \`Initialization@sourceURL\`.
-- Optional single \`mediaRange\` per segment where the server supports byte ranges.
+- Finite ordered `SegmentURL` entries.
+- Optional `Initialization@sourceURL`.
+- Optional single `mediaRange` per segment where the server supports byte ranges.
 - Resolved HTTP(S) source URLs.
 
-Reject \`SegmentBase\`, \`indexRange\`, nested/multiple range syntax and missing initialization data.
+Reject `SegmentBase`, `indexRange`, nested/multiple range syntax and missing initialization data.
 
 ## 6. Representation selection
 
@@ -120,7 +120,7 @@ Reject \`SegmentBase\`, \`indexRange\`, nested/multiple range syntax and missing
 
 Store under the existing app-specific RAIN managed directory:
 
-\`\`\`text
+```text
 RAIN/
   rain-dash-<record-id>/
     manifest.mpd
@@ -133,13 +133,13 @@ RAIN/
       init.mp4
       segment-000001.m4s
       segment-000002.m4s
-\`\`\`
+```
 
 The local MPD must be normalized and rewritten to reference only relative paths inside this package. It must not retain remote signed URLs, credentials or original remote query strings.
 
 ### 7.2 Package metadata
 
-\`package.json\` contains only non-secret package metadata:
+`package.json` contains only non-secret package metadata:
 
 - package schema version
 - record ID
@@ -162,50 +162,50 @@ Do not include original MPD URL, segment URLs, query parameters, cookies, author
 
 ### 8.1 Queue engine
 
-Add \`QueueEngine.DASH\`. Existing Direct, HLS and Audio engine semantics must remain unchanged.
+Add `QueueEngine.DASH`. Existing Direct, HLS and Audio engine semantics must remain unchanged.
 
 ### 8.2 Enqueue flow
 
-1. User selects a candidate classified as \`DASH_MANIFEST\`.
+1. User selects a candidate classified as `DASH_MANIFEST`.
 2. Revalidate candidate/tab/page identity and expiry.
 3. Show explicit offline-rights confirmation.
-4. Build an ephemeral \`AuthorizedMediaRequestContext\`.
+4. Build an ephemeral `AuthorizedMediaRequestContext`.
 5. Fetch and parse the MPD; validate the initial supported profile.
 6. Show the Representation pair selection and confirmation.
 7. Create a VideoRecord with a redacted source reference and DASH media type.
-8. Enqueue through the existing shared \`DownloadQueueRepository\` with \`QueueEngine.DASH\`; persist only safe selection identifiers and fingerprints.
+8. Enqueue through the existing shared `DownloadQueueRepository` with `QueueEngine.DASH`; persist only safe selection identifiers and fingerprints.
 9. Keep raw manifest/segment URLs and authorization context in a process-local DASH request registry only.
 10. Schedule the existing UIDT job.
 
 ### 8.3 Segment transfer
 
-- Implement \`DashDownloadEngine\` and a DASH-specific segment downloader. Do not route MPD through HLS parser/downloader.
+- Implement `DashDownloadEngine` and a DASH-specific segment downloader. Do not route MPD through HLS parser/downloader.
 - Use existing OkHttp and request-context policy where compatible.
 - Preserve segment ordering and exact byte-range semantics.
 - Check cancellation before and during each request/write.
 - Checkpoint completed segment count and total bytes through the existing queue repository with the current task generation and lease owner.
 - Verify a completed segment before counting it as complete.
 - On resume, revalidate already downloaded segment checksums; redownload only missing/corrupt segments when the in-memory authorization context remains valid.
-- If authorization context is lost after process death, transition to \`NEEDS_AUTHORIZATION\`; do not replay credentials or silently refetch with ambient WebView cookies.
+- If authorization context is lost after process death, transition to `NEEDS_AUTHORIZATION`; do not replay credentials or silently refetch with ambient WebView cookies.
 - Apply bounded retry only to transient network failures within the existing queue retry policy. Do not retry 401/403, malformed manifests, unsupported features or protected content automatically.
 
 ## 9. Player and VideoRepository integration
 
-- Add \`DASH_MEDIA_MIME_TYPE = "application/dash+xml"\` (or an equally explicit internal package marker) without overloading the HLS MIME constant.
+- Add `DASH_MEDIA_MIME_TYPE = "application/dash+xml"` (or an equally explicit internal package marker) without overloading the HLS MIME constant.
 - Add DASH-specific repository methods:
-  - mark a structurally validated package as \`PENDING_PLAYER_VALIDATION\`
+  - mark a structurally validated package as `PENDING_PLAYER_VALIDATION`
   - mark a package READY only after Media3 preparation and a second package-integrity check
   - mark corrupted/missing packages safely
-- Extend \`VideoPlayerActivity\` package detection to distinguish HLS and DASH. Do not pass DASH directories through direct-video container validation.
-- Add Media3 DASH source support to the existing player engine and load the local \`manifest.mpd\` URI with MIME \`application/dash+xml\`.
-- Reuse \`RainPlayerView\` and the existing playback-prepared callback. Do not create a replacement player UI or alter unrelated controls.
+- Extend `VideoPlayerActivity` package detection to distinguish HLS and DASH. Do not pass DASH directories through direct-video container validation.
+- Add Media3 DASH source support to the existing player engine and load the local `manifest.mpd` URI with MIME `application/dash+xml`.
+- Reuse `RainPlayerView` and the existing playback-prepared callback. Do not create a replacement player UI or alter unrelated controls.
 - Keep HLS package validation and playback behavior unchanged.
 
 ## 10. Dependency and license decision
 
 The current version catalog does not include the DASH playback module. The implementation requires:
 
-- \`androidx.media3:media3-exoplayer-dash:1.11.1\`
+- `androidx.media3:media3-exoplayer-dash:1.11.1`
 - Exact version alignment with the existing Media3 1.11.1 family.
 - Official AndroidX/Media3 Maven artifact only; no copied binary from the reference ZIP.
 - Verify official artifact provenance, Apache-2.0 license/NOTICE obligations, dependency graph and checksum policy in CI.
@@ -227,31 +227,31 @@ The DASH module provides DASH playback; it does not provide the offline segment 
 ## 12. Exact implementation file map
 
 Expected new files:
-- \`app/src/main/java/com/rain/browser/downloads/DashManifestParser.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DashRepresentationSelection.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DashSegmentDownloader.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DashDownloadEngine.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DashPackageValidator.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DashQueueRequestRegistry.kt\`
+- `app/src/main/java/com/rain/browser/downloads/DashManifestParser.kt`
+- `app/src/main/java/com/rain/browser/downloads/DashRepresentationSelection.kt`
+- `app/src/main/java/com/rain/browser/downloads/DashSegmentDownloader.kt`
+- `app/src/main/java/com/rain/browser/downloads/DashDownloadEngine.kt`
+- `app/src/main/java/com/rain/browser/downloads/DashPackageValidator.kt`
+- `app/src/main/java/com/rain/browser/downloads/DashQueueRequestRegistry.kt`
 
 Expected modified files:
-- \`app/src/main/java/com/rain/browser/data/DownloadQueueRepository.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DownloadQueueManager.kt\`
-- \`app/src/main/java/com/rain/browser/downloads/DownloadQueueJobService.kt\`
-- \`app/src/main/java/com/rain/browser/data/VideoRepository.kt\`
-- \`app/src/main/java/com/rain/browser/player/VideoPlayerActivity.kt\`
+- `app/src/main/java/com/rain/browser/data/DownloadQueueRepository.kt`
+- `app/src/main/java/com/rain/browser/downloads/DownloadQueueManager.kt`
+- `app/src/main/java/com/rain/browser/downloads/DownloadQueueJobService.kt`
+- `app/src/main/java/com/rain/browser/data/VideoRepository.kt`
+- `app/src/main/java/com/rain/browser/player/VideoPlayerActivity.kt`
 - Existing Media3 player engine/source factory (exact path to be confirmed during implementation source review).
-- \`gradle/libs.versions.toml\`
-- \`app/build.gradle.kts\`
+- `gradle/libs.versions.toml`
+- `app/build.gradle.kts`
 
 Expected tests:
-- \`app/src/test/java/com/rain/browser/downloads/DashManifestParserTest.kt\`
-- \`app/src/test/java/com/rain/browser/downloads/DashRepresentationSelectionTest.kt\`
-- \`app/src/test/java/com/rain/browser/downloads/DashSegmentDownloaderTest.kt\`
-- \`app/src/test/java/com/rain/browser/downloads/DashPackageValidatorTest.kt\`
-- \`app/src/test/java/com/rain/browser/data/VideoRepositoryDashPackageTest.kt\`
-- \`app/src/test/java/com/rain/browser/data/DownloadQueueRepositoryTest.kt\` (mixed Direct/HLS/Audio/DASH concurrency, lease and recovery)
-- \`app/src/test/java/com/rain/browser/downloads/DownloadQueueJobServiceTest.kt\` (DASH dispatch/recovery)
+- `app/src/test/java/com/rain/browser/downloads/DashManifestParserTest.kt`
+- `app/src/test/java/com/rain/browser/downloads/DashRepresentationSelectionTest.kt`
+- `app/src/test/java/com/rain/browser/downloads/DashSegmentDownloaderTest.kt`
+- `app/src/test/java/com/rain/browser/downloads/DashPackageValidatorTest.kt`
+- `app/src/test/java/com/rain/browser/data/VideoRepositoryDashPackageTest.kt`
+- `app/src/test/java/com/rain/browser/data/DownloadQueueRepositoryTest.kt` (mixed Direct/HLS/Audio/DASH concurrency, lease and recovery)
+- `app/src/test/java/com/rain/browser/downloads/DownloadQueueJobServiceTest.kt` (DASH dispatch/recovery)
 - Android instrumentation tests for local MPD playback on supported Android 16 devices.
 
 The list is a reviewed change map, not permission to edit any file before approval. If source inspection reveals a required additional file, report it before expanding scope.
@@ -267,12 +267,12 @@ The list is a reviewed change map, not permission to edit any file before approv
 | Missing initialization/media segment | Fail package validation |
 | Cross-origin segment | Fetch only without Cookie/Authorization |
 | Redirect to invalid URL or HTTPS downgrade | Reject safely |
-| 401/403 or expired signed source | \`NEEDS_AUTHORIZATION\`; require user action |
+| 401/403 or expired signed source | `NEEDS_AUTHORIZATION`; require user action |
 | Transient segment failure with valid context | Bounded retry/checkpoint |
-| Process death / lost authorization | \`NEEDS_AUTHORIZATION\`; do not auto-replay |
+| Process death / lost authorization | `NEEDS_AUTHORIZATION`; do not auto-replay |
 | Segment checksum mismatch | Redownload if authorized; otherwise fail corrupted |
-| User cancel | \`CANCELED\`; delete only incomplete staging package |
-| Low storage | \`PAUSED_STORAGE\`; preserve completed package data |
+| User cancel | `CANCELED`; delete only incomplete staging package |
+| Low storage | `PAUSED_STORAGE`; preserve completed package data |
 | Player preparation failure | Never READY; show safe error |
 
 ## 14. Acceptance criteria
