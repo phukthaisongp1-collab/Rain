@@ -457,18 +457,6 @@ object HlsHttpClient {
         }
     }
 
-    private fun sameHttpOrigin(firstUrl: String, secondUrl: String): Boolean {
-        val first = runCatching { URI(firstUrl) }.getOrNull() ?: return false
-        val second = runCatching { URI(secondUrl) }.getOrNull() ?: return false
-        fun port(uri: URI): Int = when {
-            uri.port >= 0 -> uri.port
-            uri.scheme.equals("https", true) -> 443
-            else -> 80
-        }
-        return first.scheme.equals(second.scheme, true) &&
-            first.host.equals(second.host, true) && port(first) == port(second)
-    }
-
     private fun requirePublicAddress(address: InetAddress) {
         requireMediaSourceSecurity(
             isPublicAddress(address),
