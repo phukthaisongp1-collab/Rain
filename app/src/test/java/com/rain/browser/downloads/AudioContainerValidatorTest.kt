@@ -30,6 +30,7 @@ class AudioContainerValidatorTest {
         "ftyp".toByteArray().copyInto(bytes, 4)
         assertEquals(AudioContainerValidator.Container.M4A, AudioContainerValidator.detect(bytes))
         assertEquals("audio/mp4", AudioContainerValidator.normalizeMimeType("audio/x-m4a"))
+        assertEquals(null, AudioContainerValidator.normalizeMimeType("audio/aacp"))
         assertTrue(AudioContainerValidator.matchesMime("audio/mp4", AudioContainerValidator.Container.M4A))
     }
 
