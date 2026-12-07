@@ -40,6 +40,9 @@ class DownloadQueueManager(
             stagingPath = "",
             finalPath = ""
         )
+        if (task.state == com.rain.browser.data.QueueTaskState.PAUSED) {
+            check(queueRepository.retry(task.taskId)) { "Unable to resume the paused queue task." }
+        }
         DownloadQueueRequestContextRegistry.putDirect(
             record.id,
             DirectQueueRequest(sourceUrl, userAgent, requestContext)
@@ -65,6 +68,9 @@ class DownloadQueueManager(
             stagingPath = "",
             finalPath = ""
         )
+        if (task.state == com.rain.browser.data.QueueTaskState.PAUSED) {
+            check(queueRepository.retry(task.taskId)) { "Unable to resume the paused queue task." }
+        }
         DownloadQueueRequestContextRegistry.putHls(
             record.id,
             HlsQueueRequest(selection, requestContext)
