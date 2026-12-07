@@ -283,4 +283,26 @@ class HlsStreamSelectionTest {
             )
         }
     }
+
+    @Test
+    fun persistsSelectionAfterLiveCaptureIntentWithoutOverwritingCaptureState() {
+        val root = java.nio.file.Files.createTempDirectory("rain-hls-live-selection").toFile()
+        try {
+            val downloader = HlsPackageDownloader(root)
+            downloader.markLiveCaptureIntent("live-record")
+            val selection = HlsStreamSelection(
+                "0123456789abcdef0123456789abcdef",
+                "abcdef0123456789abcdef0123456789"
+            )
+
+            downloader.persistSelection("live-record", selection)
+
+            assertEquals(selection, downloader.loadPersistedSelection("live-record"))
+            val captureState = java.util.Properties()
+            root.resolve("rain-hls-live-record/capture.properties").inputStream().use(captureState::load)
+            assertEquals("live", captureState.getProperty("mode"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }
