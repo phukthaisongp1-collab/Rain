@@ -1,5 +1,7 @@
 package com.rain.browser.downloads
 
+import android.Manifest
+import android.app.job.JobInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -30,6 +32,33 @@ class HlsDownloadServiceInstrumentedTest {
         )
 
         assertEquals("android.permission.BIND_JOB_SERVICE", serviceInfo.permission)
+    }
+
+    @Test
+    fun uidtPermissionIsDeclaredByInstalledPackage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        assertEquals(
+            PackageManager.PERMISSION_GRANTED,
+            context.packageManager.checkPermission(
+                Manifest.permission.RUN_USER_INITIATED_JOBS,
+                context.packageName
+            )
+        )
+    }
+
+    @Test
+    fun uidtQueueJobInfoIsUserInitiatedOnAndroidRuntime() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        val job = DownloadQueueJobService.buildJobInfo(context)
+
+        assertTrue(job.isUserInitiated)
+        assertEquals(JobInfo.NETWORK_TYPE_ANY, job.networkType)
+        assertEquals(
+            ComponentName(context, DownloadQueueJobService::class.java),
+            job.service
+        )
     }
 
     @Test
