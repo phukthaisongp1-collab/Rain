@@ -66,7 +66,9 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                     ).forEach { task ->
                         val current = queueRepository.get(task.taskId) ?: return@forEach
                         val video = repository.get(task.videoId)
-                        if (video != null) {
+                        if (video != null &&
+                            video.status !in setOf(VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.READY)
+                        ) {
                             if (task.engine == com.rain.browser.data.QueueEngine.HLS) {
                                 repository.markHlsNeedsAuthorization(video.id)
                             } else {
