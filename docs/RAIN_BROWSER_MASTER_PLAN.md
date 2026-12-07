@@ -401,7 +401,7 @@ Exit criteria:
 | SPEC-01..06 | Technical Specifications และ Acceptance Criteria แยก Phase 1–6 | APPROVED | CEO อนุมัติ SPEC-01 ถึง SPEC-06 เมื่อ 2026-12-06; implementation ต้องเรียงตาม dependency/gates |
 | DEV-01 | Phase 1 — Detection to Download Integration | DONE | Merged PR #101, merge commit `db63d65c7bceb07baeb306c4678a7523ef40ec4d`; historical automated tests and install/launch smoke evidence recorded |
 | DEV-02 | Phase 2 — Direct Video Download and Authorized Session | DONE (IMPLEMENTATION + CI) | Branch `feature/DEV-02-direct-download-auth-context-20261207`, commit `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`; CI run `47713057191` SUCCESS (Android lint + debug build); test report 307 tests / 38 suites / 0 failures / 0 errors / 0 skipped; Direct Audio explicitly deferred to Phase 5 |
-| DEV-03 | Phase 3 — Existing HLS Engine Improvements | IN_PROGRESS | Owner authorized start; branch `feature/DEV-03-hls-engine-improvements-20261207`; HLS capability audit committed; stable variant/rendition identity + validated selection resolver + unit tests committed; CI run #47719456741 in progress; package/UI/service integration remains |
+| DEV-03 | Phase 3 — Existing HLS Engine Improvements | IN_PROGRESS | Branch `feature/DEV-03-hls-engine-improvements-20261207`; explicit Variant/Audio/Subtitle selection integrated through UI, service and selected-only package builder; opaque selection metadata and resume validation added; origin-bound request context propagated through playlist/rendition/segment/map/AES-128 key requests; byte-range/map-range/discontinuity remain explicitly fail-closed; timeout checkpoint handling and recovery guards added; CI run #47725442480 in progress; no merge/PR/device test/APK/release |
 | DEV-04 | Phase 4 — Central Download Queue | BLOCKED | รอ DEV-01 ถึง DEV-03 acceptance ตาม dependency |
 | DEV-05 | Phase 5 — Audio and DASH/MPD | BLOCKED | Audio รอ Phase 1–4 integration; DASH ยังต้องผ่าน feasibility gate แยกต่างหาก |
 | QA-01 | Phase 6 — Integration, automated QA and regression | BLOCKED | รอ Phase 1–5 implementation/integration evidence; แยกจาก Device Acceptance |
@@ -429,6 +429,17 @@ Exit criteria:
 - Downloaded automated test report: **307 tests, 38 suites, 0 failures, 0 errors, 0 skipped**.
 - Scope review found no change to `.github/workflows/android-release.yml`; generic browser file/APK download path remains outside Phase 2.
 - Real-device testing, Candidate APK, Official APK, GitHub Release, and PR merge remain deferred until Phase 6 / explicit owner approval. No claim of device acceptance is made.
+
+### Phase 3 Implementation Progress — 2026-12-07
+
+- DEV-03 implementation is integrated on `feature/DEV-03-hls-engine-improvements-20261207`; current head at the latest recorded CI run is `f79f1f64bd224ac63bd3c6af324ad634d008ad65`. Subsequent implementation commits are being verified by the active CI run.
+- User selection now carries one stable video Variant plus the selected linked Audio rendition and optional Subtitle rendition through MainActivity, HlsDownloadService and HlsPackageDownloader. Package generation is restricted to that selected stream graph.
+- Selection recovery stores only opaque 128-bit SHA-256-derived manifest IDs. Package validation explicitly validates and permits only the known selection metadata keys; raw URLs, cookies, authorization values and tokens are not persisted there.
+- AuthorizedMediaRequestContext is passed per request target for master/child playlists, selected rendition playlists, segments, initialization maps and AES-128 keys. HlsHttpClient independently strips Cookie/Authorization/Referer on cross-origin redirects; User-Agent remains the only allowed header across origin changes.
+- Existing AES-128 identity policy remains; SAMPLE-AES, DRM/session keys, low-latency/delta, nested master, I-frame, steering, DEFINE, image streams, byte-range segments, byte-range maps and discontinuity tags remain fail-closed. These unsupported features are not treated as successful downloads.
+- Live/VOD capture mode, verified segment hashes, sequence recovery and PENDING_PLAYER_VALIDATION are preserved. Foreground-service timeout signals a distinct timeout cancellation, shuts down the worker and retains verified chunk checkpoints for retry.
+- Latest CI evidence: [Phase 3 HLS Build and Verification run #47725442480](https://github.com/phukthaisongp1-collab/Rain/actions/runs/47725442480) is in progress. No pass is claimed until it completes.
+- Real-device tests, Candidate/Official APK, GitHub Release, PR creation/merge remain deferred under the Phase 6 gate.
 
 ### Owner Scope Override — Phase 2
 
