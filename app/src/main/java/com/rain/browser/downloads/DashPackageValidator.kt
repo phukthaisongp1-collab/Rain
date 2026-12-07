@@ -70,7 +70,7 @@ class DashPackageValidator(
     }
 
     private fun validateLocalReferences(manifestText: String, root: File) {
-        val attributePattern = Regex("""(?:sourceURL|media|href|src)\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        val attributePattern = Regex("""(?:sourceURL|initialization|media|href|src)\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         attributePattern.findAll(manifestText).forEach { match ->
             val reference = match.groupValues[1]
             require(isSafeRelativePath(reference)) { "DASH local manifest contains an unsafe reference." }
