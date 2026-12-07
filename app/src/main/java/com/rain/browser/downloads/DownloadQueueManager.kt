@@ -167,8 +167,6 @@ class DownloadQueueManager(
             val storage = SqliteStorage(context.applicationContext)
             try {
                 val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
-                val musicDirectory = appContextMusicDirectory(appContext)
-                val audioRepository = musicDirectory?.let { AudioRepository(storage, File(it, "RAIN")) }
                 val queueRepository = DownloadQueueRepository(storage)
                 val task = queueRepository.list().firstOrNull {
                     it.mediaId == videoId && it.state in RESUMABLE_QUEUE_STATES
@@ -271,7 +269,7 @@ class DownloadQueueManager(
             val storage = SqliteStorage(context.applicationContext)
             try {
                 val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
-                val musicDirectory = appContextMusicDirectory(context)
+                val musicDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
                 val audioRepository = musicDirectory?.let { AudioRepository(storage, File(it, "RAIN")) }
                 val pendingAudioIds = audioRepository?.list(AudioStatus.PENDING_PLAYER_VALIDATION)?.mapTo(mutableSetOf()) { it.id }.orEmpty()
                 val readyAudioIds = audioRepository?.list(AudioStatus.READY)?.mapTo(mutableSetOf()) { it.id }.orEmpty()
@@ -311,6 +309,8 @@ class DownloadQueueManager(
             val storage = SqliteStorage(appContext)
             try {
                 val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val musicDirectory = appContext.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
+                val audioRepository = musicDirectory?.let { AudioRepository(storage, File(it, "RAIN")) }
                 val queueRepository = DownloadQueueRepository(storage)
                 val interruptedStates = setOf(
                     com.rain.browser.data.QueueTaskState.QUEUED,
@@ -419,6 +419,11 @@ internal data class AudioQueueRequest(
     val requestContext: AuthorizedMediaRequestContext?
 )
 
+internal data class DashQueueRequest(
+    val sourceUrl: String,
+    val requestContext: AuthorizedMediaRequestContext?
+)
+
 internal data class HlsQueueRequest(
     val sourceUrl: String,
     val selection: HlsStreamSelection?,
@@ -453,6 +458,14 @@ internal object DownloadQueueRequestContextRegistry {
         audioRequests[audioId] = request
     }
 
+    fun putDash(mediaId: String, request: DashQueueRequest) {
+        directRequests.remove(mediaId)
+        hlsRequests.remove(mediaId)
+        audioRequests.remove(mediaId)
+        dashRequests[mediaId] = request
+    }
+
+    fun dash(mediaId: String): DashQueueRequest? = dashRequests[mediaId]
     fun audio(audioId: String): AudioQueueRequest? = audioRequests[audioId]
     fun direct(videoId: String): DirectQueueRequest? = directRequests[videoId]
     fun hls(videoId: String): HlsQueueRequest? = hlsRequests[videoId]
