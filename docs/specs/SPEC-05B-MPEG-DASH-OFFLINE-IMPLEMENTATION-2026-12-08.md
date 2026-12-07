@@ -17,7 +17,7 @@ DASH candidate classification already exists. There is currently no MPD parser, 
 
 ## 2. Initial supported profile
 
-<badge>GO — limited clear VOD profile</badge>
+**Recommended initial profile:** limited clear VOD.
 
 - MPD type: static VOD only (`type="static"`).
 - Exactly one Period with a finite duration.
