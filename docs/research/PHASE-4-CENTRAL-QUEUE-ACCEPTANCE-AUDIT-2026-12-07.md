@@ -23,7 +23,7 @@
 
 | Acceptance item | Source/test evidence | Audit result |
 |---|---|---|
-| Global concurrency = 2 across Direct + HLS | `GLOBAL_CONCURRENCY_LIMIT = 2`; shared transactional claim path; `queueEnforcesTwoGlobalActiveLeasesAcrossEngines` | Implemented; automated test exists |
+| Global concurrency = 2 across Direct + HLS | `GLOBAL_CONCURRENCY_LIMIT = 2`; shared transactional claim path; `queueEnforcesTwoGlobalActiveLeasesAcrossEngines` and `concurrentWorkersCannotExceedTwoGlobalActiveLeases` | Implemented; automated test exists |
 | FIFO scheduling | `claimNext` orders by `created_at, rowid`; queue listing uses the same stable order; explicit same-timestamp mixed-engine test added | Fix and test committed; final CI pending |
 | Active-task deduplication | Transactional active-video and active-fingerprint checks; unique partial SQLite indexes; dedup tests | Implemented; automated tests exist |
 | CAS/state transitions | Expected state, generation, version and worker ownership checks; late callback tests | Implemented; automated tests exist |
