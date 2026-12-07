@@ -79,6 +79,10 @@ tasks.withType<Test>().configureEach {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
     }
+    // Robolectric fetches Android framework jars outside Gradle's dependency resolver.
+    // Use Maven Central's canonical endpoint instead of the rate-limited repo1 alias.
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    systemProperty("robolectric.dependency.repo.id", "maven-central-direct")
     if (!robolectricDependencyDir.isNullOrBlank()) {
         systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
     }
