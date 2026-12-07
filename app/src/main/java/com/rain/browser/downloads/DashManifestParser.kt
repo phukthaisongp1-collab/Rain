@@ -9,12 +9,12 @@ import java.nio.charset.StandardCharsets
 data class DashByteRange(val start: Long, val endInclusive: Long) {
     init { require(start >= 0L && endInclusive >= start) }
 }
-data class DashSegment(val url: String, val range: DashByteRange?, val number: Long, val time: Long)
+data class DashSegment(val url: String, val range: DashByteRange?, val number: Long, val time: Long, val duration: Long)
 data class DashRepresentation(
     val id: String, val contentType: String, val mimeType: String, val codecs: String,
     val bandwidth: Long, val width: Int, val height: Int, val language: String,
     val initializationUrl: String, val initializationRange: DashByteRange?,
-    val segments: List<DashSegment>, val baseUrl: String
+    val segments: List<DashSegment>, val baseUrl: String, val timescale: Long
 ) {
     val safeLabel: String get() = listOfNotNull(
         if (width > 0 && height > 0) width.toString() + "x" + height else null,
@@ -43,7 +43,7 @@ class DashManifestParser(
     private data class SegmentSpec(
         val template: Map<String, String>?, val timeline: List<Map<String, String>>,
         val list: Node?, val initialization: Pair<String, DashByteRange?>?,
-        val periodDurationMs: Long
+        val periodDurationMs: Long, val timescale: Long, val duration: Long?
     )
 
     fun parse(bytes: ByteArray, manifestUrl: String): DashManifest {
@@ -115,7 +115,7 @@ class DashManifestParser(
                         representationBase,
                         substituteTemplate(init.first, 1L, 0L, id, bandwidth)
                     ),
-                    init.second, segments, representationBase
+                    init.second, segments, representationBase, spec.timescale
                 )
                 when {
                     content.equals("video", true) && isSupportedVideo(item) -> videos += item
@@ -157,6 +157,7 @@ class DashManifestParser(
                         require(segment.attributes.keys.all { it in setOf("t", "d", "r") } && segment.children.isEmpty())
                         segment.attributes
                     }
+                    require(timeline.isNotEmpty()) { "DASH SegmentTimeline is empty." }
                 }
                 value.children("Initialization").singleOrNull()?.let { init ->
                     require(init.attributes.keys.all { it in setOf("sourceURL", "range") })
@@ -166,10 +167,19 @@ class DashManifestParser(
                 }
             }
             lists.singleOrNull()?.let { value ->
-                require(value.children.all { it.name in setOf("Initialization", "SegmentURL") } &&
-                    value.children("Initialization").size <= 1
+                require(value.children.all { it.name in setOf("Initialization", "SegmentURL", "SegmentTimeline") } &&
+                    value.children("Initialization").size <= 1 &&
+                    value.children("SegmentTimeline").size <= 1
                 ) { "DASH SegmentList contains unsupported or duplicate children." }
                 list = value
+                value.children("SegmentTimeline").singleOrNull()?.let { timelineNode ->
+                    require(timelineNode.attributes.isEmpty())
+                    timeline = timelineNode.children("S").map { segment ->
+                        require(segment.attributes.keys.all { it in setOf("t", "d", "r") } && segment.children.isEmpty())
+                        segment.attributes
+                    }
+                    require(timeline.isNotEmpty()) { "DASH SegmentTimeline is empty." }
+                }
                 value.children("Initialization").singleOrNull()?.let { init ->
                     require(init.attributes.keys.all { it in setOf("sourceURL", "range") })
                     init.attributes["sourceURL"]?.takeIf { it.isNotBlank() }?.let {
@@ -179,11 +189,29 @@ class DashManifestParser(
             }
         }
         if (list != null) {
-            require(list!!.attributes.isEmpty()) { "DASH SegmentList attributes are not supported in this profile." }
-            val urls = list!!.children("SegmentURL")
+            require(template.isEmpty()) { "DASH cannot mix SegmentTemplate and SegmentList inheritance." }
+            val segmentList = list!!
+            require(segmentList.attributes.keys.all { it in setOf("timescale", "duration") }) {
+                "DASH SegmentList attributes are not supported in this profile."
+            }
+            val urls = segmentList.children("SegmentURL")
             require(urls.isNotEmpty() && urls.size <= maxSegmentsPerRepresentation)
             require(initialization != null) { "DASH SegmentList initialization is missing." }
-            return SegmentSpec(null, emptyList(), list, initialization, periodDurationMs)
+            val timescale = segmentList.attributes["timescale"]?.toLongOrNull() ?: 1L
+            val duration = segmentList.attributes["duration"]?.toLongOrNull()
+            require(timescale > 0L)
+            require((timeline.isNotEmpty() && duration == null) || (timeline.isEmpty() && duration != null && duration > 0L)) {
+                "DASH SegmentList must define either a finite SegmentTimeline or a positive duration."
+            }
+            val timing = if (timeline.isNotEmpty()) {
+                expandTimeline(timeline, periodDurationMs, timescale)
+            } else {
+                durationEntries(periodDurationMs, timescale, duration!!)
+            }
+            require(timing.size == urls.size) {
+                "DASH SegmentList timing does not match its finite SegmentURL list."
+            }
+            return SegmentSpec(null, timeline, segmentList, initialization, periodDurationMs, timescale, duration)
         }
         require(template.isNotEmpty()) { "DASH SegmentTemplate or SegmentList is required." }
         val init = template["initialization"] ?: throw IllegalArgumentException("DASH initialization template is missing.")
@@ -195,69 +223,97 @@ class DashManifestParser(
         require(startNumber > 0L && timescale > 0L)
         initialization = init to null
         val duration = template["duration"]?.toLongOrNull()
-        if (timeline.isEmpty()) {
-            require(duration != null && duration > 0L) { "DASH duration-based SegmentTemplate is invalid." }
-            val periodUnits = Math.multiplyExact(periodDurationMs, timescale) / 1000L
-            val count = (periodUnits + duration - 1L) / duration
-            require(count in 1..maxSegmentsPerRepresentation.toLong())
-        } else {
-            var total = 0L
-            timeline.forEach { entry ->
-                val d = entry["d"]?.toLongOrNull() ?: 0L
-                val repeat = entry["r"]?.toLongOrNull() ?: 0L
-                require(d > 0L && repeat >= 0L)
-                total = Math.addExact(total, repeat + 1L)
-                require(total <= maxSegmentsPerRepresentation)
-            }
+        require((timeline.isNotEmpty() && duration == null) || (timeline.isEmpty() && duration != null && duration > 0L)) {
+            "DASH SegmentTemplate must define either a finite SegmentTimeline or a positive duration."
         }
+        val timing = if (timeline.isNotEmpty()) expandTimeline(timeline, periodDurationMs, timescale)
+            else durationEntries(periodDurationMs, timescale, duration!!)
+        require(timing.isNotEmpty() && timing.size <= maxSegmentsPerRepresentation)
         template = template + mapOf("_representationId" to representationId, "_bandwidth" to bandwidth.toString())
-        return SegmentSpec(template, timeline, null, initialization, periodDurationMs)
+        return SegmentSpec(template, timeline, null, initialization, periodDurationMs, timescale, duration)
+    }
+
+    private fun expandTimeline(
+        timeline: List<Map<String, String>>,
+        periodDurationMs: Long,
+        timescale: Long
+    ): List<Pair<Long, Long>> {
+        val periodUnits = Math.multiplyExact(periodDurationMs, timescale) / 1000L
+        val result = mutableListOf<Pair<Long, Long>>()
+        var nextTime = 0L
+        timeline.forEach { entry ->
+            val time = entry["t"]?.toLongOrNull() ?: nextTime
+            val duration = entry["d"]?.toLongOrNull() ?: 0L
+            val repeat = entry["r"]?.toLongOrNull() ?: 0L
+            require(time >= 0L && duration > 0L && repeat >= 0L)
+            var index = 0L
+            while (index <= repeat) {
+                val segmentTime = Math.addExact(time, Math.multiplyExact(index, duration))
+                require(Math.addExact(segmentTime, duration) <= periodUnits) {
+                    "DASH SegmentTimeline exceeds the finite Period duration."
+                }
+                result += segmentTime to duration
+                require(result.size <= maxSegmentsPerRepresentation)
+                index++
+            }
+            nextTime = Math.addExact(time, Math.multiplyExact(repeat + 1L, duration))
+        }
+        require(result.isNotEmpty() && Math.addExact(result.last().first, result.last().second) == periodUnits) {
+            "DASH SegmentTimeline does not cover the finite Period duration."
+        }
+        return result
+    }
+
+    private fun durationEntries(
+        periodDurationMs: Long,
+        timescale: Long,
+        segmentDuration: Long
+    ): List<Pair<Long, Long>> {
+        require(timescale > 0L && segmentDuration > 0L)
+        val periodUnits = Math.multiplyExact(periodDurationMs, timescale) / 1000L
+        require(periodUnits > 0L)
+        val count = ((periodUnits - 1L) / segmentDuration) + 1L
+        require(count in 1..maxSegmentsPerRepresentation.toLong())
+        return List(count.toInt()) { index ->
+            val time = Math.multiplyExact(index.toLong(), segmentDuration)
+            time to minOf(segmentDuration, periodUnits - time)
+        }
     }
 
     private fun buildSegments(spec: SegmentSpec, baseUrl: String, representationId: String, bandwidth: Long): List<DashSegment> {
         val list = spec.list
-        if (list != null) return list.children("SegmentURL").mapIndexed { index, item ->
-            require(item.attributes.keys.all { it in setOf("media", "mediaRange") }) {
-                "DASH SegmentURL contains unsupported attributes."
+        if (list != null) {
+            val urls = list.children("SegmentURL")
+            val timing = if (spec.timeline.isNotEmpty()) {
+                expandTimeline(spec.timeline, spec.periodDurationMs, spec.timescale)
+            } else {
+                durationEntries(spec.periodDurationMs, spec.timescale, spec.duration!!)
             }
-            val media = item.attributes["media"].orEmpty()
-            require(media.isNotBlank())
-            DashSegment(resolveHttp(baseUrl, media), parseRange(item.attributes["mediaRange"]), index + 1L, 0L)
+            require(urls.size == timing.size)
+            return urls.zip(timing).mapIndexed { index, (item, segmentTiming) ->
+                require(item.attributes.keys.all { it in setOf("media", "mediaRange") }) {
+                    "DASH SegmentURL contains unsupported attributes."
+                }
+                val media = item.attributes["media"].orEmpty()
+                require(media.isNotBlank())
+                DashSegment(
+                    resolveHttp(baseUrl, media), parseRange(item.attributes["mediaRange"]),
+                    index + 1L, segmentTiming.first, segmentTiming.second
+                )
+            }
         }
         val template = spec.template ?: throw IllegalArgumentException("DASH segment template is missing.")
-        val timescale = template["timescale"]?.toLongOrNull() ?: 1L
-        val duration = template["duration"]?.toLongOrNull()
         val startNumber = template["startNumber"]?.toLongOrNull() ?: 1L
-        val entries = mutableListOf<Pair<Long, Long>>()
-        if (spec.timeline.isNotEmpty()) {
-            var nextTime = 0L
-            var number = startNumber
-            spec.timeline.forEach { entry ->
-                val time = entry["t"]?.toLongOrNull() ?: nextTime
-                val d = entry["d"]!!.toLong()
-                val r = entry["r"]?.toLongOrNull() ?: 0L
-                require(time >= 0L && d > 0L && r >= 0L)
-                var index = 0L
-                while (index <= r) {
-                    entries += number++ to Math.addExact(time, Math.multiplyExact(index, d))
-                    index++
-                }
-                nextTime = Math.addExact(time, Math.multiplyExact(r + 1L, d))
-            }
+        val timing = if (spec.timeline.isNotEmpty()) {
+            expandTimeline(spec.timeline, spec.periodDurationMs, spec.timescale)
         } else {
-            val segmentDuration = duration ?: throw IllegalArgumentException("DASH segment duration is missing.")
-            val units = Math.multiplyExact(spec.periodDurationMs, timescale) / 1000L
-            val count = (units + segmentDuration - 1L) / segmentDuration
-            var time = 0L
-            repeat(count.toInt()) { index ->
-                entries += (startNumber + index) to time
-                time = Math.addExact(time, segmentDuration)
-            }
+            durationEntries(spec.periodDurationMs, spec.timescale, spec.duration!!)
         }
-        require(entries.isNotEmpty() && entries.size <= maxSegmentsPerRepresentation)
-        return entries.map { (number, time) ->
+        require(timing.isNotEmpty() && timing.size <= maxSegmentsPerRepresentation)
+        return timing.mapIndexed { index, (time, duration) ->
+            val number = startNumber + index
             val resolved = substituteTemplate(template["media"].orEmpty(), number, time, representationId, bandwidth)
-            DashSegment(resolveHttp(baseUrl, resolved), null, number, time)
+            DashSegment(resolveHttp(baseUrl, resolved), null, number, time, duration)
         }
     }
 
