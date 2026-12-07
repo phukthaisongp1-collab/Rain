@@ -16,7 +16,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Direct HTTP(S) Audio transfer with origin-scoped credentials and validator-bound resume. */
-class DirectAudioDownloadEngine(
+internal class DirectAudioDownloadEngine(
     private val repository: AudioRepository,
     private val managedDirectory: File
 ) {
