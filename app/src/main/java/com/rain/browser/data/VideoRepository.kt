@@ -3,6 +3,7 @@ package com.rain.browser.data
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.ManagedVideoFileReplacement
 import com.rain.browser.downloads.HlsPackageValidator
+import com.rain.browser.downloads.DashPackageValidator
 import com.rain.browser.downloads.VideoChecksum
 import com.rain.browser.downloads.VideoContainerValidator
 import java.io.File
@@ -10,6 +11,7 @@ import java.net.URI
 import java.util.UUID
 
 const val HLS_MEDIA_MIME_TYPE = "application/vnd.apple.mpegurl"
+const val DASH_MEDIA_MIME_TYPE = "application/dash+xml"
 
 enum class VideoStatus {
     QUEUED,
@@ -569,6 +571,93 @@ class VideoRepository(
             lastError = "",
             updatedAt = now
         ).also(::persist)
+    }
+
+    fun startDashTransfer(
+        id: String,
+        finalDirectory: File,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != DASH_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING) ||
+            now < 0L || !ManagedVideoPathPolicy.isManagedFile(managedDirectory, finalDirectory)
+        ) return null
+        return current.copy(
+            filePath = finalDirectory.canonicalPath,
+            downloadId = null,
+            status = VideoStatus.DOWNLOADING,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun markDashPackagePendingPlaybackValidation(
+        id: String,
+        directory: File,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != DASH_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.DOWNLOADING, VideoStatus.VERIFYING) ||
+            now < 0L || !directory.isDirectory ||
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)
+        ) return null
+        val validation = runCatching { DashPackageValidator().validate(directory) }.getOrElse {
+            return failCorrupted(current, "DASH package failed integrity validation.", now, directory)
+        }
+        val metadataFile = File(directory, DashPackageValidator.PACKAGE_METADATA_FILE)
+        val packageDigest = runCatching { VideoChecksum.sha256(metadataFile) }.getOrElse {
+            return failCorrupted(current, "DASH package metadata checksum failed.", now, directory)
+        }
+        return current.copy(
+            filePath = directory.canonicalPath,
+            sizeBytes = validation.totalBytes,
+            bytesDownloaded = validation.totalBytes,
+            checksumSha256 = packageDigest,
+            status = VideoStatus.PENDING_PLAYER_VALIDATION,
+            downloadedAt = 0L,
+            expiresAt = null,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun markReadyDashPackage(
+        id: String,
+        directory: File,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != DASH_MEDIA_MIME_TYPE ||
+            current.status != VideoStatus.PENDING_PLAYER_VALIDATION ||
+            now < 0L || !directory.isDirectory ||
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory) ||
+            !runCatching { File(current.filePath).canonicalFile == directory.canonicalFile }.getOrDefault(false)
+        ) return null
+        val validation = runCatching { DashPackageValidator().validate(directory) }.getOrElse {
+            return failCorrupted(current, "DASH package changed before Player validation.", now, directory)
+        }
+        val digest = runCatching {
+            VideoChecksum.sha256(File(directory, DashPackageValidator.PACKAGE_METADATA_FILE))
+        }.getOrNull()
+        if (validation.totalBytes != current.sizeBytes || digest.isNullOrBlank() ||
+            !digest.equals(current.checksumSha256, true)
+        ) return failCorrupted(current, "DASH package integrity changed before Player validation.", now, directory)
+        return current.copy(
+            status = VideoStatus.READY,
+            downloadedAt = now,
+            expiresAt = if (current.isLiked) null else now + VIDEO_RETENTION_MILLIS,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun markDashMissing(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.mimeType != DASH_MEDIA_MIME_TYPE || current.status != VideoStatus.READY || now < 0L) return null
+        return current.copy(status = VideoStatus.MISSING, lastError = "DASH package is missing.", updatedAt = now)
+            .also(::persist)
     }
 
     fun like(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
