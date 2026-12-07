@@ -262,10 +262,13 @@ class DownloadQueueManager(
                         }
                         com.rain.browser.data.VideoStatus.NEEDS_AUTHORIZATION,
                         com.rain.browser.data.VideoStatus.SOURCE_EXPIRED -> Unit
-                        else -> when (task.engine) {
+                        com.rain.browser.data.VideoStatus.QUEUED,
+                        com.rain.browser.data.VideoStatus.DOWNLOADING,
+                        com.rain.browser.data.VideoStatus.VERIFYING -> when (task.engine) {
                             QueueEngine.HLS -> videoRepository.markHlsNeedsAuthorization(record.id)
                             QueueEngine.DIRECT -> videoRepository.markNeedsAuthorization(record.id)
                         }
+                        else -> return@forEach
                     }
 
                     val latest = queueRepository.get(task.taskId) ?: return@forEach
