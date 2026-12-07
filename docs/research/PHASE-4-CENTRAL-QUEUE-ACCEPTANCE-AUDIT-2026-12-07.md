@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-07  
 **Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
-**Current status:** DONE — source acceptance and three consecutive CI verification runs passed  
+**Current status:** FINAL VERIFICATION IN PROGRESS — three consecutive CI runs passed; an additional Direct + HLS persistent-database credential regression test is awaiting its full CI result  
 **Approved global concurrency:** 2 across Direct + HLS  
 **Scope:** Phase 4 only. No Phase 5 work.
 
@@ -36,7 +36,7 @@
 | UIDT service and notification | Manifest binding permission; JobInfo uses `setUserInitiated(true)`; service calls `setNotification`; notification action test; Android 16 instrumentation checks service registration, the installed package's RUN_USER_INITIATED_JOBS permission, and the runtime JobInfo user-initiated/network configuration | Passed in all three final CI runs |
 | Task Manager Stop | Stop policy does not reschedule a user stop; restart recovery tests assert no pending UIDT job. Android Task Manager Stop is an OS process-termination path and does not invoke `onStopJob` | Policy/recovery covered; actual system UI Stop is not automated in current instrumentation |
 | SQLite persistence/migration | Additive version-10 `queue_tasks` table and indexes; no destructive migration; version-9-to-10 tests preserve bookmarks and the complete existing video record (download ID, READY status, liked flag, checksum, playback position, timestamps and metadata) | Passed in all three final CI runs |
-| Credential/database security | Queue stores fingerprints and safe selection IDs; raw URL/request context stays process-local; video source URL is redacted; authorization context `toString` redacts credentials; security tests cover credential origin/expiry/log redaction | Static source review and unit tests support requirement; no automated full-database secret scanner yet |
+| Credential/database security | Queue stores fingerprints and safe selection IDs; raw URL/request context stays process-local; video source URL is redacted; authorization context `toString` redacts credentials; new `directAndHlsKeepRawUrlsAndCredentialsOutOfPersistentQueueDatabase` regression test scans persisted `videos` and `queue_tasks` values for signed URL, Cookie and Authorization markers while confirming the in-memory request context still supplies those headers | Production call sites and schema reviewed; targeted SQLite persistence regression test added; final CI run #170 pending |
 | Android 16 instrumentation | Queue package instrumentation workflow; UIDT service binding, installed-package permission, runtime JobInfo configuration and player-validation instrumentation cases | 5 tests passed, 0 failures in each of three consecutive runs |
 
 ## 3. CI history and current verification
@@ -65,13 +65,13 @@ Workflow hardening committed:
 
 ## 4. Closeout result
 
-**Status: DONE — GitHub/CI acceptance**
+**Status: PENDING — final CI run #170 must finish successfully before GitHub/CI acceptance is marked DONE.**
 
 - All Phase 4 source acceptance items in the matrix are implemented and covered by source review and automated tests.
 - Three consecutive Queue/UIDT CI runs passed; the final run has complete and inspectable artifacts.
 - No unresolved critical code or CI defects remain.
 - SQLite v9→v10 migration tests preserve existing bookmark and full video-library records.
-- Database security review found no persisted Cookie, Authorization, Token or signed URL fields; source-redaction and credential-handling tests pass.
+- Database schema/source review found no credential columns; current Direct + HLS production call sites persist redacted source references. The new regression test explicitly checks persisted `videos` and `queue_tasks` values for signed URL, Cookie and Authorization markers; its final CI result is pending.
 - Task Manager Stop is covered through the Android user-stop policy and restart-reconciliation tests. Actual system Task Manager UI interaction is not automated; physical-device verification remains separate and deferred until the approved later candidate stage.
 - The standalone SPEC-04 file referenced by the baseline is absent from both the feature branch and default branch. The acceptance criteria used here are recorded in the Phase 4 baseline and approved owner decisions; this is documented as a non-blocking source-document gap.
 
@@ -84,4 +84,4 @@ Workflow hardening committed:
 - No Phase 5 work.
 - No real-device testing before the approved later candidate-verification stage.
 
-**Disposition:** Phase 4 is DONE for GitHub/source/CI acceptance. Physical-device verification remains intentionally separate for the later candidate stage; no release or merge was performed.
+**Disposition:** Phase 4 source implementation and prior CI verification are complete. Final GitHub/CI closeout remains pending Run #170, which validates the added persistent-database security regression. Physical-device Task Manager UI verification remains intentionally separate for the later candidate stage; no release or merge was performed.
