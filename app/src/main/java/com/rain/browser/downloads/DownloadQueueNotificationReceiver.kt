@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Environment
 import java.io.File
+import com.rain.browser.data.AudioRepository
+import com.rain.browser.data.QueueMediaType
 import com.rain.browser.data.DownloadQueueRepository
 import com.rain.browser.data.QueueTaskState
 import com.rain.browser.data.SqliteStorage
@@ -29,6 +31,10 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                 val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)
                 val videoRepository = moviesDirectory?.let {
                     VideoRepository(storage, File(it, "RAIN"))
+                }
+                val musicDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
+                val audioRepository = musicDirectory?.let {
+                    AudioRepository(storage, File(it, "RAIN"))
                 }
                 val cancel = action == ACTION_CANCEL_QUEUE || action == ACTION_CANCEL_TASK
                 val targets = repository.list().filter { taskId == null || it.taskId == taskId }
@@ -54,13 +60,22 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                         expectedGeneration = latest.generation,
                         safeErrorCode = if (cancel) "USER_CANCELED" else ""
                     )
-                    if (cancel) {
-                        videoRepository?.markQueueCanceled(task.videoId)
-                        DownloadQueueRequestContextRegistry.remove(task.videoId)
-                    } else if (latest.state != QueueTaskState.RUNNING) {
-                        videoRepository?.markQueuePaused(task.videoId)
+                    if (task.mediaType == QueueMediaType.AUDIO) {
+                        if (cancel) {
+                            audioRepository?.markCanceled(task.mediaId)
+                            DownloadQueueRequestContextRegistry.remove(task.mediaId)
+                        } else if (latest.state != QueueTaskState.RUNNING) {
+                            audioRepository?.markPaused(task.mediaId)
+                        }
+                    } else {
+                        if (cancel) {
+                            videoRepository?.markQueueCanceled(task.mediaId)
+                            DownloadQueueRequestContextRegistry.remove(task.mediaId)
+                        } else if (latest.state != QueueTaskState.RUNNING) {
+                            videoRepository?.markQueuePaused(task.mediaId)
+                        }
                     }
-                    val activeTransferStopped = DownloadQueueJobService.stopActiveTransfer(task.videoId)
+                    val activeTransferStopped = DownloadQueueJobService.stopActiveTransfer(task.mediaId)
                     if (!cancel && latest.state == QueueTaskState.RUNNING && !activeTransferStopped) {
                         val current = repository.get(task.taskId)
                         if (current?.state == QueueTaskState.PAUSING &&
@@ -69,7 +84,8 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                                 current.generation
                             )
                         ) {
-                            videoRepository?.markQueuePaused(task.videoId)
+                            if (task.mediaType == QueueMediaType.AUDIO) audioRepository?.markPaused(task.mediaId)
+                            else videoRepository?.markQueuePaused(task.mediaId)
                         }
                     }
                 }
