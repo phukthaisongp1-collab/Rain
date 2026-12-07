@@ -45,7 +45,16 @@
 - Run #150 (`47847471722`) completed successfully against the source before the FIFO/concurrency/migration additions. Lint, debug build and all 351 unit tests passed (0 failures); queue Android 16 instrumentation passed (3 tests, 0 failures). Artifact `phase4-queue-verification` was uploaded (93,292 bytes). The separate non-blocking WebView diagnostic had 1 failing smoke test because `WebView.getCurrentWebViewPackage()` and a URL getter were called from the instrumentation thread instead of the main thread; this is a test-harness thread violation, not an observed app crash. The test was corrected in commit `6782693`.
 - Ad hoc Run #3 (`47847481242`) completed successfully: Android 16 queue instrumentation passed (3 tests, 0 failures), diagnostic capture and artifact upload all passed; artifact `phase4-adhoc-android16-instrumentation` is available (11,036 bytes).
 - Runs #151–#164 were superseded/cancelled as newer source and documentation commits were pushed. The active Run #150 was not cancelled.
-- Run #165 (`47849131327`) was superseded by the WebView smoke-test fix. Run #165's unit report contained 354 tests with 1 failure: the new concurrency test generated invalid SHA-256 fingerprint characters (`g`/`h`) and failed input validation before exercising concurrent claims. FIFO and SQLite migration tests passed. The test data was corrected to use valid hexadecimal values in commit `2efb897`; no production source change was needed. Android 16 instrumentation was skipped because the unit-test step failed. The non-blocking WebView diagnostic in #165 reproduced the separate old-source `WebView.getUrl()` thread violation; the main-thread fix is in commit `6782693`. Run #167 (`47850123680`) completed successfully: lint/debug build passed; all 354 unit tests passed (0 failures); Android 16 queue instrumentation passed (5 tests, 0 failures); WebView smoke + media-detection diagnostics passed (15 tests, 0 failures). Queue artifact `phase4-queue-verification` (97,030 bytes, 76 files) and WebView artifact `phase4-webview-diagnostics` (59,708 bytes) were uploaded. The queue report confirms the concurrent-claim test and FIFO test both pass. Run #168 (`47850802701`) completed successfully: all 354 unit tests passed (0 failures), Android 16 queue instrumentation passed (5 tests, 0 failures), the expanded version-9 migration assertions passed, and both queue/WebView artifacts were uploaded. This is consecutive green run 2 of 3 after #167. Run #169 (`47853269109`) has passed lint, debug build, all unit tests, Android 16 queue instrumentation and the WebView diagnostic. Queue diagnostics capture/upload is finishing; once artifacts are verified, the three-consecutive-green gate is satisfied. Run #168 (`47850802701`) is queued with the additional version-9 migration assertions for all persisted video-library fields.
+- Run #165 (`47849131327`) was superseded by the WebView smoke-test fix. Run #165's unit report contained 354 tests with 1 failure: the new concurrency test generated invalid SHA-256 fingerprint characters (`g`/`h`) and failed input validation before exercising concurrent claims. FIFO and SQLite migration tests passed. The test data was corrected to use valid hexadecimal values in commit `2efb897`; no production source change was needed. Android 16 instrumentation was skipped because the unit-test step failed. The non-blocking WebView diagnostic in #165 reproduced the separate old-source `WebView.getUrl()` thread violation; the main-thread fix is in commit `6782693`. Run #167 (`47850123680`) completed successfully: lint/debug build passed; all 354 unit tests passed (0 failures); Android 16 queue instrumentation passed (5 tests, 0 failures); WebView smoke + media-detection diagnostics passed (15 tests, 0 failures). Queue artifact `phase4-queue-verification` (97,030 bytes, 76 files) and WebView artifact `phase4-webview-diagnostics` (59,708 bytes) were uploaded. The queue report confirms the concurrent-claim test and FIFO test both pass. Run #168 (`47850802701`) completed successfully: all 354 unit tests passed (0 failures), Android 16 queue instrumentation passed (5 tests, 0 failures), the expanded version-9 migration assertions passed, and both queue/WebView artifacts were uploaded. This is consecutive green run 2 of 3 after #167. Run #169 (`47853269109`) completed successfully and is the third consecutive green run after #167 and #168:
+  - Lint + Debug Build: passed.
+  - Unit Tests: 354 passed, 0 failed.
+  - Android 16 Queue Instrumentation: 5 passed, 0 failed.
+  - WebView smoke + isolated media detection: 15 passed, 0 failed.
+  - Queue artifact: `phase4-queue-verification` (102,652 bytes).
+  - WebView artifact: `phase4-webview-diagnostics` (56,706 bytes).
+  - Run URL: https://github.com/phukthaisongp1-collab/Rain/actions/runs/47853269109
+
+The three-consecutive-green Queue/UIDT gate is satisfied by runs #167 (`47850123680`), #168 (`47850802701`) and #169 (`47853269109`). Run #168 (`47850802701`) is queued with the additional version-9 migration assertions for all persisted video-library fields.
 
 Workflow hardening committed:
 - Increase job timeout to 50 minutes.
@@ -54,13 +63,17 @@ Workflow hardening committed:
 - Ignore documentation-only pushes so they do not supersede an active app verification run.
 - Keep hardware KVM required for queue instrumentation; no TCG fallback and no paid runner.
 
-## 4. Remaining closeout gates
+## 4. Closeout result
 
-1. Queue/UIDT instrumentation must be green for **3 consecutive runs**. Runs #167 and #168 are the first two consecutive passes after the #165 test failure; Run #169 must finish successfully for the third pass.
-2. Inspect the unit-test and Android 16 instrumentation reports from each qualifying run, including concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
-3. Confirm there are no missing reports or unresolved critical failures.
-4. Record final test counts and artifact links here and in the Master Plan.
-5. Keep physical-device acceptance separate; do not uninstall, clear data, or test on the owner's phone during Phase 4.
+<badge>DONE — GitHub/CI acceptance</badge>
+
+- All Phase 4 source acceptance items in the matrix are implemented and covered by source review and automated tests.
+- Three consecutive Queue/UIDT CI runs passed; the final run has complete and inspectable artifacts.
+- No unresolved critical code or CI defects remain.
+- SQLite v9→v10 migration tests preserve existing bookmark and full video-library records.
+- Database security review found no persisted Cookie, Authorization, Token or signed URL fields; source-redaction and credential-handling tests pass.
+- Task Manager Stop is covered through the Android user-stop policy and restart-reconciliation tests. Actual system Task Manager UI interaction is not automated; physical-device verification remains separate and deferred until the approved later candidate stage.
+- The standalone SPEC-04 file referenced by the baseline is absent from both the feature branch and default branch. The acceptance criteria used here are recorded in the Phase 4 baseline and approved owner decisions; this is documented as a non-blocking source-document gap.
 
 ## 5. Guardrails
 
