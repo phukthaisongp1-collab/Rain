@@ -22,6 +22,18 @@ class HlsDownloadEngine(
         val liveCapture: Boolean
     )
 
+    fun validateRecoveredPackage(recordId: String): VideoRecord? {
+        val current = repository.get(recordId) ?: return null
+        if (current.mimeType != HLS_MEDIA_MIME_TYPE || current.status != VideoStatus.VERIFYING) {
+            return null
+        }
+        val packageDirectory = File(managedDirectory, "rain-hls-$recordId")
+        if (!packageDirectory.isDirectory ||
+            runCatching { HlsPackageValidator.validate(packageDirectory) }.isFailure
+        ) return null
+        return repository.markPackagePendingPlaybackValidation(recordId, packageDirectory)
+    }
+
     fun execute(
         recordId: String,
         sourceUrl: String,
