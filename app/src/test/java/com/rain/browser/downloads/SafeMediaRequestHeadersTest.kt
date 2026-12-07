@@ -82,4 +82,39 @@ class SafeMediaRequestHeadersTest {
             headers, "https://media.example/video.mp4"
         ))
     }
+
+    @Test
+    fun bindsAuthorizedHlsCredentialsToTheOriginalRequestOrigin() {
+        val headers = mapOf(
+            "User-Agent" to "RAIN Test Agent",
+            "Cookie" to "session=private",
+            "Authorization" to "Bearer private",
+            "Referer" to "https://media.example/"
+        )
+
+        assertEquals(
+            headers,
+            HlsAuthorizedRequestHeaders.forTarget(
+                headers,
+                "https://media.example/master.m3u8",
+                "https://media.example/segments/1.ts"
+            )
+        )
+        assertEquals(
+            mapOf("User-Agent" to "RAIN Test Agent"),
+            HlsAuthorizedRequestHeaders.forTarget(
+                headers,
+                "https://media.example/master.m3u8",
+                "https://cdn.example/segments/1.ts"
+            )
+        )
+        assertEquals(
+            mapOf("User-Agent" to "RAIN Test Agent"),
+            HlsAuthorizedRequestHeaders.forTarget(
+                headers,
+                "https://media.example:443/master.m3u8",
+                "https://media.example:8443/segments/1.ts"
+            )
+        )
+    }
 }
