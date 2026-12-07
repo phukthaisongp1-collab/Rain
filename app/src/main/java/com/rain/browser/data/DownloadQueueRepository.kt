@@ -64,7 +64,18 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         require(stagingPath.length <= MAX_PATH_LENGTH && finalPath.length <= MAX_PATH_LENGTH)
 
         return storage.runInTransaction { db ->
-            findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)?.let { return@runInTransaction it }
+            findActiveTaskByVideoId(db, videoId)?.let { active ->
+                if (active.engine == engine &&
+                    active.sourceFingerprint == sourceFingerprint &&
+                    active.selectionFingerprint == selectionFingerprint
+                ) return@runInTransaction active
+                throw IllegalStateException(
+                    "This video already has an active queue task. Cancel it before changing the selected stream."
+                )
+            }
+            findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)?.let {
+                return@runInTransaction it
+            }
             val task = QueueTask(
                 taskId = UUID.randomUUID().toString(),
                 videoId = videoId,
@@ -91,7 +102,11 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
             try {
                 db.insertOrThrow(TABLE, null, task.toContentValues())
             } catch (_: SQLiteConstraintException) {
-                findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)
+                findActiveTaskByVideoId(db, videoId)?.takeIf {
+                    it.engine == engine &&
+                        it.sourceFingerprint == sourceFingerprint &&
+                        it.selectionFingerprint == selectionFingerprint
+                } ?: findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)
                     ?: throw IllegalStateException("Queue task could not be inserted.")
             }
             task
@@ -381,6 +396,17 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
             ) == 1
         }
     }
+
+    private fun findActiveTaskByVideoId(db: SQLiteDatabase, videoId: String): QueueTask? =
+        db.query(
+            TABLE, null,
+            "video_id = ? AND state NOT IN (?, ?, ?, ?)",
+            arrayOf(
+                videoId, QueueTaskState.READY.name, QueueTaskState.FAILED.name,
+                QueueTaskState.FAILED_CORRUPTED.name, QueueTaskState.CANCELED.name
+            ),
+            null, null, null, "1"
+        ).use { if (it.moveToFirst()) it.toQueueTask() else null }
 
     private fun findActiveDuplicate(
         db: SQLiteDatabase,
