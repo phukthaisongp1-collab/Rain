@@ -71,6 +71,26 @@ class DownloadQueueRepositoryTest {
     }
 
     @Test
+    fun claimNextPreservesInsertionOrderWhenCreatedAtTimestampsMatch() {
+        val first = enqueue("direct-first", "a", QueueEngine.DIRECT)
+        val second = enqueue("hls-second", "b", QueueEngine.HLS)
+        val third = enqueue("direct-third", "c", QueueEngine.DIRECT)
+
+        val firstLease = repository.claimNext("worker-1", LEASE_MS, NOW)
+        val secondLease = repository.claimNext("worker-2", LEASE_MS, NOW)
+
+        assertEquals(first.taskId, firstLease?.taskId)
+        assertEquals(second.taskId, secondLease?.taskId)
+        assertNull(repository.claimNext("worker-3", LEASE_MS, NOW))
+
+        assertTrue(repository.transition(
+            first.taskId, QueueTaskState.RUNNING, QueueTaskState.PAUSED,
+            firstLease!!.generation, workerId = "worker-1", now = NOW + 1
+        ))
+        assertEquals(third.taskId, repository.claimNext("worker-3", LEASE_MS, NOW + 2)?.taskId)
+    }
+
+    @Test
     fun compareAndSetRejectsLateProgressAfterCancellation() {
         val task = enqueue("video-1", "a")
         val claimed = repository.claimNext("worker-1", LEASE_MS, NOW)!!
