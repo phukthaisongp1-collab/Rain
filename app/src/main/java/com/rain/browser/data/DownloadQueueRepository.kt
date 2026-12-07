@@ -125,7 +125,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
             "state IN (${it.joinToString(",") { "?" }})"
         }
         val args = states?.map { it.name }?.toTypedArray() ?: emptyArray()
-        return storage.readableDatabase.query(TABLE, null, selection, args, null, null, "created_at ASC")
+        return storage.readableDatabase.query(TABLE, null, selection, args, null, null, "created_at ASC, rowid ASC")
             .use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toQueueTask()) } }
     }
 
