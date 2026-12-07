@@ -172,9 +172,10 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         recordId: String,
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
+        selection: HlsStreamSelection? = null,
         onProgress: (Progress) -> Unit = {}
     ): Result {
-        val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation)
+        val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation, selection = selection)
         markVodCaptureIntent(recordId)
         require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
         var bytes = 0L
@@ -230,6 +231,78 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         // A pre-mode capture.properties file is a legacy Live capture marker.
         // An interrupted temporary state is treated conservatively as Live.
         return stateFile.exists() || temporaryFile.exists()
+    }
+
+    /**
+     * Persist only opaque manifest entry IDs. Source URLs and authorization data
+     * are deliberately excluded so a process restart can revalidate the choice.
+     */
+    fun persistSelection(recordId: String, selection: HlsStreamSelection) {
+        require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
+        require(selection.variantId.matches(Regex("[0-9a-f]{32}"))) {
+            "HLS video variant selection is invalid."
+        }
+        require(selection.audioRenditionId == null ||
+            selection.audioRenditionId.matches(Regex("[0-9a-f]{32}"))) {
+            "HLS audio rendition selection is invalid."
+        }
+        require(selection.subtitleRenditionId == null ||
+            selection.subtitleRenditionId.matches(Regex("[0-9a-f]{32}"))) {
+            "HLS subtitle rendition selection is invalid."
+        }
+        require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
+            "RAIN video storage is not writable."
+        }
+        val directory = File(managedDirectory, "rain-hls-$recordId")
+        ensurePackageDirectory(managedDirectory, directory)
+        val destination = File(directory, "selection.properties")
+        require(ManagedVideoPathPolicy.isManagedFile(directory, destination)) {
+            "HLS selection metadata path is unsafe."
+        }
+        val temporary = File(directory, "selection.properties.part")
+        val properties = Properties().apply {
+            setProperty("schemaVersion", "1")
+            setProperty("variantId", selection.variantId)
+            selection.audioRenditionId?.let { setProperty("audioRenditionId", it) }
+            selection.subtitleRenditionId?.let { setProperty("subtitleRenditionId", it) }
+        }
+        FileOutputStream(temporary, false).use { output ->
+            properties.store(output, "RAIN HLS selection IDs; no source URLs or credentials")
+            output.fd.sync()
+        }
+        check(temporary.renameTo(destination)) { "Unable to persist HLS stream selection." }
+    }
+
+    fun loadPersistedSelection(recordId: String): HlsStreamSelection? {
+        require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
+        val directory = File(managedDirectory, "rain-hls-$recordId").canonicalFile
+        if (!directory.exists()) return null
+        require(directory.isDirectory && ManagedVideoPathPolicy.isManagedFile(managedDirectory, directory)) {
+            "Existing HLS selection directory is unsafe."
+        }
+        val destination = File(directory, "selection.properties")
+        val temporary = File(directory, "selection.properties.part")
+        require(!temporary.exists()) {
+            "HLS stream selection was interrupted while being saved; select the streams again."
+        }
+        if (!destination.exists()) return null
+        require(destination.isFile && ManagedVideoPathPolicy.isManagedFile(directory, destination)) {
+            "HLS stream selection metadata is missing or unsafe."
+        }
+        val properties = Properties()
+        FileInputStream(destination).use(properties::load)
+        require(properties.getProperty("schemaVersion") == "1") {
+            "HLS stream selection metadata version is unsupported."
+        }
+        val variantId = properties.getProperty("variantId").orEmpty()
+        val audioId = properties.getProperty("audioRenditionId")
+        val subtitleId = properties.getProperty("subtitleRenditionId")
+        require(variantId.matches(Regex("[0-9a-f]{32}")) &&
+            (audioId == null || audioId.matches(Regex("[0-9a-f]{32}"))) &&
+            (subtitleId == null || subtitleId.matches(Regex("[0-9a-f]{32}")))) {
+            "HLS stream selection metadata is corrupt."
+        }
+        return HlsStreamSelection(variantId, audioId, subtitleId)
     }
 
     fun markLiveCaptureIntent(recordId: String) {
@@ -293,10 +366,13 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         recordId: String,
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
+        selection: HlsStreamSelection? = null,
         onProgress: (Progress) -> Unit = {}
     ): Result {
         markLiveCaptureIntent(recordId)
-        val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation, preserveExisting = true)
+        val (directory, streams, master) = prepare(
+            recordId, sourceUrl, cancellation, preserveExisting = true, selection = selection
+        )
         val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
         val ended = mutableSetOf<String>()
         val captureStateFile = File(directory, "capture.properties")
@@ -467,7 +543,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         recordId: String,
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
-        preserveExisting: Boolean = false
+        preserveExisting: Boolean = false,
+        selection: HlsStreamSelection? = null
     ): Triple<File, List<Stream>, HlsParsedPlaylist.Master?> {
         require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
         require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
@@ -480,24 +557,39 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(sourceUrl) }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val master = parsed as? HlsParsedPlaylist.Master
+        val selectedMaster = if (master == null) {
+            require(selection == null) { "A stream selection cannot be applied to a media playlist." }
+            null
+        } else {
+            val requested = selection
+                ?: throw IllegalArgumentException("Select a video quality and supported tracks before downloading.")
+            val resolved = resolveHlsStreamSelection(master, requested)
+            val selectedRenditions = listOfNotNull(resolved.audio, resolved.subtitles)
+            HlsParsedPlaylist.Master(
+                variants = listOf(resolved.variant),
+                renditions = selectedRenditions
+            )
+        }
         val streams = if (master == null) {
             require(parsed is HlsParsedPlaylist.Media) { "Unsupported HLS playlist." }
             listOf(Stream("video-v0", "Video", "VIDEO", fetched.finalUrl))
         } else {
-            val result = mutableListOf<Stream>()
-            master.variants.forEachIndexed { index, variant ->
-                result += Stream(
-                    key = "video-v$index", name = variant.label, type = "VIDEO",
+            val selected = selectedMaster!!
+            val variant = selected.variants.single()
+            val result = mutableListOf(
+                Stream(
+                    key = "video-v0", name = variant.label, type = "VIDEO",
                     sourceUrl = variant.url, bandwidth = variant.bandwidth,
                     averageBandwidth = variant.averageBandwidth, width = variant.width,
                     height = variant.height, codecs = variant.codecs,
                     audioGroup = variant.audioGroup, subtitleGroup = variant.subtitleGroup
                 )
-            }
-            master.renditions.filter { !it.url.isNullOrBlank() }.forEachIndexed { index, rendition ->
+            )
+            selected.renditions.forEach { rendition ->
+                val renditionUrl = rendition.url ?: return@forEach
                 result += Stream(
-                    key = if (rendition.type == "AUDIO") "audio-a$index" else "subtitle-s$index",
-                    name = rendition.name, type = rendition.type, sourceUrl = rendition.url!!,
+                    key = if (rendition.type == "AUDIO") "audio-a0" else "subtitle-s0",
+                    name = rendition.name, type = rendition.type, sourceUrl = renditionUrl,
                     renditionGroupId = rendition.groupId,
                     language = rendition.language, isDefault = rendition.isDefault,
                     autoselect = rendition.autoselect, forced = rendition.forced,
@@ -526,7 +618,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                 }
             }
         }
-        return Triple(directory, streams, master)
+        return Triple(directory, streams, selectedMaster)
     }
 
     private fun writeMediaPlaylist(
