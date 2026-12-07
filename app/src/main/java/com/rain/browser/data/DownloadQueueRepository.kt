@@ -73,8 +73,11 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                     "This video already has an active queue task. Cancel it before changing the selected stream."
                 )
             }
-            findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)?.let {
-                return@runInTransaction it
+            findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)?.let { duplicate ->
+                if (duplicate.videoId == videoId) return@runInTransaction duplicate
+                throw IllegalStateException(
+                    "This media source is already queued under another library record."
+                )
             }
             val task = QueueTask(
                 taskId = UUID.randomUUID().toString(),
@@ -107,6 +110,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                         it.sourceFingerprint == sourceFingerprint &&
                         it.selectionFingerprint == selectionFingerprint
                 } ?: findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)
+                    ?.takeIf { it.videoId == videoId }
                     ?: throw IllegalStateException("Queue task could not be inserted.")
             }
             task
