@@ -55,12 +55,14 @@
             </intent-filter>
         </receiver>
         <activity android:name=".library.VideoLibraryActivity" android:exported="false" />
+        <activity android:name=".library.AudioLibraryActivity" android:exported="false" />
         <activity android:name=".library.SavedPageViewerActivity" android:exported="false" />
         <provider
             android:name=".data.SavedPageContentProvider"
             android:authorities="com.rain.browser.savedpages"
             android:exported="false"
             android:grantUriPermissions="false" />
+        <activity android:name=".player.AudioPlayerActivity" android:exported="false" />
         <activity android:name=".player.VideoPlayerActivity" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden" android:exported="false" android:resizeableActivity="true" android:supportsPictureInPicture="true" />
         <provider
             android:name="androidx.core.content.FileProvider"
