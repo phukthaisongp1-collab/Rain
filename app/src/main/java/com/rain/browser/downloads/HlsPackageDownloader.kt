@@ -120,7 +120,8 @@ internal fun recoverHlsLiveSegments(
 
 /**
  * Builds self-contained, RAIN-managed HLS packages. Network requests always use
- * HlsPlaylistFetcher/HlsHttpClient; no WebView headers or credentials are accepted.
+ * HlsPlaylistFetcher/HlsHttpClient. Optional request headers are resolved per target
+ * from an ephemeral AuthorizedMediaRequestContext and are never persisted.
  */
 class HlsPackageDownloader(private val managedDirectory: File) {
     data class Progress(
