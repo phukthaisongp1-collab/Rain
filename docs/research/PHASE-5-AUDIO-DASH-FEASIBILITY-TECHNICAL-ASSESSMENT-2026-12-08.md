@@ -171,3 +171,51 @@ No implementation should begin until these decisions are answered and the result
 - Separate implementation SPEC(s) with state machine, data model, interfaces, failure/recovery behavior, tests and acceptance criteria, if approved by the owner.
 
 **Current disposition:** Phase 4 GitHub/source/CI acceptance is DONE. Phase 5 feasibility/specification work is OWNER-APPROVED and IN PROGRESS. Phase 5 implementation is NOT STARTED and NOT AUTHORIZED.
+
+
+## 9. Official platform / Media3 research (2026-12-08)
+
+This section adds primary-source constraints to the static repository review. It is research evidence, not an implementation approval.
+
+### 9.1 Media3 DASH support is playback support, not an offline downloader contract
+
+The official Android Media3 DASH guide documents the separate artifact `androidx.media3:media3-exoplayer-dash`. The current RAIN version catalog uses Media3 `1.11.1`, and the official release page lists `1.11.1` as a stable release. Adding the DASH artifact is technically consistent with the existing version family, but it is still a dependency change and is not approved by this feasibility authorization.
+
+The Media3 DASH guide documents playback of MPD URIs and adaptation between representations based on bandwidth and device capability. It documents supported DASH containers including fragmented MP4, WebM and Matroska, with demuxed audio/video tracks. This does **not** by itself define an offline download/package implementation, guarantee every MPD profile, or prove that a downloaded set of segments will be playable as a standalone file. Offline output needs its own manifest parsing, track/representation selection, segment acquisition, initialization data, timeline/period handling, package/index strategy, integrity checks and playback validation.
+
+For an initial feasibility profile, evaluate static/on-demand MPD with supported demuxed FMP4 first. Treat WebM/Matroska as additional candidates only after device/Media3 compatibility checks. Explicitly exclude MPEG-TS DASH segments from a Media3-supported profile, and fail closed for unsupported segment addressing, content protection, malformed manifests and unsupported codecs. DASH live/low-latency is not automatically an offline-download use case and should remain out of initial scope unless the owner separately requests it.
+
+### 9.2 Audio format support is not uniform across Android devices
+
+Android's official supported-formats matrix documents AAC LC in MP4/M4A, 3GP, ADTS AAC and some MPEG-TS cases; Vorbis in Ogg and selected containers; and device/API-dependent support for other codecs and containers. Therefore an extension or MIME match is not sufficient to claim playback compatibility. A future implementation must distinguish:
+- detected media type;
+- validated container and codec;
+- decoder availability on the target device;
+- output-file readability/seekability;
+- actual RAIN player readiness.
+
+The existing classifier's `.ogg` and `.opus` recognition is only candidate classification; it does not establish that all Ogg/Opus variants are supported on all supported devices. The first implementation profile should be selected from the verified target-device matrix, not from filename extensions alone.
+
+### 9.3 UIDT constraints directly affect queue recovery design
+
+Android's official UIDT guidance confirms that UIDT jobs are user-initiated, require a notification, must be scheduled while the app is visible or under a permitted background-start condition, and are subject to system health constraints. Android also documents that when the user stops a UIDT job through Task Manager, the app process is terminated immediately; `onStopJob()` is not called and the app must not reschedule that user-stopped job. Persistent transfer state therefore cannot rely exclusively on graceful callbacks. The existing RAIN requirement to persist safe checkpoints and recover state on the next start remains important, but recovery must distinguish user-stopped work from system-interrupted work and must not silently restart a job the user explicitly stopped.
+
+The Android JobInfo reference also states that UIDT requires `RUN_USER_INITIATED_JOBS`, a notification, and network constraints on Android 14+. The repository currently targets SDK 36 and already contains the UIDT implementation; Phase 5 must reuse the existing policy rather than invent a parallel scheduler.
+
+### 9.4 Official references
+
+- Android Media3 DASH guide: https://developer.android.com/media/media3/exoplayer/dash
+- AndroidX Media3 release notes (version 1.11.1): https://developer.android.com/jetpack/androidx/releases/media3
+- Android supported media formats: https://developer.android.com/media/platform/supported-formats
+- Android UIDT guide: https://developer.android.com/develop/background-work/background-tasks/uidt
+- Android JobInfo.Builder reference: https://developer.android.com/reference/android/app/job/JobInfo.Builder#setUserInitiated(boolean)
+- Android data-transfer options: https://developer.android.com/develop/background-work/background-tasks/data-transfer-options
+
+## 10. Updated feasibility recommendations
+
+1. **Direct Audio:** Feasible as a constrained extension, but the implementation SPEC must settle the data model/library contract first. Do not generalize the current video validator by simply accepting `audio/*`; require format-specific container/codec validation and device playback readiness.
+2. **DASH:** Feasible only as a separately scoped manifest/segment pipeline. Media3 DASH playback support is useful for validation and player compatibility but does not replace a defined offline packager. Keep protected/DRM content out of scope.
+3. **Queue:** Prefer a future adapter that preserves the existing central queue/UIDT lifecycle, global concurrency and state recovery. The engine enum, task payload and dispatch are current extension points, but their exact change/migration cost must be specified before coding.
+4. **Authorization:** Continue to use ephemeral, origin-scoped request context. For multi-segment DASH, credential policy must be applied per resolved segment URI and redirects; do not blindly forward headers across origins.
+5. **First release candidate profile:** Evaluate clear, static VOD DASH using demuxed FMP4 and a narrowly defined Audio codec/container set validated on the actual target Android device. This is a research recommendation only; the owner must approve the supported profile in the implementation SPEC.
+
