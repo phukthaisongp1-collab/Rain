@@ -579,6 +579,13 @@ class DownloadQueueJobService : JobService() {
             runCatching { transferWorkers.awaitTermination(5L, TimeUnit.SECONDS) }
             runCatching { storage.close() }
         }, "rain-queue-storage-close").start()
+        synchronized(SCHEDULER_LOCK) {
+            if (activeService === this) {
+                activeService = null
+                jobRunning = false
+                scheduleRequested = false
+            }
+        }
         super.onDestroy()
     }
 
@@ -607,6 +614,16 @@ class DownloadQueueJobService : JobService() {
 
         fun stopActiveTransfer(videoId: String): Boolean =
             activeService?.stopActiveTransferInternal(videoId) ?: false
+
+        internal fun hasActiveOrPendingJob(context: Context): Boolean {
+            val active = synchronized(SCHEDULER_LOCK) {
+                jobRunning || activeService != null
+            }
+            if (active) return true
+            return context.getSystemService(JobScheduler::class.java)
+                ?.getPendingJob(JOB_ID) != null
+        }
+
         @Volatile private var jobRunning = false
         @Volatile private var scheduleRequested = false
 
