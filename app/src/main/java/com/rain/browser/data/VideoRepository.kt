@@ -606,6 +606,9 @@ class VideoRepository(
         val validation = runCatching { DashPackageValidator().validate(directory) }.getOrElse {
             return failCorrupted(current, "DASH package failed integrity validation.", now, directory)
         }
+        if (validation.packageMetadata.optString("recordId") != id) {
+            return failCorrupted(current, "DASH package record identity does not match.", now, directory)
+        }
         val metadataFile = File(directory, DashPackageValidator.PACKAGE_METADATA_FILE)
         val packageDigest = runCatching { VideoChecksum.sha256(metadataFile) }.getOrElse {
             return failCorrupted(current, "DASH package metadata checksum failed.", now, directory)
@@ -637,6 +640,9 @@ class VideoRepository(
         ) return null
         val validation = runCatching { DashPackageValidator().validate(directory) }.getOrElse {
             return failCorrupted(current, "DASH package changed before Player validation.", now, directory)
+        }
+        if (validation.packageMetadata.optString("recordId") != id) {
+            return failCorrupted(current, "DASH package record identity changed.", now, directory)
         }
         val digest = runCatching {
             VideoChecksum.sha256(File(directory, DashPackageValidator.PACKAGE_METADATA_FILE))
