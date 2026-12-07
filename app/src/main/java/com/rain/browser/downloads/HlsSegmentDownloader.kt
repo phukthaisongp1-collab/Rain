@@ -428,7 +428,7 @@ class HlsSegmentDownloader(
                     HlsHttpClient.get(
                         rawUrl = keyUrl,
                         maximumBytes = AES_KEY_BYTES,
-                        requestHeaders = requestHeadersFor(keyUrl)
+                        requestHeadersFor = requestHeadersFor
                     ).body
                 }
                 require(bytes.size == AES_KEY_BYTES) {
