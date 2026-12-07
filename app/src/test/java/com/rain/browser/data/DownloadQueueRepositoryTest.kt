@@ -90,6 +90,7 @@ class DownloadQueueRepositoryTest {
                 QueueTaskState.FAILED,
                 firstLease.generation,
                 safeErrorCode = "NETWORK_ERROR",
+                workerId = "worker-1",
                 now = NOW + 1
             )
         )
@@ -100,6 +101,27 @@ class DownloadQueueRepositoryTest {
         assertEquals(firstLease.generation + 1, secondLease.generation)
         assertFalse(repository.checkpoint(task.taskId, "worker-2", firstLease.generation, 512, 4, now = NOW + 4))
         assertTrue(repository.checkpoint(task.taskId, "worker-2", secondLease.generation, 256, 2, now = NOW + 5))
+    }
+
+    @Test
+    fun expiredLeaseRejectsTransitionsFromPreviousWorker() {
+        val task = enqueue("video-1", "a")
+        val firstLease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
+        val secondLease = repository.claimNext("worker-2", LEASE_MS, NOW + LEASE_MS + 1)!!
+
+        assertEquals(task.taskId, secondLease.taskId)
+        assertFalse(
+            repository.transition(
+                task.taskId,
+                QueueTaskState.RUNNING,
+                QueueTaskState.FAILED,
+                firstLease.generation,
+                safeErrorCode = "STALE_CALLBACK",
+                workerId = "worker-1",
+                now = NOW + LEASE_MS + 2
+            )
+        )
+        assertEquals(QueueTaskState.RUNNING, repository.get(task.taskId)?.state)
     }
 
     @Test
