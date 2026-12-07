@@ -124,8 +124,8 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                 put("updated_at", now)
             }
             val runningCount = db.rawQuery(
-                "SELECT task_id, generation, version FROM $TABLE WHERE state = ?",
-                arrayOf(QueueTaskState.RUNNING.name)
+                "SELECT task_id, generation, version FROM $TABLE WHERE state IN (?, ?)",
+                arrayOf(QueueTaskState.RUNNING.name, QueueTaskState.VERIFYING.name)
             ).use { cursor ->
                 val rows = mutableListOf<Triple<String, Long, Long>>()
                 while (cursor.moveToNext()) {
@@ -138,8 +138,8 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                     put("version", version + 1L)
                 }
                 db.update(
-                    TABLE, values, "task_id = ? AND state = ? AND generation = ? AND version = ?",
-                    arrayOf(taskId, QueueTaskState.RUNNING.name, generation.toString(), version.toString())
+                    TABLE, values, "task_id = ? AND state IN (?, ?) AND generation = ? AND version = ?",
+                    arrayOf(taskId, QueueTaskState.RUNNING.name, QueueTaskState.VERIFYING.name, generation.toString(), version.toString())
                 ) == 1
             }
             db.execSQL(
