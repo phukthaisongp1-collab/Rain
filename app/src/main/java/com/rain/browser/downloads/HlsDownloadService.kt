@@ -19,6 +19,7 @@ import com.rain.browser.library.VideoLibraryActivity
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Owns user-authorized HLS transfers independently of an Activity lifecycle.
@@ -417,13 +418,21 @@ class HlsDownloadService : Service() {
     override fun onDestroy() {
         shuttingDown = true
         cancellations.values.forEach(HlsDownloadCancellation::cancel)
-        if (worker.isShutdown) {
-            if (::storage.isInitialized) runCatching { storage.close() }
-        } else {
-            worker.execute {
-                if (::storage.isInitialized) runCatching { storage.close() }
-            }
-            worker.shutdown()
+        worker.shutdownNow()
+        if (::storage.isInitialized) {
+            val storageToClose = storage
+            Thread({
+                var interrupted = false
+                while (!worker.isTerminated) {
+                    try {
+                        worker.awaitTermination(1L, TimeUnit.SECONDS)
+                    } catch (_: InterruptedException) {
+                        interrupted = true
+                    }
+                }
+                runCatching { storageToClose.close() }
+                if (interrupted) Thread.currentThread().interrupt()
+            }, "rain-hls-storage-close").start()
         }
         requestContexts.clear()
         serviceRunning = false
