@@ -10,11 +10,9 @@ permissions:
 
 jobs:
   android-16-instrumentation:
-    name: Android 16 Instrumentation Only
+    name: Android 16 Queue Instrumentation Only
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -32,7 +30,36 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
-      - name: Run Android 16 instrumentation tests only
+      - name: Enable KVM access
+        shell: bash
+        run: |
+          if [[ ! -c /dev/kvm ]]; then
+            echo "::error::This free GitHub-hosted runner does not expose /dev/kvm. TCG fallback is disabled."
+            exit 1
+          fi
+          sudo groupadd --force kvm
+          sudo usermod -aG kvm "$USER" || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo chgrp kvm /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          echo "Runner architecture: $(uname -m)"
+          id
+          ls -l /dev/kvm
+      - name: Verify KVM permissions
+        shell: bash
+        run: |
+          if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "KVM is ready for Android 16 hardware-accelerated instrumentation."
+          else
+            echo "::error::/dev/kvm exists but is not readable and writable after permission setup."
+            ls -l /dev/kvm || true
+            id
+            exit 1
+          fi
+      - name: Run Android 16 Queue and UIDT instrumentation
+        id: queue-instrumentation
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -40,9 +67,22 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
-      - name: Upload instrumentation reports
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 300
+          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
+      - name: Capture Android 16 diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/queue
+          adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
+          adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
+          adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
+          adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
+          if [[ "${{ steps.queue-instrumentation.outcome }}" == "failure" ]] && adb get-state >/dev/null 2>&1; then
+            timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
+          fi
+      - name: Upload instrumentation reports and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -50,4 +90,5 @@ jobs:
           path: |
             app/build/outputs/androidTest-results/connected
             app/build/reports/androidTests/connected
+            artifacts/queue
           if-no-files-found: ignore
