@@ -1310,6 +1310,235 @@ class MainActivity : Activity(), WebViewCallbacks {
         }
     }
 
+    private fun showDashDownloadConfirmation(
+        source: DetectedMediaSource,
+        webView: WebView
+    ) {
+        RainAlertDialogBuilder(this)
+            .setTitle("ยืนยันสิทธิ์เก็บวิดีโอ DASH ไว้ดูออฟไลน์")
+            .setMessage(
+                "RAIN จะตรวจสอบ MPD และดาวน์โหลดเฉพาะวิดีโอ H.264 กับเสียง AAC-LC แบบ clear VOD ที่รองรับ " +
+                    "กรุณายืนยันว่าคุณมีสิทธิ์เก็บสื่อนี้ไว้ใช้งานออฟไลน์ ระบบจะไม่ข้าม DRM หรือข้อจำกัดการเข้าถึง"
+            )
+            .setPositiveButton("ยืนยันและตรวจสอบ DASH") { _, _ ->
+                val candidateSelection = source.candidateId.takeIf { it.isNotBlank() }?.let {
+                    MediaCandidateSelection(webView, it, source.pageUrl)
+                }
+                if (candidateSelection?.let(::isMediaCandidateCurrent) == false) {
+                    Toast.makeText(this, "แหล่ง DASH เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val candidate = candidateSelection?.let {
+                    downloadMediaCandidates[it.webView]?.find(it.candidateId)
+                }
+                val tab = tabManager.findByWebView(webView)
+                if (candidateSelection != null && (candidate == null || tab == null ||
+                        candidate.tabId != tab.id.toString())
+                ) {
+                    Toast.makeText(this, "แท็บต้นทางเปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val requestContext = if (candidate != null && tab != null) {
+                    val observedAuthorization =
+                        networkObservationRegistries[webView]?.authorizationForExact(source.url)
+                    AuthorizedMediaRequestContext.fromWebView(
+                        webView = webView,
+                        mediaUrl = source.url,
+                        candidateFingerprint = candidate.sourceFingerprint,
+                        tabId = tab.id.toString(),
+                        userConfirmed = true,
+                        observedRequestUrl = source.url.takeIf { observedAuthorization != null },
+                        observedAuthorization = observedAuthorization
+                    )
+                } else null
+                val userAgent = runCatching { webView.settings.userAgentString }.getOrDefault("")
+                storageExecutor.execute {
+                    try {
+                        val response = DashSegmentDownloader().fetchManifest(
+                            sourceUrl = source.url,
+                            userAgent = userAgent,
+                            requestContext = requestContext,
+                            cancellation = MediaRequestCancellation()
+                        )
+                        val manifest = DashManifestParser().parse(response.bytes, response.finalUrl)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            val pending = PendingDashManifest(
+                                source, userAgent, candidateSelection, requestContext, manifest
+                            )
+                            if (pending.candidateSelection?.let(::isMediaCandidateCurrent) == false) {
+                                Toast.makeText(this, "แหล่ง DASH หมดอายุแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                            } else {
+                                showDashVideoRepresentationSelection(pending)
+                            }
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                RainAlertDialogBuilder(this)
+                                    .setTitle("ไม่สามารถอ่าน DASH Manifest ได้")
+                                    .setMessage(VideoDownloadErrorSanitizer.sanitize(error))
+                                    .setPositiveButton(R.string.dialog_close, null)
+                                    .show()
+                            }
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showDashVideoRepresentationSelection(pending: PendingDashManifest) {
+        val choices = pending.manifest.videoRepresentations
+        RainAlertDialogBuilder(this)
+            .setTitle("เลือกคุณภาพวิดีโอ DASH")
+            .setItems(choices.map { it.safeLabel.ifBlank { it.id } }.toTypedArray()) { _, index ->
+                val video = choices.getOrNull(index) ?: return@setItems
+                showDashAudioRepresentationSelection(pending, video)
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showDashAudioRepresentationSelection(
+        pending: PendingDashManifest,
+        video: DashRepresentation
+    ) {
+        val choices = pending.manifest.audioRepresentations
+        RainAlertDialogBuilder(this)
+            .setTitle("เลือกคุณภาพเสียง DASH")
+            .setItems(choices.map { it.safeLabel.ifBlank { it.id } }.toTypedArray()) { _, index ->
+                val audio = choices.getOrNull(index) ?: return@setItems
+                showDashRepresentationPairConfirmation(pending, video, audio)
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showDashRepresentationPairConfirmation(
+        pending: PendingDashManifest,
+        video: DashRepresentation,
+        audio: DashRepresentation
+    ) {
+        if (pending.candidateSelection?.let(::isMediaCandidateCurrent) == false) {
+            Toast.makeText(this, "แหล่ง DASH เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selection = DashRepresentationSelection(video.id, audio.id)
+        RainAlertDialogBuilder(this)
+            .setTitle("ยืนยันชุดวิดีโอและเสียง")
+            .setMessage(
+                "วิดีโอ: " + video.safeLabel + "\n" +
+                    "เสียง: " + audio.safeLabel + "\n\n" +
+                    "RAIN จะเก็บเป็นแพ็กเกจ DASH สำหรับเล่นออฟไลน์ ไม่แปลงเป็น MP4 ไฟล์เดียว"
+            )
+            .setPositiveButton("ยืนยันและเพิ่มเข้าคิว") { _, _ ->
+                val download = PendingDashDownload(
+                    pending.source,
+                    pending.userAgent,
+                    pending.candidateSelection,
+                    pending.requestContext,
+                    selection
+                )
+                val permissionAsked = getSharedPreferences(VIDEO_NOTIFICATION_PREFS, MODE_PRIVATE)
+                    .getBoolean(VIDEO_NOTIFICATION_PERMISSION_ASKED, false)
+                if (!isRuntimePermissionGranted(Manifest.permission.POST_NOTIFICATIONS) && !permissionAsked) {
+                    pendingDashDownload = download
+                    getSharedPreferences(VIDEO_NOTIFICATION_PREFS, MODE_PRIVATE)
+                        .edit().putBoolean(VIDEO_NOTIFICATION_PERMISSION_ASKED, true).apply()
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_DASH_NOTIFICATION)
+                } else {
+                    startConfirmedDashDownload(download)
+                }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun startConfirmedDashDownload(pending: PendingDashDownload) {
+        if (pending.candidateSelection?.let(::isMediaCandidateCurrent) == false) {
+            Toast.makeText(this, "แหล่ง DASH เปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val repository = videoRepository ?: return
+        val selection = pending.candidateSelection
+        val candidate = selection?.let { downloadMediaCandidates[it.webView]?.find(it.candidateId) }
+        if (selection != null && candidate == null) {
+            Toast.makeText(this, "แหล่ง DASH หมดอายุแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (selection != null) {
+            val tab = tabManager.findByWebView(selection.webView)
+            if (tab == null || candidate?.tabId != tab.id.toString()) {
+                Toast.makeText(this, "แท็บ DASH ต้นทางเปลี่ยนแปลงแล้ว กรุณาตรวจจับใหม่", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        storageExecutor.execute {
+            try {
+                val existing = repository.findByUrl(pending.source.url)
+                if (existing.any { it.status in setOf(
+                        VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
+                        VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.READY
+                    )
+                }) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            Toast.makeText(this, "พบรายการ DASH นี้อยู่ในคลังหรือกำลังดาวน์โหลดแล้ว", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    return@execute
+                }
+                val retryable = existing.firstOrNull {
+                    it.status in setOf(
+                        VideoStatus.FAILED, VideoStatus.FAILED_CORRUPTED, VideoStatus.CANCELED,
+                        VideoStatus.MISSING, VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE,
+                        VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.SOURCE_EXPIRED
+                    )
+                }
+                val record = if (retryable != null) {
+                    repository.resetForRetry(retryable.id)
+                        ?: throw IllegalStateException("Unable to prepare the existing DASH record for retry.")
+                } else {
+                    repository.enqueue(
+                        url = repository.redactedSourceReference(pending.source.url),
+                        title = pending.source.title,
+                        mimeType = DASH_MEDIA_MIME_TYPE,
+                        userConfirmedPermission = true
+                    )
+                }
+                val queueStorage = SqliteStorage(applicationContext)
+                try {
+                    DownloadQueueManager(this, queueStorage, repository).enqueueDash(
+                        record = record,
+                        sourceUrl = pending.source.url,
+                        userAgent = pending.userAgent,
+                        selection = pending.representationSelection,
+                        requestContext = pending.requestContext
+                    )
+                } finally {
+                    queueStorage.close()
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(this, "เพิ่มแพ็กเกจ DASH ลงในคิวดาวน์โหลดแล้ว", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        RainAlertDialogBuilder(this)
+                            .setTitle("ไม่สามารถเพิ่ม DASH ลงในคิวได้")
+                            .setMessage(VideoDownloadErrorSanitizer.sanitize(error))
+                            .setPositiveButton(R.string.dialog_close, null)
+                            .show()
+                    }
+                }
+            }
+        }
+    }
+
     private fun showVideoDownloadConfirmation(
         source: DetectedMediaSource,
         webView: WebView
