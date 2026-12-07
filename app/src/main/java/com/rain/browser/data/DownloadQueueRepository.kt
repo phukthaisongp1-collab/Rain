@@ -6,7 +6,9 @@ import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import java.util.UUID
 
-enum class QueueEngine { DIRECT, HLS }
+enum class QueueEngine { DIRECT, HLS, AUDIO, DASH }
+
+enum class QueueMediaType { VIDEO, AUDIO }
 
 enum class QueueTaskState {
     QUEUED, SCHEDULED, RUNNING, PAUSING, PAUSED,
@@ -36,11 +38,13 @@ data class QueueTask(
     val leaseExpiresAt: Long,
     val userInitiated: Boolean,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val mediaType: QueueMediaType = QueueMediaType.VIDEO,
+    val mediaId: String = videoId
 )
 
 /**
- * Transactional persistence and lifecycle guard for the shared Direct/HLS queue.
+ * Transactional persistence and lifecycle guard for the shared media queue.
  * Authentication headers, cookies and signed source URLs are deliberately not stored here.
  */
 class DownloadQueueRepository(private val storage: SqliteStorage) {
@@ -53,9 +57,11 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         sourceFingerprint: String,
         stagingPath: String,
         finalPath: String,
+        mediaType: QueueMediaType = QueueMediaType.VIDEO,
+        mediaId: String = videoId,
         now: Long = System.currentTimeMillis()
     ): QueueTask {
-        require(videoId.isNotBlank())
+        require(videoId.isNotBlank() && mediaId.isNotBlank())
         requireFingerprint(selectionFingerprint)
         requireFingerprint(sourceFingerprint)
         require(now >= 0L)
@@ -63,8 +69,9 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         require(stagingPath.length <= MAX_PATH_LENGTH && finalPath.length <= MAX_PATH_LENGTH)
 
         return storage.runInTransaction { db ->
-            findActiveTaskByVideoId(db, videoId)?.let { active ->
+            findActiveTaskByMediaId(db, mediaType, mediaId)?.let { active ->
                 if (active.engine == engine &&
+                    active.mediaType == mediaType && active.mediaId == mediaId &&
                     active.sourceFingerprint == sourceFingerprint &&
                     active.selectionFingerprint == selectionFingerprint
                 ) return@runInTransaction active
@@ -73,7 +80,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                 )
             }
             findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)?.let { duplicate ->
-                if (duplicate.videoId == videoId) return@runInTransaction duplicate
+                if (duplicate.mediaType == mediaType && duplicate.mediaId == mediaId) return@runInTransaction duplicate
                 throw IllegalStateException(
                     "This media source is already queued under another library record."
                 )
@@ -99,17 +106,19 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
                 leaseExpiresAt = 0L,
                 userInitiated = true,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                mediaType = mediaType,
+                mediaId = mediaId
             )
             try {
                 db.insertOrThrow(TABLE, null, task.toContentValues())
             } catch (_: SQLiteConstraintException) {
-                findActiveTaskByVideoId(db, videoId)?.takeIf {
-                    it.engine == engine &&
+                findActiveTaskByMediaId(db, mediaType, mediaId)?.takeIf {
+                    it.engine == engine && it.mediaType == mediaType && it.mediaId == mediaId &&
                         it.sourceFingerprint == sourceFingerprint &&
                         it.selectionFingerprint == selectionFingerprint
                 } ?: findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)
-                    ?.takeIf { it.videoId == videoId }
+                    ?.takeIf { it.mediaType == mediaType && it.mediaId == mediaId }
                     ?: throw IllegalStateException("Queue task could not be inserted.")
             }
             task
@@ -402,12 +411,15 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         }
     }
 
-    private fun findActiveTaskByVideoId(db: SQLiteDatabase, videoId: String): QueueTask? =
-        db.query(
+    private fun findActiveTaskByMediaId(
+        db: SQLiteDatabase,
+        mediaType: QueueMediaType,
+        mediaId: String
+    ): QueueTask? = db.query(
             TABLE, null,
-            "video_id = ? AND state NOT IN (?, ?, ?, ?)",
+            "media_type = ? AND media_id = ? AND state NOT IN (?, ?, ?, ?)",
             arrayOf(
-                videoId, QueueTaskState.READY.name, QueueTaskState.FAILED.name,
+                mediaType.name, mediaId, QueueTaskState.READY.name, QueueTaskState.FAILED.name,
                 QueueTaskState.FAILED_CORRUPTED.name, QueueTaskState.CANCELED.name
             ),
             null, null, null, "1"
@@ -436,6 +448,8 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
     private fun QueueTask.toContentValues() = ContentValues().apply {
         put("task_id", taskId)
         put("video_id", videoId)
+        put("media_type", mediaType.name)
+        put("media_id", mediaId)
         put("engine", engine.name)
         put("state", state.name)
         put("selection_fingerprint", selectionFingerprint)
@@ -478,7 +492,9 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         leaseExpiresAt = getLong(getColumnIndexOrThrow("lease_expires_at")),
         userInitiated = getInt(getColumnIndexOrThrow("user_initiated")) == 1,
         createdAt = getLong(getColumnIndexOrThrow("created_at")),
-        updatedAt = getLong(getColumnIndexOrThrow("updated_at"))
+        updatedAt = getLong(getColumnIndexOrThrow("updated_at")),
+        mediaType = QueueMediaType.valueOf(getString(getColumnIndexOrThrow("media_type"))),
+        mediaId = getString(getColumnIndexOrThrow("media_id"))
     )
 
     private fun requireFingerprint(value: String) {
