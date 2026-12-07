@@ -273,7 +273,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             }
         } else {
             val preexistingAssets = directory.listFiles().orEmpty().filter {
-                it.name != "selection.properties.part"
+                it.name != "capture.properties"
             }
             require(preexistingAssets.isEmpty()) {
                 "An existing HLS package has no trusted stream selection; reset the task before retrying."
