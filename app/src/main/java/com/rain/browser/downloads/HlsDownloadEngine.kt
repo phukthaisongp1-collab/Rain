@@ -24,6 +24,7 @@ class HlsDownloadEngine(
 
     fun execute(
         recordId: String,
+        sourceUrl: String,
         requestedSelection: HlsStreamSelection?,
         requestContext: AuthorizedMediaRequestContext?,
         cancellation: HlsDownloadCancellation,
@@ -61,7 +62,7 @@ class HlsDownloadEngine(
             val selectedStreams = requestedSelection ?: packageDownloader.loadPersistedSelection(recordId)
             val persistedLiveCapture = packageDownloader.hasPersistedLiveCapture(recordId)
             val live = persistedLiveCapture || isLiveSource(
-                record.url, cancellation, selectedStreams, requestHeadersFor
+                sourceUrl, cancellation, selectedStreams, requestHeadersFor
             ).also { detectedLive ->
                 if (detectedLive) packageDownloader.markLiveCaptureIntent(recordId)
             }
@@ -69,7 +70,7 @@ class HlsDownloadEngine(
             val result = if (live) {
                 onProgress(Progress(record, record.bytesDownloaded, 0, 0, true))
                 packageDownloader.captureLive(
-                    recordId, record.url, cancellation,
+                    recordId, sourceUrl, cancellation,
                     selection = selectedStreams, requestHeadersFor = requestHeadersFor
                 ) { progress ->
                     cancellation.throwIfCancelled()
