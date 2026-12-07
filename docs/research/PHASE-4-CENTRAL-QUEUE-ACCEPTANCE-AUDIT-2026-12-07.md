@@ -40,21 +40,22 @@
 
 ## 3. CI history and current verification
 
-- Run #149 (`47826086732`) completed as **cancelled**. Build, lint, unit tests, queue instrumentation and WebView instrumentation steps were marked successful, but diagnostics were still running and no artifacts were uploaded.
-- Run #150 (`47847471722`) is still active on the pre-FIFO/migration-test source. Its lint, debug build and unit-test step passed; the isolated WebView diagnostic passed and uploaded its artifact. Android 16 queue instrumentation is running.
-- Ad hoc Run #3 (`47847481242`) passed its Android 16 queue instrumentation step; diagnostic capture/upload is still running.
-- Runs #151–#161 were superseded while the branch received the FIFO, concurrency, migration and runtime UIDT test additions. The active Run #150 was not cancelled.
-- Run #162 (`47848931317`) targets the latest source commit, including simultaneous-worker concurrency, FIFO, SQLite migration-preservation and Android 16 UIDT runtime tests. It is pending behind the active run and is the required final CI evidence.
+- Run #149 (`47826086732`) was cancelled after the build, unit-test and Android 16 test steps reported success but diagnostics had not completed and no artifacts were uploaded.
+- Run #150 (`47847471722`) is running against the source before the FIFO and migration additions. Lint, debug build and all unit tests passed; the isolated WebView diagnostic passed and uploaded `phase4-webview-diagnostics`; queue Android 16 instrumentation is still running.
+- Ad hoc Run #3 (`47847481242`) passed the Android 16 queue instrumentation step; diagnostic capture/upload was still running at the last check.
+- Runs #151–#164 were superseded/cancelled as newer source and documentation commits were pushed. The active Run #150 was not cancelled.
+- Run #165 (`47849131327`) targets the latest branch head, including the concurrency/FIFO/migration/UIDT runtime tests and the workflow timeout/diagnostic fixes. It is pending and is the final full verification run for the current source.
 
 Workflow hardening committed:
 - Increase job timeout to 50 minutes.
 - Bound diagnostic collection to an 8-minute step and use command-level timeouts for adb collection.
 - Disable cancellation of an active run by a newer push on the same branch.
+- Ignore documentation-only pushes so they do not supersede an active app verification run.
 - Keep hardware KVM required for queue instrumentation; no TCG fallback and no paid runner.
 
 ## 4. Remaining closeout gates
 
-1. Run #162 must finish successfully and upload the queue reports/artifacts.
+1. Run #165 must finish successfully and upload the queue reports/artifacts.
 2. Inspect the unit-test and Android 16 instrumentation reports, including the new concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
 3. Confirm there are no missing reports or unresolved critical failures.
 4. Record final test counts and artifact links here and in the Master Plan.
