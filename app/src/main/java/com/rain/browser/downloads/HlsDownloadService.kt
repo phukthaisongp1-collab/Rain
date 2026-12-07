@@ -81,7 +81,8 @@ class HlsDownloadService : Service() {
             ACTION_START -> {
                 val recordId = intent.getStringExtra(EXTRA_RECORD_ID).orEmpty()
                 if (recordId.isNotBlank()) worker.execute {
-                    processRecord(recordId)
+                    val selection = intent.toHlsStreamSelection()
+                    processRecord(recordId, selection)
                     stopWhenIdle(startId)
                 }
             }
@@ -101,7 +102,7 @@ class HlsDownloadService : Service() {
         return START_STICKY
     }
 
-    private fun processRecord(recordId: String) {
+    private fun processRecord(recordId: String, requestedSelection: HlsStreamSelection? = null) {
         if (shuttingDown) return
         val initial = repository.get(recordId) ?: return
         if (initial.mimeType != HLS_MEDIA_MIME_TYPE ||
@@ -131,13 +132,17 @@ class HlsDownloadService : Service() {
             cancellation.throwIfCancelled()
             publishProgress(record, record.bytesDownloaded, 0, 0)
             val packageDownloader = HlsPackageDownloader(managedDirectory)
+            if (requestedSelection != null) {
+                packageDownloader.persistSelection(recordId, requestedSelection)
+            }
+            val selectedStreams = requestedSelection ?: packageDownloader.loadPersistedSelection(recordId)
             val persistedLiveCapture = packageDownloader.hasPersistedLiveCapture(recordId)
-            val live = persistedLiveCapture || isLiveSource(record.url, cancellation).also { detectedLive ->
+            val live = persistedLiveCapture || isLiveSource(record.url, cancellation, selectedStreams).also { detectedLive ->
                 if (detectedLive) packageDownloader.markLiveCaptureIntent(recordId)
             }
             val result = if (live) {
                 publishProgress(record, record.bytesDownloaded, 0, 0, liveCapture = true)
-                packageDownloader.captureLive(recordId, record.url, cancellation) { progress ->
+                packageDownloader.captureLive(recordId, record.url, cancellation, selectedStreams) { progress ->
                     cancellation.throwIfCancelled()
                     repository.updateHlsProgress(recordId, progress.bytesDownloaded)
                     publishProgress(
@@ -146,7 +151,7 @@ class HlsDownloadService : Service() {
                     )
                 }
             } else {
-                packageDownloader.downloadVod(recordId, record.url, cancellation) { progress ->
+                packageDownloader.downloadVod(recordId, record.url, cancellation, selectedStreams) { progress ->
                     cancellation.throwIfCancelled()
                     repository.updateHlsProgress(recordId, progress.bytesDownloaded)
                     publishProgress(
@@ -182,18 +187,28 @@ class HlsDownloadService : Service() {
         }
     }
 
-    private fun isLiveSource(sourceUrl: String, cancellation: HlsDownloadCancellation): Boolean {
+    private fun isLiveSource(
+        sourceUrl: String,
+        cancellation: HlsDownloadCancellation,
+        selection: HlsStreamSelection?
+    ): Boolean {
         cancellation.throwIfCancelled()
         val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(sourceUrl) }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val mediaUrls = when (parsed) {
             is HlsParsedPlaylist.Media -> return !parsed.endList
-            is HlsParsedPlaylist.Master -> (
-                parsed.variants.map { it.url } +
-                    parsed.renditions.mapNotNull { it.url }
+            is HlsParsedPlaylist.Master -> {
+                val requested = selection
+                    ?: throw IllegalArgumentException("Select a video quality and supported tracks before downloading.")
+                val selected = resolveHlsStreamSelection(parsed, requested)
+                listOfNotNull(
+                    selected.variant.url,
+                    selected.audio?.url,
+                    selected.subtitles?.url
                 ).distinct()
+            }
         }
-        require(mediaUrls.isNotEmpty()) { "HLS master playlist has no downloadable media streams." }
+        require(mediaUrls.isNotEmpty()) { "Selected HLS variant has no downloadable media streams." }
         var hasLiveStream = false
         mediaUrls.forEach { mediaUrl ->
             cancellation.throwIfCancelled()
@@ -383,6 +398,9 @@ class HlsDownloadService : Service() {
         private const val ACTION_STOP_LIVE = "com.rain.browser.action.HLS_STOP_LIVE"
         private const val ACTION_RECOVER = "com.rain.browser.action.HLS_RECOVER"
         private const val EXTRA_RECORD_ID = "rain_extra_hls_record_id"
+        private const val EXTRA_VARIANT_ID = "rain_extra_hls_variant_id"
+        private const val EXTRA_AUDIO_RENDITION_ID = "rain_extra_hls_audio_rendition_id"
+        private const val EXTRA_SUBTITLE_RENDITION_ID = "rain_extra_hls_subtitle_rendition_id"
         private val ACTIVE_STATUSES = setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
         private val FINAL_STATUSES = setOf(
             VideoStatus.READY,
@@ -393,11 +411,25 @@ class HlsDownloadService : Service() {
             VideoStatus.PAUSED_STORAGE
         )
 
-        fun start(context: Context, recordId: String) {
+        fun start(context: Context, recordId: String, selection: HlsStreamSelection? = null) {
             val intent = Intent(context, HlsDownloadService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_RECORD_ID, recordId)
+            selection?.let {
+                intent.putExtra(EXTRA_VARIANT_ID, it.variantId)
+                intent.putExtra(EXTRA_AUDIO_RENDITION_ID, it.audioRenditionId)
+                intent.putExtra(EXTRA_SUBTITLE_RENDITION_ID, it.subtitleRenditionId)
+            }
             context.startForegroundService(intent)
+        }
+
+        private fun Intent.toHlsStreamSelection(): HlsStreamSelection? {
+            val variantId = getStringExtra(EXTRA_VARIANT_ID) ?: return null
+            return HlsStreamSelection(
+                variantId = variantId,
+                audioRenditionId = getStringExtra(EXTRA_AUDIO_RENDITION_ID),
+                subtitleRenditionId = getStringExtra(EXTRA_SUBTITLE_RENDITION_ID)
+            )
         }
 
         fun stopLive(context: Context, recordId: String) {
