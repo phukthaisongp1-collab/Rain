@@ -112,6 +112,37 @@ class DownloadQueueManager(
                 .digest(value.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
 
+        fun resumeTask(context: Context, videoId: String): Boolean {
+            val directRequest = DownloadQueueRequestContextRegistry.direct(videoId)
+            val hlsRequest = DownloadQueueRequestContextRegistry.hls(videoId)
+            if (directRequest == null && hlsRequest == null) return false
+
+            val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return false
+            val storage = SqliteStorage(context.applicationContext)
+            try {
+                val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val queueRepository = DownloadQueueRepository(storage)
+                val task = queueRepository.list().firstOrNull {
+                    it.videoId == videoId && it.state in RESUMABLE_QUEUE_STATES
+                } ?: return false
+                val record = videoRepository.get(videoId) ?: return false
+                if (record.status in setOf(
+                        com.rain.browser.data.VideoStatus.PAUSED,
+                        com.rain.browser.data.VideoStatus.PAUSED_STORAGE,
+                        com.rain.browser.data.VideoStatus.CANCELED,
+                        com.rain.browser.data.VideoStatus.FAILED
+                    )
+                ) {
+                    if (videoRepository.resetForRetry(videoId) == null) return false
+                }
+                if (!queueRepository.retry(task.taskId)) return false
+                DownloadQueueJobService.schedule(context)
+                return true
+            } finally {
+                storage.close()
+            }
+        }
+
         fun pauseTask(context: Context, videoId: String): Boolean =
             sendTaskAction(context, videoId, DownloadQueueNotificationReceiver.ACTION_PAUSE_TASK)
 
