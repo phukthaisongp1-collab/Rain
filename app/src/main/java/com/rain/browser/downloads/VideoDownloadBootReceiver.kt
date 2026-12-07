@@ -60,7 +60,8 @@ class VideoDownloadBootReceiver : BroadcastReceiver() {
                             QueueTaskState.RUNNING,
                             QueueTaskState.PAUSING,
                             QueueTaskState.RETRY_WAIT,
-                            QueueTaskState.WAITING_FOR_NETWORK
+                            QueueTaskState.WAITING_FOR_NETWORK,
+                            QueueTaskState.VERIFYING
                         )
                     ).forEach { task ->
                         val current = queueRepository.get(task.taskId) ?: return@forEach
