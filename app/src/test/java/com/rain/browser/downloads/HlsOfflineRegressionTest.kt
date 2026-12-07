@@ -796,6 +796,18 @@ class HlsOfflineRegressionTest {
     }
 
     @Test
+    fun androidForegroundServiceTimeoutIsDistinctFromUserCancellation() {
+        val cancellation = HlsDownloadCancellation()
+        cancellation.requestTimeout()
+
+        assertTrue(cancellation.isTimeoutRequested())
+        assertThrows(HlsServiceTimeoutException::class.java) {
+            cancellation.throwIfCancelled()
+        }
+        assertFalse(cancellation.isCancelled())
+    }
+
+    @Test
     fun liveStopRequestDoesNotCancelTheCurrentDownloadBatch() {
         val cancellation = HlsDownloadCancellation()
         cancellation.requestStop()
