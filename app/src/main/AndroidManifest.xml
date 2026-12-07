@@ -31,7 +31,14 @@
             android:exported="false" />
         <receiver
             android:name=".downloads.DownloadQueueNotificationReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.rain.browser.action.PAUSE_DOWNLOAD_QUEUE" />
+                <action android:name="com.rain.browser.action.CANCEL_DOWNLOAD_QUEUE" />
+                <action android:name="com.rain.browser.action.PAUSE_DOWNLOAD_TASK" />
+                <action android:name="com.rain.browser.action.CANCEL_DOWNLOAD_TASK" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".downloads.VideoDownloadNotificationReceiver"
             android:exported="false">
