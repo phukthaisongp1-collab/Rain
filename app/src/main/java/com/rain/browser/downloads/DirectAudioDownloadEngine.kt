@@ -369,6 +369,13 @@ internal class DirectAudioDownloadEngine(
         require(!uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawFragment == null) {
             "Audio source URL is invalid or contains embedded credentials."
         }
+        val host = uri.host
+        if (host.matches(Regex("[0-9.]+")) || host.contains(":")) {
+            val literalAddress = runCatching { InetAddress.getByName(host) }.getOrElse {
+                throw IllegalArgumentException("Audio source address is invalid.")
+            }
+            requirePublicAddress(literalAddress)
+        }
         return uri.toASCIIString()
     }
 
