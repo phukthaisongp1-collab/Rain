@@ -203,6 +203,16 @@ class DownloadQueueJobService : JobService() {
         }
     }
 
+    private fun retainRequestContext(task: QueueTask): Boolean {
+        val state = queueRepository.get(task.taskId)?.state
+        return shuttingDown || state in setOf(
+            QueueTaskState.PAUSING,
+            QueueTaskState.PAUSED,
+            QueueTaskState.PAUSED_STORAGE,
+            QueueTaskState.QUEUED
+        )
+    }
+
     private fun processDirectTask(task: QueueTask, record: VideoRecord) {
         val request = DownloadQueueRequestContextRegistry.direct(record.id)
         if (request == null) {
@@ -249,7 +259,7 @@ class DownloadQueueJobService : JobService() {
             }
         } finally {
             activeDirectIds.remove(record.id)
-            DownloadQueueRequestContextRegistry.remove(record.id)
+            if (!retainRequestContext(task)) DownloadQueueRequestContextRegistry.remove(record.id)
         }
         videoRepository.get(record.id)?.let { finishQueueTaskFromVideo(task, it) }
     }
@@ -298,7 +308,7 @@ class DownloadQueueJobService : JobService() {
             // The engine persists a sanitized VideoStatus and verified HLS checkpoints.
         } finally {
             hlsCancellations.remove(record.id, cancellation)
-            DownloadQueueRequestContextRegistry.remove(record.id)
+            if (!retainRequestContext(task)) DownloadQueueRequestContextRegistry.remove(record.id)
         }
         videoRepository.get(record.id)?.let { finishQueueTaskFromVideo(task, it) }
     }
