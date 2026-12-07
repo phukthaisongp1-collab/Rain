@@ -644,7 +644,8 @@ class VideoLibraryActivity : Activity() {
                     current.status in setOf(
                         VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
                         VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.PAUSED,
-                        VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION
+                        VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION,
+                        VideoStatus.SOURCE_EXPIRED
                     )
                 ) {
                     check(DownloadQueueManager.cancelTask(this@VideoLibraryActivity, current.id)) {
