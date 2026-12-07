@@ -53,11 +53,13 @@ class DownloadQueueManager(
 
     fun enqueueHls(
         record: VideoRecord,
+        sourceUrl: String,
         selection: HlsStreamSelection?,
         requestContext: AuthorizedMediaRequestContext?
     ): QueueTask {
         require(record.authorizationConfirmed)
         require(record.mimeType == com.rain.browser.data.HLS_MEDIA_MIME_TYPE)
+        require(record.url == videoRepository.redactedSourceReference(sourceUrl))
         val encodedSelection = encodeSelection(selection)
         val task = queueRepository.enqueue(
             videoId = record.id,
@@ -73,7 +75,7 @@ class DownloadQueueManager(
         }
         DownloadQueueRequestContextRegistry.putHls(
             record.id,
-            HlsQueueRequest(selection, requestContext)
+            HlsQueueRequest(sourceUrl, selection, requestContext)
         )
         DownloadQueueJobService.schedule(context)
         return task
@@ -131,6 +133,7 @@ data class DirectQueueRequest(
 )
 
 data class HlsQueueRequest(
+    val sourceUrl: String,
     val selection: HlsStreamSelection?,
     val requestContext: AuthorizedMediaRequestContext?
 )
