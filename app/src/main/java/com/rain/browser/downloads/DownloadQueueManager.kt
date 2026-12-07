@@ -1,6 +1,7 @@
 package com.rain.browser.downloads
 
 import android.content.Context
+import android.content.Intent
 import android.os.Environment
 import java.io.File
 import android.util.Base64
@@ -110,6 +111,34 @@ class DownloadQueueManager(
             MessageDigest.getInstance("SHA-256")
                 .digest(value.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
+
+        fun pauseTask(context: Context, videoId: String): Boolean =
+            sendTaskAction(context, videoId, DownloadQueueNotificationReceiver.ACTION_PAUSE_TASK)
+
+        fun cancelTask(context: Context, videoId: String): Boolean =
+            sendTaskAction(context, videoId, DownloadQueueNotificationReceiver.ACTION_CANCEL_TASK)
+
+        private fun sendTaskAction(context: Context, videoId: String, action: String): Boolean {
+            val storage = SqliteStorage(context.applicationContext)
+            return try {
+                val task = DownloadQueueRepository(storage).list().firstOrNull {
+                    it.videoId == videoId && it.state !in setOf(
+                        com.rain.browser.data.QueueTaskState.READY,
+                        com.rain.browser.data.QueueTaskState.FAILED,
+                        com.rain.browser.data.QueueTaskState.FAILED_CORRUPTED,
+                        com.rain.browser.data.QueueTaskState.CANCELED
+                    )
+                } ?: return false
+                context.applicationContext.sendBroadcast(
+                    Intent(context, DownloadQueueNotificationReceiver::class.java)
+                        .setAction(action)
+                        .putExtra(DownloadQueueNotificationReceiver.EXTRA_TASK_ID, task.taskId)
+                )
+                true
+            } finally {
+                storage.close()
+            }
+        }
 
         fun markPlayerReady(context: Context, videoId: String) {
             val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
