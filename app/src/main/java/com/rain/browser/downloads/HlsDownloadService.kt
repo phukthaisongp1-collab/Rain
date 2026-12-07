@@ -184,7 +184,12 @@ class HlsDownloadService : Service() {
             }
             publishRecordState(recordId)
         } catch (error: Exception) {
-            if (cancellation.isCancelled()) {
+            if (cancellation.isTimeoutRequested() || error is HlsServiceTimeoutException) {
+                repository.markFailed(
+                    recordId,
+                    "Android stopped the HLS foreground service. Verified segment checkpoints were retained; retry the task to resume."
+                )
+            } else if (cancellation.isCancelled()) {
                 repository.markHlsCanceled(recordId)
             } else if (isInsufficientVideoStorage(error)) {
                 repository.markPausedForStorage(recordId, safeError(error))
@@ -389,6 +394,14 @@ class HlsDownloadService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        shuttingDown = true
+        cancellations.values.forEach(HlsDownloadCancellation::requestTimeout)
+        worker.shutdownNow()
+        stopSelf(startId)
+        super.onTimeout(startId, fgsType)
+    }
+
     override fun onDestroy() {
         shuttingDown = true
         cancellations.values.forEach(HlsDownloadCancellation::cancel)
@@ -431,8 +444,25 @@ class HlsDownloadService : Service() {
         fun start(
             context: Context,
             recordId: String,
-            selection: HlsStreamSelection? = null,
-            requestContext: AuthorizedMediaRequestContext? = null
+            selection: HlsStreamSelection? = null
+        ) {
+            startInternal(context, recordId, selection, null)
+        }
+
+        internal fun startAuthorized(
+            context: Context,
+            recordId: String,
+            selection: HlsStreamSelection?,
+            requestContext: AuthorizedMediaRequestContext?
+        ) {
+            startInternal(context, recordId, selection, requestContext)
+        }
+
+        private fun startInternal(
+            context: Context,
+            recordId: String,
+            selection: HlsStreamSelection?,
+            requestContext: AuthorizedMediaRequestContext?
         ) {
             requestContext?.let { requestContexts[recordId] = it }
             val intent = Intent(context, HlsDownloadService::class.java)
