@@ -65,7 +65,7 @@ Workflow hardening committed:
 
 ## 4. Closeout result
 
-<badge>DONE — GitHub/CI acceptance</badge>
+**Status: DONE — GitHub/CI acceptance**
 
 - All Phase 4 source acceptance items in the matrix are implemented and covered by source review and automated tests.
 - Three consecutive Queue/UIDT CI runs passed; the final run has complete and inspectable artifacts.
