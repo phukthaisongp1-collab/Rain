@@ -298,6 +298,36 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         }
     }
 
+    /** Syncs an already validated package into the queue's separate Player-validation gate. */
+    fun markPendingPlayerValidation(
+        taskId: String,
+        expectedGeneration: Long,
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
+        require(now >= 0L)
+        return storage.runInTransaction { db ->
+            val current = getInTransaction(db, taskId) ?: return@runInTransaction false
+            if (current.generation != expectedGeneration || current.state !in setOf(
+                    QueueTaskState.RUNNING,
+                    QueueTaskState.VERIFYING,
+                    QueueTaskState.QUEUED,
+                    QueueTaskState.PAUSED
+                )
+            ) return@runInTransaction false
+            val values = ContentValues().apply {
+                put("state", QueueTaskState.PENDING_PLAYER_VALIDATION.name)
+                put("lease_owner", "")
+                put("lease_expires_at", 0L)
+                put("version", current.version + 1L)
+                put("updated_at", now)
+            }
+            db.update(
+                TABLE, values, "task_id = ? AND generation = ? AND version = ?",
+                arrayOf(taskId, expectedGeneration.toString(), current.version.toString())
+            ) == 1
+        }
+    }
+
     /** Only the caller that has verified VideoRepository is READY may close this queue task. */
     fun markReadyAfterPlayerValidation(
         taskId: String,
