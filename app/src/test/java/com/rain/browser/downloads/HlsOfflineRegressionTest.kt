@@ -318,11 +318,22 @@ class HlsOfflineRegressionTest {
             #EXT-X-ENDLIST
         """.trimIndent()
 
+        val mapByteRange = """
+            #EXTM3U
+            #EXT-X-MAP:URI="init.mp4",BYTERANGE="100@0"
+            #EXTINF:4,
+            segment.m4s
+            #EXT-X-ENDLIST
+        """.trimIndent()
+
         assertThrows(IllegalArgumentException::class.java) {
             HlsPlaylistParser.parse("https://media.example/list.m3u8", byteRange)
         }
         assertThrows(IllegalArgumentException::class.java) {
             HlsPlaylistParser.parse("https://media.example/list.m3u8", invalidIv)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/list.m3u8", mapByteRange)
         }
     }
 
