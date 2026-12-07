@@ -324,7 +324,7 @@ class HlsStreamSelectionTest {
     }
 
     @Test
-    fun packageValidatorRejectsMissingSequenceGapsAndDiscontinuities() {
+    fun packageValidatorUsesDefaultSequenceAndRejectsGapsAndDiscontinuities() {
         val root = java.nio.file.Files.createTempDirectory("rain-hls-sequence-validation").toFile()
         try {
             val videoDirectory = java.io.File(root, "video-v0")
@@ -340,6 +340,9 @@ class HlsStreamSelectionTest {
             HlsPackageValidator.validate(root)
 
             media.writeText(valid.replace("#EXT-X-MEDIA-SEQUENCE:0\n", ""))
+            HlsPackageValidator.validate(root)
+
+            media.writeText(valid.replace("#EXT-X-MEDIA-SEQUENCE:0\n", "#EXT-X-MEDIA-SEQUENCE:-1\n"))
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
             }
