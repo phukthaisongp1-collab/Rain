@@ -459,8 +459,32 @@ class DownloadQueueJobService : JobService() {
             }
         }
 
-        queueRepository.list(setOf(QueueTaskState.RUNNING, QueueTaskState.PAUSING)).forEach { task ->
+        queueRepository.list(setOf(
+            QueueTaskState.RUNNING, QueueTaskState.PAUSING, QueueTaskState.VERIFYING
+        )).forEach { task ->
             val latest = queueRepository.get(task.taskId) ?: return@forEach
+            val video = videoRepository.get(latest.videoId)
+            if (latest.state == QueueTaskState.VERIFYING && video != null) {
+                when (video.status) {
+                    VideoStatus.PENDING_PLAYER_VALIDATION -> {
+                        queueRepository.markPendingPlayerValidation(latest.taskId, latest.generation)
+                        return@forEach
+                    }
+                    VideoStatus.READY -> {
+                        queueRepository.markReadyAfterPlayerValidation(latest.taskId, latest.generation)
+                        return@forEach
+                    }
+                    VideoStatus.NEEDS_AUTHORIZATION, VideoStatus.SOURCE_EXPIRED -> {
+                        queueRepository.transition(
+                            latest.taskId, QueueTaskState.VERIFYING,
+                            QueueTaskState.NEEDS_AUTHORIZATION, latest.generation,
+                            safeErrorCode = "AUTHORIZATION_REQUIRED"
+                        )
+                        return@forEach
+                    }
+                    else -> Unit
+                }
+            }
             val paused = when (latest.state) {
                 QueueTaskState.RUNNING -> queueRepository.transition(
                     latest.taskId, QueueTaskState.RUNNING, QueueTaskState.PAUSED,
@@ -470,11 +494,15 @@ class DownloadQueueJobService : JobService() {
                     latest.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
                     latest.generation
                 )
+                QueueTaskState.VERIFYING -> queueRepository.transition(
+                    latest.taskId, QueueTaskState.VERIFYING, QueueTaskState.PAUSED,
+                    latest.generation
+                )
                 else -> false
             }
             if (paused) {
                 videoRepository.markQueuePaused(latest.videoId, "Download queue interrupted.")
-                if (!userStopped && latest.state == QueueTaskState.RUNNING) {
+                if (!userStopped && latest.state != QueueTaskState.PAUSING) {
                     queueRepository.retry(latest.taskId)
                 }
             }
