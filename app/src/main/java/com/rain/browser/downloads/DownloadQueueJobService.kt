@@ -501,7 +501,8 @@ class DownloadQueueJobService : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         shuttingDown = true
-        val userStopped = params.stopReason == JobParameters.STOP_REASON_USER
+        val shouldReschedule = DownloadQueueStopPolicy.shouldReschedule(params.stopReason)
+        val userStopped = !shouldReschedule
         activeDirectIds.forEach { recordId -> runCatching { directCoordinator.cancel(recordId) } }
         hlsCancellations.forEach { (recordId, cancellation) ->
             val taskState = queueRepository.list().firstOrNull { it.videoId == recordId }?.state
@@ -564,7 +565,7 @@ class DownloadQueueJobService : JobService() {
             jobRunning = false
             scheduleRequested = false
         }
-        return !userStopped
+        return shouldReschedule
     }
 
     override fun onDestroy() {
@@ -637,4 +638,10 @@ class DownloadQueueJobService : JobService() {
             context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
         }
     }
+}
+
+
+internal object DownloadQueueStopPolicy {
+    fun shouldReschedule(stopReason: Int): Boolean =
+        stopReason != JobParameters.STOP_REASON_USER
 }
