@@ -976,17 +976,19 @@ class MainActivity : Activity(), WebViewCallbacks {
                 val sourceReference = repository.redactedSourceReference(playlistUrl)
                 storageExecutor.execute {
                     val created = runCatching {
-                        val existing = findExistingVideo(repository, sourceReference)
+                        val existing = findExistingVideo(repository, playlistUrl)
                         if (existing != null) {
-                            Triple(existing, false, false)
+                            val safeExisting = repository.updateSourceReference(existing.id, sourceReference) ?: existing
+                            Triple(safeExisting, false, false)
                         } else {
-                            val retryable = repository.findByUrl(sourceReference).firstOrNull {
+                            val retryable = repository.findByUrl(playlistUrl).firstOrNull {
                                 it.status in RETRYABLE_VIDEO_STATUSES
                             }
                             if (retryable != null) {
                                 val queued = repository.resetForRetry(retryable.id)
                                     ?: throw IllegalStateException("ไม่สามารถเตรียม HLS Package เดิมสำหรับเก็บใหม่ได้")
-                                Triple(queued, true, true)
+                                val safeQueued = repository.updateSourceReference(queued.id, sourceReference) ?: queued
+                                Triple(safeQueued, true, true)
                             } else {
                                 val queued = repository.enqueue(
                                     url = sourceReference,
@@ -1344,14 +1346,15 @@ class MainActivity : Activity(), WebViewCallbacks {
         val sourceReference = repository.redactedSourceReference(pending.url)
         storageExecutor.execute {
             try {
-                val existing = findExistingVideo(repository, sourceReference)
+                val existing = findExistingVideo(repository, pending.url)
                 if (existing != null) {
+                    val safeExisting = repository.updateSourceReference(existing.id, sourceReference) ?: existing
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) showExistingVideoStatus(existing)
+                        if (!isFinishing && !isDestroyed) showExistingVideoStatus(safeExisting)
                     }
                     return@execute
                 }
-                val retryableRecord = repository.findByUrl(sourceReference).firstOrNull {
+                val retryableRecord = repository.findByUrl(pending.url).firstOrNull {
                     it.status in RETRYABLE_VIDEO_STATUSES
                 }
                 val record = if (retryableRecord != null) {
@@ -1365,10 +1368,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                         userConfirmedPermission = true
                     )
                 }
+                val safeRecord = repository.updateSourceReference(record.id, sourceReference) ?: record
                 val queueStorage = SqliteStorage(applicationContext)
                 try {
                     DownloadQueueManager(this, queueStorage, repository).enqueueDirect(
-                        record = record,
+                        record = safeRecord,
                         sourceUrl = pending.url,
                         userAgent = pending.userAgent,
                         requestContext = requestContext
