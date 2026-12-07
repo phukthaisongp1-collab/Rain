@@ -64,9 +64,13 @@ internal fun <T> retryHlsNetworkOperation(
     throw lastError ?: IllegalStateException("HLS network retry failed without an error.")
 }
 
+internal class HlsServiceTimeoutException :
+    CancellationException("HLS transfer interrupted by Android foreground-service timeout.")
+
 class HlsDownloadCancellation {
     private val cancelled = AtomicBoolean(false)
     private val stopRequested = AtomicBoolean(false)
+    private val timeoutRequested = AtomicBoolean(false)
 
     fun cancel() {
         cancelled.set(true)
@@ -76,12 +80,20 @@ class HlsDownloadCancellation {
         stopRequested.set(true)
     }
 
+    fun requestTimeout() {
+        timeoutRequested.set(true)
+    }
+
+    fun isTimeoutRequested(): Boolean = timeoutRequested.get()
+
     fun isStopRequested(): Boolean = stopRequested.get()
 
     fun isCancelled(): Boolean = cancelled.get()
 
     internal fun throwIfCancelled() {
+        if (timeoutRequested.get()) throw HlsServiceTimeoutException()
         if (cancelled.get() || Thread.currentThread().isInterrupted) {
+            if (timeoutRequested.get()) throw HlsServiceTimeoutException()
             throw CancellationException("ยกเลิกการเก็บวิดีโอ HLS แล้ว")
         }
     }
