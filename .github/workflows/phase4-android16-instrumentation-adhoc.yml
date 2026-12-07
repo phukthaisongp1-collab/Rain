@@ -12,7 +12,7 @@ jobs:
   android-16-instrumentation:
     name: Android 16 Queue Instrumentation Only
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -72,15 +72,16 @@ jobs:
           script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
       - name: Capture Android 16 diagnostics
         if: always()
+        timeout-minutes: 8
         shell: bash
         run: |
           mkdir -p artifacts/queue
-          adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
-          adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
-          adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
-          adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
+          timeout 20s adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
+          timeout 20s adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
+          timeout 20s adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
+          timeout 20s adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
           if [[ "${{ steps.queue-instrumentation.outcome }}" == "failure" ]] && adb get-state >/dev/null 2>&1; then
-            timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
+            timeout 120 adb bugreport artifacts/queue/bugreport.zip || true
           fi
       - name: Upload instrumentation reports and diagnostics
         if: always()
