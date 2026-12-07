@@ -1028,8 +1028,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                                     launchVideoLibrary()
                                 }
                                 .onFailure { error ->
-                                    repository.markFailed(record.id, error.message ?: "ไม่สามารถเริ่มบริการเก็บ HLS Package ได้")
-                                    Toast.makeText(this, "เริ่มเก็บ HLS ไม่สำเร็จ", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(
+                                        this,
+                                        error.message ?: "เริ่มเก็บ HLS ไม่สำเร็จ",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 }
                         }.onFailure { error ->
                             Toast.makeText(
