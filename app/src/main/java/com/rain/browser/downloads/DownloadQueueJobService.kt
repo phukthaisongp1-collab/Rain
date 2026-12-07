@@ -181,6 +181,7 @@ class DownloadQueueJobService : JobService() {
             val selection = request.selection ?: DownloadQueueManager.decodeSelection(task.selectionData)
             hlsEngine.execute(
                 recordId = record.id,
+                sourceUrl = request.sourceUrl,
                 requestedSelection = selection,
                 requestContext = request.requestContext,
                 cancellation = cancellation,
