@@ -4,8 +4,8 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
- * Fetches a selected HLS playlist without copying credentials from the WebView.
- * Every request and redirect is routed through HlsHttpClient destination checks.
+ * Fetches an HLS playlist through HlsHttpClient destination checks. Optional
+ * authorization headers are supplied per redirect target by an ephemeral context.
  */
 object HlsPlaylistFetcher {
     data class FetchedPlaylist(
