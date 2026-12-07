@@ -18,6 +18,7 @@
 - Queue repository, JobService, notification, recovery, boot receiver and coordinator JVM/Robolectric tests
 - `HlsDownloadServiceInstrumentedTest.kt`
 - UIDT reference implementation review and the Phase 4 baseline audit
+- Documentation check: the baseline references `docs/specs/SPEC-04-PHASE-4-CENTRAL-QUEUE-UIDT-2026-12-06.md`, but that file is absent from the current feature branch and the default branch. The acceptance matrix therefore uses the explicit acceptance checklist recorded in `PHASE-4-CENTRAL-QUEUE-BASELINE-2026-12-07.md` and the owner-approved decisions; the missing standalone SPEC-04 file is recorded as a documentation gap, not silently assumed to exist.
 
 ## 2. Acceptance matrix
 
