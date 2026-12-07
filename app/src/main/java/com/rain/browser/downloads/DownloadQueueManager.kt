@@ -85,7 +85,7 @@ class DownloadQueueManager(
             record.id,
             HlsQueueRequest(sourceUrl, selection, requestContext)
         )
-        DownloadQueueJobService.schedule(context)
+        scheduleQueue(context)
         return task
     }
 
