@@ -782,7 +782,8 @@ class VideoRepository(
     ): VideoRecord? {
         val current = get(id) ?: return null
         if (current.status !in setOf(
-                VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING
+                VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
+                VideoStatus.CANCELED
             ) || now < 0L
         ) return null
         return current.copy(
@@ -800,7 +801,8 @@ class VideoRepository(
         val current = get(id) ?: return null
         if (current.status !in setOf(
                 VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
-                VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION
+                VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION,
+                VideoStatus.PENDING_PLAYER_VALIDATION
             ) || now < 0L
         ) return null
         return current.copy(
