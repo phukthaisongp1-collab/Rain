@@ -135,6 +135,51 @@ class DownloadQueueRepositoryTest {
     }
 
     @Test
+    fun pauseIsIdempotentAndRejectsLateProgressBeforeExplicitResume() {
+        val task = enqueue("video-1", "a")
+        val lease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
+
+        assertTrue(repository.transition(
+            task.taskId, QueueTaskState.RUNNING, QueueTaskState.PAUSING,
+            lease.generation, workerId = "worker-1", now = NOW + 1
+        ))
+        assertFalse(repository.checkpoint(
+            task.taskId, "worker-1", lease.generation, 100, 1, now = NOW + 2
+        ))
+        assertTrue(repository.transition(
+            task.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
+            lease.generation, now = NOW + 3
+        ))
+        assertFalse(repository.transition(
+            task.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
+            lease.generation, now = NOW + 4
+        ))
+        assertTrue(repository.retry(task.taskId, NOW + 5))
+        assertEquals(QueueTaskState.QUEUED, repository.get(task.taskId)?.state)
+    }
+
+    @Test
+    fun cancelWinsOverLateCompletionAndIsIdempotent() {
+        val task = enqueue("video-1", "a")
+        val lease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
+
+        assertTrue(repository.transition(
+            task.taskId, QueueTaskState.RUNNING, QueueTaskState.CANCELED,
+            lease.generation, safeErrorCode = "USER_CANCELED",
+            workerId = "worker-1", now = NOW + 1
+        ))
+        assertFalse(repository.transition(
+            task.taskId, QueueTaskState.RUNNING, QueueTaskState.FAILED,
+            lease.generation, safeErrorCode = "LATE_FAILURE",
+            workerId = "worker-1", now = NOW + 2
+        ))
+        assertFalse(repository.checkpoint(
+            task.taskId, "worker-1", lease.generation, 100, 1, now = NOW + 3
+        ))
+        assertEquals(QueueTaskState.CANCELED, repository.get(task.taskId)?.state)
+    }
+
+    @Test
     fun queueCannotBecomeReadyBeforePlayerValidationGate() {
         val task = enqueue("video-1", "a")
         val lease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
