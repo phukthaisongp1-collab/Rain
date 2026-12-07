@@ -146,9 +146,17 @@ class DashManifestParser(
                 "DASH segment addressing is ambiguous."
             }
             templates.singleOrNull()?.let { value ->
+                require(value.children.all { it.name in setOf("SegmentTimeline", "Initialization") } &&
+                    value.children("SegmentTimeline").size <= 1 &&
+                    value.children("Initialization").size <= 1
+                ) { "DASH SegmentTemplate contains unsupported or duplicate children." }
                 template = template + value.attributes
                 value.children("SegmentTimeline").singleOrNull()?.let { timelineNode ->
-                    timeline = timelineNode.children("S").map { it.attributes }
+                    require(timelineNode.attributes.isEmpty())
+                    timeline = timelineNode.children("S").map { segment ->
+                        require(segment.attributes.keys.all { it in setOf("t", "d", "r") } && segment.children.isEmpty())
+                        segment.attributes
+                    }
                 }
                 value.children("Initialization").singleOrNull()?.let { init ->
                     require(init.attributes.keys.all { it in setOf("sourceURL", "range") })
@@ -158,6 +166,9 @@ class DashManifestParser(
                 }
             }
             lists.singleOrNull()?.let { value ->
+                require(value.children.all { it.name in setOf("Initialization", "SegmentURL") } &&
+                    value.children("Initialization").size <= 1
+                ) { "DASH SegmentList contains unsupported or duplicate children." }
                 list = value
                 value.children("Initialization").singleOrNull()?.let { init ->
                     require(init.attributes.keys.all { it in setOf("sourceURL", "range") })
