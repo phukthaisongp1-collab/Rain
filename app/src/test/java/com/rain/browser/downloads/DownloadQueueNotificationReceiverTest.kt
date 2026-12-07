@@ -55,7 +55,7 @@ class DownloadQueueNotificationReceiverTest {
                 .setAction(DownloadQueueNotificationReceiver.ACTION_PAUSE_QUEUE)
         )
 
-        awaitState(task.taskId, QueueTaskState.PAUSED)
+        awaitQueueAndVideoState(task.taskId, QueueTaskState.PAUSED, record.id, VideoStatus.PAUSED)
         assertEquals(VideoStatus.PAUSED, videoRepository.get(record.id)?.status)
     }
 
@@ -68,7 +68,7 @@ class DownloadQueueNotificationReceiverTest {
 
         assertEquals(true, DownloadQueueManager.pauseTask(context, first.id))
 
-        awaitState(firstTask.taskId, QueueTaskState.PAUSED)
+        awaitQueueAndVideoState(firstTask.taskId, QueueTaskState.PAUSED, first.id, VideoStatus.PAUSED)
         assertEquals(QueueTaskState.QUEUED, queueRepository.get(secondTask.taskId)?.state)
         assertEquals(VideoStatus.PAUSED, videoRepository.get(first.id)?.status)
         assertEquals(VideoStatus.QUEUED, videoRepository.get(second.id)?.status)
@@ -83,7 +83,7 @@ class DownloadQueueNotificationReceiverTest {
 
         assertEquals(true, DownloadQueueManager.cancelTask(context, first.id))
 
-        awaitState(firstTask.taskId, QueueTaskState.CANCELED)
+        awaitQueueAndVideoState(firstTask.taskId, QueueTaskState.CANCELED, first.id, VideoStatus.CANCELED)
         assertEquals(QueueTaskState.QUEUED, queueRepository.get(secondTask.taskId)?.state)
         assertEquals(VideoStatus.CANCELED, videoRepository.get(first.id)?.status)
         assertEquals(VideoStatus.QUEUED, videoRepository.get(second.id)?.status)
@@ -100,7 +100,7 @@ class DownloadQueueNotificationReceiverTest {
                 .setAction(DownloadQueueNotificationReceiver.ACTION_CANCEL_QUEUE)
         )
 
-        awaitState(task.taskId, QueueTaskState.CANCELED)
+        awaitQueueAndVideoState(task.taskId, QueueTaskState.CANCELED, record.id, VideoStatus.CANCELED)
         assertEquals(VideoStatus.CANCELED, videoRepository.get(record.id)?.status)
     }
 
@@ -116,7 +116,7 @@ class DownloadQueueNotificationReceiverTest {
                 .putExtra(DownloadQueueNotificationReceiver.EXTRA_TASK_ID, task.taskId)
         )
 
-        awaitState(task.taskId, QueueTaskState.CANCELED)
+        awaitQueueAndVideoState(task.taskId, QueueTaskState.CANCELED, record.id, VideoStatus.CANCELED)
         assertEquals(VideoStatus.CANCELED, videoRepository.get(record.id)?.status)
     }
 
@@ -139,18 +139,26 @@ class DownloadQueueNotificationReceiverTest {
         now = NOW
     )
 
-    private fun awaitState(taskId: String, expected: QueueTaskState) {
+    private fun awaitQueueAndVideoState(
+        taskId: String,
+        expectedQueueState: QueueTaskState,
+        videoId: String,
+        expectedVideoStatus: VideoStatus
+    ) {
         val deadline = System.currentTimeMillis() + 3_000L
         while (System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).runOneTask()
-            if (queueRepository.get(taskId)?.state == expected) {
+            val queueState = queueRepository.get(taskId)?.state
+            val videoStatus = videoRepository.get(videoId)?.status
+            if (queueState == expectedQueueState && videoStatus == expectedVideoStatus) {
                 shadowOf(Looper.getMainLooper()).runOneTask()
                 return
             }
             Thread.sleep(10L)
         }
         shadowOf(Looper.getMainLooper()).runOneTask()
-        assertEquals(expected, queueRepository.get(taskId)?.state)
+        assertEquals(expectedQueueState, queueRepository.get(taskId)?.state)
+        assertEquals(expectedVideoStatus, videoRepository.get(videoId)?.status)
     }
 
     private companion object {
