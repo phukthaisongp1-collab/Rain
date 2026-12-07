@@ -32,11 +32,11 @@
 | Pause / Resume / Cancel / Retry | Repository transition/retry tests; task-scoped notification receiver tests; manager resume path requeues the existing task | Implemented; automated tests exist |
 | Process-death recovery | Direct + HLS restart recovery tests; authorization context is intentionally ephemeral; no UIDT job is scheduled during reconciliation | Implemented; automated tests exist |
 | Reboot recovery | Boot receiver marks interrupted tasks as requiring authorization and does not schedule UIDT; reboot test asserts no pending job | Implemented; automated test exists |
-| UIDT service and notification | Manifest binding permission; JobInfo uses `setUserInitiated(true)`; service calls `setNotification`; notification action test; Android 16 instrumentation checks service registration | Source and tests exist; final Android 16 CI pending |
+| UIDT service and notification | Manifest binding permission; JobInfo uses `setUserInitiated(true)`; service calls `setNotification`; notification action test; Android 16 instrumentation checks service registration, the installed package's RUN_USER_INITIATED_JOBS permission, and the runtime JobInfo user-initiated/network configuration | Source and tests exist; final Android 16 CI pending |
 | Task Manager Stop | Stop policy does not reschedule a user stop; restart recovery tests assert no pending UIDT job. Android Task Manager Stop is an OS process-termination path and does not invoke `onStopJob` | Policy/recovery covered; actual system UI Stop is not automated in current instrumentation |
 | SQLite persistence/migration | Additive version-10 `queue_tasks` table and indexes; no destructive migration; version-9-to-10 bookmark-preservation migration test added | Source verified; migration test CI pending |
 | Credential/database security | Queue stores fingerprints and safe selection IDs; raw URL/request context stays process-local; video source URL is redacted; authorization context `toString` redacts credentials; security tests cover credential origin/expiry/log redaction | Static source review and unit tests support requirement; no automated full-database secret scanner yet |
-| Android 16 instrumentation | Queue package instrumentation workflow; UIDT service binding and player-validation instrumentation cases | Latest complete result pending |
+| Android 16 instrumentation | Queue package instrumentation workflow; UIDT service binding, installed-package permission, runtime JobInfo configuration and player-validation instrumentation cases | Latest complete result pending |
 
 ## 3. CI history and current verification
 
