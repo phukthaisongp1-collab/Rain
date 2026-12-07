@@ -146,8 +146,21 @@ class HlsOfflineRegressionTest {
             segment-1.ts
             #EXT-X-ENDLIST
         """.trimIndent()
+
+        val discontinuity = """
+            #EXTM3U
+            #EXTINF:4,
+            segment-1.ts
+            #EXT-X-DISCONTINUITY
+            #EXTINF:4,
+            segment-2.ts
+            #EXT-X-ENDLIST
+        """.trimIndent()
         assertThrows(IllegalArgumentException::class.java) {
             HlsPlaylistParser.parse("https://media.example/vod.m3u8", discontinuitySequence)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            HlsPlaylistParser.parse("https://media.example/vod.m3u8", discontinuity)
         }
     }
 
