@@ -1,0 +1,109 @@
+package com.rain.browser.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AudioRepositoryTest {
+    private lateinit var context: Context
+    private lateinit var storage: SqliteStorage
+    private lateinit var repository: AudioRepository
+    private lateinit var managedDirectory: File
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        context.deleteDatabase(DATABASE_NAME)
+        storage = SqliteStorage(context)
+        managedDirectory = File(context.cacheDir, "rain-audio-test").apply { mkdirs() }
+        repository = AudioRepository(storage, managedDirectory)
+    }
+
+    @After
+    fun tearDown() {
+        storage.close()
+        managedDirectory.deleteRecursively()
+        context.deleteDatabase(DATABASE_NAME)
+    }
+
+    @Test
+    fun enqueuePersistsOnlyRedactedSourceReferenceAndExplicitAuthorization() {
+        val source = "https://cdn.example/audio/track.mp3?token=private-signed-value&session=secret"
+        val record = repository.enqueue(
+            sourceUrl = source,
+            title = "Sample audio",
+            mimeType = "audio/mpeg",
+            userConfirmedPermission = true,
+            now = 100L
+        )
+
+        assertEquals(AudioStatus.QUEUED, record.status)
+        assertTrue(record.authorizationConfirmed)
+        assertTrue(record.sourceReference.contains("rain_source="))
+        assertFalse(record.sourceReference.contains("private-signed-value"))
+        assertFalse(record.sourceReference.contains("session=secret"))
+        assertEquals(record.id, repository.findBySource(source).single().id)
+        assertEquals(1, repository.list().size)
+    }
+
+    @Test
+    fun enqueueRejectsUnsupportedMimeAndMissingUserConfirmation() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            repository.enqueue(
+                "https://cdn.example/track.ogg",
+                "Track",
+                "audio/ogg",
+                true
+            )
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            repository.enqueue(
+                "https://cdn.example/track.mp3",
+                "Track",
+                "audio/mpeg",
+                false
+            )
+        }
+        assertTrue(repository.list().isEmpty())
+    }
+
+    @Test
+    fun queueProgressAndAuthorizationTransitionsArePersisted() {
+        val record = repository.enqueue(
+            "https://cdn.example/track.mp3?sig=secret",
+            "Track",
+            "audio/mpeg",
+            true,
+            now = 200L
+        )
+        assertNotNull(repository.markDownloading(record.id, 201L))
+        val progress = repository.updateProgress(
+            record.id,
+            bytesDownloaded = 4096L,
+            totalBytes = 8192L,
+            etag = "\"audio-v1\"",
+            lastModified = "Mon, 01 Jan 2024 00:00:00 GMT",
+            now = 202L
+        )
+        assertEquals(4096L, progress?.bytesDownloaded)
+        assertEquals(8192L, progress?.sizeBytes)
+        assertEquals(AudioStatus.NEEDS_AUTHORIZATION, repository.markNeedsAuthorization(record.id, now = 203L)?.status)
+        assertEquals(AudioStatus.NEEDS_AUTHORIZATION, repository.get(record.id)?.status)
+    }
+    
+    private companion object {
+        const val DATABASE_NAME = "rain_browser.db"
+    }
+}
