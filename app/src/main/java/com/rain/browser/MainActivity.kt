@@ -327,8 +327,9 @@ class MainActivity : Activity(), WebViewCallbacks {
             .toList()
         videoDownloadCoordinator?.let { coordinator ->
             storageExecutor.execute {
-                // Reconcile direct DownloadManager requests on every startup, even when
-                // HLS transfers also need an explicit resume prompt.
+                // Redact legacy HLS URLs before any queue or library recovery.
+                runCatching { videoRepository?.redactLegacyHlsSourceUrls() }
+                // Reconcile legacy DownloadManager requests on every startup.
                 runCatching { coordinator.reconcileAll() }
                 runCatching { DownloadQueueManager.reconcilePlayerReady(applicationContext) }
 
