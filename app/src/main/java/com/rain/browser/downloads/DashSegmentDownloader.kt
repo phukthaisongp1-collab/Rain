@@ -44,6 +44,90 @@ internal class DashSegmentDownloader(
             .build()
     }
 
+    data class ManifestResponse(val finalUrl: String, val bytes: ByteArray)
+
+    fun fetchManifest(
+        sourceUrl: String,
+        userAgent: String,
+        requestContext: AuthorizedMediaRequestContext?,
+        cancellation: MediaRequestCancellation
+    ): ManifestResponse {
+        var currentUrl = validateUrl(sourceUrl)
+        var allowOriginCredentials = true
+        var redirects = 0
+        while (true) {
+            cancellation.throwIfCancelled()
+            val headers = requestContext?.headersFor(
+                currentUrl,
+                allowOriginBoundHeaders = allowOriginCredentials
+            ).orEmpty()
+            val request = Request.Builder()
+                .url(currentUrl)
+                .get()
+                .header("User-Agent", safeHeader(userAgent).ifBlank { DEFAULT_USER_AGENT })
+                .header("Accept", "application/dash+xml, application/xml;q=0.9, */*;q=0.1")
+                .header("Accept-Encoding", "identity")
+                .header("Connection", "close")
+                .apply {
+                    headers.forEach { (name, value) ->
+                        if (name.equals("Cookie", true) || name.equals("Authorization", true) ||
+                            name.equals("Referer", true)
+                        ) header(name, value)
+                    }
+                }
+                .build()
+            val call = client.newCall(request)
+            cancellation.register(call)
+            try {
+                call.execute().use { response ->
+                    cancellation.throwIfCancelled()
+                    if (response.code in REDIRECT_CODES) {
+                        if (redirects++ >= MAX_REDIRECTS) throw IOException("DASH manifest exceeded redirect limit.")
+                        val location = response.header("Location")
+                            ?: throw IOException("DASH manifest redirect has no destination.")
+                        val nextUrl = validateUrl(URI(currentUrl).resolve(location).toASCIIString())
+                        if (currentUrl.startsWith("https://", true) && !nextUrl.startsWith("https://", true)) {
+                            throw IOException("DASH HTTPS downgrade was rejected.")
+                        }
+                        if (!sameOrigin(currentUrl, nextUrl)) allowOriginCredentials = false
+                        currentUrl = nextUrl
+                        return@use
+                    }
+                    if (response.code == 401 || response.code == 403) throw AuthorizationRequiredException()
+                    if (response.code in RETRYABLE_CODES) throw RetryableDirectTransferException(response.code)
+                    require(response.code == 200) { "DASH manifest returned an unexpected HTTP status." }
+                    val body = response.body ?: throw IOException("DASH manifest response has no body.")
+                    require(body.contentLength() in -1L..DashManifestParser.MAX_MANIFEST_BYTES.toLong()) {
+                        "DASH manifest exceeds the size limit."
+                    }
+                    val output = java.io.ByteArrayOutputStream()
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(BUFFER_SIZE)
+                        while (true) {
+                            cancellation.throwIfCancelled()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            require(output.size().toLong() + count <= DashManifestParser.MAX_MANIFEST_BYTES) {
+                                "DASH manifest exceeds the size limit."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    return ManifestResponse(currentUrl, output.toByteArray())
+                }
+            } finally {
+                cancellation.clear(call)
+            }
+        }
+    }
+
+    private fun sameOrigin(first: String, second: String): Boolean {
+        val a = AuthorizedMediaRequestContext.parseOrigin(first) ?: return false
+        val b = AuthorizedMediaRequestContext.parseOrigin(second) ?: return false
+        return a.matches(b)
+    }
+
     fun download(
         segment: DashSegment,
         destination: File,
