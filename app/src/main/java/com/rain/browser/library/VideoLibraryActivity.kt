@@ -640,10 +640,16 @@ class VideoLibraryActivity : Activity() {
             val result = runCatching {
                 val current = repository.get(record.id)
                     ?: throw IllegalStateException("ไม่พบรายการวิดีโอ")
-                if (current.mimeType == HLS_MEDIA_MIME_TYPE &&
-                    current.status in ACTIVE_STATUSES
+                if (current.url.contains("rain_source=") &&
+                    current.status in setOf(
+                        VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
+                        VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.PAUSED,
+                        VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION
+                    )
                 ) {
-                    HlsDownloadService.cancel(this@VideoLibraryActivity, current.id)
+                    check(DownloadQueueManager.cancelTask(this@VideoLibraryActivity, current.id)) {
+                        "ไม่พบรายการในคิวกลาง กรุณารีเฟรชแล้วลองอีกครั้ง"
+                    }
                     for (attempt in 0 until CANCEL_WAIT_ATTEMPTS) {
                         val latest = repository.get(current.id) ?: break
                         if (latest.status !in ACTIVE_STATUSES) break
@@ -652,7 +658,7 @@ class VideoLibraryActivity : Activity() {
                     val latest = repository.get(current.id)
                         ?: throw IllegalStateException("ไม่พบรายการวิดีโอ")
                     check(latest.status !in ACTIVE_STATUSES) {
-                        "การยกเลิก HLS ยังไม่เสร็จ กรุณาลองอีกครั้ง"
+                        "การยกเลิกรายการดาวน์โหลดยังไม่เสร็จ กรุณาลองอีกครั้ง"
                     }
                 } else if (current.status in ACTIVE_STATUSES) {
                     if (!coordinator.cancel(current.id)) {
