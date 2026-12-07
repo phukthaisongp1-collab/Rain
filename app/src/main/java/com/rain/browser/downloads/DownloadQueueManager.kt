@@ -1,6 +1,8 @@
 package com.rain.browser.downloads
 
 import android.content.Context
+import android.os.Environment
+import java.io.File
 import android.util.Base64
 import com.rain.browser.data.DownloadQueueRepository
 import com.rain.browser.data.QueueEngine
@@ -108,6 +110,29 @@ class DownloadQueueManager(
             MessageDigest.getInstance("SHA-256")
                 .digest(value.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
+
+        fun markPlayerReady(context: Context, videoId: String) {
+            val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
+            val managedDirectory = File(moviesDirectory, "RAIN")
+            val storage = SqliteStorage(context.applicationContext)
+            try {
+                val videoRepository = VideoRepository(storage, managedDirectory)
+                if (videoRepository.get(videoId)?.status != com.rain.browser.data.VideoStatus.READY) return
+                val queueRepository = DownloadQueueRepository(storage)
+                queueRepository.list(setOf(com.rain.browser.data.QueueTaskState.PENDING_PLAYER_VALIDATION))
+                    .filter { it.videoId == videoId }
+                    .forEach { task ->
+                        queueRepository.transition(
+                            taskId = task.taskId,
+                            expectedState = com.rain.browser.data.QueueTaskState.PENDING_PLAYER_VALIDATION,
+                            nextState = com.rain.browser.data.QueueTaskState.READY,
+                            expectedGeneration = task.generation
+                        )
+                    }
+            } finally {
+                storage.close()
+            }
+        }
 
         fun decodeSelection(encoded: String): HlsStreamSelection? {
             if (encoded.isBlank()) return null
