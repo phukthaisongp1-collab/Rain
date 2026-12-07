@@ -77,7 +77,7 @@ class AudioRepository(
             null,
             uri.host.lowercase(),
             uri.port,
-            uri.path,
+            "/__rain_audio_source__",
             "rain_source=$digest",
             null
         ).toASCIIString()
