@@ -249,8 +249,8 @@ class DashManifestParser(
             var index = 0L
             while (index <= repeat) {
                 val segmentTime = Math.addExact(time, Math.multiplyExact(index, duration))
-                require(Math.addExact(segmentTime, duration) <= periodUnits) {
-                    "DASH SegmentTimeline exceeds the finite Period duration."
+                require(segmentTime < periodUnits) {
+                    "DASH SegmentTimeline contains a segment outside the finite Period duration."
                 }
                 result += segmentTime to duration
                 require(result.size <= maxSegmentsPerRepresentation)
@@ -258,7 +258,7 @@ class DashManifestParser(
             }
             nextTime = Math.addExact(time, Math.multiplyExact(repeat + 1L, duration))
         }
-        require(result.isNotEmpty() && Math.addExact(result.last().first, result.last().second) == periodUnits) {
+        require(result.isNotEmpty() && Math.addExact(result.last().first, result.last().second) >= periodUnits) {
             "DASH SegmentTimeline does not cover the finite Period duration."
         }
         return result
@@ -276,7 +276,7 @@ class DashManifestParser(
         require(count in 1..maxSegmentsPerRepresentation.toLong())
         return List(count.toInt()) { index ->
             val time = Math.multiplyExact(index.toLong(), segmentDuration)
-            time to minOf(segmentDuration, periodUnits - time)
+            time to segmentDuration
         }
     }
 
