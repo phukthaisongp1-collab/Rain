@@ -735,6 +735,42 @@ class VideoRepository(
         ).also(::persist)
     }
 
+    fun markQueuePaused(
+        id: String,
+        reason: String = "Download queue paused by the user.",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.status !in setOf(
+                VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING
+            ) || now < 0L
+        ) return null
+        return current.copy(
+            status = VideoStatus.PAUSED,
+            downloadId = null,
+            lastError = reason.trim().take(MAX_ERROR_LENGTH),
+            updatedAt = now
+        ).also(::persist)
+    }
+
+    fun markQueueCanceled(
+        id: String,
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        val current = get(id) ?: return null
+        if (current.status !in setOf(
+                VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
+                VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION
+            ) || now < 0L
+        ) return null
+        return current.copy(
+            status = VideoStatus.CANCELED,
+            downloadId = null,
+            lastError = "",
+            updatedAt = now
+        ).also(::persist)
+    }
+
     fun resetForRetry(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
         if (current.status !in setOf(
