@@ -77,6 +77,8 @@ class DirectAudioDownloadEngine(
             ManagedVideoPathPolicy.isManagedFile(managedDirectory, stagingFile)
         ) { "Audio destination is outside RAIN-managed storage." }
 
+        repository.setDestination(recordId, finalFile)
+            ?: throw IllegalStateException("Audio destination could not be prepared.")
         var record = repository.markDownloading(recordId)
             ?: throw IllegalStateException("Audio record is not ready for transfer.")
         var offset = stagingFile.takeIf { it.isFile && it.length() == record.bytesDownloaded }
