@@ -116,6 +116,7 @@ import com.rain.browser.downloads.HlsPlaylistFetcher
 import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
+import com.rain.browser.downloads.HlsStreamSelection
 import java.util.concurrent.ConcurrentHashMap
 import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
@@ -792,22 +793,127 @@ class MainActivity : Activity(), WebViewCallbacks {
         playlist: HlsParsedPlaylist.Master,
         selection: MediaCandidateSelection? = null
     ) {
-        val details = buildString {
-            appendLine("หน้า: $pageTitle")
-            appendLine("คุณภาพวิดีโอ: ${playlist.variants.size} ระดับ")
-            playlist.variants.forEach { variant ->
-                appendLine("• ${variant.label}")
-            }
-            val audio = playlist.renditions.filter { it.type == "AUDIO" }
-            val subtitles = playlist.renditions.filter { it.type == "SUBTITLES" }
-            appendLine("แทร็กเสียงแยก: ${audio.size}")
-            audio.forEach { appendLine("• ${it.name} · ${it.language ?: "ไม่ระบุภาษา"}") }
-            appendLine("คำบรรยายแยก: ${subtitles.size}")
-            subtitles.forEach { appendLine("• ${it.name} · ${it.language ?: "ไม่ระบุภาษา"}") }
-            appendLine()
-            append("RAIN จะเก็บคุณภาพและแทร็กที่รองรับทั้งหมดไว้ใน HLS Package")
+        if (playlist.variants.isEmpty()) {
+            showHlsSelectionError("Master Playlist ไม่มี Video Variant ที่รองรับ")
+            return
         }
-        showHlsPackageConfirmation(playlistUrl, pageTitle, details, selection)
+        val labels = playlist.variants.map { variant ->
+            buildString {
+                append(variant.label)
+                if (variant.codecs.isNotBlank()) append(" · ${variant.codecs}")
+            }
+        }.toTypedArray()
+        RainAlertDialogBuilder(this)
+            .setTitle("เลือกคุณภาพวิดีโอ")
+            .setMessage("เลือก Video Variant ที่ต้องการเก็บไว้ดูออฟไลน์")
+            .setItems(labels) { _, index ->
+                val variant = playlist.variants.getOrNull(index) ?: return@setItems
+                chooseHlsAudioRendition(playlistUrl, pageTitle, playlist, variant, selection)
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun chooseHlsAudioRendition(
+        playlistUrl: String,
+        pageTitle: String,
+        playlist: HlsParsedPlaylist.Master,
+        variant: HlsVariant,
+        candidateSelection: MediaCandidateSelection?
+    ) {
+        val groupId = variant.audioGroup
+        if (groupId == null) {
+            chooseHlsSubtitleRendition(
+                playlistUrl, pageTitle, playlist, variant, null, candidateSelection
+            )
+            return
+        }
+        val audio = playlist.renditions.filter { it.type == "AUDIO" && it.groupId == groupId }
+        if (audio.isEmpty()) {
+            showHlsSelectionError("Video Variant นี้อ้างถึง Audio Group ที่ไม่มี Rendition รองรับ")
+            return
+        }
+        val labels = audio.map { rendition ->
+            buildString {
+                append(rendition.name)
+                rendition.language?.let { append(" · ").append(it) }
+                if (rendition.isDefault) append(" · ค่าเริ่มต้น")
+                if (rendition.url == null) append(" · เสียงรวมในวิดีโอ")
+            }
+        }.toTypedArray()
+        RainAlertDialogBuilder(this)
+            .setTitle("เลือกแทร็กเสียง")
+            .setMessage("เลือกแทร็กเสียงหนึ่งรายการ รวมถึงค่าเริ่มต้นที่ระบุใน Manifest")
+            .setItems(labels) { _, index ->
+                val selected = audio.getOrNull(index) ?: return@setItems
+                chooseHlsSubtitleRendition(
+                    playlistUrl, pageTitle, playlist, variant, selected, candidateSelection
+                )
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun chooseHlsSubtitleRendition(
+        playlistUrl: String,
+        pageTitle: String,
+        playlist: HlsParsedPlaylist.Master,
+        variant: HlsVariant,
+        audio: com.rain.browser.downloads.HlsRendition?,
+        candidateSelection: MediaCandidateSelection?
+    ) {
+        val groupId = variant.subtitleGroup
+        val subtitles = if (groupId == null) emptyList() else {
+            playlist.renditions.filter { it.type == "SUBTITLES" && it.groupId == groupId }
+        }
+        if (groupId != null && subtitles.isEmpty()) {
+            showHlsSelectionError("Video Variant นี้อ้างถึง Subtitle Group ที่ไม่มี Rendition รองรับ")
+            return
+        }
+        val labels = (listOf("ไม่ใช้คำบรรยาย") + subtitles.map { rendition ->
+            buildString {
+                append(rendition.name)
+                rendition.language?.let { append(" · ").append(it) }
+                if (rendition.isDefault) append(" · ค่าเริ่มต้น")
+            }
+        }).toTypedArray()
+        RainAlertDialogBuilder(this)
+            .setTitle("เลือกคำบรรยาย")
+            .setMessage("คำบรรยายเป็นตัวเลือกเสริม")
+            .setItems(labels) { _, index ->
+                val subtitle = subtitles.getOrNull(index - 1)
+                val streamSelection = HlsStreamSelection(
+                    variantId = variant.stableId,
+                    audioRenditionId = audio?.stableId,
+                    subtitleRenditionId = subtitle?.stableId
+                )
+                val validation = runCatching { resolveHlsStreamSelection(playlist, streamSelection) }
+                if (validation.isFailure) {
+                    showHlsSelectionError(validation.exceptionOrNull()?.message ?: "การเลือก HLS ไม่ถูกต้อง")
+                    return@setItems
+                }
+                val details = buildString {
+                    appendLine("หน้า: $pageTitle")
+                    appendLine("คุณภาพวิดีโอ: ${variant.label}")
+                    appendLine("เสียง: ${audio?.name ?: "เสียงรวมในวิดีโอ"}")
+                    appendLine("คำบรรยาย: ${subtitle?.name ?: "ไม่ใช้"}")
+                    appendLine()
+                    append("RAIN จะเก็บเฉพาะ Variant และ Rendition ที่เลือก")
+                }
+                showHlsPackageConfirmation(
+                    playlistUrl, pageTitle, details, candidateSelection, streamSelection
+                )
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showHlsSelectionError(message: String) {
+        RainAlertDialogBuilder(this)
+            .setTitle("ไม่สามารถเลือก HLS ได้")
+            .setMessage(message)
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
     private fun showHlsMediaPlaylistSummary(
@@ -840,7 +946,8 @@ class MainActivity : Activity(), WebViewCallbacks {
         playlistUrl: String,
         pageTitle: String,
         details: String,
-        selection: MediaCandidateSelection? = null
+        selection: MediaCandidateSelection? = null,
+        streamSelection: HlsStreamSelection? = null
     ) {
         RainAlertDialogBuilder(this)
             .setTitle("HLS พร้อมเก็บไว้ดูออฟไลน์")
@@ -886,7 +993,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 showExistingVideoStatus(record)
                                 return@onSuccess
                             }
-                            runCatching { HlsDownloadService.start(this, record.id) }
+                            runCatching { HlsDownloadService.start(this, record.id, streamSelection) }
                                 .onSuccess {
                                     Toast.makeText(
                                         this,
