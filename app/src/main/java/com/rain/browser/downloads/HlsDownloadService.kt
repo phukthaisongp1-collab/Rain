@@ -103,11 +103,20 @@ class HlsDownloadService : Service() {
     }
 
     private fun processRecord(recordId: String, requestedSelection: HlsStreamSelection? = null) {
-        if (shuttingDown) return
-        val initial = repository.get(recordId) ?: return
+        if (shuttingDown) {
+            requestContexts.remove(recordId)
+            return
+        }
+        val initial = repository.get(recordId) ?: run {
+            requestContexts.remove(recordId)
+            return
+        }
         if (initial.mimeType != HLS_MEDIA_MIME_TYPE ||
             initial.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
-        ) return
+        ) {
+            requestContexts.remove(recordId)
+            return
+        }
 
         val packageDirectory = File(managedDirectory, "rain-hls-$recordId")
         if (initial.status == VideoStatus.VERIFYING && packageDirectory.isDirectory) {
@@ -116,6 +125,7 @@ class HlsDownloadService : Service() {
                 val pending = repository.markPackagePendingPlaybackValidation(recordId, packageDirectory)
                 if (pending?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
                     publishRecordState(recordId)
+                    requestContexts.remove(recordId)
                     return
                 }
             }
@@ -126,6 +136,7 @@ class HlsDownloadService : Service() {
         val record = repository.startHlsTransfer(recordId)
         if (record == null) {
             cancellations.remove(recordId, cancellation)
+            requestContexts.remove(recordId)
             return
         }
         try {
@@ -469,6 +480,7 @@ class HlsDownloadService : Service() {
             selection: HlsStreamSelection?,
             requestContext: AuthorizedMediaRequestContext?
         ) {
+            requestContexts.remove(recordId)
             requestContext?.let { requestContexts[recordId] = it }
             val intent = Intent(context, HlsDownloadService::class.java)
                 .setAction(ACTION_START)
@@ -478,7 +490,12 @@ class HlsDownloadService : Service() {
                 intent.putExtra(EXTRA_AUDIO_RENDITION_ID, it.audioRenditionId)
                 intent.putExtra(EXTRA_SUBTITLE_RENDITION_ID, it.subtitleRenditionId)
             }
-            context.startForegroundService(intent)
+            try {
+                context.startForegroundService(intent)
+            } catch (error: Exception) {
+                requestContexts.remove(recordId)
+                throw error
+            }
         }
 
         private fun Intent.toHlsStreamSelection(): HlsStreamSelection? {
