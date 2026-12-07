@@ -43,7 +43,9 @@ class DownloadQueueManager(
             stagingPath = "",
             finalPath = ""
         )
-        if (task.state in RESUMABLE_QUEUE_STATES) {
+        if (task.state in RESUMABLE_QUEUE_STATES &&
+            task.state != com.rain.browser.data.QueueTaskState.QUEUED
+        ) {
             check(queueRepository.retry(task.taskId)) { "Unable to resume the paused queue task." }
         }
         DownloadQueueRequestContextRegistry.putDirect(
