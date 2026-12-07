@@ -321,7 +321,7 @@ class VideoPlayerActivity : Activity() {
                             repository?.markReadyFile(videoId, asset, preparedDurationMs)
                         }
                         if (ready?.status == VideoStatus.READY) {
-                            DownloadQueueManager.markPlayerReady(applicationContext, videoId)
+                            runCatching { DownloadQueueManager.markPlayerReady(applicationContext, videoId) }
                         } else {
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
