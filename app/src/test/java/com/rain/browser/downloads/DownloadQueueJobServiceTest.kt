@@ -51,4 +51,17 @@ class DownloadQueueJobServiceTest {
         assertTrue(job.isUserInitiated)
         assertEquals(JobInfo.NETWORK_TYPE_ANY, job.networkType)
     }
+
+    @Test
+    fun destroyedServiceClearsItsActiveServiceReference() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val controller = Robolectric.buildService(DownloadQueueJobService::class.java).create()
+        try {
+            assertTrue(DownloadQueueJobService.hasActiveOrPendingJob(context))
+        } finally {
+            controller.destroy()
+        }
+
+        assertFalse(DownloadQueueJobService.hasActiveOrPendingJob(context))
+    }
 }
