@@ -386,9 +386,17 @@ class DownloadQueueJobService : JobService() {
         )
     }
 
-    private fun stopActiveTransferInternal(videoId: String) {
-        if (videoId in activeDirectIds) runCatching { directCoordinator.cancel(videoId) }
-        hlsCancellations[videoId]?.cancel()
+    private fun stopActiveTransferInternal(videoId: String): Boolean {
+        var stopped = false
+        if (videoId in activeDirectIds) {
+            runCatching { directCoordinator.cancel(videoId) }
+            stopped = true
+        }
+        hlsCancellations[videoId]?.let {
+            it.cancel()
+            stopped = true
+        }
+        return stopped
     }
 
     private fun updateNotification(
@@ -591,9 +599,8 @@ class DownloadQueueJobService : JobService() {
         @Volatile private var activeService: DownloadQueueJobService? = null
         private val SCHEDULER_LOCK = Any()
 
-        fun stopActiveTransfer(videoId: String) {
-            activeService?.stopActiveTransferInternal(videoId)
-        }
+        fun stopActiveTransfer(videoId: String): Boolean =
+            activeService?.stopActiveTransferInternal(videoId) ?: false
         @Volatile private var jobRunning = false
         @Volatile private var scheduleRequested = false
 
