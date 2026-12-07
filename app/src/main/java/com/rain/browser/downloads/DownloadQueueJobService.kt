@@ -133,6 +133,20 @@ class DownloadQueueJobService : JobService() {
             finishQueueTask(task, QueueTaskState.FAILED, "VIDEO_RECORD_MISSING")
             return
         }
+        if (record.status == VideoStatus.VERIFYING && task.engine == QueueEngine.HLS) {
+            val recoveredPackage = hlsEngine.validateRecoveredPackage(record.id)
+            if (recoveredPackage?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
+                finishQueueTaskFromVideo(task, recoveredPackage)
+                return
+            }
+            if (DownloadQueueRequestContextRegistry.hls(record.id) == null) {
+                videoRepository.markHlsNeedsAuthorization(record.id)
+                finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_CONTEXT_LOST")
+                return
+            }
+            videoRepository.markFailed(record.id, "HLS_VERIFICATION_INTERRUPTED")
+            record = videoRepository.resetForRetry(record.id) ?: record
+        }
         if (record.status in RETRYABLE_VIDEO_STATES) {
             record = videoRepository.resetForRetry(record.id) ?: record
         }
