@@ -646,10 +646,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                         )
                     }
                     MediaCandidateAggregator.MediaKind.DIRECT_AUDIO -> {
+                        val audioMime = supportedAudioMime(candidate.rawUrl, candidate.mimeType.orEmpty())
                         val source = DetectedMediaSource(
                             url = candidate.rawUrl,
                             title = candidate.title,
-                            mimeType = candidate.mimeType.orEmpty(),
+                            mimeType = audioMime.orEmpty(),
                             videoIndex = -1,
                             width = 0,
                             height = 0,
@@ -662,7 +663,10 @@ class MainActivity : Activity(), WebViewCallbacks {
                         )
                         DetectedMediaOption(
                             label = "Audio · " + candidate.title + "\n" + candidate.safeSourceLabel,
-                            directSource = source,
+                            directSource = source.takeIf { audioMime != null },
+                            unavailableReason = if (audioMime == null) {
+                                "RAIN รองรับเฉพาะ MP3, AAC-LC (ADTS) และ M4A (AAC-LC) ในขณะนี้"
+                            } else null,
                             candidateId = candidate.id
                         )
                     }
@@ -1144,6 +1148,33 @@ class MainActivity : Activity(), WebViewCallbacks {
             }
             .setNegativeButton(R.string.dialog_cancel, null)
             .show()
+    }
+
+    private fun supportedAudioMime(rawUrl: String, declaredMime: String): String? {
+        val uri = Uri.parse(rawUrl)
+        if (!uri.scheme.equals("http", true) && !uri.scheme.equals("https", true)) return null
+        if (uri.host.isNullOrBlank() || uri.userInfo != null || uri.fragment != null) return null
+
+        val declared = declaredMime.substringBefore(';').trim().lowercase()
+        val declaredAudio = when (declared) {
+            "audio/mpeg", "audio/mp3", "audio/x-mp3" -> "audio/mpeg"
+            "audio/aac", "audio/x-aac", "audio/aacp" -> "audio/aac"
+            "audio/mp4", "audio/m4a", "audio/x-m4a" -> "audio/mp4"
+            else -> null
+        }
+        if (declared.startsWith("audio/") && declaredAudio == null) return null
+        if (declared.isNotBlank() && !declared.startsWith("audio/") &&
+            declared !in setOf("application/octet-stream", "binary/octet-stream")
+        ) return null
+
+        val pathAudio = when (uri.path.orEmpty().substringAfterLast('.', "").lowercase()) {
+            "mp3" -> "audio/mpeg"
+            "aac" -> "audio/aac"
+            "m4a" -> "audio/mp4"
+            else -> null
+        }
+        if (declaredAudio != null && pathAudio != null && declaredAudio != pathAudio) return null
+        return declaredAudio ?: pathAudio
     }
 
     private fun directMediaMime(rawUrl: String, declaredMime: String): String? {
