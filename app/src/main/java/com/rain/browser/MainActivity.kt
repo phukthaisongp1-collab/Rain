@@ -998,13 +998,14 @@ class MainActivity : Activity(), WebViewCallbacks {
                     Toast.makeText(this, "พื้นที่จัดเก็บวิดีโอของแอปยังไม่พร้อมใช้งาน", Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
+                val sourceReference = repository.redactedSourceReference(playlistUrl)
                 storageExecutor.execute {
                     val created = runCatching {
-                        val existing = findExistingVideo(repository, playlistUrl)
+                        val existing = findExistingVideo(repository, sourceReference)
                         if (existing != null) {
                             Triple(existing, false, false)
                         } else {
-                            val retryable = repository.findByUrl(playlistUrl).firstOrNull {
+                            val retryable = repository.findByUrl(sourceReference).firstOrNull {
                                 it.status in RETRYABLE_VIDEO_STATUSES
                             }
                             if (retryable != null) {
@@ -1013,7 +1014,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 Triple(queued, true, true)
                             } else {
                                 val queued = repository.enqueue(
-                                    url = playlistUrl,
+                                    url = sourceReference,
                                     title = pageTitle.ifBlank { "HLS Video" },
                                     mimeType = HLS_MEDIA_MIME_TYPE,
                                     userConfirmedPermission = true
@@ -1034,6 +1035,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 try {
                                     DownloadQueueManager(this, queueStorage, repository).enqueueHls(
                                         record = record,
+                                        sourceUrl = playlistUrl,
                                         selection = streamSelection,
                                         requestContext = requestContext
                                     )
