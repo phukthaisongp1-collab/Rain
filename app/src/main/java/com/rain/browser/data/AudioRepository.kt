@@ -256,7 +256,7 @@ class AudioRepository(
     fun markCorrupted(id: String, reason: String, now: Long = System.currentTimeMillis()): AudioRecord? =
         updateStatus(
             id,
-            setOf(AudioStatus.DOWNLOADING, AudioStatus.VERIFYING, AudioStatus.PENDING_PLAYER_VALIDATION),
+            setOf(AudioStatus.DOWNLOADING, AudioStatus.VERIFYING, AudioStatus.PENDING_PLAYER_VALIDATION, AudioStatus.READY),
             AudioStatus.FAILED_CORRUPTED,
             reason,
             now
@@ -288,7 +288,8 @@ class AudioRepository(
                 AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED
             ) || now < 0L
         ) return null
-        val staging = current.filePath.takeIf { it.isNotBlank() }?.let { File(it) }
+        val finalFile = current.filePath.takeIf { it.isNotBlank() }?.let(::File)
+        val staging = finalFile?.let { File(it.parentFile, it.name + ".part") }
         val safeResume = staging != null &&
             ManagedVideoPathPolicy.isManagedFile(managedDirectory, staging) &&
             staging.isFile && staging.length() == current.bytesDownloaded &&
