@@ -81,8 +81,9 @@ class DownloadQueueRecoveryTest {
 
     @Test
     fun hlsReauthorizationRetriesExistingQueueTask() {
+        val sourceUrl = "https://media.example/retry-master.m3u8"
         val record = videoRepository.enqueue(
-            url = "https://media.example/retry-master.m3u8",
+            url = videoRepository.redactedSourceReference(sourceUrl),
             title = "Retry HLS",
             mimeType = com.rain.browser.data.HLS_MEDIA_MIME_TYPE,
             userConfirmedPermission = true,
@@ -106,7 +107,7 @@ class DownloadQueueRecoveryTest {
 
         DownloadQueueManager(context, storage, videoRepository, queueRepository).enqueueHls(
             record = reauthorizedRecord,
-            sourceUrl = reauthorizedRecord.url,
+            sourceUrl = sourceUrl,
             selection = null,
             requestContext = null
         )
