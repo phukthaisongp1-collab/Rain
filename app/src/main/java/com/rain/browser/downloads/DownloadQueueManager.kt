@@ -1,0 +1,152 @@
+package com.rain.browser.downloads
+
+import android.content.Context
+import android.util.Base64
+import com.rain.browser.data.DownloadQueueRepository
+import com.rain.browser.data.QueueEngine
+import com.rain.browser.data.QueueTask
+import com.rain.browser.data.SqliteStorage
+import com.rain.browser.data.VideoRecord
+import com.rain.browser.data.VideoRepository
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Enqueues user-confirmed Direct and HLS selections into the shared persistent queue.
+ * Raw URLs, user agents and authorization context are kept only in this process.
+ */
+class DownloadQueueManager(
+    private val context: Context,
+    private val storage: SqliteStorage,
+    private val videoRepository: VideoRepository,
+    private val queueRepository: DownloadQueueRepository = DownloadQueueRepository(storage)
+) {
+    fun enqueueDirect(
+        record: VideoRecord,
+        sourceUrl: String,
+        userAgent: String,
+        requestContext: AuthorizedMediaRequestContext?
+    ): QueueTask {
+        require(record.authorizationConfirmed)
+        require(record.mimeType != com.rain.browser.data.HLS_MEDIA_MIME_TYPE)
+        require(record.url == videoRepository.redactedSourceReference(sourceUrl))
+        val selectionFingerprint = sha256("direct-video-v1")
+        val task = queueRepository.enqueue(
+            videoId = record.id,
+            engine = QueueEngine.DIRECT,
+            selectionFingerprint = selectionFingerprint,
+            selectionData = "",
+            sourceFingerprint = sha256(record.url),
+            stagingPath = "",
+            finalPath = ""
+        )
+        DownloadQueueRequestContextRegistry.putDirect(
+            record.id,
+            DirectQueueRequest(sourceUrl, userAgent, requestContext)
+        )
+        HlsDownloadService.schedule(context)
+        return task
+    }
+
+    fun enqueueHls(
+        record: VideoRecord,
+        selection: HlsStreamSelection?,
+        requestContext: AuthorizedMediaRequestContext?
+    ): QueueTask {
+        require(record.authorizationConfirmed)
+        require(record.mimeType == com.rain.browser.data.HLS_MEDIA_MIME_TYPE)
+        val encodedSelection = encodeSelection(selection)
+        val task = queueRepository.enqueue(
+            videoId = record.id,
+            engine = QueueEngine.HLS,
+            selectionFingerprint = sha256(encodedSelection),
+            selectionData = encodedSelection,
+            sourceFingerprint = sha256(record.url),
+            stagingPath = "",
+            finalPath = ""
+        )
+        DownloadQueueRequestContextRegistry.putHls(
+            record.id,
+            HlsQueueRequest(selection, requestContext)
+        )
+        HlsDownloadService.schedule(context)
+        return task
+    }
+
+    private fun encodeSelection(selection: HlsStreamSelection?): String {
+        if (selection == null) return ""
+        val fields = listOf(
+            selection.variantId,
+            selection.audioRenditionId.orEmpty(),
+            selection.subtitleRenditionId.orEmpty()
+        )
+        require(fields.all { it.length <= MAX_SELECTION_ID_LENGTH && '\n' !in it && '\r' !in it })
+        return fields.joinToString("\n") {
+            Base64.encodeToString(it.toByteArray(Charsets.UTF_8), Base64.NO_WRAP or Base64.URL_SAFE)
+        }
+    }
+
+    companion object {
+        private const val MAX_SELECTION_ID_LENGTH = 512
+
+        fun sha256(value: String): String =
+            MessageDigest.getInstance("SHA-256")
+                .digest(value.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+
+        fun decodeSelection(encoded: String): HlsStreamSelection? {
+            if (encoded.isBlank()) return null
+            val fields = encoded.split("\n")
+            require(fields.size == 3)
+            val decoded = fields.map {
+                String(Base64.decode(it, Base64.NO_WRAP or Base64.URL_SAFE), Charsets.UTF_8)
+            }
+            require(decoded.all { it.length <= MAX_SELECTION_ID_LENGTH })
+            return HlsStreamSelection(
+                variantId = decoded[0],
+                audioRenditionId = decoded[1].ifBlank { null },
+                subtitleRenditionId = decoded[2].ifBlank { null }
+            )
+        }
+    }
+}
+
+data class DirectQueueRequest(
+    val sourceUrl: String,
+    val userAgent: String,
+    val requestContext: AuthorizedMediaRequestContext?
+)
+
+data class HlsQueueRequest(
+    val selection: HlsStreamSelection?,
+    val requestContext: AuthorizedMediaRequestContext?
+)
+
+/** Ephemeral request handles are intentionally lost on process death and never written to SQLite. */
+object DownloadQueueRequestContextRegistry {
+    private val directRequests = ConcurrentHashMap<String, DirectQueueRequest>()
+    private val hlsRequests = ConcurrentHashMap<String, HlsQueueRequest>()
+
+    fun putDirect(videoId: String, request: DirectQueueRequest) {
+        hlsRequests.remove(videoId)
+        directRequests[videoId] = request
+    }
+
+    fun putHls(videoId: String, request: HlsQueueRequest) {
+        directRequests.remove(videoId)
+        hlsRequests[videoId] = request
+    }
+
+    fun direct(videoId: String): DirectQueueRequest? = directRequests[videoId]
+    fun hls(videoId: String): HlsQueueRequest? = hlsRequests[videoId]
+
+    fun remove(videoId: String) {
+        directRequests.remove(videoId)
+        hlsRequests.remove(videoId)
+    }
+
+    fun clear() {
+        directRequests.clear()
+        hlsRequests.clear()
+    }
+}
