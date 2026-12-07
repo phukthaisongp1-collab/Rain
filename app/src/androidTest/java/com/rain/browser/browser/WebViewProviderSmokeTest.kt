@@ -20,7 +20,11 @@ class WebViewProviderSmokeTest {
     @Test
     fun providerLoadsAboutBlankAndCanBeDestroyedOnMainThread() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val provider = WebView.getCurrentWebViewPackage()
+        val providerRef = AtomicReference<android.content.pm.PackageInfo?>()
+        instrumentation.runOnMainSync {
+            providerRef.set(WebView.getCurrentWebViewPackage())
+        }
+        val provider = providerRef.get()
         assertNotNull("An active Android WebView provider must be installed", provider)
         Log.i(
             TAG,
@@ -49,7 +53,11 @@ class WebViewProviderSmokeTest {
                 "WebView did not finish loading about:blank",
                 pageLoaded.await(5, TimeUnit.SECONDS)
             )
-            assertEquals(ABOUT_BLANK_URL, webViewRef.get()?.url)
+            val loadedUrl = AtomicReference<String?>()
+            instrumentation.runOnMainSync {
+                loadedUrl.set(webViewRef.get()?.url)
+            }
+            assertEquals(ABOUT_BLANK_URL, loadedUrl.get())
         } finally {
             instrumentation.runOnMainSync {
                 webViewRef.getAndSet(null)?.apply {
