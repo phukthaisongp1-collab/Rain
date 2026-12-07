@@ -171,6 +171,10 @@ class DownloadQueueJobService : JobService() {
             finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
             return
         }
+        if (record.status in setOf(VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.READY)) {
+            finishQueueTaskFromVideo(task, record)
+            return
+        }
         if (record.status != VideoStatus.QUEUED) {
             finishQueueTask(task, QueueTaskState.FAILED, "VIDEO_NOT_QUEUED")
             return
