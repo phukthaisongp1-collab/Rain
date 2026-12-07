@@ -107,7 +107,7 @@ internal object HlsAuthorizedRequestHeaders {
             if (canonical in result) return@forEach
             val value = rawValue.trim()
             if (value.isBlank() || value.length > (limits[name] ?: 0) ||
-                value.any { it == '\\r' || it == '\\n' || it == '\\u0000' }
+                value.any { it == '\r' || it == '\n' || it == '\u0000' }
             ) return@forEach
             if (name == "referer" && !isSafeReferer(value)) return@forEach
             result[canonical] = value
