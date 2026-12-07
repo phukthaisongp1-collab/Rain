@@ -53,6 +53,26 @@ class SafeMediaRequestHeadersTest {
     }
 
     @Test
+    fun sanitizesAuthorizedHlsHeadersAndRejectsHeaderInjection() {
+        val sanitized = HlsAuthorizedRequestHeaders.sanitize(
+            mapOf(
+                "User-Agent" to "RAIN Test Agent",
+                "Cookie" to "session=authorized",
+                "Authorization" to "Bearer authorized",
+                "Referer" to "https://media.example/",
+                "X-Api-Key" to "must-not-pass",
+                "X-Injected" to "safe\\r\\nAuthorization: Bearer forged"
+            )
+        )
+
+        assertEquals("RAIN Test Agent", sanitized["User-Agent"])
+        assertEquals("session=authorized", sanitized["Cookie"])
+        assertEquals("Bearer authorized", sanitized["Authorization"])
+        assertEquals("https://media.example/", sanitized["Referer"])
+        assertTrue(sanitized.keys.none { it.equals("X-Api-Key", true) || it.equals("X-Injected", true) })
+    }
+
+    @Test
     fun stripsRefererAfterCrossOriginRedirect() {
         val headers = mapOf("Referer" to "https://media.example/")
         assertTrue(SafeMediaRequestHeaders.forTarget(
