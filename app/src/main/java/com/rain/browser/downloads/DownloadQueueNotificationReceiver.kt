@@ -15,8 +15,12 @@ import com.rain.browser.data.VideoRepository
 class DownloadQueueNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        if (action != ACTION_PAUSE_QUEUE && action != ACTION_CANCEL_QUEUE) return
+        if (action !in setOf(
+                ACTION_PAUSE_QUEUE, ACTION_CANCEL_QUEUE, ACTION_PAUSE_TASK, ACTION_CANCEL_TASK
+            )
+        ) return
 
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID)
         val pendingResult = goAsync()
         Thread {
             val storage = SqliteStorage(context.applicationContext)
@@ -26,8 +30,9 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                 val videoRepository = moviesDirectory?.let {
                     VideoRepository(storage, File(it, "RAIN"))
                 }
-                val cancel = action == ACTION_CANCEL_QUEUE
-                repository.list().forEach { task ->
+                val cancel = action == ACTION_CANCEL_QUEUE || action == ACTION_CANCEL_TASK
+                val targets = repository.list().filter { taskId == null || it.taskId == taskId }
+                targets.forEach { task ->
                     val latest = repository.get(task.taskId) ?: return@forEach
                     val next = when (latest.state) {
                         QueueTaskState.QUEUED,
@@ -38,7 +43,8 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                         QueueTaskState.PAUSED_STORAGE -> if (cancel) QueueTaskState.CANCELED else QueueTaskState.PAUSED
                         QueueTaskState.RUNNING -> if (cancel) QueueTaskState.CANCELED else QueueTaskState.PAUSING
                         QueueTaskState.PAUSING -> if (cancel) QueueTaskState.CANCELED else null
-                        QueueTaskState.VERIFYING -> if (cancel) QueueTaskState.CANCELED else null
+                        QueueTaskState.VERIFYING -> if (cancel) QueueTaskState.CANCELED else QueueTaskState.PAUSED
+                        QueueTaskState.PENDING_PLAYER_VALIDATION -> if (cancel) QueueTaskState.CANCELED else null
                         else -> null
                     } ?: return@forEach
                     repository.transition(
@@ -54,13 +60,16 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                     } else if (latest.state != QueueTaskState.RUNNING) {
                         videoRepository?.markQueuePaused(task.videoId)
                     }
+                    DownloadQueueJobService.stopActiveTransfer(task.videoId)
                 }
             } catch (_: Exception) {
                 // A notification action must not crash the Android system process.
             } finally {
-                runCatching {
-                    context.getSystemService(JobScheduler::class.java)
-                        ?.cancel(DownloadQueueJobService.JOB_ID)
+                if (taskId == null) {
+                    runCatching {
+                        context.getSystemService(JobScheduler::class.java)
+                            ?.cancel(DownloadQueueJobService.JOB_ID)
+                    }
                 }
                 storage.close()
                 pendingResult.finish()
@@ -71,5 +80,8 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_PAUSE_QUEUE = "com.rain.browser.action.PAUSE_DOWNLOAD_QUEUE"
         const val ACTION_CANCEL_QUEUE = "com.rain.browser.action.CANCEL_DOWNLOAD_QUEUE"
+        const val ACTION_PAUSE_TASK = "com.rain.browser.action.PAUSE_DOWNLOAD_TASK"
+        const val ACTION_CANCEL_TASK = "com.rain.browser.action.CANCEL_DOWNLOAD_TASK"
+        const val EXTRA_TASK_ID = "extra_download_queue_task_id"
     }
 }
