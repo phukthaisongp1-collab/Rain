@@ -716,6 +716,25 @@ class VideoRepository(
         ).also(::persist)
     }
 
+    @Synchronized
+    fun markHlsNeedsAuthorization(
+        id: String,
+        reason: String = "HLS source authorization must be refreshed before resuming.",
+        now: Long = System.currentTimeMillis()
+    ): VideoRecord? {
+        if (now < 0L) return null
+        val current = get(id) ?: return null
+        if (current.mimeType != HLS_MEDIA_MIME_TYPE ||
+            current.status !in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
+        ) return null
+        return current.copy(
+            status = VideoStatus.NEEDS_AUTHORIZATION,
+            downloadId = null,
+            lastError = reason.trim().take(MAX_ERROR_LENGTH),
+            updatedAt = now
+        ).also(::persist)
+    }
+
     fun resetForRetry(id: String, now: Long = System.currentTimeMillis()): VideoRecord? {
         val current = get(id) ?: return null
         if (current.status !in setOf(
