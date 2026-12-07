@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   queue-build-and-unit-tests:
-    name: Android 16 Build, Lint, and Queue Unit Tests
+    name: Android 16 Build, Lint, Unit and Instrumentation Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -35,5 +35,24 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
-      - name: Run lint and all unit tests
-        run: ./gradlew --no-daemon --stacktrace clean lint testDebugUnitTest
+      - name: Run lint, debug build, and all unit tests
+        run: ./gradlew --no-daemon --stacktrace clean lint assembleDebug testDebugUnitTest
+      - name: Run Android 16 instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+      - name: Upload Phase 4 test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-android-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/outputs/androidTest-results/connected
+            app/build/reports/androidTests/connected
+          if-no-files-found: ignore
