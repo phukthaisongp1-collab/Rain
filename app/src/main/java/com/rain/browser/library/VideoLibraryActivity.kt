@@ -382,6 +382,24 @@ class VideoLibraryActivity : Activity() {
                     }
                 })
             }
+            if (record.mimeType != HLS_MEDIA_MIME_TYPE &&
+                record.url.contains("rain_source=") &&
+                record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
+            ) {
+                row.addView(Button(this).apply {
+                    styleNeonButton(this)
+                    text = "ยกเลิก"
+                    textSize = 11f
+                    setOnClickListener {
+                        isEnabled = false
+                        if (!DownloadQueueManager.cancelTask(this@VideoLibraryActivity, record.id)) {
+                            isEnabled = true
+                        }
+                        handler.removeCallbacks(refreshTask)
+                        handler.post(refreshTask)
+                    }
+                })
+            }
             if (record.url.contains("rain_source=") &&
                 record.status in setOf(VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE)
             ) {
