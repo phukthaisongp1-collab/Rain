@@ -1,9 +1,8 @@
 package com.rain.browser.downloads
 
-import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.os.SystemClock
+import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
@@ -23,26 +22,14 @@ import org.junit.runner.RunWith
 class HlsDownloadServiceInstrumentedTest {
 
     @Test
-    fun foregroundServiceCreatesLowImportanceNotificationChannel() {
+    fun uidtQueueJobServiceIsRegisteredWithSystemBindingPermission() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val intent = Intent(context, HlsDownloadService::class.java)
-            .setAction("com.rain.browser.action.HLS_TEST_NOOP")
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val serviceInfo = context.packageManager.getServiceInfo(
+            ComponentName(context, DownloadQueueJobService::class.java),
+            PackageManager.GET_META_DATA
+        )
 
-        try {
-            context.startForegroundService(intent)
-            val deadline = SystemClock.uptimeMillis() + 10_000L
-            var channel = manager.getNotificationChannel(TEST_CHANNEL_ID)
-            while (channel == null && SystemClock.uptimeMillis() < deadline) {
-                SystemClock.sleep(50L)
-                channel = manager.getNotificationChannel(TEST_CHANNEL_ID)
-            }
-
-            assertNotNull("HLS service must create its notification channel", channel)
-            assertEquals(NotificationManager.IMPORTANCE_LOW, channel?.importance)
-        } finally {
-            context.stopService(intent)
-        }
+        assertEquals("android.permission.BIND_JOB_SERVICE", serviceInfo.permission)
     }
 
     @Test
@@ -140,7 +127,4 @@ class HlsDownloadServiceInstrumentedTest {
         }
     }
 
-    private companion object {
-        const val TEST_CHANNEL_ID = "rain_hls_downloads"
-    }
 }
