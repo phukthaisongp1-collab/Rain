@@ -41,6 +41,7 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                         expectedGeneration = latest.generation,
                         safeErrorCode = if (cancel) "USER_CANCELED" else ""
                     )
+                    if (cancel) DownloadQueueRequestContextRegistry.remove(task.videoId)
                 }
             } catch (_: Exception) {
                 // A notification action must not crash the Android system process.
