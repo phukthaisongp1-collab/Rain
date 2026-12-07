@@ -62,6 +62,10 @@ class DownloadQueueJobService : JobService() {
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
+        synchronized(SCHEDULER_LOCK) {
+            jobRunning = true
+            scheduleRequested = false
+        }
         shuttingDown = false
         activeParameters = params
         setNotification(
@@ -86,19 +90,34 @@ class DownloadQueueJobService : JobService() {
                         add(task)
                     }
                 }
-                if (batch.isEmpty()) break
+                if (batch.isNotEmpty()) {
+                    val futures = batch.map { task ->
+                        transferWorkers.submit { processTask(task) }
+                    }
+                    futures.forEach { future -> runCatching { future.get() } }
+                    continue
+                }
 
-                val futures = batch.map { task ->
-                    transferWorkers.submit { processTask(task) }
+                val continueBatch = synchronized(SCHEDULER_LOCK) {
+                    if (scheduleRequested) {
+                        scheduleRequested = false
+                        true
+                    } else {
+                        jobRunning = false
+                        activeParameters = null
+                        jobFinished(params, false)
+                        false
+                    }
                 }
-                futures.forEach { future ->
-                    runCatching { future.get() }
-                }
+                if (!continueBatch) return
             }
         } finally {
             if (activeParameters === params && !shuttingDown) {
-                activeParameters = null
-                jobFinished(params, false)
+                synchronized(SCHEDULER_LOCK) {
+                    jobRunning = false
+                    activeParameters = null
+                    jobFinished(params, false)
+                }
             }
         }
     }
@@ -354,8 +373,13 @@ class DownloadQueueJobService : JobService() {
         shuttingDown = true
         val userStopped = params.stopReason == JobParameters.STOP_REASON_USER
         activeDirectIds.forEach { recordId -> runCatching { directCoordinator.cancel(recordId) } }
-        hlsCancellations.values.forEach { cancellation ->
-            if (userStopped) cancellation.cancel() else cancellation.requestTimeout()
+        hlsCancellations.forEach { (recordId, cancellation) ->
+            val taskState = queueRepository.list().firstOrNull { it.videoId == recordId }?.state
+            if (userStopped || taskState in setOf(QueueTaskState.PAUSING, QueueTaskState.CANCELED)) {
+                cancellation.cancel()
+            } else {
+                cancellation.requestTimeout()
+            }
         }
 
         queueRepository.list(setOf(QueueTaskState.RUNNING, QueueTaskState.PAUSING)).forEach { task ->
@@ -374,6 +398,10 @@ class DownloadQueueJobService : JobService() {
             if (paused && !userStopped && latest.state == QueueTaskState.RUNNING) {
                 queueRepository.retry(latest.taskId)
             }
+        }
+        synchronized(SCHEDULER_LOCK) {
+            jobRunning = false
+            scheduleRequested = false
         }
         return !userStopped
     }
@@ -413,10 +441,18 @@ class DownloadQueueJobService : JobService() {
             VideoStatus.MISSING, VideoStatus.PAUSED_STORAGE, VideoStatus.PAUSED
         )
 
-        fun schedule(context: Context): Int {
+        private val SCHEDULER_LOCK = Any()
+        @Volatile private var jobRunning = false
+        @Volatile private var scheduleRequested = false
+
+        fun schedule(context: Context): Int = synchronized(SCHEDULER_LOCK) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
                 ?: throw IllegalStateException("Android JobScheduler is unavailable.")
-            if (scheduler.getPendingJob(JOB_ID) != null) return JobScheduler.RESULT_SUCCESS
+            if (jobRunning) {
+                scheduleRequested = true
+                return@synchronized JobScheduler.RESULT_SUCCESS
+            }
+            if (scheduler.getPendingJob(JOB_ID) != null) return@synchronized JobScheduler.RESULT_SUCCESS
             val job = JobInfo.Builder(
                 JOB_ID,
                 ComponentName(context, DownloadQueueJobService::class.java)
@@ -428,7 +464,7 @@ class DownloadQueueJobService : JobService() {
             check(result == JobScheduler.RESULT_SUCCESS) {
                 "Android rejected the user-initiated download job. Keep RAIN visible and try again."
             }
-            return result
+            result
         }
 
         fun cancel(context: Context) {
