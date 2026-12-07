@@ -668,7 +668,7 @@ class VideoRepository(
         if (current.status !in setOf(
                 VideoStatus.DOWNLOADING,
                 VideoStatus.VERIFYING,
-                VideoStatus.PENDING_PLAYER_VALIDATION
+                VideoStatus.PENDING_PLAYER_VALIDATION, VideoStatus.SOURCE_EXPIRED
             ) || now < 0L
         ) return null
         return failCorrupted(current, reason.trim().take(MAX_ERROR_LENGTH), now, file)
