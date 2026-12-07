@@ -196,7 +196,8 @@ class DownloadQueueManager(
             val directRequest = DownloadQueueRequestContextRegistry.direct(videoId)
             val hlsRequest = DownloadQueueRequestContextRegistry.hls(videoId)
             val audioRequest = DownloadQueueRequestContextRegistry.audio(videoId)
-            if (directRequest == null && hlsRequest == null && audioRequest == null) return false
+            val dashRequest = DownloadQueueRequestContextRegistry.dash(videoId)
+            if (directRequest == null && hlsRequest == null && audioRequest == null && dashRequest == null) return false
 
             val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return false
             val storage = SqliteStorage(context.applicationContext)
