@@ -66,9 +66,9 @@ class VideoDownloadBootReceiverTest {
             now = NOW
         )
 
-        VideoDownloadBootReceiver().onReceive(
-            context,
-            Intent(Intent.ACTION_BOOT_COMPLETED)
+        context.sendBroadcast(
+            Intent(context, VideoDownloadBootReceiver::class.java)
+                .setAction(Intent.ACTION_BOOT_COMPLETED)
         )
 
         awaitState(task.taskId, QueueTaskState.NEEDS_AUTHORIZATION)
