@@ -216,4 +216,50 @@ class HlsStreamSelectionTest {
             )
         }
     }
+
+    @Test
+    fun packageValidatorAcceptsOnlyWellFormedOpaqueSelectionMetadata() {
+        val root = java.nio.file.Files.createTempDirectory("rain-hls-selected-package").toFile()
+        try {
+            val videoDirectory = java.io.File(root, "video-v0")
+            assertTrue(videoDirectory.mkdirs())
+            java.io.File(videoDirectory, "segment-000000.ts").writeBytes(byteArrayOf(1, 2, 3))
+            java.io.File(root, "master.m3u8").writeText(
+                """
+                #EXTM3U
+                #EXT-X-VERSION:7
+                #EXT-X-STREAM-INF:BANDWIDTH=1000000
+                video-v0/index.m3u8
+                """.trimIndent()
+            )
+            java.io.File(videoDirectory, "index.m3u8").writeText(
+                """
+                #EXTM3U
+                #EXT-X-VERSION:7
+                #EXT-X-TARGETDURATION:4
+                #EXT-X-MEDIA-SEQUENCE:0
+                #EXT-X-PLAYLIST-TYPE:VOD
+                #EXTINF:4,
+                segment-000000.ts
+                #EXT-X-ENDLIST
+                """.trimIndent()
+            )
+            java.io.File(root, "selection.properties").writeText(
+                """
+                schemaVersion=1
+                variantId=0123456789abcdef0123456789abcdef
+                audioRenditionId=abcdef0123456789abcdef0123456789
+                """.trimIndent()
+            )
+
+            HlsPackageValidator.validate(root)
+
+            java.io.File(root, "selection.properties").appendText("\\nsourceUrl=https://media.example/master.m3u8")
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageValidator.validate(root)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }
