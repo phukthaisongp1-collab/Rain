@@ -260,12 +260,6 @@ internal class DashSegmentDownloader(
         ) { "DASH URL resolved to a non-public network address." }
     }
 
-    private fun sameOrigin(first: String, second: String): Boolean {
-        val a = AuthorizedMediaRequestContext.parseOrigin(first) ?: return false
-        val b = AuthorizedMediaRequestContext.parseOrigin(second) ?: return false
-        return a.matches(b)
-    }
-
     private fun safeHeader(value: String): String = value.take(MAX_HEADER_LENGTH).takeIf {
         it.none { ch -> ch == '\r' || ch == '\n' || ch == '\u0000' }
     }.orEmpty()
