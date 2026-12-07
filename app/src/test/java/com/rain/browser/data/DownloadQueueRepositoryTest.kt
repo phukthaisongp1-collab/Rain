@@ -317,6 +317,7 @@ class DownloadQueueRepositoryTest {
             now = NOW
         )
         enqueue("video-typed-2", "d", QueueEngine.HLS)
+        enqueue("dash-typed-1", "e", QueueEngine.DASH)
 
         assertEquals(QueueMediaType.VIDEO, video.mediaType)
         assertEquals(QueueMediaType.AUDIO, audio.mediaType)
