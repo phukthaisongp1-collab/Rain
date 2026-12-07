@@ -775,7 +775,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         progress.show()
         hlsExecutor.execute {
             val result = runCatching {
-                val playlist = HlsPlaylistFetcher.fetch(url, requestContext?.headersFor(url).orEmpty())
+                val playlist = HlsPlaylistFetcher.fetch(url, requestHeadersFor = { targetUrl -> requestContext?.headersFor(targetUrl).orEmpty() })
                 playlist to HlsPlaylistParser.parse(playlist.finalUrl, playlist.content, allowLive = true)
             }
             runOnUiThread {
