@@ -28,7 +28,7 @@ DASH candidate classification already exists. There is currently no MPD parser, 
 - Initial codec profile: H.264/AVC video (`avc1`) and AAC-LC audio (`mp4a.40.2`), subject to actual device decoder availability and Media3 playback validation.
 - Segment addressing:
   - `SegmentTemplate` with `initialization`, `media`, and either a finite `SegmentTimeline` or finite `duration`-based sequence.
-  - `SegmentList` with a finite `SegmentURL` list and optional single byte ranges.
+  - `SegmentList` with a finite `SegmentURL` list and optional single byte ranges; each list must provide either a positive `duration`/`timescale` pair or a finite `SegmentTimeline` so the offline MPD preserves segment timing. Untimed or count-mismatched lists are rejected.
 - Relative and absolute HTTP(S) segment URLs after safe BaseURL resolution.
 - Cross-origin segment retrieval only when no origin-bound credentials are sent to that origin.
 - Offline package output; not an MP4 remux or single-file conversion.
@@ -281,7 +281,7 @@ The list is a reviewed change map, not permission to edit any file before approv
 
 - [ ] Static one-Period clear VOD MPD with supported fMP4 H.264 + AAC-LC representations parses correctly.
 - [ ] SegmentTemplate finite timeline and duration modes work for supported tokens.
-- [ ] SegmentList finite sequence works, including supported single byte ranges.
+- [ ] SegmentList finite sequence works, including supported single byte ranges; duration/timescale or finite SegmentTimeline timing is preserved in the generated offline MPD, and untimed or count-mismatched lists fail closed.
 - [ ] Dynamic/live, multi-Period, SegmentBase, DRM, encrypted, unsupported codecs and malformed MPDs fail closed.
 - [ ] User selects/ confirms one video and one audio Representation.
 - [ ] Offline package contains normalized local MPD and all required local segments; no remote secret-bearing URL remains.
