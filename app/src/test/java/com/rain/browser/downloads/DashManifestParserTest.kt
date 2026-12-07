@@ -80,8 +80,8 @@ class DashManifestParserTest {
         }
         val openTimeline = mpd(
             sampleAdaptations().replace(
-                "duration=\"2\"",
-                "duration=\"2\"><SegmentTimeline><S d=\"2\" r=\"-1\"/></SegmentTimeline></SegmentTemplate><SegmentTemplate initialization=\"v-init.mp4\" media=\"v-@D@Number@D@.m4s\""
+                "<SegmentTemplate timescale=\"1\" duration=\"2\" initialization=\"v-init.mp4\" media=\"v-@D@Number@D@.m4s\"/>",
+                "<SegmentTemplate timescale=\"1\" initialization=\"v-init.mp4\" media=\"v-@D@Time@D@.m4s\"><SegmentTimeline><S d=\"2\" r=\"-1\"/></SegmentTimeline></SegmentTemplate>"
             )
         )
         assertThrows(IllegalArgumentException::class.java) {
