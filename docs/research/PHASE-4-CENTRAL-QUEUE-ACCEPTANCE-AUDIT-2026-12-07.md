@@ -56,8 +56,8 @@ Workflow hardening committed:
 
 ## 4. Remaining closeout gates
 
-1. Run #167 must finish successfully and upload the queue reports/artifacts.
-2. Inspect the unit-test and Android 16 instrumentation reports, including the new concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
+1. Queue/UIDT instrumentation must be green for **3 consecutive runs**. Run #167 is the first successful run after the #165 test failure; #168 is pending, and one further clean run will be required after #168.
+2. Inspect the unit-test and Android 16 instrumentation reports from each qualifying run, including concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
 3. Confirm there are no missing reports or unresolved critical failures.
 4. Record final test counts and artifact links here and in the Master Plan.
 5. Keep physical-device acceptance separate; do not uninstall, clear data, or test on the owner's phone during Phase 4.
