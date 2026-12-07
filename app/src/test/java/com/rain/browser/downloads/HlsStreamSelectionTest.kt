@@ -308,8 +308,12 @@ class HlsStreamSelectionTest {
             }
 
             master.writeText(
-                "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\\"other\\",NAME=\\"English\\"\n" +
-                    "#EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO=\\"audio\\"\nvideo-v0/index.m3u8\n"
+                """
+                #EXTM3U
+                #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="other",NAME="English"
+                #EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio"
+                video-v0/index.m3u8
+                """.trimIndent()
             )
             assertThrows(IllegalArgumentException::class.java) {
                 HlsPackageValidator.validate(root)
