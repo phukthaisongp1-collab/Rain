@@ -118,10 +118,52 @@ class StorageMigrationTest {
         val version9Database = SQLiteDatabase.openOrCreateDatabase(databaseFile.absolutePath, null)
         try {
             version9Database.execSQL(
-                "CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, download_id INTEGER, status TEXT NOT NULL)"
+                """
+                CREATE TABLE videos (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    url TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    thumbnail_url TEXT NOT NULL DEFAULT '',
+                    mime_type TEXT NOT NULL DEFAULT '',
+                    duration_ms INTEGER NOT NULL DEFAULT 0,
+                    size_bytes INTEGER NOT NULL DEFAULT 0,
+                    bytes_downloaded INTEGER NOT NULL DEFAULT 0,
+                    download_id INTEGER,
+                    file_path TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL,
+                    downloaded_at INTEGER NOT NULL DEFAULT 0,
+                    expires_at INTEGER,
+                    is_liked INTEGER NOT NULL DEFAULT 0,
+                    unliked_at INTEGER,
+                    last_error TEXT NOT NULL DEFAULT '',
+                    etag TEXT NOT NULL DEFAULT '',
+                    last_modified TEXT NOT NULL DEFAULT '',
+                    checksum_sha256 TEXT NOT NULL DEFAULT '',
+                    authorization_confirmed INTEGER NOT NULL DEFAULT 0,
+                    last_opened_at INTEGER,
+                    playback_position_ms INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
             )
             version9Database.execSQL(
-                "INSERT INTO videos (id, download_id, status) VALUES ('legacy-video', 987654, 'READY')"
+                """
+                INSERT INTO videos (
+                    id, url, title, thumbnail_url, mime_type, duration_ms, size_bytes,
+                    bytes_downloaded, download_id, file_path, status, downloaded_at,
+                    expires_at, is_liked, unliked_at, last_error, etag, last_modified,
+                    checksum_sha256, authorization_confirmed, last_opened_at,
+                    playback_position_ms, created_at, updated_at
+                ) VALUES (
+                    'legacy-video', 'https://cdn.example/video.mp4?rain_source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                    'Saved video', 'https://cdn.example/thumb.jpg', 'video/mp4', 12345, 67890,
+                    67890, 987654, '/managed/legacy-video.mp4', 'READY', 111,
+                    222, 1, NULL, '', 'etag-v1', 'Mon, 01 Jan 2024 00:00:00 GMT',
+                    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+                    1, 333, 444, 555, 666
+                )
+                """.trimIndent()
             )
             version9Database.version = 9
         } finally {
@@ -134,6 +176,25 @@ class StorageMigrationTest {
             assertEquals("legacy-video", legacyVideo["id"])
             assertEquals("987654", legacyVideo["download_id"])
             assertEquals("READY", legacyVideo["status"])
+            assertEquals("Saved video", legacyVideo["title"])
+            assertEquals("https://cdn.example/video.mp4?rain_source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", legacyVideo["url"])
+            assertEquals("https://cdn.example/thumb.jpg", legacyVideo["thumbnail_url"])
+            assertEquals("video/mp4", legacyVideo["mime_type"])
+            assertEquals("12345", legacyVideo["duration_ms"])
+            assertEquals("67890", legacyVideo["size_bytes"])
+            assertEquals("67890", legacyVideo["bytes_downloaded"])
+            assertEquals("/managed/legacy-video.mp4", legacyVideo["file_path"])
+            assertEquals("111", legacyVideo["downloaded_at"])
+            assertEquals("222", legacyVideo["expires_at"])
+            assertEquals("1", legacyVideo["is_liked"])
+            assertEquals("etag-v1", legacyVideo["etag"])
+            assertEquals("Mon, 01 Jan 2024 00:00:00 GMT", legacyVideo["last_modified"])
+            assertEquals("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", legacyVideo["checksum_sha256"])
+            assertEquals("1", legacyVideo["authorization_confirmed"])
+            assertEquals("333", legacyVideo["last_opened_at"])
+            assertEquals("444", legacyVideo["playback_position_ms"])
+            assertEquals("555", legacyVideo["created_at"])
+            assertEquals("666", legacyVideo["updated_at"])
             assertTrue("queue_tasks table must be added during version 9 migration", storage.query("queue_tasks").isEmpty())
         } finally {
             storage.close()
