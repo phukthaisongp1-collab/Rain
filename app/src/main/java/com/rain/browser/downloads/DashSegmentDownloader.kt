@@ -245,7 +245,8 @@ internal class DashSegmentDownloader(
             "DASH URL is invalid."
         }
         if (uri.host.matches(Regex("[0-9.]+")) || uri.host.contains(":")) {
-            val address = InetAddress.getByName(uri.host)
+            val literalHost = uri.host.removePrefix("[").removeSuffix("]")
+            val address = InetAddress.getByName(literalHost)
             requirePublicAddress(address)
         }
         return uri.toASCIIString()
