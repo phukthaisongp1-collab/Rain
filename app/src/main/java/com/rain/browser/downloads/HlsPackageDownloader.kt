@@ -1057,10 +1057,14 @@ object HlsPackageValidator {
                         "HLS package media playlist is unfinished or has trailing entries."
                     }
                     val sequenceLines = lines.filter { it.startsWith("#EXT-X-MEDIA-SEQUENCE:", true) }
-                    require(sequenceLines.size == 1) {
-                        "HLS package media playlist must contain exactly one media sequence."
+                    require(sequenceLines.size <= 1) {
+                        "HLS package media playlist contains duplicate media sequences."
                     }
-                    val mediaSequence = sequenceLines.single().substringAfter(':').toLongOrNull()
+                    val mediaSequence = if (sequenceLines.isEmpty()) {
+                        0L
+                    } else {
+                        sequenceLines.single().substringAfter(':').toLongOrNull()
+                    }
                     require(mediaSequence != null && mediaSequence >= 0L) {
                         "HLS package media sequence is invalid."
                     }
