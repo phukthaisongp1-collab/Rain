@@ -24,11 +24,13 @@ import android.widget.TextView
 import android.widget.Toast
 import com.rain.browser.R
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
+import com.rain.browser.data.DASH_MEDIA_MIME_TYPE
 import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRecord
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.HlsPackageValidator
+import com.rain.browser.downloads.DashPackageValidator
 import com.rain.browser.downloads.DownloadQueueManager
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoChecksum
@@ -79,21 +81,29 @@ class VideoPlayerActivity : Activity() {
         persistenceWorker.execute {
             val record = runCatching { repository?.get(videoId) }.getOrNull()
             val isHlsRecord = record?.mimeType == HLS_MEDIA_MIME_TYPE
+            val isDashRecord = record?.mimeType == DASH_MEDIA_MIME_TYPE
             val isHlsPackage = isHlsRecord && asset.isDirectory
-            val isPendingFileValidation = !isHlsRecord &&
+            val isDashPackage = isDashRecord && asset.isDirectory
+            val isSegmentedPackage = isHlsPackage || isDashPackage
+            val isPendingFileValidation = !isHlsRecord && !isDashRecord &&
                 record?.status == VideoStatus.PENDING_PLAYER_VALIDATION
             val pathIsManaged = ManagedVideoPathPolicy.isManagedFile(managed, asset)
             val recordPathMatches = record != null &&
                 runCatching { File(record.filePath).canonicalFile == asset.canonicalFile }.getOrDefault(false)
             val statusAllowed = record?.status == VideoStatus.READY ||
                 (record?.status == VideoStatus.PENDING_PLAYER_VALIDATION &&
-                    (isHlsPackage || isPendingFileValidation))
-            val validation = if (pathIsManaged && recordPathMatches && statusAllowed && isHlsPackage) {
+                    (isSegmentedPackage || isPendingFileValidation))
+            val hlsValidation = if (pathIsManaged && recordPathMatches && statusAllowed && isHlsPackage) {
                 runCatching { HlsPackageValidator.validate(asset) }.getOrNull()
-            } else {
-                null
+            } else null
+            val dashValidation = if (pathIsManaged && recordPathMatches && statusAllowed && isDashPackage) {
+                runCatching { DashPackageValidator().validate(asset) }.getOrNull()
+            } else null
+            val playbackSource = when {
+                isHlsPackage -> File(asset, "master.m3u8")
+                isDashPackage -> File(asset, DashPackageValidator.MANIFEST_FILE)
+                else -> asset
             }
-            val playbackSource = if (isHlsPackage) File(asset, "master.m3u8") else asset
             val directFileValid = if (record != null && asset.isFile) {
                 val prefix = runCatching {
                     asset.inputStream().use { it.readNBytes(376) }
@@ -121,14 +131,18 @@ class VideoPlayerActivity : Activity() {
             } else {
                 false
             }
+            val dashMetadataDigest = if (isDashPackage) runCatching {
+                VideoChecksum.sha256(File(asset, DashPackageValidator.PACKAGE_METADATA_FILE))
+            }.getOrNull() else null
             val valid = pathIsManaged && record != null && statusAllowed && recordPathMatches &&
-                if (isHlsPackage) {
-                    validation != null &&
-                        validation.sizeBytes == record.sizeBytes &&
-                        validation.checksumSha256 == record.checksumSha256 &&
-                        playbackSource.isFile
-                } else {
-                    directFileValid
+                when {
+                    isHlsPackage -> hlsValidation != null &&
+                        hlsValidation.sizeBytes == record.sizeBytes &&
+                        hlsValidation.checksumSha256 == record.checksumSha256 && playbackSource.isFile
+                    isDashPackage -> dashValidation != null &&
+                        dashValidation.totalBytes == record.sizeBytes &&
+                        dashMetadataDigest.equals(record.checksumSha256, true) && playbackSource.isFile
+                    else -> directFileValid
                 }
 
             if (!valid) {
@@ -154,7 +168,7 @@ class VideoPlayerActivity : Activity() {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
                             this,
-                            "ไฟล์วิดีโอเสียหายหรือข้อมูลไฟล์ไม่ตรงกัน",
+                            "ไฟล์สื่อออฟไลน์เสียหายหรือข้อมูลไฟล์ไม่ตรงกัน",
                             Toast.LENGTH_LONG
                         ).show()
                         finish()
@@ -165,7 +179,7 @@ class VideoPlayerActivity : Activity() {
 
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                startPlayerWhenResumed(asset, playbackSource, title, record, isHlsPackage)
+                startPlayerWhenResumed(asset, playbackSource, title, record, isHlsPackage, isDashPackage)
             }
         }
     }
@@ -275,11 +289,12 @@ class VideoPlayerActivity : Activity() {
         playbackSource: File,
         title: String,
         record: VideoRecord,
-        isHlsPackage: Boolean
+        isHlsPackage: Boolean,
+        isDashPackage: Boolean
     ) {
         val start = {
             if (!isFinishing && !isDestroyed) {
-                startPlayer(asset, playbackSource, title, record, isHlsPackage)
+                startPlayer(asset, playbackSource, title, record, isHlsPackage, isDashPackage)
             }
         }
         if (activityResumed) {
@@ -294,7 +309,8 @@ class VideoPlayerActivity : Activity() {
         playbackSource: File,
         title: String,
         record: VideoRecord,
-        isHlsPackage: Boolean
+        isHlsPackage: Boolean,
+        isDashPackage: Boolean
     ) {
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
@@ -304,7 +320,11 @@ class VideoPlayerActivity : Activity() {
         playerView = RainPlayerView(
             host = this,
             source = playbackSource.absolutePath,
-            mimeType = if (isHlsPackage) HLS_MEDIA_MIME_TYPE else null,
+            mimeType = when {
+                isHlsPackage -> HLS_MEDIA_MIME_TYPE
+                isDashPackage -> DASH_MEDIA_MIME_TYPE
+                else -> null
+            },
             title = title,
             startPositionMs = record.playbackPositionMs,
             onClose = { finish() },
@@ -315,10 +335,10 @@ class VideoPlayerActivity : Activity() {
                 if (record.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
                     val preparedDurationMs = (playerView?.duration() ?: 0L).coerceAtLeast(0L)
                     persistenceWorker.execute {
-                        val ready = if (isHlsPackage) {
-                            repository?.markReadyPackage(videoId, asset)
-                        } else {
-                            repository?.markReadyFile(videoId, asset, preparedDurationMs)
+                        val ready = when {
+                            isHlsPackage -> repository?.markReadyPackage(videoId, asset)
+                            isDashPackage -> repository?.markReadyDashPackage(videoId, asset)
+                            else -> repository?.markReadyFile(videoId, asset, preparedDurationMs)
                         }
                         if (ready?.status == VideoStatus.READY) {
                             runCatching { DownloadQueueManager.markPlayerReady(applicationContext, videoId) }
@@ -344,7 +364,7 @@ class VideoPlayerActivity : Activity() {
                 persistenceWorker.execute {
                     val current = repository?.get(videoId)
                     if (current?.status == VideoStatus.PENDING_PLAYER_VALIDATION) {
-                        if (isHlsPackage) {
+                        if (isHlsPackage || isDashPackage) {
                             repository?.markCorrupted(videoId, asset, reason)
                         }
                         // A direct file prepare error can mean an unsupported codec, not corruption.
@@ -354,7 +374,7 @@ class VideoPlayerActivity : Activity() {
                     }
                 }
                 val message = if (
-                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION && !isHlsPackage
+                    record.status == VideoStatus.PENDING_PLAYER_VALIDATION && !isHlsPackage && !isDashPackage
                 ) {
                     "RAIN Player เปิดไฟล์นี้ไม่ได้ อาจเป็น codec ที่อุปกรณ์ไม่รองรับหรือไฟล์เสียหาย ไฟล์ยังคงอยู่ในคลัง"
                 } else {
