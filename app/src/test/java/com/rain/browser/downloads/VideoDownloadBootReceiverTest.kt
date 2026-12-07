@@ -76,10 +76,19 @@ class VideoDownloadBootReceiverTest {
         val pendingJob = context.getSystemService(JobScheduler::class.java)
             ?.getPendingJob(DownloadQueueJobService.JOB_ID)
         assertEquals(null, pendingJob)
-        val interruptedIds = context.getSharedPreferences(
+        val preferences = context.getSharedPreferences(
             VideoDownloadBootReceiver.PREFERENCES,
             Context.MODE_PRIVATE
-        ).getStringSet(VideoDownloadBootReceiver.PENDING_RESUME_IDS, emptySet()).orEmpty()
+        )
+        val deadline = System.currentTimeMillis() + 3_000L
+        var interruptedIds = emptySet<String>()
+        while (System.currentTimeMillis() < deadline) {
+            interruptedIds = preferences.getStringSet(
+                VideoDownloadBootReceiver.PENDING_RESUME_IDS, emptySet()
+            ).orEmpty()
+            if (record.id in interruptedIds) break
+            Thread.sleep(10L)
+        }
         assertTrue(record.id in interruptedIds)
     }
 
