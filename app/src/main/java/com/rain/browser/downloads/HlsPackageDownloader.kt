@@ -916,6 +916,24 @@ object HlsPackageValidator {
         require(files.isNotEmpty() && files.size <= MAX_PACKAGE_FILES) {
             "HLS package file count is invalid."
         }
+        val selectionState = File(root, "selection.properties").canonicalFile
+        if (selectionState.exists()) {
+            require(selectionState.isFile && ManagedVideoPathPolicy.isManagedFile(root, selectionState)) {
+                "HLS stream selection metadata is missing or unsafe."
+            }
+            val selection = Properties()
+            FileInputStream(selectionState).use(selection::load)
+            val keys = selection.stringPropertyNames()
+            require(
+                keys.all { it in setOf("schemaVersion", "variantId", "audioRenditionId", "subtitleRenditionId") } &&
+                    selection.getProperty("schemaVersion") == "1" &&
+                    selection.getProperty("variantId").orEmpty().matches(Regex("[0-9a-f]{32}")) &&
+                    (selection.getProperty("audioRenditionId") == null ||
+                        selection.getProperty("audioRenditionId").matches(Regex("[0-9a-f]{32}"))) &&
+                    (selection.getProperty("subtitleRenditionId") == null ||
+                        selection.getProperty("subtitleRenditionId").matches(Regex("[0-9a-f]{32}")))
+            ) { "HLS stream selection metadata is corrupt or contains unsupported fields." }
+        }
         var totalBytes = 0L
         var durationMs = 0L
         val digest = MessageDigest.getInstance("SHA-256")
@@ -1033,6 +1051,7 @@ object HlsPackageValidator {
             val canonical = file.canonicalFile
             require(canonical == master.canonicalFile ||
                 canonical == captureState ||
+                canonical == selectionState ||
                 canonical in referencedFiles
             ) { "HLS package contains an unreferenced asset." }
         }
