@@ -35,20 +35,40 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
-      - name: Check KVM availability
+      - name: Enable KVM access
+        shell: bash
+        run: |
+          if [[ ! -c /dev/kvm ]]; then
+            echo "::error::This free GitHub-hosted runner does not expose /dev/kvm. TCG fallback is disabled."
+            exit 1
+          fi
+          sudo groupadd --force kvm
+          sudo usermod -aG kvm "$USER" || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo chgrp kvm /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          echo "Runner architecture: $(uname -m)"
+          id
+          ls -l /dev/kvm
+      - name: Verify KVM permissions
         id: kvm
         shell: bash
         run: |
           if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "KVM is available; Android 16 instrumentation can use hardware acceleration."
+            echo "KVM is ready for Android 16 hardware-accelerated instrumentation."
           else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::KVM is unavailable. Emulator tests will be skipped rather than falling back to slow TCG."
+            echo "::error::/dev/kvm exists but is not readable and writable after permission setup."
+            ls -l /dev/kvm || true
+            id
+            exit 1
           fi
       - name: Run lint, debug build, and all unit tests
         run: ./gradlew --no-daemon --stacktrace lint assembleDebug testDebugUnitTest
       - name: Run Android 16 queue instrumentation with KVM
+        id: queue-instrumentation
         if: steps.kvm.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -59,45 +79,19 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-boot-timeout: 300
-          script: |
-            set +e
-            mkdir -p artifacts/queue
-            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
-            test_status=$?
-            adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
-            adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
-            adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
-            adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
-            if [[ "$test_status" -ne 0 ]]; then
-              timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
-            fi
-            exit "$test_status"
-      - name: Run Android 16 queue instrumentation with bounded TCG fallback
-        if: steps.kvm.outputs.available != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          disable-linux-hw-accel: true
-          emulator-boot-timeout: 600
-          script: |
-            set +e
-            mkdir -p artifacts/queue
-            timeout 12m ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
-            test_status=$?
-            adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
-            adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
-            adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
-            adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
-            if [[ "$test_status" -ne 0 ]]; then
-              timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
-            fi
-            exit "$test_status"
+          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
+      - name: Capture Queue emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/queue
+          adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
+          adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
+          adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
+          adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
+          if [[ "${{ steps.queue-instrumentation.outcome }}" == "failure" ]] && adb get-state >/dev/null 2>&1; then
+            timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
+          fi
       - name: Upload Phase 4 queue reports and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,6 +125,21 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
+      - name: Enable KVM access when available
+        shell: bash
+        run: |
+          if [[ -c /dev/kvm ]]; then
+            sudo groupadd --force kvm
+            sudo usermod -aG kvm "$USER" || true
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm || true
+            sudo chgrp kvm /dev/kvm
+            sudo chmod 0666 /dev/kvm
+          fi
+          echo "Runner architecture: $(uname -m)"
+          id
+          ls -l /dev/kvm || true
       - name: Check KVM availability
         id: kvm
         shell: bash
@@ -139,9 +148,10 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::KVM is unavailable. WebView diagnostics are skipped; TCG fallback is intentionally disabled."
+            echo "::warning::No usable KVM on this runner. WebView diagnostic is skipped; TCG fallback is disabled."
           fi
       - name: Run WebView smoke test then isolated media-detection probe
+        id: webview-instrumentation
         if: steps.kvm.outputs.available == 'true'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -154,27 +164,23 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 300
           script: |
-            set +e
-            mkdir -p artifacts/webview
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.WebViewProviderSmokeTest
-            smoke_status=$?
-            if [[ "$smoke_status" -eq 0 ]]; then
-              ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.browser
-              probe_status=$?
-            else
-              probe_status="$smoke_status"
-            fi
-            adb logcat -b all -d -v threadtime > artifacts/webview/logcat-all.txt 2>&1 || true
-            adb logcat -b crash -d -v threadtime > artifacts/webview/logcat-crash.txt 2>&1 || true
-            adb shell dumpsys webviewupdate > artifacts/webview/webview-provider.txt 2>&1 || true
-            adb shell dumpsys activity lastanr > artifacts/webview/last-anr.txt 2>&1 || true
-            if [[ "$probe_status" -ne 0 ]]; then
-              timeout 180 adb bugreport artifacts/webview/bugreport.zip || true
-            fi
-            exit "$probe_status"
+            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.browser
+      - name: Capture WebView emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/webview
+          adb logcat -b all -d -v threadtime > artifacts/webview/logcat-all.txt 2>&1 || true
+          adb logcat -b crash -d -v threadtime > artifacts/webview/logcat-crash.txt 2>&1 || true
+          adb shell dumpsys webviewupdate > artifacts/webview/webview-provider.txt 2>&1 || true
+          adb shell dumpsys activity lastanr > artifacts/webview/last-anr.txt 2>&1 || true
+          if [[ "${{ steps.webview-instrumentation.outcome }}" == "failure" ]] && adb get-state >/dev/null 2>&1; then
+            timeout 180 adb bugreport artifacts/webview/bugreport.zip || true
+          fi
       - name: Report skipped WebView diagnostics
         if: steps.kvm.outputs.available != 'true'
-        run: echo "WebView diagnostics were not run because this runner has no usable /dev/kvm. This does not affect the independent Queue/UIDT verification job." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "WebView diagnostics were not run because this runner has no usable /dev/kvm. Queue/UIDT verification remains an independent required job." >> "$GITHUB_STEP_SUMMARY"
       - name: Upload WebView diagnostic reports
         if: always()
         uses: actions/upload-artifact@v4
