@@ -5,6 +5,10 @@ import android.content.Intent
 import android.os.Environment
 import java.io.File
 import android.util.Base64
+import com.rain.browser.data.AudioRecord
+import com.rain.browser.data.AudioRepository
+import com.rain.browser.data.AudioStatus
+import com.rain.browser.data.QueueMediaType
 import com.rain.browser.data.DownloadQueueRepository
 import com.rain.browser.data.QueueEngine
 import com.rain.browser.data.QueueTask
@@ -89,6 +93,41 @@ class DownloadQueueManager(
         return task
     }
 
+    internal fun enqueueAudio(
+        record: AudioRecord,
+        sourceUrl: String,
+        userAgent: String,
+        requestContext: AuthorizedMediaRequestContext?
+    ): QueueTask {
+        require(record.authorizationConfirmed)
+        require(record.sourceReference == AudioRepository(storage, File(
+            context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: throw IllegalStateException("RAIN audio storage is unavailable."),
+            "RAIN"
+        )).redactedSourceReference(sourceUrl))
+        val task = queueRepository.enqueue(
+            videoId = record.id,
+            engine = QueueEngine.AUDIO,
+            selectionFingerprint = sha256("direct-audio-v1"),
+            selectionData = "",
+            sourceFingerprint = sha256(record.sourceReference),
+            stagingPath = "",
+            finalPath = "",
+            mediaType = QueueMediaType.AUDIO,
+            mediaId = record.id
+        )
+        if (task.state in RESUMABLE_QUEUE_STATES &&
+            task.state != com.rain.browser.data.QueueTaskState.QUEUED
+        ) {
+            check(queueRepository.retry(task.taskId)) { "Unable to resume the Audio queue task." }
+        }
+        DownloadQueueRequestContextRegistry.putAudio(
+            record.id,
+            AudioQueueRequest(sourceUrl, userAgent, requestContext)
+        )
+        scheduleQueue(context)
+        return task
+    }
+
     private fun encodeSelection(selection: HlsStreamSelection?): String {
         if (selection == null) return ""
         val fields = listOf(
@@ -121,16 +160,29 @@ class DownloadQueueManager(
         fun resumeTask(context: Context, videoId: String): Boolean {
             val directRequest = DownloadQueueRequestContextRegistry.direct(videoId)
             val hlsRequest = DownloadQueueRequestContextRegistry.hls(videoId)
-            if (directRequest == null && hlsRequest == null) return false
+            val audioRequest = DownloadQueueRequestContextRegistry.audio(videoId)
+            if (directRequest == null && hlsRequest == null && audioRequest == null) return false
 
             val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return false
             val storage = SqliteStorage(context.applicationContext)
             try {
                 val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val musicDirectory = appContextMusicDirectory(appContext)
+                val audioRepository = musicDirectory?.let { AudioRepository(storage, File(it, "RAIN")) }
                 val queueRepository = DownloadQueueRepository(storage)
                 val task = queueRepository.list().firstOrNull {
-                    it.videoId == videoId && it.state in RESUMABLE_QUEUE_STATES
+                    it.mediaId == videoId && it.state in RESUMABLE_QUEUE_STATES
                 } ?: return false
+                if (task.mediaType == QueueMediaType.AUDIO) {
+                    val music = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: return false
+                    val audioRepository = AudioRepository(storage, File(music, "RAIN"))
+                    val audioRecord = audioRepository.get(videoId) ?: return false
+                    if (audioRecord.status in setOf(AudioStatus.PAUSED, AudioStatus.PAUSED_STORAGE, AudioStatus.CANCELED, AudioStatus.FAILED, AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED)) {
+                        if (audioRepository.resetForRetry(videoId) == null) return false
+                    }
+                    if (task.state != com.rain.browser.data.QueueTaskState.QUEUED && !queueRepository.retry(task.taskId)) return false
+                    return runCatching { DownloadQueueJobService.schedule(context); true }.getOrDefault(false)
+                }
                 val record = videoRepository.get(videoId) ?: return false
                 if (record.status in setOf(
                         com.rain.browser.data.VideoStatus.PAUSED,
@@ -198,21 +250,48 @@ class DownloadQueueManager(
             }
         }
 
+        fun markAudioPlayerReady(context: Context, audioId: String) {
+            val musicDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: return
+            val storage = SqliteStorage(context.applicationContext)
+            try {
+                val audioRepository = AudioRepository(storage, File(musicDirectory, "RAIN"))
+                if (audioRepository.get(audioId)?.status != AudioStatus.READY) return
+                DownloadQueueRepository(storage).list().filter {
+                    it.mediaType == QueueMediaType.AUDIO && it.mediaId == audioId
+                }.forEach { task ->
+                    DownloadQueueRepository(storage).markReadyAfterPlayerValidation(task.taskId, task.generation)
+                }
+            } finally {
+                storage.close()
+            }
+        }
+
         fun reconcilePlayerReady(context: Context) {
             val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: return
             val storage = SqliteStorage(context.applicationContext)
             try {
                 val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val musicDirectory = appContextMusicDirectory(context)
+                val audioRepository = musicDirectory?.let { AudioRepository(storage, File(it, "RAIN")) }
+                val pendingAudioIds = audioRepository?.list(AudioStatus.PENDING_PLAYER_VALIDATION)?.mapTo(mutableSetOf()) { it.id }.orEmpty()
+                val readyAudioIds = audioRepository?.list(AudioStatus.READY)?.mapTo(mutableSetOf()) { it.id }.orEmpty()
                 val pendingIds = videoRepository.list(com.rain.browser.data.VideoStatus.PENDING_PLAYER_VALIDATION)
                     .mapTo(mutableSetOf()) { it.id }
                 val readyIds = videoRepository.list(com.rain.browser.data.VideoStatus.READY)
                     .mapTo(mutableSetOf()) { it.id }
-                if (pendingIds.isEmpty() && readyIds.isEmpty()) return
+                if (pendingIds.isEmpty() && readyIds.isEmpty() && pendingAudioIds.isEmpty() && readyAudioIds.isEmpty()) return
                 val queueRepository = DownloadQueueRepository(storage)
                 queueRepository.list().forEach { task ->
-                    when (task.videoId) {
-                        in pendingIds -> queueRepository.markPendingPlayerValidation(task.taskId, task.generation)
-                        in readyIds -> queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                    if (task.mediaType == QueueMediaType.AUDIO) {
+                        when (task.mediaId) {
+                            in pendingAudioIds -> queueRepository.markPendingPlayerValidation(task.taskId, task.generation)
+                            in readyAudioIds -> queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                        }
+                    } else {
+                        when (task.mediaId) {
+                            in pendingIds -> queueRepository.markPendingPlayerValidation(task.taskId, task.generation)
+                            in readyIds -> queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                        }
                     }
                 }
             } finally {
@@ -244,14 +323,35 @@ class DownloadQueueManager(
                 )
 
                 queueRepository.list(interruptedStates).forEach { task ->
-                    val hasRequestContext = when (task.engine) {
-                        QueueEngine.DIRECT -> DownloadQueueRequestContextRegistry.direct(task.videoId) != null
-                        QueueEngine.HLS -> DownloadQueueRequestContextRegistry.hls(task.videoId) != null
+                    val hasRequestContext = if (task.mediaType == QueueMediaType.AUDIO) {
+                        DownloadQueueRequestContextRegistry.audio(task.mediaId) != null
+                    } else when (task.engine) {
+                        QueueEngine.DIRECT -> DownloadQueueRequestContextRegistry.direct(task.mediaId) != null
+                        QueueEngine.HLS -> DownloadQueueRequestContextRegistry.hls(task.mediaId) != null
+                        QueueEngine.DASH -> DownloadQueueRequestContextRegistry.dash(task.mediaId) != null
+                        QueueEngine.AUDIO -> false
                     }
                     if (hasRequestContext) return@forEach
 
                     val current = queueRepository.get(task.taskId) ?: return@forEach
-                    val record = videoRepository.get(task.videoId) ?: return@forEach
+                    if (task.mediaType == QueueMediaType.AUDIO) {
+                        val audio = audioRepository?.get(task.mediaId) ?: run {
+                            queueRepository.transition(current.taskId, current.state, com.rain.browser.data.QueueTaskState.FAILED, current.generation, safeErrorCode = "AUDIO_RECORD_MISSING")
+                            return@forEach
+                        }
+                        when (audio.status) {
+                            AudioStatus.READY -> { queueRepository.markReadyAfterPlayerValidation(task.taskId, current.generation); return@forEach }
+                            AudioStatus.PENDING_PLAYER_VALIDATION -> { queueRepository.markPendingPlayerValidation(task.taskId, current.generation); return@forEach }
+                            AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED -> Unit
+                            else -> audioRepository.markNeedsAuthorization(audio.id)
+                        }
+                        val latest = queueRepository.get(task.taskId) ?: return@forEach
+                        if (latest.state != com.rain.browser.data.QueueTaskState.NEEDS_AUTHORIZATION) {
+                            queueRepository.transition(latest.taskId, latest.state, com.rain.browser.data.QueueTaskState.NEEDS_AUTHORIZATION, latest.generation, safeErrorCode = "PROCESS_RESTART_AUTH_REQUIRED")
+                        }
+                        return@forEach
+                    }
+                    val record = videoRepository.get(task.mediaId) ?: return@forEach
                     when (record.status) {
                         com.rain.browser.data.VideoStatus.READY -> {
                             queueRepository.markReadyAfterPlayerValidation(task.taskId, current.generation)
@@ -267,7 +367,8 @@ class DownloadQueueManager(
                         com.rain.browser.data.VideoStatus.DOWNLOADING,
                         com.rain.browser.data.VideoStatus.VERIFYING -> when (task.engine) {
                             QueueEngine.HLS -> videoRepository.markHlsNeedsAuthorization(record.id)
-                            QueueEngine.DIRECT -> videoRepository.markNeedsAuthorization(record.id)
+                            QueueEngine.DIRECT, QueueEngine.DASH -> videoRepository.markNeedsAuthorization(record.id)
+                            QueueEngine.AUDIO -> Unit
                         }
                         else -> return@forEach
                     }
@@ -312,6 +413,12 @@ internal data class DirectQueueRequest(
     val requestContext: AuthorizedMediaRequestContext?
 )
 
+internal data class AudioQueueRequest(
+    val sourceUrl: String,
+    val userAgent: String,
+    val requestContext: AuthorizedMediaRequestContext?
+)
+
 internal data class HlsQueueRequest(
     val sourceUrl: String,
     val selection: HlsStreamSelection?,
@@ -322,27 +429,45 @@ internal data class HlsQueueRequest(
 internal object DownloadQueueRequestContextRegistry {
     private val directRequests = ConcurrentHashMap<String, DirectQueueRequest>()
     private val hlsRequests = ConcurrentHashMap<String, HlsQueueRequest>()
+    private val audioRequests = ConcurrentHashMap<String, AudioQueueRequest>()
+    private val dashRequests = ConcurrentHashMap<String, DashQueueRequest>()
 
     fun putDirect(videoId: String, request: DirectQueueRequest) {
         hlsRequests.remove(videoId)
+        audioRequests.remove(videoId)
+        dashRequests.remove(videoId)
         directRequests[videoId] = request
     }
 
     fun putHls(videoId: String, request: HlsQueueRequest) {
         directRequests.remove(videoId)
+        audioRequests.remove(videoId)
+        dashRequests.remove(videoId)
         hlsRequests[videoId] = request
     }
 
+    fun putAudio(audioId: String, request: AudioQueueRequest) {
+        directRequests.remove(audioId)
+        hlsRequests.remove(audioId)
+        dashRequests.remove(audioId)
+        audioRequests[audioId] = request
+    }
+
+    fun audio(audioId: String): AudioQueueRequest? = audioRequests[audioId]
     fun direct(videoId: String): DirectQueueRequest? = directRequests[videoId]
     fun hls(videoId: String): HlsQueueRequest? = hlsRequests[videoId]
 
     fun remove(videoId: String) {
         directRequests.remove(videoId)
         hlsRequests.remove(videoId)
+        audioRequests.remove(videoId)
+        dashRequests.remove(videoId)
     }
 
     fun clear() {
         directRequests.clear()
         hlsRequests.clear()
+        audioRequests.clear()
+        dashRequests.clear()
     }
 }
