@@ -22,7 +22,7 @@ object AudioContainerValidator {
         raw.substringBefore(';').trim().lowercase(Locale.ROOT)
     ) {
         "audio/mpeg", "audio/mp3", "audio/x-mp3" -> "audio/mpeg"
-        "audio/aac", "audio/x-aac", "audio/aacp" -> "audio/aac"
+        "audio/aac", "audio/x-aac" -> "audio/aac"
         "audio/mp4", "audio/m4a", "audio/x-m4a" -> "audio/mp4"
         else -> null
     }
