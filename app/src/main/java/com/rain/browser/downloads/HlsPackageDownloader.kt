@@ -188,7 +188,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         streams.forEach { stream ->
             cancellation.throwIfCancelled()
             val fetched = retryHlsNetworkOperation(cancellation) {
-                HlsPlaylistFetcher.fetch(stream.sourceUrl, requestHeadersFor(stream.sourceUrl))
+                HlsPlaylistFetcher.fetch(stream.sourceUrl, requestHeadersFor = requestHeadersFor)
             }
             val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
             require(parsed is HlsParsedPlaylist.Media && parsed.endList) {
@@ -418,7 +418,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             streams.forEach { stream ->
                 cancellation.throwIfCancelled()
                 val fetched = retryHlsNetworkOperation(cancellation) {
-                    HlsPlaylistFetcher.fetch(stream.sourceUrl, requestHeadersFor(stream.sourceUrl))
+                    HlsPlaylistFetcher.fetch(stream.sourceUrl, requestHeadersFor = requestHeadersFor)
                 }
                 val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
                 require(parsed is HlsParsedPlaylist.Media) {
@@ -577,7 +577,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         }
         cancellation.throwIfCancelled()
         val fetched = retryHlsNetworkOperation(cancellation) {
-            HlsPlaylistFetcher.fetch(sourceUrl, requestHeadersFor(sourceUrl))
+            HlsPlaylistFetcher.fetch(sourceUrl, requestHeadersFor = requestHeadersFor)
         }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val master = parsed as? HlsParsedPlaylist.Master
