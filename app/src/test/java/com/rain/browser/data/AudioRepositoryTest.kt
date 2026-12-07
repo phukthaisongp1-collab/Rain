@@ -40,7 +40,7 @@ class AudioRepositoryTest {
 
     @Test
     fun enqueuePersistsOnlyRedactedSourceReferenceAndExplicitAuthorization() {
-        val source = "https://cdn.example/audio/track.mp3?token=private-signed-value&session=secret"
+        val source = "https://cdn.example/private-path-secret/audio/track.mp3?token=private-signed-value&session=secret"
         val record = repository.enqueue(
             sourceUrl = source,
             title = "Sample audio",
@@ -54,6 +54,8 @@ class AudioRepositoryTest {
         assertTrue(record.sourceReference.contains("rain_source="))
         assertFalse(record.sourceReference.contains("private-signed-value"))
         assertFalse(record.sourceReference.contains("session=secret"))
+        assertFalse(record.sourceReference.contains("private-path-secret"))
+        assertTrue(record.sourceReference.contains("/__rain_audio_source__"))
         assertEquals(record.id, repository.findBySource(source).single().id)
         assertEquals(1, repository.list().size)
     }
