@@ -134,7 +134,20 @@ class VideoRepository(
         list().filter { it.mimeType == HLS_MEDIA_MIME_TYPE && !isRedactedSourceReference(it.url) }
             .forEach { record ->
                 val redacted = runCatching { redactedSourceReference(record.url) }.getOrNull() ?: return@forEach
-                if (updateSourceReference(record.id, redacted) != null) updated++
+                val requiresAuthorization = record.status in setOf(
+                    VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING
+                )
+                val migrated = record.copy(
+                    url = redacted,
+                    status = if (requiresAuthorization) VideoStatus.NEEDS_AUTHORIZATION else record.status,
+                    downloadId = if (requiresAuthorization) null else record.downloadId,
+                    lastError = if (requiresAuthorization) {
+                        "HLS source authorization must be refreshed before resuming."
+                    } else record.lastError,
+                    updatedAt = System.currentTimeMillis()
+                )
+                persist(migrated)
+                updated++
             }
         return updated
     }
