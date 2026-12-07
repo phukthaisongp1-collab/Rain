@@ -448,6 +448,13 @@ class VideoLibraryActivity : Activity() {
                             val result = runCatching {
                                 val sourceUrl = record.url
                                 val sourceReference = repository.redactedSourceReference(sourceUrl)
+                                val hlsSelection = if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
+                                    val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+                                        ?: throw IllegalStateException("พื้นที่เก็บวิดีโอไม่พร้อมใช้งาน")
+                                    HlsPackageDownloader(File(movies, "RAIN"))
+                                        .loadPersistedSelection(record.id)
+                                        ?: throw IllegalStateException("กรุณาเปิดหน้าเว็บต้นทางและเลือกคุณภาพ HLS อีกครั้ง")
+                                } else null
                                 val queued = repository.resetForRetry(record.id)
                                     ?: throw IllegalStateException("ไม่สามารถเตรียมรายการสำหรับลองใหม่ได้")
                                 val safeRecord = repository.updateSourceReference(queued.id, sourceReference)
@@ -456,12 +463,7 @@ class VideoLibraryActivity : Activity() {
                                 try {
                                     val queueManager = DownloadQueueManager(this@VideoLibraryActivity, queueStorage, repository)
                                     if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
-                                        val movies = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-                                            ?: throw IllegalStateException("พื้นที่เก็บวิดีโอไม่พร้อมใช้งาน")
-                                        val selection = HlsPackageDownloader(File(movies, "RAIN"))
-                                            .loadPersistedSelection(record.id)
-                                            ?: throw IllegalStateException("กรุณาเปิดหน้าเว็บต้นทางและเลือกคุณภาพ HLS อีกครั้ง")
-                                        queueManager.enqueueHls(safeRecord, sourceUrl, selection, null)
+                                        queueManager.enqueueHls(safeRecord, sourceUrl, hlsSelection!!, null)
                                     } else {
                                         queueManager.enqueueDirect(
                                             safeRecord,
