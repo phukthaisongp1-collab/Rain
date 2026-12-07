@@ -383,7 +383,11 @@ class VideoLibraryActivity : Activity() {
             }
             if (record.mimeType != HLS_MEDIA_MIME_TYPE &&
                 record.url.contains("rain_source=") &&
-                record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
+                record.status in setOf(
+                    VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.PAUSED,
+                    VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION,
+                    VideoStatus.SOURCE_EXPIRED
+                )
             ) {
                 row.addView(Button(this).apply {
                     styleNeonButton(this)
@@ -422,7 +426,11 @@ class VideoLibraryActivity : Activity() {
                 })
             }
             if (record.mimeType == HLS_MEDIA_MIME_TYPE &&
-                record.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING)
+                record.status in setOf(
+                    VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.PAUSED,
+                    VideoStatus.PAUSED_STORAGE, VideoStatus.NEEDS_AUTHORIZATION,
+                    VideoStatus.SOURCE_EXPIRED
+                )
             ) {
                 row.addView(Button(this).apply {
                 styleNeonButton(this)
