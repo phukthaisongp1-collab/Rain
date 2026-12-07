@@ -112,6 +112,13 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         db.execSQL("CREATE INDEX IF NOT EXISTS queue_tasks_schedule_idx ON queue_tasks(state, created_at ASC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS queue_tasks_video_idx ON queue_tasks(video_id)")
         db.execSQL(
+            """CREATE UNIQUE INDEX IF NOT EXISTS queue_tasks_active_video_idx
+                ON queue_tasks(video_id)
+                WHERE state IN ('QUEUED', 'SCHEDULED', 'RUNNING', 'PAUSING', 'PAUSED',
+                    'WAITING_FOR_NETWORK', 'NEEDS_AUTHORIZATION', 'RETRY_WAIT',
+                    'VERIFYING', 'PENDING_PLAYER_VALIDATION', 'PAUSED_STORAGE')""".trimIndent()
+        )
+        db.execSQL(
             """CREATE UNIQUE INDEX IF NOT EXISTS queue_tasks_active_fingerprint_idx
                 ON queue_tasks(engine, source_fingerprint, selection_fingerprint)
                 WHERE state IN ('QUEUED', 'SCHEDULED', 'RUNNING', 'PAUSING', 'PAUSED',
