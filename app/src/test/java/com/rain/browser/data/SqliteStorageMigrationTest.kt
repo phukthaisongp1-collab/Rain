@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 class SqliteStorageMigrationTest {
 
     @Test
-    fun versionNineUpgradeAddsQueueSchemaWithoutDroppingExistingBookmarks() {
+    fun versionNineUpgradeAddsQueueAndAudioSchemaWithoutDroppingExistingBookmarks() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val databaseName = "rain_browser.db"
         context.deleteDatabase(databaseName)
@@ -47,7 +47,7 @@ class SqliteStorageMigrationTest {
         val storage = SqliteStorage(context)
         try {
             val database = storage.readableDatabase
-            assertEquals(10, database.version)
+            assertEquals(11, database.version)
 
             database.query(
                 "bookmarks",
@@ -74,6 +74,19 @@ class SqliteStorageMigrationTest {
             ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("queue_tasks", cursor.getString(0))
+            }
+
+            database.query(
+                "sqlite_master",
+                arrayOf("name"),
+                "type = ? AND name = ?",
+                arrayOf("table", "audio_records"),
+                null,
+                null,
+                null
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("audio_records", cursor.getString(0))
             }
         } finally {
             storage.close()
