@@ -1,6 +1,6 @@
 package com.rain.browser.downloads
 
-import android.app.JobInfo
+import android.app.job.JobInfo
 import android.content.ComponentName
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
