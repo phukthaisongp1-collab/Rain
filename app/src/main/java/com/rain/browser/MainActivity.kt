@@ -330,6 +330,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                 // Reconcile direct DownloadManager requests on every startup, even when
                 // HLS transfers also need an explicit resume prompt.
                 runCatching { coordinator.reconcileAll() }
+                runCatching { DownloadQueueManager.reconcilePlayerReady(applicationContext) }
 
                 val bootInterruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
                     videoRepository?.get(id)?.takeIf {
