@@ -10,6 +10,64 @@ import org.junit.Test
 class HlsStreamSelectionTest {
 
     @Test
+    fun persistsOnlyOpaqueSelectionIdsAndReloadsThemForRecovery() {
+        val managedRoot = java.nio.file.Files.createTempDirectory("rain-hls-selection").toFile()
+        try {
+            val selection = HlsStreamSelection(
+                variantId = "0123456789abcdef0123456789abcdef",
+                audioRenditionId = "abcdef0123456789abcdef0123456789",
+                subtitleRenditionId = null
+            )
+            val downloader = HlsPackageDownloader(managedRoot)
+            downloader.persistSelection("record-1", selection)
+
+            assertEquals(selection, downloader.loadPersistedSelection("record-1"))
+            val saved = java.io.File(managedRoot, "rain-hls-record-1/selection.properties").readText()
+            assertTrue(saved.contains(selection.variantId))
+            assertTrue(saved.contains(selection.audioRenditionId!!))
+            assertTrue(!saved.contains("https://"))
+            assertTrue(!saved.contains("token="))
+        } finally {
+            managedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun refusesToReplacePersistedSelectionWithDifferentTracks() {
+        val managedRoot = java.nio.file.Files.createTempDirectory("rain-hls-selection-mismatch").toFile()
+        try {
+            val downloader = HlsPackageDownloader(managedRoot)
+            downloader.persistSelection(
+                "record-2",
+                HlsStreamSelection("0123456789abcdef0123456789abcdef")
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                downloader.persistSelection(
+                    "record-2",
+                    HlsStreamSelection("abcdef0123456789abcdef0123456789")
+                )
+            }
+        } finally {
+            managedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsInterruptedSelectionMetadataDuringRecovery() {
+        val managedRoot = java.nio.file.Files.createTempDirectory("rain-hls-selection-part").toFile()
+        try {
+            val packageDirectory = java.io.File(managedRoot, "rain-hls-record-3")
+            assertTrue(packageDirectory.mkdirs())
+            java.io.File(packageDirectory, "selection.properties.part").writeText("partial")
+            assertThrows(IllegalArgumentException::class.java) {
+                HlsPackageDownloader(managedRoot).loadPersistedSelection("record-3")
+            }
+        } finally {
+            managedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
     fun variantIdentityIsStableAndChangesWhenManifestEntryChanges() {
         val first = HlsVariant(
             url = "https://media.example/720.m3u8?sig=one",
