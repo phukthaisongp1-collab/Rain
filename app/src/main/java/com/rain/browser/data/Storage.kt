@@ -22,6 +22,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         db.execSQL("CREATE TABLE resume (id TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL, position_ms INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE settings (id TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
         createVideosTable(db)
+        createAudioTable(db)
         createBookmarkFoldersTable(db)
         createSavedPagesTable(db)
         createRecentlyClosedTable(db)
@@ -29,6 +30,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         createDismissedDownloadsTable(db)
         createTabGroupsTable(db)
         createQueueTasksTable(db)
+        createQueueMediaColumns(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -60,6 +62,10 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         if (oldVersion < 10) {
             createQueueTasksTable(db)
         }
+        if (oldVersion < 11) {
+            createAudioTable(db)
+            createQueueMediaColumns(db)
+        }
     }
 
     private fun createSavedPagesTable(db: SQLiteDatabase) {
@@ -83,11 +89,70 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         db.execSQL("CREATE TABLE IF NOT EXISTS tab_groups (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL)")
     }
 
+    private fun createAudioTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS audio_records (
+                id TEXT PRIMARY KEY NOT NULL,
+                source_reference TEXT NOT NULL,
+                title TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                container TEXT NOT NULL DEFAULT '',
+                codec TEXT NOT NULL DEFAULT '',
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                bytes_downloaded INTEGER NOT NULL DEFAULT 0,
+                file_path TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL,
+                downloaded_at INTEGER NOT NULL DEFAULT 0,
+                expires_at INTEGER,
+                is_liked INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT NOT NULL DEFAULT '',
+                etag TEXT NOT NULL DEFAULT '',
+                last_modified TEXT NOT NULL DEFAULT '',
+                checksum_sha256 TEXT NOT NULL DEFAULT '',
+                authorization_confirmed INTEGER NOT NULL DEFAULT 0,
+                playback_position_ms INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS audio_records_status_created_idx ON audio_records(status, created_at DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS audio_records_expiry_idx ON audio_records(is_liked, expires_at)")
+    }
+
+    private fun createQueueMediaColumns(db: SQLiteDatabase) {
+        if (!hasColumn(db, "queue_tasks", "media_type")) {
+            db.execSQL("ALTER TABLE queue_tasks ADD COLUMN media_type TEXT NOT NULL DEFAULT 'VIDEO'")
+        }
+        if (!hasColumn(db, "queue_tasks", "media_id")) {
+            db.execSQL("ALTER TABLE queue_tasks ADD COLUMN media_id TEXT NOT NULL DEFAULT ''")
+        }
+        db.execSQL("UPDATE queue_tasks SET media_type = 'VIDEO', media_id = video_id WHERE media_id = ''")
+        db.execSQL(
+            """CREATE UNIQUE INDEX IF NOT EXISTS queue_tasks_active_media_idx
+                ON queue_tasks(media_type, media_id)
+                WHERE state IN ('QUEUED', 'SCHEDULED', 'RUNNING', 'PAUSING', 'PAUSED',
+                    'WAITING_FOR_NETWORK', 'NEEDS_AUTHORIZATION', 'RETRY_WAIT',
+                    'VERIFYING', 'PENDING_PLAYER_VALIDATION', 'PAUSED_STORAGE')""".trimIndent()
+        )
+    }
+
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+        db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIndex) == column) return@use true
+            }
+            false
+        }
+
     private fun createQueueTasksTable(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE IF NOT EXISTS queue_tasks (
                 task_id TEXT PRIMARY KEY NOT NULL,
                 video_id TEXT NOT NULL,
+                media_type TEXT NOT NULL DEFAULT 'VIDEO',
+                media_id TEXT NOT NULL DEFAULT '',
                 engine TEXT NOT NULL,
                 state TEXT NOT NULL,
                 selection_fingerprint TEXT NOT NULL,
@@ -111,6 +176,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS queue_tasks_schedule_idx ON queue_tasks(state, created_at ASC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS queue_tasks_video_idx ON queue_tasks(video_id)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS queue_tasks_active_media_idx ON queue_tasks(media_type, media_id) WHERE state IN ('QUEUED', 'SCHEDULED', 'RUNNING', 'PAUSING', 'PAUSED', 'WAITING_FOR_NETWORK', 'NEEDS_AUTHORIZATION', 'RETRY_WAIT', 'VERIFYING', 'PENDING_PLAYER_VALIDATION', 'PAUSED_STORAGE')")
         db.execSQL(
             """CREATE UNIQUE INDEX IF NOT EXISTS queue_tasks_active_video_idx
                 ON queue_tasks(video_id)
@@ -218,7 +284,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     private companion object {
         const val DATABASE_NAME = "rain_browser.db"
-        const val DATABASE_VERSION = 10
-        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed", "tab_session", "dismissed_downloads", "tab_groups", "queue_tasks")
+        const val DATABASE_VERSION = 11
+        val ALLOWED_TABLES = setOf("bookmarks", "bookmark_folders", "history", "resume", "settings", "videos", "saved_pages", "recently_closed", "tab_session", "dismissed_downloads", "tab_groups", "queue_tasks", "audio_records")
     }
 }
