@@ -1196,7 +1196,10 @@ class MainActivity : Activity(), WebViewCallbacks {
     private fun findExistingVideo(repository: VideoRepository, sourceUrl: String): VideoRecord? {
         val matches = repository.findByUrl(sourceUrl)
         val active = matches.firstOrNull {
-            it.status in setOf(VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING)
+            it.status in setOf(
+                VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING,
+                VideoStatus.PENDING_PLAYER_VALIDATION
+            )
         }
         if (active != null) return active
 
