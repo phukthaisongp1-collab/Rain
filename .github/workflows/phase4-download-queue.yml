@@ -1,3 +1,4 @@
+# Consecutive-green acceptance verification: run 3 after two complete passes.
 name: Phase 4 Download Queue Verification
 
 on:
