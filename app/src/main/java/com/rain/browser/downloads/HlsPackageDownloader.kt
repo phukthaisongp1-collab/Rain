@@ -175,7 +175,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         selection: HlsStreamSelection? = null,
         onProgress: (Progress) -> Unit = {}
     ): Result {
-        val (directory, streams, master) = prepare(recordId, sourceUrl, cancellation, selection = selection)
+        val (directory, streams, master) = prepare(
+            recordId, sourceUrl, cancellation, preserveExisting = true, selection = selection
+        )
         markVodCaptureIntent(recordId)
         require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
         var bytes = 0L
@@ -258,6 +260,19 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         val destination = File(directory, "selection.properties")
         require(ManagedVideoPathPolicy.isManagedFile(directory, destination)) {
             "HLS selection metadata path is unsafe."
+        }
+        if (destination.exists()) {
+            val existing = loadPersistedSelection(recordId)
+            require(existing == selection) {
+                "The selected HLS streams differ from the existing package. RAIN will not mix tracks."
+            }
+        } else {
+            val preexistingAssets = directory.listFiles().orEmpty().filter {
+                it.name != "selection.properties.part"
+            }
+            require(preexistingAssets.isEmpty()) {
+                "An existing HLS package has no trusted stream selection; reset the task before retrying."
+            }
         }
         val temporary = File(directory, "selection.properties.part")
         val properties = Properties().apply {
@@ -609,6 +624,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             }
         }
         ensurePackageDirectory(managedDirectory, directory)
+        if (selection != null) persistSelection(recordId, selection)
         if (preserveExisting) {
             directory.walkTopDown().filter {
                 it.isFile && (it.name.endsWith(".part", true) || it.name.endsWith(".tmp", true))
