@@ -68,6 +68,31 @@ internal object HlsAuthorizedRequestHeaders {
         "referer" to 2_048
     )
 
+    fun forTarget(
+        headers: Map<String, String>,
+        initialUrl: String,
+        targetUrl: String
+    ): Map<String, String> {
+        val sanitized = sanitize(headers)
+        val initial = parseOrigin(initialUrl) ?: return sanitized.filterKeys { it.equals("User-Agent", true) }
+        val target = parseOrigin(targetUrl) ?: return sanitized.filterKeys { it.equals("User-Agent", true) }
+        return if (initial == target) sanitized
+        else sanitized.filterKeys { it.equals("User-Agent", true) }
+    }
+
+    private fun parseOrigin(rawUrl: String): String? {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+        if (scheme !in setOf("http", "https") || uri.rawUserInfo != null) return null
+        val port = when {
+            uri.port >= 0 -> uri.port
+            scheme == "https" -> 443
+            else -> 80
+        }
+        return "$scheme://$host:$port"
+    }
+
     fun sanitize(headers: Map<String, String>): Map<String, String> {
         val result = linkedMapOf<String, String>()
         headers.forEach { (rawName, rawValue) ->
