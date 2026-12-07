@@ -12,6 +12,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
+import com.rain.browser.data.AudioRepository
+import com.rain.browser.data.AudioStatus
+import com.rain.browser.data.QueueMediaType
 import com.rain.browser.data.DownloadQueueRepository
 import com.rain.browser.data.QueueEngine
 import com.rain.browser.data.QueueTask
@@ -34,6 +37,8 @@ class DownloadQueueJobService : JobService() {
     private val queueController = Executors.newSingleThreadExecutor()
     private val transferWorkers = Executors.newFixedThreadPool(DownloadQueueRepository.GLOBAL_CONCURRENCY_LIMIT)
     private val hlsCancellations = ConcurrentHashMap<String, HlsDownloadCancellation>()
+    private val audioCancellations = ConcurrentHashMap<String, MediaRequestCancellation>()
+    private val activeAudioIds = ConcurrentHashMap.newKeySet<String>()
     private val activeDirectIds = ConcurrentHashMap.newKeySet<String>()
 
     private lateinit var storage: SqliteStorage
@@ -43,6 +48,9 @@ class DownloadQueueJobService : JobService() {
     private lateinit var notificationManager: NotificationManager
     private lateinit var directCoordinator: VideoDownloadCoordinator
     private lateinit var hlsEngine: HlsDownloadEngine
+    private var audioRepository: AudioRepository? = null
+    private var audioEngine: DirectAudioDownloadEngine? = null
+    private var audioManagedDirectory: File? = null
 
     @Volatile private var shuttingDown = false
     @Volatile private var activeParameters: JobParameters? = null
@@ -58,6 +66,11 @@ class DownloadQueueJobService : JobService() {
         queueRepository = DownloadQueueRepository(storage)
         directCoordinator = VideoDownloadCoordinator(this, videoRepository, managedDirectory)
         hlsEngine = HlsDownloadEngine(videoRepository, managedDirectory)
+        getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { musicDirectory ->
+            audioManagedDirectory = File(musicDirectory, "RAIN")
+            audioRepository = AudioRepository(storage, audioManagedDirectory!!)
+            audioEngine = DirectAudioDownloadEngine(audioRepository!!, audioManagedDirectory!!)
+        }
         notificationManager = getSystemService(NotificationManager::class.java)
         createNotificationChannel()
         activeService = this
@@ -127,10 +140,14 @@ class DownloadQueueJobService : JobService() {
 
     private fun processTask(task: QueueTask) {
         if (shuttingDown) return
+        if (task.mediaType == QueueMediaType.AUDIO) {
+            processAudioTask(task)
+            return
+        }
         val currentTask = queueRepository.get(task.taskId) ?: return
         if (currentTask.state != QueueTaskState.RUNNING) return
 
-        var record = videoRepository.get(task.videoId)
+        var record = videoRepository.get(task.mediaId)
         if (record == null) {
             finishQueueTask(task, QueueTaskState.FAILED, "VIDEO_RECORD_MISSING")
             return
@@ -161,6 +178,8 @@ class DownloadQueueJobService : JobService() {
             val requestAvailable = when (task.engine) {
                 QueueEngine.DIRECT -> DownloadQueueRequestContextRegistry.direct(record.id) != null
                 QueueEngine.HLS -> DownloadQueueRequestContextRegistry.hls(record.id) != null
+                QueueEngine.DASH -> DownloadQueueRequestContextRegistry.dash(record.id) != null
+                QueueEngine.AUDIO -> false
             }
             if (!requestAvailable) {
                 if (task.engine == QueueEngine.HLS) {
@@ -205,12 +224,138 @@ class DownloadQueueJobService : JobService() {
         when (task.engine) {
             QueueEngine.DIRECT -> processDirectTask(task, record)
             QueueEngine.HLS -> processHlsTask(task, record)
+            QueueEngine.DASH -> finishQueueTask(task, QueueTaskState.FAILED, "DASH_ENGINE_NOT_READY")
+            QueueEngine.AUDIO -> finishQueueTask(task, QueueTaskState.FAILED, "AUDIO_MEDIA_TYPE_INVALID")
         }
+    }
+
+    private fun processAudioTask(task: QueueTask) {
+        val repository = audioRepository
+        val engine = audioEngine
+        if (repository == null || engine == null) {
+            finishQueueTask(task, QueueTaskState.PAUSED_STORAGE, "AUDIO_STORAGE_UNAVAILABLE")
+            return
+        }
+        val currentTask = queueRepository.get(task.taskId) ?: return
+        if (currentTask.state != QueueTaskState.RUNNING) return
+        val record = repository.get(task.mediaId)
+        if (record == null) {
+            finishQueueTask(task, QueueTaskState.FAILED, "AUDIO_RECORD_MISSING")
+            return
+        }
+        when (record.status) {
+            AudioStatus.READY -> {
+                queueRepository.markReadyAfterPlayerValidation(task.taskId, currentTask.generation)
+                return
+            }
+            AudioStatus.PENDING_PLAYER_VALIDATION -> {
+                queueRepository.markPendingPlayerValidation(task.taskId, currentTask.generation)
+                return
+            }
+            AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED -> {
+                finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
+                return
+            }
+            AudioStatus.PAUSED_STORAGE -> {
+                finishQueueTask(task, QueueTaskState.PAUSED_STORAGE, "STORAGE_LOW")
+                return
+            }
+            AudioStatus.FAILED_CORRUPTED -> {
+                finishQueueTask(task, QueueTaskState.FAILED_CORRUPTED, "OUTPUT_CORRUPTED")
+                return
+            }
+            AudioStatus.FAILED, AudioStatus.MISSING, AudioStatus.CANCELED -> {
+                finishQueueTask(task, if (record.status == AudioStatus.CANCELED) QueueTaskState.CANCELED else QueueTaskState.FAILED, "AUDIO_TRANSFER_FAILED")
+                return
+            }
+            else -> Unit
+        }
+        val request = DownloadQueueRequestContextRegistry.audio(record.id)
+        if (request == null) {
+            repository.markNeedsAuthorization(record.id)
+            finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_CONTEXT_LOST")
+            return
+        }
+        val cancellation = MediaRequestCancellation()
+        audioCancellations[record.id] = cancellation
+        activeAudioIds.add(record.id)
+        if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) {
+            cancellation.cancel()
+        }
+        try {
+            val expectedPath = File(audioManagedDirectory ?: return, "rain-audio-" + record.id)
+            queueRepository.updatePaths(
+                task.taskId, task.leaseOwner, task.generation,
+                expectedPath.absolutePath + ".part", expectedPath.absolutePath
+            )
+            engine.execute(
+                recordId = record.id,
+                sourceUrl = request.sourceUrl,
+                userAgent = request.userAgent,
+                requestContext = request.requestContext,
+                cancellation = cancellation
+            ) { progress ->
+                queueRepository.checkpoint(
+                    task.taskId, task.leaseOwner, task.generation,
+                    progress.bytes, 0L
+                )
+                updateNotification(progress.record.title, progress.bytes, progress.totalBytes)
+            }
+        } catch (_: Exception) {
+            // The engine persists a sanitized AudioStatus; no raw URL or header is logged.
+        } finally {
+            activeAudioIds.remove(record.id)
+            audioCancellations.remove(record.id, cancellation)
+            if (!retainRequestContext(task)) DownloadQueueRequestContextRegistry.remove(record.id)
+        }
+        finishQueueTaskFromAudio(task, repository.get(record.id) ?: return)
+    }
+
+    private fun finishQueueTaskFromAudio(task: QueueTask, record: com.rain.browser.data.AudioRecord) {
+        val current = queueRepository.get(task.taskId) ?: return
+        if (current.state == QueueTaskState.PAUSING) {
+            if (queueRepository.transition(
+                    task.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
+                    current.generation
+                )
+            ) repositoryMarkPaused(record.id)
+            return
+        }
+        if (current.state != QueueTaskState.RUNNING) return
+        when (record.status) {
+            AudioStatus.PENDING_PLAYER_VALIDATION ->
+                queueRepository.markPendingPlayerValidation(task.taskId, task.generation)
+            AudioStatus.READY ->
+                queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+            AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED ->
+                finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_REQUIRED")
+            AudioStatus.PAUSED_STORAGE ->
+                finishQueueTask(task, QueueTaskState.PAUSED_STORAGE, "STORAGE_LOW")
+            AudioStatus.PAUSED ->
+                finishQueueTask(task, QueueTaskState.PAUSED, "")
+            AudioStatus.CANCELED ->
+                finishQueueTask(task, QueueTaskState.CANCELED, "")
+            AudioStatus.FAILED_CORRUPTED ->
+                finishQueueTask(task, QueueTaskState.FAILED_CORRUPTED, "OUTPUT_CORRUPTED")
+            AudioStatus.FAILED, AudioStatus.MISSING ->
+                finishQueueTask(task, QueueTaskState.FAILED, "AUDIO_TRANSFER_FAILED")
+            else -> Unit
+        }
+    }
+
+    private fun repositoryMarkPaused(audioId: String) {
+        audioRepository?.markPaused(audioId)
     }
 
     private fun retainRequestContext(task: QueueTask): Boolean {
         val state = queueRepository.get(task.taskId)?.state
-        val videoStatus = videoRepository.get(task.videoId)?.status
+        if (task.mediaType == QueueMediaType.AUDIO) {
+            val audioStatus = audioRepository?.get(task.mediaId)?.status
+            return shuttingDown || state in setOf(
+                QueueTaskState.PAUSING, QueueTaskState.PAUSED, QueueTaskState.PAUSED_STORAGE, QueueTaskState.QUEUED
+            ) || audioStatus in setOf(AudioStatus.PAUSED, AudioStatus.PAUSED_STORAGE)
+        }
+        val videoStatus = videoRepository.get(task.mediaId)?.status
         return shuttingDown ||
             state in setOf(
                 QueueTaskState.PAUSING,
@@ -393,6 +538,10 @@ class DownloadQueueJobService : JobService() {
 
     private fun stopActiveTransferInternal(videoId: String): Boolean {
         var stopped = false
+        if (videoId in activeAudioIds) {
+            audioCancellations[videoId]?.cancel()
+            stopped = true
+        }
         if (videoId in activeDirectIds) {
             runCatching { directCoordinator.cancel(videoId) }
             stopped = true
@@ -504,6 +653,7 @@ class DownloadQueueJobService : JobService() {
         val shouldReschedule = DownloadQueueStopPolicy.shouldReschedule(params.stopReason)
         val userStopped = !shouldReschedule
         activeDirectIds.forEach { recordId -> runCatching { directCoordinator.cancel(recordId) } }
+        audioCancellations.values.forEach(MediaRequestCancellation::cancel)
         hlsCancellations.forEach { (recordId, cancellation) ->
             val taskState = queueRepository.list().firstOrNull { it.videoId == recordId }?.state
             if (userStopped || taskState in setOf(QueueTaskState.PAUSING, QueueTaskState.CANCELED)) {
@@ -517,7 +667,32 @@ class DownloadQueueJobService : JobService() {
             QueueTaskState.RUNNING, QueueTaskState.PAUSING, QueueTaskState.VERIFYING
         )).forEach { task ->
             val latest = queueRepository.get(task.taskId) ?: return@forEach
-            val video = videoRepository.get(latest.videoId)
+            if (latest.mediaType == QueueMediaType.AUDIO) {
+                val audio = audioRepository?.get(latest.mediaId)
+                if (latest.state == QueueTaskState.VERIFYING && audio != null) {
+                    when (audio.status) {
+                        AudioStatus.PENDING_PLAYER_VALIDATION -> { queueRepository.markPendingPlayerValidation(latest.taskId, latest.generation); return@forEach }
+                        AudioStatus.READY -> { queueRepository.markReadyAfterPlayerValidation(latest.taskId, latest.generation); return@forEach }
+                        AudioStatus.NEEDS_AUTHORIZATION, AudioStatus.SOURCE_EXPIRED -> {
+                            queueRepository.transition(latest.taskId, QueueTaskState.VERIFYING, QueueTaskState.NEEDS_AUTHORIZATION, latest.generation, safeErrorCode = "AUTHORIZATION_REQUIRED")
+                            return@forEach
+                        }
+                        else -> Unit
+                    }
+                }
+                val pausedAudio = when (latest.state) {
+                    QueueTaskState.RUNNING -> queueRepository.transition(latest.taskId, QueueTaskState.RUNNING, QueueTaskState.PAUSED, latest.generation, workerId = latest.leaseOwner)
+                    QueueTaskState.PAUSING -> queueRepository.transition(latest.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED, latest.generation)
+                    QueueTaskState.VERIFYING -> queueRepository.transition(latest.taskId, QueueTaskState.VERIFYING, QueueTaskState.PAUSED, latest.generation)
+                    else -> false
+                }
+                if (pausedAudio) {
+                    audioRepository?.markPaused(latest.mediaId)
+                    if (!userStopped && latest.state != QueueTaskState.PAUSING) queueRepository.retry(latest.taskId)
+                }
+                return@forEach
+            }
+            val video = videoRepository.get(latest.mediaId)
             if (latest.state == QueueTaskState.VERIFYING && video != null) {
                 when (video.status) {
                     VideoStatus.PENDING_PLAYER_VALIDATION -> {
@@ -571,6 +746,7 @@ class DownloadQueueJobService : JobService() {
     override fun onDestroy() {
         shuttingDown = true
         hlsCancellations.values.forEach(HlsDownloadCancellation::cancel)
+        audioCancellations.values.forEach(MediaRequestCancellation::cancel)
         activeDirectIds.forEach { runCatching { directCoordinator.cancel(it) } }
         queueController.shutdownNow()
         transferWorkers.shutdownNow()
