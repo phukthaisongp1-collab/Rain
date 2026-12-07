@@ -1,7 +1,9 @@
 # SPEC-05B — MPEG-DASH / MPD Offline Download Implementation
 
 **Date:** 2026-12-08  
-**Status:** DRAFT FOR OWNER APPROVAL — implementation NOT authorized  
+**Status:** OWNER APPROVED — IMPLEMENTATION AUTHORIZED (2026-12-08)
+
+**Owner approval record:** The owner explicitly approved implementation of SPEC-05B on 2026-12-08. Implement only the scope and constraints in this SPEC; retain all project-level release, signing, security and QA boundaries.  
 **Repository:** `phukthaisongp1-collab/Rain`  
 **Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
 **Scope dependency:** Phase 5 Audio / DASH Feasibility Technical Assessment  
