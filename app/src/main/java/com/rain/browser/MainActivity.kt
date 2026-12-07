@@ -338,11 +338,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                         it.status in setOf(VideoStatus.CANCELED, VideoStatus.NEEDS_AUTHORIZATION)
                     }
                 }
-                val interruptedAuthorizationRecords = videoRepository?.list().orEmpty().filter {
-                    it.status == VideoStatus.NEEDS_AUTHORIZATION
-                }
-                val interruptedRecords = (bootInterruptedRecords + interruptedAuthorizationRecords)
-                    .distinctBy { it.id }
+                val interruptedRecords = bootInterruptedRecords.distinctBy { it.id }
 
                 if (interruptedRecords.isNotEmpty()) {
                     runOnUiThread {
