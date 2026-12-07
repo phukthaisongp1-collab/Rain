@@ -29,6 +29,7 @@ import com.rain.browser.data.VideoRecord
 import com.rain.browser.data.VideoRepository
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.downloads.HlsPackageValidator
+import com.rain.browser.downloads.DownloadQueueManager
 import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.downloads.VideoChecksum
 import com.rain.browser.downloads.VideoContainerValidator
@@ -319,7 +320,9 @@ class VideoPlayerActivity : Activity() {
                         } else {
                             repository?.markReadyFile(videoId, asset, preparedDurationMs)
                         }
-                        if (ready?.status != VideoStatus.READY) {
+                        if (ready?.status == VideoStatus.READY) {
+                            DownloadQueueManager.markPlayerReady(applicationContext, videoId)
+                        } else {
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
                                     Toast.makeText(
