@@ -21,7 +21,7 @@ class DashPackageValidatorTest {
         try {
             val result = DashPackageValidator().validate(root)
             assertEquals(3, result.files.size)
-            assertEquals(11L, result.totalBytes)
+            assertEquals(root.walkTopDown().filter { it.isFile && it.name != DashPackageValidator.PACKAGE_METADATA_FILE }.sumOf { it.length() }, result.totalBytes)
             assertEquals("record-1", result.packageMetadata.getString("recordId"))
         } finally {
             root.deleteRecursively()
@@ -52,6 +52,7 @@ class DashPackageValidatorTest {
             File(root, DashPackageValidator.MANIFEST_FILE).writeText(
                 """<MPD><SegmentURL media="https://media.example/segment.m4s?token=secret"/></MPD>"""
             )
+            writeMetadata(root, null)
             assertThrows(IllegalArgumentException::class.java) {
                 DashPackageValidator().validate(root)
             }
