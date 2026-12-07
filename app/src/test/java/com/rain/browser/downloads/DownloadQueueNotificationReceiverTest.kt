@@ -103,7 +103,7 @@ class DownloadQueueNotificationReceiverTest {
     }
 
     private fun createRecord(idHint: String) = videoRepository.enqueue(
-        url = "https://media.example/$idHint.mp4?rain_source=${idHint.hashCode().toString().padStart(64, '0')}",
+        url = "https://media.example/$idHint.mp4",
         title = idHint,
         mimeType = "video/mp4",
         userConfirmedPermission = true,
