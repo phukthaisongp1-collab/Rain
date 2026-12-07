@@ -39,6 +39,8 @@ class DownloadQueueJobService : JobService() {
     private val hlsCancellations = ConcurrentHashMap<String, HlsDownloadCancellation>()
     private val audioCancellations = ConcurrentHashMap<String, MediaRequestCancellation>()
     private val activeAudioIds = ConcurrentHashMap.newKeySet<String>()
+    private val dashCancellations = ConcurrentHashMap<String, MediaRequestCancellation>()
+    private val activeDashIds = ConcurrentHashMap.newKeySet<String>()
     private val activeDirectIds = ConcurrentHashMap.newKeySet<String>()
 
     private lateinit var storage: SqliteStorage
@@ -51,6 +53,7 @@ class DownloadQueueJobService : JobService() {
     private var audioRepository: AudioRepository? = null
     private var audioEngine: DirectAudioDownloadEngine? = null
     private var audioManagedDirectory: File? = null
+    private lateinit var dashEngine: DashDownloadEngine
 
     @Volatile private var shuttingDown = false
     @Volatile private var activeParameters: JobParameters? = null
@@ -66,6 +69,7 @@ class DownloadQueueJobService : JobService() {
         queueRepository = DownloadQueueRepository(storage)
         directCoordinator = VideoDownloadCoordinator(this, videoRepository, managedDirectory)
         hlsEngine = HlsDownloadEngine(videoRepository, managedDirectory)
+        dashEngine = DashDownloadEngine(videoRepository, managedDirectory)
         getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { musicDirectory ->
             audioManagedDirectory = File(musicDirectory, "RAIN")
             audioRepository = AudioRepository(storage, audioManagedDirectory!!)
@@ -224,7 +228,7 @@ class DownloadQueueJobService : JobService() {
         when (task.engine) {
             QueueEngine.DIRECT -> processDirectTask(task, record)
             QueueEngine.HLS -> processHlsTask(task, record)
-            QueueEngine.DASH -> finishQueueTask(task, QueueTaskState.FAILED, "DASH_ENGINE_NOT_READY")
+            QueueEngine.DASH -> processDashTask(task, record)
             QueueEngine.AUDIO -> finishQueueTask(task, QueueTaskState.FAILED, "AUDIO_MEDIA_TYPE_INVALID")
         }
     }
@@ -367,6 +371,60 @@ class DownloadQueueJobService : JobService() {
                 QueueTaskState.QUEUED
             ) ||
             videoStatus in setOf(VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE)
+    }
+
+    private fun processDashTask(task: QueueTask, record: VideoRecord) {
+        if (record.mimeType != com.rain.browser.data.DASH_MEDIA_MIME_TYPE) {
+            finishQueueTask(task, QueueTaskState.FAILED, "DASH_MEDIA_TYPE_INVALID")
+            return
+        }
+        val request = DownloadQueueRequestContextRegistry.dash(record.id)
+        if (request == null) {
+            videoRepository.markNeedsAuthorization(record.id)
+            finishQueueTask(task, QueueTaskState.NEEDS_AUTHORIZATION, "AUTHORIZATION_CONTEXT_LOST")
+            return
+        }
+        val cancellation = MediaRequestCancellation()
+        dashCancellations[record.id] = cancellation
+        activeDashIds.add(record.id)
+        if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) {
+            cancellation.cancel()
+        }
+        try {
+            val staging = File(managedDirectory, "rain-dash-" + record.id + ".staging")
+            val final = File(managedDirectory, "rain-dash-" + record.id)
+            queueRepository.updatePaths(
+                task.taskId, task.leaseOwner, task.generation,
+                staging.absolutePath, final.absolutePath
+            )
+            dashEngine.execute(
+                recordId = record.id,
+                sourceUrl = request.sourceUrl,
+                userAgent = request.userAgent,
+                selection = request.selection,
+                requestContext = request.requestContext,
+                cancellation = cancellation
+            ) { progress ->
+                queueRepository.checkpoint(
+                    task.taskId, task.leaseOwner, task.generation,
+                    progress.bytesDownloaded, progress.completedSegments
+                )
+                updateNotification(
+                    record.title,
+                    progress.bytesDownloaded,
+                    null,
+                    progress.completedSegments.toInt(),
+                    progress.totalSegments.toInt()
+                )
+            }
+        } catch (_: Exception) {
+            // The DASH engine stores a sanitized VideoStatus; raw URLs and headers are never logged.
+        } finally {
+            activeDashIds.remove(record.id)
+            dashCancellations.remove(record.id, cancellation)
+            if (!retainRequestContext(task)) DownloadQueueRequestContextRegistry.remove(record.id)
+        }
+        videoRepository.get(record.id)?.let { finishQueueTaskFromVideo(task, it) }
     }
 
     private fun processDirectTask(task: QueueTask, record: VideoRecord) {
@@ -549,6 +607,10 @@ class DownloadQueueJobService : JobService() {
             runCatching { directCoordinator.cancel(videoId) }
             stopped = true
         }
+        dashCancellations[videoId]?.let {
+            it.cancel()
+            stopped = true
+        }
         hlsCancellations[videoId]?.let {
             it.cancel()
             stopped = true
@@ -657,6 +719,7 @@ class DownloadQueueJobService : JobService() {
         val userStopped = !shouldReschedule
         activeDirectIds.forEach { recordId -> runCatching { directCoordinator.cancel(recordId) } }
         audioCancellations.values.forEach(MediaRequestCancellation::cancel)
+        dashCancellations.values.forEach(MediaRequestCancellation::cancel)
         hlsCancellations.forEach { (recordId, cancellation) ->
             val taskState = queueRepository.list().firstOrNull { it.videoId == recordId }?.state
             if (userStopped || taskState in setOf(QueueTaskState.PAUSING, QueueTaskState.CANCELED)) {
