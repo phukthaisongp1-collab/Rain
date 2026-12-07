@@ -431,8 +431,11 @@ class DownloadQueueJobService : JobService() {
                 )
                 else -> false
             }
-            if (paused && !userStopped && latest.state == QueueTaskState.RUNNING) {
-                queueRepository.retry(latest.taskId)
+            if (paused) {
+                videoRepository.markQueuePaused(latest.videoId, "Download queue interrupted.")
+                if (!userStopped && latest.state == QueueTaskState.RUNNING) {
+                    queueRepository.retry(latest.taskId)
+                }
             }
         }
         synchronized(SCHEDULER_LOCK) {
