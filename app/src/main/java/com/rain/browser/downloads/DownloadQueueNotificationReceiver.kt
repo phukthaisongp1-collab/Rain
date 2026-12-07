@@ -60,7 +60,18 @@ class DownloadQueueNotificationReceiver : BroadcastReceiver() {
                     } else if (latest.state != QueueTaskState.RUNNING) {
                         videoRepository?.markQueuePaused(task.videoId)
                     }
-                    DownloadQueueJobService.stopActiveTransfer(task.videoId)
+                    val activeTransferStopped = DownloadQueueJobService.stopActiveTransfer(task.videoId)
+                    if (!cancel && latest.state == QueueTaskState.RUNNING && !activeTransferStopped) {
+                        val current = repository.get(task.taskId)
+                        if (current?.state == QueueTaskState.PAUSING &&
+                            repository.transition(
+                                task.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
+                                current.generation
+                            )
+                        ) {
+                            videoRepository?.markQueuePaused(task.videoId)
+                        }
+                    }
                 }
             } catch (_: Exception) {
                 // A notification action must not crash the Android system process.
