@@ -115,9 +115,36 @@ class VideoRepository(
             .mapNotNull { it.toRecord() }
             .filter { status == null || it.status == status }
 
-    /** Returns records whose source URL matches exactly; query parameters are significant. */
-    fun findByUrl(url: String): List<VideoRecord> =
-        list().filter { it.url == url }
+    /** Matches both current redacted references and legacy records written with the raw source URL. */
+    fun findByUrl(url: String): List<VideoRecord> {
+        val redacted = runCatching { redactedSourceReference(url) }.getOrNull()
+        return list().filter { it.url == url || (redacted != null && it.url == redacted) }
+    }
+
+    fun updateSourceReference(id: String, redactedUrl: String): VideoRecord? {
+        if (!isRedactedSourceReference(redactedUrl)) return null
+        val current = get(id) ?: return null
+        if (current.url == redactedUrl) return current
+        return current.copy(url = redactedUrl, updatedAt = System.currentTimeMillis()).also(::persist)
+    }
+
+    /** One-time additive cleanup for HLS records created by older builds with raw query strings. */
+    fun redactLegacyHlsSourceUrls(): Int {
+        var updated = 0
+        list().filter { it.mimeType == HLS_MEDIA_MIME_TYPE && !isRedactedSourceReference(it.url) }
+            .forEach { record ->
+                val redacted = runCatching { redactedSourceReference(record.url) }.getOrNull() ?: return@forEach
+                if (updateSourceReference(record.id, redacted) != null) updated++
+            }
+        return updated
+    }
+
+    private fun isRedactedSourceReference(url: String): Boolean = runCatching {
+        val uri = URI(url)
+        uri.rawUserInfo == null &&
+            uri.rawQuery?.matches(Regex("rain_source=[a-f0-9]{64}")) == true &&
+            uri.rawFragment == null
+    }.getOrDefault(false)
 
     fun updateTransfer(
         id: String,
