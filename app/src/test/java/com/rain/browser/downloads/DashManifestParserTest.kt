@@ -19,11 +19,11 @@ class DashManifestParserTest {
             mpd(
                 """
                 <AdaptationSet contentType="video" mimeType="video/mp4" codecs="avc1.64001f">
-                    <SegmentTemplate timescale="1" duration="2" initialization="video/$RepresentationID$/init.mp4" media="video/$RepresentationID$/seg-$Number$.m4s"/>
+                    <SegmentTemplate timescale="1" duration="2" initialization="video/@D@RepresentationID@D@/init.mp4" media="video/@D@RepresentationID@D@/seg-@D@Number@D@.m4s"/>
                     <Representation id="v1" bandwidth="500000" width="1280" height="720"/>
                 </AdaptationSet>
                 <AdaptationSet contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
-                    <SegmentTemplate timescale="1" duration="2" initialization="audio/$RepresentationID$/init.mp4" media="audio/$RepresentationID$/seg-$Number$.m4s"/>
+                    <SegmentTemplate timescale="1" duration="2" initialization="audio/@D@RepresentationID@D@/init.mp4" media="audio/@D@RepresentationID@D@/seg-@D@Number@D@.m4s"/>
                     <Representation id="a1" bandwidth="128000"/>
                 </AdaptationSet>
                 """
@@ -46,13 +46,13 @@ class DashManifestParserTest {
               <BaseURL>assets/</BaseURL>
               <Period duration="PT4S">
                 <AdaptationSet contentType="video" mimeType="video/mp4" codecs="avc1.64001f">
-                  <SegmentTemplate timescale="1" initialization="v-init.mp4" media="v-$Time$.m4s">
+                  <SegmentTemplate timescale="1" initialization="v-init.mp4" media="v-@D@Time@D@.m4s">
                     <SegmentTimeline><S t="0" d="2"/><S d="2"/></SegmentTimeline>
                   </SegmentTemplate>
                   <Representation id="v" bandwidth="100000" width="640" height="360"/>
                 </AdaptationSet>
                 <AdaptationSet contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
-                  <SegmentTemplate timescale="1" initialization="a-init.mp4" media="a-$Time$.m4s">
+                  <SegmentTemplate timescale="1" initialization="a-init.mp4" media="a-@D@Time@D@.m4s">
                     <SegmentTimeline><S t="0" d="2"/><S d="2"/></SegmentTimeline>
                   </SegmentTemplate>
                   <Representation id="a" bandwidth="64000"/>
@@ -60,7 +60,7 @@ class DashManifestParserTest {
               </Period>
             </MPD>
         """.trimIndent()
-        val result = parser.parse(xml.toByteArray(), "https://media.example/root/manifest.mpd")
+        val result = parser.parse(xml.replace("@D@", 36.toChar().toString()).toByteArray(), "https://media.example/root/manifest.mpd")
         assertEquals("https://media.example/root/assets/v-init.mp4", result.videoRepresentations.single().initializationUrl)
         assertEquals("https://media.example/root/assets/v-2.m4s", result.videoRepresentations.single().segments[1].url)
     }
@@ -81,7 +81,7 @@ class DashManifestParserTest {
         val openTimeline = mpd(
             sampleAdaptations().replace(
                 "duration=\"2\"",
-                "duration=\"2\"><SegmentTimeline><S d=\"2\" r=\"-1\"/></SegmentTimeline></SegmentTemplate><SegmentTemplate initialization=\"v-init.mp4\" media=\"v-$Number$.m4s\""
+                "duration=\"2\"><SegmentTimeline><S d=\"2\" r=\"-1\"/></SegmentTimeline></SegmentTemplate><SegmentTemplate initialization=\"v-init.mp4\" media=\"v-@D@Number@D@.m4s\""
             )
         )
         assertThrows(IllegalArgumentException::class.java) {
@@ -116,11 +116,11 @@ class DashManifestParserTest {
 
     private fun sampleAdaptations() = """
         <AdaptationSet contentType="video" mimeType="video/mp4" codecs="avc1.64001f">
-          <SegmentTemplate timescale="1" duration="2" initialization="v-init.mp4" media="v-$Number$.m4s"/>
+          <SegmentTemplate timescale="1" duration="2" initialization="v-init.mp4" media="v-@D@Number@D@.m4s"/>
           <Representation id="v1" bandwidth="500000" width="1280" height="720"/>
         </AdaptationSet>
         <AdaptationSet contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
-          <SegmentTemplate timescale="1" duration="2" initialization="a-init.mp4" media="a-$Number$.m4s"/>
+          <SegmentTemplate timescale="1" duration="2" initialization="a-init.mp4" media="a-@D@Number@D@.m4s"/>
           <Representation id="a1" bandwidth="128000"/>
         </AdaptationSet>
     """.trimIndent()
@@ -130,5 +130,5 @@ class DashManifestParserTest {
             <MPD type="$type" mediaPresentationDuration="PT4S">
               <Period duration="PT4S">$adaptations</Period>
             </MPD>
-        """.trimIndent().toByteArray()
+        """.trimIndent().replace("@D@", 36.toChar().toString()).toByteArray()
 }
