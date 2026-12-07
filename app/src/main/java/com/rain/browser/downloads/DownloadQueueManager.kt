@@ -100,6 +100,7 @@ class DownloadQueueManager(
     companion object {
         private const val MAX_SELECTION_ID_LENGTH = 512
         private val RESUMABLE_QUEUE_STATES = setOf(
+            com.rain.browser.data.QueueTaskState.QUEUED,
             com.rain.browser.data.QueueTaskState.PAUSED,
             com.rain.browser.data.QueueTaskState.WAITING_FOR_NETWORK,
             com.rain.browser.data.QueueTaskState.NEEDS_AUTHORIZATION,
