@@ -68,6 +68,7 @@ class DashManifestParser(
         val periodBase = resolveBase(mpdBase, period)
         val videos = mutableListOf<DashRepresentation>()
         val audios = mutableListOf<DashRepresentation>()
+        val representationIds = mutableSetOf<String>()
         var videoAdaptationSets = 0
         var audioAdaptationSets = 0
         period.children("AdaptationSet").forEach { adaptation ->
@@ -94,7 +95,9 @@ class DashManifestParser(
                 }
                 val codecs = representation.attributes["codecs"].orEmpty().ifBlank { adaptationCodecs }
                 val id = representation.attributes["id"].orEmpty()
-                require(id.isNotBlank() && id.length <= MAX_ID_LENGTH) { "DASH Representation ID is invalid." }
+                require(id.matches(REPRESENTATION_ID_PATTERN) && id != "." && id != ".." && representationIds.add(id)) {
+                    "DASH Representation ID is invalid or duplicated."
+                }
                 val bandwidth = representation.attributes["bandwidth"]?.toLongOrNull() ?: 0L
                 val width = representation.attributes["width"]?.toIntOrNull() ?: 0
                 val height = representation.attributes["height"]?.toIntOrNull() ?: 0
@@ -327,7 +330,9 @@ class DashManifestParser(
     private fun resolveBase(parent: String, node: Node): String {
         val bases = node.children("BaseURL")
         require(bases.size <= 1) { "Multiple DASH BaseURL alternatives are not supported." }
-        return if (bases.isEmpty()) parent else resolveHttp(parent, bases.single().text.trim())
+        if (bases.isEmpty()) return parent
+        require(bases.single().attributes.isEmpty()) { "DASH BaseURL attributes are not supported." }
+        return resolveHttp(parent, bases.single().text.trim())
     }
 
     private fun resolveHttp(base: String, reference: String): String {
@@ -386,5 +391,6 @@ class DashManifestParser(
         const val MAX_ATTRIBUTE_LENGTH = 2048
         const val MAX_TEXT_LENGTH = 4096
         const val MAX_URL_LENGTH = 8192
+        val REPRESENTATION_ID_PATTERN = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]{0,255}")
     }
 }
