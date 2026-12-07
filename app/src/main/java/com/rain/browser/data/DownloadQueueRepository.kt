@@ -1,0 +1,353 @@
+package com.rain.browser.data
+
+import android.content.ContentValues
+import android.database.Cursor
+import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabase
+import java.security.MessageDigest
+import java.util.UUID
+
+enum class QueueEngine { DIRECT, HLS }
+
+enum class QueueTaskState {
+    QUEUED, SCHEDULED, RUNNING, PAUSING, PAUSED,
+    WAITING_FOR_NETWORK, NEEDS_AUTHORIZATION, RETRY_WAIT,
+    VERIFYING, PENDING_PLAYER_VALIDATION, READY,
+    FAILED, FAILED_CORRUPTED, CANCELED, PAUSED_STORAGE
+}
+
+data class QueueTask(
+    val taskId: String,
+    val videoId: String,
+    val engine: QueueEngine,
+    val state: QueueTaskState,
+    val selectionFingerprint: String,
+    val selectionData: String,
+    val sourceFingerprint: String,
+    val stagingPath: String,
+    val finalPath: String,
+    val bytesCheckpoint: Long,
+    val segmentCheckpoint: Long,
+    val etag: String,
+    val lastModified: String,
+    val safeErrorCode: String,
+    val generation: Long,
+    val version: Long,
+    val leaseOwner: String,
+    val leaseExpiresAt: Long,
+    val userInitiated: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+/**
+ * Transactional persistence and lifecycle guard for the shared Direct/HLS queue.
+ * Authentication headers, cookies and signed source URLs are deliberately not stored here.
+ */
+class DownloadQueueRepository(private val storage: SqliteStorage) {
+
+    fun enqueue(
+        videoId: String,
+        engine: QueueEngine,
+        selectionFingerprint: String,
+        selectionData: String,
+        sourceFingerprint: String,
+        stagingPath: String,
+        finalPath: String,
+        now: Long = System.currentTimeMillis()
+    ): QueueTask {
+        require(videoId.isNotBlank())
+        requireFingerprint(selectionFingerprint)
+        requireFingerprint(sourceFingerprint)
+        require(now >= 0L)
+        require(selectionData.length <= MAX_SELECTION_DATA_LENGTH)
+        require(stagingPath.length <= MAX_PATH_LENGTH && finalPath.length <= MAX_PATH_LENGTH)
+
+        return storage.runInTransaction { db ->
+            findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)?.let { return@runInTransaction it }
+            val task = QueueTask(
+                taskId = UUID.randomUUID().toString(),
+                videoId = videoId,
+                engine = engine,
+                state = QueueTaskState.QUEUED,
+                selectionFingerprint = selectionFingerprint,
+                selectionData = selectionData,
+                sourceFingerprint = sourceFingerprint,
+                stagingPath = stagingPath,
+                finalPath = finalPath,
+                bytesCheckpoint = 0L,
+                segmentCheckpoint = 0L,
+                etag = "",
+                lastModified = "",
+                safeErrorCode = "",
+                generation = 0L,
+                version = 0L,
+                leaseOwner = "",
+                leaseExpiresAt = 0L,
+                userInitiated = true,
+                createdAt = now,
+                updatedAt = now
+            )
+            try {
+                db.insertOrThrow(TABLE, null, task.toContentValues())
+            } catch (_: SQLiteConstraintException) {
+                findActiveDuplicate(db, engine, sourceFingerprint, selectionFingerprint)
+                    ?: throw IllegalStateException("Queue task could not be inserted.")
+            }
+            task
+        }
+    }
+
+    fun get(taskId: String): QueueTask? =
+        storage.readableDatabase.query(TABLE, null, "task_id = ?", arrayOf(taskId), null, null, null, "1")
+            .use { cursor -> if (cursor.moveToFirst()) cursor.toQueueTask() else null }
+
+    fun list(states: Set<QueueTaskState>? = null): List<QueueTask> {
+        val selection = states?.takeIf { it.isNotEmpty() }?.let {
+            "state IN (${it.joinToString(",") { "?" }})"
+        }
+        val args = states?.map { it.name }?.toTypedArray() ?: emptyArray()
+        return storage.readableDatabase.query(TABLE, null, selection, args, null, null, "created_at ASC")
+            .use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toQueueTask()) } }
+    }
+
+    /** Claims the oldest queued task while enforcing the global Direct + HLS concurrency limit. */
+    fun claimNext(workerId: String, leaseDurationMs: Long, now: Long = System.currentTimeMillis()): QueueTask? {
+        require(workerId.isNotBlank() && workerId.length <= MAX_WORKER_ID_LENGTH)
+        require(leaseDurationMs in 1L..MAX_LEASE_DURATION_MS && now >= 0L)
+        return storage.runInTransaction { db ->
+            db.execSQL(
+                """UPDATE $TABLE SET state = ?, lease_owner = '', lease_expires_at = 0,
+                    version = version + 1, updated_at = ?
+                    WHERE state = ? AND lease_expires_at > 0 AND lease_expires_at <= ?""",
+                arrayOf(QueueTaskState.QUEUED.name, now, QueueTaskState.RUNNING.name, now)
+            )
+            val activeCount = db.rawQuery(
+                "SELECT COUNT(*) FROM $TABLE WHERE state IN (?, ?)",
+                arrayOf(QueueTaskState.RUNNING.name, QueueTaskState.PAUSING.name)
+            ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+            if (activeCount >= GLOBAL_CONCURRENCY_LIMIT) return@runInTransaction null
+
+            val candidate = db.query(
+                TABLE, null, "state = ?", arrayOf(QueueTaskState.QUEUED.name),
+                null, null, "created_at ASC, task_id ASC", "1"
+            ).use { if (it.moveToFirst()) it.toQueueTask() else null } ?: return@runInTransaction null
+
+            val values = ContentValues().apply {
+                put("state", QueueTaskState.RUNNING.name)
+                put("lease_owner", workerId)
+                put("lease_expires_at", now + leaseDurationMs)
+                put("version", candidate.version + 1L)
+                put("updated_at", now)
+            }
+            val changed = db.update(
+                TABLE, values, "task_id = ? AND state = ? AND version = ?",
+                arrayOf(candidate.taskId, QueueTaskState.QUEUED.name, candidate.version.toString())
+            )
+            if (changed != 1) null else candidate.copy(
+                state = QueueTaskState.RUNNING,
+                leaseOwner = workerId,
+                leaseExpiresAt = now + leaseDurationMs,
+                version = candidate.version + 1L,
+                updatedAt = now
+            )
+        }
+    }
+
+    /** Compare-and-set transition; callbacks from an older execution generation are rejected. */
+    fun transition(
+        taskId: String,
+        expectedState: QueueTaskState,
+        nextState: QueueTaskState,
+        expectedGeneration: Long,
+        safeErrorCode: String = "",
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
+        require(now >= 0L)
+        require(safeErrorCode.matches(SAFE_ERROR_PATTERN))
+        require(nextState in ALLOWED_TRANSITIONS[expectedState].orEmpty()) {
+            "Invalid queue state transition: ${expectedState.name} -> ${nextState.name}"
+        }
+        return storage.runInTransaction { db ->
+            val current = getInTransaction(db, taskId) ?: return@runInTransaction false
+            if (current.state != expectedState || current.generation != expectedGeneration) {
+                return@runInTransaction false
+            }
+            val values = ContentValues().apply {
+                put("state", nextState.name)
+                put("safe_error_code", safeErrorCode)
+                put("version", current.version + 1L)
+                put("updated_at", now)
+                if (nextState != QueueTaskState.RUNNING && nextState != QueueTaskState.PAUSING) {
+                    put("lease_owner", "")
+                    put("lease_expires_at", 0L)
+                }
+            }
+            db.update(
+                TABLE, values,
+                "task_id = ? AND state = ? AND generation = ? AND version = ?",
+                arrayOf(taskId, expectedState.name, expectedGeneration.toString(), current.version.toString())
+            ) == 1
+        }
+    }
+
+    /** Progress is accepted only from the current RUNNING generation and current lease owner. */
+    fun checkpoint(
+        taskId: String,
+        workerId: String,
+        generation: Long,
+        bytes: Long,
+        segment: Long,
+        etag: String = "",
+        lastModified: String = "",
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
+        require(bytes >= 0L && segment >= 0L && now >= 0L)
+        require(etag.length <= MAX_VALIDATOR_LENGTH && lastModified.length <= MAX_VALIDATOR_LENGTH)
+        return storage.runInTransaction { db ->
+            val current = getInTransaction(db, taskId) ?: return@runInTransaction false
+            if (current.state != QueueTaskState.RUNNING || current.generation != generation ||
+                current.leaseOwner != workerId
+            ) return@runInTransaction false
+            val values = ContentValues().apply {
+                put("bytes_checkpoint", bytes)
+                put("segment_checkpoint", segment)
+                if (etag.isNotBlank()) put("etag", etag)
+                if (lastModified.isNotBlank()) put("last_modified", lastModified)
+                put("version", current.version + 1L)
+                put("updated_at", now)
+            }
+            db.update(
+                TABLE, values,
+                "task_id = ? AND state = ? AND generation = ? AND lease_owner = ? AND version = ?",
+                arrayOf(taskId, QueueTaskState.RUNNING.name, generation.toString(), workerId, current.version.toString())
+            ) == 1
+        }
+    }
+
+    /** Explicit retry creates a new generation so late callbacks from the old worker cannot win. */
+    fun retry(taskId: String, now: Long = System.currentTimeMillis()): Boolean {
+        require(now >= 0L)
+        return storage.runInTransaction { db ->
+            val current = getInTransaction(db, taskId) ?: return@runInTransaction false
+            if (current.state !in RETRIABLE_STATES) return@runInTransaction false
+            val values = ContentValues().apply {
+                put("state", QueueTaskState.QUEUED.name)
+                put("generation", current.generation + 1L)
+                put("version", current.version + 1L)
+                put("lease_owner", "")
+                put("lease_expires_at", 0L)
+                put("safe_error_code", "")
+                put("updated_at", now)
+            }
+            db.update(
+                TABLE, values, "task_id = ? AND state = ? AND version = ?",
+                arrayOf(taskId, current.state.name, current.version.toString())
+            ) == 1
+        }
+    }
+
+    private fun findActiveDuplicate(
+        db: SQLiteDatabase,
+        engine: QueueEngine,
+        sourceFingerprint: String,
+        selectionFingerprint: String
+    ): QueueTask? = db.query(
+        TABLE, null,
+        "engine = ? AND source_fingerprint = ? AND selection_fingerprint = ? AND state NOT IN (?, ?, ?, ?, ?)",
+        arrayOf(
+            engine.name, sourceFingerprint, selectionFingerprint,
+            QueueTaskState.READY.name, QueueTaskState.FAILED.name,
+            QueueTaskState.FAILED_CORRUPTED.name, QueueTaskState.CANCELED.name,
+            QueueTaskState.PAUSED.name
+        ),
+        null, null, null, "1"
+    ).use { if (it.moveToFirst()) it.toQueueTask() else null }
+
+    private fun getInTransaction(db: SQLiteDatabase, taskId: String): QueueTask? =
+        db.query(TABLE, null, "task_id = ?", arrayOf(taskId), null, null, null, "1")
+            .use { if (it.moveToFirst()) it.toQueueTask() else null }
+
+    private fun QueueTask.toContentValues() = ContentValues().apply {
+        put("task_id", taskId)
+        put("video_id", videoId)
+        put("engine", engine.name)
+        put("state", state.name)
+        put("selection_fingerprint", selectionFingerprint)
+        put("selection_data", selectionData)
+        put("source_fingerprint", sourceFingerprint)
+        put("staging_path", stagingPath)
+        put("final_path", finalPath)
+        put("bytes_checkpoint", bytesCheckpoint)
+        put("segment_checkpoint", segmentCheckpoint)
+        put("etag", etag)
+        put("last_modified", lastModified)
+        put("safe_error_code", safeErrorCode)
+        put("generation", generation)
+        put("version", version)
+        put("lease_owner", leaseOwner)
+        put("lease_expires_at", leaseExpiresAt)
+        put("user_initiated", if (userInitiated) 1 else 0)
+        put("created_at", createdAt)
+        put("updated_at", updatedAt)
+    }
+
+    private fun Cursor.toQueueTask() = QueueTask(
+        taskId = getString(getColumnIndexOrThrow("task_id")),
+        videoId = getString(getColumnIndexOrThrow("video_id")),
+        engine = QueueEngine.valueOf(getString(getColumnIndexOrThrow("engine"))),
+        state = QueueTaskState.valueOf(getString(getColumnIndexOrThrow("state"))),
+        selectionFingerprint = getString(getColumnIndexOrThrow("selection_fingerprint")),
+        selectionData = getString(getColumnIndexOrThrow("selection_data")),
+        sourceFingerprint = getString(getColumnIndexOrThrow("source_fingerprint")),
+        stagingPath = getString(getColumnIndexOrThrow("staging_path")),
+        finalPath = getString(getColumnIndexOrThrow("final_path")),
+        bytesCheckpoint = getLong(getColumnIndexOrThrow("bytes_checkpoint")),
+        segmentCheckpoint = getLong(getColumnIndexOrThrow("segment_checkpoint")),
+        etag = getString(getColumnIndexOrThrow("etag")),
+        lastModified = getString(getColumnIndexOrThrow("last_modified")),
+        safeErrorCode = getString(getColumnIndexOrThrow("safe_error_code")),
+        generation = getLong(getColumnIndexOrThrow("generation")),
+        version = getLong(getColumnIndexOrThrow("version")),
+        leaseOwner = getString(getColumnIndexOrThrow("lease_owner")),
+        leaseExpiresAt = getLong(getColumnIndexOrThrow("lease_expires_at")),
+        userInitiated = getInt(getColumnIndexOrThrow("user_initiated")) == 1,
+        createdAt = getLong(getColumnIndexOrThrow("created_at")),
+        updatedAt = getLong(getColumnIndexOrThrow("updated_at"))
+    )
+
+    private fun requireFingerprint(value: String) {
+        require(value.matches(FINGERPRINT_PATTERN)) { "Fingerprints must be lowercase SHA-256 hex values." }
+    }
+
+    companion object {
+        const val GLOBAL_CONCURRENCY_LIMIT = 2
+        private const val TABLE = "queue_tasks"
+        private const val MAX_SELECTION_DATA_LENGTH = 8192
+        private const val MAX_PATH_LENGTH = 4096
+        private const val MAX_WORKER_ID_LENGTH = 128
+        private const val MAX_VALIDATOR_LENGTH = 1024
+        private const val MAX_LEASE_DURATION_MS = 24L * 60L * 60L * 1000L
+        private val FINGERPRINT_PATTERN = Regex("[a-f0-9]{64}")
+        private val SAFE_ERROR_PATTERN = Regex("[A-Z0-9_]{0,64}")
+        private val RETRIABLE_STATES = setOf(
+            QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED,
+            QueueTaskState.CANCELED, QueueTaskState.PAUSED,
+            QueueTaskState.PAUSED_STORAGE, QueueTaskState.NEEDS_AUTHORIZATION,
+            QueueTaskState.WAITING_FOR_NETWORK
+        )
+        private val ALLOWED_TRANSITIONS = mapOf(
+            QueueTaskState.QUEUED to setOf(QueueTaskState.SCHEDULED, QueueTaskState.RUNNING, QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.WAITING_FOR_NETWORK, QueueTaskState.NEEDS_AUTHORIZATION),
+            QueueTaskState.SCHEDULED to setOf(QueueTaskState.RUNNING, QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.WAITING_FOR_NETWORK),
+            QueueTaskState.RUNNING to setOf(QueueTaskState.PAUSING, QueueTaskState.PAUSED, QueueTaskState.WAITING_FOR_NETWORK, QueueTaskState.NEEDS_AUTHORIZATION, QueueTaskState.RETRY_WAIT, QueueTaskState.VERIFYING, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED, QueueTaskState.CANCELED, QueueTaskState.PAUSED_STORAGE),
+            QueueTaskState.PAUSING to setOf(QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.FAILED),
+            QueueTaskState.PAUSED to setOf(QueueTaskState.QUEUED, QueueTaskState.CANCELED),
+            QueueTaskState.WAITING_FOR_NETWORK to setOf(QueueTaskState.QUEUED, QueueTaskState.PAUSED, QueueTaskState.CANCELED),
+            QueueTaskState.NEEDS_AUTHORIZATION to setOf(QueueTaskState.QUEUED, QueueTaskState.PAUSED, QueueTaskState.CANCELED),
+            QueueTaskState.RETRY_WAIT to setOf(QueueTaskState.QUEUED, QueueTaskState.FAILED, QueueTaskState.CANCELED),
+            QueueTaskState.VERIFYING to setOf(QueueTaskState.PENDING_PLAYER_VALIDATION, QueueTaskState.READY, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED),
+            QueueTaskState.PENDING_PLAYER_VALIDATION to setOf(QueueTaskState.READY, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED),
+            QueueTaskState.PAUSED_STORAGE to setOf(QueueTaskState.QUEUED, QueueTaskState.CANCELED)
+        )
+    }
+}
