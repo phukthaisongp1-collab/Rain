@@ -125,6 +125,35 @@ class DownloadQueueRepositoryTest {
     }
 
     @Test
+    fun queueCannotBecomeReadyBeforePlayerValidationGate() {
+        val task = enqueue("video-1", "a")
+        val lease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            repository.transition(
+                task.taskId,
+                QueueTaskState.RUNNING,
+                QueueTaskState.READY,
+                lease.generation,
+                workerId = "worker-1",
+                now = NOW + 1
+            )
+        }
+        assertTrue(repository.transition(
+            task.taskId,
+            QueueTaskState.RUNNING,
+            QueueTaskState.VERIFYING,
+            lease.generation,
+            workerId = "worker-1",
+            now = NOW + 2
+        ))
+        assertTrue(repository.markPendingPlayerValidation(task.taskId, lease.generation, NOW + 3))
+        assertEquals(QueueTaskState.PENDING_PLAYER_VALIDATION, repository.get(task.taskId)?.state)
+        assertTrue(repository.markReadyAfterPlayerValidation(task.taskId, lease.generation, NOW + 4))
+        assertEquals(QueueTaskState.READY, repository.get(task.taskId)?.state)
+    }
+
+    @Test
     fun freshUidtBatchRecoversInterruptedLeaseAndInvalidatesOldGeneration() {
         val task = enqueue("video-1", "a")
         val firstLease = repository.claimNext("worker-1", LEASE_MS, NOW)!!
@@ -147,13 +176,14 @@ class DownloadQueueRepositoryTest {
     @Test
     fun expiredLeaseReturnsTaskToFifoQueueForRecovery() {
         val task = enqueue("video-1", "a")
-        repository.claimNext("worker-1", LEASE_MS, NOW)
+        val firstGeneration = repository.claimNext("worker-1", LEASE_MS, NOW)!!.generation
 
         val recovered = repository.claimNext("worker-2", LEASE_MS, NOW + LEASE_MS + 1)
 
         assertNotNull(recovered)
         assertEquals(task.taskId, recovered?.taskId)
         assertEquals("worker-2", recovered?.leaseOwner)
+        assertEquals(firstGeneration + 1L, recovered?.generation)
     }
 
     private fun enqueue(
