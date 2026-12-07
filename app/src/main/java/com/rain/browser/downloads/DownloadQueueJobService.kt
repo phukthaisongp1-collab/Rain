@@ -60,6 +60,7 @@ class DownloadQueueJobService : JobService() {
         hlsEngine = HlsDownloadEngine(videoRepository, managedDirectory)
         notificationManager = getSystemService(NotificationManager::class.java)
         createNotificationChannel()
+        activeService = this
     }
 
     override fun onStartJob(params: JobParameters): Boolean {
@@ -362,6 +363,11 @@ class DownloadQueueJobService : JobService() {
         )
     }
 
+    private fun stopActiveTransferInternal(videoId: String) {
+        if (videoId in activeDirectIds) runCatching { directCoordinator.cancel(videoId) }
+        hlsCancellations[videoId]?.cancel()
+    }
+
     private fun updateNotification(
         title: String,
         bytes: Long?,
@@ -559,7 +565,12 @@ class DownloadQueueJobService : JobService() {
             VideoStatus.FAILED, VideoStatus.CANCELED, VideoStatus.PAUSED
         )
 
+        @Volatile private var activeService: DownloadQueueJobService? = null
         private val SCHEDULER_LOCK = Any()
+
+        fun stopActiveTransfer(videoId: String) {
+            activeService?.stopActiveTransferInternal(videoId)
+        }
         @Volatile private var jobRunning = false
         @Volatile private var scheduleRequested = false
 
