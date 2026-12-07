@@ -28,6 +28,7 @@ class DashPackageValidator(
         val metadata = JSONObject(metadataFile.readText(Charsets.UTF_8))
         require(metadata.optInt("schemaVersion", -1) == PACKAGE_SCHEMA_VERSION)
         require(metadata.optString("manifest") == MANIFEST_FILE)
+        require(metadata.optString("recordId").isNotBlank())
         val entries = metadata.optJSONArray("files") ?: throw IllegalArgumentException("DASH package file list is missing.")
         require(entries.length() in 1..maxFiles)
         val seen = linkedSetOf<String>()
@@ -55,6 +56,9 @@ class DashPackageValidator(
             validated += file
         }
         require(seen.contains(MANIFEST_FILE)) { "DASH package manifest is not listed in metadata." }
+        require(metadata.optLong("totalBytes", -1L) == totalBytes) {
+            "DASH package total size does not match its file list."
+        }
         val manifestText = manifest.readText(Charsets.UTF_8)
         require(manifestText.isNotBlank() && manifestText.length <= MAX_MANIFEST_TEXT)
         require(!REMOTE_URL_PATTERN.containsMatchIn(manifestText) &&
