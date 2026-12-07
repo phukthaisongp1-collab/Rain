@@ -11,13 +11,13 @@ permissions:
 
 concurrency:
   group: phase4-download-queue-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   queue-verification:
     name: Build, Unit Tests and Queue Instrumentation
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -82,15 +82,16 @@ jobs:
           script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
       - name: Capture Queue emulator diagnostics
         if: always()
+        timeout-minutes: 8
         shell: bash
         run: |
           mkdir -p artifacts/queue
-          adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
-          adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
-          adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
-          adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
+          timeout 20s adb logcat -b all -d -v threadtime > artifacts/queue/logcat-all.txt 2>&1 || true
+          timeout 20s adb logcat -b crash -d -v threadtime > artifacts/queue/logcat-crash.txt 2>&1 || true
+          timeout 20s adb shell dumpsys webviewupdate > artifacts/queue/webview-provider.txt 2>&1 || true
+          timeout 20s adb shell dumpsys activity lastanr > artifacts/queue/last-anr.txt 2>&1 || true
           if [[ "${{ steps.queue-instrumentation.outcome }}" == "failure" ]] && adb get-state >/dev/null 2>&1; then
-            timeout 180 adb bugreport artifacts/queue/bugreport.zip || true
+            timeout 120 adb bugreport artifacts/queue/bugreport.zip || true
           fi
       - name: Upload Phase 4 queue reports and diagnostics
         if: always()
@@ -168,15 +169,16 @@ jobs:
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.browser
       - name: Capture WebView emulator diagnostics
         if: always()
+        timeout-minutes: 8
         shell: bash
         run: |
           mkdir -p artifacts/webview
-          adb logcat -b all -d -v threadtime > artifacts/webview/logcat-all.txt 2>&1 || true
-          adb logcat -b crash -d -v threadtime > artifacts/webview/logcat-crash.txt 2>&1 || true
-          adb shell dumpsys webviewupdate > artifacts/webview/webview-provider.txt 2>&1 || true
-          adb shell dumpsys activity lastanr > artifacts/webview/last-anr.txt 2>&1 || true
+          timeout 20s adb logcat -b all -d -v threadtime > artifacts/webview/logcat-all.txt 2>&1 || true
+          timeout 20s adb logcat -b crash -d -v threadtime > artifacts/webview/logcat-crash.txt 2>&1 || true
+          timeout 20s adb shell dumpsys webviewupdate > artifacts/webview/webview-provider.txt 2>&1 || true
+          timeout 20s adb shell dumpsys activity lastanr > artifacts/webview/last-anr.txt 2>&1 || true
           if [[ "${{ steps.webview-instrumentation.outcome }}" == "failure" ]] && adb get-state >/dev/null 2>&1; then
-            timeout 180 adb bugreport artifacts/webview/bugreport.zip || true
+            timeout 120 adb bugreport artifacts/webview/bugreport.zip || true
           fi
       - name: Report skipped WebView diagnostics
         if: steps.kvm.outputs.available != 'true'
