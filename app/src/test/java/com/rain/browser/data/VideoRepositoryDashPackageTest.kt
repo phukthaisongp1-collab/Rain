@@ -155,14 +155,19 @@ class VideoRepositoryDashPackageTest {
         }
     }
 
-    private fun createRecord(repository: VideoRepository): VideoRecord =
-        repository.enqueue(
-            url = "https://media.example/manifest.mpd?token=private-value",
+    private fun createRecord(repository: VideoRepository): VideoRecord {
+        val rawSourceUrl = "https://media.example/manifest.mpd?token=private-value"
+        val record = repository.enqueue(
+            url = repository.redactedSourceReference(rawSourceUrl),
             title = "DASH repository test",
             mimeType = DASH_MEDIA_MIME_TYPE,
             userConfirmedPermission = true,
             now = 1L
         )
+        assertEquals(false, record.url.contains("private-value"))
+        assertEquals(record.url, repository.get(record.id)?.url)
+        return record
+    }
 
     private fun createPackage(root: File, recordId: String) {
         check(root.mkdirs() || root.isDirectory)
