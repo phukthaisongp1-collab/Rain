@@ -68,6 +68,8 @@ class DashManifestParser(
         val periodBase = resolveBase(mpdBase, period)
         val videos = mutableListOf<DashRepresentation>()
         val audios = mutableListOf<DashRepresentation>()
+        var videoAdaptationSets = 0
+        var audioAdaptationSets = 0
         period.children("AdaptationSet").forEach { adaptation ->
             val adaptationBase = resolveBase(periodBase, adaptation)
             val adaptationMime = adaptation.attributes["mimeType"].orEmpty()
@@ -76,6 +78,12 @@ class DashManifestParser(
             }
             val adaptationCodecs = adaptation.attributes["codecs"].orEmpty()
             val adaptationLanguage = adaptation.attributes["lang"].orEmpty()
+            if (adaptationContent.equals("video", true)) videoAdaptationSets++
+            if (adaptationContent.equals("audio", true)) audioAdaptationSets++
+            require(!adaptationContent.equals("text", true) &&
+                !adaptationContent.equals("subtitle", true) &&
+                !adaptationMime.startsWith("text/", true)
+            ) { "DASH text and subtitle AdaptationSets are not supported." }
             val representations = adaptation.children("Representation")
             require(representations.isNotEmpty()) { "DASH AdaptationSet has no Representations." }
             representations.forEach { representation ->
@@ -114,9 +122,9 @@ class DashManifestParser(
                 }
             }
         }
-        require(videos.isNotEmpty() && audios.isNotEmpty()) {
-            "DASH manifest must contain supported video and audio Representations."
-        }
+        require(videoAdaptationSets == 1 && audioAdaptationSets == 1 &&
+            videos.isNotEmpty() && audios.isNotEmpty()
+        ) { "DASH manifest must contain exactly one supported video and one audio AdaptationSet." }
         require(videos.size <= MAX_REPRESENTATIONS && audios.size <= MAX_REPRESENTATIONS) {
             "DASH manifest contains too many Representations."
         }
@@ -140,6 +148,7 @@ class DashManifestParser(
                     timeline = timelineNode.children("S").map { it.attributes }
                 }
                 value.children("Initialization").singleOrNull()?.let { init ->
+                    require(init.attributes.keys.all { it in setOf("sourceURL", "range") })
                     init.attributes["sourceURL"]?.takeIf { it.isNotBlank() }?.let {
                         initialization = it to parseRange(init.attributes["range"])
                     }
@@ -148,6 +157,7 @@ class DashManifestParser(
             lists.singleOrNull()?.let { value ->
                 list = value
                 value.children("Initialization").singleOrNull()?.let { init ->
+                    require(init.attributes.keys.all { it in setOf("sourceURL", "range") })
                     init.attributes["sourceURL"]?.takeIf { it.isNotBlank() }?.let {
                         initialization = it to parseRange(init.attributes["range"])
                     }
@@ -155,6 +165,7 @@ class DashManifestParser(
             }
         }
         if (list != null) {
+            require(list!!.attributes.isEmpty()) { "DASH SegmentList attributes are not supported in this profile." }
             val urls = list!!.children("SegmentURL")
             require(urls.isNotEmpty() && urls.size <= maxSegmentsPerRepresentation)
             require(initialization != null) { "DASH SegmentList initialization is missing." }
@@ -162,7 +173,9 @@ class DashManifestParser(
         }
         require(template.isNotEmpty()) { "DASH SegmentTemplate or SegmentList is required." }
         val init = template["initialization"] ?: throw IllegalArgumentException("DASH initialization template is missing.")
-        require(template["media"] != null && template["index"] == null && template["bitstreamSwitching"] == null)
+        require(template.keys.all {
+            it in setOf("initialization", "media", "startNumber", "timescale", "duration")
+        } && template["media"] != null) { "DASH SegmentTemplate contains unsupported attributes." }
         val startNumber = template["startNumber"]?.toLongOrNull() ?: 1L
         val timescale = template["timescale"]?.toLongOrNull() ?: 1L
         require(startNumber > 0L && timescale > 0L)
@@ -190,6 +203,9 @@ class DashManifestParser(
     private fun buildSegments(spec: SegmentSpec, baseUrl: String, representationId: String, bandwidth: Long): List<DashSegment> {
         val list = spec.list
         if (list != null) return list.children("SegmentURL").mapIndexed { index, item ->
+            require(item.attributes.keys.all { it in setOf("media", "mediaRange") }) {
+                "DASH SegmentURL contains unsupported attributes."
+            }
             val media = item.attributes["media"].orEmpty()
             require(media.isNotBlank())
             DashSegment(resolveHttp(baseUrl, media), parseRange(item.attributes["mediaRange"]), index + 1L, 0L)
