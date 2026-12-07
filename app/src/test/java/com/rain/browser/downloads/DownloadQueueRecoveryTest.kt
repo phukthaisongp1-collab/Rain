@@ -105,7 +105,14 @@ class DownloadQueueRecoveryTest {
         val reauthorizedRecord = videoRepository.resetForRetry(record.id, now = NOW + 2L)
             ?: throw AssertionError("Expected HLS record to reset for a fresh authorization.")
 
-        DownloadQueueManager(context, storage, videoRepository, queueRepository).enqueueHls(
+        var scheduleRequests = 0
+        DownloadQueueManager(
+            context,
+            storage,
+            videoRepository,
+            queueRepository,
+            scheduleQueue = { scheduleRequests += 1 }
+        ).enqueueHls(
             record = reauthorizedRecord,
             sourceUrl = sourceUrl,
             selection = null,
@@ -113,7 +120,8 @@ class DownloadQueueRecoveryTest {
         )
 
         assertEquals(QueueTaskState.QUEUED, queueRepository.get(task.taskId)?.state)
-        assertNotNull(context.getSystemService(JobScheduler::class.java)?.getPendingJob(DownloadQueueJobService.JOB_ID))
+        assertEquals(1, scheduleRequests)
+        assertNull(context.getSystemService(JobScheduler::class.java)?.getPendingJob(DownloadQueueJobService.JOB_ID))
     }
 
     private fun enqueueTask(videoId: String, engine: QueueEngine) = queueRepository.enqueue(
