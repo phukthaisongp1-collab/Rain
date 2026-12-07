@@ -141,6 +141,32 @@ class VideoRepositoryMediaCompatibilityTest {
     }
 
     @Test
+    fun legacyHlsSourceIsRedactedAndInterruptedTaskRequiresFreshAuthorization() {
+        val directory = Files.createTempDirectory("rain-hls-legacy-redaction").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), directory)
+            val signedUrl = "https://media.example/master.m3u8?token=private-value&expires=456"
+            val record = repository.enqueue(
+                url = signedUrl,
+                title = "Legacy HLS",
+                mimeType = HLS_MEDIA_MIME_TYPE,
+                userConfirmedPermission = true,
+                now = 1L
+            )
+
+            assertEquals(1, repository.redactLegacyHlsSourceUrls())
+            val migrated = repository.get(record.id)!!
+
+            assertEquals(VideoStatus.NEEDS_AUTHORIZATION, migrated.status)
+            assertEquals(false, migrated.url.contains("private-value"))
+            assertEquals(false, migrated.url.contains("expires=456"))
+            assertEquals(record.id, repository.findByUrl(signedUrl).single().id)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun directTransferCanResumeOnlyAfterReauthorizationWithMatchingCheckpoint() {
         val directory = Files.createTempDirectory("rain-direct-resume-state").toFile()
         try {
