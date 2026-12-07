@@ -42,7 +42,7 @@ This work improves the existing HLS engine only. It does not add Direct Audio, D
 
 ## Verification evidence
 
-<badge color="success">All required source/CI checks passed</badge>
+**Verification: PASS — all required source/CI checks passed.**
 
 - Commit `6435a173a362d24a7e57f2574711a9aa6b661d6e` was the exact source head checked by both workflows.
 - Phase 3 HLS Build and Verification: run [#47732418969](https://github.com/phukthaisongp1-collab/Rain/actions/runs/47732418969) — success. Includes Android lint, unit tests and debug build. Test report artifact ID: `16022071869`.
