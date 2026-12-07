@@ -183,7 +183,7 @@ class SqliteStorage(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     override fun set(table: String, id: String, values: Map<String, String>) {
         val safeTable = requireTable(table)
-        require(values.keys.all { it.matches(Regex("[a-z_]+")) && it != "id" })
+        require(values.keys.all { it.matches(Regex("[a-z][a-z0-9_]*")) && it != "id" })
         val content = ContentValues().apply {
             put("id", id)
             values.forEach { (key, value) -> put(key, value) }
