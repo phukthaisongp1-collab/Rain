@@ -132,6 +132,8 @@ class VideoRepositoryDashPackageTest {
         try {
             val repository = VideoRepository(MemoryStorage(), managed)
             val record = createRecord(repository)
+            val managedPackage = File(managed, "dash-${record.id}").apply { mkdirs() }
+            assertNotNull(repository.startDashTransfer(record.id, managedPackage, now = 2L))
             createPackage(outside, record.id)
 
             val result = repository.markDashPackagePendingPlaybackValidation(
@@ -141,7 +143,7 @@ class VideoRepositoryDashPackageTest {
             )
 
             assertNull(result)
-            assertEquals(VideoStatus.QUEUED, repository.get(record.id)?.status)
+            assertEquals(VideoStatus.DOWNLOADING, repository.get(record.id)?.status)
         } finally {
             managed.deleteRecursively()
             outside.deleteRecursively()
