@@ -158,7 +158,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         return storage.runInTransaction { db ->
             db.execSQL(
                 """UPDATE $TABLE SET state = ?, lease_owner = '', lease_expires_at = 0,
-                    version = version + 1, updated_at = ?
+                    generation = generation + 1, version = version + 1, updated_at = ?
                     WHERE state = ? AND lease_expires_at > 0 AND lease_expires_at <= ?""",
                 arrayOf(QueueTaskState.QUEUED.name, now, QueueTaskState.RUNNING.name, now)
             )
