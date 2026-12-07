@@ -26,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.rain.browser.data.SqliteStorage
 import com.rain.browser.data.VideoRecord
 import com.rain.browser.data.VideoRepository
@@ -375,6 +376,28 @@ class VideoLibraryActivity : Activity() {
                         isEnabled = false
                         if (!DownloadQueueManager.pauseTask(this@VideoLibraryActivity, record.id)) {
                             isEnabled = true
+                        }
+                        handler.removeCallbacks(refreshTask)
+                        handler.post(refreshTask)
+                    }
+                })
+            }
+            if (record.url.contains("rain_source=") &&
+                record.status in setOf(VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE)
+            ) {
+                row.addView(Button(this).apply {
+                    styleNeonButton(this)
+                    text = "ทำต่อ"
+                    textSize = 11f
+                    setOnClickListener {
+                        isEnabled = false
+                        if (!DownloadQueueManager.resumeTask(this@VideoLibraryActivity, record.id)) {
+                            isEnabled = true
+                            Toast.makeText(
+                                this@VideoLibraryActivity,
+                                "กรุณาเปิดหน้าเว็บต้นทางและยืนยันการดาวน์โหลดใหม่",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                         handler.removeCallbacks(refreshTask)
                         handler.post(refreshTask)
