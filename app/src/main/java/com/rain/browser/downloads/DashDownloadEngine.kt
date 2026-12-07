@@ -150,7 +150,7 @@ internal class DashDownloadEngine(
         require(ManagedVideoPathPolicy.isManagedFile(stagingRoot, directory))
         val output = mutableListOf<File>()
         val items = listOf(
-            DashSegment(representation.initializationUrl, representation.initializationRange, 0L, 0L)
+            DashSegment(representation.initializationUrl, representation.initializationRange, 0L, 0L, 0L)
         ) + representation.segments
         items.forEachIndexed { index, segment ->
             cancellation.throwIfCancelled()
