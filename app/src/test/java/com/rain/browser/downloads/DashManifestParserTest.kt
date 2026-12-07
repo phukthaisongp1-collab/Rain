@@ -94,7 +94,7 @@ class DashManifestParserTest {
             <MPD type="static" mediaPresentationDuration="PT4S">
               <Period duration="PT4S">
                 <AdaptationSet contentType="video" mimeType="video/mp4" codecs="avc1.64001f">
-                  <SegmentList>
+                  <SegmentList timescale="1" duration="2">
                     <Initialization sourceURL="video-init.mp4" range="0-99"/>
                     <SegmentURL media="video.m4s" mediaRange="100-199"/>
                     <SegmentURL media="video.m4s" mediaRange="200-299"/>
@@ -102,7 +102,7 @@ class DashManifestParserTest {
                   <Representation id="v1" bandwidth="500000" width="1280" height="720"/>
                 </AdaptationSet>
                 <AdaptationSet contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
-                  <SegmentList>
+                  <SegmentList timescale="1" duration="2">
                     <Initialization sourceURL="audio-init.mp4"/>
                     <SegmentURL media="audio-1.m4s"/>
                     <SegmentURL media="audio-2.m4s"/>
@@ -116,6 +116,54 @@ class DashManifestParserTest {
         assertEquals(DashByteRange(0L, 99L), parsed.videoRepresentations.single().initializationRange)
         assertEquals(DashByteRange(100L, 199L), parsed.videoRepresentations.single().segments.first().range)
         assertEquals(2, parsed.audioRepresentations.single().segments.size)
+        assertEquals(0L, parsed.videoRepresentations.single().segments[0].time)
+        assertEquals(2L, parsed.videoRepresentations.single().segments[0].duration)
+        assertEquals(2L, parsed.videoRepresentations.single().segments[1].time)
+        assertEquals(2L, parsed.videoRepresentations.single().segments[1].duration)
+    }
+
+    @Test
+    fun parsesSegmentListTimelineWithVariableDurationsAndRejectsUntimedList() {
+        val xml = """
+            <MPD type="static" mediaPresentationDuration="PT4S">
+              <Period duration="PT4S">
+                <AdaptationSet contentType="video" mimeType="video/mp4" codecs="avc1.64001f">
+                  <SegmentList timescale="1">
+                    <Initialization sourceURL="v-init.mp4"/>
+                    <SegmentTimeline><S t="0" d="1"/><S d="3"/></SegmentTimeline>
+                    <SegmentURL media="v-1.m4s"/>
+                    <SegmentURL media="v-2.m4s"/>
+                  </SegmentList>
+                  <Representation id="v1" bandwidth="500000" width="640" height="360"/>
+                </AdaptationSet>
+                <AdaptationSet contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
+                  <SegmentList timescale="1" duration="4">
+                    <Initialization sourceURL="a-init.mp4"/>
+                    <SegmentURL media="a-1.m4s"/>
+                  </SegmentList>
+                  <Representation id="a1" bandwidth="64000"/>
+                </AdaptationSet>
+              </Period>
+            </MPD>
+        """.trimIndent()
+        val parsed = parser.parse(xml.toByteArray(), "https://media.example/manifest.mpd")
+        val video = parsed.videoRepresentations.single()
+        assertEquals(0L, video.segments[0].time)
+        assertEquals(1L, video.segments[0].duration)
+        assertEquals(1L, video.segments[1].time)
+        assertEquals(3L, video.segments[1].duration)
+        assertEquals(1L, video.timescale)
+
+        val untimed = xml.replace(
+            """<SegmentList timescale="1">
+                    <Initialization sourceURL="v-init.mp4"/>
+                    <SegmentTimeline><S t="0" d="1"/><S d="3"/></SegmentTimeline>""",
+            """<SegmentList>
+                    <Initialization sourceURL="v-init.mp4"/>"""
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            parser.parse(untimed.toByteArray(), "https://media.example/manifest.mpd")
+        }
     }
 
     @Test
