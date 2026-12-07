@@ -41,10 +41,10 @@
 ## 3. CI history and current verification
 
 - Run #149 (`47826086732`) was cancelled after the build, unit-test and Android 16 test steps reported success but diagnostics had not completed and no artifacts were uploaded.
-- Run #150 (`47847471722`) is running against the source before the FIFO and migration additions. Lint, debug build and all unit tests passed; the isolated WebView diagnostic passed and uploaded `phase4-webview-diagnostics`; queue Android 16 instrumentation also passed and queue diagnostics/artifact upload are still running.
+- Run #150 (`47847471722`) is running against the source before the FIFO and migration additions. Lint, debug build and all unit tests passed; the queue Android 16 instrumentation passed and uploaded `phase4-queue-verification`. The separate non-blocking WebView diagnostic exposed a test-harness defect: `WebView.getCurrentWebViewPackage()` and a URL getter were called from the instrumentation thread instead of the main thread; no app crash was shown. The test was corrected to perform all WebView API calls on the main thread in commit `6782693`.
 - Ad hoc Run #3 (`47847481242`) completed successfully: Android 16 queue instrumentation, diagnostic capture and artifact upload all passed; artifact `phase4-adhoc-android16-instrumentation` is available.
 - Runs #151–#164 were superseded/cancelled as newer source and documentation commits were pushed. The active Run #150 was not cancelled.
-- Run #165 (`47849131327`) targets the latest branch head, including the concurrency/FIFO/migration/UIDT runtime tests and the workflow timeout/diagnostic fixes. It is pending and is the final full verification run for the current source.
+- Run #165 (`47849131327`) was superseded by the WebView smoke-test fix. Run #166 (latest source, including concurrency/FIFO/migration/UIDT runtime tests and the main-thread WebView diagnostic fix) is the final full verification run to inspect.
 
 Workflow hardening committed:
 - Increase job timeout to 50 minutes.
@@ -55,7 +55,7 @@ Workflow hardening committed:
 
 ## 4. Remaining closeout gates
 
-1. Run #165 must finish successfully and upload the queue reports/artifacts.
+1. Run #166 must finish successfully and upload the queue reports/artifacts.
 2. Inspect the unit-test and Android 16 instrumentation reports, including the new concurrent-claim, FIFO, SQLite migration and UIDT runtime tests.
 3. Confirm there are no missing reports or unresolved critical failures.
 4. Record final test counts and artifact links here and in the Master Plan.
