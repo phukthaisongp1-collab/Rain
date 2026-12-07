@@ -205,12 +205,15 @@ class DownloadQueueJobService : JobService() {
 
     private fun retainRequestContext(task: QueueTask): Boolean {
         val state = queueRepository.get(task.taskId)?.state
-        return shuttingDown || state in setOf(
-            QueueTaskState.PAUSING,
-            QueueTaskState.PAUSED,
-            QueueTaskState.PAUSED_STORAGE,
-            QueueTaskState.QUEUED
-        )
+        val videoStatus = videoRepository.get(task.videoId)?.status
+        return shuttingDown ||
+            state in setOf(
+                QueueTaskState.PAUSING,
+                QueueTaskState.PAUSED,
+                QueueTaskState.PAUSED_STORAGE,
+                QueueTaskState.QUEUED
+            ) ||
+            videoStatus in setOf(VideoStatus.PAUSED, VideoStatus.PAUSED_STORAGE)
     }
 
     private fun processDirectTask(task: QueueTask, record: VideoRecord) {
