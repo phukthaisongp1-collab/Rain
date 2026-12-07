@@ -179,10 +179,8 @@ object HlsHttpClient {
                 .header("Accept-Encoding", "identity")
                 .header("Connection", "close")
                 .apply {
-                    val targetHeaders = requestHeadersFor?.invoke(currentUrl) ?: run {
-                        if (sameHttpOrigin(rawUrl, currentUrl)) requestHeaders else emptyMap()
-                    }
-                    HlsAuthorizedRequestHeaders.sanitize(targetHeaders)
+                    val targetHeaders = requestHeadersFor?.invoke(currentUrl) ?: requestHeaders
+                    HlsAuthorizedRequestHeaders.forTarget(targetHeaders, rawUrl, currentUrl)
                         .forEach { (name, value) -> header(name, value) }
                 }
                 .build()
@@ -387,8 +385,9 @@ object HlsHttpClient {
                     .header("Accept-Encoding", "identity")
                     .header("Connection", "close")
                     .apply {
-                        HlsAuthorizedRequestHeaders.sanitize(requestHeadersFor(currentUrl))
-                            .forEach { (name, value) -> header(name, value) }
+                        HlsAuthorizedRequestHeaders.forTarget(
+                            requestHeadersFor(currentUrl), rawUrl, currentUrl
+                        ).forEach { (name, value) -> header(name, value) }
                     }
                     .build()
 
