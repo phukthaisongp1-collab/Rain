@@ -173,10 +173,12 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
         selection: HlsStreamSelection? = null,
+        requestHeadersFor: (String) -> Map<String, String> = { emptyMap() },
         onProgress: (Progress) -> Unit = {}
     ): Result {
         val (directory, streams, master) = prepare(
-            recordId, sourceUrl, cancellation, preserveExisting = true, selection = selection
+            recordId, sourceUrl, cancellation, preserveExisting = true,
+            selection = selection, requestHeadersFor = requestHeadersFor
         )
         markVodCaptureIntent(recordId)
         require(master == null || master.variants.isNotEmpty()) { "HLS master playlist has no supported variants." }
@@ -185,7 +187,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         var total = 0
         streams.forEach { stream ->
             cancellation.throwIfCancelled()
-            val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(stream.sourceUrl) }
+            val fetched = retryHlsNetworkOperation(cancellation) {
+                HlsPlaylistFetcher.fetch(stream.sourceUrl, requestHeadersFor(stream.sourceUrl))
+            }
             val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content)
             require(parsed is HlsParsedPlaylist.Media && parsed.endList) {
                 "HLS VOD rendition must be a finite media playlist."
@@ -193,7 +197,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             total = Math.addExact(total, parsed.segments.size)
             val syntheticId = syntheticId(recordId, stream.key)
             val result = HlsSegmentDownloader(managedDirectory).download(
-                syntheticId, parsed, cancellation
+                syntheticId, parsed, cancellation, requestHeadersFor
             ) { progress ->
                 onProgress(Progress(safeAdd(bytes, progress.bytesDownloaded), completed + progress.completedSegments, total, false))
             }
@@ -382,11 +386,13 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
         selection: HlsStreamSelection? = null,
+        requestHeadersFor: (String) -> Map<String, String> = { emptyMap() },
         onProgress: (Progress) -> Unit = {}
     ): Result {
         markLiveCaptureIntent(recordId)
         val (directory, streams, master) = prepare(
-            recordId, sourceUrl, cancellation, preserveExisting = true, selection = selection
+            recordId, sourceUrl, cancellation, preserveExisting = true,
+            selection = selection, requestHeadersFor = requestHeadersFor
         )
         val captured = streams.associate { it.key to LinkedHashMap<Long, LocalSegment>() }.toMutableMap()
         val ended = mutableSetOf<String>()
@@ -412,7 +418,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             streams.forEach { stream ->
                 cancellation.throwIfCancelled()
                 val fetched = retryHlsNetworkOperation(cancellation) {
-                    HlsPlaylistFetcher.fetch(stream.sourceUrl)
+                    HlsPlaylistFetcher.fetch(stream.sourceUrl, requestHeadersFor(stream.sourceUrl))
                 }
                 val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
                 require(parsed is HlsParsedPlaylist.Media) {
@@ -506,7 +512,7 @@ class HlsPackageDownloader(private val managedDirectory: File) {
                     )
                     val syntheticId = syntheticId(recordId, stream.key)
                     val result = HlsSegmentDownloader(managedDirectory).download(
-                        syntheticId, finiteBatch, cancellation
+                        syntheticId, finiteBatch, cancellation, requestHeadersFor
                     ) { progress ->
                         onProgress(Progress(safeAdd(totalBytes, progress.bytesDownloaded),
                             completed + progress.completedSegments, totalObserved, true))
@@ -559,7 +565,8 @@ class HlsPackageDownloader(private val managedDirectory: File) {
         sourceUrl: String,
         cancellation: HlsDownloadCancellation,
         preserveExisting: Boolean = false,
-        selection: HlsStreamSelection? = null
+        selection: HlsStreamSelection? = null,
+        requestHeadersFor: (String) -> Map<String, String> = { emptyMap() }
     ): Triple<File, List<Stream>, HlsParsedPlaylist.Master?> {
         require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
         require(managedDirectory.isDirectory || managedDirectory.mkdirs()) {
@@ -569,7 +576,9 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             "RAIN package root is outside managed storage."
         }
         cancellation.throwIfCancelled()
-        val fetched = retryHlsNetworkOperation(cancellation) { HlsPlaylistFetcher.fetch(sourceUrl) }
+        val fetched = retryHlsNetworkOperation(cancellation) {
+            HlsPlaylistFetcher.fetch(sourceUrl, requestHeadersFor(sourceUrl))
+        }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val master = parsed as? HlsParsedPlaylist.Master
         val selectedMaster = if (master == null) {
