@@ -117,6 +117,7 @@ import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
 import com.rain.browser.downloads.HlsStreamSelection
+import com.rain.browser.downloads.resolveHlsStreamSelection
 import java.util.concurrent.ConcurrentHashMap
 import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
