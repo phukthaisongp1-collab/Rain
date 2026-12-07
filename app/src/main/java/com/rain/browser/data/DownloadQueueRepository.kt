@@ -340,13 +340,13 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         )
         private val ALLOWED_TRANSITIONS = mapOf(
             QueueTaskState.QUEUED to setOf(QueueTaskState.SCHEDULED, QueueTaskState.RUNNING, QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.WAITING_FOR_NETWORK, QueueTaskState.NEEDS_AUTHORIZATION),
-            QueueTaskState.SCHEDULED to setOf(QueueTaskState.RUNNING, QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.WAITING_FOR_NETWORK),
+            QueueTaskState.SCHEDULED to setOf(QueueTaskState.RUNNING, QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.WAITING_FOR_NETWORK, QueueTaskState.NEEDS_AUTHORIZATION),
             QueueTaskState.RUNNING to setOf(QueueTaskState.PAUSING, QueueTaskState.PAUSED, QueueTaskState.WAITING_FOR_NETWORK, QueueTaskState.NEEDS_AUTHORIZATION, QueueTaskState.RETRY_WAIT, QueueTaskState.VERIFYING, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED, QueueTaskState.CANCELED, QueueTaskState.PAUSED_STORAGE),
-            QueueTaskState.PAUSING to setOf(QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.FAILED),
+            QueueTaskState.PAUSING to setOf(QueueTaskState.PAUSED, QueueTaskState.CANCELED, QueueTaskState.FAILED, QueueTaskState.NEEDS_AUTHORIZATION),
             QueueTaskState.PAUSED to setOf(QueueTaskState.QUEUED, QueueTaskState.CANCELED),
             QueueTaskState.WAITING_FOR_NETWORK to setOf(QueueTaskState.QUEUED, QueueTaskState.PAUSED, QueueTaskState.CANCELED),
             QueueTaskState.NEEDS_AUTHORIZATION to setOf(QueueTaskState.QUEUED, QueueTaskState.PAUSED, QueueTaskState.CANCELED),
-            QueueTaskState.RETRY_WAIT to setOf(QueueTaskState.QUEUED, QueueTaskState.FAILED, QueueTaskState.CANCELED),
+            QueueTaskState.RETRY_WAIT to setOf(QueueTaskState.QUEUED, QueueTaskState.FAILED, QueueTaskState.CANCELED, QueueTaskState.NEEDS_AUTHORIZATION),
             QueueTaskState.VERIFYING to setOf(QueueTaskState.PENDING_PLAYER_VALIDATION, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED, QueueTaskState.CANCELED),
             QueueTaskState.PENDING_PLAYER_VALIDATION to setOf(QueueTaskState.READY, QueueTaskState.FAILED, QueueTaskState.FAILED_CORRUPTED),
             QueueTaskState.PAUSED_STORAGE to setOf(QueueTaskState.QUEUED, QueueTaskState.CANCELED)
