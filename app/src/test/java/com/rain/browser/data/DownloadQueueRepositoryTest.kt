@@ -2,6 +2,9 @@ package com.rain.browser.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,6 +71,37 @@ class DownloadQueueRepositoryTest {
         assertNotNull(second)
         assertNull(third)
         assertEquals(2, repository.list(setOf(QueueTaskState.RUNNING)).size)
+    }
+
+    @Test
+    fun concurrentWorkersCannotExceedTwoGlobalActiveLeases() {
+        repeat(8) { index ->
+            enqueue(
+                "concurrent-video-$index",
+                ('a'.code + index).toChar().toString(),
+                if (index % 2 == 0) QueueEngine.DIRECT else QueueEngine.HLS
+            )
+        }
+
+        val workerCount = 8
+        val startGate = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(workerCount)
+        try {
+            val claims = (1..workerCount).map { index ->
+                executor.submit<QueueTask?> {
+                    startGate.await()
+                    repository.claimNext("concurrent-worker-$index", LEASE_MS, NOW)
+                }
+            }
+            startGate.countDown()
+
+            val claimed = claims.map { it.get(10, TimeUnit.SECONDS) }.filterNotNull()
+
+            assertEquals(2, claimed.size)
+            assertEquals(2, repository.list(setOf(QueueTaskState.RUNNING)).size)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test
