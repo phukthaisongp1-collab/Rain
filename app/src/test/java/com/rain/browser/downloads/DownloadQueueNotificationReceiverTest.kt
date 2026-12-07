@@ -142,14 +142,14 @@ class DownloadQueueNotificationReceiverTest {
     private fun awaitState(taskId: String, expected: QueueTaskState) {
         val deadline = System.currentTimeMillis() + 3_000L
         while (System.currentTimeMillis() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).runOneTask()
             if (queueRepository.get(taskId)?.state == expected) {
-                shadowOf(Looper.getMainLooper()).idle()
+                shadowOf(Looper.getMainLooper()).runOneTask()
                 return
             }
             Thread.sleep(10L)
         }
-        shadowOf(Looper.getMainLooper()).idle()
+        shadowOf(Looper.getMainLooper()).runOneTask()
         assertEquals(expected, queueRepository.get(taskId)?.state)
     }
 
