@@ -300,6 +300,35 @@ class DownloadQueueRepositoryTest {
         assertEquals(firstGeneration + 1L, recovered?.generation)
     }
 
+
+    @Test
+    fun audioAndVideoShareTheSameTwoWorkerLimitWithTypedOwnerKeys() {
+        val video = enqueue("video-typed-1", "a", QueueEngine.DIRECT)
+        val audio = repository.enqueue(
+            videoId = "audio-typed-1",
+            engine = QueueEngine.AUDIO,
+            selectionFingerprint = "b".repeat(64),
+            selectionData = "",
+            sourceFingerprint = "c".repeat(64),
+            stagingPath = "",
+            finalPath = "",
+            mediaType = QueueMediaType.AUDIO,
+            mediaId = "audio-typed-1",
+            now = NOW
+        )
+        enqueue("video-typed-2", "d", QueueEngine.HLS)
+
+        assertEquals(QueueMediaType.VIDEO, video.mediaType)
+        assertEquals(QueueMediaType.AUDIO, audio.mediaType)
+        assertEquals("audio-typed-1", audio.mediaId)
+        assertEquals(2, listOf(
+            repository.claimNext("mixed-worker-1", LEASE_MS, NOW),
+            repository.claimNext("mixed-worker-2", LEASE_MS, NOW)
+        ).filterNotNull().size)
+        assertNull(repository.claimNext("mixed-worker-3", LEASE_MS, NOW))
+        assertEquals(2, repository.list(setOf(QueueTaskState.RUNNING)).size)
+    }
+
     private fun enqueue(
         videoId: String,
         fingerprint: String,
