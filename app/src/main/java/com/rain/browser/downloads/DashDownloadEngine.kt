@@ -229,6 +229,11 @@ internal class DashDownloadEngine(
                 "DASH local package segment count does not match the selected Representation."
             }
             val init = content + "/" + files.first().name
+            val dimensions = if (content == "video") {
+                " width=\"" + item.width + "\" height=\"" + item.height + "\""
+            } else {
+                ""
+            }
             val timeline = item.segments.joinToString("") { segment ->
                 "<S t=\"" + segment.time + "\" d=\"" + segment.duration + "\"/>"
             }
@@ -237,7 +242,7 @@ internal class DashDownloadEngine(
             }.joinToString("")
             return "<AdaptationSet contentType=\"" + content + "\" mimeType=\"" + escape(item.mimeType) +
                 "\" lang=\"" + escape(item.language) + "\"><Representation id=\"" + escape(item.id) +
-                "\" bandwidth=\"" + item.bandwidth + "\" codecs=\"" + escape(item.codecs) +
+                "\" bandwidth=\"" + item.bandwidth + "\"" + dimensions + " codecs=\"" + escape(item.codecs) +
                 "\" mimeType=\"" + escape(item.mimeType) + "\"><SegmentList timescale=\"" + item.timescale +
                 "\"><Initialization sourceURL=\"" + init + "\"/><SegmentTimeline>" + timeline +
                 "</SegmentTimeline>" + segments +
