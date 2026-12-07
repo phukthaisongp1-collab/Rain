@@ -131,12 +131,17 @@ class DownloadQueueManager(
             val storage = SqliteStorage(context.applicationContext)
             try {
                 val videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+                val pendingIds = videoRepository.list(com.rain.browser.data.VideoStatus.PENDING_PLAYER_VALIDATION)
+                    .mapTo(mutableSetOf()) { it.id }
                 val readyIds = videoRepository.list(com.rain.browser.data.VideoStatus.READY)
                     .mapTo(mutableSetOf()) { it.id }
-                if (readyIds.isEmpty()) return
+                if (pendingIds.isEmpty() && readyIds.isEmpty()) return
                 val queueRepository = DownloadQueueRepository(storage)
-                queueRepository.list().filter { it.videoId in readyIds }.forEach { task ->
-                    queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                queueRepository.list().forEach { task ->
+                    when (task.videoId) {
+                        in pendingIds -> queueRepository.markPendingPlayerValidation(task.taskId, task.generation)
+                        in readyIds -> queueRepository.markReadyAfterPlayerValidation(task.taskId, task.generation)
+                    }
                 }
             } finally {
                 storage.close()
