@@ -100,7 +100,11 @@ class DashManifestParser(
                 val item = DashRepresentation(
                     id, content, mime, codecs, bandwidth, width, height,
                     representation.attributes["lang"].orEmpty().ifBlank { adaptationLanguage },
-                    resolveHttp(representationBase, init.first), init.second, segments, representationBase
+                    resolveHttp(
+                        representationBase,
+                        substituteTemplate(init.first, 1L, 0L, id, bandwidth)
+                    ),
+                    init.second, segments, representationBase
                 )
                 when {
                     content.equals("video", true) && isSupportedVideo(item) -> videos += item
