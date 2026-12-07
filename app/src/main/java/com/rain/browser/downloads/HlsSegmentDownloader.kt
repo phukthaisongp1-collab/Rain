@@ -122,6 +122,7 @@ class HlsSegmentDownloader(
         recordId: String,
         playlist: HlsParsedPlaylist.Media,
         cancellation: HlsDownloadCancellation = HlsDownloadCancellation(),
+        requestHeadersFor: (String) -> Map<String, String> = { emptyMap() },
         onProgress: (Progress) -> Unit = {}
     ): DownloadResult {
         require(recordId.matches(RECORD_ID_PATTERN)) { "Invalid HLS video record ID." }
@@ -218,7 +219,8 @@ class HlsSegmentDownloader(
                     byteCount = byteCount,
                     budgetLock = budgetLock,
                     keyCache = keyCache,
-                    maximumBytes = Long.MAX_VALUE
+                    maximumBytes = Long.MAX_VALUE,
+                    requestHeadersFor = requestHeadersFor
                 )
                 properties.setProperty(mapHashProperty(mapId), sha256(mapFile))
                 properties.setProperty(mapBytesProperty(mapId), downloadedBytes.toString())
@@ -327,7 +329,8 @@ class HlsSegmentDownloader(
         byteCount: AtomicLong,
         budgetLock: Any,
         keyCache: ConcurrentHashMap<String, ByteArray>,
-        maximumBytes: Long
+        maximumBytes: Long,
+        requestHeadersFor: (String) -> Map<String, String>
     ): Long {
         var lastError: Exception? = null
         repeat(MAX_ATTEMPTS) { attempt ->
@@ -339,7 +342,8 @@ class HlsSegmentDownloader(
                 val response = HlsHttpClient.downloadToFile(
                     rawUrl = url,
                     destination = encryptedFile,
-                    maximumBytes = maximumBytes
+                    maximumBytes = maximumBytes,
+                    requestHeadersFor = requestHeadersFor
                 ) { delta ->
                     cancellation.throwIfCancelled()
                     if (managedDirectory.usableSpace < MINIMUM_FREE_SPACE_RESERVE_BYTES) {
@@ -365,7 +369,7 @@ class HlsSegmentDownloader(
                 cancellation.throwIfCancelled()
 
                 if (encryptionKey != null) {
-                    val key = resolveKey(encryptionKey, keyCache, cancellation)
+                    val key = resolveKey(encryptionKey, keyCache, cancellation, requestHeadersFor)
                     val iv = encryptionKey.iv ?: sequenceIv(sequence)
                     decryptAes128(encryptedFile, destination, key, iv)
                     check(encryptedFile.delete()) { "Unable to remove encrypted HLS temporary data." }
@@ -409,7 +413,8 @@ class HlsSegmentDownloader(
     private fun resolveKey(
         encryptionKey: HlsEncryptionKey,
         keyCache: ConcurrentHashMap<String, ByteArray>,
-        cancellation: HlsDownloadCancellation
+        cancellation: HlsDownloadCancellation,
+        requestHeadersFor: (String) -> Map<String, String>
     ): ByteArray {
         require(encryptionKey.method == "AES-128") {
             "ไม่รองรับ HLS encryption method: \${encryptionKey.method}"
@@ -420,7 +425,11 @@ class HlsSegmentDownloader(
         return keyCache[keyId] ?: synchronized(keyCache) {
             keyCache[keyId] ?: run {
                 val bytes = retryHlsNetworkOperation(cancellation) {
-                    HlsHttpClient.get(keyUrl, AES_KEY_BYTES).body
+                    HlsHttpClient.get(
+                        rawUrl = keyUrl,
+                        maximumBytes = AES_KEY_BYTES,
+                        requestHeaders = requestHeadersFor(keyUrl)
+                    ).body
                 }
                 require(bytes.size == AES_KEY_BYTES) {
                     "HLS AES-128 key ต้องมีขนาด 16 bytes"
