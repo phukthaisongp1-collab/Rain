@@ -1155,6 +1155,6 @@ object HlsPackageValidator {
     private val GROUP_ID_ATTRIBUTE = Regex("""GROUP-ID="([^"]+)"""")
     private val AUDIO_GROUP_ATTRIBUTE = Regex("""AUDIO="([^"]+)"""")
     private val SUBTITLE_GROUP_ATTRIBUTE = Regex("""SUBTITLES="([^"]+)"""")
-    private val MAP_BYTERANGE_ATTRIBUTE = Regex("""BYTERANGE=\"([^\"]+)\"""")
+    private val MAP_BYTERANGE_ATTRIBUTE = Regex("""BYTERANGE="([^"]+)"""")
     private const val MAX_PACKAGE_FILES = 100_000
 }
