@@ -194,14 +194,19 @@ class DownloadQueueJobService : JobService() {
             return
         }
 
+        if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) return
         activeDirectIds.add(record.id)
         try {
+            if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) return
             directCoordinator.enqueueDirect(
                 record = record,
                 sourceUrl = request.sourceUrl,
                 userAgent = request.userAgent,
                 requestContext = request.requestContext
             )
+            if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) {
+                directCoordinator.cancel(record.id)
+            }
             videoRepository.get(record.id)?.filePath?.takeIf { it.isNotBlank() }?.let { finalPath ->
                 val stagingPath = ManagedVideoFileReplacement.stagingFile(File(finalPath)).canonicalPath
                 queueRepository.updatePaths(
@@ -242,6 +247,9 @@ class DownloadQueueJobService : JobService() {
 
         val cancellation = HlsDownloadCancellation()
         hlsCancellations[record.id] = cancellation
+        if (shuttingDown || queueRepository.get(task.taskId)?.state != QueueTaskState.RUNNING) {
+            cancellation.cancel()
+        }
         val packagePath = File(managedDirectory, "rain-hls-${record.id}").canonicalPath
         queueRepository.updatePaths(
             task.taskId, task.leaseOwner, task.generation, packagePath, packagePath
