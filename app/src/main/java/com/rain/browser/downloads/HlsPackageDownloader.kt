@@ -999,22 +999,46 @@ object HlsPackageValidator {
                             }
                         }
                     }
-                    val audioGroups = mediaLines
-                        .filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "AUDIO" }
-                        .mapNotNull { GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) }
-                        .toSet()
-                    val subtitleGroups = mediaLines
-                        .filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "SUBTITLES" }
-                        .mapNotNull { GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) }
-                        .toSet()
-                    lines.filter { it.startsWith("#EXT-X-STREAM-INF:", true) }.forEach { line ->
-                        val audioGroup = AUDIO_GROUP_ATTRIBUTE.find(line)?.groupValues?.get(1)
-                        val subtitleGroup = SUBTITLE_GROUP_ATTRIBUTE.find(line)?.groupValues?.get(1)
-                        require(audioGroup == null || audioGroup in audioGroups) {
-                            "HLS package master references a missing AUDIO group."
+                    val variantLines = lines.filter { it.startsWith("#EXT-X-STREAM-INF:", true) }
+                    val audioLines = mediaLines.filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "AUDIO" }
+                    val subtitleLines = mediaLines.filter { MEDIA_TYPE_ATTRIBUTE.find(it)?.groupValues?.get(1) == "SUBTITLES" }
+                    if (selectionState.exists()) {
+                        require(variantLines.size == 1) {
+                            "A selected HLS package must contain exactly one video variant."
                         }
-                        require(subtitleGroup == null || subtitleGroup in subtitleGroups) {
-                            "HLS package master references a missing SUBTITLES group."
+                        val selectedVariant = variantLines.single()
+                        val audioGroup = AUDIO_GROUP_ATTRIBUTE.find(selectedVariant)?.groupValues?.get(1)
+                        val subtitleGroup = SUBTITLE_GROUP_ATTRIBUTE.find(selectedVariant)?.groupValues?.get(1)
+                        val selectedAudio = audioLines.filter {
+                            GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) == audioGroup
+                        }
+                        val selectedSubtitles = subtitleLines.filter {
+                            GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1) == subtitleGroup
+                        }
+                        require((audioGroup == null && audioLines.isEmpty()) ||
+                            (audioGroup != null && selectedAudio.size == 1 && audioLines.size == 1)) {
+                            "HLS selected package must contain only its selected AUDIO rendition."
+                        }
+                        require((subtitleGroup == null && subtitleLines.isEmpty()) ||
+                            (subtitleGroup != null && selectedSubtitles.size == 1 && subtitleLines.size == 1)) {
+                            "HLS selected package must contain only its selected SUBTITLES rendition."
+                        }
+                    } else {
+                        val audioGroups = audioLines.mapNotNull {
+                            GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1)
+                        }.toSet()
+                        val subtitleGroups = subtitleLines.mapNotNull {
+                            GROUP_ID_ATTRIBUTE.find(it)?.groupValues?.get(1)
+                        }.toSet()
+                        variantLines.forEach { line ->
+                            val audioGroup = AUDIO_GROUP_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                            val subtitleGroup = SUBTITLE_GROUP_ATTRIBUTE.find(line)?.groupValues?.get(1)
+                            require(audioGroup == null || audioGroup in audioGroups) {
+                                "HLS package master references a missing AUDIO group."
+                            }
+                            require(subtitleGroup == null || subtitleGroup in subtitleGroups) {
+                                "HLS package master references a missing SUBTITLES group."
+                            }
                         }
                     }
                 }
@@ -1032,6 +1056,67 @@ object HlsPackageValidator {
                     require(lines.lastOrNull()?.equals("#EXT-X-ENDLIST", true) == true) {
                         "HLS package media playlist is unfinished or has trailing entries."
                     }
+                    val sequenceLines = lines.filter { it.startsWith("#EXT-X-MEDIA-SEQUENCE:", true) }
+                    require(sequenceLines.size == 1) {
+                        "HLS package media playlist must contain exactly one media sequence."
+                    }
+                    val mediaSequence = sequenceLines.single().substringAfter(':').toLongOrNull()
+                    require(mediaSequence != null && mediaSequence >= 0L) {
+                        "HLS package media sequence is invalid."
+                    }
+                    val targetDurationLines = lines.filter { it.startsWith("#EXT-X-TARGETDURATION:", true) }
+                    require(targetDurationLines.size == 1) {
+                        "HLS package media playlist must contain exactly one target duration."
+                    }
+                    val targetDuration = targetDurationLines.single().substringAfter(':').toDoubleOrNull()
+                    require(targetDuration != null && targetDuration > 0.0 && targetDuration.isFinite()) {
+                        "HLS package target duration is invalid."
+                    }
+                    var awaitingSegmentUri = false
+                    var segmentCount = 0L
+                    lines.drop(1).forEach { line ->
+                        when {
+                            line.startsWith("#EXT-X-BYTERANGE", true) ->
+                                throw IllegalArgumentException("HLS package contains an unsupported byte-range segment.")
+                            line.startsWith("#EXT-X-DISCONTINUITY", true) ->
+                                throw IllegalArgumentException("HLS package contains an unsupported discontinuity.")
+                            line.startsWith("#EXT-X-GAP", true) ->
+                                throw IllegalArgumentException("HLS package contains a segment gap.")
+                            line.startsWith("#EXT-X-KEY:", true) ||
+                                line.startsWith("#EXT-X-SESSION-KEY:", true) ->
+                                throw IllegalArgumentException("HLS package must not retain encryption or DRM key tags.")
+                            line.startsWith("#EXT-X-MAP:", true) -> {
+                                require(!URI_ATTRIBUTE.find(line)?.groupValues?.get(1).isNullOrBlank()) {
+                                    "HLS package initialization map has no local URI."
+                                }
+                                require(!MAP_BYTERANGE_ATTRIBUTE.containsMatchIn(line)) {
+                                    "HLS package initialization map byte ranges are unsupported."
+                                }
+                            }
+                            line.startsWith("#EXTINF:", true) -> {
+                                require(!awaitingSegmentUri) {
+                                    "HLS package contains an EXTINF entry without a segment."
+                                }
+                                val duration = line.substringAfter(':').substringBefore(',').toDoubleOrNull()
+                                require(duration != null && duration > 0.0 && duration.isFinite()) {
+                                    "HLS package contains an invalid segment duration."
+                                }
+                                awaitingSegmentUri = true
+                            }
+                            line.startsWith("#") -> Unit
+                            else -> {
+                                require(awaitingSegmentUri) {
+                                    "HLS package segment URI has no matching EXTINF."
+                                }
+                                segmentCount = Math.addExact(segmentCount, 1L)
+                                awaitingSegmentUri = false
+                            }
+                        }
+                    }
+                    require(!awaitingSegmentUri && segmentCount > 0L) {
+                        "HLS package media playlist has a missing or incomplete segment."
+                    }
+                    Math.addExact(mediaSequence, segmentCount - 1L)
                     durationMs = maxOf(durationMs, playlistDuration(text))
                 }
                 references.forEach { reference ->
@@ -1070,5 +1155,6 @@ object HlsPackageValidator {
     private val GROUP_ID_ATTRIBUTE = Regex("""GROUP-ID="([^"]+)"""")
     private val AUDIO_GROUP_ATTRIBUTE = Regex("""AUDIO="([^"]+)"""")
     private val SUBTITLE_GROUP_ATTRIBUTE = Regex("""SUBTITLES="([^"]+)"""")
+    private val MAP_BYTERANGE_ATTRIBUTE = Regex("""BYTERANGE=\"([^\"]+)\"""")
     private const val MAX_PACKAGE_FILES = 100_000
 }
