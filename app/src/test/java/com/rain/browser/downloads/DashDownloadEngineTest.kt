@@ -71,6 +71,8 @@ class DashDownloadEngineTest {
                 localManifest.toByteArray(),
                 "https://offline.example/manifest.mpd"
             )
+            assertEquals(640, reparsed.videoRepresentations.single().width)
+            assertEquals(360, reparsed.videoRepresentations.single().height)
             assertEquals(1L, reparsed.videoRepresentations.single().segments[0].duration)
             assertEquals(3L, reparsed.videoRepresentations.single().segments[1].duration)
         } finally {
