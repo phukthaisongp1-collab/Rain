@@ -283,7 +283,10 @@ class DownloadQueueJobService : JobService() {
             cancellation.cancel()
         }
         try {
-            val expectedPath = File(audioManagedDirectory ?: return, "rain-audio-" + record.id)
+            val audioDirectory = audioManagedDirectory ?: return
+            val extension = AudioContainerValidator.extensionForMime(record.mimeType)
+                ?: throw IllegalArgumentException("Audio format is not supported.")
+            val expectedPath = File(audioDirectory, "rain-audio-" + record.id + "." + extension)
             queueRepository.updatePaths(
                 task.taskId, task.leaseOwner, task.generation,
                 expectedPath.absolutePath + ".part", expectedPath.absolutePath
