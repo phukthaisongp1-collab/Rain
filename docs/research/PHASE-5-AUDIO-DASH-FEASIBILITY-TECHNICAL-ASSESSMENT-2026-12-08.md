@@ -1,13 +1,17 @@
 # Phase 5 — Audio / DASH Feasibility Technical Assessment
 
 **Date:** 2026-12-08  
-**Status:** DRAFT — OWNER APPROVAL REQUIRED; RESEARCH / SPECIFICATION ONLY  
+**Status:** OWNER APPROVED — FEASIBILITY / SPECIFICATION ONLY; IMPLEMENTATION NOT AUTHORIZED  
 **Repository:** `phukthaisongp1-collab/Rain`  
 **Branch:** `feature/DEV-04-central-download-queue-uidt-20261207`  
 **Branch head checked before this document:** `85bdff6abcdeadbe540af9a3955199461d3876c3`  
 **Phase 4 CI evidence:** Run #170 / `47897372734` / source head `2fd228738903a7f2accbba171bdb3512569a2cba`
 
 > This document does not authorize implementation. It records the current source facts, feasibility findings, proposed scope, and acceptance criteria for owner review. No application source, dependency, database schema, manifest, release workflow, APK, or signing material is changed by this assessment.
+
+## Owner approval record
+
+**Approval:** The project owner approved continuation of Phase 5 feasibility research and specification work on 2026-12-08. This approval does not authorize application source changes, dependency additions, database/schema changes, architecture changes, release changes, PR merge, or APK publication. Any implementation requires a separate, explicit approval of its implementation specification.
 
 ## 1. Executive decision
 
@@ -166,4 +170,4 @@ No implementation should begin until these decisions are answered and the result
 - Security and privacy review.
 - Separate implementation SPEC(s) with state machine, data model, interfaces, failure/recovery behavior, tests and acceptance criteria, if approved by the owner.
 
-**Current disposition:** Phase 4 GitHub/source/CI acceptance is DONE. Phase 5 implementation is NOT STARTED. This document is a draft for owner review only.
+**Current disposition:** Phase 4 GitHub/source/CI acceptance is DONE. Phase 5 feasibility/specification work is OWNER-APPROVED and IN PROGRESS. Phase 5 implementation is NOT STARTED and NOT AUTHORIZED.
