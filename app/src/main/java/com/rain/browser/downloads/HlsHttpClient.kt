@@ -362,6 +362,7 @@ object HlsHttpClient {
         rawUrl: String,
         destination: File,
         maximumBytes: Long,
+        requestHeadersFor: (String) -> Map<String, String> = { emptyMap() },
         onBytesRead: (Long) -> Unit = {}
     ): StreamedResponse {
         require(maximumBytes > 0L)
@@ -381,6 +382,10 @@ object HlsHttpClient {
                     .header("Accept", "*/*")
                     .header("Accept-Encoding", "identity")
                     .header("Connection", "close")
+                    .apply {
+                        SafeMediaRequestHeaders.forTarget(requestHeadersFor(currentUrl), currentUrl)
+                            .forEach { (name, value) -> header(name, value) }
+                    }
                     .build()
 
                 client.newCall(request).execute().use { response ->
