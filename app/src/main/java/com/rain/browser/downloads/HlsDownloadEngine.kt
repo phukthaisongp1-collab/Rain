@@ -34,7 +34,7 @@ class HlsDownloadEngine(
         return repository.markPackagePendingPlaybackValidation(recordId, packageDirectory)
     }
 
-    fun execute(
+    internal fun execute(
         recordId: String,
         sourceUrl: String,
         requestedSelection: HlsStreamSelection?,
