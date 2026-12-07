@@ -258,8 +258,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         arrayOf(
             engine.name, sourceFingerprint, selectionFingerprint,
             QueueTaskState.READY.name, QueueTaskState.FAILED.name,
-            QueueTaskState.FAILED_CORRUPTED.name, QueueTaskState.CANCELED.name,
-            QueueTaskState.PAUSED.name
+            QueueTaskState.FAILED_CORRUPTED.name, QueueTaskState.CANCELED.name
         ),
         null, null, null, "1"
     ).use { if (it.moveToFirst()) it.toQueueTask() else null }
