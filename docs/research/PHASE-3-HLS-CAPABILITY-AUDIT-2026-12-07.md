@@ -1,9 +1,10 @@
 # DEV-03 — HLS Capability Audit
 
 **Date:** 2026-12-07  
-**Status:** Implementation complete; final verification in progress  
+**Status:** DONE — source implementation and automated CI verified; real-device acceptance remains deferred to Phase 6  
 **Baseline commit:** `2f95b1af02ff0fd4b221d83902cb92cc0adc8634`  
-**Latest implementation commits:** `2b82fcd`, `45f2309`, `67c73a6`, `609f6f8`, `879e91e`  
+**Verified implementation head:** `6435a173a362d24a7e57f2574711a9aa6b661d6e`  
+**Branch:** `feature/DEV-03-hls-engine-improvements-20261207`  
 **Specification:** `docs/specs/SPEC-03-PHASE-3-HLS-ENGINE-IMPROVEMENTS-2026-12-06.md`
 
 ## Scope and preserved architecture
@@ -41,14 +42,16 @@ This work improves the existing HLS engine only. It does not add Direct Audio, D
 
 ## Verification evidence
 
-- Commit `744166a52164fe763e05530507d9d0c755105b5e`: Phase 3 HLS Build and Verification workflow succeeded; Android Build workflow succeeded, including Android 16 instrumentation and smoke test.
-- Follow-up commits add selected-package graph validation, sequence/gap/map validation, storage-close ordering after service worker termination, and regression tests. These follow-up commits require a fresh CI run before Phase 3 can be marked DONE.
-- Existing test coverage includes manifest identity/selection, ambiguous and mismatched rendition groups, in-band audio, DRM rejection, byte-range/discontinuity rejection, live recovery, package path/reference validation, and the Offline Player readiness gate.
-- New regression coverage exercises selected package graph cardinality and rejects missing media sequence, segment gaps, discontinuity and byte-range tags.
-- The Android OS does not expose a practical short-duration trigger for its real dataSync FGS timeout window in CI. The timeout cancellation contract is instrumented; the actual platform timeout remains a device/long-duration validation item for Phase 6.
+<badge color="success">All required source/CI checks passed</badge>
+
+- Commit `6435a173a362d24a7e57f2574711a9aa6b661d6e` was the exact source head checked by both workflows.
+- Phase 3 HLS Build and Verification: run [#47732418969](https://github.com/phukthaisongp1-collab/Rain/actions/runs/47732418969) — success. Includes Android lint, unit tests and debug build. Test report artifact ID: `16022071869`.
+- Android Build: run [#47732419050](https://github.com/phukthaisongp1-collab/Rain/actions/runs/47732419050) — success. Includes lint, unit tests, KVM verification, Android 16 instrumentation, WebView Provider verification, debug APK install/launch and 30-second process stability smoke test. Build/diagnostic artifact ID: `16022777339`.
+- Regression coverage passed for manifest identity and selection, ambiguous/mismatched rendition groups, in-band audio, selected package graph cardinality, media sequence defaults/invalid values, segment gaps, discontinuity and byte-range rejection, DRM rejection, live recovery, package path/reference validation, and Offline Player readiness.
+- Android OS dataSync FGS timeout was not artificially triggered over its long platform time window. Timeout cancellation semantics are instrumented and the shutdown/checkpoint path is implemented; real platform timeout/device acceptance remains a Phase 6 validation item.
 - No physical-device acceptance test has been run; it remains deferred until Phase 6.
 
-## Final Phase 3 exit checklist
+## Phase 3 exit checklist
 
 - [x] User can select exactly one supported video variant.
 - [x] Selected variant is mapped to its AUDIO/SUBTITLES groups.
@@ -60,7 +63,8 @@ This work improves the existing HLS engine only. It does not add Direct Audio, D
 - [x] Resume/recovery retains verified checkpoints and rejects changed source/selection identity.
 - [x] FGS timeout path preserves checkpoints and avoids closing storage while the worker is still handling interruption.
 - [x] Offline Player readiness gate remains in place.
-- [ ] Re-run lint, unit tests, debug build and Android 16 instrumentation on the final follow-up commit(s).
-- [ ] Confirm both dedicated Phase 3 and Android Build workflows succeed on the final head.
+- [x] Lint, unit tests and debug build pass on the verified source head.
+- [x] Android 16 instrumentation and install-launch smoke test pass on the verified source head.
+- [x] Both required GitHub Actions workflows succeed on the verified source head.
 
-**Phase 3 status remains IN_PROGRESS until the final CI checks above pass.** Phase 4 is not started by this audit.
+**Phase 3 is DONE for source implementation and automated CI.** Real-device acceptance, long-duration platform FGS timeout validation, and Candidate APK verification remain Phase 6 work. Phase 4 has not started.

@@ -558,6 +558,7 @@ Deliverables:
 
 | วันที่ | รายการ |
 |---|---|
+| 2026-12-07 | ปิด Download System Phase 3 (HLS Engine Improvements) ในขอบเขต Source Code และ Automated CI: เพิ่มการเลือก Variant/Rendition แบบ selected-only, authorized request context, package graph/sequence validation, fail-closed byte-range/discontinuity, FGS timeout-safe worker/storage shutdown; Phase 3 HLS CI และ Android 16 instrumentation/smoke test ผ่านบน commit `6435a17`; Device Acceptance ยังรอ Phase 6 |
 | 2026-12-06 | ปิด RES-03A–RES-03F ในขอบเขต Static Analysis (รอ owner acceptance): เพิ่ม `docs/research/RES-03A-F-ALL-VIDEO-DOWNLOADER-STATIC-RESEARCH-2026-12-06.md`; รวม Browser/User Flow, Media Detection, HLS/DASH/quality evidence, Background Download/Recovery, Player/File Manager/Storage; RES-03D รายงานเชิงลึกแยกไฟล์; runtime unknowns คงไว้; RES-04 และ RES-05 ยังไม่เริ่ม |
 | 2026-12-06 | ปิด RES-03D ในขอบเขต Static Analysis (รอ owner acceptance): เพิ่มรายงาน `docs/research/RES-03D-DOWNLOAD-ENGINE-STATIC-RESEARCH-2026-12-06.md`; บันทึก task hand-off, engine/service, Range/ETag, SQLite/state/recovery, queue/pool, naming/storage, HLS parser/segments และ FFmpegKit post-process; แยก runtime/obfuscated/DASH uncertainties |
 | 2026-12-06 | รับและตรวจ `RAIN-Research-Full.zip`: 69,944 entries, CRC ผ่าน, 3 APK, 4 DEX, 24 ARM64 native libraries; เปรียบเทียบ Decompiled/Browser-Report พบ 19 คู่ต่างกัน; เพิ่มรายงาน `docs/research/RAIN-RESEARCH-ZIP-AUDIT-2026-12-06.md`; ไม่อัปโหลด APK/Source/Assets และไม่เปลี่ยนโค้ดแอป |
@@ -603,3 +604,19 @@ Deliverables:
 - Historical note clarification: the earlier entry stating that the ZIP had not yet been received describes the state at that earlier point in time. It is superseded by this completed archive audit.
 - RES-02 archive verification is complete. RES-03 and its research subtasks remain `IN_PROGRESS`; Phase 1 is not complete. Download byte-transfer, queue lifecycle, background recovery, HLS/DASH behavior, Player workflows and Chrome Android research remain to be evidenced.
 - The ZIP, APKs, Decompiled Source and proprietary assets were not uploaded to the public repository. No application source, signing material, Release Workflow or APK was changed. PR #96 remains open and unmerged; no PR was merged and no Official APK was published.
+
+
+## 14. Download System Repair Roadmap Status
+
+ส่วนนี้ติดตาม Download System Repair Roadmap แยกจาก DEV-01–DEV-14 ใน Main Tracker เพื่อไม่ให้ Task ID ของงาน Browser UI/Tab Management ปะปนกับ Phase ของ Download Engine โดยยึด ARC-01 และ SPEC-01–SPEC-06 ที่ได้รับอนุมัติเป็นกรอบงาน (เอกสารชุดดังกล่าวยังอยู่บน branch `docs/download-system-repair-roadmap-20261206`; ไม่มีการ Merge branch หรือ PR ในการอัปเดตนี้)
+
+| Phase | งาน | สถานะ | หลักฐาน / ขอบเขต |
+|---|---|---|---|
+| 1 | Detection to Download Integration | DONE | ปิดตาม SPEC-01 |
+| 2 | Direct Video Download and Authorized Session Context | DONE | ปิดตาม SPEC-02; Direct Audio ไม่รวมใน Phase 2 |
+| 3 | Improve Existing HLS Engine | DONE (SOURCE + AUTOMATED CI) | Branch `feature/DEV-03-hls-engine-improvements-20261207`; commit `6435a173a362d24a7e57f2574711a9aa6b661d6e`; Phase 3 HLS CI #47732418969 และ Android Build #47732419050 ผ่าน รวม Android 16 instrumentation และ install-launch smoke test |
+| 4 | Central Download Queue / UIDT | NOT_STARTED | เริ่มได้เมื่อ SPEC-04 และค่ากำหนด concurrency ได้รับ CEO approval; ห้ามเริ่ม implementation ก่อนอนุมัติ |
+| 5 | Direct Audio and DASH/MPD Feasibility | NOT_STARTED | แยกจาก Phase 2/3 ตาม owner scope |
+| 6 | Integration, Automated QA and Regression | NOT_STARTED | รวมระบบและ Candidate verification; เริ่ม Device Acceptance หลังติดตั้ง Candidate ที่ผ่าน verification เท่านั้น |
+
+**Phase 3 boundaries:** ไม่มีการ Merge PR, ไม่มี Candidate/Official APK หรือ GitHub Release, ไม่มีการเปลี่ยน Application ID, Keystore, Signing Certificate หรือ `.github/workflows/android-release.yml`; ไม่มี UIDT/global queue migration, Direct Audio หรือ DASH/MPD implementation ใน Phase 3. การทดสอบบนมือถือจริงยังแยกไว้ใน Phase 6 และไม่ถูกนับเป็นงาน CI.
