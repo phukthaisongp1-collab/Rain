@@ -233,7 +233,7 @@ internal class DashDownloadEngine(
                 "\" lang=\"" + escape(item.language) + "\"><Representation id=\"" + escape(item.id) +
                 "\" bandwidth=\"" + item.bandwidth + "\" codecs=\"" + escape(item.codecs) +
                 "\" mimeType=\"" + escape(item.mimeType) + "\"><SegmentList><Initialization sourceURL=\"" +
-                init + "\"/><SegmentURL media=\"" + init + "\"/>" + segments +
+                init + "\"/>" + segments +
                 "</SegmentList></Representation></AdaptationSet>"
         }
         val durationSeconds = manifest.durationMs / 1000L
