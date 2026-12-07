@@ -241,8 +241,12 @@ class AudioLibraryActivity : Activity() {
                 worker.execute {
                     runCatching {
                         val current = repository.get(record.id) ?: return@runCatching
-                        if (current.status !in setOf(AudioStatus.READY, AudioStatus.MISSING)) {
+                        if (current.status in setOf(AudioStatus.QUEUED, AudioStatus.DOWNLOADING, AudioStatus.VERIFYING)) {
                             DownloadQueueManager.cancelTask(this, current.id)
+                            runOnUiThread {
+                                Toast.makeText(this, "ส่งคำสั่งยกเลิกแล้ว กรุณาลบรายการอีกครั้งเมื่อหยุดดาวน์โหลดแล้ว", Toast.LENGTH_LONG).show()
+                            }
+                            return@runCatching
                         }
                         val file = current.filePath.takeIf { it.isNotBlank() }?.let(::File)
                         if (file != null && file.exists()) {
