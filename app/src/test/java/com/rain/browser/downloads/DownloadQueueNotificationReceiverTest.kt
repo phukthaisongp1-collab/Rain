@@ -102,6 +102,22 @@ class DownloadQueueNotificationReceiverTest {
         assertEquals(VideoStatus.CANCELED, videoRepository.get(record.id)?.status)
     }
 
+    @Test
+    fun cancelNotificationCanCancelPendingPlayerValidationTask() {
+        val record = createRecord("cancel-pending-player")
+        val task = createTask(record.id)
+        assertEquals(true, queueRepository.markPendingPlayerValidation(task.taskId, task.generation))
+
+        context.sendBroadcast(
+            Intent(context, DownloadQueueNotificationReceiver::class.java)
+                .setAction(DownloadQueueNotificationReceiver.ACTION_CANCEL_TASK)
+                .putExtra(DownloadQueueNotificationReceiver.EXTRA_TASK_ID, task.taskId)
+        )
+
+        awaitState(task.taskId, QueueTaskState.CANCELED)
+        assertEquals(VideoStatus.CANCELED, videoRepository.get(record.id)?.status)
+    }
+
     private fun createRecord(idHint: String) = videoRepository.enqueue(
         url = "https://media.example/$idHint.mp4",
         title = idHint,
