@@ -45,6 +45,16 @@ class DownloadQueueRepositoryTest {
     }
 
     @Test
+    fun oneVideoCannotHaveTwoActiveTasksWithDifferentSelections() {
+        enqueue("video-1", "a")
+
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            enqueue("video-1", "b", QueueEngine.HLS)
+        }
+        assertEquals(1, repository.list().size)
+    }
+
+    @Test
     fun queueEnforcesTwoGlobalActiveLeasesAcrossEngines() {
         enqueue("direct-1", "a", QueueEngine.DIRECT)
         enqueue("hls-1", "b", QueueEngine.HLS)
