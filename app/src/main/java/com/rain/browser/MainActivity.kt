@@ -673,11 +673,27 @@ class MainActivity : Activity(), WebViewCallbacks {
                         hlsUrl = candidate.rawUrl,
                         candidateId = candidate.id
                     )
-                    MediaCandidateAggregator.MediaKind.DASH_MANIFEST -> DetectedMediaOption(
-                        label = "DASH · " + candidate.safeSourceLabel,
-                        unavailableReason = "ตรวจพบ DASH Manifest แล้ว แต่ DASH Engine ต้องผ่าน Feasibility ใน Phase 5",
-                        candidateId = candidate.id
-                    )
+                    MediaCandidateAggregator.MediaKind.DASH_MANIFEST -> {
+                        val source = DetectedMediaSource(
+                            url = candidate.rawUrl,
+                            title = candidate.title,
+                            mimeType = "application/dash+xml",
+                            videoIndex = -1,
+                            width = 0,
+                            height = 0,
+                            qualityLabel = "",
+                            mediaTag = "dash",
+                            elementId = candidate.elementId.orEmpty(),
+                            sourceRevision = candidate.sourceRevision.orEmpty(),
+                            candidateId = candidate.id,
+                            pageUrl = candidate.pageUrl
+                        )
+                        DetectedMediaOption(
+                            label = "DASH · " + candidate.safeSourceLabel,
+                            dashSource = source,
+                            candidateId = candidate.id
+                        )
+                    }
                     MediaCandidateAggregator.MediaKind.UNSUPPORTED -> DetectedMediaOption(
                         label = "Unsupported · " + candidate.safeSourceLabel,
                         unavailableReason = "รูปแบบสื่อนี้ยังไม่รองรับ หรือถูกระบุว่าเป็น Protected Source",
@@ -708,6 +724,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                                     showVideoDownloadConfirmation(selected.directSource, webView)
                                 }
                             }
+                            selected.dashSource != null -> showDashDownloadConfirmation(selected.dashSource, webView)
                             selected.hlsUrl != null -> showHlsDownloadConfirmation(
                                 selected.hlsUrl,
                                 pageTitle,
