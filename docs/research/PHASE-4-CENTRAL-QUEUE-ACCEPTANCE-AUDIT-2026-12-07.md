@@ -41,8 +41,8 @@
 ## 3. CI history and current verification
 
 - Run #149 (`47826086732`) was cancelled after the build, unit-test and Android 16 test steps reported success but diagnostics had not completed and no artifacts were uploaded.
-- Run #150 (`47847471722`) is running against the source before the FIFO and migration additions. Lint, debug build and all unit tests passed; the isolated WebView diagnostic passed and uploaded `phase4-webview-diagnostics`; queue Android 16 instrumentation is still running.
-- Ad hoc Run #3 (`47847481242`) passed the Android 16 queue instrumentation step; diagnostic capture/upload was still running at the last check.
+- Run #150 (`47847471722`) is running against the source before the FIFO and migration additions. Lint, debug build and all unit tests passed; the isolated WebView diagnostic passed and uploaded `phase4-webview-diagnostics`; queue Android 16 instrumentation also passed and queue diagnostics/artifact upload are still running.
+- Ad hoc Run #3 (`47847481242`) completed successfully: Android 16 queue instrumentation, diagnostic capture and artifact upload all passed; artifact `phase4-adhoc-android16-instrumentation` is available.
 - Runs #151–#164 were superseded/cancelled as newer source and documentation commits were pushed. The active Run #150 was not cancelled.
 - Run #165 (`47849131327`) targets the latest branch head, including the concurrency/FIFO/migration/UIDT runtime tests and the workflow timeout/diagnostic fixes. It is pending and is the final full verification run for the current source.
 
