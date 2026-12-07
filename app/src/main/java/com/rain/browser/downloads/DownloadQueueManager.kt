@@ -40,7 +40,7 @@ class DownloadQueueManager(
             stagingPath = "",
             finalPath = ""
         )
-        if (task.state == com.rain.browser.data.QueueTaskState.PAUSED) {
+        if (task.state in RESUMABLE_QUEUE_STATES) {
             check(queueRepository.retry(task.taskId)) { "Unable to resume the paused queue task." }
         }
         DownloadQueueRequestContextRegistry.putDirect(
@@ -94,6 +94,13 @@ class DownloadQueueManager(
 
     companion object {
         private const val MAX_SELECTION_ID_LENGTH = 512
+        private val RESUMABLE_QUEUE_STATES = setOf(
+            com.rain.browser.data.QueueTaskState.PAUSED,
+            com.rain.browser.data.QueueTaskState.WAITING_FOR_NETWORK,
+            com.rain.browser.data.QueueTaskState.NEEDS_AUTHORIZATION,
+            com.rain.browser.data.QueueTaskState.RETRY_WAIT,
+            com.rain.browser.data.QueueTaskState.PAUSED_STORAGE
+        )
 
         fun sha256(value: String): String =
             MessageDigest.getInstance("SHA-256")
