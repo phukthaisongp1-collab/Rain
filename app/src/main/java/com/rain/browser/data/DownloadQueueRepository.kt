@@ -111,6 +111,46 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
             .use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toQueueTask()) } }
     }
 
+    /** Called only when Android starts a fresh UIDT batch after an interrupted prior process. */
+    fun recoverInterruptedTasks(now: Long = System.currentTimeMillis()): Int {
+        require(now >= 0L)
+        return storage.runInTransaction { db ->
+            val runningValues = ContentValues().apply {
+                put("state", QueueTaskState.QUEUED.name)
+                put("generation", 1L)
+                put("version", 1L)
+                put("lease_owner", "")
+                put("lease_expires_at", 0L)
+                put("updated_at", now)
+            }
+            val runningCount = db.rawQuery(
+                "SELECT task_id, generation, version FROM $TABLE WHERE state = ?",
+                arrayOf(QueueTaskState.RUNNING.name)
+            ).use { cursor ->
+                val rows = mutableListOf<Triple<String, Long, Long>>()
+                while (cursor.moveToNext()) {
+                    rows += Triple(cursor.getString(0), cursor.getLong(1), cursor.getLong(2))
+                }
+                rows
+            }.count { (taskId, generation, version) ->
+                val values = ContentValues(runningValues).apply {
+                    put("generation", generation + 1L)
+                    put("version", version + 1L)
+                }
+                db.update(
+                    TABLE, values, "task_id = ? AND state = ? AND generation = ? AND version = ?",
+                    arrayOf(taskId, QueueTaskState.RUNNING.name, generation.toString(), version.toString())
+                ) == 1
+            }
+            db.execSQL(
+                """UPDATE $TABLE SET state = ?, lease_owner = '', lease_expires_at = 0,
+                    version = version + 1, updated_at = ? WHERE state = ?""",
+                arrayOf(QueueTaskState.PAUSED.name, now, QueueTaskState.PAUSING.name)
+            )
+            runningCount
+        }
+    }
+
     /** Claims the oldest queued task while enforcing the global Direct + HLS concurrency limit. */
     fun claimNext(workerId: String, leaseDurationMs: Long, now: Long = System.currentTimeMillis()): QueueTask? {
         require(workerId.isNotBlank() && workerId.length <= MAX_WORKER_ID_LENGTH)
