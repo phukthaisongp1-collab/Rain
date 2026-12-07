@@ -305,6 +305,16 @@ class DownloadQueueJobService : JobService() {
 
     private fun finishQueueTaskFromVideo(task: QueueTask, record: VideoRecord) {
         val current = queueRepository.get(task.taskId) ?: return
+        if (current.state == QueueTaskState.PAUSING) {
+            if (queueRepository.transition(
+                    task.taskId, QueueTaskState.PAUSING, QueueTaskState.PAUSED,
+                    current.generation
+                )
+            ) {
+                videoRepository.markQueuePaused(record.id, "Download paused by the user.")
+            }
+            return
+        }
         if (current.state != QueueTaskState.RUNNING) return
         when (record.status) {
             VideoStatus.PENDING_PLAYER_VALIDATION -> {
