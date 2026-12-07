@@ -185,6 +185,7 @@ class HlsDownloadService : Service() {
             publishRecordState(recordId)
         } catch (error: Exception) {
             if (cancellation.isTimeoutRequested() || error is HlsServiceTimeoutException) {
+                Thread.interrupted()
                 repository.markFailed(
                     recordId,
                     "Android stopped the HLS foreground service. Verified segment checkpoints were retained; retry the task to resume."
@@ -405,10 +406,14 @@ class HlsDownloadService : Service() {
     override fun onDestroy() {
         shuttingDown = true
         cancellations.values.forEach(HlsDownloadCancellation::cancel)
-        worker.execute {
+        if (worker.isShutdown) {
             if (::storage.isInitialized) runCatching { storage.close() }
+        } else {
+            worker.execute {
+                if (::storage.isInitialized) runCatching { storage.close() }
+            }
+            worker.shutdown()
         }
-        worker.shutdown()
         serviceRunning = false
         super.onDestroy()
     }
