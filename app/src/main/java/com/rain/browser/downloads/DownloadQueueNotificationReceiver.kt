@@ -1,6 +1,6 @@
 package com.rain.browser.downloads
 
-import android.app.JobScheduler
+import android.app.job.JobScheduler
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
