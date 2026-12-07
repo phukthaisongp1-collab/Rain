@@ -1,10 +1,12 @@
 package com.rain.browser.downloads
 
 import android.app.job.JobInfo
+import android.app.job.JobParameters
 import android.content.ComponentName
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,6 +16,27 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class DownloadQueueJobServiceTest {
+    @Test
+    fun explicitUserStopDoesNotAutomaticallyRescheduleTheQueue() {
+        assertFalse(
+            DownloadQueueStopPolicy.shouldReschedule(JobParameters.STOP_REASON_USER)
+        )
+    }
+
+    @Test
+    fun networkQuotaTimeoutAndDeviceStateStopsRemainRecoverable() {
+        val systemStopReasons = listOf(
+            JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY,
+            JobParameters.STOP_REASON_QUOTA,
+            JobParameters.STOP_REASON_TIMEOUT,
+            JobParameters.STOP_REASON_DEVICE_STATE
+        )
+
+        systemStopReasons.forEach { reason ->
+            assertTrue("System stop reason $reason must remain recoverable", DownloadQueueStopPolicy.shouldReschedule(reason))
+        }
+    }
+
     @Test
     fun jobIsConfiguredAsUserInitiatedNetworkTransfer() {
         val context = ApplicationProvider.getApplicationContext<Context>()
