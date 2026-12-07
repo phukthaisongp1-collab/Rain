@@ -163,7 +163,8 @@ object HlsHttpClient {
         maximumBytes: Int,
         accept: String = "*/*",
         requestHeaders: Map<String, String> = emptyMap(),
-        cancellation: MediaRequestCancellation? = null
+        cancellation: MediaRequestCancellation? = null,
+        requestHeadersFor: ((String) -> Map<String, String>)? = null
     ): FetchedResponse {
         require(maximumBytes > 0)
         var currentUrl = HlsPlaylistUrlPolicy.validateHttpUrl(rawUrl)
@@ -178,7 +179,10 @@ object HlsHttpClient {
                 .header("Accept-Encoding", "identity")
                 .header("Connection", "close")
                 .apply {
-                    SafeMediaRequestHeaders.forTarget(requestHeaders, currentUrl)
+                    val targetHeaders = requestHeadersFor?.invoke(currentUrl) ?: run {
+                        if (sameHttpOrigin(rawUrl, currentUrl)) requestHeaders else emptyMap()
+                    }
+                    HlsAuthorizedRequestHeaders.sanitize(targetHeaders)
                         .forEach { (name, value) -> header(name, value) }
                 }
                 .build()
@@ -383,7 +387,7 @@ object HlsHttpClient {
                     .header("Accept-Encoding", "identity")
                     .header("Connection", "close")
                     .apply {
-                        SafeMediaRequestHeaders.forTarget(requestHeadersFor(currentUrl), currentUrl)
+                        HlsAuthorizedRequestHeaders.sanitize(requestHeadersFor(currentUrl))
                             .forEach { (name, value) -> header(name, value) }
                     }
                     .build()
@@ -452,6 +456,18 @@ object HlsHttpClient {
             runCatching { destination.delete() }
             throw error
         }
+    }
+
+    private fun sameHttpOrigin(firstUrl: String, secondUrl: String): Boolean {
+        val first = runCatching { URI(firstUrl) }.getOrNull() ?: return false
+        val second = runCatching { URI(secondUrl) }.getOrNull() ?: return false
+        fun port(uri: URI): Int = when {
+            uri.port >= 0 -> uri.port
+            uri.scheme.equals("https", true) -> 443
+            else -> 80
+        }
+        return first.scheme.equals(second.scheme, true) &&
+            first.host.equals(second.host, true) && port(first) == port(second)
     }
 
     private fun requirePublicAddress(address: InetAddress) {
