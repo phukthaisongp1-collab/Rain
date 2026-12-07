@@ -88,8 +88,10 @@ import com.rain.browser.data.TabGroup
 import com.rain.browser.data.TabSessionEntry
 import com.rain.browser.data.SavedPageRepository
 import com.rain.browser.data.VideoRepository
+import com.rain.browser.data.SqliteStorage
 import com.rain.browser.player.VideoPlayerActivity
 import com.rain.browser.downloads.VideoDownloadErrorSanitizer
+import com.rain.browser.downloads.DownloadQueueManager
 import com.rain.browser.downloads.VideoDownloadBootReceiver
 import com.rain.browser.downloads.VideoContainerValidator
 import com.rain.browser.downloads.ManagedVideoPathPolicy
@@ -405,13 +407,11 @@ class MainActivity : Activity(), WebViewCallbacks {
                 storageExecutor.execute {
                     records.forEach { record ->
                         runCatching {
+                            val repository = videoRepository ?: return@runCatching
                             if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
-                                val queued = videoRepository?.resetForRetry(record.id)
-                                    ?: throw IllegalStateException("ไม่สามารถเตรียมรายการ HLS สำหรับเก็บต่อได้")
-                                HlsDownloadService.start(this@MainActivity, queued.id)
+                                repository.markHlsNeedsAuthorization(record.id)
                             } else {
-                                videoDownloadCoordinator?.retry(record.id)
-                                    ?: throw IllegalStateException("บริการเก็บวิดีโอออฟไลน์ไม่พร้อมใช้งาน")
+                                repository.markNeedsAuthorization(record.id)
                             }
                         }
                     }
@@ -1029,7 +1029,18 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 showExistingVideoStatus(record)
                                 return@onSuccess
                             }
-                            runCatching { HlsDownloadService.startAuthorized(this, record.id, streamSelection, requestContext) }
+                            runCatching {
+                                val queueStorage = SqliteStorage(applicationContext)
+                                try {
+                                    DownloadQueueManager(this, queueStorage, repository).enqueueHls(
+                                        record = record,
+                                        selection = streamSelection,
+                                        requestContext = requestContext
+                                    )
+                                } finally {
+                                    queueStorage.close()
+                                }
+                            }
                                 .onSuccess {
                                     Toast.makeText(
                                         this,
@@ -1319,7 +1330,6 @@ class MainActivity : Activity(), WebViewCallbacks {
             return
         }
         val repository = videoRepository ?: return
-        val coordinator = videoDownloadCoordinator ?: return
         val selection = pending.selection
         val selectedCandidate = selection?.let { selected ->
             downloadMediaCandidates[selected.webView]?.find(selected.candidateId)
@@ -1375,12 +1385,17 @@ class MainActivity : Activity(), WebViewCallbacks {
                         userConfirmedPermission = true
                     )
                 }
-                coordinator.enqueueDirect(
-                    record = record,
-                    sourceUrl = pending.url,
-                    userAgent = pending.userAgent,
-                    requestContext = requestContext
-                )
+                val queueStorage = SqliteStorage(applicationContext)
+                try {
+                    DownloadQueueManager(this, queueStorage, repository).enqueueDirect(
+                        record = record,
+                        sourceUrl = pending.url,
+                        userAgent = pending.userAgent,
+                        requestContext = requestContext
+                    )
+                } finally {
+                    queueStorage.close()
+                }
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         Toast.makeText(
