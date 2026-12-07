@@ -100,6 +100,7 @@ import com.rain.browser.downloads.ManagedVideoPathPolicy
 import com.rain.browser.data.VideoStatus
 import com.rain.browser.data.VideoRecord
 import com.rain.browser.data.HLS_MEDIA_MIME_TYPE
+import com.rain.browser.data.DASH_MEDIA_MIME_TYPE
 import com.rain.browser.library.VideoLibraryActivity
 import com.rain.browser.player.RainPlayerView
 import com.rain.browser.player.VideoDetectionPipeline
@@ -116,6 +117,12 @@ import com.rain.browser.downloads.MediaNetworkObservationRegistry
 import com.rain.browser.player.VideoDetectionSourceProvider
 import com.rain.browser.player.OnlineVideoBridgeEnhancementScript
 import com.rain.browser.downloads.HlsPlaylistFetcher
+import com.rain.browser.downloads.DashManifestParser
+import com.rain.browser.downloads.DashManifest
+import com.rain.browser.downloads.DashRepresentation
+import com.rain.browser.downloads.DashRepresentationSelection
+import com.rain.browser.downloads.DashSegmentDownloader
+import com.rain.browser.downloads.MediaRequestCancellation
 import com.rain.browser.downloads.HlsPlaylistParser
 import com.rain.browser.downloads.HlsParsedPlaylist
 import com.rain.browser.downloads.HlsVariant
@@ -159,6 +166,7 @@ class MainActivity : Activity(), WebViewCallbacks {
     private var videoRepository: VideoRepository? = null
     private var audioRepository: AudioRepository? = null
     private var pendingAudioDownload: PendingAudioDownload? = null
+    private var pendingDashDownload: PendingDashDownload? = null
     private var videoDownloadCoordinator: VideoDownloadCoordinator? = null
     private var pendingVideoDownload: PendingVideoDownload? = null
     private val storageExecutor = Executors.newSingleThreadExecutor()
@@ -212,6 +220,22 @@ class MainActivity : Activity(), WebViewCallbacks {
         val selection: MediaCandidateSelection? = null
     )
 
+    private data class PendingDashManifest(
+        val source: DetectedMediaSource,
+        val userAgent: String,
+        val candidateSelection: MediaCandidateSelection?,
+        val requestContext: AuthorizedMediaRequestContext?,
+        val manifest: DashManifest
+    )
+
+    private data class PendingDashDownload(
+        val source: DetectedMediaSource,
+        val userAgent: String,
+        val candidateSelection: MediaCandidateSelection?,
+        val requestContext: AuthorizedMediaRequestContext?,
+        val representationSelection: DashRepresentationSelection
+    )
+
     private data class MediaCandidateSelection(
         val webView: WebView,
         val candidateId: String,
@@ -237,6 +261,7 @@ class MainActivity : Activity(), WebViewCallbacks {
         val label: String,
         val directSource: DetectedMediaSource? = null,
         val hlsUrl: String? = null,
+        val dashSource: DetectedMediaSource? = null,
         val unavailableReason: String? = null,
         val candidateId: String? = null
     )
