@@ -206,7 +206,7 @@ class HlsDownloadService : Service() {
     ): Boolean {
         cancellation.throwIfCancelled()
         val fetched = retryHlsNetworkOperation(cancellation) {
-            HlsPlaylistFetcher.fetch(sourceUrl, requestHeadersFor(sourceUrl))
+            HlsPlaylistFetcher.fetch(sourceUrl, requestHeadersFor = requestHeadersFor)
         }
         val parsed = HlsPlaylistParser.parse(fetched.finalUrl, fetched.content, allowLive = true)
         val mediaUrls = when (parsed) {
@@ -227,7 +227,7 @@ class HlsDownloadService : Service() {
         mediaUrls.forEach { mediaUrl ->
             cancellation.throwIfCancelled()
             val child = retryHlsNetworkOperation(cancellation) {
-                HlsPlaylistFetcher.fetch(mediaUrl, requestHeadersFor(mediaUrl))
+                HlsPlaylistFetcher.fetch(mediaUrl, requestHeadersFor = requestHeadersFor)
             }
             val media = HlsPlaylistParser.parse(child.finalUrl, child.content, allowLive = true)
             require(media is HlsParsedPlaylist.Media) { "Nested HLS master playlists are not supported." }
