@@ -78,7 +78,7 @@ class DownloadQueueRepositoryTest {
         repeat(8) { index ->
             enqueue(
                 "concurrent-video-$index",
-                ('a'.code + index).toChar().toString(),
+                index.toString(16),
                 if (index % 2 == 0) QueueEngine.DIRECT else QueueEngine.HLS
             )
         }
