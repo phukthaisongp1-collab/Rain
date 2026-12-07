@@ -219,3 +219,28 @@ The Android JobInfo reference also states that UIDT requires `RUN_USER_INITIATED
 4. **Authorization:** Continue to use ephemeral, origin-scoped request context. For multi-segment DASH, credential policy must be applied per resolved segment URI and redirects; do not blindly forward headers across origins.
 5. **First release candidate profile:** Evaluate clear, static VOD DASH using demuxed FMP4 and a narrowly defined Audio codec/container set validated on the actual target Android device. This is a research recommendation only; the owner must approve the supported profile in the implementation SPEC.
 
+
+
+## 11. Implementation specification handoff — 2026-12-08
+
+The repository source was rechecked on the Phase 4 feature branch before drafting the implementation contracts. The review confirmed, among other things:
+
+- Audio classification is in-memory only; VideoContainerValidator, VideoRecord, VideoRepository, VideoLibraryActivity, and the current queue dispatch are video-oriented.
+- queue_tasks.video_id is currently an owner-record key without a foreign-key constraint. The proposed Audio SPEC therefore specifies additive media_type / media_id columns while retaining and backfilling the existing video_id column for compatibility.
+- SqliteStorage.DATABASE_VERSION is 10. The proposed Audio migration is additive version 10→11 and must preserve every existing row.
+- DownloadQueueJobService currently resolves a VideoRecord before engine dispatch. Audio implementation must branch before that lookup; DASH remains a VideoRecord-backed package.
+- RainPlayerView already uses the shared Media3 player engine and audio-focus handling. Audio can use that player component without a player redesign; its entry/readiness validation must not call the video-only container validator.
+- DASH requires a distinct parser/downloader/package validator and the Media3 DASH playback module; HLS parsing/packaging is not a substitute.
+
+Two implementation specifications have now been drafted:
+
+1. docs/specs/SPEC-05A-DIRECT-AUDIO-IMPLEMENTATION-2026-12-08.md
+   - Proposes a separate Audio record/repository and audio_records table.
+   - Defines the initial MP3, AAC-ADTS and AAC-LC M4A profile.
+   - Defines queue media-owner migration, QueueEngine.AUDIO, a separate Audio Library category, and playback through the existing RainPlayerView.
+2. docs/specs/SPEC-05B-MPEG-DASH-OFFLINE-IMPLEMENTATION-2026-12-08.md
+   - Proposes static, clear, single-Period VOD only, with one selected fMP4 video Representation and one selected fMP4 audio Representation.
+   - Defines supported SegmentTemplate / SegmentList addressing, local normalized MPD package, integrity validation, QueueEngine.DASH, and minimal existing-player integration.
+   - Identifies androidx.media3:media3-exoplayer-dash:1.11.1 as a dependency proposal, not an approved addition.
+
+**Current disposition:** Feasibility assessment complete; SPEC-05A and SPEC-05B are DRAFTED and awaiting explicit owner approval. Phase 5 implementation remains NOT STARTED and NOT AUTHORIZED. No application source, dependency, database, manifest, permission, player, release workflow, signing material, PR merge or APK publication was changed.
