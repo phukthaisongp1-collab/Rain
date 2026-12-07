@@ -109,7 +109,6 @@ import com.rain.browser.downloads.HlsPlaylistUrlPolicy
 import com.rain.browser.downloads.VideoDownloadCoordinator
 import com.rain.browser.downloads.AuthorizedMediaRequestContext
 import com.rain.browser.downloads.MediaCandidateAggregator
-import com.rain.browser.downloads.HlsDownloadService
 import com.rain.browser.downloads.HlsPlaylistRegistry
 import com.rain.browser.downloads.MediaNetworkObservationRegistry
 import com.rain.browser.player.VideoDetectionSourceProvider
@@ -334,28 +333,13 @@ class MainActivity : Activity(), WebViewCallbacks {
 
                 val bootInterruptedRecords = pendingRebootResumeIds.mapNotNull { id ->
                     videoRepository?.get(id)?.takeIf {
-                        it.status == VideoStatus.CANCELED
+                        it.status in setOf(VideoStatus.CANCELED, VideoStatus.NEEDS_AUTHORIZATION)
                     }
                 }
-                val pausedHlsRecords = videoRepository?.list().orEmpty().filter {
-                    it.mimeType == HLS_MEDIA_MIME_TYPE &&
-                        it.status in setOf(
-                            VideoStatus.QUEUED,
-                            VideoStatus.DOWNLOADING,
-                            VideoStatus.VERIFYING
-                        )
+                val interruptedAuthorizationRecords = videoRepository?.list().orEmpty().filter {
+                    it.status == VideoStatus.NEEDS_AUTHORIZATION
                 }
-                if (pausedHlsRecords.isNotEmpty() && !HlsDownloadService.isRunning()) {
-                    pausedHlsRecords.forEach { record ->
-                        videoRepository?.markHlsCanceled(record.id)
-                    }
-                }
-                val interruptedHlsRecords = pausedHlsRecords.mapNotNull { record ->
-                    videoRepository?.get(record.id)?.takeIf {
-                        it.status == VideoStatus.CANCELED
-                    }
-                }
-                val interruptedRecords = (bootInterruptedRecords + interruptedHlsRecords)
+                val interruptedRecords = (bootInterruptedRecords + interruptedAuthorizationRecords)
                     .distinctBy { it.id }
 
                 if (interruptedRecords.isNotEmpty()) {
@@ -400,23 +384,13 @@ class MainActivity : Activity(), WebViewCallbacks {
             .apply()
         if (records.isEmpty()) return
         RainAlertDialogBuilder(this)
-            .setTitle(R.string.offline_resume_after_reboot_title)
-            .setMessage(getString(R.string.offline_resume_after_reboot_message, records.size))
-            .setNegativeButton(R.string.dialog_cancel, null)
-            .setPositiveButton(R.string.offline_resume_after_reboot_action) { _, _ ->
-                storageExecutor.execute {
-                    records.forEach { record ->
-                        runCatching {
-                            val repository = videoRepository ?: return@runCatching
-                            if (record.mimeType == HLS_MEDIA_MIME_TYPE) {
-                                repository.markHlsNeedsAuthorization(record.id)
-                            } else {
-                                repository.markNeedsAuthorization(record.id)
-                            }
-                        }
-                    }
-                }
-            }
+            .setTitle("ดาวน์โหลดหยุดหลังรีสตาร์ต")
+            .setMessage(
+                "มีรายการดาวน์โหลด ${records.size} รายการที่ต้องยืนยันแหล่งสื่ออีกครั้ง " +
+                    "เพื่อป้องกันการใช้ลิงก์หรือข้อมูลเข้าสู่ระบบที่หมดอายุ กรุณาเปิดหน้าเว็บต้นทางและเริ่มดาวน์โหลดใหม่"
+            )
+            .setNegativeButton(R.string.dialog_close, null)
+            .setPositiveButton("เปิดคลังวิดีโอ") { _, _ -> launchVideoLibrary() }
             .show()
     }
 
