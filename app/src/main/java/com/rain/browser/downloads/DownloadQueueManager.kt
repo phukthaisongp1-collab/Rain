@@ -24,7 +24,7 @@ class DownloadQueueManager(
     private val videoRepository: VideoRepository,
     private val queueRepository: DownloadQueueRepository = DownloadQueueRepository(storage)
 ) {
-    fun enqueueDirect(
+    internal fun enqueueDirect(
         record: VideoRecord,
         sourceUrl: String,
         userAgent: String,
@@ -54,7 +54,7 @@ class DownloadQueueManager(
         return task
     }
 
-    fun enqueueHls(
+    internal fun enqueueHls(
         record: VideoRecord,
         sourceUrl: String,
         selection: HlsStreamSelection?,
@@ -225,20 +225,20 @@ class DownloadQueueManager(
     }
 }
 
-data class DirectQueueRequest(
+internal data class DirectQueueRequest(
     val sourceUrl: String,
     val userAgent: String,
     val requestContext: AuthorizedMediaRequestContext?
 )
 
-data class HlsQueueRequest(
+internal data class HlsQueueRequest(
     val sourceUrl: String,
     val selection: HlsStreamSelection?,
     val requestContext: AuthorizedMediaRequestContext?
 )
 
 /** Ephemeral request handles are intentionally lost on process death and never written to SQLite. */
-object DownloadQueueRequestContextRegistry {
+internal object DownloadQueueRequestContextRegistry {
     private val directRequests = ConcurrentHashMap<String, DirectQueueRequest>()
     private val hlsRequests = ConcurrentHashMap<String, HlsQueueRequest>()
 
