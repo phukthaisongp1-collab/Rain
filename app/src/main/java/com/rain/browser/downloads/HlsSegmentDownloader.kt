@@ -264,7 +264,8 @@ class HlsSegmentDownloader(
                         byteCount = byteCount,
                         budgetLock = budgetLock,
                         keyCache = keyCache,
-                        maximumBytes = Long.MAX_VALUE
+                        maximumBytes = Long.MAX_VALUE,
+                        requestHeadersFor = requestHeadersFor
                     )
                     synchronized(properties) {
                         properties.setProperty(segmentHashProperty(index), sha256(destination))
