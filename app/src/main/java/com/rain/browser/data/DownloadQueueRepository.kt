@@ -298,6 +298,38 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         }
     }
 
+    /** Only the caller that has verified VideoRepository is READY may close this queue task. */
+    fun markReadyAfterPlayerValidation(
+        taskId: String,
+        expectedGeneration: Long,
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
+        require(now >= 0L)
+        return storage.runInTransaction { db ->
+            val current = getInTransaction(db, taskId) ?: return@runInTransaction false
+            if (current.generation != expectedGeneration || current.state !in setOf(
+                    QueueTaskState.RUNNING,
+                    QueueTaskState.VERIFYING,
+                    QueueTaskState.PENDING_PLAYER_VALIDATION,
+                    QueueTaskState.PAUSED,
+                    QueueTaskState.QUEUED
+                )
+            ) return@runInTransaction false
+            val values = ContentValues().apply {
+                put("state", QueueTaskState.READY.name)
+                put("lease_owner", "")
+                put("lease_expires_at", 0L)
+                put("safe_error_code", "")
+                put("version", current.version + 1L)
+                put("updated_at", now)
+            }
+            db.update(
+                TABLE, values, "task_id = ? AND generation = ? AND version = ?",
+                arrayOf(taskId, expectedGeneration.toString(), current.version.toString())
+            ) == 1
+        }
+    }
+
     /** Explicit retry creates a new generation so late callbacks from the old worker cannot win. */
     fun retry(taskId: String, now: Long = System.currentTimeMillis()): Boolean {
         require(now >= 0L)
