@@ -1028,7 +1028,7 @@ class MainActivity : Activity(), WebViewCallbacks {
                                 showExistingVideoStatus(record)
                                 return@onSuccess
                             }
-                            runCatching { HlsDownloadService.start(this, record.id, streamSelection, requestContext) }
+                            runCatching { HlsDownloadService.startAuthorized(this, record.id, streamSelection, requestContext) }
                                 .onSuccess {
                                     Toast.makeText(
                                         this,
