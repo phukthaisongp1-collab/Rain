@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - "feature/DEV-04-central-download-queue-uidt-*"
+    paths-ignore:
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
