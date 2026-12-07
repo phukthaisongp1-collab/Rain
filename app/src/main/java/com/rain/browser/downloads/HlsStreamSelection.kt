@@ -43,6 +43,9 @@ internal fun resolveHlsStreamSelection(
     val audioCandidates = variant.audioGroup?.let { group ->
         master.renditions.filter { it.type == "AUDIO" && it.groupId == group }
     }.orEmpty()
+    require(variant.audioGroup == null || audioCandidates.isNotEmpty()) {
+        "The selected video variant references a missing or unsupported audio group."
+    }
     val audio = when {
         variant.audioGroup == null -> {
             require(selection.audioRenditionId == null) {
@@ -70,6 +73,9 @@ internal fun resolveHlsStreamSelection(
     val subtitleCandidates = variant.subtitleGroup?.let { group ->
         master.renditions.filter { it.type == "SUBTITLES" && it.groupId == group }
     }.orEmpty()
+    require(variant.subtitleGroup == null || subtitleCandidates.isNotEmpty()) {
+        "The selected video variant references a missing or unsupported subtitle group."
+    }
     val subtitles = if (selection.subtitleRenditionId == null) {
         null
     } else {
