@@ -22,7 +22,8 @@ class DownloadQueueManager(
     private val context: Context,
     private val storage: SqliteStorage,
     private val videoRepository: VideoRepository,
-    private val queueRepository: DownloadQueueRepository = DownloadQueueRepository(storage)
+    private val queueRepository: DownloadQueueRepository = DownloadQueueRepository(storage),
+    private val scheduleQueue: (Context) -> Unit = { DownloadQueueJobService.schedule(it) }
 ) {
     internal fun enqueueDirect(
         record: VideoRecord,
@@ -52,7 +53,7 @@ class DownloadQueueManager(
             record.id,
             DirectQueueRequest(sourceUrl, userAgent, requestContext)
         )
-        DownloadQueueJobService.schedule(context)
+        scheduleQueue(context)
         return task
     }
 
