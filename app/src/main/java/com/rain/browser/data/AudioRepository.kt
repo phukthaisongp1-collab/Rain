@@ -85,11 +85,19 @@ class AudioRepository(
 
     fun markDownloading(id: String, now: Long = System.currentTimeMillis()): AudioRecord? {
         val current = get(id) ?: return null
-        if (current.status !in setOf(AudioStatus.QUEUED, AudioStatus.PAUSED, AudioStatus.PAUSED_STORAGE) ||
+        if (current.status !in setOf(AudioStatus.QUEUED, AudioStatus.DOWNLOADING, AudioStatus.VERIFYING, AudioStatus.PAUSED, AudioStatus.PAUSED_STORAGE) ||
             now < 0L
         ) return null
         return current.copy(status = AudioStatus.DOWNLOADING, lastError = "", updatedAt = now)
             .also(::persist)
+    }
+
+    fun setDestination(id: String, file: File, now: Long = System.currentTimeMillis()): AudioRecord? {
+        val current = get(id) ?: return null
+        if (current.status !in setOf(AudioStatus.QUEUED, AudioStatus.PAUSED, AudioStatus.PAUSED_STORAGE) ||
+            now < 0L || !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)
+        ) return null
+        return current.copy(filePath = file.canonicalPath, updatedAt = now).also(::persist)
     }
 
     fun updateProgress(
@@ -129,7 +137,8 @@ class AudioRepository(
         val current = get(id) ?: return null
         if (current.status != AudioStatus.VERIFYING || now < 0L ||
             !file.isFile || file.length() <= 0L ||
-            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file)
+            !ManagedVideoPathPolicy.isManagedFile(managedDirectory, file) ||
+            (current.filePath.isNotBlank() && !runCatching { File(current.filePath).canonicalFile == file.canonicalFile }.getOrDefault(false))
         ) return null
         val validation = runCatching { AudioContainerValidator.validate(file, mimeType) }
             .getOrElse { error ->
