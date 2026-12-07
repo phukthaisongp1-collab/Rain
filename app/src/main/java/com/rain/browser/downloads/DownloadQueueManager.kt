@@ -128,6 +128,40 @@ class DownloadQueueManager(
         return task
     }
 
+    internal fun enqueueDash(
+        record: VideoRecord,
+        sourceUrl: String,
+        userAgent: String,
+        selection: DashRepresentationSelection,
+        requestContext: AuthorizedMediaRequestContext?
+    ): QueueTask {
+        require(record.authorizationConfirmed)
+        require(record.mimeType == com.rain.browser.data.DASH_MEDIA_MIME_TYPE)
+        require(record.url == videoRepository.redactedSourceReference(sourceUrl))
+        val encodedSelection = selection.encode()
+        require(encodedSelection.length <= MAX_DASH_SELECTION_LENGTH)
+        val task = queueRepository.enqueue(
+            videoId = record.id,
+            engine = QueueEngine.DASH,
+            selectionFingerprint = sha256(encodedSelection),
+            selectionData = encodedSelection,
+            sourceFingerprint = sha256(record.url),
+            stagingPath = "",
+            finalPath = ""
+        )
+        if (task.state in RESUMABLE_QUEUE_STATES &&
+            task.state != com.rain.browser.data.QueueTaskState.QUEUED
+        ) {
+            check(queueRepository.retry(task.taskId)) { "Unable to resume the DASH queue task." }
+        }
+        DownloadQueueRequestContextRegistry.putDash(
+            record.id,
+            DashQueueRequest(sourceUrl, userAgent, selection, requestContext)
+        )
+        scheduleQueue(context)
+        return task
+    }
+
     private fun encodeSelection(selection: HlsStreamSelection?): String {
         if (selection == null) return ""
         val fields = listOf(
@@ -143,6 +177,7 @@ class DownloadQueueManager(
 
     companion object {
         private const val MAX_SELECTION_ID_LENGTH = 512
+        private const val MAX_DASH_SELECTION_LENGTH = DashRepresentationSelection.MAX_ENCODED_LENGTH
         private val RESUMABLE_QUEUE_STATES = setOf(
             com.rain.browser.data.QueueTaskState.QUEUED,
             com.rain.browser.data.QueueTaskState.PAUSED,
@@ -421,6 +456,8 @@ internal data class AudioQueueRequest(
 
 internal data class DashQueueRequest(
     val sourceUrl: String,
+    val userAgent: String,
+    val selection: DashRepresentationSelection,
     val requestContext: AuthorizedMediaRequestContext?
 )
 
