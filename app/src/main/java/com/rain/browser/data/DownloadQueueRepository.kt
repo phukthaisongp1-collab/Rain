@@ -254,7 +254,7 @@ class DownloadQueueRepository(private val storage: SqliteStorage) {
         selectionFingerprint: String
     ): QueueTask? = db.query(
         TABLE, null,
-        "engine = ? AND source_fingerprint = ? AND selection_fingerprint = ? AND state NOT IN (?, ?, ?, ?, ?)",
+        "engine = ? AND source_fingerprint = ? AND selection_fingerprint = ? AND state NOT IN (?, ?, ?, ?)",
         arrayOf(
             engine.name, sourceFingerprint, selectionFingerprint,
             QueueTaskState.READY.name, QueueTaskState.FAILED.name,
