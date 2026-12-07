@@ -46,6 +46,7 @@ class DownloadQueueJobService : JobService() {
 
     @Volatile private var shuttingDown = false
     @Volatile private var activeParameters: JobParameters? = null
+    @Volatile private var lastNotificationUpdateAt = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -368,6 +369,9 @@ class DownloadQueueJobService : JobService() {
         completedSegments: Int = 0,
         totalSegments: Int = 0
     ) {
+        val now = System.currentTimeMillis()
+        if (now - lastNotificationUpdateAt < NOTIFICATION_UPDATE_INTERVAL_MILLIS) return
+        lastNotificationUpdateAt = now
         val params = activeParameters ?: return
         val progress = when {
             totalSegments > 0 -> "$completedSegments/$totalSegments segments"
@@ -547,6 +551,7 @@ class DownloadQueueJobService : JobService() {
         private const val NOTIFICATION_ID = 3702
         private const val TASK_LEASE_MILLIS = 10L * 60L * 1000L
         private const val DIRECT_POLL_INTERVAL_MILLIS = 750L
+        private const val NOTIFICATION_UPDATE_INTERVAL_MILLIS = 1_000L
         private val ACTIVE_VIDEO_STATES = setOf(
             VideoStatus.QUEUED, VideoStatus.DOWNLOADING, VideoStatus.VERIFYING
         )
