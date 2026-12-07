@@ -590,7 +590,11 @@ class HlsPackageDownloader(private val managedDirectory: File) {
             val resolved = resolveHlsStreamSelection(master, requested)
             val selectedRenditions = listOfNotNull(resolved.audio, resolved.subtitles)
             HlsParsedPlaylist.Master(
-                variants = listOf(resolved.variant),
+                variants = listOf(
+                    resolved.variant.copy(
+                        subtitleGroup = resolved.subtitles?.let { resolved.variant.subtitleGroup }
+                    )
+                ),
                 renditions = selectedRenditions
             )
         }
