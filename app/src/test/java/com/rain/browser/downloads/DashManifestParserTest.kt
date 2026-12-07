@@ -71,10 +71,9 @@ class DashManifestParserTest {
         assertThrows(IllegalArgumentException::class.java) {
             parser.parse(dynamic, "https://media.example/manifest.mpd")
         }
-        val drm = mpd(sampleAdaptations().replace(
-            "<Period duration=",
-            "<ContentProtection schemeIdUri=\"urn:uuid:00000000-0000-0000-0000-000000000000\"/><Period duration="
-        ))
+        val drm = mpd(
+            "<ContentProtection schemeIdUri=\"urn:uuid:00000000-0000-0000-0000-000000000000\"/>" + sampleAdaptations()
+        )
         assertThrows(IllegalArgumentException::class.java) {
             parser.parse(drm, "https://media.example/manifest.mpd")
         }
@@ -87,6 +86,36 @@ class DashManifestParserTest {
         assertThrows(IllegalArgumentException::class.java) {
             parser.parse(openTimeline, "https://media.example/manifest.mpd")
         }
+    }
+
+    @Test
+    fun parsesFiniteSegmentListWithByteRanges() {
+        val xml = """
+            <MPD type="static" mediaPresentationDuration="PT4S">
+              <Period duration="PT4S">
+                <AdaptationSet contentType="video" mimeType="video/mp4" codecs="avc1.64001f">
+                  <SegmentList>
+                    <Initialization sourceURL="video-init.mp4" range="0-99"/>
+                    <SegmentURL media="video.m4s" mediaRange="100-199"/>
+                    <SegmentURL media="video.m4s" mediaRange="200-299"/>
+                  </SegmentList>
+                  <Representation id="v1" bandwidth="500000" width="1280" height="720"/>
+                </AdaptationSet>
+                <AdaptationSet contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
+                  <SegmentList>
+                    <Initialization sourceURL="audio-init.mp4"/>
+                    <SegmentURL media="audio-1.m4s"/>
+                    <SegmentURL media="audio-2.m4s"/>
+                  </SegmentList>
+                  <Representation id="a1" bandwidth="128000"/>
+                </AdaptationSet>
+              </Period>
+            </MPD>
+        """.trimIndent()
+        val parsed = parser.parse(xml.toByteArray(), "https://media.example/manifest.mpd")
+        assertEquals(DashByteRange(0L, 99L), parsed.videoRepresentations.single().initializationRange)
+        assertEquals(DashByteRange(100L, 199L), parsed.videoRepresentations.single().segments.first().range)
+        assertEquals(2, parsed.audioRepresentations.single().segments.size)
     }
 
     @Test
