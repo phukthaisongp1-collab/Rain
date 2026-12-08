@@ -51,7 +51,7 @@ These are the baseline results, not a substitute for the Phase 6 integration mat
 
 | Task ID | Work item | Status | Completion evidence |
 |---|---|---|---|
-| QA-06-01 | Add DASH VideoRepository pending/READY/integrity/identity regression tests | IN_PROGRESS | New focused test class and passing unit tests |
+| QA-06-01 | Add DASH VideoRepository pending/READY/integrity/identity regression tests | DONE | `VideoRepositoryDashPackageTest`; CI Run #258 (`47948707525`) on `6e1bb746fd596bff2b4075e77a07273c3e7f5a0b`; Build/Unit/Queue Instrumentation job and isolated Android 16 WebView diagnostic both passed; Lint, Debug Build, unit tests and queue instrumentation completed successfully |
 | QA-06-02 | Add DASH downloader URL, redirect, byte-range and credential-boundary tests within the current secure network policy | NOT_STARTED | Focused tests; no private-network allowance in production |
 | QA-06-03 | Verify Audio/DASH queue service dispatch, interruption, authorization recovery and mixed-engine concurrency | NOT_STARTED | Service/repository tests and Android 16 instrumentation where feasible |
 | QA-06-04 | Verify Audio and DASH Player readiness gates and file/package revalidation | NOT_STARTED | Focused tests plus valid playback fixture/device evidence |
@@ -78,4 +78,4 @@ Phase 6 source/automated QA can close only when:
 - Candidate APK is built only through the unchanged Release workflow and its package/version/hash/signing evidence is checked.
 - Physical-device acceptance remains a separate final gate after the Candidate is verified and the owner authorizes installation.
 
-**Current disposition:** Phase 6 has started with QA-06-01. Candidate creation and real-device testing have not started.
+**Current disposition:** QA-06-01 is DONE on commit `6e1bb746fd596bff2b4075e77a07273c3e7f5a0b` (Run #258 / `47948707525`, both jobs successful). QA-06-02 is next. Candidate creation and real-device testing have not started.
