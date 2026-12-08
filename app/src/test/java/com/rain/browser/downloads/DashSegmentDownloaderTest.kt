@@ -84,7 +84,7 @@ class DashSegmentDownloaderTest {
     fun acceptsOnlyExactHttpPartialContentRange() {
         assertEquals(
             101L,
-            downloader.validateByteRangeResponse(206, "bytes 100-200/1000", 100L..200L)
+            downloader.validateByteRangeResponse(206, "bytes 100-200/1000", DashByteRange(100L, 200L))
         )
     }
 

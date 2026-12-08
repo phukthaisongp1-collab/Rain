@@ -131,12 +131,12 @@ internal class DashSegmentDownloader(
     internal fun validateByteRangeResponse(
         statusCode: Int,
         contentRangeHeader: String,
-        expectedRange: LongRange
+        expectedRange: DashByteRange
     ): Long {
         require(statusCode == 206) { "DASH byte-range request was not honored." }
         val range = parseContentRange(contentRangeHeader)
             ?: throw IOException("DASH segment Content-Range is invalid.")
-        require(range.first == expectedRange.first && range.second == expectedRange.last) {
+        require(range.first == expectedRange.start && range.second == expectedRange.endInclusive) {
             "DASH segment byte range does not match the manifest."
         }
         return range.second - range.first + 1L
