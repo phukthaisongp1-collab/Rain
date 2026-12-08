@@ -82,6 +82,23 @@ class AudioRepositoryTest {
     }
 
     @Test
+    fun readyCannotBeGrantedBeforePlayerPreparationValidation() {
+        val record = repository.enqueue(
+            sourceUrl = "https://cdn.example/track.mp3",
+            title = "Not prepared",
+            mimeType = "audio/mpeg",
+            userConfirmedPermission = true,
+            now = 100L
+        )
+        val file = File(managedDirectory, "not-prepared.mp3").apply {
+            writeBytes(byteArrayOf(0xff.toByte(), 0xfb.toByte(), 0x90.toByte(), 0x64, 1, 2, 3, 4))
+        }
+
+        assertNull(repository.markReady(record.id, file, preparedDurationMs = 1_000L, now = 101L))
+        assertEquals(AudioStatus.QUEUED, repository.get(record.id)?.status)
+    }
+
+    @Test
     fun queueProgressAndAuthorizationTransitionsArePersisted() {
         val record = repository.enqueue(
             "https://cdn.example/track.mp3?sig=secret",

@@ -84,6 +84,28 @@ class VideoRepositoryDashPackageTest {
     }
 
     @Test
+    fun dashPackageCannotBecomeReadyBeforePendingPlayerValidation() {
+        val managed = Files.createTempDirectory("rain-dash-repository-player-gate").toFile()
+        try {
+            val repository = VideoRepository(MemoryStorage(), managed)
+            val record = createRecord(repository)
+            val packageDirectory = File(managed, "dash-${record.id}")
+            createPackage(packageDirectory, record.id)
+            assertEquals(
+                VideoStatus.DOWNLOADING,
+                repository.startDashTransfer(record.id, packageDirectory, now = 2L)?.status
+            )
+
+            val result = repository.markReadyDashPackage(record.id, packageDirectory, now = 3L)
+
+            assertNull(result)
+            assertEquals(VideoStatus.DOWNLOADING, repository.get(record.id)?.status)
+        } finally {
+            managed.deleteRecursively()
+        }
+    }
+
+    @Test
     fun dashPackageCannotBecomeReadyIfAnySegmentChangesAfterPendingValidation() {
         val managed = Files.createTempDirectory("rain-dash-repository-tamper").toFile()
         try {
