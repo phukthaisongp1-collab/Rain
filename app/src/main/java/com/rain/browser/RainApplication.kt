@@ -12,7 +12,7 @@ import com.rain.core.hub.RainHub
  * before start() as they are introduced in their implementation phases.
  */
 class RainApplication : Application() {
-    lateinit var rainHub: RainHub
+    var rainHub: RainHub? = null
         private set
 
     override fun attachBaseContext(base: android.content.Context) {
@@ -26,9 +26,14 @@ class RainApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        rainHub = RainHub(this)
-        registerFeatureModules(rainHub)
-        rainHub.start()
+
+        // The private WebView process must not start the application-wide module graph.
+        if (Application.getProcessName() != packageName) return
+
+        val hub = RainHub(this)
+        registerFeatureModules(hub)
+        hub.start()
+        rainHub = hub
     }
 
     private fun registerFeatureModules(hub: RainHub) {
