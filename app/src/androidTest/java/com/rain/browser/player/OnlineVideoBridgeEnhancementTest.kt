@@ -671,12 +671,11 @@ class OnlineVideoBridgeEnhancementTest {
                     view.evaluateJavascript(
                         "window.__rainTestMessages = []; " +
                             "window.RainNativeBridge = { postMessage: function(value) { " +
-                            "window.__rainTestMessages.push(JSON.parse(value)); } };",
-                        null
+                            "window.__rainTestMessages.push(JSON.parse(value)); } };"
                     ) {
-                        view.evaluateJavascript(beforeBridgeScript ?: "void 0;", null) {
-                            view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null) {
-                                view.evaluateJavascript(setupScript, null) {
+                        view.evaluateJavascript(beforeBridgeScript ?: "void 0;") {
+                            view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT) {
+                                view.evaluateJavascript(setupScript) {
                                     handler.postDelayed(poll, 40L)
                                 }
                             }
