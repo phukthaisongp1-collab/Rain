@@ -32,6 +32,7 @@ Define baseline product-level privacy, security and permission requirements for 
 | PRIV-005 | Data lifecycle | Collection, access, retention and deletion rules are defined before implementation. |
 | PRIV-006 | Third-party review | Any SDK or external service is reviewed for purpose, data access, cost and privacy impact before approval. |
 | PRIV-007 | User control | User-facing data deletion or sharing actions clearly identify their scope and effect. |
+| PRIV-008 | Module-scoped Store access | Each Feature Module can access only the data and files, and only the operations, explicitly authorized for that module. |
 
 ## 4. Browser and network security
 
@@ -55,6 +56,11 @@ Detailed navigation, origin, certificate, content-access and browser-engine cont
 - Foreground service types and notification behavior must be selected in Phase 2 based on approved feature requirements and current Android platform rules.
 
 ## 6. Storage and offline security
+
+- Store is the central storage facility for all RAIN application data and files.
+- Access to Store must be scoped separately for each Feature Module; modules must not receive unrestricted or identical access by default.
+- A module may perform only the read, write, update, delete or other operations explicitly approved for its access scope. The exact operations and scopes remain to be defined in the Store and Architecture specifications.
+- Store access must follow least-privilege principles and enforce the approved module-specific boundaries.
 
 - Respect Android storage access controls and user-selected grants.
 - Do not assume ownership of arbitrary user files.
