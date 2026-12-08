@@ -107,7 +107,7 @@ class ModuleHomeScreenTest {
         private val startFailure: Exception? = null,
     ) : FeatureModule {
         override val nameResId: Int = R.string.app_name
-        override val iconResId: Int = R.mipmap.ic_launcher
+        override val iconResId: Int = R.drawable.core_module_test_icon
         override val entryPoints = listOf(
             ModuleEntryPoint(
                 id = "home",
