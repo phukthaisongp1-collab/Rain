@@ -302,6 +302,6 @@ internal class DashSegmentDownloader(
         private const val DEFAULT_USER_AGENT = "RAIN Browser"
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         private val RETRYABLE_CODES = setOf(408, 425, 429, 500, 502, 503, 504)
-        private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(?:\\d+|\\*)")
+        private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)")
     }
 }
