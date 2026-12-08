@@ -54,7 +54,7 @@ The signed-release workflow:
 - Verifies the certificate fingerprint, application identity and version metadata.
 - Publishes or updates a GitHub Release when the ref is a version tag beginning with `v`.
 
-At audit time, the Android Build workflow run `48001743494` for the documentation commit `02e6596723cec1b04860e13c5f379bfb95915a46` was still in progress. This run was triggered by the documentation commit and is not evidence of a Greenfield build.
+After the Phase 0 report updates, Android Build workflow run `48003710399` for commit `262309ca6d225f87c10f30b73dc42b9ead23bd15` completed successfully. The job `Lint, Unit Tests, Android 16 Instrumentation, and Debug APK` passed all recorded steps: lint/debug build, unit tests, KVM verification, Android 16 instrumentation and install-launch smoke tests, and diagnostics upload. This is CI/Emulator evidence only; it is not a physical-device update-over test or Greenfield build.
 
 Recent workflow history also contains failed and cancelled runs named **Phase 4 Download Queue Verification** on feature branches. Their root causes have not been investigated as part of this Phase 0 repository-baseline check; no conclusion about production defects is drawn from those statuses.
 
@@ -131,16 +131,28 @@ Important distinction: the fingerprint in the workflow is an expected value enfo
 - Identified initial version, signing and branch-protection verification gaps.
 - Preserved all existing workflows and application code.
 
-## 9. Phase 0 work still pending
+## 9. Phase 0 completion and deferred verification
 
-- Confirm the actual installed base version and obtain an authoritative 0.1.9 APK/build provenance record.
-- Complete feature-parity and edge-case inventory across the legacy app, including behavior that is visible only at runtime.
-- Complete a repository-wide check for all preference stores, file paths, databases and other persistent data.
-- Determine whether a distinct Private Folder/vault exists.
-- Obtain a device-side data inventory without deleting, resetting or migrating user data.
-- Finalize the approved Git branching and main/release protection strategy.
-- Independently verify the signing identity at the appropriate controlled verification stage.
-- Record the final status of the current Android Build workflow run.
+The six repository-side tasks defined by the Master Plan's Phase 0 have been completed:
+
+- Repository state and existing Release Workflow were inspected and documented.
+- Legacy 0.1.9 source/configuration was inventoried as a read-only reference.
+- Application ID, version baseline, signing constraints and release-workflow expectations were recorded.
+- Initial legacy data stores, database tables, files and WebView persistence boundaries were inventoried from source.
+- Legacy feature areas, known constraints, prior user-reported update behavior and candidate edge cases were recorded.
+- Project documentation and evidence are organized under `docs/phase-0/` and collected in PR #102.
+
+The latest PR-head Android Build run (`48003710399`, commit `262309ca6d225f87c10f30b73dc42b9ead23bd15`) completed successfully, including lint, debug build, unit tests, KVM and Android 16 instrumentation/install-launch smoke checks.
+
+The following are **not blockers to the repository-side Phase 0 exit**, and must be handled at the appropriate later gate or with owner-provided evidence:
+
+- Physical-device inventory of database row counts, file counts, storage contents and WebView data.
+- Authoritative APK provenance and direct signer-certificate comparison.
+- Real-device update-over and data-migration acceptance from 0.1.9 to the 1.0.0 candidate.
+- Runtime-only feature behavior and full feature-parity acceptance, which must be converted into Phase 1 requirements and acceptance criteria.
+- Final branch-protection policy: current repository observations are recorded as a governance risk; no protection settings were changed without an approved policy.
+
+The owner-reported 0.1.8 → 0.1.9 install-over observation is documented in the Existing Release Constraint Report. It is not a substitute for the future 0.1.9 → 1.0.0 device acceptance.
 
 ## 10. Carry-forward requirements for later phases
 
@@ -161,4 +173,4 @@ This Phase 0 report does not authorize:
 - Resetting, deleting, migrating or modifying user data.
 - Starting Feature implementation before the relevant specifications and approval gates.
 
-**Phase 0 status: In Progress.** Repository baseline audit is recorded; device-side data and signing verification remain outstanding.
+**Phase 0 status: Completed — repository-side scope.** Device-side, signer-identity and future update/migration acceptance evidence is explicitly deferred to the appropriate later gates.
