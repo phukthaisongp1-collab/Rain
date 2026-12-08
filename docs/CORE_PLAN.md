@@ -23,7 +23,7 @@
 
 ## 2. ข้อกำหนดตายตัว
 
-- repo: `phukthaisongp1-collab/Rain` (ล้างของเดิมแล้ว เหลือระบบอัปเดตแอป)
+- repo: `phukthaisongp1-collab/Rain` (ยังมีโค้ดเก่าอยู่; ต้องผ่าน S0.5 ก่อนเริ่ม S1 โดยคงระบบอัปเดตแอป)
 - Application ID เดิม `com.rain.browser` ใช้ Keystore และ Signing Certificate เดิม
 - ห้ามแก้ระบบอัปเดตแอปและ Release Workflow
 - ต้องติดตั้งทับ 0.1.9 ได้ (versionCode เกิน 10, ลายเซ็นเดียวกัน, ไม่ต้องถอนหรือล้างข้อมูล) การสร้าง candidate APK และการเพิ่ม versionCode ต้องรออนุมัติ
@@ -43,7 +43,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 
 | ขั้น | งาน | สถานะ | Commit | CI Run | หมายเหตุ |
 |---|---|---|---|---|---|
-| S0 | ตรวจสถานะ repo (รายงานอย่างเดียว) | REVIEW | ed4a1646c25449e52ac9548cd8c9ec31afb69a37 | ไม่มี (ตรวจแบบอ่านอย่างเดียว) | รายงานส่งเจ้าของแล้ว รอรับทราบเพื่อปิดขั้น |
+| S0 | ตรวจสถานะ repo (รายงานอย่างเดียว) | DONE | d9019ee6787107a39f4eedd48e4fb4beb0bc74a2 | ไม่ต้องใช้ (ตรวจแบบอ่านอย่างเดียว) | เจ้าของรับทราบรายงานแล้ว |
+| S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | DOING | - | - | S0.5a ตรวจ PR/ทุก branch ก่อน; หากไม่พบงานรื้อที่ใช้ต่อได้จึงทำ S0.5b |
 | S1 | โครงแอปเปล่า Gradle + Compose + Hilt | TODO | - | - | |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | TODO | - | - | |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | TODO | - | - | |
@@ -61,6 +62,19 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - ทำ: รายงานไฟล์และโฟลเดอร์ที่เหลือ, ไฟล์ระบบอัปเดตอยู่ตรงไหน, ไฟล์ build และ workflow ที่มี, ค่า versionCode และ Application ID ปัจจุบัน
 - ไม่ทำ: ไม่แก้ไฟล์ใดๆ
 - DONE เมื่อ: ส่งรายงานตามแม่แบบ (หัวข้อ 9) และเจ้าของรับทราบ
+
+### S0.5 ถอดโค้ดเก่า
+
+- เป้าหมาย: ถอด implementation ฟีเจอร์เดิมออกจาก main เพื่อเตรียมพื้นที่สำหรับ RAIN Core ใหม่ โดยคงระบบอัปเดตและเส้นทางเปิดแอปผ่าน `MainActivity` ไว้
+- S0.5a ตรวจ PR #102, #103, #99, #96 และทุก branch ว่ามีงานรื้อ/ถอดโค้ดเก่าที่ใช้ต่อได้หรือไม่
+- รายงานแต่ละงาน: มีอะไร อยู่ที่ไหน สถานะ CI ใช้ต่อได้หรือไม่ และขัดกับ CORE_PLAN/ข้อกำหนดตายตัวตรงไหน
+- หากพบงานรื้อที่เสร็จแล้วและใช้ต่อได้ ให้หยุด S0.5 ทันทีและรายงานเจ้าของ ห้ามทำ S0.5b
+- S0.5b ทำได้เมื่อ S0.5a ยืนยันว่าไม่พบงานรื้อที่ใช้ต่อได้: สร้าง tag `legacy-pre-core-0.1.9` ที่ main ปัจจุบัน, สร้าง branch `feature/core-s05-teardown` จาก main และถอดโค้ดเก่าตามขอบเขตที่เจ้าของกำหนด
+- ต้องคง `update/` ทั้งหมด, `rain_update_file_paths.xml`, FileProvider/permission ที่ updater ใช้, `MainActivity` แบบหน้าว่างที่ `UpdateGateActivity` เรียกได้, update tests, Application ID, versionCode 10, versionName 0.1.9, Signing และ workflow ทั้ง 3 ไฟล์พร้อม scripts
+- ห้ามแก้ updater, Keystore, Signing Certificate, workflow หรือ scripts; ห้าม merge PR และห้ามสร้าง/เผยแพร่ APK จริง
+- DONE เมื่อ lint, unit test และ build ผ่าน CI พร้อม Run ID; ตรวจเส้นทาง UpdateGateActivity → MainActivity หน้าว่างได้; git diff พิสูจน์ว่า updater/identity/signing/workflows ไม่เปลี่ยน; และรายงานรายการไฟล์ที่ลบแยกตามโฟลเดอร์พร้อมจำนวน
+- หยุดและรายงานทันทีหากต้องแตะ updater/Keystore/Workflow, CI พังเพราะ workflow อ้างไฟล์ที่ลบ (ห้ามแก้ workflow เอง), หรือปัญหาเดียวกันครบ 3 รอบ
+- ห้ามเริ่ม S1 จนกว่าเจ้าของอนุมัติ
 
 ### S1 โครงแอปเปล่า
 
@@ -134,6 +148,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - 2026-12-08: ใช้ repo เดิม, แพ็กเกจแยกใน Gradle module เดียว, กระบวนการเดียว, Tech Stack ตามหัวข้อ 3
 - 2026-12-08: ระบบอัปเดตแอปคงไว้ ไม่แก้ และเป็นข้อกำหนดถาวรของ Master Plan (SPEC-00 หัวข้อ 13)
 - ยังเปิดอยู่: รายชื่อโมดูลจริง (แยกเป็นเอกสารต่างหาก ยังไม่ตัดสิน) และการย้ายระบบอัปเดตมาเป็นบริการกลาง (พิจารณาภายหลัง)
+
+- 2026-12-08 S0 findings: `main` ยังไม่ได้ถอด/ล้างโค้ดเก่า; `MainActivity` เป็น Activity ที่ `UpdateGateActivity` เรียกเมื่อไม่มีการอัปเดตให้ติดตั้ง จึงต้องคง entry point นี้ไว้ในรูปแบบขั้นต่ำ; ณ main ที่ตรวจยังไม่มีการตั้งค่า/implementation ของ Jetpack Compose, Hilt, Room และ DataStore ตาม Tech Stack ใหม่
 
 ## 9. แม่แบบรายงาน (ใช้ทุกขั้น)
 
