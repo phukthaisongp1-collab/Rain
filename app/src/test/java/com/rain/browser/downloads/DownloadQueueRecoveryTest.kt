@@ -4,7 +4,10 @@ import android.app.job.JobScheduler
 import android.content.Context
 import android.os.Environment
 import androidx.test.core.app.ApplicationProvider
+import com.rain.browser.data.AudioRepository
+import com.rain.browser.data.AudioStatus
 import com.rain.browser.data.DownloadQueueRepository
+import com.rain.browser.data.QueueMediaType
 import com.rain.browser.data.QueueEngine
 import com.rain.browser.data.QueueTaskState
 import com.rain.browser.data.SqliteStorage
@@ -28,6 +31,7 @@ class DownloadQueueRecoveryTest {
     private lateinit var context: Context
     private lateinit var storage: SqliteStorage
     private lateinit var videoRepository: VideoRepository
+    private lateinit var audioRepository: AudioRepository
     private lateinit var queueRepository: DownloadQueueRepository
 
     @Before
@@ -39,6 +43,8 @@ class DownloadQueueRecoveryTest {
         storage = SqliteStorage(context)
         val moviesDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)!!
         videoRepository = VideoRepository(storage, File(moviesDirectory, "RAIN"))
+        val musicDirectory = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)!!
+        audioRepository = AudioRepository(storage, File(musicDirectory, "RAIN"))
         queueRepository = DownloadQueueRepository(storage)
     }
 
@@ -77,6 +83,49 @@ class DownloadQueueRecoveryTest {
         assertEquals(QueueTaskState.NEEDS_AUTHORIZATION, queueRepository.get(hlsTask.taskId)?.state)
         assertEquals(VideoStatus.NEEDS_AUTHORIZATION, videoRepository.get(directRecord.id)?.status)
         assertEquals(VideoStatus.NEEDS_AUTHORIZATION, videoRepository.get(hlsRecord.id)?.status)
+        assertNull(context.getSystemService(JobScheduler::class.java)?.getPendingJob(DownloadQueueJobService.JOB_ID))
+    }
+
+    @Test
+    fun processRestartRequiresFreshAuthorizationForAudioAndDash() {
+        val audioRecord = audioRepository.enqueue(
+            sourceUrl = "https://media.example/audio.mp3?token=audio-private",
+            title = "Interrupted Audio",
+            mimeType = "audio/mpeg",
+            userConfirmedPermission = true,
+            now = NOW
+        )
+        val dashUrl = "https://media.example/manifest.mpd?token=dash-private"
+        val dashRecord = videoRepository.enqueue(
+            url = videoRepository.redactedSourceReference(dashUrl),
+            title = "Interrupted DASH",
+            mimeType = com.rain.browser.data.DASH_MEDIA_MIME_TYPE,
+            userConfirmedPermission = true,
+            now = NOW
+        )
+        val audioTask = queueRepository.enqueue(
+            videoId = audioRecord.id,
+            engine = QueueEngine.AUDIO,
+            selectionFingerprint = DownloadQueueManager.sha256("direct-audio-v1"),
+            selectionData = "",
+            sourceFingerprint = DownloadQueueManager.sha256(audioRecord.sourceReference),
+            stagingPath = "",
+            finalPath = "",
+            mediaType = QueueMediaType.AUDIO,
+            mediaId = audioRecord.id,
+            now = NOW
+        )
+        val dashTask = enqueueTask(dashRecord.id, QueueEngine.DASH)
+
+        assertNotNull(queueRepository.claimNext("previous-process", LEASE_MS, NOW))
+        assertNotNull(queueRepository.claimNext("previous-process", LEASE_MS, NOW))
+
+        DownloadQueueManager.reconcileInterruptedTasks(context)
+
+        assertEquals(QueueTaskState.NEEDS_AUTHORIZATION, queueRepository.get(audioTask.taskId)?.state)
+        assertEquals(QueueTaskState.NEEDS_AUTHORIZATION, queueRepository.get(dashTask.taskId)?.state)
+        assertEquals(AudioStatus.NEEDS_AUTHORIZATION, audioRepository.get(audioRecord.id)?.status)
+        assertEquals(VideoStatus.NEEDS_AUTHORIZATION, videoRepository.get(dashRecord.id)?.status)
         assertNull(context.getSystemService(JobScheduler::class.java)?.getPendingJob(DownloadQueueJobService.JOB_ID))
     }
 
