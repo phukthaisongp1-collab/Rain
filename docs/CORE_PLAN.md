@@ -172,3 +172,5 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 4. ข้อเท็จจริง / ข้อสันนิษฐาน / สิ่งที่ยังไม่ยืนยัน
 5. ปัญหาที่ติดและรอบที่ใช้ (จาก Attempt Log)
 6. ขั้นถัดไปและสิ่งที่ต้องขออนุมัติ
+
+- 2026-12-08 S0.5 owner instruction #3: ยกเลิกการสร้าง tag `legacy-pre-core-0.1.9` โดยเด็ดขาด; ไม่สร้าง tag หรือ Release ใดๆ. ตรวจพบว่า `main` มี commit ใหม่หลัง SHA เดิม จึงใช้ SHA ล่าสุดก่อนบันทึกการตัดสินใจนี้เป็นจุดอ้างอิงเพิ่มเติม: `e8d14c2d2d781871334ae6327fb9e4a285025591`; branch `legacy/pre-core-0.1.9` ถูกเลื่อนไปชี้ SHA นี้ (แทน SHA เดิม `28fb4b9c90e77deb709161e961af168f2a0b55dd`). งาน S0.5b มีอยู่แล้วบน `feature/core-s05-teardown` และ Draft PR #104 จึงไม่สร้างซ้ำหรือแก้ PR; ตรวจ workflow แล้ว PR เข้า `main` เรียก Android Build เท่านั้น ไม่เรียก Signed Release Verification หรือ Phase 2 Build and Lint และไม่มีการ publish Release จาก branch/PR นี้.
