@@ -232,32 +232,34 @@ class OnlineVideoBridgeEnhancementTest {
                 })();
             """.trimIndent(),
             beforeBridgeScript = """
-                window.XMLHttpRequest = function () {
-                    this.responseType = '';
-                    this.response = null;
-                    this.responseURL = '';
-                    this.status = 0;
-                    this.readyState = 0;
-                    this.onload = null;
-                    this.onerror = null;
-                };
-                window.XMLHttpRequest.prototype = Object.create(EventTarget.prototype);
-                window.XMLHttpRequest.prototype.open = function (method, url) {
-                    this.__fixtureUrl = new URL(url, document.baseURI).toString();
-                };
-                window.XMLHttpRequest.prototype.send = function () {
-                    var xhr = this;
-                    setTimeout(function () {
-                        xhr.status = 200;
-                        xhr.readyState = 4;
-                        xhr.responseURL = xhr.__fixtureUrl;
-                        xhr.response = new Blob(
-                            [new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])],
-                            { type: 'video/mp4' }
-                        );
-                        xhr.dispatchEvent(new Event('load'));
-                        if (typeof xhr.onload === 'function') xhr.onload();
-                    }, 0);
+                window.XMLHttpRequest = class extends EventTarget {
+                    constructor() {
+                        super();
+                        this.responseType = '';
+                        this.response = null;
+                        this.responseURL = '';
+                        this.status = 0;
+                        this.readyState = 0;
+                        this.onload = null;
+                        this.onerror = null;
+                    }
+                    open(method, url) {
+                        this.__fixtureUrl = new URL(url, document.baseURI).toString();
+                    }
+                    send() {
+                        var xhr = this;
+                        setTimeout(function () {
+                            xhr.status = 200;
+                            xhr.readyState = 4;
+                            xhr.responseURL = xhr.__fixtureUrl;
+                            xhr.response = new Blob(
+                                [new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])],
+                                { type: 'video/mp4' }
+                            );
+                            xhr.dispatchEvent(new Event('load'));
+                            if (typeof xhr.onload === 'function') xhr.onload();
+                        }, 0);
+                    }
                 };
             """.trimIndent()
         )
@@ -441,7 +443,7 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun revokingBlobObjectUrlRemovesItsSourceAssociation() {
-        val mediaUrl = "$BASE_URL/blob-video.mp4"
+        val mediaUrl = "${BASE_URL}blob-video.mp4"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
