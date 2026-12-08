@@ -938,6 +938,41 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
+    fun rejectsSandboxedSrcdocIframeWithoutAllowSameOrigin() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="sandboxed" sandbox="allow-scripts"
+                    srcdoc="<video id='sandboxed-video' controls
+                      src='https://media.example.invalid/sandboxed.mp4'></video>
+                      <script>
+                        setTimeout(function () {
+                          var video = document.getElementById('sandboxed-video');
+                          parent.postMessage({
+                            type: 'sandboxed-srcdoc-result',
+                            origin: window.origin,
+                            playerId: video ? (video.dataset.rainPlayerId || '') : ''
+                          }, '*');
+                        }, 150);
+                      </script>"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    window.addEventListener('message', function (event) {
+                        if (event.data && event.data.type === 'sandboxed-srcdoc-result') {
+                            window.__rainTestResult = JSON.stringify(event.data);
+                        }
+                    });
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("null", result.getString("origin"))
+        assertEquals("", result.getString("playerId"))
+    }
+
+    @Test
     fun rejectsCrossOriginSrcIframeWithoutBridgeMessages() {
         val result = runFixture(
             html = """
