@@ -49,8 +49,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DONE | 2ddd6fadb24141faff64e9c1b9cb8ac1a1f5b584 | 48046408636 (success) | lint, unit test, assembleDebug และ Android 16 install-launch smoke ผ่าน; `SMOKE_RESULT=PASS`; app process คงอยู่ครบ 30 วินาที |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | DONE | 518a159cf1d1ffb3ad23e86380cfd1df4bc26450 | 48051310792 (success) | Contract + Hilt @Multibinds Set + registry lifecycle/isolation; unit test 4 กรณีผ่าน; Android 16 smoke ผ่าน |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | DONE | 0e9b11355276dc365096123f36a94f7776c33e07 | 48064531319 (success) | Compose menu จาก ModuleRegistry, route host, JVM UI tests ผ่าน; Android 16 instrumentation/install-launch smoke ผ่าน |
-| S4 | ช่องสื่อสาร (Message Bus) | DOING | dabae15151232bc73f69cac977712e2c43d06e2b | 48172966547 (in_progress) | implementation + tests pushed; CI pending |
-| S5 | บริการกลาง: Room และ DataStore | TODO | - | - | |
+| S4 | ช่องสื่อสาร (Message Bus) | DONE | dabae15151232bc73f69cac977712e2c43d06e2b | 48172966547 (success) | ModuleMessageBusTest 6/6 passed; unit tests ทั้งโปรเจกต์ 14/14 passed, skipped 0; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
+| S5 | บริการกลาง: Room และ DataStore | DOING | - | - | เริ่มดำเนินการตามคำสั่งงาน #5 |
 | S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | TODO | - | - | |
 | S7 | โมดูลทดลอง A และ B | TODO | - | - | |
 | S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | TODO | - | - | |
@@ -155,6 +155,10 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - 2026-12-08: ใช้ repo เดิม, แพ็กเกจแยกใน Gradle module เดียว, กระบวนการเดียว, Tech Stack ตามหัวข้อ 3
 - 2026-12-08: ระบบอัปเดตแอปคงไว้ ไม่แก้ และเป็นข้อกำหนดถาวรของ Master Plan (SPEC-00 หัวข้อ 13)
 - ยังเปิดอยู่: รายชื่อโมดูลจริง (แยกเป็นเอกสารต่างหาก ยังไม่ตัดสิน) และการย้ายระบบอัปเดตมาเป็นบริการกลาง (พิจารณาภายหลัง)
+
+- 2026-12-09: ห้ามใช้ force update หรือ reset เพื่อเขียนทับประวัติของ `main` และทุก branch ที่มี PR เปิดอยู่; หากต้องแก้ commit ที่ผิด ให้เพิ่ม commit ใหม่เท่านั้น. การเลื่อน ref ต้องเป็น Fast-forward เท่านั้นและใช้ `force:false`; หากไม่ผ่านให้หยุดตรวจสอบ ห้ามเปลี่ยนไปใช้ force. ห้ามใช้ `git reset` กับ refs เหล่านี้
+- 2026-12-09 ประวัติ main: มีการใช้ force update บน `main` หนึ่งครั้งในเหตุการณ์ที่เลื่อน ref ไปยัง sibling commit ทำให้ `52eae7f52330c1797eeb800af58f9cb1e26ab84e` ไม่เป็น ancestor ของ `main`; commit ดังกล่าวยังเรียกดูได้จาก Git object และไม่มีหลักฐานว่าข้อมูล commit สูญหาย. ห้ามทำซ้ำ
+- 2026-12-09 S4 DONE: commit `dabae15151232bc73f69cac977712e2c43d06e2b`, CI Run `48172966547` (success). Artifact `rain-android-build` ID `16224021081` มี JUnit XML ยืนยัน `ModuleMessageBusTest` รัน 6 ผ่าน 6 ไม่ผ่าน 0 ข้าม 0; Unit Test ทั้งโปรเจกต์รัน 14 ผ่าน 14 ไม่ผ่าน 0 ข้าม 0 (MainActivityTest 1, ModuleHomeScreenTest 3, ModuleMessageBusTest 6, ModuleRegistryTest 4). Job ผ่าน lint, assembleDebug, unit tests, KVM, Android 16 instrumentation/install-launch smoke และ diagnostics upload; log ยืนยัน Android 16 smoke test passed.
 
 - 2026-12-08 S0 findings: `main` ยังไม่ได้ถอด/ล้างโค้ดเก่า; `MainActivity` เป็น Activity ที่ `UpdateGateActivity` เรียกเมื่อไม่มีการอัปเดตให้ติดตั้ง จึงต้องคง entry point นี้ไว้ในรูปแบบขั้นต่ำ; ณ main ที่ตรวจยังไม่มีการตั้งค่า/implementation ของ Jetpack Compose, Hilt, Room และ DataStore ตาม Tech Stack ใหม่
 - 2026-12-08 S0.5 decision: ห้ามสร้าง tag หรือ Release เพื่อป้องกันการกระตุ้น workflow ปล่อย APK; จุดอ้างอิงโค้ดเก่าก่อนเริ่มถอดคือ `28fb4b9c90e77deb709161e961af168f2a0b55dd` (main ณ เวลาก่อนเริ่ม S0.5b); สร้าง branch `legacy/pre-core-0.1.9` ชี้ SHA นี้
