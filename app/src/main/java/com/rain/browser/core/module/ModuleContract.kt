@@ -33,10 +33,10 @@ interface ModuleMessage
 interface FeatureModule {
     val id: String
 
-    @StringRes
+    @get:StringRes
     val nameResId: Int
 
-    @DrawableRes
+    @get:DrawableRes
     val iconResId: Int
 
     val entryPoints: List<ModuleEntryPoint>
