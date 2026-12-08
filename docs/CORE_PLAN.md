@@ -47,7 +47,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S0 | ตรวจสถานะ repo (รายงานอย่างเดียว) | DONE | d9019ee6787107a39f4eedd48e4fb4beb0bc74a2 | ไม่ต้องใช้ (ตรวจแบบอ่านอย่างเดียว) | เจ้าของรับทราบรายงานแล้ว |
 | S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | DONE | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (success) | lint/build/Android 16 smoke ผ่าน; Unit Test 0 (NO-SOURCE); คง instrumentation-test debt 2 คลาส; ใช้ branch นี้เป็นฐาน S1 ตามคำสั่งเจ้าของ #5; PR #104 ยัง Draft ไม่ merge |
 | S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DONE | 2ddd6fadb24141faff64e9c1b9cb8ac1a1f5b584 | 48046408636 (success) | lint, unit test, assembleDebug และ Android 16 install-launch smoke ผ่าน; `SMOKE_RESULT=PASS`; app process คงอยู่ครบ 30 วินาที |
-| S2 | สัญญาโมดูลและทะเบียนโมดูล | TODO | - | - | |
+| S2 | สัญญาโมดูลและทะเบียนโมดูล | DOING | - | - | เริ่มหลัง S1 DONE; ทำ contract, Hilt multibinding registry และ lifecycle isolation ตาม WORK_ORDER_5.md |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | TODO | - | - | |
 | S4 | ช่องสื่อสาร (Message Bus) | TODO | - | - | |
 | S5 | บริการกลาง: Room และ DataStore | TODO | - | - | |
