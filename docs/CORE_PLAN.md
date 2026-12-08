@@ -142,6 +142,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 
 | วันที่ | ขั้น | ปัญหา | สาเหตุที่คาด + หลักฐาน | สิ่งที่ต่างจากรอบก่อน | ผล | รอบที่ (1–3) |
 |---|---|---|---|---|---|---|
+| 2026-12-08 | S1 | Version catalog มีหัวข้อ `[libraries]` ซ้ำจากการเพิ่ม Compose/Hilt | ตรวจไฟล์ `gradle/libs.versions.toml` พบประกาศ `[libraries]` ซ้ำสองครั้ง ซึ่งเป็น TOML table duplicate และอาจทำให้ Gradle parse ไม่ผ่าน | รอบแรก: รวม aliases โดยใช้ table เดิมและไม่เปลี่ยน dependency versions | แก้ไฟล์ catalog ก่อนรอผล CI; ยังไม่มีการผ่อนเกณฑ์ | 1 |
 
 ## 8. บันทึกการตัดสินใจ
 
