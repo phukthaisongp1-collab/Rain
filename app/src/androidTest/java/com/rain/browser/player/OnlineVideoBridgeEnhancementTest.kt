@@ -2,6 +2,7 @@ package com.rain.browser.player
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -624,6 +625,9 @@ class OnlineVideoBridgeEnhancementTest {
         val webViewRef = AtomicReference<WebView>()
         val fixtureStarted = AtomicBoolean(false)
         val consoleMessages = CopyOnWriteArrayList<String>()
+        val diagnosticEvents = CopyOnWriteArrayList<String>()
+        val latestFixtureSnapshot = AtomicReference<String>()
+        val fixtureReady = AtomicBoolean(false)
         val handler = Handler(Looper.getMainLooper())
         val poll = object : Runnable {
             override fun run() {
@@ -645,13 +649,22 @@ class OnlineVideoBridgeEnhancementTest {
             webView.settings.mediaPlaybackRequiresUserGesture = false
             webView.webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                    consoleMessages.add(
+                    val entry =
                         "${message.message()} (${message.sourceId()}:${message.lineNumber()})"
-                    )
+                    consoleMessages.add(entry)
+                    if (message.message().startsWith("[RAIN_FIXTURE]")) {
+                        diagnosticEvents.add("console: $entry")
+                    }
                     return true
                 }
             }
             webView.webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    val event = "page-started url=$url"
+                    diagnosticEvents.add(event)
+                    Log.i(DIAGNOSTIC_TAG, event)
+                }
+
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest
@@ -666,17 +679,60 @@ class OnlineVideoBridgeEnhancementTest {
                     return null
                 }
 
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: android.webkit.WebResourceError
+                ) {
+                    val event =
+                        "resource-error url=${request.url} code=${error.errorCode} description=${error.description}"
+                    diagnosticEvents.add(event)
+                    Log.w(DIAGNOSTIC_TAG, event)
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: WebResourceResponse
+                ) {
+                    val event =
+                        "http-error url=${request.url} status=${errorResponse.statusCode} reason=${errorResponse.reasonPhrase}"
+                    diagnosticEvents.add(event)
+                    Log.w(DIAGNOSTIC_TAG, event)
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: android.webkit.RenderProcessGoneDetail
+                ): Boolean {
+                    val event =
+                        "render-process-gone didCrash=${detail.didCrash()} priority=${detail.rendererPriorityAtExit()}"
+                    diagnosticEvents.add(event)
+                    Log.e(DIAGNOSTIC_TAG, event)
+                    return false
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     if (!fixtureStarted.compareAndSet(false, true)) return
-                    view.evaluateJavascript(
-                        "window.__rainTestMessages = []; " +
-                            "window.RainNativeBridge = { postMessage: function(value) { " +
-                            "window.__rainTestMessages.push(JSON.parse(value)); } };"
-                    ) {
-                        view.evaluateJavascript(beforeBridgeScript ?: "void 0;") {
-                            view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT) {
-                                view.evaluateJavascript(setupScript) {
-                                    handler.postDelayed(poll, 40L)
+                    val pageEvent = "page-finished url=$url"
+                    diagnosticEvents.add(pageEvent)
+                    Log.i(DIAGNOSTIC_TAG, pageEvent)
+                    view.evaluateJavascript(FIXTURE_DIAGNOSTICS_SCRIPT) { snapshot ->
+                        latestFixtureSnapshot.set(snapshot)
+                        fixtureReady.set(snapshot != null && snapshot != "null")
+                        val event = "fixture-ready=${fixtureReady.get()} snapshot=$snapshot"
+                        diagnosticEvents.add(event)
+                        Log.i(DIAGNOSTIC_TAG, event)
+                        view.evaluateJavascript(
+                            "window.__rainTestMessages = []; " +
+                                "window.RainNativeBridge = { postMessage: function(value) { " +
+                                "window.__rainTestMessages.push(JSON.parse(value)); } };"
+                        ) {
+                            view.evaluateJavascript(beforeBridgeScript ?: "void 0;") {
+                                view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT) {
+                                    view.evaluateJavascript(setupScript) {
+                                        handler.postDelayed(poll, 40L)
+                                    }
                                 }
                             }
                         }
@@ -689,8 +745,11 @@ class OnlineVideoBridgeEnhancementTest {
 
         try {
             assertTrue(
-                "Production video bridge fixture did not complete. JS console: " +
-                    consoleMessages.joinToString(" | "),
+                "Production video bridge fixture did not complete. " +
+                    "fixtureReady=${fixtureReady.get()}, " +
+                    "snapshot=${latestFixtureSnapshot.get() ?: "<none>"}, " +
+                    "JS console=${consoleMessages.joinToString(" | ")}, " +
+                    "events=${diagnosticEvents.joinToString(" || ")}",
                 completed.await(10, TimeUnit.SECONDS)
             )
             val encoded = result.get() ?: throw AssertionError("No bridge result returned.")
@@ -712,6 +771,55 @@ class OnlineVideoBridgeEnhancementTest {
 
     private companion object {
         const val BASE_URL = "https://fixture.example.invalid/"
+        const val DIAGNOSTIC_TAG = "RainVideoBridgeTest"
+
+        val FIXTURE_DIAGNOSTICS_SCRIPT = """
+            (function () {
+                function snapshot() {
+                    var frames = Array.prototype.map.call(
+                        document.querySelectorAll('iframe'),
+                        function (frame) {
+                            var item = {
+                                id: frame.id || '',
+                                src: frame.getAttribute('src') || '',
+                                sandbox: frame.getAttribute('sandbox') || '',
+                                contentDocumentAccessible: false,
+                                documentReadyState: null,
+                                documentOrigin: null
+                            };
+                            try {
+                                var child = frame.contentDocument;
+                                item.contentDocumentAccessible = !!child;
+                                item.documentReadyState = child ? child.readyState : null;
+                                item.documentOrigin = child ? child.location.origin : null;
+                            } catch (error) {
+                                item.accessError = String(error);
+                            }
+                            return item;
+                        }
+                    );
+                    return JSON.stringify({
+                        readyState: document.readyState,
+                        origin: location.origin,
+                        href: location.href,
+                        iframeCount: frames.length,
+                        iframes: frames
+                    });
+                }
+
+                Array.prototype.forEach.call(
+                    document.querySelectorAll('iframe'),
+                    function (frame) {
+                        frame.addEventListener('load', function () {
+                            console.info('[RAIN_FIXTURE] iframe-load ' + snapshot());
+                        });
+                    }
+                );
+
+                console.info('[RAIN_FIXTURE] ready ' + snapshot());
+                return snapshot();
+            })();
+        """.trimIndent()
     }
 
     @Test
