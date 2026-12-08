@@ -80,6 +80,10 @@ kotlin {
     jvmToolchain(17)
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 val robolectricDependencyDir = providers.environmentVariable("ROBOLECTRIC_DEPENDENCY_DIR").orNull
 
 tasks.withType<Test>().configureEach {
@@ -139,6 +143,9 @@ dependencies {
     implementation(ffmpegAarDependency)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.datasource.okhttp)
+    implementation(libs.room.runtime)
+    implementation(libs.datastore.preferences)
+    ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.robolectric)
