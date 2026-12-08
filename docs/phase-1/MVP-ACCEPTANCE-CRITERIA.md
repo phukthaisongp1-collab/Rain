@@ -115,6 +115,8 @@ Storage locations, quota, retention, automatic cleanup, manual deletion, saved-c
 | AC-X-004 | Accessibility | Screens and controls meet the accessibility requirements approved in the UI/UX Specification. |
 | AC-X-005 | Privacy | Data collection, transmission, retention and cleanup follow the approved Privacy and Data Strategy documents. |
 | AC-X-006 | Update compatibility | The release candidate retains the required Application ID and signing continuity and can be tested for install-over compatibility at the designated acceptance gate. |
+| AC-X-007 | Shared Store availability | The application provides a separate Store Module as the shared data store for approved Feature Modules. |
+| AC-X-008 | Shared data access | An approved Feature Module can store and retrieve authorized data through the Store's approved contracts without directly depending on another Feature Module's implementation. |
 
 The new application does not require legacy data migration. Install-over compatibility is a separate acceptance concern: the candidate must preserve the required Application ID and signing continuity and install over the existing package without requiring uninstall.
 
