@@ -644,6 +644,166 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
+    fun detectsVideoInInheritedSameOriginAboutBlankIframe() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="about-blank"></iframe>
+                  <script>
+                    (function () {
+                        var frame = document.getElementById('about-blank');
+                        var video = frame.contentDocument.createElement('video');
+                        video.id = 'about-blank-video';
+                        video.src = 'https://media.example.invalid/about-blank.mp4';
+                        frame.contentDocument.body.appendChild(video);
+                    })();
+                  </script>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var frame = document.getElementById('about-blank');
+                    function inspect() {
+                        var doc = frame && frame.contentDocument;
+                        var video = doc && doc.getElementById('about-blank-video');
+                        if (!video || !video.dataset.rainPlayerId) {
+                            setTimeout(inspect, 30);
+                            return;
+                        }
+                        var encoded = window.__rainFindIframeVideoSource(video.dataset.rainPlayerId);
+                        window.__rainTestResult = JSON.stringify({
+                            source: encoded ? JSON.parse(encoded).source : '',
+                            childOrigin: frame.contentWindow.origin,
+                            parentOrigin: window.origin
+                        });
+                    }
+                    inspect();
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("https://media.example.invalid/about-blank.mp4", result.getString("source"))
+        assertEquals(result.getString("parentOrigin"), result.getString("childOrigin"))
+        assertTrue(result.getString("childOrigin") != "null")
+    }
+
+    @Test
+    fun rejectsCrossOriginSrcIframeWithoutBridgeMessages() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="cross-origin" allowfullscreen
+                    src="https://cross-origin.example.invalid/player.html"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    setTimeout(function () {
+                        var encoded = window.__rainFindActiveIframeVideoSource();
+                        window.__rainTestResult = JSON.stringify({
+                            value: encoded ? JSON.parse(encoded) : null,
+                            messages: window.__rainTestMessages
+                        });
+                    }, 250);
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("cross-origin-blocked", result.getJSONObject("value").getString("sourceKind"))
+        assertEquals("", result.getJSONObject("value").getString("source"))
+        assertEquals(0, result.getJSONArray("messages").length())
+    }
+
+    @Test
+    fun rejectsDataIframeWithoutBridgeMessages() {
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="data-frame" allowfullscreen
+                    src="data:text/html,%3Cvideo%20controls%20src%3D%27https%3A%2F%2Fmedia.example.invalid%2Fdata.mp4%27%3E%3C%2Fvideo%3E"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    setTimeout(function () {
+                        var encoded = window.__rainFindActiveIframeVideoSource();
+                        window.__rainTestResult = JSON.stringify({
+                            value: encoded ? JSON.parse(encoded) : null,
+                            messages: window.__rainTestMessages
+                        });
+                    }, 250);
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("cross-origin-blocked", result.getJSONObject("value").getString("sourceKind"))
+        assertEquals("", result.getJSONObject("value").getString("source"))
+        assertEquals(0, result.getJSONArray("messages").length())
+    }
+
+    @Test
+    fun rejectsOpaqueParentOriginEvenWhenNestedFrameOriginIsAlsoOpaque() {
+        val opaqueFrameUrl = "${BASE_URL}opaque-parent.html"
+        val opaqueFrameHtml = """
+            <!doctype html><html><body>
+              <iframe id="nested" srcdoc="<video id='nested-video' controls
+                src='https://media.example.invalid/nested.mp4'></video>"></iframe>
+              <script>
+                window.__rainOpaqueBridgeMessages = [];
+                window.RainNativeBridge = {
+                    postMessage: function (value) {
+                        window.__rainOpaqueBridgeMessages.push(JSON.parse(value));
+                    }
+                };
+              </script>
+              <script>${OnlineVideoBridgeEnhancementScript.SCRIPT}</script>
+              <script>
+                setTimeout(function () {
+                    var nested = document.getElementById('nested');
+                    var child = nested && nested.contentDocument;
+                    var video = child && child.getElementById('nested-video');
+                    if (video) video.dispatchEvent(new Event('play'));
+                    setTimeout(function () {
+                        parent.postMessage({
+                            type: 'opaque-parent-result',
+                            parentOrigin: window.origin,
+                            childOrigin: nested && nested.contentWindow
+                                ? nested.contentWindow.origin : '',
+                            playerId: video ? (video.dataset.rainPlayerId || '') : '',
+                            messages: window.__rainOpaqueBridgeMessages
+                        }, '*');
+                    }, 50);
+                }, 150);
+              </script>
+            </body></html>
+        """.trimIndent()
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="opaque-parent" sandbox="allow-scripts"
+                    src="opaque-parent.html"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    window.addEventListener('message', function (event) {
+                        if (event.data && event.data.type === 'opaque-parent-result') {
+                            window.__rainTestResult = JSON.stringify(event.data);
+                        }
+                    });
+                })();
+            """.trimIndent(),
+            interceptedOpaqueFrameUrl = opaqueFrameUrl,
+            opaqueFrameHtml = opaqueFrameHtml
+        )
+
+        assertEquals("null", result.getString("parentOrigin"))
+        assertEquals("null", result.getString("childOrigin"))
+        assertEquals("", result.getString("playerId"))
+        assertEquals(0, result.getJSONArray("messages").length())
+    }
+
+    @Test
     fun detectsVideoInSameOriginSrcIframe() {
         val frameUrl = "${BASE_URL}same-origin-frame.html"
         val result = runFixture(
@@ -686,6 +846,8 @@ class OnlineVideoBridgeEnhancementTest {
         setupScript: String,
         interceptedMediaUrl: String? = null,
         interceptedFrameUrl: String? = null,
+        interceptedOpaqueFrameUrl: String? = null,
+        opaqueFrameHtml: String? = null,
         beforeBridgeScript: String? = null
     ): JSONObject {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -750,6 +912,13 @@ class OnlineVideoBridgeEnhancementTest {
                             "text/html",
                             "UTF-8",
                             ByteArrayInputStream(SAME_ORIGIN_FRAME_HTML.toByteArray(Charsets.UTF_8))
+                        )
+                    }
+                    if (request.url.toString() == interceptedOpaqueFrameUrl && opaqueFrameHtml != null) {
+                        return WebResourceResponse(
+                            "text/html",
+                            "UTF-8",
+                            ByteArrayInputStream(opaqueFrameHtml.toByteArray(Charsets.UTF_8))
                         )
                     }
                     return null

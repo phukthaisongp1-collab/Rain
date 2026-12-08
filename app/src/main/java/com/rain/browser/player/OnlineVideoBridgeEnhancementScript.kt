@@ -96,7 +96,14 @@ internal object OnlineVideoBridgeEnhancementScript {
 
             function isSameOriginDocument(doc) {
                 try {
-                    return !!doc && doc.location.origin === window.location.origin;
+                    var childWindow = doc && doc.defaultView;
+                    var childOrigin = childWindow && childWindow.origin;
+                    var parentOrigin = window.origin;
+                    return typeof childOrigin === 'string' &&
+                        childOrigin !== 'null' &&
+                        typeof parentOrigin === 'string' &&
+                        parentOrigin !== 'null' &&
+                        childOrigin === parentOrigin;
                 } catch (error) {
                     return false;
                 }
