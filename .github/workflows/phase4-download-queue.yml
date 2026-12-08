@@ -70,7 +70,7 @@ jobs:
           fi
       - name: Run lint, debug build, and all unit tests
         run: ./gradlew --no-daemon --stacktrace lint assembleDebug testDebugUnitTest
-      - name: Run Android 16 queue instrumentation with KVM
+      - name: Run all Android 16 integration instrumentation with KVM
         id: queue-instrumentation
         if: steps.kvm.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -82,7 +82,7 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-boot-timeout: 300
-          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.rain.browser.downloads
+          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
       - name: Capture Queue emulator diagnostics
         if: always()
         timeout-minutes: 8
