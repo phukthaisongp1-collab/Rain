@@ -91,13 +91,14 @@ The policy must define the following independently:
 | Completed downloads | Retain until the user explicitly requests deletion; no automatic deletion for now. |
 | Saved content | Retain until the user explicitly requests deletion; no automatic deletion for now. |
 | Partial downloads from failed or cancelled downloads | Retain for up to 24 hours from the failure or cancellation, then automatically delete the incomplete file and its RAIN-managed temporary data. |
-| Temporary files associated with a failed or cancelled download | Retain for up to 24 hours from the failure or cancellation, then automatically delete. Other temporary files and caches remain pending CEO / PM decision. |
+| Temporary files associated with a failed or cancelled download | Retain for up to 24 hours from the failure or cancellation, then automatically delete. |
+| Cache | Automatically remove expired or no-longer-needed cache; when storage is low, prioritize cache cleanup and prefer cache that has been unused longer. Cache cleanup must not delete completed downloads or user-saved content. |
 | Metadata for unavailable files | Retention behavior remains pending CEO / PM decision. |
 | User-selected deletions | Delete the selected file and all Store-managed records and metadata associated with that file. |
 
 **Current CEO decision:** Completed downloads and saved content must not be deleted automatically. They remain stored until the user explicitly requests deletion. This is the current policy and may be revised by a later CEO decision.
 
-**Current CEO decision for incomplete downloads:** When a download fails or the user cancels it, retain its incomplete file and associated RAIN-managed temporary download data for up to 24 hours, measured from the failure or cancellation. After that period, automatically delete the incomplete file and its associated temporary download data. This 24-hour rule does not apply to completed downloads or saved content. Cleanup rules for unrelated temporary files, caches and unavailable-file metadata remain open. Those cases remain open for later specification.
+**Current CEO decision for incomplete downloads:** When a download fails or the user cancels it, retain its incomplete file and associated RAIN-managed temporary download data for up to 24 hours, measured from the failure or cancellation. After that period, automatically delete the incomplete file and its associated temporary download data. This 24-hour rule does not apply to completed downloads or saved content. Cleanup rules for temporary files unrelated to failed or cancelled downloads and unavailable-file metadata remain open.
 
 **Manual deletion decision:** When the user explicitly deletes a file managed by RAIN, the application must remove the file and every RAIN-managed artifact associated with it, including Store records and metadata, Library entries, indexes, thumbnails, generated previews, cached copies, temporary copies and other derivatives. No recycle-bin entry, recoverable in-app copy, deletion-history record or orphaned reference may be retained.
 
@@ -145,16 +146,16 @@ This policy does not require further inspection of the previous application's in
 
 1. Approved storage location(s) for each MVP content category.
 2. Whether a storage quota is required and its numeric limits.
-3. Automatic cleanup rules for temporary files, caches and unavailable-file metadata not associated with failed or cancelled downloads.
+3. Automatic cleanup rules for temporary files unrelated to failed or cancelled downloads and unavailable-file metadata.
 4. Deletion completeness, failure handling and consistency across the file and all RAIN-managed associated artifacts, with no in-app recovery copy or deletion-history record.
-5. Handling of partial downloads and temporary files beyond the approved 24-hour retention period for failed or cancelled downloads.
+5. Handling of temporary files beyond the approved 24-hour retention period for failed or cancelled downloads.
 6. Supported saved-content formats for MVP.
 7. Access permissions and cross-feature handoff requirements.
 8. Low-storage behavior and user-visible warnings.
 9. Whether any new content requires encryption at rest.
 10. Backup/recovery expectations for new Offline Library content.
 
-The retention policy for completed downloads and saved content is decided for now: retain until explicit user deletion, with no automatic deletion. On explicit deletion, remove the selected file and all RAIN-managed associated artifacts, without retaining an in-app recovery copy or deletion-history record. Failed or cancelled incomplete downloads and their associated temporary download data are retained for up to 24 hours, then automatically deleted. A later CEO decision may revise this policy.
+The retention policy for completed downloads and saved content is decided for now: retain until explicit user deletion, with no automatic deletion. On explicit deletion, remove the selected file and all RAIN-managed associated artifacts, without retaining an in-app recovery copy or deletion-history record. Failed or cancelled incomplete downloads and their associated temporary download data are retained for up to 24 hours, then automatically deleted. Cache is cleaned automatically when expired or no longer needed, and prioritized for cleanup under low-storage conditions, starting with cache unused for longer; this cleanup must not delete completed downloads or user-saved content. A later CEO decision may revise this policy.
 
 Legacy file compatibility and legacy data migration are not Offline Policy requirements for the Greenfield 1.0.0 application.
 
