@@ -55,7 +55,7 @@ These are the baseline results, not a substitute for the Phase 6 integration mat
 | QA-06-02 | Add DASH downloader URL, redirect, byte-range and credential-boundary tests within the current secure network policy | IN_PROGRESS | `DashSegmentDownloaderTest` covers URL validation, redirect origin policy, HTTPS downgrade, cross-origin credential isolation and byte-range responses; commit `00d5cc8bd5d9ead8e3b24d94f2480004821fd4ee` also rejects invalid Content-Range totals and length overflow; Run #271 pending |
 | QA-06-03 | Verify Audio/DASH queue service dispatch, interruption, authorization recovery and mixed-engine concurrency | IN_PROGRESS | Added typed service dispatch tests, Audio/DASH process-restart authorization recovery coverage, and assertions that Direct/HLS/Audio/DASH share the two-worker queue; CI pending |
 | QA-06-04 | Verify Audio and DASH Player readiness gates and file/package revalidation | IN_PROGRESS | DASH repository tests verify pending/READY identity, checksum and storage containment; commit `ad832a2e14ee0e3020e43a1921cdd3cb1b4b58e8` adds an Audio post-prepare tamper regression; source audit confirms Media3 prepare callbacks and revalidation; Run #271 pending and playback remains device-gated |
-| QA-06-05 | Run full Direct/HLS/Audio/DASH regression, migration, security and storage matrix | NOT_STARTED | Integration Report and QA Report |
+| QA-06-05 | Run full Direct/HLS/Audio/DASH regression, migration, security and storage matrix | IN_PROGRESS | Expanded the existing Phase 4 QA workflow to run all Android 16 instrumentation packages in commit `a92946ba7748b379c5368425389aa0675e474529`; Run #272 (`47955995608`) pending; full unit/instrumentation artifact review and regression report remain |
 | QA-06-06 | Candidate build and artifact/signature/version verification through the existing Release workflow | BLOCKED_ON_QA | Candidate APK and verification report; no publication |
 | QA-06-07 | One-time real-device update and acceptance | DEVICE_TEST_PENDING | Owner-authorized install over existing app and device acceptance report |
 
@@ -71,6 +71,7 @@ These are the baseline results, not a substitute for the Phase 6 integration mat
 - Commit 00d5cc8bd5d9ead8e3b24d94f2480004821fd4ee hardens DASH Content-Range validation: a numeric complete length must exceed the final byte position, and unrepresentable range lengths are rejected; regression tests cover both cases.
 - Commit ad832a2e14ee0e3020e43a1921cdd3cb1b4b58e8 adds an AudioRepository regression proving a file tampered after Player preparation cannot transition to READY.
 - Run #271 (47955155599) is the current required CI validation for source commit ad832a2e14ee0e3020e43a1921cdd3cb1b4b58e8; it is IN_PROGRESS at this update.
+- Commit a92946ba7748b379c5368425389aa0675e474529 expands the existing Phase 4 QA workflow from the downloads-only Android instrumentation filter to the full connectedDebugAndroidTest suite. This includes the existing downloads, player, browser/WebView and privacy instrumentation packages without adding a runner, dependency or paid service; Run #272 (47955995608) is pending.
 
 ## 6. Test rules
 
