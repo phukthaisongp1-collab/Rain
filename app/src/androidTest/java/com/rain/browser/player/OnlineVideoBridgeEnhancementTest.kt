@@ -2,6 +2,8 @@ package com.rain.browser.player
 
 import android.os.Handler
 import android.os.Looper
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -18,6 +20,8 @@ import org.junit.runner.RunWith
 import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
@@ -115,7 +119,7 @@ class OnlineVideoBridgeEnhancementTest {
         val result = runFixture(
             html = """
                 <!doctype html><html><body>
-                  <div id="player">
+                  <div id="player" class="jwplayer">
                     <video id="video" controls src="blob:https://fixture.example.invalid/opaque"></video>
                   </div>
                   <script>
@@ -150,7 +154,7 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun resolvesBlobOnlyWhenTiedToAnExactFetchResponseUrl() {
-        val mediaUrl = "$BASE_URL/blob-video.mp4"
+        val mediaUrl = "${BASE_URL}blob-video.mp4"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
@@ -178,7 +182,7 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun doesNotMapFetchBlobResponsesFromPostRequests() {
-        val mediaUrl = "$BASE_URL/blob-post-response"
+        val mediaUrl = "${BASE_URL}blob-post-response"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
@@ -203,7 +207,7 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun doesNotMapXhrBlobResponsesFromPostRequests() {
-        val mediaUrl = "$BASE_URL/xhr-post-response"
+        val mediaUrl = "${BASE_URL}xhr-post-response"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
@@ -291,7 +295,7 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun resolvesXhrBlobOnlyWhenTiedToItsExactResponseUrl() {
-        val mediaUrl = "$BASE_URL/xhr-video.mp4"
+        val mediaUrl = "${BASE_URL}xhr-video.mp4"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
@@ -433,7 +437,7 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun mapsRelativeFetchBlobSourceInsideSameOriginIframe() {
-        val mediaUrl = "$BASE_URL/iframe-blob-video.mp4"
+        val mediaUrl = "${BASE_URL}iframe-blob-video.mp4"
         val result = runFixture(
             html = """
                 <!doctype html><html><body>
@@ -582,11 +586,35 @@ class OnlineVideoBridgeEnhancementTest {
         val result = AtomicReference<String>()
         val completed = CountDownLatch(1)
         val webViewRef = AtomicReference<WebView>()
+        val fixtureStarted = AtomicBoolean(false)
+        val consoleMessages = CopyOnWriteArrayList<String>()
+        val handler = Handler(Looper.getMainLooper())
+        val poll = object : Runnable {
+            override fun run() {
+                val webView = webViewRef.get() ?: return
+                webView.evaluateJavascript("window.__rainTestResult || null") { encoded ->
+                    if (encoded != null && encoded != "null") {
+                        result.set(encoded)
+                        completed.countDown()
+                    } else {
+                        handler.postDelayed(this, 40L)
+                    }
+                }
+            }
+        }
 
         instrumentation.runOnMainSync {
             val webView = WebView(instrumentation.targetContext)
             webView.settings.javaScriptEnabled = true
             webView.settings.mediaPlaybackRequiresUserGesture = false
+            webView.webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    consoleMessages.add(
+                        "${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+                    )
+                    return true
+                }
+            }
             webView.webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,
@@ -603,28 +631,19 @@ class OnlineVideoBridgeEnhancementTest {
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
+                    if (!fixtureStarted.compareAndSet(false, true)) return
                     view.evaluateJavascript(
                         "window.__rainTestMessages = []; " +
                             "window.RainNativeBridge = { postMessage: function(value) { " +
                             "window.__rainTestMessages.push(JSON.parse(value)); } };",
                         null
-                    )
-                    view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null)
-                    view.evaluateJavascript(setupScript, null)
-                    val handler = Handler(Looper.getMainLooper())
-                    val poll = object : Runnable {
-                        override fun run() {
-                            view.evaluateJavascript("window.__rainTestResult || null") { encoded ->
-                                if (encoded != null && encoded != "null") {
-                                    result.set(encoded)
-                                    completed.countDown()
-                                } else {
-                                    handler.postDelayed(this, 40L)
-                                }
+                    ) {
+                        view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null) {
+                            view.evaluateJavascript(setupScript, null) {
+                                handler.postDelayed(poll, 40L)
                             }
                         }
                     }
-                    handler.postDelayed(poll, 40L)
                 }
             }
             webViewRef.set(webView)
@@ -632,7 +651,11 @@ class OnlineVideoBridgeEnhancementTest {
         }
 
         try {
-            assertTrue("Production video bridge fixture did not complete", completed.await(10, TimeUnit.SECONDS))
+            assertTrue(
+                "Production video bridge fixture did not complete. JS console: " +
+                    consoleMessages.joinToString(" | "),
+                completed.await(10, TimeUnit.SECONDS)
+            )
             val encoded = result.get() ?: throw AssertionError("No bridge result returned.")
             val decoded = JSONTokener(encoded).nextValue() as? String
                 ?: throw AssertionError("Bridge returned an invalid JSON string.")
@@ -685,7 +708,7 @@ class OnlineVideoBridgeEnhancementTest {
             """.trimIndent()
         )
 
-        assertEquals("$BASE_URL/streams/master.m3u8", result.getString("source"))
+        assertEquals("${BASE_URL}streams/master.m3u8", result.getString("source"))
         assertEquals("hlsjs", result.getString("framework"))
     }
 
@@ -708,14 +731,14 @@ class OnlineVideoBridgeEnhancementTest {
                         configurable: true,
                         get: function () { return '$BASE_URL' + 'streams/live'; }
                     });
-                    window.__rainTestResult = JSON.stringify(
-                        window.__rainQueryActiveVideoSource(video.dataset.rainPlayerId)
+                    window.__rainTestResult = window.__rainQueryActiveVideoSource(
+                        video.dataset.rainPlayerId
                     );
                 })();
             """.trimIndent()
         )
 
-        assertEquals("$BASE_URL/streams/live", result.getString("source"))
+        assertEquals("${BASE_URL}streams/live", result.getString("source"))
         assertEquals("application/vnd.apple.mpegurl", result.getString("mimeType"))
         assertEquals("html5", result.getString("sourceKind"))
     }
