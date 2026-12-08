@@ -6,18 +6,62 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.rain.browser.core.home.ModuleDestination
+import com.rain.browser.core.home.ModuleEntryPointScreen
+import com.rain.browser.core.home.ModuleHomeScreen
+import com.rain.browser.core.module.ModuleRegistry
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
- * Minimal Compose launch target retained for UpdateGateActivity compatibility.
+ * Compose launch target retained for UpdateGateActivity compatibility.
  */
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var moduleRegistry: ModuleRegistry
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val initialRegistrations = moduleRegistry.all()
+
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    // Intentionally empty during the Core foundation phase.
+                    var registrations by remember { mutableStateOf(initialRegistrations) }
+                    var destination by remember { mutableStateOf<ModuleDestination?>(null) }
+
+                    val selectedDestination = destination
+                    if (selectedDestination == null) {
+                        ModuleHomeScreen(
+                            registrations = registrations,
+                            onOpenEntryPoint = { registration, entryPoint ->
+                                if (moduleRegistry.start(registration.module.id)) {
+                                    registrations = moduleRegistry.all()
+                                    destination = ModuleDestination(
+                                        moduleId = registration.module.id,
+                                        entryPoint = entryPoint,
+                                    )
+                                } else {
+                                    registrations = moduleRegistry.all()
+                                }
+                            },
+                        )
+                    } else {
+                        ModuleEntryPointScreen(
+                            destination = selectedDestination,
+                            onBack = {
+                                moduleRegistry.stop(selectedDestination.moduleId)
+                                registrations = moduleRegistry.all()
+                                destination = null
+                            },
+                        )
+                    }
                 }
             }
         }
