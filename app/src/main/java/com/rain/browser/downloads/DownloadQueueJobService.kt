@@ -29,6 +29,19 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+internal enum class QueueTaskDispatchTarget { AUDIO, DIRECT, HLS, DASH, INVALID }
+
+internal fun queueTaskDispatchTarget(
+    mediaType: QueueMediaType,
+    engine: QueueEngine
+): QueueTaskDispatchTarget = when {
+    mediaType == QueueMediaType.AUDIO && engine == QueueEngine.AUDIO -> QueueTaskDispatchTarget.AUDIO
+    mediaType == QueueMediaType.VIDEO && engine == QueueEngine.DIRECT -> QueueTaskDispatchTarget.DIRECT
+    mediaType == QueueMediaType.VIDEO && engine == QueueEngine.HLS -> QueueTaskDispatchTarget.HLS
+    mediaType == QueueMediaType.VIDEO && engine == QueueEngine.DASH -> QueueTaskDispatchTarget.DASH
+    else -> QueueTaskDispatchTarget.INVALID
+}
+
 /**
  * Runs the shared Direct + HLS queue as one user-initiated data transfer job.
  * This service deliberately does not start a dataSync foreground service.
@@ -144,9 +157,16 @@ class DownloadQueueJobService : JobService() {
 
     private fun processTask(task: QueueTask) {
         if (shuttingDown) return
-        if (task.mediaType == QueueMediaType.AUDIO) {
-            processAudioTask(task)
-            return
+        when (queueTaskDispatchTarget(task.mediaType, task.engine)) {
+            QueueTaskDispatchTarget.AUDIO -> {
+                processAudioTask(task)
+                return
+            }
+            QueueTaskDispatchTarget.INVALID -> {
+                finishQueueTask(task, QueueTaskState.FAILED, "QUEUE_ENGINE_MEDIA_TYPE_MISMATCH")
+                return
+            }
+            else -> Unit
         }
         val currentTask = queueRepository.get(task.taskId) ?: return
         if (currentTask.state != QueueTaskState.RUNNING) return
