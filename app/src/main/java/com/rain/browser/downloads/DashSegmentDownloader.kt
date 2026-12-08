@@ -17,6 +17,7 @@ internal class DashSegmentDownloader(
     private val maxSegmentBytes: Long = MAX_SEGMENT_BYTES
 ) {
     data class DownloadedSegment(val file: File, val bytes: Long, val sha256: String)
+    internal data class RedirectTarget(val url: String, val allowOriginCredentials: Boolean)
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -85,12 +86,9 @@ internal class DashSegmentDownloader(
                         if (redirects++ >= MAX_REDIRECTS) throw IOException("DASH manifest exceeded redirect limit.")
                         val location = response.header("Location")
                             ?: throw IOException("DASH manifest redirect has no destination.")
-                        val nextUrl = validateUrl(URI(currentUrl).resolve(location).toASCIIString())
-                        if (currentUrl.startsWith("https://", true) && !nextUrl.startsWith("https://", true)) {
-                            throw IOException("DASH HTTPS downgrade was rejected.")
-                        }
-                        if (!sameOrigin(currentUrl, nextUrl)) allowOriginCredentials = false
-                        currentUrl = nextUrl
+                        val target = resolveRedirectTarget(currentUrl, location)
+                        allowOriginCredentials = allowOriginCredentials && target.allowOriginCredentials
+                        currentUrl = target.url
                         return@use
                     }
                     if (response.code == 401 || response.code == 403) throw AuthorizationRequiredException()
@@ -120,6 +118,28 @@ internal class DashSegmentDownloader(
                 cancellation.clear(call)
             }
         }
+    }
+
+    internal fun resolveRedirectTarget(currentUrl: String, location: String): RedirectTarget {
+        val nextUrl = validateUrl(URI(currentUrl).resolve(location).toASCIIString())
+        if (currentUrl.startsWith("https://", true) && !nextUrl.startsWith("https://", true)) {
+            throw IOException("DASH HTTPS downgrade was rejected.")
+        }
+        return RedirectTarget(nextUrl, sameOrigin(currentUrl, nextUrl))
+    }
+
+    internal fun validateByteRangeResponse(
+        statusCode: Int,
+        contentRangeHeader: String,
+        expectedRange: LongRange
+    ): Long {
+        require(statusCode == 206) { "DASH byte-range request was not honored." }
+        val range = parseContentRange(contentRangeHeader)
+            ?: throw IOException("DASH segment Content-Range is invalid.")
+        require(range.first == expectedRange.first && range.second == expectedRange.last) {
+            "DASH segment byte range does not match the manifest."
+        }
+        return range.second - range.first + 1L
     }
 
     private fun sameOrigin(first: String, second: String): Boolean {
@@ -175,26 +195,20 @@ internal class DashSegmentDownloader(
                         if (redirects++ >= MAX_REDIRECTS) throw IOException("DASH segment exceeded redirect limit.")
                         val location = response.header("Location")
                             ?: throw IOException("DASH redirect has no destination.")
-                        val nextUrl = validateUrl(URI(currentUrl).resolve(location).toASCIIString())
-                        if (currentUrl.startsWith("https://", true) && !nextUrl.startsWith("https://", true)) {
-                            throw IOException("DASH HTTPS downgrade was rejected.")
-                        }
-                        if (!sameOrigin(currentUrl, nextUrl)) allowOriginCredentials = false
-                        currentUrl = nextUrl
+                        val target = resolveRedirectTarget(currentUrl, location)
+                        allowOriginCredentials = allowOriginCredentials && target.allowOriginCredentials
+                        currentUrl = target.url
                         return@use
                     }
                     if (response.code == 401 || response.code == 403) throw AuthorizationRequiredException()
                     if (response.code in RETRYABLE_CODES) throw RetryableDirectTransferException(response.code)
                     val body = response.body ?: throw IOException("DASH segment response has no body.")
-                    val partial = response.code == 206
-                    if (segment.range != null) {
-                        require(partial) { "DASH byte-range request was not honored." }
-                        val range = parseContentRange(response.header("Content-Range").orEmpty())
-                            ?: throw IOException("DASH segment Content-Range is invalid.")
-                        require(range.first == segment.range.start && range.second == segment.range.endInclusive) {
-                            "DASH segment byte range does not match the manifest."
-                        }
-                    } else require(response.code == 200) { "DASH segment returned an unexpected partial response." }
+                    val expectedRangeBytes = segment.range?.let {
+                        validateByteRangeResponse(response.code, response.header("Content-Range").orEmpty(), it)
+                    }
+                    if (segment.range == null) {
+                        require(response.code == 200) { "DASH segment returned an unexpected partial response." }
+                    }
                     val declaredLength = body.contentLength()
                     require(declaredLength <= maxSegmentBytes) { "DASH segment exceeds size limit." }
                     destination.parentFile?.let { require(it.exists() || it.mkdirs()) }
@@ -222,9 +236,8 @@ internal class DashSegmentDownloader(
                     require(written > 0L && (declaredLength < 0L || written == declaredLength)) {
                         "DASH segment is empty or incomplete."
                     }
-                    if (segment.range != null) {
-                        val range = parseContentRange(response.header("Content-Range").orEmpty())!!
-                        require(written == range.second - range.first + 1L)
+                    if (expectedRangeBytes != null) {
+                        require(written == expectedRangeBytes) { "DASH segment byte count does not match the requested range." }
                     }
                     return DownloadedSegment(
                         destination,
@@ -238,7 +251,7 @@ internal class DashSegmentDownloader(
         }
     }
 
-    private fun validateUrl(raw: String): String {
+    internal fun validateUrl(raw: String): String {
         val uri = URI(raw.trim())
         require((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
             !uri.host.isNullOrBlank() && uri.rawUserInfo == null && uri.rawFragment == null) {
