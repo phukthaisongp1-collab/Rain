@@ -201,7 +201,7 @@ The following decisions remain open because they are required to complete Phase 
 | DEC-P-005 | Storage locations, quotas, retention and deletion behavior. | Must be resolved in the Offline Policy. |
 | DEC-P-006 | Telemetry, crash reporting and third-party SDK policy. | Requires an approved privacy and data-transmission policy. |
 | DEC-P-007 | Numeric performance and Android compatibility targets. | Requires target-device and Android compatibility decisions in Phase 2. |
-| DEC-P-008 | Visual theme, typography, color system and detailed interaction patterns. | Requires CEO/PM review of the UI/UX Specification. |
+| DEC-P-008 | Detailed visual theme, typography, color system and interaction patterns. | **Design direction resolved:** create a completely new visual identity from a clean slate; do not reuse the previous application's theme or screens. Detailed visual decisions remain pending a separate design review. |
 
 The project does not need additional legacy-system analysis to resolve these product decisions.
 
