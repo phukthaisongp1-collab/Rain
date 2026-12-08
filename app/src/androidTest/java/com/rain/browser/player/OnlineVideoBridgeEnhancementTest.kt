@@ -182,7 +182,6 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun doesNotMapFetchBlobResponsesFromPostRequests() {
-        val mediaUrl = "${BASE_URL}blob-post-response"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
@@ -198,7 +197,14 @@ class OnlineVideoBridgeEnhancementTest {
                     });
                 })();
             """.trimIndent(),
-            interceptedMediaUrl = mediaUrl
+            beforeBridgeScript = """
+                window.fetch = function () {
+                    return Promise.resolve(new Response(
+                        new Blob([new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])], { type: 'video/mp4' }),
+                        { status: 200 }
+                    ));
+                };
+            """.trimIndent()
         )
 
         assertEquals("", result.getString("source"))
@@ -207,7 +213,6 @@ class OnlineVideoBridgeEnhancementTest {
 
     @Test
     fun doesNotMapXhrBlobResponsesFromPostRequests() {
-        val mediaUrl = "${BASE_URL}xhr-post-response"
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
             setupScript = """
@@ -226,7 +231,35 @@ class OnlineVideoBridgeEnhancementTest {
                     xhr.send('request-body');
                 })();
             """.trimIndent(),
-            interceptedMediaUrl = mediaUrl
+            beforeBridgeScript = """
+                window.XMLHttpRequest = function () {
+                    this.responseType = '';
+                    this.response = null;
+                    this.responseURL = '';
+                    this.status = 0;
+                    this.readyState = 0;
+                    this.onload = null;
+                    this.onerror = null;
+                };
+                window.XMLHttpRequest.prototype = Object.create(EventTarget.prototype);
+                window.XMLHttpRequest.prototype.open = function (method, url) {
+                    this.__fixtureUrl = new URL(url, document.baseURI).toString();
+                };
+                window.XMLHttpRequest.prototype.send = function () {
+                    var xhr = this;
+                    setTimeout(function () {
+                        xhr.status = 200;
+                        xhr.readyState = 4;
+                        xhr.responseURL = xhr.__fixtureUrl;
+                        xhr.response = new Blob(
+                            [new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])],
+                            { type: 'video/mp4' }
+                        );
+                        xhr.dispatchEvent(new Event('load'));
+                        if (typeof xhr.onload === 'function') xhr.onload();
+                    }, 0);
+                };
+            """.trimIndent()
         )
 
         assertEquals("", result.getString("source"))
@@ -263,7 +296,7 @@ class OnlineVideoBridgeEnhancementTest {
         val result = runFixture(
             html = """
                 <!doctype html><html><body>
-                  <div id="player">
+                  <div id="player" class="jwplayer">
                     <video id="video" controls></video>
                   </div>
                   <script>
@@ -580,7 +613,8 @@ class OnlineVideoBridgeEnhancementTest {
     private fun runFixture(
         html: String,
         setupScript: String,
-        interceptedMediaUrl: String? = null
+        interceptedMediaUrl: String? = null,
+        beforeBridgeScript: String? = null
     ): JSONObject {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val result = AtomicReference<String>()
@@ -638,9 +672,11 @@ class OnlineVideoBridgeEnhancementTest {
                             "window.__rainTestMessages.push(JSON.parse(value)); } };",
                         null
                     ) {
-                        view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null) {
-                            view.evaluateJavascript(setupScript, null) {
-                                handler.postDelayed(poll, 40L)
+                        view.evaluateJavascript(beforeBridgeScript ?: "void 0;", null) {
+                            view.evaluateJavascript(OnlineVideoBridgeEnhancementScript.SCRIPT, null) {
+                                view.evaluateJavascript(setupScript, null) {
+                                    handler.postDelayed(poll, 40L)
+                                }
                             }
                         }
                     }
@@ -662,6 +698,7 @@ class OnlineVideoBridgeEnhancementTest {
             return JSONObject(decoded)
         } finally {
             instrumentation.runOnMainSync {
+                handler.removeCallbacks(poll)
                 webViewRef.getAndSet(null)?.apply {
                     stopLoading()
                     webChromeClient = null
