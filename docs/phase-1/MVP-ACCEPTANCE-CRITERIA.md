@@ -115,8 +115,10 @@ Storage locations, quota, retention, automatic cleanup, manual deletion, saved-c
 | AC-X-004 | Accessibility | Screens and controls meet the accessibility requirements approved in the UI/UX Specification. |
 | AC-X-005 | Privacy | Data collection, transmission, retention and cleanup follow the approved Privacy and Data Strategy documents. |
 | AC-X-006 | Update compatibility | The release candidate retains the required Application ID and signing continuity and can be tested for install-over compatibility at the designated acceptance gate. |
-| AC-X-007 | Shared Store availability | The application provides a separate Store Module as the shared data store for approved Feature Modules. |
-| AC-X-008 | Shared data access | An approved Feature Module can store and retrieve authorized data through the Store's approved contracts without directly depending on another Feature Module's implementation. |
+| AC-X-007 | Central Store availability | The application provides a separate Store Module as the central storage facility for all RAIN application data and files. |
+| AC-X-008 | Shared data access | An approved Feature Module can store and retrieve data and files through Store's approved contracts within its authorized access scope. |
+| AC-X-009 | Module-specific access | Each Feature Module has its own approved Store access scope; one module does not automatically inherit another module's access. |
+| AC-X-010 | Access boundary enforcement | A Feature Module cannot read, modify or otherwise access data or files outside the operations and scope approved for that module. |
 
 The new application does not require legacy data migration. Install-over compatibility is a separate acceptance concern: the candidate must preserve the required Application ID and signing continuity and install over the existing package without requiring uninstall.
 
@@ -129,7 +131,7 @@ The following items remain open and must be resolved in the relevant Phase 1 or 
 - Player media compatibility matrix and detailed lifecycle behavior.
 - Offline storage locations, quotas, retention, cleanup and supported saved-content formats.
 - New-system data ownership, storage, retention and deletion behavior in the relevant approved specifications.
-- Store Module data categories, contracts, access control, storage technology, lifecycle, retention and recovery behavior in its later approved specification and Architecture Blueprint.
+- Store Module data categories, per-module data/file access scopes and permitted operations, contracts, storage technology, lifecycle, retention and recovery behavior in its later approved specification and Architecture Blueprint.
 - Privacy, telemetry, crash reporting and permission details.
 - Numeric performance, memory, battery and device-coverage thresholds.
 
