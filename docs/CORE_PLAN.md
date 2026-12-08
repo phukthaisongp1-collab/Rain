@@ -48,7 +48,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | DONE | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (success) | lint/build/Android 16 smoke ผ่าน; Unit Test 0 (NO-SOURCE); คง instrumentation-test debt 2 คลาส; ใช้ branch นี้เป็นฐาน S1 ตามคำสั่งเจ้าของ #5; PR #104 ยัง Draft ไม่ merge |
 | S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DONE | 2ddd6fadb24141faff64e9c1b9cb8ac1a1f5b584 | 48046408636 (success) | lint, unit test, assembleDebug และ Android 16 install-launch smoke ผ่าน; `SMOKE_RESULT=PASS`; app process คงอยู่ครบ 30 วินาที |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | DONE | 518a159cf1d1ffb3ad23e86380cfd1df4bc26450 | 48051310792 (success) | Contract + Hilt @Multibinds Set + registry lifecycle/isolation; unit test 4 กรณีผ่าน; Android 16 smoke ผ่าน |
-| S3 | หน้าหลักแสดงเมนูจากทะเบียน | TODO | - | - | |
+| S3 | หน้าหลักแสดงเมนูจากทะเบียน | DOING | - | - | ทำ Compose menu จาก ModuleRegistry, เปิด entry point แบบ route host และ JVM UI test ด้วย Robolectric |
 | S4 | ช่องสื่อสาร (Message Bus) | TODO | - | - | |
 | S5 | บริการกลาง: Room และ DataStore | TODO | - | - | |
 | S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | TODO | - | - | |
