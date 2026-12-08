@@ -2,17 +2,26 @@
 
 ## เอกสารหลักของโครงการ
 
-[RAIN Browser — Master Development Plan v1.0.0 (Revised Edition)](docs/RAIN_BROWSER_MASTER_PLAN.md)
+[RAIN Browser 1.0.0 — แผนพัฒนาโครงการ](docs/RAIN_BROWSER_MASTER_PLAN.md)
 
-เอกสารนี้เป็นแหล่งอ้างอิงหลักของโครงการ RAIN Browser Greenfield Rewrite ครอบคลุม Product Scope, Architecture, Data Continuity, Security, CI/CD, Execution Phases และ Release Acceptance
+เอกสารนี้เป็นแผนหลักฉบับย่อของ RAIN Greenfield Rewrite โดยมีเป้าหมายสร้าง RAIN HUB เพื่อเชื่อมต่อและจัดการโมดูลทั้งหมด
 
-**สถานะ: Pending CEO Approval**
+**สถานะโครงการ:** Phase 1 — จัดระเบียบข้อกำหนดและเตรียมออกแบบ HUB  
+**เป้าหมาย:** RAIN 1.0.0
 
-การเผยแพร่เอกสารนี้ใน Repository เป็นการกำหนดเอกสารอ้างอิงหลัก ไม่ใช่การอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase 0 หรือเริ่มพัฒนา
+## หลักการทำงาน
 
-ข้อกำหนดสำคัญ:
-- ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow โดยไม่ได้รับอนุมัติ
-- ห้าม Merge PR หรือเผยแพร่ Official APK โดยไม่ได้รับอนุมัติ
-- ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุมัติ
-- ห้ามพัฒนา Feature โดยไม่มี Specification ที่ได้รับอนุมัติ
-- เอกสาร License และ Copyright Notices ของ Third-party dependencies ต้องเก็บรักษาไว้
+- Developer ตัดสินใจรายละเอียดทางเทคนิคและดำเนินงานตามเป้าหมายของโครงการ
+- สร้าง HUB และ Core ให้เป็นศูนย์กลางเชื่อมต่อโมดูล
+- แต่ละโมดูลแยกความรับผิดชอบและสื่อสารผ่าน Contracts
+- Store เป็นคลังข้อมูลกลาง โดยกำหนดสิทธิ์เข้าถึงแยกตามโมดูล
+- จัดทำเอกสารเฉพาะที่จำเป็นต่อการพัฒนางานถัดไป ไม่สร้างขั้นตอนเอกสารเกินจำเป็น
+- รักษาความสามารถในการติดตั้งอัปเดตทับแอปเดิม
+
+## ข้อกำหนดที่ต้องรักษา
+
+- ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow
+- ห้าม Merge PR เอง
+- ห้ามเผยแพร่ Official APK เอง
+- ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุญาต
+- ต้องเก็บรักษา License และ Copyright Notices ของ Third-party dependencies
