@@ -46,7 +46,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 |---|---|---|---|---|---|
 | S0 | ตรวจสถานะ repo (รายงานอย่างเดียว) | DONE | d9019ee6787107a39f4eedd48e4fb4beb0bc74a2 | ไม่ต้องใช้ (ตรวจแบบอ่านอย่างเดียว) | เจ้าของรับทราบรายงานแล้ว |
 | S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | DONE | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (success) | lint/build/Android 16 smoke ผ่าน; Unit Test 0 (NO-SOURCE); คง instrumentation-test debt 2 คลาส; ใช้ branch นี้เป็นฐาน S1 ตามคำสั่งเจ้าของ #5; PR #104 ยัง Draft ไม่ merge |
-| S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DOING | - | - | เริ่มตามคำสั่งเจ้าของ #5 บน feature/core-build; ต้องคง UpdateGateActivity → MainActivity |
+| S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DONE | 2ddd6fadb24141faff64e9c1b9cb8ac1a1f5b584 | 48046408636 (success) | lint, unit test, assembleDebug และ Android 16 install-launch smoke ผ่าน; `SMOKE_RESULT=PASS`; app process คงอยู่ครบ 30 วินาที |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | TODO | - | - | |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | TODO | - | - | |
 | S4 | ช่องสื่อสาร (Message Bus) | TODO | - | - | |
@@ -144,7 +144,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | วันที่ | ขั้น | ปัญหา | สาเหตุที่คาด + หลักฐาน | สิ่งที่ต่างจากรอบก่อน | ผล | รอบที่ (1–3) |
 |---|---|---|---|---|---|---|
 | 2026-12-08 | S1 | Version catalog มีหัวข้อ `[libraries]` ซ้ำจากการเพิ่ม Compose/Hilt | ตรวจไฟล์ `gradle/libs.versions.toml` พบประกาศ `[libraries]` ซ้ำสองครั้ง ซึ่งเป็น TOML table duplicate และอาจทำให้ Gradle parse ไม่ผ่าน | รอบแรก: รวม aliases โดยใช้ table เดิมและไม่เปลี่ยน dependency versions | แก้ไฟล์ catalog ก่อนรอผล CI; ยังไม่มีการผ่อนเกณฑ์ | 1 |
-| 2026-12-08 | S1 | Gradle ล้มตอน apply Hilt plugin: `Android BaseExtension not found` | CI Run `48043305059` ล้มใน `:app:configure` ก่อน lint/test/build; stack trace มาจาก `HiltGradlePlugin.configureCompileClasspath` โดยโปรเจกต์ใช้ AGP `9.5.2` และ Hilt `2.57.2`. เอกสาร/Release ทางการของ Dagger ระบุ AGP 9 support ใน Hilt `2.59` และแนวทาง Android ระบุ Hilt `2.59.2+`, KSP `2.3.6+` สำหรับ AGP 9 | รอบแก้ถัดไปจะปรับเฉพาะเวอร์ชัน Hilt และ KSP ใน version catalog ตามชุดที่รองรับ AGP 9; ไม่เปลี่ยน workflow, Gradle architecture หรือ acceptance criteria | รอแก้ version catalog และรอ CI รอบถัดไป | 1 |
+| 2026-12-08 | S1 | Gradle ล้มตอน apply Hilt plugin: `Android BaseExtension not found` | CI Run `48043305059` ล้มใน `:app:configure` ก่อน lint/test/build; stack trace มาจาก `HiltGradlePlugin.configureCompileClasspath` โดยโปรเจกต์ใช้ AGP `9.5.2` และ Hilt `2.57.2`. เอกสาร/Release ทางการของ Dagger ระบุ AGP 9 support ใน Hilt `2.59` และแนวทาง Android ระบุ Hilt `2.59.2+`, KSP `2.3.6+` สำหรับ AGP 9 | ปรับเฉพาะ Hilt เป็น `2.61` และ KSP เป็น `2.3.6` ใน `gradle/libs.versions.toml`; ไม่เปลี่ยน workflow, Gradle architecture หรือ acceptance criteria | แก้สำเร็จ; CI Run `48046408636` ผ่านทุก step | 1 |
 
 ## 8. บันทึกการตัดสินใจ
 
@@ -183,3 +183,5 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - 2026-12-08 ชุดงาน #5 release trigger audit: PR #104 เปลี่ยนไฟล์ใต้ `app/**`; หาก merge เข้า main จะ trigger `android-release.yml` ผ่าน push + path filter, ใช้ signing secrets, สร้าง/ตรวจ Signed Release APK และอัปโหลด artifact. Publish/Update GitHub Release มีเงื่อนไข tag `v*` เท่านั้น จึงไม่ทำงานจาก merge push เข้า main. พบ Release `v0.1.6`; ไม่พบ tag หรือ Release `v0.1.9` จากการตรวจ API. ข้อเสนอ: ยังไม่ merge PR #104 ในชุดงานนี้.
 
 - 2026-12-08 ชุดงาน #5: เจ้าของสั่งให้ดำเนินงาน S1–S9 ต่อโดยสร้าง `feature/core-build` จาก S0.5 commit `380dfd66e92be93a019de18869c8a3c620d3e0b0`; ใช้คำสั่งนี้เป็นการอนุมัติให้ใช้ผล S0.5 เป็นฐานงานต่อ โดย PR #104 ยังคงเปิด Draft และไม่ merge. S0.5 CI `48035529055` มี Unit Test 0 (`NO-SOURCE`) ซึ่งบันทึกเป็นข้อจำกัดชัดเจน ไม่อ้างว่ามี unit test ผ่าน.
+
+- 2026-12-08 S1 DONE: commit `2ddd6fadb24141faff64e9c1b9cb8ac1a1f5b584` บน `feature/core-build`; PR #105 CI Run `48046408636` สำเร็จทุก 14 ขั้น. Log ยืนยัน `:app:lint`, `:app:assembleDebug`, `:app:testDebugUnitTest` สำเร็จ (unit test script ระบุ passed on attempt 1), Android 16 emulator instrumentation/build สำเร็จ, ติดตั้ง debug APK สำเร็จ, เปิด package `com.rain.browser`, process คงอยู่ 30 วินาที และ `SMOKE_RESULT=PASS`. Artifact `rain-android-build` ID `16161813597`. ยังไม่สร้าง candidate APK สำหรับติดตั้งทับเครื่องจริง; ไม่ merge PR #105 และไม่แตะ updater/signing/workflow/scripts.
