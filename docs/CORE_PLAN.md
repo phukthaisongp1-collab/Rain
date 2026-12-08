@@ -69,7 +69,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - S0.5a ตรวจ PR #102, #103, #99, #96 และทุก branch ว่ามีงานรื้อ/ถอดโค้ดเก่าที่ใช้ต่อได้หรือไม่
 - รายงานแต่ละงาน: มีอะไร อยู่ที่ไหน สถานะ CI ใช้ต่อได้หรือไม่ และขัดกับ CORE_PLAN/ข้อกำหนดตายตัวตรงไหน
 - หากพบงานรื้อที่เสร็จแล้วและใช้ต่อได้ ให้หยุด S0.5 ทันทีและรายงานเจ้าของ ห้ามทำ S0.5b
-- S0.5b ทำได้เมื่อ S0.5a ยืนยันว่าไม่พบงานรื้อที่ใช้ต่อได้: สร้าง tag `legacy-pre-core-0.1.9` ที่ main ปัจจุบัน, สร้าง branch `feature/core-s05-teardown` จาก main และถอดโค้ดเก่าตามขอบเขตที่เจ้าของกำหนด
+- S0.5b ทำได้เมื่อ S0.5a ยืนยันว่าไม่พบงานรื้อที่ใช้ต่อได้: ห้ามสร้าง tag หรือ Release; ใช้ SHA ของ main ก่อนเริ่มถอดเป็นจุดอ้างอิง และสร้าง branch `legacy/pre-core-0.1.9` ชี้ SHA ดังกล่าว (หากสร้าง branch ไม่ได้ ให้บันทึก SHA อย่างเดียว); จากนั้นสร้าง branch `feature/core-s05-teardown` จาก main และถอดโค้ดเก่าตามขอบเขตที่เจ้าของกำหนด
 - ต้องคง `update/` ทั้งหมด, `rain_update_file_paths.xml`, FileProvider/permission ที่ updater ใช้, `MainActivity` แบบหน้าว่างที่ `UpdateGateActivity` เรียกได้, update tests, Application ID, versionCode 10, versionName 0.1.9, Signing และ workflow ทั้ง 3 ไฟล์พร้อม scripts
 - ห้ามแก้ updater, Keystore, Signing Certificate, workflow หรือ scripts; ห้าม merge PR และห้ามสร้าง/เผยแพร่ APK จริง
 - DONE เมื่อ lint, unit test และ build ผ่าน CI พร้อม Run ID; ตรวจเส้นทาง UpdateGateActivity → MainActivity หน้าว่างได้; git diff พิสูจน์ว่า updater/identity/signing/workflows ไม่เปลี่ยน; และรายงานรายการไฟล์ที่ลบแยกตามโฟลเดอร์พร้อมจำนวน
@@ -150,6 +150,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - ยังเปิดอยู่: รายชื่อโมดูลจริง (แยกเป็นเอกสารต่างหาก ยังไม่ตัดสิน) และการย้ายระบบอัปเดตมาเป็นบริการกลาง (พิจารณาภายหลัง)
 
 - 2026-12-08 S0 findings: `main` ยังไม่ได้ถอด/ล้างโค้ดเก่า; `MainActivity` เป็น Activity ที่ `UpdateGateActivity` เรียกเมื่อไม่มีการอัปเดตให้ติดตั้ง จึงต้องคง entry point นี้ไว้ในรูปแบบขั้นต่ำ; ณ main ที่ตรวจยังไม่มีการตั้งค่า/implementation ของ Jetpack Compose, Hilt, Room และ DataStore ตาม Tech Stack ใหม่
+- 2026-12-08 S0.5 decision: ห้ามสร้าง tag หรือ Release เพื่อป้องกันการกระตุ้น workflow ปล่อย APK; จุดอ้างอิงโค้ดเก่าก่อนเริ่มถอดคือ `28fb4b9c90e77deb709161e961af168f2a0b55dd` (main ณ เวลาก่อนเริ่ม S0.5b); สร้าง branch `legacy/pre-core-0.1.9` ชี้ SHA นี้
 
 ## 9. แม่แบบรายงาน (ใช้ทุกขั้น)
 
