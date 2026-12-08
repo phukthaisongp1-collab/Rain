@@ -44,7 +44,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | ขั้น | งาน | สถานะ | Commit | CI Run | หมายเหตุ |
 |---|---|---|---|---|---|
 | S0 | ตรวจสถานะ repo (รายงานอย่างเดียว) | DONE | d9019ee6787107a39f4eedd48e4fb4beb0bc74a2 | ไม่ต้องใช้ (ตรวจแบบอ่านอย่างเดียว) | เจ้าของรับทราบรายงานแล้ว |
-| S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | DOING | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (in progress) | โค้ดถอดแล้ว เปิด Draft PR #104; รอ CI และตรวจรับ UpdateGateActivity → MainActivity |
+| S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | REVIEW | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (success) | lint, unit tests, build และ Android 16 smoke ผ่าน; Logcat ยืนยัน UpdateGateActivity → MainActivity; รอเจ้าของตรวจรับ Draft PR #104 |
 | S1 | โครงแอปเปล่า Gradle + Compose + Hilt | TODO | - | - | |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | TODO | - | - | |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | TODO | - | - | |
@@ -152,7 +152,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - 2026-12-08 S0 findings: `main` ยังไม่ได้ถอด/ล้างโค้ดเก่า; `MainActivity` เป็น Activity ที่ `UpdateGateActivity` เรียกเมื่อไม่มีการอัปเดตให้ติดตั้ง จึงต้องคง entry point นี้ไว้ในรูปแบบขั้นต่ำ; ณ main ที่ตรวจยังไม่มีการตั้งค่า/implementation ของ Jetpack Compose, Hilt, Room และ DataStore ตาม Tech Stack ใหม่
 - 2026-12-08 S0.5 decision: ห้ามสร้าง tag หรือ Release เพื่อป้องกันการกระตุ้น workflow ปล่อย APK; จุดอ้างอิงโค้ดเก่าก่อนเริ่มถอดคือ `28fb4b9c90e77deb709161e961af168f2a0b55dd` (main ณ เวลาก่อนเริ่ม S0.5b); สร้าง branch `legacy/pre-core-0.1.9` ชี้ SHA นี้
 - 2026-12-08 S0.5 workflow review: Draft PR เข้า `main` trigger เฉพาะ Android Build; Android Signed Release Verification ไม่ trigger จาก feature branch หรือ pull_request; Phase 2 Build and Lint ไม่ trigger เพราะ branch ไม่ใช่ `phase2/**`. ไม่พบเส้นทางสร้าง Signed APK/Release จาก branch/PR นี้
-- 2026-12-08 S0.5b implementation: สร้าง `feature/core-s05-teardown`; ลบ legacy source/tests/resources โดยคง instrumentation tests 2 คลาสที่ `.github/scripts/android16-smoke-test.sh` เรียกโดยตรง เพื่อไม่ให้ workflow ที่ห้ามแก้เสีย; เปิด Draft PR #104; CI Run `48035529055` ยัง in progress ณ เวลาบันทึก
+- 2026-12-08 S0.5b implementation: สร้าง `feature/core-s05-teardown`; ลบ legacy source/tests/resources โดยคง instrumentation tests 2 คลาสที่ `.github/scripts/android16-smoke-test.sh` เรียกโดยตรง เพื่อไม่ให้ workflow ที่ห้ามแก้เสีย; เปิด Draft PR #104; CI Run `48035529055` สำเร็จ
+- 2026-12-08 S0.5 verification: CI `48035529055` ผ่าน lint, unit tests, debug build และ Android 16 instrumentation/smoke; Artifact `rain-android-build` (ID `16156127267`) มี Logcat ยืนยัน `UpdateGateActivity` ถูกเปิดเป็น launcher, จากนั้น ActivityTaskManager เริ่มและแสดง `MainActivity`; ไม่พบ FATAL EXCEPTION. Compare main → teardown: 123 ไฟล์ถูกลบ (72 main/java, 33 unit tests, 2 instrumentation tests ที่ไม่อยู่ใน smoke script, 16 resources), 5 ไฟล์ถูกแก้; ไม่พบการเปลี่ยนแปลง `update/`, `rain_update_file_paths.xml`, `app/build.gradle.kts`, Gradle root config, workflows หรือ scripts. Draft PR #104 ยังไม่ merge; S0.5 เปลี่ยนเป็น REVIEW รอเจ้าของตรวจรับ
 
 ## 9. แม่แบบรายงาน (ใช้ทุกขั้น)
 
