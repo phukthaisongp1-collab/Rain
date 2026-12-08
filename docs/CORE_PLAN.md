@@ -155,6 +155,15 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - 2026-12-08 S0.5b implementation: สร้าง `feature/core-s05-teardown`; ลบ legacy source/tests/resources โดยคง instrumentation tests 2 คลาสที่ `.github/scripts/android16-smoke-test.sh` เรียกโดยตรง เพื่อไม่ให้ workflow ที่ห้ามแก้เสีย; เปิด Draft PR #104; CI Run `48035529055` สำเร็จ
 - 2026-12-08 S0.5 verification: CI `48035529055` ผ่าน lint, unit tests, debug build และ Android 16 instrumentation/smoke; Artifact `rain-android-build` (ID `16156127267`) มี Logcat ยืนยัน `UpdateGateActivity` ถูกเปิดเป็น launcher, จากนั้น ActivityTaskManager เริ่มและแสดง `MainActivity`; ไม่พบ FATAL EXCEPTION. Compare main → teardown: 123 ไฟล์ถูกลบ (72 main/java, 33 unit tests, 2 instrumentation tests ที่ไม่อยู่ใน smoke script, 16 resources), 5 ไฟล์ถูกแก้; ไม่พบการเปลี่ยนแปลง `update/`, `rain_update_file_paths.xml`, `app/build.gradle.kts`, Gradle root config, workflows หรือ scripts. Draft PR #104 ยังไม่ merge; S0.5 เปลี่ยนเป็น REVIEW รอเจ้าของตรวจรับ
 
+### S0.5 instrumentation-test debt
+
+- คงคลาสทดสอบเดิมไว้ชั่วคราว เพราะสคริปต์ `.github/scripts/android16-smoke-test.sh` เรียกคลาสเหล่านี้โดยตรง:
+  - `com.rain.browser.browser.Html5VideoDetectionProbeTest`: ตรวจ WebView Provider และทดลองอ่าน/สังเกตสัญญาณ HTML5 Video จาก DOM, source, poster, การเปลี่ยนแปลง element/source, ad UI markers และคำขอ resource MP4/WebM โดยไม่สรุปสิทธิ์ดาวน์โหลดหรือจำแนกเนื้อหาแทนเว็บไซต์
+  - `com.rain.browser.player.Media3FfmpegDecoderInstrumentedTest`: ตรวจการโหลด FFmpeg native library และการรองรับ Audio MIME types ที่กำหนด พร้อมยืนยันว่าไม่มี H.264 video decoder
+- สถานะ: **หนี้ที่ต้องจัดการ** — เป็น instrumentation tests ของ Browser/Player เดิม ไม่ใช่การทดสอบ RAIN Core
+- เงื่อนไขนำออก: รอเจ้าของอนุมัติให้แก้ workflow/scripts ก่อน จึงค่อยแก้คำสั่งเรียก test ใน `.github/scripts/android16-smoke-test.sh` และ workflow ที่เกี่ยวข้อง แล้วจึงพิจารณาลบคลาสทดสอบเหล่านี้ ห้ามแก้ workflow/scripts หรือลบคลาสก่อนอนุมัติ
+- หลักฐานจาก CI Run `48035529055`: `:app:testDebugUnitTest NO-SOURCE` — Unit Test มี 0 test (ผ่าน 0, ข้าม 0); Android Instrumentation/Smoke เป็นคนละชุดและทำงานสำเร็จ
+
 ## 9. แม่แบบรายงาน (ใช้ทุกขั้น)
 
 1. ขั้นที่และสถานะ
