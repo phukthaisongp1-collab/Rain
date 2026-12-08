@@ -129,6 +129,7 @@ The following items remain open and must be resolved in the relevant Phase 1 or 
 - Player media compatibility matrix and detailed lifecycle behavior.
 - Offline storage locations, quotas, retention, cleanup and supported saved-content formats.
 - New-system data ownership, storage, retention and deletion behavior in the relevant approved specifications.
+- Store Module data categories, contracts, access control, storage technology, lifecycle, retention and recovery behavior in its later approved specification and Architecture Blueprint.
 - Privacy, telemetry, crash reporting and permission details.
 - Numeric performance, memory, battery and device-coverage thresholds.
 
