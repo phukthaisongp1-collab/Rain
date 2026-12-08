@@ -2,12 +2,12 @@
 
 **Document ID:** PHASE-6-SPEC-B  
 **Date:** 2026-12-08  
-**Status:** DRAFT — WAITING FOR OWNER APPROVAL  
+**Status:** APPROVED BY OWNER — IMPLEMENTATION AUTHORIZED  
 **Target:** `app/src/main/java/com/rain/browser/player/OnlineVideoBridgeEnhancementScript.kt`  
 **Related QA:** QA-06-08b  
 **Evidence baseline:** Diagnostic commit `2f86a6677a7ff736d25f046f667eb2c1f6f841df`, CI Run #287 (`47973183068`)
 
-> This document is a proposal only. It does not authorize Production Code changes. Implementation may begin only after the owner explicitly approves this Spec.
+> Owner approval received on 2026-12-08. Implementation is authorized strictly within this Spec.
 
 ## 1. Problem statement
 
@@ -179,6 +179,6 @@ This Spec does not authorize XHR interception beyond the existing same-origin pa
 
 ---
 
-**Approval:** Pending owner decision  
-**Implementation status:** Not started  
+**Approval:** OWNER APPROVED — 2026-12-08  
+**Implementation status:** Authorized; pending Spec A implementation  
 **Production Code changed by this document:** No
