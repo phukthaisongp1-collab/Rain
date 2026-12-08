@@ -96,6 +96,16 @@ class DashSegmentDownloaderTest {
         assertThrows(IOException::class.java) {
             downloader.validateByteRangeResponse(206, "not-a-range", DashByteRange(100L, 200L))
         }
+        assertThrows(IOException::class.java) {
+            downloader.validateByteRangeResponse(206, "bytes 100-200/200", DashByteRange(100L, 200L))
+        }
+        assertThrows(IOException::class.java) {
+            downloader.validateByteRangeResponse(
+                206,
+                "bytes 0-9223372036854775807/*",
+                DashByteRange(0L, Long.MAX_VALUE)
+            )
+        }
         assertThrows(IllegalArgumentException::class.java) {
             downloader.validateByteRangeResponse(206, "bytes 99-200/1000", DashByteRange(100L, 200L))
         }

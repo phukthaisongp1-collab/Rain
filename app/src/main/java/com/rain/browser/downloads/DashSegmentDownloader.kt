@@ -282,7 +282,13 @@ internal class DashSegmentDownloader(
         val match = CONTENT_RANGE.matchEntire(value.trim()) ?: return null
         val start = match.groupValues[1].toLongOrNull() ?: return null
         val end = match.groupValues[2].toLongOrNull() ?: return null
-        return (start to end).takeIf { start >= 0L && end >= start }
+        val totalValue = match.groupValues[3]
+        val total = if (totalValue == "*") null else totalValue.toLongOrNull() ?: return null
+        if (start < 0L || end < start || (total != null && total <= end)) return null
+        val rangeLength = runCatching { Math.addExact(Math.subtractExact(end, start), 1L) }.getOrNull()
+            ?: return null
+        if (rangeLength <= 0L) return null
+        return start to end
     }
 
     companion object {
