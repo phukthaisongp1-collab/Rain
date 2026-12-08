@@ -1,6 +1,5 @@
 package com.rain.browser.core.module
 
-import dagger.hilt.android.scopes.SingletonScoped
 import javax.inject.Inject
 import javax.inject.Singleton
 
