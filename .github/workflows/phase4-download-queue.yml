@@ -106,7 +106,45 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-boot-timeout: 300
-          script: ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+          script: |
+            set -euo pipefail
+            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.rain.browser.privacy.PrivateBrowsingIsolationTest
+
+            mkdir -p artifacts/queue/private-process-tests
+            test_package="com.rain.browser.test"
+            default_runner="${test_package}/androidx.test.runner.AndroidJUnitRunner"
+            private_runner="${test_package}/com.rain.browser.privacy.PrivateProcessAndroidJUnitRunner"
+
+            adb shell pm list instrumentation | grep -F "PrivateProcessAndroidJUnitRunner"
+
+            run_instrumentation() {
+              local class_name="$1"
+              local runner_component="$2"
+              local log_path="$3"
+              local output
+              output="$(adb shell am instrument -w -e class "$class_name" "$runner_component" 2>&1)"
+              printf '%s\\n' "$output" | tee "$log_path"
+              if ! grep -q "OK (1 test)" <<< "$output" ||
+                 ! grep -q "INSTRUMENTATION_CODE: -1" <<< "$output"; then
+                echo "Instrumentation failed: $class_name" >&2
+                return 1
+              fi
+            }
+
+            run_instrumentation \
+              "com.rain.browser.privacy.PrivateBrowsingIsolationTest#normalProcessStoresCookieBeforePrivateProcessSession" \
+              "$default_runner" \
+              "artifacts/queue/private-process-tests/normal-before.log"
+
+            run_instrumentation \
+              "com.rain.browser.privacy.PrivateBrowsingIsolationTest#privateProcessIsIsolatedAndClearsCookiesOnClose" \
+              "$private_runner" \
+              "artifacts/queue/private-process-tests/private-process.log"
+
+            run_instrumentation \
+              "com.rain.browser.privacy.PrivateBrowsingIsolationTest#normalProcessCookieSurvivesPrivateProcessSession" \
+              "$default_runner" \
+              "artifacts/queue/private-process-tests/normal-after.log"
       - name: Capture Queue emulator diagnostics
         if: always()
         timeout-minutes: 8
