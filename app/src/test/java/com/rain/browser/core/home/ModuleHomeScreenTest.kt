@@ -16,7 +16,7 @@ import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleRegistration
 import com.rain.browser.core.module.ModuleRequirements
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,7 +88,7 @@ class ModuleHomeScreenTest {
                 startFailure = IllegalStateException("expected test failure"),
             ),
         )
-        assertTrue(registry.start("module-failed"))
+        assertFalse(registry.start("module-failed"))
         val registrations: List<ModuleRegistration> = registry.all()
 
         composeRule.setContent {
