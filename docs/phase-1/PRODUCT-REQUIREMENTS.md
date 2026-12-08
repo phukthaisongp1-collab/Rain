@@ -55,9 +55,11 @@ No account or cloud service is required by the approved MVP scope.
 
 ### 4.1.1 Shared data capability
 
-In addition to the four user-facing MVP capabilities, the product requires a dedicated **Store Module** that acts as the shared data store for the application. Other approved Feature Modules must be able to store and retrieve the data they are authorized to use through the Store's approved contracts.
+In addition to the four user-facing MVP capabilities, the product requires a dedicated **Store Module** as the central storage facility for all RAIN application data and files. Approved Feature Modules use Store to save and retrieve the data and files they are authorized to access.
 
-Store is a supporting module, not a fifth user-facing MVP capability. It does not replace the Offline Library: Offline Library is the user-facing capability for accessing eligible downloaded files and saved content, while Store provides shared data storage for application modules. The Store's internal design, data model, storage technology, access-control details and lifecycle rules remain subject to later specifications and Architecture approval. This requirement does not authorize implementation during Phase 1.
+Access is module-specific: each Feature Module has its own approved access scope and must not automatically receive the same access to all stored data or files as other modules. The exact access rules and permitted operations for each module must be defined and approved in the relevant specifications.
+
+Store is a supporting module, not a fifth user-facing MVP capability. It does not replace the Offline Library: Offline Library is the user-facing feature for accessing eligible downloaded files and saved content, while Store is the central storage facility used by application modules. The physical storage arrangement, data model, storage technology, access-control mechanism and lifecycle rules remain subject to later specifications and Architecture approval. This requirement does not authorize implementation during Phase 1.
 
 ### 4.2 Non-goals
 
@@ -131,12 +133,13 @@ Full-page archive behavior, PWA-like offline support and Service Worker support 
 
 | ID | Requirement | Verification intent |
 |---|---|---|
-| ST-P-001 | The application provides a dedicated Store Module as the shared data store for approved Feature Modules. | Store exists as a separate module in the approved module design. |
-| ST-P-002 | An approved Feature Module can store and retrieve data through the Store's approved contracts. | Authorized data can be written and read through the defined contract. |
-| ST-P-003 | Store access follows documented data ownership and authorization rules. | A module cannot access data outside its approved access scope. |
-| ST-P-004 | Store does not require Feature Modules to depend directly on another Feature Module's implementation. | Cross-feature data access uses the approved shared Store contracts. |
+| ST-P-001 | The application provides a dedicated Store Module as the central storage facility for all RAIN application data and files. | The approved module design identifies Store as the central storage facility for application data and files. |
+| ST-P-002 | Approved Feature Modules use Store to save and retrieve the data and files within their authorized access scope. | Each approved module can perform its authorized Store operations through the defined contracts. |
+| ST-P-003 | Store access is differentiated by Feature Module; access granted to one module does not automatically grant the same access to another module. | Verification confirms each module is limited to its individually approved access scope. |
+| ST-P-004 | Store access follows documented data ownership and authorization rules. | A module cannot access data or files outside its approved access scope. |
+| ST-P-005 | Store does not require Feature Modules to depend directly on another Feature Module's implementation. | Cross-feature data access uses the approved Store contracts. |
 
-Store is a supporting shared-data capability, not a user-facing replacement for Offline Library. Its internal data model, storage technology, schema, retention, deletion, backup and recovery behavior are not selected by this PRD and must be specified and approved before implementation.
+Store is a supporting module, not a user-facing replacement for Offline Library. The physical storage arrangement, data model, storage technology, access-control mechanism, permitted operations, retention, deletion, backup and recovery behavior are not selected by this PRD and must be specified and approved before implementation.
 
 ## 6. Cross-cutting product requirements
 
@@ -220,7 +223,7 @@ The following decisions remain open because they are required to complete Phase 
 | DEC-P-006 | Telemetry, crash reporting and third-party SDK policy. | Requires an approved privacy and data-transmission policy. |
 | DEC-P-007 | Numeric performance and Android compatibility targets. | Requires target-device and Android compatibility decisions in Phase 2. |
 | DEC-P-008 | Detailed visual theme, typography, color system and interaction patterns. | **Design direction resolved:** create a completely new visual identity from a clean slate; do not reuse the previous application's theme or screens. Detailed visual decisions remain pending a separate design review. |
-| DEC-P-009 | Store data categories, access rules, lifecycle and storage behavior. | The owner confirmed a separate Store Module as the shared data store for other modules; internal contracts and implementation details belong to the later Architecture and Store Module specifications. |
+| DEC-P-009 | Store data categories, module-specific access scopes and permitted operations, lifecycle and storage behavior. | The owner confirmed that Store centrally stores all RAIN application data and files, with different access rights for each module. Exact access scopes and implementation details belong to the later Architecture and Store Module specifications. |
 
 The project does not need additional legacy-system analysis to resolve these product decisions.
 
