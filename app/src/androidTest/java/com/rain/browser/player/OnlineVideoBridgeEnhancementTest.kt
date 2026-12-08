@@ -360,6 +360,36 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
+    fun resolvesXhrBlobWhenLoadListenerIsRegisteredAfterSend() {
+        val mediaUrl = "${BASE_URL}xhr-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/xhr-video.mp4');
+                    xhr.responseType = 'blob';
+                    xhr.send();
+                    xhr.addEventListener('load', function () {
+                        video.src = URL.createObjectURL(xhr.response);
+                        window.__rainTestResult = window.__rainResolveBlobSource(
+                            video.dataset.rainPlayerId
+                        );
+                    });
+                    xhr.addEventListener('error', function () {
+                        window.__rainTestResult = JSON.stringify({ error: 'xhr_failed' });
+                    });
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals(mediaUrl, result.getString("source"))
+        assertEquals("blob-fetch", result.getString("sourceKind"))
+    }
+
+    @Test
     fun extractsHlsJsManifestOnlyFromTheInstanceBoundToTheActiveVideo() {
         val result = runFixture(
             html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
@@ -613,10 +643,49 @@ class OnlineVideoBridgeEnhancementTest {
         assertTrue(result.getInt("after") > result.getInt("before"))
     }
 
+    @Test
+    fun detectsVideoInSameOriginSrcIframe() {
+        val frameUrl = "${BASE_URL}same-origin-frame.html"
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <iframe id="same-src" src="same-origin-frame.html"></iframe>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var frame = document.getElementById('same-src');
+                    function inspect() {
+                        try {
+                            var child = frame.contentDocument;
+                            var video = child && child.getElementById('frame-video');
+                            if (!video || !video.dataset.rainPlayerId) {
+                                setTimeout(inspect, 50);
+                                return;
+                            }
+                            var encoded = window.__rainQueryActiveVideoSource(video.dataset.rainPlayerId);
+                            window.__rainTestResult = JSON.stringify({
+                                playerId: video.dataset.rainPlayerId,
+                                source: encoded ? JSON.parse(encoded).source : null
+                            });
+                        } catch (error) {
+                            window.__rainTestResult = JSON.stringify({ error: String(error) });
+                        }
+                    }
+                    inspect();
+                })();
+            """.trimIndent(),
+            interceptedFrameUrl = frameUrl
+        )
+        assertTrue(result.getString("playerId").isNotBlank())
+        assertEquals("https://media.example.invalid/src-frame.mp4", result.getString("source"))
+    }
+
     private fun runFixture(
         html: String,
         setupScript: String,
         interceptedMediaUrl: String? = null,
+        interceptedFrameUrl: String? = null,
         beforeBridgeScript: String? = null
     ): JSONObject {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -674,6 +743,13 @@ class OnlineVideoBridgeEnhancementTest {
                             "video/mp4",
                             "binary",
                             ByteArrayInputStream(byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
+                        )
+                    }
+                    if (request.url.toString() == interceptedFrameUrl) {
+                        return WebResourceResponse(
+                            "text/html",
+                            "UTF-8",
+                            ByteArrayInputStream(SAME_ORIGIN_FRAME_HTML.toByteArray(Charsets.UTF_8))
                         )
                     }
                     return null
@@ -740,18 +816,24 @@ class OnlineVideoBridgeEnhancementTest {
                 }
             }
             webViewRef.set(webView)
-            webView.loadDataWithBaseURL(BASE_URL, html, "text/html", "UTF-8", null)
+            val instrumentedHtml = html.replaceFirst(
+                Regex("(?i)<body[^>]*>"),
+                "$0" + IFRAME_CAPTURE_SCRIPT
+            )
+            webView.loadDataWithBaseURL(BASE_URL, instrumentedHtml, "text/html", "UTF-8", null)
         }
 
         try {
-            assertTrue(
-                "Production video bridge fixture did not complete. " +
-                    "fixtureReady=${fixtureReady.get()}, " +
-                    "snapshot=${latestFixtureSnapshot.get() ?: "<none>"}, " +
-                    "JS console=${consoleMessages.joinToString(" | ")}, " +
-                    "events=${diagnosticEvents.joinToString(" || ")}",
-                completed.await(10, TimeUnit.SECONDS)
-            )
+            val didComplete = completed.await(10, TimeUnit.SECONDS)
+            if (!didComplete) {
+                throw AssertionError(
+                    "Production video bridge fixture did not complete. " +
+                        "fixtureReady=${fixtureReady.get()}, " +
+                        "snapshot=${latestFixtureSnapshot.get() ?: "<none>"}, " +
+                        "JS console=${consoleMessages.joinToString(" | ")}, " +
+                        "events=${diagnosticEvents.joinToString(" || ")}"
+                )
+            }
             val encoded = result.get() ?: throw AssertionError("No bridge result returned.")
             val decoded = JSONTokener(encoded).nextValue() as? String
                 ?: throw AssertionError("Bridge returned an invalid JSON string.")
@@ -772,6 +854,31 @@ class OnlineVideoBridgeEnhancementTest {
     private companion object {
         const val BASE_URL = "https://fixture.example.invalid/"
         const val DIAGNOSTIC_TAG = "RainVideoBridgeTest"
+        const val SAME_ORIGIN_FRAME_HTML =
+            "<!doctype html><html><body><video id='frame-video' controls " +
+                "src='https://media.example.invalid/src-frame.mp4'></video></body></html>"
+
+        val IFRAME_CAPTURE_SCRIPT = """
+            <script>
+                (function () {
+                    document.addEventListener('load', function (event) {
+                        var target = event.target;
+                        if (target && String(target.tagName).toLowerCase() === 'iframe') {
+                            console.info('[RAIN_FIXTURE] early-iframe-load id=' +
+                                String(target.id || '') + ' src=' +
+                                String(target.getAttribute('src') || '') +
+                                ' parentOrigin=' + String(window.origin));
+                        }
+                    }, true);
+                    window.addEventListener('error', function (event) {
+                        console.error('[RAIN_FIXTURE] early-window-error ' + String(event.message || 'unknown'));
+                    });
+                    window.addEventListener('unhandledrejection', function (event) {
+                        console.error('[RAIN_FIXTURE] early-unhandled-rejection ' + String(event.reason || 'unknown'));
+                    });
+                })();
+            </script>
+        """.trimIndent()
 
         val FIXTURE_DIAGNOSTICS_SCRIPT = """
             (function () {
@@ -785,13 +892,29 @@ class OnlineVideoBridgeEnhancementTest {
                                 sandbox: frame.getAttribute('sandbox') || '',
                                 contentDocumentAccessible: false,
                                 documentReadyState: null,
-                                documentOrigin: null
+                                documentOrigin: null,
+                                defaultViewOrigin: null,
+                                parentWindowOrigin: window.origin,
+                                parentLocationOrigin: window.location.origin,
+                                prodPredicate: false,
+                                playerCount: 0,
+                                playerIds: [],
+                                childWindowOrigin: null
                             };
                             try {
                                 var child = frame.contentDocument;
+                                var childWindow = frame.contentWindow;
                                 item.contentDocumentAccessible = !!child;
                                 item.documentReadyState = child ? child.readyState : null;
                                 item.documentOrigin = child ? child.location.origin : null;
+                                item.defaultViewOrigin = child && child.defaultView ? child.defaultView.origin : null;
+                                item.childWindowOrigin = childWindow ? childWindow.origin : null;
+                                item.prodPredicate = !!child && child.location.origin === window.location.origin;
+                                var videos = child ? child.querySelectorAll('video') : [];
+                                item.playerCount = videos.length;
+                                item.playerIds = Array.prototype.map.call(videos, function (video) {
+                                    return video.dataset.rainPlayerId || '';
+                                });
                             } catch (error) {
                                 item.accessError = String(error);
                             }
@@ -816,6 +939,18 @@ class OnlineVideoBridgeEnhancementTest {
                     }
                 );
 
+                window.addEventListener('error', function (event) {
+                    console.error('[RAIN_FIXTURE] window-error ' + String(event.message || event.error || 'unknown'));
+                });
+                window.addEventListener('unhandledrejection', function (event) {
+                    console.error('[RAIN_FIXTURE] unhandled-rejection ' + String(event.reason || 'unknown'));
+                });
+                var sampleCount = 0;
+                var sampler = window.setInterval(function () {
+                    sampleCount += 1;
+                    console.info('[RAIN_FIXTURE] iframe-sample-' + sampleCount + ' ' + snapshot());
+                    if (sampleCount >= 40) window.clearInterval(sampler);
+                }, 250);
                 console.info('[RAIN_FIXTURE] ready ' + snapshot());
                 return snapshot();
             })();
