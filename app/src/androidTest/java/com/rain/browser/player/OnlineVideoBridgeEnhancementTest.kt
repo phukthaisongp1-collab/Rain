@@ -1027,58 +1027,58 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
-    fun rejectsOpaqueParentOriginEvenWhenNestedFrameOriginIsAlsoOpaque() {
-        val opaqueFrameUrl = "${BASE_URL}opaque-parent.html"
-        val opaqueFrameHtml = """
-            <!doctype html><html><body>
-              <video id="opaque-parent-video" controls
-                src="https://media.example.invalid/opaque-parent.mp4"></video>
-              <script>
-                window.__rainOpaqueBridgeMessages = [];
-                window.RainNativeBridge = {
-                    postMessage: function (value) {
-                        window.__rainOpaqueBridgeMessages.push(JSON.parse(value));
-                    }
-                };
-              </script>
-              <script>${OnlineVideoBridgeEnhancementScript.SCRIPT}</script>
-              <script>
-                setTimeout(function () {
-                    var video = document.getElementById('opaque-parent-video');
-                    if (video) video.dispatchEvent(new Event('play'));
-                    setTimeout(function () {
-                        parent.postMessage({
-                            type: 'opaque-parent-result',
-                            parentOrigin: window.origin,
-                            playerId: video ? (video.dataset.rainPlayerId || '') : '',
-                            messages: window.__rainOpaqueBridgeMessages
-                        }, '*');
-                    }, 50);
-                }, 150);
-              </script>
-            </body></html>
-        """.trimIndent()
+    fun rejectsOpaqueParentAndNestedFrameOriginsEvenWhenSerializedOriginsMatch() {
         val result = runFixture(
             html = """
                 <!doctype html><html><body>
-                  <iframe id="opaque-parent" sandbox="allow-scripts"
-                    src="opaque-parent.html"></iframe>
+                  <iframe id="opaque-nested-frame" src="about:blank"></iframe>
                 </body></html>
             """.trimIndent(),
             setupScript = """
                 (function () {
-                    window.addEventListener('message', function (event) {
-                        if (event.data && event.data.type === 'opaque-parent-result') {
-                            window.__rainTestResult = JSON.stringify(event.data);
+                    var frame = document.getElementById('opaque-nested-frame');
+                    var initialized = false;
+
+                    function initializeNestedFrame() {
+                        if (initialized) return;
+                        var child = frame && frame.contentDocument;
+                        if (!child || !child.documentElement) {
+                            setTimeout(initializeNestedFrame, 20);
+                            return;
                         }
-                    });
+                        initialized = true;
+                        child.open();
+                        child.write(
+                            '<!doctype html><html><body>' +
+                            '<video id="opaque-nested-video" controls ' +
+                            'src="https://media.example.invalid/opaque-nested.mp4"></video>' +
+                            '</body></html>'
+                        );
+                        child.close();
+
+                        setTimeout(function () {
+                            var video = child.getElementById('opaque-nested-video');
+                            if (video) video.dispatchEvent(new Event('play', { bubbles: true }));
+                            setTimeout(function () {
+                                window.__rainTestResult = JSON.stringify({
+                                    parentOrigin: window.origin,
+                                    childOrigin: frame.contentWindow.origin,
+                                    playerId: video ? (video.dataset.rainPlayerId || '') : '',
+                                    messages: window.__rainTestMessages
+                                });
+                            }, 100);
+                        }, 100);
+                    }
+
+                    frame.addEventListener('load', initializeNestedFrame, { once: true });
+                    initializeNestedFrame();
                 })();
             """.trimIndent(),
-            interceptedOpaqueFrameUrl = opaqueFrameUrl,
-            opaqueFrameHtml = opaqueFrameHtml
+            baseUrl = null
         )
 
         assertEquals("null", result.getString("parentOrigin"))
+        assertEquals("null", result.getString("childOrigin"))
         assertEquals("", result.getString("playerId"))
         assertEquals(0, result.getJSONArray("messages").length())
     }
@@ -1129,7 +1129,8 @@ class OnlineVideoBridgeEnhancementTest {
         interceptedFrameUrl: String? = null,
         interceptedOpaqueFrameUrl: String? = null,
         opaqueFrameHtml: String? = null,
-        beforeBridgeScript: String? = null
+        beforeBridgeScript: String? = null,
+        baseUrl: String? = BASE_URL
     ): JSONObject {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val result = AtomicReference<String>()
@@ -1272,7 +1273,7 @@ class OnlineVideoBridgeEnhancementTest {
                 Regex("(?i)<body[^>]*>"),
                 "$0" + IFRAME_CAPTURE_SCRIPT
             )
-            webView.loadDataWithBaseURL(BASE_URL, instrumentedHtml, "text/html", "UTF-8", null)
+            webView.loadDataWithBaseURL(baseUrl, instrumentedHtml, "text/html", "UTF-8", null)
         }
 
         try {
