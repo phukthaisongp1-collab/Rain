@@ -115,17 +115,6 @@ Pause/resume support, queue ordering, retry policy, background behavior, file na
 
 The supported container, codec, subtitle, audio-track and streaming-format matrix is **not yet approved**. It must be specified before implementation.
 
-### 5.5 Store — shared data module
-
-| ID | Requirement | Verification intent |
-|---|---|---|
-| ST-P-001 | The application provides a dedicated Store Module as the shared data store for approved Feature Modules. | Store exists as a separate module in the approved module design. |
-| ST-P-002 | An approved Feature Module can store and retrieve data through the Store's approved contracts. | Authorized data can be written and read through the defined contract. |
-| ST-P-003 | Store access follows documented data ownership and authorization rules. | A module cannot access data outside its approved access scope. |
-| ST-P-004 | Store does not require Feature Modules to depend directly on another Feature Module's implementation. | Cross-feature data access uses the approved shared Store contracts. |
-
-Store is a supporting shared-data capability, not a user-facing replacement for Offline Library. Its internal data model, storage technology, schema, retention, deletion, backup and recovery behavior are not selected by this PRD and must be specified and approved before implementation.
-
 ### 5.4 Offline Library
 
 | ID | Requirement | Verification intent |
@@ -137,6 +126,17 @@ Store is a supporting shared-data capability, not a user-facing replacement for 
 | OF-P-005 | The Library exposes content to other features only through approved access contracts. | Cross-feature access follows the approved architecture and permission boundaries. |
 
 Full-page archive behavior, PWA-like offline support and Service Worker support are not included unless separately approved. The exact saved-content formats require a later Offline specification.
+
+### 5.5 Store — shared data module
+
+| ID | Requirement | Verification intent |
+|---|---|---|
+| ST-P-001 | The application provides a dedicated Store Module as the shared data store for approved Feature Modules. | Store exists as a separate module in the approved module design. |
+| ST-P-002 | An approved Feature Module can store and retrieve data through the Store's approved contracts. | Authorized data can be written and read through the defined contract. |
+| ST-P-003 | Store access follows documented data ownership and authorization rules. | A module cannot access data outside its approved access scope. |
+| ST-P-004 | Store does not require Feature Modules to depend directly on another Feature Module's implementation. | Cross-feature data access uses the approved shared Store contracts. |
+
+Store is a supporting shared-data capability, not a user-facing replacement for Offline Library. Its internal data model, storage technology, schema, retention, deletion, backup and recovery behavior are not selected by this PRD and must be specified and approved before implementation.
 
 ## 6. Cross-cutting product requirements
 
