@@ -34,6 +34,14 @@ Subject to the later Architecture and Module approvals:
 
 No database, preference store, filesystem layout, encryption mechanism or migration framework is selected by this document.
 
+### 3.1 Shared Store Module
+
+The owner has confirmed that RAIN will have a separate **Store Module** serving as the application's shared data store. Other approved Feature Modules will use Store's approved contracts to store and retrieve data within their authorized scope.
+
+Store is distinct from the Offline Library. Store is the shared data-storage capability for application modules; Offline Library is the user-facing feature for accessing eligible downloaded files and saved content.
+
+The Store Module's internal data model, storage technology, schema, access-control mechanism, data categories, retention, deletion, backup and recovery rules are not selected here. These decisions must be defined in the relevant Store specification and approved Architecture Blueprint before implementation. This direction does not authorize implementation during Phase 1.
+
 ## 4. Update-over compatibility boundary
 
 The new application must be installable as an update over the existing installation. The following values and processes must remain compatible:
