@@ -100,6 +100,38 @@ class AudioRepositoryTest {
     }
 
     @Test
+    fun audioFileTamperedAfterPlayerPreparationCannotBecomeReady() {
+        val record = repository.enqueue(
+            sourceUrl = "https://cdn.example/revalidation.mp3",
+            title = "Revalidation",
+            mimeType = "audio/mpeg",
+            userConfirmedPermission = true,
+            now = 300L
+        )
+        val file = File(managedDirectory, "revalidation.mp3").apply {
+            writeBytes(byteArrayOf(0xff.toByte(), 0xfb.toByte(), 0x90.toByte(), 0x64, 1, 2, 3, 4))
+        }
+        val pendingValues = storage.get("audio_records", record.id)!!.toMutableMap().apply {
+            remove("id")
+            put("status", AudioStatus.PENDING_PLAYER_VALIDATION.name)
+            put("file_path", file.canonicalPath)
+            put("container", "MP3")
+            put("codec", "MPEG_AUDIO_LAYER_III")
+            put("size_bytes", file.length().toString())
+            put("bytes_downloaded", file.length().toString())
+            put("checksum_sha256", "a".repeat(64))
+        }
+        storage.set("audio_records", record.id, pendingValues)
+
+        file.writeBytes(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
+
+        val result = repository.markReady(record.id, file, preparedDurationMs = 1_000L, now = 301L)
+
+        assertEquals(AudioStatus.FAILED_CORRUPTED, result?.status)
+        assertEquals(AudioStatus.FAILED_CORRUPTED, repository.get(record.id)?.status)
+    }
+
+    @Test
     fun queueProgressAndAuthorizationTransitionsArePersisted() {
         val record = repository.enqueue(
             "https://cdn.example/track.mp3?sig=secret",
