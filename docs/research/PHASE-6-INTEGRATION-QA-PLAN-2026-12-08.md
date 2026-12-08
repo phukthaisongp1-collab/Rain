@@ -111,7 +111,7 @@ The diagnostic implementation is limited to Android Instrumentation test code an
 - Do not increase fixture timeouts, add retries that hide failures, ignore tests, relax exact-response URL binding, or relax no-fallback-to-another-video assertions.
 - Repeat the five Video Bridge failures 10 times each and retain per-method runner output and logcat.
 
-## 7. Exit criteria
+## 8. Exit criteria
 
 Phase 6 source/automated QA can close only when:
 - QA-06-01 through QA-06-05 and QA-06-08 pass and the integration/regression reports are recorded.
@@ -122,6 +122,6 @@ Phase 6 source/automated QA can close only when:
 - Physical-device acceptance remains a separate final gate after the Candidate is verified and the owner authorizes installation.
 
 **Current disposition:** QA-06-01 through QA-06-05 and QA-06-08 remain IN_PROGRESS. Run #284 (`47965270170`) completed with 394 Unit Tests passed (0 failures/skips), WebView Diagnostic 15/15 passed, and Android 16 instrumentation 41 tests / 5 failures / 0 skipped. The five failures are isolated to `OnlineVideoBridgeEnhancementTest` (four fixture timeouts and one empty XHR Blob source); root cause remains unproven. Owner approved diagnostics-only follow-up. Test harness diagnostics and a dedicated 10-iteration-per-method Android 16 job are being added; no Production Code behavior change is authorized. QA-06-06 remains BLOCKED_ON_QA; Candidate creation has not started. QA-06-07 remains owner-gated; no physical-device installation or testing has occurred.
-## 8. Candidate version gate
+## 9. Candidate version gate
 
-The current source and unchanged .github/workflows/android-release.yml both pin versionName=0.1.9 and versionCode=10, matching the installed baseline stated in the handover. An update Candidate requires a higher versionCode and an approved next versionName. The Release workflow hard-codes both expected values; do not change those literals or the workflow without explicit owner approval. Complete QA-06-01 through QA-06-05 first, then stop at QA-06-06 until the owner supplies/approves the target version and any required Release-workflow change.
+The current source and unchanged .github/workflows/android-release.yml both pin versionName=0.1.9 and versionCode=10, matching the installed baseline stated in the handover. An update Candidate requires a higher versionCode and an approved next versionName. The Release workflow hard-codes both expected values; do not change those literals or the workflow without explicit owner approval. Complete QA-06-01 through QA-06-05 and QA-06-08, with three consecutive green full CI runs, then stop at QA-06-06 until the owner supplies/approves the target version and any required Release-workflow change.
