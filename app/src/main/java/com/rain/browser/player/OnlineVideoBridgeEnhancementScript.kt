@@ -100,9 +100,7 @@ internal object OnlineVideoBridgeEnhancementScript {
                     var childOrigin = childWindow && childWindow.origin;
                     var parentOrigin = window.origin;
                     return typeof childOrigin === 'string' &&
-                        childOrigin !== 'null' &&
                         typeof parentOrigin === 'string' &&
-                        parentOrigin !== 'null' &&
                         childOrigin === parentOrigin;
                 } catch (error) {
                     return false;
