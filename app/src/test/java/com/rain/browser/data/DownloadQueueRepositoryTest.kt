@@ -322,6 +322,10 @@ class DownloadQueueRepositoryTest {
         assertEquals(QueueMediaType.VIDEO, video.mediaType)
         assertEquals(QueueMediaType.AUDIO, audio.mediaType)
         assertEquals("audio-typed-1", audio.mediaId)
+        assertEquals(
+            setOf(QueueEngine.DIRECT, QueueEngine.AUDIO, QueueEngine.HLS, QueueEngine.DASH),
+            repository.list().map { it.engine }.toSet()
+        )
         assertEquals(2, listOf(
             repository.claimNext("mixed-worker-1", LEASE_MS, NOW),
             repository.claimNext("mixed-worker-2", LEASE_MS, NOW)
