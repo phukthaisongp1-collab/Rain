@@ -38,6 +38,28 @@ jobs:
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
+      - name: Restore Robolectric Android 16 runtime cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/robolectric
+          key: robolectric-android-all-16-robolectric-13921718-i7-v1
+      - name: Prepare Robolectric Android 16 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/robolectric
+          jar_file=".cache/robolectric/android-all-instrumented-16-robolectric-13921718-i7.jar"
+          if [ ! -s "$jar_file" ]; then
+            artifact_path="org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.jar"
+            if ! curl --fail --location --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 180 "https://maven-central-asia.storage-download.googleapis.com/maven2/$artifact_path" --output "$jar_file"; then
+              rm -f "$jar_file"
+              echo "Google's Maven Central mirror failed; retrying the canonical Maven Central endpoint."
+              curl --fail --location --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 180 "https://repo1.maven.org/maven2/$artifact_path" --output "$jar_file"
+            fi
+          fi
+          test -s "$jar_file"
+          jar tf "$jar_file" >/dev/null
+          echo "Robolectric Android 16 runtime is ready in the CI cache directory."
       - name: Enable KVM access
         shell: bash
         run: |
@@ -69,6 +91,8 @@ jobs:
             exit 1
           fi
       - name: Run lint, debug build, and all unit tests
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ github.workspace }}/.cache/robolectric
         run: ./gradlew --no-daemon --stacktrace lint assembleDebug testDebugUnitTest
       - name: Run all Android 16 integration instrumentation with KVM
         id: queue-instrumentation
