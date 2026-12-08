@@ -29,13 +29,13 @@ Proposed behavior:
    - The XHR method recorded by `open()` is `GET`.
    - `readyState === 4`.
    - `responseType === 'blob'`.
-   - The native getter returns a Blob object.
+   - The native getter returns a Blob object belonging to that XHR window's `Blob` type.
    - `responseURL` is a non-empty valid HTTP(S) URL under the existing URL validation policy.
-4. Use that XHR instance's own `responseURL` as the source URL. It represents the response URL for that request, including redirects as exposed by the browser.
+4. Use that XHR instance's own `responseURL` as the source URL. It represents the response URL for that request, including redirects as exposed by the browser. Preserve the absolute `responseURL` string as exposed by the browser; URL parsing may validate it, but must not replace it with a reconstructed request URL or another XHR's URL.
 5. If `responseURL` is empty, invalid, inaccessible or throws, do not associate the Blob.
 6. Check the Blob WeakMap before recording. Repeated reads of the same response must not create repeated writes or overwrite an existing exact association.
 7. Keep the association keyed by the exact Blob object. Do not associate by request order, URL similarity, filename, MIME type alone, active XHR, or another XHR's state.
-8. Continue to use the existing `URL.createObjectURL()` observer to map the exact Blob object to the generated object URL.
+8. Continue to use the existing `URL.createObjectURL()` observer to map the exact Blob object to the generated object URL. If the existing generic helper normalizes/reconstructs the URL, add a narrowly scoped XHR association helper that validates `responseURL` but stores the browser-provided absolute value unchanged.
 9. If the native response descriptor cannot be safely wrapped (missing getter or non-configurable descriptor), fail closed: leave the native property unchanged and do not introduce a fallback that guesses the response URL.
 
 Illustrative pseudocode (not a final implementation):
@@ -53,6 +53,7 @@ if (descriptor && typeof descriptor.get === 'function' && descriptor.configurabl
                 this.readyState !== 4 ||
                 this.responseType !== 'blob' ||
                 !response ||
+                !(response instanceof view.Blob) ||
                 blobSourceByBlob.has(response)) {
                 return response;
             }
@@ -144,7 +145,7 @@ Negative tests must assert the resolved source is empty/opaque where appropriate
 4. Do not access `response` from inside the wrapper through `this.response`, which would recurse.
 5. Native getter exceptions must propagate unchanged.
 6. Use a WeakMap membership check before recording a Blob. Do not overwrite an existing mapping on repeated reads or when the same Blob object is encountered again.
-7. Keep Blob identity and response URL association local to the existing same-origin tracking context. Do not share association across windows or origins.
+7. Keep Blob identity as the association key and use only the responseURL belonging to the XHR instance whose native response getter returned that Blob. Never use another XHR instance's request/response state or associate across origins.
 8. If the descriptor cannot be patched safely, leave native behavior intact and fail closed; record the unsupported condition in diagnostics/tests without throwing into page code.
 9. Do not expose raw URLs, tokens, cookies or headers in logs.
 
