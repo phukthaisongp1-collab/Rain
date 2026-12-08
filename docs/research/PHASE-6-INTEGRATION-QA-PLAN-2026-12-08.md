@@ -59,7 +59,14 @@ These are the baseline results, not a substitute for the Phase 6 integration mat
 | QA-06-06 | Candidate build and artifact/signature/version verification through the existing Release workflow | BLOCKED_ON_QA | Candidate APK and verification report; no publication |
 | QA-06-07 | One-time real-device update and acceptance | DEVICE_TEST_PENDING | Owner-authorized install over existing app and device acceptance report |
 
-## 5. Test rules
+## 5. CI failure and correction log
+
+- Run #259 (47951520938) on commit 8d33c9c09a1b9a4d726b521d4cc573fd3dad86b3 failed during Kotlin compilation: the DASH downloader's parsed range type is DashByteRange, while the new shared policy helper initially accepted LongRange.
+- Corrected the production helper and tests to use DashByteRange.start / endInclusive in commit 53d4a0301ec87713b937d8d22a1cc3c0fb0cf15b; no network or credential security policy was weakened.
+- A follow-up test import (assertNull) was added in commit 3a17d78de5e36dd8cd7801a57b4deed094bcad74.
+- Verification is pending in Run #266 (47951937842) for the source fix and Run #267 (47952258017) for the complete current branch head.
+
+## 6. Test rules
 
 - Tests must exercise real production validation and state transitions; do not weaken URL, redirect, checksum, codec, or credential policies merely to make local test servers work.
 - No new paid service, runner, or dependency without explicit approval.
@@ -69,7 +76,7 @@ These are the baseline results, not a substitute for the Phase 6 integration mat
 - Do not claim physical-device playback or upgrade compatibility based on emulator/unit tests.
 - Record every failing test with its exact source commit, root cause, fix and rerun evidence.
 
-## 6. Exit criteria
+## 7. Exit criteria
 
 Phase 6 source/automated QA can close only when:
 - QA-06-01 through QA-06-05 pass and the integration/regression reports are recorded.
