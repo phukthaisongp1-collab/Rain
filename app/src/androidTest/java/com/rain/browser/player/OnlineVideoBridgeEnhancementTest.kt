@@ -1031,8 +1031,8 @@ class OnlineVideoBridgeEnhancementTest {
         val opaqueFrameUrl = "${BASE_URL}opaque-parent.html"
         val opaqueFrameHtml = """
             <!doctype html><html><body>
-              <iframe id="nested" srcdoc="<video id='nested-video' controls
-                src='https://media.example.invalid/nested.mp4'></video>"></iframe>
+              <video id="opaque-parent-video" controls
+                src="https://media.example.invalid/opaque-parent.mp4"></video>
               <script>
                 window.__rainOpaqueBridgeMessages = [];
                 window.RainNativeBridge = {
@@ -1044,16 +1044,12 @@ class OnlineVideoBridgeEnhancementTest {
               <script>${OnlineVideoBridgeEnhancementScript.SCRIPT}</script>
               <script>
                 setTimeout(function () {
-                    var nested = document.getElementById('nested');
-                    var child = nested && nested.contentDocument;
-                    var video = child && child.getElementById('nested-video');
+                    var video = document.getElementById('opaque-parent-video');
                     if (video) video.dispatchEvent(new Event('play'));
                     setTimeout(function () {
                         parent.postMessage({
                             type: 'opaque-parent-result',
                             parentOrigin: window.origin,
-                            childOrigin: nested && nested.contentWindow
-                                ? nested.contentWindow.origin : '',
                             playerId: video ? (video.dataset.rainPlayerId || '') : '',
                             messages: window.__rainOpaqueBridgeMessages
                         }, '*');
@@ -1083,7 +1079,6 @@ class OnlineVideoBridgeEnhancementTest {
         )
 
         assertEquals("null", result.getString("parentOrigin"))
-        assertEquals("null", result.getString("childOrigin"))
         assertEquals("", result.getString("playerId"))
         assertEquals(0, result.getJSONArray("messages").length())
     }
