@@ -582,7 +582,15 @@ internal object OnlineVideoBridgeEnhancementScript {
             function rememberXhrBlobSource(blob, responseUrl, view) {
                 if (!blob || typeof responseUrl !== 'string' || !responseUrl ||
                     typeof view.Blob !== 'function' || !(blob instanceof view.Blob) ||
-                    blobSourceByBlob.has(blob) || !isHttpUrl(responseUrl)) return;
+                    blobSourceByBlob.has(blob)) return;
+
+                var parsedResponseUrl;
+                try {
+                    parsedResponseUrl = new view.URL(responseUrl);
+                } catch (error) {
+                    return;
+                }
+                if (parsedResponseUrl.href !== responseUrl || !isHttpUrl(responseUrl)) return;
 
                 var isVideoMime = /^video\//i.test(blob.type || '');
                 var isVideoPath = /\.(mp4|m4v|webm|mov|mkv|avi|flv|mpg|mpeg|m3u8)(?:$|[?#])/i.test(responseUrl);

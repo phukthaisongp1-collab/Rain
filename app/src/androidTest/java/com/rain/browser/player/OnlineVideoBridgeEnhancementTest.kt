@@ -360,6 +360,28 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
+    fun preservesConfigurableNativeXhrResponseGetterDescriptor() {
+        val result = runFixture(
+            html = "<!doctype html><html><body></body></html>",
+            setupScript = """
+                (function () {
+                    var descriptor = Object.getOwnPropertyDescriptor(
+                        XMLHttpRequest.prototype,
+                        'response'
+                    );
+                    window.__rainTestResult = JSON.stringify({
+                        hasGetter: !!descriptor && typeof descriptor.get === 'function',
+                        configurable: !!descriptor && descriptor.configurable
+                    });
+                })();
+            """.trimIndent()
+        )
+
+        assertTrue(result.getBoolean("hasGetter"))
+        assertTrue(result.getBoolean("configurable"))
+    }
+
+    @Test
     fun resolvesXhrBlobWhenLoadListenerIsRegisteredBeforeSend() {
         val mediaUrl = "${BASE_URL}xhr-video.mp4"
         val result = runFixture(
@@ -433,32 +455,56 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
-    fun doesNotFallbackToRequestUrlWhenXhrResponseUrlIsEmpty() {
+    fun doesNotFallbackToRequestUrlWhenXhrResponseUrlIsEmptyOrNonHttp() {
         val mediaUrl = "${BASE_URL}xhr-video.mp4"
         val result = runFixture(
-            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            html = """
+                <!doctype html><html><body>
+                  <video id="empty-url" controls></video>
+                  <video id="non-http-url" controls></video>
+                </body></html>
+            """.trimIndent(),
             setupScript = """
                 (function () {
-                    var video = document.getElementById('video');
-                    var xhr = new XMLHttpRequest();
-                    xhr.open('GET', '/xhr-video.mp4');
-                    xhr.responseType = 'blob';
-                    Object.defineProperty(xhr, 'responseURL', {
+                    var emptyVideo = document.getElementById('empty-url');
+                    var emptyXhr = new XMLHttpRequest();
+                    emptyXhr.open('GET', '/xhr-video.mp4');
+                    emptyXhr.responseType = 'blob';
+                    Object.defineProperty(emptyXhr, 'responseURL', {
                         configurable: true,
                         get: function () { return ''; }
                     });
-                    xhr.onload = function () {
-                        video.src = URL.createObjectURL(xhr.response);
-                        window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                    emptyXhr.onload = function () {
+                        emptyVideo.src = URL.createObjectURL(emptyXhr.response);
+                        var emptyResult = JSON.parse(window.__rainResolveBlobSource(emptyVideo.dataset.rainPlayerId));
+                        var nonHttpVideo = document.getElementById('non-http-url');
+                        var nonHttpXhr = new XMLHttpRequest();
+                        nonHttpXhr.open('GET', '/xhr-video.mp4');
+                        nonHttpXhr.responseType = 'blob';
+                        Object.defineProperty(nonHttpXhr, 'responseURL', {
+                            configurable: true,
+                            get: function () { return 'data:text/plain,not-an-http-response'; }
+                        });
+                        nonHttpXhr.onload = function () {
+                            nonHttpVideo.src = URL.createObjectURL(nonHttpXhr.response);
+                            var nonHttpResult = JSON.parse(window.__rainResolveBlobSource(nonHttpVideo.dataset.rainPlayerId));
+                            window.__rainTestResult = JSON.stringify({
+                                empty: emptyResult,
+                                nonHttp: nonHttpResult
+                            });
+                        };
+                        nonHttpXhr.send();
                     };
-                    xhr.send();
+                    emptyXhr.send();
                 })();
             """.trimIndent(),
             interceptedMediaUrl = mediaUrl
         )
 
-        assertEquals("", result.getString("source"))
-        assertEquals("opaque-blob", result.getString("sourceKind"))
+        assertEquals("", result.getJSONObject("empty").getString("source"))
+        assertEquals("opaque-blob", result.getJSONObject("empty").getString("sourceKind"))
+        assertEquals("", result.getJSONObject("nonHttp").getString("source"))
+        assertEquals("opaque-blob", result.getJSONObject("nonHttp").getString("sourceKind"))
     }
 
     @Test
