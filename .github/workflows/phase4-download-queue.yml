@@ -108,7 +108,7 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 300
           script: |
-            bash -euo pipefail <<'BASH'
+            set -eu
             mkdir -p artifacts/queue/private-process-tests artifacts/video-bridge
             test_package="com.rain.browser.test"
             default_runner="${test_package}/androidx.test.runner.AndroidJUnitRunner"
@@ -116,7 +116,7 @@ jobs:
 
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.rain.browser.privacy.PrivateBrowsingIsolationTest
 
-            # Gradle may remove the instrumentation APK after connected tests; reinstall it before direct runner invocations.
+            # Reinstall the instrumentation APK before direct runner invocations.
             ./gradlew --no-daemon --stacktrace installDebug installDebugAndroidTest
             instrumentation_list="$(adb shell pm list instrumentation)"
             printf '%s\n' "$instrumentation_list"
@@ -127,14 +127,13 @@ jobs:
             fi
 
             run_instrumentation() {
-              local class_name="$1"
-              local runner_component="$2"
-              local log_path="$3"
-              local output
+              class_name="$1"
+              runner_component="$2"
+              log_path="$3"
               output="$(adb shell am instrument -w -e class "$class_name" "$runner_component" 2>&1)"
               printf '%s\n' "$output" | tee "$log_path"
-              if ! grep -q "OK (1 test)" <<< "$output" ||
-                 ! grep -q "INSTRUMENTATION_CODE: -1" <<< "$output"; then
+              if ! printf '%s\n' "$output" | grep -q "OK (1 test)" ||
+                 ! printf '%s\n' "$output" | grep -q "INSTRUMENTATION_CODE: -1"; then
                 echo "Instrumentation failed: $class_name" >&2
                 return 1
               fi
@@ -154,37 +153,30 @@ jobs:
               "com.rain.browser.privacy.PrivateBrowsingIsolationTest#normalProcessCookieSurvivesPrivateProcessSession" \
               "$default_runner" \
               "artifacts/queue/private-process-tests/normal-after.log"
+
             test_class="com.rain.browser.player.OnlineVideoBridgeEnhancementTest"
-            repeat_tests=(
-              "resolvesRelativeHlsJsManifestAgainstItsOwningIframeDocument"
-              "bridgeQueriesNeverFallBackToAnotherActiveVideoElement"
-              "detectsAndControlsVideoInSameOriginIframe"
-              "mapsRelativeFetchBlobSourceInsideSameOriginIframe"
-              "resolvesXhrBlobOnlyWhenTiedToItsExactResponseUrl"
-            )
+            repeat_tests="resolvesRelativeHlsJsManifestAgainstItsOwningIframeDocument bridgeQueriesNeverFallBackToAnotherActiveVideoElement detectsAndControlsVideoInSameOriginIframe mapsRelativeFetchBlobSourceInsideSameOriginIframe resolvesXhrBlobOnlyWhenTiedToItsExactResponseUrl"
             repeat_status=0
             : > artifacts/video-bridge/repeat-summary.txt
 
-            for method in "${repeat_tests[@]}"; do
+            for method in $repeat_tests; do
               output_file="artifacts/video-bridge/${method}-runner.txt"
               logcat_file="artifacts/video-bridge/${method}-logcat.txt"
               echo "Running ${test_class}#${method} for 10 iterations"
               adb logcat -c
-              set +e
-              ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=${test_class}#${method}" -Pandroid.testInstrumentationRunnerArguments.numIterations=10 2>&1 | tee "$output_file"
-              command_status=${PIPESTATUS[0]}
-              set -e
-              timeout 30s adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
-              if [[ "$command_status" -ne 0 ]]; then
+              if ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=${test_class}#${method}" -Pandroid.testInstrumentationRunnerArguments.numIterations=10 > "$output_file" 2>&1; then
+                cat "$output_file"
+                echo "PASS ${method} (10 iterations)" | tee -a artifacts/video-bridge/repeat-summary.txt
+              else
+                command_status=$?
+                cat "$output_file"
                 echo "FAIL ${method} (exit ${command_status})" | tee -a artifacts/video-bridge/repeat-summary.txt
                 repeat_status=1
-              else
-                echo "PASS ${method} (10 iterations)" | tee -a artifacts/video-bridge/repeat-summary.txt
               fi
+              timeout 30s adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
             done
 
             exit "$repeat_status"
-            BASH
       - name: Capture Queue emulator diagnostics
         if: always()
         timeout-minutes: 8
