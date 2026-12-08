@@ -99,9 +99,11 @@ The policy must define the following independently:
 
 No automatic cleanup rule for partial downloads, temporary files, caches or unavailable-file metadata is established by this decision. Those cases remain open for later specification.
 
-**Manual deletion decision:** When the user explicitly deletes a file managed by RAIN, the application must delete the file itself and all Store-managed records and metadata associated with that file. The deletion must not leave an orphaned file or stale Library / Store entry.
+**Manual deletion decision:** When the user explicitly deletes a file managed by RAIN, the application must remove the file and every RAIN-managed artifact associated with it, including Store records and metadata, Library entries, indexes, thumbnails, generated previews, cached copies, temporary copies and other derivatives. No recycle-bin entry, recoverable in-app copy, deletion-history record or orphaned reference may be retained.
 
-This decision applies only to the selected RAIN-managed file and its associated Store data. It does not authorize deleting unrelated files or arbitrary user-owned files outside the approved RAIN-managed scope.
+The purpose is to release device storage and avoid retaining unnecessary data. Deletion applies to the selected RAIN-managed content and its associated artifacts only; it must not affect unrelated files or arbitrary user-owned files outside the approved RAIN-managed scope.
+
+The implementation must remove all copies under RAIN's control. Android-managed storage behavior, flash-storage wear-leveling and copies exported or backed up outside RAIN may prevent a guarantee that every underlying physical storage block or external copy is immediately and forensically erased. The Architecture and Security specifications must define the strongest feasible deletion behavior and ensure RAIN does not retain a recoverable copy or deletion trace within its own managed data.
 
 ## 7. File access and cross-feature policy
 
@@ -144,7 +146,7 @@ This policy does not require further inspection of the previous application's in
 1. Approved storage location(s) for each MVP content category.
 2. Whether a storage quota is required and its numeric limits.
 3. Automatic cleanup rules, if any, for partial downloads, temporary files, caches and unavailable-file metadata.
-4. Handling of deletion failures and consistency when deleting a file and all associated Store-managed records.
+4. Deletion completeness, failure handling and consistency across the file and all RAIN-managed associated artifacts, with no in-app recovery copy or deletion-history record.
 5. Handling of partial downloads and temporary files.
 6. Supported saved-content formats for MVP.
 7. Access permissions and cross-feature handoff requirements.
@@ -152,7 +154,7 @@ This policy does not require further inspection of the previous application's in
 9. Whether any new content requires encryption at rest.
 10. Backup/recovery expectations for new Offline Library content.
 
-The retention policy for completed downloads and saved content is decided for now: retain until explicit user deletion, with no automatic deletion. On explicit deletion, remove the selected file and all associated Store-managed records and metadata. A later CEO decision may revise this policy.
+The retention policy for completed downloads and saved content is decided for now: retain until explicit user deletion, with no automatic deletion. On explicit deletion, remove the selected file and all RAIN-managed associated artifacts, without retaining an in-app recovery copy or deletion-history record. A later CEO decision may revise this policy.
 
 Legacy file compatibility and legacy data migration are not Offline Policy requirements for the Greenfield 1.0.0 application.
 
