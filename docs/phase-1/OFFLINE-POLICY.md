@@ -115,21 +115,17 @@ The final contracts must define:
 
 A Feature Module must not directly access another Feature Module's private database or implementation-specific storage. Cross-feature access must follow the approved contracts.
 
-## 8. Legacy file compatibility and offline data treatment
+## 8. Fresh-start data boundary
 
-Phase 0 identified legacy Saved Page archives, RAIN-managed video files, HLS packages, DownloadManager records and associated metadata.
+The Offline Library is designed for new content created or made available under the approved 1.0.0 product behavior.
 
-No legacy file is assumed compatible with the new application merely because it exists in the old installation.
+- No legacy file or metadata migration is required.
+- The new application must not assume ownership of files merely because they are visible or accessible on the device.
+- The application must not perform implicit cleanup or deletion of pre-existing user-visible files.
+- New content formats, storage ownership and access rules must be defined in the Offline Module Specification and approved Architecture Blueprint.
+- The Offline Library must validate availability and readability before presenting content as usable.
 
-The treatment of each legacy category must follow the approved [Data Strategy](./DATA-STRATEGY.md). In particular:
-
-- Do not move, rename, delete, rewrite or migrate legacy files before the required approval.
-- Do not treat a database record as proof that its referenced file exists.
-- Do not treat an accessible file as proof that its metadata is correct.
-- Any retained or migrated file must be validated for existence, readability, supported format and ownership.
-- Metadata and the file it references must be reconciled as a unit where the product depends on both.
-
-The owner has stated that legacy Bookmarks and Browsing History do not need to be carried forward. Those categories are not Offline Library files and are recorded separately in the Data Strategy.
+This policy does not require further inspection of the previous application's internal storage or file formats.
 
 ## 9. Offline security and privacy
 
@@ -149,13 +145,12 @@ The owner has stated that legacy Bookmarks and Browsing History do not need to b
 5. Manual deletion semantics for metadata versus physical files.
 6. Handling of partial downloads and temporary files.
 7. Supported saved-content formats for MVP.
-8. Legacy downloaded-file and saved-content compatibility treatment.
-9. Access permissions and cross-feature handoff requirements.
-10. Low-storage behavior and user-visible warnings.
-11. Whether any content requires encryption at rest.
-12. Backup/recovery expectations for retained offline content.
+8. Access permissions and cross-feature handoff requirements.
+9. Low-storage behavior and user-visible warnings.
+10. Whether any new content requires encryption at rest.
+11. Backup/recovery expectations for new Offline Library content.
 
-These decisions must be resolved before implementation of the affected storage or offline behavior.
+Legacy file compatibility and legacy data migration are not Offline Policy requirements for the Greenfield 1.0.0 application.
 
 ## 11. Approval status
 
