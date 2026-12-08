@@ -142,7 +142,7 @@ The six repository-side tasks defined by the Master Plan's Phase 0 have been com
 - Legacy feature areas, known constraints, prior user-reported update behavior and candidate edge cases were recorded.
 - Project documentation and evidence are organized under `docs/phase-0/` and collected in PR #102.
 
-The latest PR-head Android Build run (`48003710399`, commit `262309ca6d225f87c10f30b73dc42b9ead23bd15`) completed successfully, including lint, debug build, unit tests, KVM and Android 16 instrumentation/install-launch smoke checks.
+The most recent observed Android Build run for the preceding Phase 0 PR commit (`48003710399`, commit `262309ca6d225f87c10f30b73dc42b9ead23bd15`) completed successfully, including lint, debug build, unit tests, KVM and Android 16 instrumentation/install-launch smoke checks. The final report-only commit (`71c4775c93ba281cf04f33b893c5176a4b77c905`) has no associated pull_request workflow run in the queried run list; CI success is therefore attributed only to commit `262309c`, not to the final report commit.
 
 The following are **not blockers to the repository-side Phase 0 exit**, and must be handled at the appropriate later gate or with owner-provided evidence:
 
