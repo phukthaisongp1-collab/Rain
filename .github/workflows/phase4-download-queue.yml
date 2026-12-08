@@ -120,7 +120,7 @@ jobs:
             ./gradlew --no-daemon --stacktrace installDebug installDebugAndroidTest
             instrumentation_list="$(adb shell pm list instrumentation)"
             printf '%s\n' "$instrumentation_list"
-            if ! grep -Fq "PrivateProcessAndroidJUnitRunner" <<< "$instrumentation_list"; then
+            if ! printf '%s\n' "$instrumentation_list" | grep -Fq "PrivateProcessAndroidJUnitRunner"; then
               echo "PrivateProcessAndroidJUnitRunner is not registered after reinstalling the test APK." >&2
               adb shell pm list packages | grep -F "com.rain.browser" || true
               exit 1
@@ -171,9 +171,7 @@ jobs:
               echo "Running ${test_class}#${method} for 10 iterations"
               adb logcat -c
               set +e
-              ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest \\
-                "-Pandroid.testInstrumentationRunnerArguments.class=${test_class}#${method}" \\
-                -Pandroid.testInstrumentationRunnerArguments.numIterations=10 2>&1 | tee "$output_file"
+              ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=${test_class}#${method}" -Pandroid.testInstrumentationRunnerArguments.numIterations=10 2>&1 | tee "$output_file"
               command_status=${PIPESTATUS[0]}
               set -e
               timeout 30s adb logcat -b all -d -v threadtime > "$logcat_file" 2>&1 || true
