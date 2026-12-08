@@ -9,6 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.rain.browser.data.QueueEngine
+import com.rain.browser.data.QueueMediaType
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -17,6 +19,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class DownloadQueueJobServiceTest {
+    @Test
+    fun dispatchesEachTypedQueueEngineToItsMatchingWorker() {
+        assertEquals(QueueTaskDispatchTarget.DIRECT, queueTaskDispatchTarget(QueueMediaType.VIDEO, QueueEngine.DIRECT))
+        assertEquals(QueueTaskDispatchTarget.HLS, queueTaskDispatchTarget(QueueMediaType.VIDEO, QueueEngine.HLS))
+        assertEquals(QueueTaskDispatchTarget.DASH, queueTaskDispatchTarget(QueueMediaType.VIDEO, QueueEngine.DASH))
+        assertEquals(QueueTaskDispatchTarget.AUDIO, queueTaskDispatchTarget(QueueMediaType.AUDIO, QueueEngine.AUDIO))
+    }
+
+    @Test
+    fun rejectsMismatchedMediaTypeAndQueueEngineDispatch() {
+        assertEquals(QueueTaskDispatchTarget.INVALID, queueTaskDispatchTarget(QueueMediaType.AUDIO, QueueEngine.DASH))
+        assertEquals(QueueTaskDispatchTarget.INVALID, queueTaskDispatchTarget(QueueMediaType.VIDEO, QueueEngine.AUDIO))
+    }
+
     @Test
     fun explicitUserStopDoesNotAutomaticallyRescheduleTheQueue() {
         assertFalse(
