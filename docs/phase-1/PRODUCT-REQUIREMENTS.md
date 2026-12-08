@@ -66,7 +66,7 @@ The 1.0.0 MVP must not include:
 
 ### 4.3 Scope control
 
-A capability discovered in the legacy application is not automatically part of the new MVP. It must be mapped to an approved MVP requirement or explicitly recorded as excluded, deferred or requiring a CEO decision.
+Only capabilities included in the approved Master Plan or explicitly approved through project governance are part of the new MVP.
 
 ## 5. Product requirements
 
@@ -83,7 +83,7 @@ Requirement identifiers are stable references for later feature specifications a
 | BR-P-005 | Browser navigation and web content must respect the approved security and permission policies. | Navigation, redirects, web permissions and external intents follow the later Security and Browser specifications. |
 | BR-P-006 | Browser behavior must not bypass website authentication, DRM or access controls. | No product feature intentionally circumvents those controls. |
 
-Detailed URL resolution rules, popup handling, tab persistence, private browsing behavior, history and bookmark requirements must be specified and approved in the Browser Feature Specification. Their presence in the legacy application does not automatically settle their 1.0.0 scope.
+Detailed URL resolution rules, popup handling, tab persistence, private browsing behavior and other Browser-specific behavior must be specified and approved in the Browser Feature Specification.
 
 ### 5.2 Download
 
@@ -107,7 +107,7 @@ Pause/resume support, queue ordering, retry policy, background behavior, file na
 | PL-P-003 | Playback controls and lifecycle behavior are defined in the Player specification. | Playback, pause, seek, interruption and leaving/re-entering the Player behave consistently with the approved specification. |
 | PL-P-004 | The Player only claims support for formats and codecs included in the approved compatibility matrix. | Each declared format is covered by a test case. |
 
-The supported container, codec, subtitle, audio-track and streaming-format matrix is **not yet approved**. It must be specified before implementation and must not be inferred from the legacy dependency list.
+The supported container, codec, subtitle, audio-track and streaming-format matrix is **not yet approved**. It must be specified before implementation.
 
 ### 5.4 Offline Library
 
@@ -119,7 +119,7 @@ The supported container, codec, subtitle, audio-track and streaming-format matri
 | OF-P-004 | The Library respects approved storage ownership and deletion rules. | The app does not delete or alter user files outside the approved behavior. |
 | OF-P-005 | The Library exposes content to other features only through approved access contracts. | Cross-feature access follows the approved architecture and permission boundaries. |
 
-Full-page archive behavior, PWA-like offline support and Service Worker support are not included unless separately approved. The exact saved-content formats and legacy compatibility behavior require a later Offline specification.
+Full-page archive behavior, PWA-like offline support and Service Worker support are not included unless separately approved. The exact saved-content formats require a later Offline specification.
 
 ## 6. Cross-cutting product requirements
 
