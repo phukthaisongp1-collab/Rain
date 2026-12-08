@@ -77,7 +77,17 @@ It has write permission to repository contents because its tag-triggered job can
 
 The main branch listing reports `protected=false`; the rulesets query returned an empty list. The detailed branch-protection endpoint was inaccessible to the connected integration. A main/release protection strategy is therefore an unresolved governance requirement, not something this audit silently changes.
 
-## 6. Required early compatibility checks
+## 6. Owner-reported physical-device update observation
+
+On 2026-12-08, the owner provided an App Info screenshot showing RAIN Browser version `0.1.9` and confirmed that this installation had been updated from `0.1.8` by installing over the existing app, without uninstalling first.
+
+The owner further confirmed that the app and its existing user-facing data remained normal after that update, including bookmarks, browsing history, settings, previously downloaded files and Saved Pages. The owner summarized the overall result as everything functioning normally.
+
+**Evidence classification:** Owner-reported physical-device observation for the update path `0.1.8 → 0.1.9`. This is useful continuity evidence for the legacy release path, but it is not an independently instrumented test report. It does not verify the installed APK's signing-certificate fingerprint, prove the contents of the GitHub signing secrets, or establish compatibility of the future `0.1.9 → 1.0.0` Greenfield update.
+
+No device data was accessed or modified by this audit.
+
+## 7. Required early compatibility checks
 
 At the approved Phase 3 / Foundation checkpoint, before broad feature implementation:
 1. Build a minimal APK with the original Application ID and the original signing identity.
@@ -89,13 +99,13 @@ At the approved Phase 3 / Foundation checkpoint, before broad feature implementa
 
 The early check is a build/signing compatibility gate. It does not replace the later real-device update and migration acceptance tests.
 
-## 7. Explicit limitations of this report
+## 8. Explicit limitations of this report
 
 This report does not prove:
 - That the current GitHub Actions secrets still contain the original keystore.
 - That the configured alias still resolves to the original signing certificate.
 - That the 0.1.9 APK installed on the owner's phone has the expected signer.
 - That the 0.1.9 APK can be retrieved from a published release.
-- That update-over and user-data continuity work on the physical device.
+- That update-over and user-data continuity work on the physical device for the future 1.0.0 build.
 
 Those items require controlled verification at the appropriate phase. Do not request or publish keystore passwords, private key material, cookies or other secrets in repository documents.
