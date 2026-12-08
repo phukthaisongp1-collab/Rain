@@ -53,6 +53,12 @@ No account or cloud service is required by the approved MVP scope.
 | Translate | No | Post-MVP; excluded from 1.0.0. |
 | TTS | No | Post-MVP; excluded from 1.0.0. |
 
+### 4.1.1 Shared data capability
+
+In addition to the four user-facing MVP capabilities, the product requires a dedicated **Store Module** that acts as the shared data store for the application. Other approved Feature Modules must be able to store and retrieve the data they are authorized to use through the Store's approved contracts.
+
+Store is a supporting module, not a fifth user-facing MVP capability. It does not replace the Offline Library: Offline Library is the user-facing capability for accessing eligible downloaded files and saved content, while Store provides shared data storage for application modules. The Store's internal design, data model, storage technology, access-control details and lifecycle rules remain subject to later specifications and Architecture approval. This requirement does not authorize implementation during Phase 1.
+
 ### 4.2 Non-goals
 
 The 1.0.0 MVP must not include:
@@ -108,6 +114,17 @@ Pause/resume support, queue ordering, retry policy, background behavior, file na
 | PL-P-004 | The Player only claims support for formats and codecs included in the approved compatibility matrix. | Each declared format is covered by a test case. |
 
 The supported container, codec, subtitle, audio-track and streaming-format matrix is **not yet approved**. It must be specified before implementation.
+
+### 5.5 Store — shared data module
+
+| ID | Requirement | Verification intent |
+|---|---|---|
+| ST-P-001 | The application provides a dedicated Store Module as the shared data store for approved Feature Modules. | Store exists as a separate module in the approved module design. |
+| ST-P-002 | An approved Feature Module can store and retrieve data through the Store's approved contracts. | Authorized data can be written and read through the defined contract. |
+| ST-P-003 | Store access follows documented data ownership and authorization rules. | A module cannot access data outside its approved access scope. |
+| ST-P-004 | Store does not require Feature Modules to depend directly on another Feature Module's implementation. | Cross-feature data access uses the approved shared Store contracts. |
+
+Store is a supporting shared-data capability, not a user-facing replacement for Offline Library. Its internal data model, storage technology, schema, retention, deletion, backup and recovery behavior are not selected by this PRD and must be specified and approved before implementation.
 
 ### 5.4 Offline Library
 
@@ -177,6 +194,7 @@ Numeric thresholds and detailed component rules are pending the UI/UX specificat
 | NFR-P-006 | Testability | Each feature must have observable acceptance criteria and evidence appropriate to its behavior. |
 | NFR-P-007 | Cost | MVP operation must not require a paid service or subscription. |
 | NFR-P-008 | Update compatibility | The 1.0.0 candidate must retain the existing package identity and signing continuity required for update-over installation. |
+| NFR-P-009 | Shared data access | Approved Feature Modules can store and retrieve authorized shared data through the separate Store Module and its approved contracts. |
 
 Performance budgets, memory limits, startup targets, battery targets and device coverage are not specified in the Master Plan and remain to be proposed and approved before they are treated as acceptance thresholds.
 
@@ -202,6 +220,7 @@ The following decisions remain open because they are required to complete Phase 
 | DEC-P-006 | Telemetry, crash reporting and third-party SDK policy. | Requires an approved privacy and data-transmission policy. |
 | DEC-P-007 | Numeric performance and Android compatibility targets. | Requires target-device and Android compatibility decisions in Phase 2. |
 | DEC-P-008 | Detailed visual theme, typography, color system and interaction patterns. | **Design direction resolved:** create a completely new visual identity from a clean slate; do not reuse the previous application's theme or screens. Detailed visual decisions remain pending a separate design review. |
+| DEC-P-009 | Store data categories, access rules, lifecycle and storage behavior. | The owner confirmed a separate Store Module as the shared data store for other modules; internal contracts and implementation details belong to the later Architecture and Store Module specifications. |
 
 The project does not need additional legacy-system analysis to resolve these product decisions.
 
