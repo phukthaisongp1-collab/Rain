@@ -26,7 +26,7 @@ The 1.0.0 UI must:
 6. Avoid exposing private or sensitive browsing/download information unnecessarily.
 7. Keep each Feature Module's detailed UI behavior in its own approved Module Specification.
 
-No specific visual theme, brand palette, typography family, icon set or animation style is selected by this draft.
+RAIN Browser 1.0.0 must receive a newly designed visual identity and UI/UX system. Do not reuse the previous application's theme, screens, layouts, visual assets or prototypes as the design baseline. The new visual direction will be designed and approved separately. No specific visual theme, brand palette, typography family, icon set or animation style is selected by this draft.
 
 ## 3. Screen inventory
 
@@ -134,7 +134,7 @@ The following remain open for CEO approval:
 - Motion and animation principles.
 - Branding and logo usage.
 
-No legacy screenshot, previous prototype or external product is automatically the approved visual reference for the new 1.0.0 application.
+The new 1.0.0 visual identity is a clean-slate design. No previous RAIN screenshot, prototype or existing application's visual system is an approved reference. Any external reference must be explicitly selected and approved by the owner.
 
 ## 8. Responsive layout
 
@@ -168,7 +168,7 @@ Numeric thresholds and detailed test conditions must be recorded in the approved
 
 ## 10. Open design decisions
 
-1. Overall visual direction and brand theme.
+1. Create and approve a completely new visual direction and brand theme from a clean slate.
 2. Main application navigation pattern.
 3. Screen layout and component hierarchy for each MVP capability.
 4. Typography and color tokens.
