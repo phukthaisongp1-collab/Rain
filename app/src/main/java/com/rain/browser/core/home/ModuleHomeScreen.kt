@@ -25,7 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.rain.browser.R
-import com.rain.browser.core.module.FeatureModule
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleRegistration
