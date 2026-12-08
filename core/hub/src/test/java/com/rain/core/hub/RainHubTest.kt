@@ -94,6 +94,39 @@ class RainHubTest {
     }
 
     @Test
+    fun deniesServiceAccessWhenConsumerIsNotGranted() {
+        val key = serviceKey<String>("private.test")
+        val provider = object : RainModule {
+            override val descriptor = ModuleDescriptor(ModuleId("provider"), "1.0.0")
+
+            override fun onCreate(context: ModuleContext) {
+                context.serviceRegistrar.register(key, "private")
+            }
+
+            override fun onStart() = Unit
+            override fun onStop() = Unit
+        }
+        val unauthorized = object : RainModule {
+            override val descriptor = ModuleDescriptor(ModuleId("unauthorized"), "1.0.0")
+
+            override fun onCreate(context: ModuleContext) {
+                context.services.get(key)
+            }
+
+            override fun onStart() = Unit
+            override fun onStop() = Unit
+        }
+        val hub = RainHub(context)
+        hub.register(provider)
+        hub.register(unauthorized)
+
+        assertThrows(IllegalStateException::class.java) {
+            hub.start()
+        }
+        assertEquals(RainHub.State.STOPPED, hub.state)
+    }
+
+    @Test
     fun rejectsMissingDependenciesBeforeStartingAnyModule() {
         val calls = mutableListOf<String>()
         val module = TestModule(
