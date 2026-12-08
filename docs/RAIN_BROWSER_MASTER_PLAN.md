@@ -621,6 +621,17 @@ Deliverables:
 - The ZIP, APKs, Decompiled Source and proprietary assets were not uploaded to the public repository. No application source, signing material, Release Workflow or APK was changed. PR #96 remains open and unmerged; no PR was merged and no Official APK was published.
 
 
+
+
+### Phase 6 CI update — 2026-12-08
+
+- Corrected `.github/workflows/phase4-download-queue.yml` (QA workflow only): explicitly reinstall target and test APKs after `connectedDebugAndroidTest` before validating the custom private-process instrumentation runner and executing the dedicated private-process cases.
+- Moved all five Video Bridge repeat tests into the same KVM-enabled Main Job emulator session, preserving 10 iterations per test and collecting per-test runner/logcat output plus a repeat summary. Removed the separate repeat emulator job to avoid its missing KVM setup and second emulator boot.
+- Added a narrow push trigger for `feature/DEV-04-opaque-origin-mutation-*` so the owner-approved negative Mutation Check can run; no general workflow trigger expansion.
+- Tightened the Spec A opaque-origin regression fixture: it now creates an opaque top-level document with a nested inherited `about:blank` document, verifies both serialized origins are `null`, and asserts that no Player ID or Bridge message is produced.
+- Workflow/source commits: `5a5f791e8c512ba85541b619c8debe45902e2875`, `280d882516a861c6c6a9e5febe20477862834384`, `7326e39a3d1f73c272c5fa09c416cb473acc0102`, `0fbe025d2b12c2f296c853bb1f7d7cc6a53a70e0`; Mutation branch validation counterparts `63eaa9fb651cceef9cec181f9a2ae614b7df8474`, `9408763fe4041e87d075bccafaaeeb618f54cd3e`, `dcdac62bbb4da012747d5c2ac7d3845f7ca237c0`, `3c52d485c916325baf75e77b43f1f024a330e296`.
+- Latest CI validations: Run #300 (Mutation Check) and Run #301 (production branch) are pending; no result is claimed yet. Earlier #294/#295 runs use intermediate workflow revisions.
+- No PR merge, Official APK/GitHub Release, Keystore/Signing Certificate/Application ID change, Release Workflow change, or real-device installation was performed.
 ## 14. Download System Repair Roadmap Status
 
 ส่วนนี้ติดตาม Download System Repair Roadmap แยกจาก DEV-01–DEV-14 ใน Main Tracker เพื่อไม่ให้ Task ID ของงาน Browser UI/Tab Management ปะปนกับ Phase ของ Download Engine โดยยึด ARC-01 และ SPEC-01–SPEC-06 ที่ได้รับอนุมัติเป็นกรอบงาน (เอกสารชุดดังกล่าวยังอยู่บน branch `docs/download-system-repair-roadmap-20261206`; ไม่มีการ Merge branch หรือ PR ในการอัปเดตนี้)
