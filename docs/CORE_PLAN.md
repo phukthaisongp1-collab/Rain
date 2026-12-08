@@ -44,8 +44,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | ขั้น | งาน | สถานะ | Commit | CI Run | หมายเหตุ |
 |---|---|---|---|---|---|
 | S0 | ตรวจสถานะ repo (รายงานอย่างเดียว) | DONE | d9019ee6787107a39f4eedd48e4fb4beb0bc74a2 | ไม่ต้องใช้ (ตรวจแบบอ่านอย่างเดียว) | เจ้าของรับทราบรายงานแล้ว |
-| S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | REVIEW | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (success) | lint, unit tests, build และ Android 16 smoke ผ่าน; Logcat ยืนยัน UpdateGateActivity → MainActivity; รอเจ้าของตรวจรับ Draft PR #104 |
-| S1 | โครงแอปเปล่า Gradle + Compose + Hilt | TODO | - | - | |
+| S0.5 | ถอดโค้ดเก่า โดยคงระบบอัปเดตและจุดเข้า MainActivity | DONE | 380dfd66e92be93a019de18869c8a3c620d3e0b0 | 48035529055 (success) | lint/build/Android 16 smoke ผ่าน; Unit Test 0 (NO-SOURCE); คง instrumentation-test debt 2 คลาส; ใช้ branch นี้เป็นฐาน S1 ตามคำสั่งเจ้าของ #5; PR #104 ยัง Draft ไม่ merge |
+| S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DOING | - | - | เริ่มตามคำสั่งเจ้าของ #5 บน feature/core-build; ต้องคง UpdateGateActivity → MainActivity |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | TODO | - | - | |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | TODO | - | - | |
 | S4 | ช่องสื่อสาร (Message Bus) | TODO | - | - | |
@@ -178,3 +178,5 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 - 2026-12-08 ชุดงาน #5 ขั้น 0 pre-merge audit: CI Run `48035529055` มี `:app:testDebugUnitTest NO-SOURCE` จึงมี Unit Test 0 รายการ (ผ่าน 0, ไม่ผ่าน 0, ข้าม 0); ไม่ถือเป็นหลักฐานว่ามี Unit Test ผ่านจริง. Android instrumentation test ที่คงไว้เป็นหนี้มี 2 คลาส: `Html5VideoDetectionProbeTest` (ตรวจ WebView Provider และการอ่าน/เปลี่ยนแปลง metadata ของ HTML5 Video) และ `Media3FfmpegDecoderInstrumentedTest` (ตรวจ FFmpeg native library และ Audio MIME support โดยไม่มี H.264 decoder). ห้ามลบจนกว่าเจ้าของอนุมัติการแก้ workflow/scripts ที่เรียก test เหล่านี้.
 - 2026-12-08 ชุดงาน #5 ข้อยกเว้น dependency: อนุญาต Robolectric เฉพาะ testImplementation เพื่อให้ Compose UI test ทำงานบน JVM เนื่องจาก workflow ปัจจุบันห้ามแก้และไม่สามารถเพิ่ม androidTest job ใหม่ได้; ข้อยกเว้นนี้ไม่อนุญาต dependency อื่นนอก Tech Stack.
 - 2026-12-08 ชุดงาน #5 release trigger audit: PR #104 เปลี่ยนไฟล์ใต้ `app/**`; หาก merge เข้า main จะ trigger `android-release.yml` ผ่าน push + path filter, ใช้ signing secrets, สร้าง/ตรวจ Signed Release APK และอัปโหลด artifact. Publish/Update GitHub Release มีเงื่อนไข tag `v*` เท่านั้น จึงไม่ทำงานจาก merge push เข้า main. พบ Release `v0.1.6`; ไม่พบ tag หรือ Release `v0.1.9` จากการตรวจ API. ข้อเสนอ: ยังไม่ merge PR #104 ในชุดงานนี้.
+
+- 2026-12-08 ชุดงาน #5: เจ้าของสั่งให้ดำเนินงาน S1–S9 ต่อโดยสร้าง `feature/core-build` จาก S0.5 commit `380dfd66e92be93a019de18869c8a3c620d3e0b0`; ใช้คำสั่งนี้เป็นการอนุมัติให้ใช้ผล S0.5 เป็นฐานงานต่อ โดย PR #104 ยังคงเปิด Draft และไม่ merge. S0.5 CI `48035529055` มี Unit Test 0 (`NO-SOURCE`) ซึ่งบันทึกเป็นข้อจำกัดชัดเจน ไม่อ้างว่ามี unit test ผ่าน.
