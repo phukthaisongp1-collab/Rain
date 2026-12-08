@@ -144,6 +144,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | วันที่ | ขั้น | ปัญหา | สาเหตุที่คาด + หลักฐาน | สิ่งที่ต่างจากรอบก่อน | ผล | รอบที่ (1–3) |
 |---|---|---|---|---|---|---|
 | 2026-12-08 | S1 | Version catalog มีหัวข้อ `[libraries]` ซ้ำจากการเพิ่ม Compose/Hilt | ตรวจไฟล์ `gradle/libs.versions.toml` พบประกาศ `[libraries]` ซ้ำสองครั้ง ซึ่งเป็น TOML table duplicate และอาจทำให้ Gradle parse ไม่ผ่าน | รอบแรก: รวม aliases โดยใช้ table เดิมและไม่เปลี่ยน dependency versions | แก้ไฟล์ catalog ก่อนรอผล CI; ยังไม่มีการผ่อนเกณฑ์ | 1 |
+| 2026-12-08 | S1 | Gradle ล้มตอน apply Hilt plugin: `Android BaseExtension not found` | CI Run `48043305059` ล้มใน `:app:configure` ก่อน lint/test/build; stack trace มาจาก `HiltGradlePlugin.configureCompileClasspath` โดยโปรเจกต์ใช้ AGP `9.5.2` และ Hilt `2.57.2`. เอกสาร/Release ทางการของ Dagger ระบุ AGP 9 support ใน Hilt `2.59` และแนวทาง Android ระบุ Hilt `2.59.2+`, KSP `2.3.6+` สำหรับ AGP 9 | รอบแก้ถัดไปจะปรับเฉพาะเวอร์ชัน Hilt และ KSP ใน version catalog ตามชุดที่รองรับ AGP 9; ไม่เปลี่ยน workflow, Gradle architecture หรือ acceptance criteria | รอแก้ version catalog และรอ CI รอบถัดไป | 1 |
 
 ## 8. บันทึกการตัดสินใจ
 
