@@ -35,7 +35,7 @@ These criteria establish observable product outcomes. They do not select impleme
 
 Browser is one independent Feature Module within the planned modular application. This document defines only the approved product-level Browser outcomes (website access and tab management). Browser-specific behavior, screens, data model, bookmarks, history, tab groups, session persistence, private browsing, popup handling and other detailed behavior belong in the separate Browser Module Specification and must not be inferred from the legacy implementation.
 
-The same rule applies to detailed Download, Player and Offline Library behavior: this document defines acceptance outcomes, while module-level details must be specified and approved before implementation.
+The same rule applies to detailed Download, Player and Offline Library behavior: this document defines acceptance outcomes, while module-level details must be specified and approved before implementation. The new application is a Greenfield implementation and does not require migration of legacy application data.
 
 ## 3. General acceptance rules
 
@@ -89,7 +89,7 @@ Pause/resume, retry, queue ordering, background execution, partial-file policy, 
 | AC-PL-005 | Lifecycle behavior | Interruptions, leaving the Player and returning to it follow the approved Player lifecycle specification. |
 | AC-PL-006 | Declared format support | Every format claimed as supported appears in the approved compatibility matrix and has corresponding verification evidence. |
 
-The media container, codec, subtitle, audio-track and streaming compatibility matrix remains pending approval. No format is considered supported solely because it was supported by the legacy application.
+The media container, codec, subtitle, audio-track and streaming compatibility matrix remains pending approval. No format is considered supported until it is included in the approved compatibility matrix.
 
 ## 7. Offline Library acceptance criteria
 
@@ -116,7 +116,7 @@ Storage locations, quota, retention, automatic cleanup, manual deletion, saved-c
 | AC-X-005 | Privacy | Data collection, transmission, retention and cleanup follow the approved Privacy and Data Strategy documents. |
 | AC-X-006 | Update compatibility | The release candidate retains the required Application ID and signing continuity and can be tested for install-over compatibility at the designated acceptance gate. |
 
-The exact data-continuity treatment for legacy 0.1.9 data is not decided by these criteria. It must be recorded in the Data Strategy and approved separately. The install-over requirement and the treatment of pre-existing user data are separate acceptance concerns.
+The new application does not require legacy data migration. Install-over compatibility is a separate acceptance concern: the candidate must preserve the required Application ID and signing continuity and install over the existing package without requiring uninstall.
 
 ## 9. Deferred decisions and traceability
 
@@ -126,7 +126,7 @@ The following items remain open and must be resolved in the relevant Phase 1 or 
 - Download queue, pause/resume, retry and partial-file behavior.
 - Player media compatibility matrix and detailed lifecycle behavior.
 - Offline storage locations, quotas, retention, cleanup and supported saved-content formats.
-- Data treatment for each legacy data category.
+- New-system data ownership, storage, retention and deletion behavior in the relevant approved specifications.
 - Privacy, telemetry, crash reporting and permission details.
 - Numeric performance, memory, battery and device-coverage thresholds.
 
