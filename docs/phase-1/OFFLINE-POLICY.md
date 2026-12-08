@@ -88,14 +88,16 @@ The policy must define the following independently:
 
 | Content type | Retention decision |
 |---|---|
-| Completed downloads | Pending CEO / PM decision |
-| Saved content | Pending CEO / PM decision |
-| Partial downloads | Pending CEO / PM decision |
-| Temporary files and caches | Pending CEO / PM decision |
-| Metadata for unavailable files | Pending CEO / PM decision |
-| User-selected deletions | Must follow an explicit user action and the approved deletion scope |
+| Completed downloads | Retain until the user explicitly requests deletion; no automatic deletion for now. |
+| Saved content | Retain until the user explicitly requests deletion; no automatic deletion for now. |
+| Partial downloads | Cleanup behavior remains pending CEO / PM decision. |
+| Temporary files and caches | Cleanup behavior remains pending CEO / PM decision. |
+| Metadata for unavailable files | Retention behavior remains pending CEO / PM decision. |
+| User-selected deletions | Must follow an explicit user action and the approved deletion scope. |
 
-Automatic cleanup must never delete completed user content unless the retention policy has been explicitly approved and the user-facing behavior is clear.
+**Current CEO decision:** Completed downloads and saved content must not be deleted automatically. They remain stored until the user explicitly requests deletion. This is the current policy and may be revised by a later CEO decision.
+
+No automatic cleanup rule for partial downloads, temporary files, caches or unavailable-file metadata is established by this decision. Those cases remain open for later specification.
 
 Manual deletion must clearly identify whether the action deletes:
 - Only the Library entry / metadata.
@@ -144,15 +146,16 @@ This policy does not require further inspection of the previous application's in
 
 1. Approved storage location(s) for each MVP content category.
 2. Whether a storage quota is required and its numeric limits.
-3. Retention periods for completed downloads and saved content.
-4. Automatic cleanup scope, trigger and user notification behavior.
-5. Manual deletion semantics for metadata versus physical files.
-6. Handling of partial downloads and temporary files.
-7. Supported saved-content formats for MVP.
-8. Access permissions and cross-feature handoff requirements.
-9. Low-storage behavior and user-visible warnings.
-10. Whether any new content requires encryption at rest.
-11. Backup/recovery expectations for new Offline Library content.
+3. Automatic cleanup rules, if any, for partial downloads, temporary files, caches and unavailable-file metadata.
+4. Manual deletion semantics for metadata versus physical files.
+5. Handling of partial downloads and temporary files.
+6. Supported saved-content formats for MVP.
+7. Access permissions and cross-feature handoff requirements.
+8. Low-storage behavior and user-visible warnings.
+9. Whether any new content requires encryption at rest.
+10. Backup/recovery expectations for new Offline Library content.
+
+The retention policy for completed downloads and saved content is decided for now: retain until explicit user deletion, with no automatic deletion. A later CEO decision may revise this policy.
 
 Legacy file compatibility and legacy data migration are not Offline Policy requirements for the Greenfield 1.0.0 application.
 
