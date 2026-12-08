@@ -114,17 +114,17 @@ jobs:
             default_runner="${test_package}/androidx.test.runner.AndroidJUnitRunner"
             private_runner="${test_package}/com.rain.browser.privacy.PrivateProcessAndroidJUnitRunner"
 
-            # Install both APKs explicitly before checking the custom instrumentation component.
+            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.rain.browser.privacy.PrivateBrowsingIsolationTest
+
+            # Gradle may remove the instrumentation APK after connected tests; reinstall it before direct runner invocations.
             ./gradlew --no-daemon --stacktrace installDebug installDebugAndroidTest
             instrumentation_list="$(adb shell pm list instrumentation)"
-            printf '%s\\n' "$instrumentation_list"
+            printf '%s\n' "$instrumentation_list"
             if ! grep -Fq "PrivateProcessAndroidJUnitRunner" <<< "$instrumentation_list"; then
-              echo "PrivateProcessAndroidJUnitRunner is not registered after explicit test APK installation." >&2
+              echo "PrivateProcessAndroidJUnitRunner is not registered after reinstalling the test APK." >&2
               adb shell pm list packages | grep -F "com.rain.browser" || true
               exit 1
             fi
-
-            ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.rain.browser.privacy.PrivateBrowsingIsolationTest
 
             run_instrumentation() {
               local class_name="$1"
