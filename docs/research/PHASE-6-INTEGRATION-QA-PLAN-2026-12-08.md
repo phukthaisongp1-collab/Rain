@@ -76,6 +76,7 @@ These are the baseline results, not a substitute for the Phase 6 integration mat
 - Run #271 JUnit report: 394 tests, 2 failures, 0 skipped. Both failures were in DashSegmentDownloaderTest: acceptsOnlyExactHttpPartialContentRange and rejectsIgnoredMalformedAndMismatchedByteRanges. The report confirms java.lang.IndexOutOfBoundsException: No group 3 in parseContentRange; CONTENT_RANGE defined the complete-length component as a non-capturing group while the parser read groupValues[3]. Fixed by making the complete-length component capturing in commit e9fa621670cc37436d54bf9d15e64ccd907822e6. The other 392 tests, including the Audio post-prepare tamper regression, passed in this run.
 - Run #271 isolated WebView diagnostic artifact reported 15 Android 16 instrumentation tests, 0 failures and 0 skipped. This diagnostic job succeeded independently; it does not override the required Unit Test failure in the main job.
 - Run #274 (`47956543075`) on source commit `e9fa621670cc37436d54bf9d15e64ccd907822e6`: Robolectric cache restore and pre-download succeeded; Lint, Debug Build and Unit Test step completed successfully after the regex correction. Full Android 16 instrumentation is currently IN_PROGRESS; final test counts and artifacts are pending.
+- Run #274 isolated WebView diagnostic artifact reports 15 Android 16 instrumentation tests, 0 failures and 0 skipped. The required full instrumentation suite in the main job is still running.
 
 ## 6. Test rules
 
