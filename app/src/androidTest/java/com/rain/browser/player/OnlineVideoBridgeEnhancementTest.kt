@@ -1047,14 +1047,9 @@ class OnlineVideoBridgeEnhancementTest {
                             return;
                         }
                         initialized = true;
-                        child.open();
-                        child.write(
-                            '<!doctype html><html><body>' +
+                        child.body.innerHTML =
                             '<video id="opaque-nested-video" controls ' +
-                            'src="https://media.example.invalid/opaque-nested.mp4"></video>' +
-                            '</body></html>'
-                        );
-                        child.close();
+                            'src="https://media.example.invalid/opaque-nested.mp4"></video>';
 
                         setTimeout(function () {
                             var video = child.getElementById('opaque-nested-video');
