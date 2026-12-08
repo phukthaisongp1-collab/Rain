@@ -49,7 +49,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S1 | โครงแอปเปล่า Gradle + Compose + Hilt | DONE | 2ddd6fadb24141faff64e9c1b9cb8ac1a1f5b584 | 48046408636 (success) | lint, unit test, assembleDebug และ Android 16 install-launch smoke ผ่าน; `SMOKE_RESULT=PASS`; app process คงอยู่ครบ 30 วินาที |
 | S2 | สัญญาโมดูลและทะเบียนโมดูล | DONE | 518a159cf1d1ffb3ad23e86380cfd1df4bc26450 | 48051310792 (success) | Contract + Hilt @Multibinds Set + registry lifecycle/isolation; unit test 4 กรณีผ่าน; Android 16 smoke ผ่าน |
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | DONE | 0e9b11355276dc365096123f36a94f7776c33e07 | 48064531319 (success) | Compose menu จาก ModuleRegistry, route host, JVM UI tests ผ่าน; Android 16 instrumentation/install-launch smoke ผ่าน |
-| S4 | ช่องสื่อสาร (Message Bus) | TODO | - | - | |
+| S4 | ช่องสื่อสาร (Message Bus) | DOING | dabae15151232bc73f69cac977712e2c43d06e2b | 48172966547 (in_progress) | implementation + tests pushed; CI pending |
 | S5 | บริการกลาง: Room และ DataStore | TODO | - | - | |
 | S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | TODO | - | - | |
 | S7 | โมดูลทดลอง A และ B | TODO | - | - | |
