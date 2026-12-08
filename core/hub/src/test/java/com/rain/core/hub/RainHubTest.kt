@@ -185,7 +185,7 @@ class RainHubTest {
         )
 
         override fun onCreate(context: ModuleContext) {
-            calls += id + ":create"
+            calls += descriptor.id.value + ":create"
         }
 
         override fun onStart() {
