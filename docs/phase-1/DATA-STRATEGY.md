@@ -28,39 +28,39 @@ This document does not authorize any action against the currently installed appl
 
 ## 3. Owner direction recorded
 
-The owner has stated that the project is a fresh start and that old data does not need to be preserved for the Browser work discussed so far. The owner specifically confirmed that legacy Bookmarks and Browsing History data may be discarded rather than carried into the new product.
+The owner has confirmed that RAIN 1.0.0 is a fresh start and that legacy application data does not need to be preserved. This direction applies to all legacy data categories identified in the Phase 0 inventory, not only Browser data.
 
-This direction is recorded narrowly as follows:
+The proposed product-level treatment is:
 
-- **Legacy Bookmarks data:** approved in principle not to migrate to 1.0.0.
-- **Legacy Browsing History data:** approved in principle not to migrate to 1.0.0.
-- This does not decide whether the new Browser Module will provide bookmark or history features. Those are separate product/module-scope decisions.
-- This document does not perform or authorize immediate deletion from the currently installed 0.1.9 application.
-- The treatment of every other legacy data category remains pending explicit decision.
+- **All legacy application data:** do not migrate into RAIN 1.0.0.
+- This includes bookmarks, browsing history, browser settings, tab/session records, download records, downloaded-file references, media metadata and files, HLS packages, Saved Pages metadata and archives, resume positions, WebView-managed browsing state and private-browsing state.
+- This does not decide which corresponding capabilities the new product will provide. New Browser, Download, Player and Offline Library features are defined by their own approved product and module specifications.
+- This records a no-migration direction for the new application; it does not authorize immediate deletion or modification of data in the currently installed 0.1.9 application.
+- The exact behavior of Android install-over when the same Application ID is retained must be verified at the designated acceptance gate. Not migrating legacy data is not the same as physically clearing the old app's private storage.
 
 ## 4. Legacy data inventory and proposed treatment
 
 | Data category | Legacy evidence | Proposed 1.0.0 treatment | Decision status |
 |---|---|---|---|
-| Bookmarks and bookmark folders | SQLite tables `bookmarks`, `bookmark_folders` | Do not migrate legacy rows. New Browser feature scope is decided separately. | Owner direction recorded; approval to be included in final Data Strategy |
-| Browsing History | SQLite table `history` | Do not migrate legacy rows. New Browser feature scope is decided separately. | Owner direction recorded; approval to be included in final Data Strategy |
-| Resume / playback position | SQLite table `resume` | Undecided | CEO decision required |
-| Browser settings | SQLite table `settings` | Undecided; do not assume old values or defaults should be imported | CEO decision required |
-| Video / media metadata | SQLite table `videos` | Undecided | CEO decision required |
-| RAIN-managed video files | App-specific Movies/RAIN directory | Undecided; file retention and ownership need a separate decision | CEO decision required |
-| HLS media packages | Managed video directory, `rain-hls-<recordId>` | Undecided | CEO decision required |
-| Legacy direct video files | Managed video directory, `rain-video-<recordId>.mp4` | Undecided | CEO decision required |
-| Saved Pages metadata | SQLite table `saved_pages` | Undecided | CEO decision required |
-| Saved Page archive files | `filesDir/saved_pages/<uuid>.mht` | Undecided; metadata and archive files must be considered together | CEO decision required |
-| DownloadManager records | Android DownloadManager provider | Undecided | CEO decision required |
-| Downloaded files | Android-managed download locations and URIs | Undecided; do not delete or assume ownership | CEO decision required |
-| Dismissed download IDs | SQLite table `dismissed_downloads` | Undecided | CEO decision required |
-| Recently Closed tabs | SQLite table `recently_closed` | Undecided; Browser feature scope is separate | CEO decision required |
-| Tab session | SQLite table `tab_session` | Undecided; Browser feature scope is separate | CEO decision required |
-| Tab Groups | SQLite table `tab_groups` | Undecided; Browser feature scope is separate | CEO decision required |
-| Normal WebView cookies/session | WebView-managed application data | Undecided; no copying across origins or into private state | CEO decision required |
-| Normal WebView DOM storage/cache | WebView-managed application data | Undecided | CEO decision required |
-| Private Browsing state | Separate WebView data-directory suffix `rain_private` | Do not merge with normal browsing state; final reset/cleanup treatment requires decision | CEO decision required |
+| Bookmarks and bookmark folders | SQLite tables `bookmarks`, `bookmark_folders` | Do not migrate legacy rows. New Browser feature scope is decided separately. | Owner direction recorded; included in proposed no-migration policy |
+| Browsing History | SQLite table `history` | Do not migrate legacy rows. New Browser feature scope is decided separately. | Owner direction recorded; included in proposed no-migration policy |
+| Resume / playback position | SQLite table `resume` | Do not migrate legacy data | Owner direction: fresh start |
+| Browser settings | SQLite table `settings` | Do not migrate legacy values; new settings use the new product's approved defaults | Owner direction: fresh start |
+| Video / media metadata | SQLite table `videos` | Do not migrate legacy metadata | Owner direction: fresh start |
+| RAIN-managed video files | App-specific Movies/RAIN directory | Do not migrate legacy files into the new app | Owner direction: fresh start; no deletion authorization |
+| HLS media packages | Managed video directory, `rain-hls-<recordId>` | Do not migrate legacy packages | Owner direction: fresh start; no deletion authorization |
+| Legacy direct video files | Managed video directory, `rain-video-<recordId>.mp4` | Do not migrate legacy files | Owner direction: fresh start; no deletion authorization |
+| Saved Pages metadata | SQLite table `saved_pages` | Do not migrate legacy metadata | Owner direction: fresh start |
+| Saved Page archive files | `filesDir/saved_pages/<uuid>.mht` | Do not migrate legacy archives | Owner direction: fresh start; no deletion authorization |
+| DownloadManager records | Android DownloadManager provider | Do not import legacy records into the new app | Owner direction: fresh start |
+| Downloaded files | Android-managed download locations and URIs | Do not migrate or claim ownership of legacy downloads | Owner direction: fresh start; files remain outside this migration decision |
+| Dismissed download IDs | SQLite table `dismissed_downloads` | Do not migrate legacy IDs | Owner direction: fresh start |
+| Recently Closed tabs | SQLite table `recently_closed` | Do not migrate legacy records | Owner direction: fresh start |
+| Tab session | SQLite table `tab_session` | Do not migrate legacy session records | Owner direction: fresh start |
+| Tab Groups | SQLite table `tab_groups` | Do not migrate legacy records | Owner direction: fresh start |
+| Normal WebView cookies/session | WebView-managed application data | Do not migrate legacy WebView state | Owner direction: fresh start |
+| Normal WebView DOM storage/cache | WebView-managed application data | Do not migrate legacy WebView state | Owner direction: fresh start |
+| Private Browsing state | Separate WebView data-directory suffix `rain_private` | Do not migrate legacy private-browsing state | Owner direction: fresh start |
 | Private Folder / vault | Not verified by Phase 0 source inventory | Do not assume it exists; investigate only if required | Unverified |
 | Other app-private files/preferences | Not fully established by static inventory | Undecided pending approved inventory | CEO decision required |
 
@@ -109,18 +109,13 @@ The approved data treatment must be verified at the appropriate acceptance gate:
 
 ## 8. Decisions still required
 
-Before this Data Strategy can be approved, CEO / PM must resolve:
+The owner has provided the product direction that legacy data is not required in the Greenfield 1.0.0 application. The remaining CEO / PM review is to confirm this consolidated no-migration policy in the final Product Approval package and resolve the following operational boundaries:
 
-- Treatment of Resume / playback position.
-- Treatment of Browser settings.
-- Treatment of video metadata, managed media files and HLS packages.
-- Treatment of Saved Pages metadata and archive files.
-- Treatment of DownloadManager records and downloaded files.
-- Treatment of recently closed tabs, tab sessions and tab groups.
-- Treatment of normal WebView cookies, DOM storage and cache.
-- Treatment and cleanup guarantees for private browsing state.
-- Whether any additional legacy data stores exist beyond the Phase 0 static inventory.
-- Whether a backup/recovery mechanism is required for any category that is retained or migrated.
+- Confirm the user-facing behavior of install-over when the existing Application ID is retained and legacy private app storage may still exist.
+- Decide whether any explicit cleanup of legacy app-private data is required, and if so, define its exact scope, timing, safeguards and user disclosure. No cleanup is authorized by this draft.
+- Confirm treatment of legacy downloaded files stored outside app-private storage; the current direction is not to migrate or delete them.
+- Determine whether the Phase 0 static inventory missed any additional persistent stores before final approval.
+- Confirm whether any new 1.0.0 data category requires backup/recovery.
 
 ## 9. Approval status
 
