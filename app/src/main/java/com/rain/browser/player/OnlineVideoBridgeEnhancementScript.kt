@@ -579,6 +579,18 @@ internal object OnlineVideoBridgeEnhancementScript {
                 if (isVideoMime || isVideoPath) blobSourceByBlob.set(blob, absoluteUrl);
             }
 
+            function rememberXhrBlobSource(blob, responseUrl, view) {
+                if (!blob || typeof responseUrl !== 'string' || !responseUrl ||
+                    typeof view.Blob !== 'function' || !(blob instanceof view.Blob) ||
+                    blobSourceByBlob.has(blob) || !isHttpUrl(responseUrl)) return;
+
+                var isVideoMime = /^video\\//i.test(blob.type || '');
+                var isVideoPath = /\\.(mp4|m4v|webm|mov|mkv|avi|flv|mpg|mpeg|m3u8)(?:$|[?#])/i.test(responseUrl);
+                if (isVideoMime || isVideoPath) {
+                    blobSourceByBlob.set(blob, responseUrl);
+                }
+            }
+
             function installBlobTracking(view) {
                 if (!view || observedBlobViews.has(view)) return;
                 observedBlobViews.add(view);
@@ -627,27 +639,46 @@ internal object OnlineVideoBridgeEnhancementScript {
                     var xhrPrototype = view.XMLHttpRequest && view.XMLHttpRequest.prototype;
                     if (xhrPrototype && !xhrPrototype.__rainBlobObserver) {
                         var originalXhrOpen = xhrPrototype.open;
-                        var originalXhrSend = xhrPrototype.send;
-                        xhrPrototype.open = function (method, url) {
+                        xhrPrototype.open = function (method) {
                             this.__rainRequestMethod = String(method || 'GET').toUpperCase();
-                            try {
-                                this.__rainRequestUrl = new view.URL(url, view.document.baseURI).toString();
-                            } catch (error) {
-                                this.__rainRequestUrl = '';
-                            }
                             return originalXhrOpen.apply(this, arguments);
                         };
-                        xhrPrototype.send = function () {
-                            this.addEventListener('load', function () {
-                                if (this.__rainRequestMethod !== 'GET') return;
-                                var responseUrl = this.responseURL || this.__rainRequestUrl || '';
-                                if (!isHttpUrl(responseUrl, view.document.baseURI)) return;
-                                if (this.responseType === 'blob') {
-                                    rememberBlobSource(this.response, responseUrl, view.document.baseURI);
+
+                        var responseDescriptor = Object.getOwnPropertyDescriptor(xhrPrototype, 'response');
+                        if (responseDescriptor &&
+                            typeof responseDescriptor.get === 'function' &&
+                            responseDescriptor.configurable) {
+                            var originalResponseGetter = responseDescriptor.get;
+                            var wrappedResponseDescriptor = {
+                                configurable: responseDescriptor.configurable,
+                                enumerable: responseDescriptor.enumerable,
+                                get: function () {
+                                    var response = originalResponseGetter.call(this);
+                                    if (this.__rainRequestMethod !== 'GET' ||
+                                        this.readyState !== 4 ||
+                                        this.responseType !== 'blob' ||
+                                        !response ||
+                                        typeof view.Blob !== 'function' ||
+                                        !(response instanceof view.Blob) ||
+                                        blobSourceByBlob.has(response)) {
+                                        return response;
+                                    }
+
+                                    var responseUrl = '';
+                                    try {
+                                        responseUrl = this.responseURL || '';
+                                    } catch (error) {
+                                        return response;
+                                    }
+                                    rememberXhrBlobSource(response, responseUrl, view);
+                                    return response;
                                 }
-                            }, { once: true });
-                            return originalXhrSend.apply(this, arguments);
-                        };
+                            };
+                            if (typeof responseDescriptor.set === 'function') {
+                                wrappedResponseDescriptor.set = responseDescriptor.set;
+                            }
+                            Object.defineProperty(xhrPrototype, 'response', wrappedResponseDescriptor);
+                        }
                         xhrPrototype.__rainBlobObserver = true;
                     }
                 } catch (error) {}

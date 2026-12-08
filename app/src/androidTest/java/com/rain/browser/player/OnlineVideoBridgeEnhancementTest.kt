@@ -360,6 +360,210 @@ class OnlineVideoBridgeEnhancementTest {
     }
 
     @Test
+    fun resolvesXhrBlobWhenLoadListenerIsRegisteredBeforeSend() {
+        val mediaUrl = "${BASE_URL}xhr-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/xhr-video.mp4');
+                    xhr.responseType = 'blob';
+                    xhr.addEventListener('load', function () {
+                        video.src = URL.createObjectURL(xhr.response);
+                        window.__rainTestResult = window.__rainResolveBlobSource(
+                            video.dataset.rainPlayerId
+                        );
+                    });
+                    xhr.send();
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals(mediaUrl, result.getString("source"))
+        assertEquals("blob-fetch", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun associatesEachXhrBlobOnlyWithItsOwnResponseUrl() {
+        val firstUrl = "${BASE_URL}xhr-first.mp4"
+        val secondUrl = "${BASE_URL}xhr-second.mp4"
+        val result = runFixture(
+            html = """
+                <!doctype html><html><body>
+                  <video id="first" controls></video>
+                  <video id="second" controls></video>
+                </body></html>
+            """.trimIndent(),
+            setupScript = """
+                (function () {
+                    var firstVideo = document.getElementById('first');
+                    var secondVideo = document.getElementById('second');
+                    var firstXhr = new XMLHttpRequest();
+                    firstXhr.open('GET', '/xhr-first.mp4');
+                    firstXhr.responseType = 'blob';
+                    firstXhr.onload = function () {
+                        var firstBlob = firstXhr.response;
+                        firstVideo.src = URL.createObjectURL(firstBlob);
+                        var secondXhr = new XMLHttpRequest();
+                        secondXhr.open('GET', '/xhr-second.mp4');
+                        secondXhr.responseType = 'blob';
+                        secondXhr.onload = function () {
+                            var secondBlob = secondXhr.response;
+                            secondVideo.src = URL.createObjectURL(secondBlob);
+                            window.__rainTestResult = JSON.stringify({
+                                first: JSON.parse(window.__rainResolveBlobSource(firstVideo.dataset.rainPlayerId)),
+                                second: JSON.parse(window.__rainResolveBlobSource(secondVideo.dataset.rainPlayerId)),
+                                distinctBlobs: firstBlob !== secondBlob
+                            });
+                        };
+                        secondXhr.send();
+                    };
+                    firstXhr.send();
+                })();
+            """.trimIndent(),
+            interceptedMediaUrls = setOf(firstUrl, secondUrl)
+        )
+
+        assertTrue(result.getBoolean("distinctBlobs"))
+        assertEquals(firstUrl, result.getJSONObject("first").getString("source"))
+        assertEquals(secondUrl, result.getJSONObject("second").getString("source"))
+    }
+
+    @Test
+    fun doesNotFallbackToRequestUrlWhenXhrResponseUrlIsEmpty() {
+        val mediaUrl = "${BASE_URL}xhr-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/xhr-video.mp4');
+                    xhr.responseType = 'blob';
+                    Object.defineProperty(xhr, 'responseURL', {
+                        configurable: true,
+                        get: function () { return ''; }
+                    });
+                    xhr.onload = function () {
+                        video.src = URL.createObjectURL(xhr.response);
+                        window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                    };
+                    xhr.send();
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun doesNotAssociatePageCreatedBlobWithAnXhrResponseUrl() {
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var pageBlob = new Blob(
+                        [new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])],
+                        { type: 'video/mp4' }
+                    );
+                    video.src = URL.createObjectURL(pageBlob);
+                    window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                })();
+            """.trimIndent()
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun doesNotAssociateNonBlobXhrResponseType() {
+        val mediaUrl = "${BASE_URL}xhr-arraybuffer.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/xhr-arraybuffer.mp4');
+                    xhr.responseType = 'arraybuffer';
+                    xhr.onload = function () {
+                        var blob = new Blob([xhr.response], { type: 'video/mp4' });
+                        video.src = URL.createObjectURL(blob);
+                        window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                    };
+                    xhr.send();
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun doesNotAssociateNativePostXhrBlobResponse() {
+        val mediaUrl = "${BASE_URL}xhr-post-blob.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/xhr-post-blob.mp4');
+                    xhr.responseType = 'blob';
+                    xhr.onload = function () {
+                        video.src = URL.createObjectURL(xhr.response);
+                        window.__rainTestResult = window.__rainResolveBlobSource(video.dataset.rainPlayerId);
+                    };
+                    xhr.send('request-body');
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertEquals("", result.getString("source"))
+        assertEquals("opaque-blob", result.getString("sourceKind"))
+    }
+
+    @Test
+    fun preservesXhrResponseIdentityAcrossRepeatedGetterReads() {
+        val mediaUrl = "${BASE_URL}xhr-video.mp4"
+        val result = runFixture(
+            html = "<!doctype html><html><body><video id='video' controls></video></body></html>",
+            setupScript = """
+                (function () {
+                    var video = document.getElementById('video');
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('GET', '/xhr-video.mp4');
+                    xhr.responseType = 'blob';
+                    xhr.onload = function () {
+                        var firstRead = xhr.response;
+                        var secondRead = xhr.response;
+                        video.src = URL.createObjectURL(secondRead);
+                        window.__rainTestResult = JSON.stringify({
+                            sameBlob: firstRead === secondRead,
+                            resolved: JSON.parse(window.__rainResolveBlobSource(video.dataset.rainPlayerId))
+                        });
+                    };
+                    xhr.send();
+                })();
+            """.trimIndent(),
+            interceptedMediaUrl = mediaUrl
+        )
+
+        assertTrue(result.getBoolean("sameBlob"))
+        assertEquals(mediaUrl, result.getJSONObject("resolved").getString("source"))
+    }
+
+    @Test
     fun resolvesXhrBlobWhenLoadListenerIsRegisteredAfterSend() {
         val mediaUrl = "${BASE_URL}xhr-video.mp4"
         val result = runFixture(
@@ -845,6 +1049,7 @@ class OnlineVideoBridgeEnhancementTest {
         html: String,
         setupScript: String,
         interceptedMediaUrl: String? = null,
+        interceptedMediaUrls: Set<String> = emptySet(),
         interceptedFrameUrl: String? = null,
         interceptedOpaqueFrameUrl: String? = null,
         opaqueFrameHtml: String? = null,
@@ -900,7 +1105,9 @@ class OnlineVideoBridgeEnhancementTest {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
-                    if (request.url.toString() == interceptedMediaUrl) {
+                    if (request.url.toString() == interceptedMediaUrl ||
+                        request.url.toString() in interceptedMediaUrls
+                    ) {
                         return WebResourceResponse(
                             "video/mp4",
                             "binary",
