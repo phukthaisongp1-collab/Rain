@@ -4,9 +4,8 @@
 **Phase:** 1 — Product Requirements & Design  
 **Target release:** 1.0.0  
 **Development approach:** Greenfield Rewrite  
-**Reference baseline:** Legacy RAIN Browser 0.1.9 (versionCode 10)  
-**Source of authority:** Approved RAIN Browser Master Development Plan v1.0.0  
-**Related Phase 0 evidence:** PR #102 — Phase 0 Initialization and Legacy Baseline Audit
+**Update compatibility baseline:** Existing installed RAIN package identity and signing continuity  
+**Source of authority:** RAIN Browser Master Development Plan v1.0.0
 
 ---
 
@@ -14,7 +13,7 @@
 
 This document defines the product-level requirements and boundaries for RAIN Browser 1.0.0. It translates the approved Master Plan into requirements that can later be refined into feature specifications and acceptance tests.
 
-This is a Greenfield Rewrite. The legacy application is a source of product behavior and data-continuity evidence only; its implementation is not the foundation of the new application.
+This is a Greenfield Rewrite. The new application is designed from the approved product requirements; legacy implementation details are not a design or development dependency.
 
 This document does not approve architecture, implementation technology, database schema, migration mechanics, signing changes, release-workflow changes or publication.
 
@@ -124,17 +123,17 @@ Full-page archive behavior, PWA-like offline support and Service Worker support 
 
 ## 6. Cross-cutting product requirements
 
-### 6.1 Data continuity
+### 6.1 Update compatibility and new-data ownership
 
-- The app must preserve the ability to update over the installed 0.1.9 application without requiring uninstall or clearing app data.
-- Existing user data must not be intentionally deleted, reset, overwritten or migrated without an approved Data Strategy and migration specification.
-- Data categories must be considered independently; preserving the app package does not by itself prove data continuity.
-- Migration must be safe against repeat execution, interruption and partial failure as specified in the Master Plan.
-- The final 0.1.9 → 1.0.0 candidate update and data-continuity checks must be performed at the approved device-acceptance gate.
+- RAIN 1.0.0 must be installable over the currently installed RAIN application without requiring an uninstall.
+- Preserve `Application ID=com.rain.browser`, the existing Android Keystore, the existing Signing Certificate and the existing Release Workflow.
+- The new release `versionCode` must be greater than the installed release's `versionCode`; the target `versionName` is `1.0.0`.
+- No legacy application data migration is required for the new system.
+- The new application defines and owns its own data model and lifecycle through approved specifications.
+- The install-over requirement is about package and signing compatibility. It does not authorize changing or deleting existing user data, changing signing material, or changing the release process.
+- Package identity and signing continuity must be verified at the designated release-candidate acceptance gate.
 
-The legacy source inventory is recorded in Phase 0 PR #102. It identifies SQLite data, saved-page archives, managed media, DownloadManager records, WebView-managed state and private-browsing storage boundaries. These are discovery findings, not migration decisions.
-
-### 6.2 Privacy and security
+## 6.2 Privacy and security
 
 - Collect and transmit no user data unless a specific product requirement, purpose and destination are documented and approved.
 - Do not transmit cookies or authorization data across origins.
@@ -181,43 +180,30 @@ Numeric thresholds and detailed component rules are pending the UI/UX specificat
 
 Performance budgets, memory limits, startup targets, battery targets and device coverage are not specified in the Master Plan and remain to be proposed and approved before they are treated as acceptance thresholds.
 
-## 8. Legacy capability mapping
+## 8. Product scope governance
 
-Phase 0 identified legacy areas including Browser, Bookmarks, History, Tab Session, Tab Groups, Recently Closed, Resume, Download, Offline Video, Player, Saved Pages, Private Browsing, Settings and an Update Gate activity.
+The new application is a Greenfield implementation. Product scope is derived from the approved Master Plan and the Phase 1 decisions, not from the feature inventory or implementation of an earlier application.
 
-This inventory is used to ask product-level questions, not to automatically carry every legacy capability into the MVP.
+The four MVP capabilities remain Browser, Download, Player and Offline Library. Translate and TTS remain Post-MVP. Detailed behavior for each capability is defined in its own Module Specification at the appropriate phase.
 
-| Legacy area | PRD disposition |
-|---|---|
-| Browser and tab management | Covered by MVP Browser; detailed behavior requires feature specification. |
-| Bookmarks and History | Product inclusion and exact behavior require explicit scope confirmation in the MVP Acceptance Criteria. |
-| Tab Session, Tab Groups, Recently Closed | Candidate browser capabilities; not yet individually accepted. |
-| Download and offline video | Covered at product level by Download / Player / Offline Library; implementation parity requires detailed specifications. |
-| Saved Pages | Candidate Offline Library content; exact archive format and compatibility require approval. |
-| Private Browsing | Privacy-sensitive legacy capability; inclusion and guarantees require explicit product/privacy decision. |
-| Settings | Only settings required by approved MVP features are in scope; exact inventory requires UI/UX and feature specifications. |
-| Resume | Candidate Player behavior; inclusion requires Player specification approval. |
-| Update Gate activity | Not automatically included; update mechanism and release workflow remain governed by explicit owner approval. |
-| Translate and TTS | Post-MVP; excluded from 1.0.0. |
+The only continuity requirement carried forward from the existing installation is update-over compatibility: preserve the package identity, signing identity and release workflow so the new package can be installed as an update.
 
 ## 9. Open decisions requiring CEO / PM resolution
 
-The following items are intentionally not decided by this draft.
+The following decisions remain open because they are required to complete Phase 1 or must be decided in their designated later specification. No technical implementation choice is implied.
 
 | ID | Decision | Why it is open |
 |---|---|---|
-| DEC-P-001 | Whether Bookmarks and Browsing History are required in the 1.0.0 MVP. | The Master Plan defines Browser as website browsing and tab management but does not individually list these legacy capabilities in the MVP table. |
-| DEC-P-002 | Whether Tab Groups, Recently Closed and Tab Session persistence are required in 1.0.0. | Legacy inventory identifies them, but product-level inclusion is not explicit. |
-| DEC-P-003 | Whether Private Browsing is required in 1.0.0 and what privacy guarantees are required. | This capability has separate data-isolation and cleanup implications. |
-| DEC-P-004 | Whether playback resume is required in 1.0.0. | Legacy behavior exists, but the MVP Player scope does not explicitly define it. |
-| DEC-P-005 | Treatment of each legacy data category: reuse, one-time migration or reset/deprecate. | The Master Plan explicitly requires CEO approval for data migration decisions. |
-| DEC-P-006 | Supported media containers, codecs and content types. | Requires an approved Player compatibility matrix. |
-| DEC-P-007 | Supported saved-page formats and legacy archive compatibility. | Requires Offline Library scope and technical feasibility review. |
-| DEC-P-008 | Storage locations, quotas, retention and deletion behavior. | Must be resolved in the Offline Policy. |
-| DEC-P-009 | Telemetry, crash reporting and third-party SDK policy. | Requires an approved privacy and data-transmission policy. |
-| DEC-P-010 | Numeric performance and compatibility targets. | Requires target-device and Android compatibility decisions. |
+| DEC-P-001 | Detailed Browser behavior and user-facing capabilities beyond website access and tab management. | Must be specified in the Browser Module Specification. |
+| DEC-P-002 | Download queue, pause/resume, retry, background behavior and supported protocols. | Must be specified in the Download Module Specification. |
+| DEC-P-003 | Supported media containers, codecs and content types. | Requires an approved Player compatibility matrix. |
+| DEC-P-004 | Supported saved-content formats and Offline Library behavior. | Requires the Offline Policy and Offline Module Specification. |
+| DEC-P-005 | Storage locations, quotas, retention and deletion behavior. | Must be resolved in the Offline Policy. |
+| DEC-P-006 | Telemetry, crash reporting and third-party SDK policy. | Requires an approved privacy and data-transmission policy. |
+| DEC-P-007 | Numeric performance and Android compatibility targets. | Requires target-device and Android compatibility decisions in Phase 2. |
+| DEC-P-008 | Visual theme, typography, color system and detailed interaction patterns. | Requires CEO/PM review of the UI/UX Specification. |
 
-No default is silently selected for these decisions. Items requiring technical feasibility analysis should be brought to the CEO with options and impact before they are locked.
+The project does not need additional legacy-system analysis to resolve these product decisions.
 
 ## 10. Acceptance and approval status
 
@@ -226,7 +212,7 @@ This PRD is a Phase 1 draft. It is not a Product Approval.
 Before Phase 1 can pass its Product Approval gate:
 1. CEO / PM must resolve or explicitly defer the open product-scope decisions.
 2. MVP Acceptance Criteria must be completed and traceable to the product requirements.
-3. Data Strategy must list each legacy data category and its proposed treatment for approval.
+3. Data Strategy must record the fresh-start data direction and the update-over compatibility boundary.
 4. Offline Policy must define storage, access, retention, cleanup and failure behavior.
 5. UI/UX Specification must define screens, navigation, components, interaction states and accessibility.
 6. Privacy and product requirements must be reviewed and approved.
