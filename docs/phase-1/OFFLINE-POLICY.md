@@ -47,7 +47,11 @@ The Offline Library is a user-facing capability for eligible local content. It i
 
 ## 4. Storage policy decisions
 
-The Master Plan requires the policy to cover Internal, External and App-specific Storage. No location is selected by this draft.
+The owner has confirmed that the Store Module is the central storage facility for all RAIN application data and files, including files handled by the MVP capabilities. Feature Modules must access stored data and files only within their individually approved Store access scopes and permitted operations.
+
+This is the product-level ownership direction. It does not mean every module receives unrestricted access to every stored item, and it does not select the physical storage technology or filesystem arrangement. The approved Architecture Blueprint and Store specification must define those technical details.
+
+The Master Plan requires the policy to cover Internal, External and App-specific Storage. The following physical storage decisions remain open:
 
 | Storage area | Policy questions requiring resolution |
 |---|---|
