@@ -80,9 +80,9 @@ tasks.withType<Test>().configureEach {
         languageVersion = JavaLanguageVersion.of(21)
     }
     // Robolectric fetches Android framework jars outside Gradle's dependency resolver.
-    // Use Maven Central's canonical endpoint instead of the rate-limited repo1 alias.
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
-    systemProperty("robolectric.dependency.repo.id", "maven-central-direct")
+    // Use the same existing Asia mirror configured for Gradle dependency resolution.
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central-asia.storage-download.googleapis.com/maven2")
+    systemProperty("robolectric.dependency.repo.id", "googleMavenCentralMirrorAsia")
     if (!robolectricDependencyDir.isNullOrBlank()) {
         systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
     }
