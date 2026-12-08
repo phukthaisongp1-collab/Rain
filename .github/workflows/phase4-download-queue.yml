@@ -107,7 +107,7 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 300
           script: |
-            set -euo pipefail
+            bash -euo pipefail <<'BASH'
             ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.rain.browser.privacy.PrivateBrowsingIsolationTest
 
             mkdir -p artifacts/queue/private-process-tests
@@ -145,6 +145,7 @@ jobs:
               "com.rain.browser.privacy.PrivateBrowsingIsolationTest#normalProcessCookieSurvivesPrivateProcessSession" \
               "$default_runner" \
               "artifacts/queue/private-process-tests/normal-after.log"
+            BASH
       - name: Capture Queue emulator diagnostics
         if: always()
         timeout-minutes: 8
