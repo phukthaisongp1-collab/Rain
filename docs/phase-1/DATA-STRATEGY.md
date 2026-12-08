@@ -36,11 +36,13 @@ No database, preference store, filesystem layout, encryption mechanism or migrat
 
 ### 3.1 Shared Store Module
 
-The owner has confirmed that RAIN will have a separate **Store Module** serving as the application's shared data store. Other approved Feature Modules will use Store's approved contracts to store and retrieve data within their authorized scope.
+The owner has confirmed that RAIN will have a separate **Store Module** serving as the central storage facility for all RAIN application data and files. Approved Feature Modules will use Store's approved contracts to store and retrieve the data and files they are authorized to access.
 
-Store is distinct from the Offline Library. Store is the shared data-storage capability for application modules; Offline Library is the user-facing feature for accessing eligible downloaded files and saved content.
+Store access must differ by Feature Module. Each module receives only its individually approved access scope; access granted to one module must not automatically grant equivalent access to another module. The exact data/file scope and permitted operations for each module must be defined in the relevant specifications and approved before implementation.
 
-The Store Module's internal data model, storage technology, schema, access-control mechanism, data categories, retention, deletion, backup and recovery rules are not selected here. These decisions must be defined in the relevant Store specification and approved Architecture Blueprint before implementation. This direction does not authorize implementation during Phase 1.
+Store is distinct from the Offline Library. Store is the central storage facility used by application modules; Offline Library is the user-facing feature for accessing eligible downloaded files and saved content.
+
+This document establishes the product direction only. It does not decide whether central storage is implemented through one or multiple physical storage technologies, nor does it select the data model, schema, access-control mechanism, module permission matrix, retention, deletion, backup or recovery rules. Those decisions must be defined in the relevant Store specification and approved Architecture Blueprint before implementation. This direction does not authorize implementation during Phase 1.
 
 ## 4. Update-over compatibility boundary
 
@@ -91,6 +93,7 @@ The following are new-system design decisions and must be resolved only when the
 - Retention and deletion behavior.
 - Data-at-rest protection and access control.
 - Cross-feature data contracts.
+- The Store's central ownership of all RAIN application data and files, with individually defined access scopes and permitted operations for each Feature Module.
 
 ## 8. Approval status
 
