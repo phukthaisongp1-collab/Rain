@@ -34,4 +34,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "Rain"
+
 include(":app")
+include(":core:contracts")
+include(":core:hub")
