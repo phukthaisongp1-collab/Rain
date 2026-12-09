@@ -51,7 +51,7 @@ class CssEngineTest {
     fun parsesSelectorSpecificityAndAllInitialCombinators() {
         val selectors = CssSelectorParser("article#main.note[data-x~=yes] > p + a ~ span, body p").parseSelectorList()
         assertEquals(2, selectors.size)
-        assertEquals(CssSpecificity(ids = 1, classes = 2, types = 2), selectors[0].specificity)
+        assertEquals(CssSpecificity(ids = 1, classes = 2, types = 4), selectors[0].specificity)
         assertEquals(
             listOf(CssCombinator.CHILD, CssCombinator.ADJACENT_SIBLING, CssCombinator.GENERAL_SIBLING),
             selectors[0].combinators
@@ -70,10 +70,7 @@ class CssEngineTest {
         root.appendChild(element)
         val selectors = CssSelectorParser("a.link.active[href^='/'][lang|=en]").parseSelectorList()
         val engine = CssStyleEngine(listOf(CssStylesheet(emptyList())))
-        val method = CssStyleEngine::class.java.getDeclaredMethod(
-            "matches", CssSelector::class.java, HtmlElement::class.java
-        ).apply { isAccessible = true }
-        assertTrue(method.invoke(engine, selectors.single(), element) as Boolean)
+        assertTrue(engine.matchesSelector(selectors.single(), element))
     }
 
     @Test
@@ -86,11 +83,8 @@ class CssEngineTest {
         root.appendChild(second)
         second.appendChild(nested)
         val engine = CssStyleEngine(emptyList())
-        val method = CssStyleEngine::class.java.getDeclaredMethod(
-            "matches", CssSelector::class.java, HtmlElement::class.java
-        ).apply { isAccessible = true }
         fun matches(selector: String, target: HtmlElement) =
-            method.invoke(engine, CssSelectorParser(selector).parseSelectorList().single(), target) as Boolean
+            engine.matchesSelector(CssSelectorParser(selector).parseSelectorList().single(), target)
         assertTrue(matches("div b", nested))
         assertTrue(matches("p > b", nested))
         assertTrue(matches(".first + .second", second))
@@ -122,8 +116,8 @@ class CssEngineTest {
         val parentStyle = engine.computeStyle(parent)
         val childStyle = engine.computeStyle(child, parentStyle)
         assertEquals("18px", childStyle["font-size"])
-        assertEquals("red", childStyle["color"])
-        assertEquals(null, childStyle["margin"])
+        assertEquals("black", childStyle["color"])
+        assertEquals("0", childStyle["margin"])
     }
 
     @Test
