@@ -423,3 +423,75 @@ The word "complete" in the first row refers only to archive enumeration and text
 2. Study official native source and tests in more depth for HTML tokenizer/tree builder, DOM event and mutation handling, CSS parsing/cascade, layout invalidation/reflow, WebRender, SpiderMonkey runtime/GC, Necko/cache/TLS and process isolation.
 3. Build a Firefox feature-to-RAIN ownership matrix: Browser UI, Engine primitive, Core contract, Downloader, Player, Offline, Translate, TTS, optional remote service, or deferred/not planned.
 4. Keep B1 DOING until representative implementation and test coverage is recorded for every required research area.
+
+
+## 20. Android frontend semantic review — pass 5 (2026-12-09)
+
+This pass examined history/bookmark storage abstractions, search providers, tracking-protection state, media-session delegation, crash handling and WebExtension lifecycle.
+
+### History and bookmarks
+
+- `PlacesHistoryStorage.java` implements Firefox Android's history and history-metadata storage abstractions and uses Mozilla App Services Places reader/writer connections. The class surface includes visit observation, paginated history retrieval, history metadata, deletion and autocomplete-related operations.
+- `PlacesBookmarksStorage.java` implements bookmark storage and autocomplete-provider interfaces. Its reviewed public operations include add item/folder, delete/update node, retrieve a bookmark, retrieve bookmarks by URL, recent bookmarks, tree retrieval, search and autocomplete suggestions.
+- Firefox therefore treats history and bookmarks as structured storage domains, not merely flat URL lists. Bookmarks have a tree/folder model; history includes visit and metadata concepts.
+- RAIN must decide its own data model, database schema, indexing, pagination, deletion semantics and backup/restore behavior. Mozilla's App Services/Rust storage is a reference to responsibilities, not a dependency or implementation to transplant.
+
+### Search and address suggestions
+
+- The archive contains separate search-engine models/providers, search middleware and Awesome Bar suggestion providers. Search-engine selection and suggestion generation are not the same responsibility.
+- The search middleware family includes loading available engines, user-selected default engine, private-search selection, custom/additional engines and hidden/disabled engines.
+- Bookmark/history storage also participates in autocomplete provider behavior, so a suggestion surface can aggregate different result sources (for example, search engines, history and bookmarks) without merging their underlying storage responsibilities.
+- RAIN should keep URL navigation parsing separate from search query submission and from suggestion aggregation. The user's selected search engine must be persisted as product preference, while private-mode search behavior must be explicitly defined.
+- Exact suggestion ranking and matching semantics remain pending a deeper review of provider implementations and source tests.
+
+### Tracking protection and content blocking
+
+- Gecko-specific tracking-protection exception storage is separated from the generic Engine content-blocking concepts and events. The adapter translates engine-originated block events into browser-facing state and allows site-specific exceptions.
+- This reinforces the need for RAIN to distinguish the Engine's enforcement decision from the Browser's user-facing explanation and exception controls.
+- RAIN must not claim protection merely because a UI toggle exists. The Engine must enforce the selected policy at request/resource level, with testable categories, exception scope and observable results.
+- No Firefox blocklists, remote services or telemetry integrations are approved for RAIN by this research.
+
+### Media session
+
+- `GeckoMediaSessionDelegate.java` translates engine media-session callbacks (activation/deactivation, metadata, play/pause/stop, position, supported features and fullscreen) into generic EngineSession observer events.
+- The separate media-session controller exposes control operations back to the active media session.
+- This supports the RAIN module boundary: Engine detects and reports page media-session state; Browser forwards safe media context/events to Player through Core; Player owns playback UI and lifecycle.
+- Media metadata and artwork should be treated as untrusted page-provided data. The Core event should carry only the minimum fields Player needs and must not include request credentials or raw headers.
+
+### Crash and WebExtension lifecycle
+
+- `CrashMiddleware.java` reacts to a crashed session by dispatching an engine-session suspension action for the affected tab. This is evidence that a crashed tab/session must be moved into a controlled suspended state rather than leaving a live-looking stale session reference.
+- `WebExtensionMiddleware.java` tracks which tab is active for extension interaction and deactivates the prior tab's extension session when selection or session linkage changes.
+- These patterns expose two independent concerns for RAIN: recovery from a renderer/engine failure, and lifecycle scoping for privileged page extensions.
+- WebExtensions are a large compatibility and security surface. RAIN must not promise Firefox add-on parity until API coverage, extension process isolation, permission review, signing/trust policy and resource budgets are designed and tested.
+
+### RAIN design conclusions
+
+1. History and bookmarks require separate but interoperable data models; bookmarks need hierarchy and history needs visit metadata and efficient time-based queries.
+2. Search input must distinguish URL intent from search intent; suggestion providers should be pluggable and independently testable.
+3. Private browsing needs separate search selection and storage isolation rules; it must not accidentally reuse normal history/bookmark persistence.
+4. Content blocking must be enforced inside the Engine/network pipeline, not implemented as a cosmetic browser preference.
+5. Media-session callbacks are an integration surface for Player, not a reason for Browser to own playback.
+6. Engine crash recovery requires explicit per-tab suspended/crashed states, session disposal and safe restore decisions.
+7. Extension compatibility is a separate security-heavy workstream; do not treat the existence of WebExtension classes in Firefox as proof that a small first implementation can support arbitrary extensions.
+
+## 21. Research coverage update — pass 5
+
+| Area | Status | Evidence |
+|---|---|---|
+| History storage and visit model | INITIAL REVIEW | PlacesHistoryStorage and related concept abstractions |
+| Bookmark hierarchy and CRUD | INITIAL REVIEW | PlacesBookmarksStorage and bookmark storage abstractions |
+| Search engine selection/providers | INITIAL REVIEW | SearchMiddleware and AwesomeBar provider family |
+| Tracking protection exceptions | INITIAL REVIEW | GeckoTrackingProtectionExceptionStorage and generic content-blocking concepts |
+| Media session | INITIAL REVIEW | GeckoMediaSessionDelegate and generic observer/controller concepts |
+| Engine crash lifecycle | INITIAL REVIEW | CrashMiddleware and EngineAction suspension path |
+| WebExtension lifecycle | INITIAL REVIEW | WebExtensionMiddleware and extension state/action family |
+
+These are initial semantic reviews of decompiled Android frontend code. They do not establish full Firefox behavior, complete native engine implementation knowledge, or standards conformance.
+
+## 22. Next research pass
+
+- Deepen storage/security research: cookies, origin partitioning, HTTP cache, local/session storage, IndexedDB, private-mode isolation, permissions and site data clearing.
+- Deepen Engine research: HTML tokenizer/tree builder tests, DOM event/mutation algorithms, CSS cascade/invalidation, layout/reflow tests, WebRender/compositor, SpiderMonkey runtime/GC, Necko TLS/cache/CORS and Fission process architecture.
+- Review media decoding, image/font loading, text shaping/Thai line breaking, accessibility and Android integration.
+- Build the complete feature-to-RAIN ownership and compatibility matrix after the subsystem passes above.
