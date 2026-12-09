@@ -51,7 +51,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | DONE | 0e9b11355276dc365096123f36a94f7776c33e07 | 48064531319 (success) | Compose menu จาก ModuleRegistry, route host, JVM UI tests ผ่าน; Android 16 instrumentation/install-launch smoke ผ่าน |
 | S4 | ช่องสื่อสาร (Message Bus) | DONE | dabae15151232bc73f69cac977712e2c43d06e2b | 48172966547 (success) | ModuleMessageBusTest 6/6 passed; unit tests ทั้งโปรเจกต์ 14/14 passed, skipped 0; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
 | S5 | บริการกลาง: Room และ DataStore | DONE | 64a065b7cd2fef5b0b4b6fbc12a943bf3595dce5 | 48181219581 (success) | Unit tests 19/19 passed, failed 0, skipped 0; ModuleDataServiceTest 2/2, RainDatabaseMigrationTest 1/1, ModuleSettingsServiceTest 2/2; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
-| S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | TODO | - | - | |
+| S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | DOING | - | - | เริ่มดำเนินการตามคำสั่งงาน #5; ห้ามเพิ่ม permission ใน manifest |
 | S7 | โมดูลทดลอง A และ B | TODO | - | - | |
 | S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | TODO | - | - | |
 | S9 | ตรวจรับรวม | TODO | - | - | ข้อ 7 รออนุมัติ candidate |
