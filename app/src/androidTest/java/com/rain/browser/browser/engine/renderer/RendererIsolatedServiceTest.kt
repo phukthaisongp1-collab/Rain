@@ -215,7 +215,7 @@ class RendererIsolatedServiceTest {
 
         try {
             first.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "77777777777777777777777777777777"),
+                streamEnvelope(sequence = 2L, requestId = "77777777777777777777777777777777", sessionId = first.sessionId, generation = first.documentGeneration),
                 pipe[0],
                 64,
                 30_000L,
@@ -262,7 +262,7 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "22222222222222222222222222222222"),
+                streamEnvelope(sequence = 2L, requestId = "22222222222222222222222222222222", sessionId = session.sessionId, generation = session.documentGeneration),
                 pipe[0],
                 64,
                 5_000L,
@@ -292,7 +292,7 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = requestId),
+                streamEnvelope(sequence = 2L, requestId = requestId, sessionId = session.sessionId, generation = session.documentGeneration),
                 pipe[0],
                 64,
                 5_000L,
@@ -305,6 +305,8 @@ class RendererIsolatedServiceTest {
                     sequence = 3L,
                     requestId = requestId,
                     type = RendererMessageType.CANCEL_REQUEST,
+                    session = session.sessionId,
+                    generation = session.documentGeneration,
                 )
             )
 
@@ -327,7 +329,7 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "55555555555555555555555555555555"),
+                streamEnvelope(sequence = 2L, requestId = "55555555555555555555555555555555", sessionId = session.sessionId, generation = session.documentGeneration),
                 pipe[0],
                 64,
                 100L,
@@ -353,7 +355,7 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "66666666666666666666666666666666"),
+                streamEnvelope(sequence = 2L, requestId = "66666666666666666666666666666666", sessionId = session.sessionId, generation = session.documentGeneration),
                 pipe[0],
                 4,
                 5_000L,
@@ -384,7 +386,7 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "88888888888888888888888888888888"),
+                streamEnvelope(sequence = 2L, requestId = "88888888888888888888888888888888", sessionId = session.sessionId, generation = session.documentGeneration),
                 writeOnlyDescriptor,
                 64,
                 5_000L,
@@ -412,7 +414,7 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "44444444444444444444444444444444"),
+                streamEnvelope(sequence = 2L, requestId = "44444444444444444444444444444444", sessionId = session.sessionId, generation = session.documentGeneration),
                 pipe[0],
                 RendererStreamStatus.MAX_STREAM_BYTES + 1,
                 5_000L,
@@ -450,13 +452,19 @@ class RendererIsolatedServiceTest {
         }
     }
 
-    private fun streamEnvelope(sequence: Long, requestId: String) =
-        createControlEnvelope(
-            page = TEST_PAGE_ID,
-            sequence = sequence,
-            requestId = requestId,
-            type = RendererMessageType.LOAD_DOCUMENT,
-        )
+    private fun streamEnvelope(
+        sequence: Long,
+        requestId: String,
+        sessionId: String,
+        generation: Long,
+    ) = createControlEnvelope(
+        page = TEST_PAGE_ID,
+        generation = generation,
+        sequence = sequence,
+        requestId = requestId,
+        type = RendererMessageType.LOAD_DOCUMENT,
+        session = sessionId,
+    )
 
     private fun streamCallback(
         result: CompletableFuture<StreamResult>,
