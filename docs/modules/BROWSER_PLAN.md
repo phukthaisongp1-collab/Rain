@@ -45,16 +45,16 @@
 ‎หมายเหตุ
 ‎B0
 ‎ตรวจเงื่อนไขเริ่มงาน (หัวข้อ 1)
-‎REVIEW
-‎-
-‎-
-‎S9 DONE; เจ้าของอนุมัติเป้าหมายและมอบหมายการตัดสินใจ; เลือก integration/core-s1-s9 เป็นฐาน; สร้าง feature/browser-firefox-parity แล้ว; PR #106 ไม่ merge
+‎DONE
+‎7dbb30e (บันทึกผล B0/B1)
+‎ไม่ต้องใช้ (ตรวจ gate แบบอ่านอย่างเดียว)
+‎S9 DONE; เจ้าของสั่งเริ่มและรับทราบผล gate; เลือก integration/core-s1-s9 เป็นฐาน; สร้าง feature/browser-firefox-parity; PR #106 ไม่ merge
 ‎B1
 ‎วิจัยและยืนยันแหล่งไลบรารี (ไม่เขียนโค้ดแอป)
-‎TODO
-‎-
-‎-
-‎
+‎REVIEW
+‎7dbb30e
+‎ไม่พบ CI push run (เอกสารอย่างเดียว; ไม่เปลี่ยน build)
+‎จัดทำ docs/modules/browser/RESEARCH.md; เสนอ GeckoView ARM64 stable 162.0.20261204170453 (89.7 MB AAR ตาม artifact index, MPL-2.0); รออนุมัติ dependency และตรวจ POM/AAR โดยตรง
 ‎B2
 ‎สัญญาโมดูลเบราว์เซอร์ + 2 จุดเข้า (ยังไม่มี Gecko)
 ‎TODO
@@ -117,8 +117,12 @@
 ‎• DONE เมื่อ: เจ้าของรับทราบรายงาน B0
 ‎B1 วิจัยและยืนยันแหล่งไลบรารี
 ‎• ทำ: เขียน docs/modules/browser/RESEARCH.md ประกอบด้วย พิกัด+เวอร์ชัน GeckoView ที่ยืนยันจากแหล่งทางการ (พร้อมวันที่ตรวจ), ข้อกำหนดขั้นต่ำ (Java, Gradle, minSdk), ขนาดที่เพิ่ม, ใบอนุญาตของแต่ละชิ้น, รายการ Mozilla Android Components ที่เสนอให้ใช้/ไม่ใช้พร้อมเหตุผล, รายการ SDK ติดตามที่ต้องไม่พก
+‎• ผลวิจัย 2026-12-09: Firefox for Android 162.0 เป็น Release ล่าสุดที่พบ; archive อ้างอิงเป็น Firefox 161.0.1 (JADX มีข้อผิดพลาด 358 จุด จึงใช้ inventory เป็นแผนที่ ไม่ใช้เป็นหลักฐาน runtime หรือแหล่งคัดลอก)
+‎• ข้อเสนอ: GeckoView ARM64 stable candidate `org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261204170453`, AAR 89.7 MB ตาม artifact index, MPL-2.0; Java 17 ตรงกับโปรเจกต์; ยังต้องตรวจ POM/AAR จาก Mozilla Maven โดยตรง, minSdk, transitive licenses และ compatibility AGP/Gradle
+‎• Mozilla Android Components: ไม่เสนอให้เพิ่มเป็น dependency ตามคำตัดสิน 2026-12-08; ใช้แนวคิดและเอกสารเป็นข้อมูลอ้างอิงเท่านั้น
+‎• ไม่อนุญาต: Glean, Nimbus, Adjust, Sentry, telemetry, advertising ID และบริการภายนอกที่ยังไม่ได้อนุมัติ
 ‎• ไม่ทำ: ไม่เพิ่ม dependency ใดใน build ไม่แก้โค้ดแอป
-‎• DONE เมื่อ: เจ้าของอนุมัติรายการไลบรารีใน RESEARCH.md เป็นรายตัว
+‎• DONE เมื่อ: เจ้าของอนุมัติรายการไลบรารีใน RESEARCH.md เป็นรายตัว และตรวจสอบช่องว่างด้าน artifact/license ตามที่ระบุครบ
 ‎B2 สัญญาโมดูลและจุดเข้า
 ‎• ทำ: โมดูลเบราว์เซอร์ลงทะเบียนกับแกนผ่านสัญญา SPEC-00 มี 2 จุดเข้า ('ค้นหา', 'เว็บ') แสดงหน้าว่างชั่วคราว ประกาศชนิดข้อความที่ส่ง/รับ
 ‎• DONE เมื่อ: เมนูหน้าหลักแสดง 2 จุดเข้าจากโมดูลนี้ และ git diff พิสูจน์ว่าไม่แก้ไฟล์ของแกน
@@ -223,6 +227,9 @@
 ‎• 2026-12-09: เจ้าของอนุมัติเป้าหมาย RAIN Browser ให้มุ่งสู่ความสามารถ UI/UX/ฟีเจอร์/พฤติกรรม/ระบบภายในโดยรวมใกล้เคียง Firefox ด้วย implementation ของ RAIN เอง ไม่คัดลอกโค้ด
 ‎• 2026-12-09: รายชื่อโมดูลที่ยกตัวอย่าง (Downloader, Player, Offline, Translate, TTS) เป็นเพียงตัวอย่าง ไม่ใช่รายการปิด; ต้องรองรับโมดูลใหม่ในอนาคตผ่าน Core Contracts/Message Bus
 ‎• 2026-12-09: เลือก integration/core-s1-s9 เป็น branch ฐานของ Browser; สร้าง feature/browser-firefox-parity; คง PR #106 เปิดอยู่และไม่ merge
+‎• 2026-12-09: เจ้าของสั่งเริ่มงาน เป็นการรับทราบ B0; B0 ปิด DONE
+‎• 2026-12-09: ตรวจ Firefox-Research-Full.zip พบ snapshot Firefox 161.0.1, SDK 32/target 37, 24,268 source outputs, 4,149 resources และ JADX errors 358; ใช้ inventory เพื่อทำ feature map เท่านั้น ไม่คัดลอก source/assets
+‎• 2026-12-09: Firefox for Android 162.0 Release notes เป็นข้อมูลอ้างอิงล่าสุดที่พบ; GeckoView ARM64 162.0.20261204170453 เสนอเป็น candidate เท่านั้น; B1 REVIEW รอ owner approval และตรวจ artifact โดยตรง
 ‎ยังเปิดอยู่ (ตัดสินหลัง B1)
 ‎• ตัวบล็อกโฆษณาที่จะใช้ (ต้องตรวจใบอนุญาต)
 ‎• เพดานขนาด APK ที่ยอมรับได้ (เจ้าของกำหนดเป็น MB)
