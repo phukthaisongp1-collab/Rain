@@ -182,3 +182,18 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
 - No CI run is expected for this documentation-only commit unless GitHub starts one.
 - Next: cookies/storage partitioning/private mode, deeper native source and tests, media/font/Thai shaping/accessibility, and feature-to-RAIN compatibility matrix.
+
+
+## 14. Session report — 2026-12-09 (Firefox research pass 6)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Reviewed archive Android frontend paths for browsing-data deletion, per-site data clearing, private-mode switching/locking, session-state persistence and Engine clear-data delegation.
+- Reviewed official Mozilla documentation for OriginAttributes, private/container/cache isolation, state partitioning, storage inventory, cookie purging and storage subsystem ownership.
+- Updated `ENGINE_RESEARCH.md` with pass 6 findings, RAIN design implications, limitations and official source URLs.
+- Important limitation: this ZIP exposes decompiled Android frontend code plus compiled Gecko native libraries; it does not contain the complete readable native storage-engine source. Exact native cookie, quota, IndexedDB and DOM storage behavior remains pending.
+- Facts and unknowns are separated; numeric decompiler bitmasks were not guessed or translated into data-category claims.
+- No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
+- No CI run is required for this docs-only research update unless GitHub starts one.
+- Next: inspect official native source and tests for cookies/OriginAttributes, QuotaManager, IndexedDB, DOM storage and cache; then continue HTML/DOM/CSS/layout/script/network/media/font/accessibility source-and-test passes.
+- No failed implementation attempts recorded.
