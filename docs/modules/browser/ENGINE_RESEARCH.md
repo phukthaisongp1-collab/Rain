@@ -410,7 +410,7 @@ This pass focused on state transitions, session persistence, permissions, downlo
 | Graphics/WebRender | DOCUMENTATION REVIEWED; detailed source review pending | Sections 14 and 17 |
 | SpiderMonkey | DOCUMENTATION + representative parser/interpreter source review | Section 14 |
 | Networking/Necko | DOCUMENTATION + representative HTTP source review | Section 14 |
-| Storage, cookie partitioning and cache | NOT YET DEEP REVIEWED | Pending |
+| Storage, cookie partitioning and cache | INITIAL REVIEW (official architecture/docs + Android frontend controls); native implementation/tests pending | Sections 23–24; official docs on OriginAttributes, cache context and storage partitioning |
 | Content process isolation / Fission | ARCHITECTURE DOCUMENTATION REVIEWED; implementation and Android mapping pending | Sections 3 and 17 |
 | Media, fonts, Thai shaping, accessibility | NOT YET DEEP REVIEWED | Pending |
 | Firefox full feature inventory and standards test mapping | NOT COMPLETE | Pending |
@@ -491,7 +491,76 @@ These are initial semantic reviews of decompiled Android frontend code. They do 
 
 ## 22. Next research pass
 
-- Deepen storage/security research: cookies, origin partitioning, HTTP cache, local/session storage, IndexedDB, private-mode isolation, permissions and site data clearing.
 - Deepen Engine research: HTML tokenizer/tree builder tests, DOM event/mutation algorithms, CSS cascade/invalidation, layout/reflow tests, WebRender/compositor, SpiderMonkey runtime/GC, Necko TLS/cache/CORS and Fission process architecture.
 - Review media decoding, image/font loading, text shaping/Thai line breaking, accessibility and Android integration.
+- Continue native storage implementation/tests: cookie jar, OriginAttributes propagation, QuotaManager, IndexedDB, DOM storage, Cache API and private browsing cleanup.
 - Build the complete feature-to-RAIN ownership and compatibility matrix after the subsystem passes above.
+
+
+## 23. Storage and privacy review — pass 6 (2026-12-09)
+
+This pass combined targeted inspection of the supplied Firefox Android archive with current official Firefox source documentation. The archive is an Android application package with decompiled frontend code and compiled Gecko native libraries; it does not expose the complete native C++/Rust storage implementation as readable source.
+
+### Android frontend findings from the supplied archive
+
+Reviewed paths:
+
+- `org/mozilla/fenix/settings/deletebrowsingdata/DefaultDeleteBrowsingDataController.java`
+- `org/mozilla/fenix/home/privatebrowsing/controller/DefaultPrivateBrowsingController.java`
+- `org/mozilla/fenix/components/appstate/privatebrowsinglock/PrivateBrowsingLockReducer.java`
+- `org/mozilla/fenix/bookmarks/PrivateBrowsingLockMiddleware.java`
+- `org/mozilla/fenix/settings/trustpanel/middleware/TrustPanelMiddleware$clearSiteData$1.java`
+- `org/mozilla/fenix/settings/trustpanel/ui/ClearSiteDataDialogKt.java`
+- `mozilla/components/browser/session/storage/SessionStorage.java`
+- `mozilla/components/browser/state/engine/middleware/EngineDelegateMiddleware.java`
+
+Observed behavior and boundaries:
+
+- The browsing-data controller is a Browser/product coordinator. Its dependencies include an Engine abstraction, HistoryStorage, PermissionStorage, BrowserStore/AppStore, tab-removal and download-removal use cases, and Settings. This indicates that “clear browsing data” spans multiple owners rather than being one database deletion.
+- The controller exposes separate operations for clearing data on quit, deleting site permissions, and invoking engine data-cleanup behavior. Some cleanup paths launch coroutine jobs; ordering/completion semantics must be checked against original Kotlin source before RAIN adopts any exact workflow.
+- The site trust-panel clear action passes a site/base-domain value to Engine data cleanup and then dismisses the UI. The decompiled bitmask used to select data categories is not decoded here; do not infer its exact category list from the numeric value.
+- The private-mode controller switches the active BrowsingMode through a manager and may create a new home tab depending on the homepage-as-new-tab setting. This is product-level mode selection, not proof of how the Engine isolates cookies or storage.
+- The private-browsing lock middleware intercepts actions that open bookmarks in private tabs. If the private screen is locked, it stores the pending action, requests authentication, and replays the action after an authorization action. This is an app privacy gate around UI access, separate from web-origin storage isolation.
+- The private-browsing lock reducer updates app state for the lock status. The decompiled reducer is small, but the full lock/unlock lifecycle, Android authentication policy and process-death behavior still need source/test verification.
+- SessionStorage serializes recoverable BrowserState through a writer under a file lock. It filters a crashed-parent placeholder and validates the selected-tab reference before writing. The inspected implementation does not establish the complete private-tab exclusion policy; that remains an explicit unknown.
+- EngineDelegateMiddleware routes a ClearData action to an asynchronous Engine delegate path. Browser state/action handling and actual engine storage deletion therefore have distinct responsibilities.
+
+### Official Mozilla documentation findings
+
+- Gecko `OriginAttributes` distinguish security contexts that would otherwise share a principal identity. The documented attributes include `PrivateBrowsingId`, `UserContextId`, `FirstPartyDomain` and `PartitionKey`; these attributes participate in private-mode isolation, container identity, first-party isolation and cache isolation.
+- Firefox HTTP cache scope is not keyed by URL alone. Its load-context information includes private-browsing state, anonymous-load state and origin attributes; differing context arguments create distinct cache storage objects.
+- Firefox state partitioning double-keys client-side state by the resource origin and top-level site. Documented storage APIs include localStorage, sessionStorage, Cache API, IndexedDB, Broadcast Channel, Shared Workers and Service Workers; the HTTP cache is also network-partitioned.
+- Firefox's storage tooling exposes cookies, local/session storage, IndexedDB and Cache Storage as separate stores, organized by origin (with cookies using host-oriented grouping). This is useful as a capability inventory, not evidence that the Android archive contains the native storage implementation.
+- Firefox cookie-purging documentation lists multiple coordinated data categories, including cookies, network/image cache, DOM quota storage (including IndexedDB, localStorage, Service Workers and DOM Cache), permissions and authentication-related state. The documented purge operation may span origin-attribute contexts; this is a special anti-tracking cleanup policy and must not be confused with a user's ordinary per-site clear action.
+- Mozilla's storage and privacy documentation demonstrates that private browsing, containers, first-party isolation and network partitioning are not merely UI labels. They affect principal identity and the storage/network context used by the Engine.
+
+### RAIN architecture implications
+
+1. Introduce a single, immutable security/storage context for every navigation and resource request. At minimum it must carry the effective origin, top-level site, normal/private mode and any future container identity. Every storage and network subsystem must receive the same context rather than independently guessing it.
+2. Do not model cookies, HTTP cache, localStorage, sessionStorage, IndexedDB, Cache API, service-worker data, permissions and browser history as one undifferentiated “site data” store. They have different keys, lifetimes, APIs and clearing semantics.
+3. Private browsing must be an Engine-enforced storage/network context, not only a private tab list or locked screen. Define memory/disk persistence, process lifetime, last-private-tab closure, crash recovery and cleanup guarantees before implementation.
+4. Define clear-data operations as explicit typed scopes (selected origin/site, selected data categories, normal/private/container context, and all-data scope). Make completion observable and testable; avoid fire-and-forget UI dismissal that can falsely imply deletion completed.
+5. Keep Browser product history/bookmarks and Engine web-origin storage separate. A site-data clear should not silently erase user downloads, saved pages, bookmarks or unrelated app data.
+6. Do not persist private tab URLs, page titles, form state or session snapshots into normal session restore. The exact retention/cleanup policy must be an explicit RAIN decision and covered by crash/process-death tests.
+7. Partitioning is a security boundary. Test cross-top-level-site iframe access, same-origin behavior, scheme/port separation, private-vs-normal state, container separation if supported, and cache reuse across contexts.
+8. Never pass cookies, authentication values or raw request headers through the Core Message Bus to Downloader, Player, Offline, Translate or TTS.
+
+### Facts, limitations and unknowns
+
+- Fact: the archive's Android frontend coordinates data deletion across Engine, history, permissions, tabs and downloads.
+- Fact: the private browsing lock middleware protects access to private-tab bookmark actions at the product/UI layer.
+- Fact: official Firefox documentation describes origin attributes and partitioned storage/cache contexts as Engine-level security mechanisms.
+- Limitation: the supplied archive contains compiled Gecko native libraries (including libxul) rather than readable native source for the storage engine; JADX output is decompiled Android frontend code and has known decompilation errors.
+- Unknown: exact native cookie jar, QuotaManager, IndexedDB, DOM storage and Cache API algorithms and their corresponding test suites.
+- Unknown: exact Firefox Android private-session persistence/cleanup behavior from the inspected archive; SessionStorage alone is insufficient to establish it.
+- Unknown: exact numeric data-category mapping passed by the decompiled clear-site-data call.
+- No Firefox source, binary, resource or asset has been copied into RAIN.
+
+## 24. Official sources reviewed in pass 6
+
+- Gecko security checks / OriginAttributes: https://firefox-source-docs.mozilla.org/content-security/index.html
+- HTTP cache architecture and load-context isolation: https://firefox-source-docs.mozilla.org/networking/cache2/doc.html
+- Firefox state partitioning overview: https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/State_Partitioning
+- Firefox Storage Inspector storage inventory: https://firefox-source-docs.mozilla.org/devtools-user/storage_inspector/index.html
+- Cookie purging and coordinated site-data categories: https://firefox-source-docs.mozilla.org/toolkit/components/antitracking/anti-tracking/cookie-purging/index.html
+- Mozilla DOM workers/storage source directory overview: https://firefox-source-docs.mozilla.org/dom/workersAndStorage/CodeStyle.html
