@@ -143,6 +143,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 
 ## 7. Attempt Log (เพิ่มแถวทุกครั้งที่แก้ปัญหา)
 
+| 2026-12-09 | S7 | CI Run `48204251039` ล้มที่ `:app:lintDebug`; พบ `MissingTranslation` 13 รายการใน debug-only strings ทั้งหมดไม่ถูกแปลใน locale `en` | Artifact lint report `16236209519` ระบุ resource IDs: `demo_a_name`, `demo_a_entry_first`, `demo_a_entry_second`, `demo_b_name`, `demo_b_entry_inbox`, `demo_a_title`, `demo_b_title`, `demo_send_button`, `demo_message_sent`, `demo_waiting_message`, `demo_received_message`, `demo_sender_missing`, `demo_message_type_missing`; debug strings มีเฉพาะ `values/` ขณะที่ app ประกาศ locale `en` และ `th` | รอบแรกของปัญหา MissingTranslation: เพิ่ม localized debug resources แยก `values-en` และ `values-th` โดยไม่ suppress lint และไม่เปลี่ยนเกณฑ์ | กำลังบันทึกสมมติฐานก่อนแก้; Unit/Instrumentation ถูก skip เพราะ lint ล้ม | 1 |
 | วันที่ | ขั้น | ปัญหา | สาเหตุที่คาด + หลักฐาน | สิ่งที่ต่างจากรอบก่อน | ผล | รอบที่ (1–3) |
 |---|---|---|---|---|---|---|
 | 2026-12-09 | S7 | ตรวจทานโค้ดก่อน CI พบการเรียก stringResource ใน coroutine และ import Flow operators ไม่ครบ | ตรวจ source หลัง commit `259ee53`; `stringResource` เป็น Composable จึงเรียกจาก coroutine ไม่ได้ และ test ใช้ `take/toList` โดยยังไม่มี imports | รอบแรก: แก้เฉพาะจุด compile/test ที่พบจาก static review ก่อนเริ่ม CI โดยไม่เปลี่ยนขอบเขต S7 | บันทึกสาเหตุไว้ก่อนแก้; CI ยังไม่เริ่ม | 1 |
