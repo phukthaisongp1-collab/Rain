@@ -734,7 +734,7 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 - [x] Parser, protocol, IPC, security, privacy, lifecycle, rendering, compatibility and performance test matrix.
 - [x] Dependency, licensing, privacy and risk policy.
 
-### Owner acceptance still required
+### Owner acceptance record
 - [x] Owner accepted Architecture Specification revision 1.0 as the implementation baseline on 2026-12-09.
 - [x] Owner separately authorized B3 implementation: AndroidManifest isolated Renderer declaration, AIDL build-feature/protocol skeleton and isolated-service test fixture.
 
@@ -745,8 +745,8 @@ B2 documentation and design work is complete. The owner accepted Architecture Sp
 
 ### Repository evidence checked on 2026-12-09
 
-- `app/src/main/AndroidManifest.xml`: current manifest declares INTERNET and REQUEST_INSTALL_PACKAGES; no Renderer service exists; `usesCleartextTraffic="false"`; launcher remains `.update.UpdateGateActivity`; MainActivity is not exported.
-- `app/build.gradle.kts`: current namespace/applicationId is `com.rain.browser`; minSdk/targetSdk/compileSdk are 36; Kotlin JVM toolchain is 17; repository is a single `:app` application module.
+- `app/src/main/AndroidManifest.xml`: at the B2 baseline before B3, the manifest declared INTERNET and REQUEST_INSTALL_PACKAGES and had no Renderer service; B3 subsequently added the non-exported isolated Renderer service while preserving `usesCleartextTraffic="false"`, launcher `.update.UpdateGateActivity` and non-exported MainActivity.
+- `app/build.gradle.kts`: namespace/applicationId remains `com.rain.browser`; minSdk/targetSdk/compileSdk remain 36; Kotlin JVM toolchain remains 17; repository remains a single `:app` application module. B3 enables AIDL compilation only in this application module.
 - `gradle/libs.versions.toml`: Kotlin 2.2.10 and AGP 9.5.2 are current pins. Existing AndroidX WebKit, OkHttp and Media3 artifacts are not approved as the RAIN Engine or its network stack by their mere presence.
 - `core/module/ModuleContract.kt`: feature modules expose declared entry points, requirements and typed module message classes.
 - `core/message/ModuleMessageBus.kt`: Core Message Bus is a process-local in-memory StateFlow queue; its own source documentation prohibits credentials and request headers. It is not a cross-process transport.

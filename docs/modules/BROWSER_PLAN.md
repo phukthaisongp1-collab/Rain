@@ -318,6 +318,7 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Enabled the Android AIDL build feature and added the initial protocol-v1 handshake interface plus a bounded Parcelable protocol-info value. No page, navigation, network, storage, DOM or rendering capability is exposed.
 - Added a unit test for Parcelable round-trip/validation and an Android instrumentation test that binds a uniquely named isolated service instance and negotiates protocol v1.
 - Updated the B2 acceptance record and B3 tracker. The HTML tokenizer/tree-builder/minimal DOM proof of concept and adversarial IPC test matrix remain outstanding.
+- Commits: `17f6d79b770b40626bec910e0ee5ee977fa8f861` (B3 isolated Renderer/AIDL implementation and tracker) and `6e4a587ae2664c83914135ba310a914c13e5835d` (Robolectric runner for Parcelable unit tests).
 - Tests: source added but not executed in this environment. No Gradle build, instrumentation run, CI workflow run or real-device test is claimed.
 - No Core code/contracts, updater, Keystore, signing certificate, Application ID, version, release workflow, scripts, PR metadata or main branch changed. PR #105 and PR #106 remain open drafts and unmerged.
 - No dependencies were added. No Firefox/Mozilla code or assets were copied.
