@@ -82,6 +82,15 @@ class RendererIsolatedServiceTest {
                     )
                 )
             }
+            assertThrows(IllegalArgumentException::class.java) {
+                renderer.validateEnvelope(
+                    createControlEnvelope(
+                        page = "abcdef0123456789abcdef0123456789",
+                        sequence = 3L,
+                        type = RendererMessageType.PAGE_TITLE,
+                    )
+                )
+            }
 
             renderer.validateEnvelope(
                 createControlEnvelope(
@@ -109,6 +118,7 @@ class RendererIsolatedServiceTest {
         page: String,
         generation: Long = 0L,
         sequence: Long,
+        type: RendererMessageType = RendererMessageType.UPDATE_VIEWPORT,
     ) = RendererProtocolEnvelope(
         protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
         protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
@@ -117,7 +127,7 @@ class RendererIsolatedServiceTest {
         documentGeneration = generation,
         sequenceNumber = sequence,
         requestId = sequence.toString().padStart(32, '0'),
-        messageType = RendererMessageType.UPDATE_VIEWPORT,
+        messageType = type,
     )
 
     @Test
