@@ -25,6 +25,101 @@ import org.junit.runner.RunWith
 class RendererIsolatedServiceTest {
 
     @Test
+    fun rejectsReplayedAndCrossPageEnvelopesOverBinder() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val connected = CountDownLatch(1)
+        val binderReference = AtomicReference<IBinder?>()
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                binderReference.set(service)
+                connected.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        val instanceName = "renderer_test_" + UUID.randomUUID().toString().replace("-", "")
+        assertTrue(
+            context.bindIsolatedService(
+                Intent(context, RendererService::class.java),
+                Context.BIND_AUTO_CREATE,
+                instanceName,
+                context.mainExecutor,
+                connection,
+            )
+        )
+
+        try {
+            assertTrue(connected.await(10, TimeUnit.SECONDS))
+            val renderer = IRainRendererService.Stub.asInterface(
+                requireNotNull(binderReference.get())
+            )
+            renderer.negotiateSession(createHelloEnvelope())
+
+            val validMessage = createControlEnvelope(
+                page = "abcdef0123456789abcdef0123456789",
+                sequence = 2L,
+            )
+            renderer.validateEnvelope(validMessage)
+
+            assertThrows(IllegalArgumentException::class.java) {
+                renderer.validateEnvelope(validMessage)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                renderer.validateEnvelope(
+                    createControlEnvelope(
+                        page = "ffffffffffffffffffffffffffffffff",
+                        sequence = 3L,
+                    )
+                )
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                renderer.validateEnvelope(
+                    createControlEnvelope(
+                        page = "abcdef0123456789abcdef0123456789",
+                        generation = 1L,
+                        sequence = 3L,
+                    )
+                )
+            }
+
+            renderer.validateEnvelope(
+                createControlEnvelope(
+                    page = "abcdef0123456789abcdef0123456789",
+                    sequence = 3L,
+                )
+            )
+        } finally {
+            context.unbindService(connection)
+        }
+    }
+
+    private fun createHelloEnvelope() = RendererProtocolEnvelope(
+        protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
+        protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
+        sessionId = "0123456789abcdef0123456789abcdef",
+        pageId = "abcdef0123456789abcdef0123456789",
+        documentGeneration = 0L,
+        sequenceNumber = 1L,
+        requestId = "11111111111111111111111111111111",
+        messageType = RendererMessageType.HELLO,
+    )
+
+    private fun createControlEnvelope(
+        page: String,
+        generation: Long = 0L,
+        sequence: Long,
+    ) = RendererProtocolEnvelope(
+        protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
+        protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
+        sessionId = "0123456789abcdef0123456789abcdef",
+        pageId = page,
+        documentGeneration = generation,
+        sequenceNumber = sequence,
+        requestId = "22222222222222222222222222222222",
+        messageType = RendererMessageType.UPDATE_VIEWPORT,
+    )
+
+    @Test
     fun bindsUniqueIsolatedInstanceAndNegotiatesProtocolV1() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val connected = CountDownLatch(1)
@@ -57,17 +152,7 @@ class RendererIsolatedServiceTest {
             assertNotNull("Renderer connected without an AIDL Binder.", remoteBinder)
 
             val renderer = IRainRendererService.Stub.asInterface(requireNotNull(remoteBinder))
-            val hello = RendererProtocolEnvelope(
-                protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
-                protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
-                sessionId = "0123456789abcdef0123456789abcdef",
-                pageId = "abcdef0123456789abcdef0123456789",
-                documentGeneration = 0L,
-                sequenceNumber = 1L,
-                requestId = "11111111111111111111111111111111",
-                messageType = RendererMessageType.HELLO,
-            )
-            val protocolInfo = renderer.negotiateSession(hello)
+            val protocolInfo = renderer.negotiateSession(createHelloEnvelope())
 
             // RendererService checks Process.isIsolated() before returning this response.
             assertEquals(RendererProtocolInfo.PROTOCOL_MAJOR, protocolInfo.protocolMajor)

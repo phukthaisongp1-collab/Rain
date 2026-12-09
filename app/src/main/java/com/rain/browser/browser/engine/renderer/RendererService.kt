@@ -18,6 +18,9 @@ import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 class RendererService : Service() {
 
     private var activeSessionId: String? = null
+    private var activePageId: String? = null
+    private var activeGeneration: Long = 0L
+    private var lastAcceptedSequence: Long = 0L
 
     private val binder = object : IRainRendererService.Stub() {
         override fun negotiateSession(
@@ -37,12 +40,35 @@ class RendererService : Service() {
             }
 
             activeSessionId = hello.sessionId
+            activePageId = hello.pageId
+            activeGeneration = hello.documentGeneration
+            lastAcceptedSequence = hello.sequenceNumber
 
             return RendererProtocolInfo(
                 protocolMajor = RendererProtocolInfo.PROTOCOL_MAJOR,
                 protocolMinor = RendererProtocolInfo.PROTOCOL_MINOR,
                 supportedFeatureBits = 0L,
             )
+        }
+
+        override fun validateEnvelope(message: RendererProtocolEnvelope) {
+            requireIsolatedProcess()
+            val sessionId = checkNotNull(activeSessionId) {
+                "Renderer session has not been initialized."
+            }
+            val pageId = checkNotNull(activePageId) {
+                "Renderer page has not been initialized."
+            }
+            message.validateForSession(
+                expectedSessionId = sessionId,
+                expectedPageId = pageId,
+                expectedGeneration = activeGeneration,
+                lastAcceptedSequence = lastAcceptedSequence,
+            )
+            require(message.messageType != RendererMessageType.HELLO) {
+                "HELLO cannot be replayed after session initialization."
+            }
+            lastAcceptedSequence = message.sequenceNumber
         }
     }
 
