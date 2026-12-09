@@ -46,7 +46,7 @@
 ‎B0
 ‎ตรวจเงื่อนไขเริ่มงาน (หัวข้อ 1)
 ‎DONE
-‎7dbb30e (บันทึกผล B0/B1)
+‎19c4ce7
 ‎ไม่ต้องใช้ (ตรวจ gate แบบอ่านอย่างเดียว)
 ‎S9 DONE; เจ้าของสั่งเริ่มและรับทราบผล gate; เลือก integration/core-s1-s9 เป็นฐาน; สร้าง feature/browser-firefox-parity; PR #106 ไม่ merge
 ‎B1
