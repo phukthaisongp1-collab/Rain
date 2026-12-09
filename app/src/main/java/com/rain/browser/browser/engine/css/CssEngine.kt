@@ -521,11 +521,12 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
         cache[element]?.let { if (it.parentProperties == parentProperties) return it.style }
 
         val winners = linkedMapOf<String, Candidate>()
+        val resetToInitial = mutableSetOf<String>()
         var order = 0
         for (sheet in stylesheets) {
             for (rule in sheet.rules) {
                 if (rule.selectors.any { matches(it, element) }) {
-                    val specificity = rule.selectors.filter { matches(it, element) }
+                    val specificity = rule.selectors.filter { matchesSelector(it, element) }
                         .maxOfOrNull { it.specificity } ?: CssSpecificity()
                     for (declaration in rule.declarations) {
                         applyCandidate(winners, declaration, specificity, order++)
@@ -541,17 +542,33 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
         for ((name, candidate) in winners) {
             val value = candidate.declaration.value
             when (value.lowercase()) {
-                "inherit" -> parentProperties[name]?.let { properties[name] = it }
-                "initial" -> Unit
-                "unset" -> if (name in INHERITED_PROPERTIES) {
+                "inherit" -> {
+                    resetToInitial.remove(name)
                     parentProperties[name]?.let { properties[name] = it }
                 }
-                "revert" -> Unit
-                else -> properties[name] = value
+                "initial", "revert" -> {
+                    resetToInitial.add(name)
+                    INITIAL_VALUES[name]?.let { properties[name] = it }
+                }
+                "unset" -> {
+                    if (name in INHERITED_PROPERTIES) {
+                        resetToInitial.remove(name)
+                        parentProperties[name]?.let { properties[name] = it }
+                    } else {
+                        resetToInitial.add(name)
+                        INITIAL_VALUES[name]?.let { properties[name] = it }
+                    }
+                }
+                else -> {
+                    resetToInitial.remove(name)
+                    properties[name] = value
+                }
             }
         }
         for (name in INHERITED_PROPERTIES) {
-            if (name !in properties) parentProperties[name]?.let { properties[name] = it }
+            if (name !in properties && name !in resetToInitial) {
+                parentProperties[name]?.let { properties[name] = it }
+            }
         }
         return CssComputedStyle(properties.toMap()).also {
             cache[element] = CacheEntry(parentProperties.toMap(), it)
@@ -604,7 +621,7 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
         if (wins) winners[declaration.property] = candidate
     }
 
-    private fun matches(selector: CssSelector, element: HtmlElement): Boolean {
+    internal fun matchesSelector(selector: CssSelector, element: HtmlElement): Boolean {
         fun matchAt(partIndex: Int, current: HtmlElement): Boolean {
             if (!matchesCompound(selector.compounds[partIndex], current)) return false
             if (partIndex == 0) return true
@@ -675,6 +692,24 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
     }
 
     companion object {
+        private val INITIAL_VALUES = mapOf(
+            "color" to "black",
+            "background-color" to "transparent",
+            "display" to "inline",
+            "position" to "static",
+            "font-size" to "medium",
+            "font-weight" to "normal",
+            "font-style" to "normal",
+            "line-height" to "normal",
+            "text-align" to "start",
+            "visibility" to "visible",
+            "white-space" to "normal",
+            "margin" to "0",
+            "padding" to "0",
+            "border-width" to "medium",
+            "border-style" to "none"
+        )
+
         private val INHERITED_PROPERTIES = setOf(
             "color", "cursor", "direction", "font", "font-family", "font-size",
             "font-style", "font-variant", "font-weight", "letter-spacing",
