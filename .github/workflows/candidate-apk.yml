@@ -1,0 +1,144 @@
+name: RAIN Candidate APK (Overlay Test Only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rain-candidate-apk
+  cancel-in-progress: false
+
+jobs:
+  candidate-apk:
+    name: Build and verify candidate APK
+    if: github.ref == 'refs/heads/feature/core-build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out approved Core candidate branch
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install pinned Android SDK packages
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Check required signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required GitHub Actions secret is missing: $name"
+              exit 1
+            fi
+          done
+          echo "All original signing secrets are available."
+
+      - name: Restore original Android Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE_PATH="$RUNNER_TEMP/rain-candidate.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "Original keystore and alias validated."
+
+      - name: Set candidate versionCode in runner workspace only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("app/build.gradle.kts")
+          source = path.read_text(encoding="utf-8")
+          old = "        versionCode = 10"
+          new = "        versionCode = 11"
+          if source.count(old) != 1:
+              raise SystemExit("Expected exactly one versionCode = 10 declaration; refusing to patch.")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          print("Candidate-only workspace metadata: versionCode=11; versionName remains 0.1.9.")
+          PY
+          git diff -- app/build.gradle.kts
+
+      - name: Build signed candidate APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon --stacktrace clean testDebugUnitTest assembleRelease
+
+      - name: Verify original signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_PATH"
+          SIGNATURE_OUTPUT="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK_PATH")"
+          printf '%s\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT_SHA256="d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592"
+          ACTUAL_CERT_SHA256="$(printf '%s\n' "$SIGNATURE_OUTPUT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n1)"
+          test "$ACTUAL_CERT_SHA256" = "$EXPECTED_CERT_SHA256"
+          echo "Original signing certificate verified: $ACTUAL_CERT_SHA256"
+
+      - name: Verify candidate package and version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK_PATH")"
+          PACKAGE_LINE="$(printf '%s\n' "$BADGING" | grep -m1 "^package:")"
+          read -r ACTUAL_APPLICATION_ID ACTUAL_VERSION_CODE ACTUAL_VERSION_NAME < <(
+            printf '%s\n' "$PACKAGE_LINE" | awk -F"'" '{print $2, $4, $6}'
+          )
+          test "$ACTUAL_APPLICATION_ID" = "com.rain.browser"
+          test "$ACTUAL_VERSION_CODE" = "11"
+          test "$ACTUAL_VERSION_NAME" = "0.1.9"
+          echo "Verified candidate: $ACTUAL_APPLICATION_ID versionCode=$ACTUAL_VERSION_CODE versionName=$ACTUAL_VERSION_NAME"
+
+      - name: Create candidate checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          sha256sum "$APK_PATH" > rain-candidate-vc11.apk.sha256
+
+      - name: Upload candidate artifact for testing only
+        uses: actions/upload-artifact@v4
+        with:
+          name: rain-candidate-vc11-overlay-test
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            rain-candidate-vc11.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove temporary Keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/rain-candidate.jks"
