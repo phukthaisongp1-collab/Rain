@@ -525,7 +525,7 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
         var order = 0
         for (sheet in stylesheets) {
             for (rule in sheet.rules) {
-                if (rule.selectors.any { matches(it, element) }) {
+                if (rule.selectors.any { matchesSelector(it, element) }) {
                     val specificity = rule.selectors.filter { matchesSelector(it, element) }
                         .maxOfOrNull { it.specificity } ?: CssSpecificity()
                     for (declaration in rule.declarations) {
