@@ -62,7 +62,7 @@ On 2026-12-09, the owner approved this direction:
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
-| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | BLOCKED | CI Run `48309427468` (`ec4d69bb0bb0c467168f493a19e38f1271ca7816`): lint and `assembleDebug` passed; Unit Tests executed 59 with 1 failure (`HtmlParserTest.domOperationsMaintainParentAndRejectCycles`, line 111; 58 passed by difference). The same failure persisted through all 3 configured attempts, so the project attempt limit is reached and B3 is BLOCKED. KVM and Android 16 instrumentation/smoke were skipped by workflow fail-fast. Binder death/reconnect, PFD stream/descriptor lifecycle and remaining adversarial tests are still unimplemented/unverified. See session report #27 and Attempt Log. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | Owner explicitly reopened the BLOCKED B3 work on 2026-12-09. First corrective change fixes the invalid DOM cycle test expectation by asserting cycle rejection before detachment, then verifies valid reparenting after detachment. CI validation pending. Binder death/reconnect, PFD stream/descriptor lifecycle and remaining adversarial tests remain to implement and verify. See session report #28 and Attempt Log. |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
@@ -148,6 +148,7 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 | Date | Phase | Problem | Cause hypothesis / evidence | Change from previous attempt | Result | Attempt |
 |---|---|---|---|---|---|---|
 | 2026-12-09 | B3 | `HtmlParserTest.domOperationsMaintainParentAndRejectCycles` fails at line 111 | CI Run `48309427468` executed 59 tests; the same assertion failed on attempts 1–3. Inspection shows the test removes `child` from `parent` before expecting `child.appendChild(parent)` to reject a cycle; after removal they are detached, so the expected cycle is no longer present. This is a test-expectation defect, not evidence of a production DOM cycle. | No source change; diagnosis only | BLOCKED after 3/3 attempts per §3; stop further retries until the block is explicitly resumed | 3/3 CI attempts |
+| 2026-12-09 | B3 (reopened by owner) | Correct the DOM cycle test expectation | Owner explicitly instructed to resume B3 after BLOCKED. Root cause is confirmed as test ordering, not production DOM behavior. | Assert cycle rejection before detaching the child; then assert that reparenting is valid after detachment and both parent/child links are consistent. | Source correction committed; awaiting fresh CI evidence. This is a new owner-authorized corrective cycle, not a silent fourth retry of the unchanged failure. | Reopened / corrective attempt 1 |
 
 ## 11. Session report template
 
@@ -380,3 +381,14 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Not complete: Binder death/reconnection, PFD stream and descriptor lifecycle, full adversarial transport coverage, and Android 16 instrumentation/smoke evidence.
 - No Core, updater, Keystore, signing certificate, Application ID, release workflow, PR state or `main` branch changes. PR #105 and #106 remain Draft/Open/Not merged.
 - Next action: report the exact blocker and await an explicit instruction to resume the blocked B3 issue; do not begin B4.
+
+
+## 28. Session report — 2026-12-09 (B3 owner-authorized reopening and DOM test correction)
+
+- Phase: B3 — Engine shell and E0 parser/DOM proof of concept.
+- Status: DOING; owner explicitly instructed the team to resume the previously BLOCKED B3 work.
+- Reopened work under the owner instruction; this does not erase the historical 3/3 failure record in session report #27.
+- Corrected `HtmlParserTest.domOperationsMaintainParentAndRejectCycles`: the cycle-rejection assertion now runs while the ancestor relationship still exists. After detaching the child, the test verifies that reparenting the former parent is valid and that both parent/child links are updated.
+- No production DOM behavior was changed. The failure was an invalid test expectation, not demonstrated production-code failure.
+- A fresh CI run is required before claiming the Unit Test suite passes. Binder death/reconnection, PFD stream/descriptor lifecycle, additional adversarial transport tests and Android 16 instrumentation/smoke remain outstanding.
+- No Core, updater, Keystore, signing certificate, Application ID, version, Release workflow, scripts, PR metadata or main branch changes. PR #105 and #106 remain Draft/Open/Not merged.

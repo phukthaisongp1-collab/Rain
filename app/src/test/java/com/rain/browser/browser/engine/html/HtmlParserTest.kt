@@ -106,11 +106,18 @@ class HtmlParserTest {
         parent.appendChild(child)
 
         assertEquals(parent, child.parent)
-        parent.removeChild(child)
-        assertNull(child.parent)
+
+        // The ancestor relationship must be rejected while the nodes are connected.
         assertThrows(IllegalArgumentException::class.java) {
             child.appendChild(parent)
         }
+
+        // Once detached, appending the former parent is valid and must update both links.
+        parent.removeChild(child)
+        assertNull(child.parent)
+        assertEquals(parent, child.appendChild(parent))
+        assertEquals(child, parent.parent)
+        assertEquals(parent, child.children.single())
     }
 
     @Test
