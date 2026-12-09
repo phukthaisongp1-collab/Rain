@@ -91,6 +91,7 @@ data class RendererProtocolEnvelope(
         const val PROTOCOL_MAJOR = 1
         const val PROTOCOL_MINOR = 0
         const val MAX_IDENTIFIER_LENGTH = 32
+        const val MAX_INLINE_CONTROL_BYTES = 16 * 1024
 
         private val IDENTIFIER_PATTERN = Regex("^[0-9a-f]{32}$")
 
