@@ -39,7 +39,7 @@ data class RendererProtocolEnvelope(
     }
 
     private constructor(parcel: Parcel) : this(
-        protocolMajor = parcel.readInt(),
+        protocolMajor = readProtocolMajor(parcel),
         protocolMinor = parcel.readInt(),
         sessionId = requireNotNull(parcel.readString()) { "Missing sessionId." },
         pageId = requireNotNull(parcel.readString()) { "Missing pageId." },
@@ -94,6 +94,13 @@ data class RendererProtocolEnvelope(
         const val MAX_INLINE_CONTROL_BYTES = 16 * 1024
 
         private val IDENTIFIER_PATTERN = Regex("^[0-9a-f]{32}$")
+
+        private fun readProtocolMajor(parcel: Parcel): Int {
+            if (parcel.dataAvail() > MAX_INLINE_CONTROL_BYTES) {
+                throw RendererProtocolViolation("Renderer control message exceeds the 16 KiB limit.")
+            }
+            return parcel.readInt()
+        }
 
         private fun requireIdentifier(value: String, fieldName: String) {
             if (value.length != MAX_IDENTIFIER_LENGTH ||
