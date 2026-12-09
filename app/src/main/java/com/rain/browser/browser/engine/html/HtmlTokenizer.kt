@@ -102,6 +102,9 @@ internal class HtmlTokenizer(
             position++
         }
         val name = input.substring(start, position).ifEmpty { "html" }.lowercase()
+        if (name.length > limits.maxNameLength) {
+            throw HtmlParseException("Doctype name exceeds configured limit.")
+        }
         skipUntilTagEnd()
         return counted(HtmlToken.Doctype(name))
     }
