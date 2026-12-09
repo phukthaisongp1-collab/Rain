@@ -9,4 +9,5 @@
     <string name="module_status_failed">ไม่พร้อมใช้งาน</string>
     <string name="module_entry_point_title">จุดเข้าโมดูล</string>
     <string name="module_navigation_back">กลับหน้าหลัก</string>
+    <string name="permission_rationale_generic">แอปต้องใช้สิทธิ์นี้เพื่อให้บริการความสามารถที่คุณร้องขอ</string>
 </resources>

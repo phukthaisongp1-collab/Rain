@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RAIN</string>
+    <string name="module_home_empty">No modules are registered yet</string>
+    <string name="module_no_entry_points">No entry points available</string>
+    <string name="module_status_available">Available</string>
+    <string name="module_status_running">Running</string>
+    <string name="module_status_disabled">Disabled</string>
+    <string name="module_status_failed">Unavailable</string>
+    <string name="module_entry_point_title">Module entry point</string>
+    <string name="module_navigation_back">Back to home</string>
+    <string name="permission_rationale_generic">This permission is needed to provide the feature you requested.</string>
+</resources>
