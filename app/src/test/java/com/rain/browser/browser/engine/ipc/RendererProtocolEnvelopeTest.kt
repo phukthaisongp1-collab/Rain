@@ -21,7 +21,6 @@ class RendererProtocolEnvelopeTest {
     fun parcelRoundTripPreservesEnvelope() {
         val expected = envelope()
         val parcel = Parcel.obtain()
-
         try {
             expected.writeToParcel(parcel, 0)
             parcel.setDataPosition(0)
@@ -44,7 +43,6 @@ class RendererProtocolEnvelopeTest {
             parcel.writeString(requestId)
             parcel.writeInt(999)
             parcel.setDataPosition(0)
-
             assertThrows(RendererProtocolViolation::class.java) {
                 RendererProtocolEnvelope.CREATOR.createFromParcel(parcel)
             }
@@ -60,7 +58,22 @@ class RendererProtocolEnvelopeTest {
             parcel.writeInt(RendererProtocolEnvelope.PROTOCOL_MAJOR)
             parcel.writeByteArray(ByteArray(RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES + 1))
             parcel.setDataPosition(0)
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererProtocolEnvelope.CREATOR.createFromParcel(parcel)
+            }
+        } finally {
+            parcel.recycle()
+        }
+    }
 
+    @Test
+    fun rejectsTruncatedMalformedParcelable() {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeInt(RendererProtocolEnvelope.PROTOCOL_MAJOR)
+            parcel.writeInt(RendererProtocolEnvelope.PROTOCOL_MINOR)
+            parcel.writeString(sessionId)
+            parcel.setDataPosition(0)
             assertThrows(RendererProtocolViolation::class.java) {
                 RendererProtocolEnvelope.CREATOR.createFromParcel(parcel)
             }
@@ -74,9 +87,7 @@ class RendererProtocolEnvelopeTest {
         val parcel = Parcel.obtain()
         try {
             envelope().writeToParcel(parcel, 0)
-            assertTrue(
-                parcel.dataSize() <= RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES
-            )
+            assertTrue(parcel.dataSize() <= RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES)
         } finally {
             parcel.recycle()
         }
@@ -84,10 +95,7 @@ class RendererProtocolEnvelopeTest {
 
     @Test
     fun acceptsOnlyKnownMessageTypeCodes() {
-        assertEquals(
-            RendererMessageType.RESOURCE_REQUESTED,
-            RendererMessageType.fromWireCode(3),
-        )
+        assertEquals(RendererMessageType.RESOURCE_REQUESTED, RendererMessageType.fromWireCode(3))
         assertThrows(RendererProtocolViolation::class.java) {
             RendererMessageType.fromWireCode(999)
         }
@@ -117,9 +125,15 @@ class RendererProtocolEnvelopeTest {
     }
 
     @Test
+    fun acceptsReconnectHelloWithAdvancedDocumentGeneration() {
+        val hello = envelope(generation = 7L, sequence = 1L, type = RendererMessageType.HELLO)
+        assertEquals(7L, hello.documentGeneration)
+        assertEquals(1L, hello.sequenceNumber)
+    }
+
+    @Test
     fun rejectsWrongSessionPageStaleGenerationAndReplayedSequence() {
         val message = envelope(sequence = 7)
-
         assertThrows(RendererProtocolViolation::class.java) {
             message.validateForSession("ffffffffffffffffffffffffffffffff", pageId, 4, 6)
         }
@@ -141,6 +155,7 @@ class RendererProtocolEnvelopeTest {
         minor: Int = RendererProtocolEnvelope.PROTOCOL_MINOR,
         generation: Long = 4,
         sequence: Long = 7,
+        type: RendererMessageType = RendererMessageType.RESOURCE_REQUESTED,
     ) = RendererProtocolEnvelope(
         protocolMajor = major,
         protocolMinor = minor,
@@ -149,6 +164,6 @@ class RendererProtocolEnvelopeTest {
         documentGeneration = generation,
         sequenceNumber = sequence,
         requestId = requestId,
-        messageType = RendererMessageType.RESOURCE_REQUESTED,
+        messageType = type,
     )
 }

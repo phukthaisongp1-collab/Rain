@@ -1,0 +1,125 @@
+package com.rain.browser.browser.engine.ipc
+
+import android.os.Parcel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class RendererFrameHeaderTest {
+
+    @Test
+    fun acceptsFrameWithinHostViewportAndByteBudget() {
+        header().validate(
+            expectedGeneration = 4L,
+            maxWidth = 100,
+            maxHeight = 100,
+            maxBytes = 40_000L,
+        )
+    }
+
+    @Test
+    fun rejectsStaleGenerationAndInvalidDimensions() {
+        assertThrows(IllegalArgumentException::class.java) {
+            header().validate(5L, 100, 100, 40_000L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            header(width = 101).validate(4L, 100, 100, 40_000L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            header(height = 0).validate(4L, 100, 100, 40_000L)
+        }
+    }
+
+    @Test
+    fun rejectsShortStrideAndIncorrectByteCount() {
+        assertThrows(IllegalArgumentException::class.java) {
+            header(stride = 399).validate(4L, 100, 100, 40_000L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            header(bytes = 39_999L).validate(4L, 100, 100, 40_000L)
+        }
+    }
+
+    @Test
+    fun rejectsFrameAboveHostByteBudget() {
+        assertThrows(IllegalArgumentException::class.java) {
+            header().validate(4L, 100, 100, 39_999L)
+        }
+    }
+
+    @Test
+    fun rejectsArithmeticOverflowBeforeAllocation() {
+        assertThrows(ArithmeticException::class.java) {
+            RendererFrameHeader(
+                documentGeneration = 4L,
+                width = Int.MAX_VALUE,
+                height = Int.MAX_VALUE,
+                strideBytes = Int.MAX_VALUE,
+                pixelFormat = RendererPixelFormat.RGBA_8888,
+                byteCount = Long.MAX_VALUE,
+            ).validate(4L, Int.MAX_VALUE, Int.MAX_VALUE, Long.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun parcelRoundTripPreservesFrameHeader() {
+        val expected = header()
+        val parcel = Parcel.obtain()
+        try {
+            expected.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            assertEquals(expected, RendererFrameHeader.CREATOR.createFromParcel(parcel))
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
+    fun rejectsUnknownPixelFormatAndMalformedParcel() {
+        val unknown = Parcel.obtain()
+        try {
+            unknown.writeLong(4L)
+            unknown.writeInt(100)
+            unknown.writeInt(100)
+            unknown.writeInt(400)
+            unknown.writeInt(999)
+            unknown.writeLong(40_000L)
+            unknown.setDataPosition(0)
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererFrameHeader.CREATOR.createFromParcel(unknown)
+            }
+        } finally {
+            unknown.recycle()
+        }
+
+        val malformed = Parcel.obtain()
+        try {
+            malformed.writeInt(4)
+            malformed.setDataPosition(0)
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererFrameHeader.CREATOR.createFromParcel(malformed)
+            }
+        } finally {
+            malformed.recycle()
+        }
+    }
+
+    private fun header(
+        width: Int = 100,
+        height: Int = 100,
+        stride: Int = 400,
+        bytes: Long = 40_000L,
+    ) = RendererFrameHeader(
+        documentGeneration = 4L,
+        width = width,
+        height = height,
+        strideBytes = stride,
+        pixelFormat = RendererPixelFormat.RGBA_8888,
+        byteCount = bytes,
+    )
+}

@@ -5,19 +5,25 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
+import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.IRendererStreamCallback
 import com.rain.browser.browser.engine.ipc.RendererMessageType
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
+import com.rain.browser.browser.engine.ipc.RendererStreamStatus
+import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +44,7 @@ class RendererIsolatedServiceTest {
 
             override fun onServiceDisconnected(name: ComponentName?) = Unit
         }
-        val instanceName = "renderer_test_" + UUID.randomUUID().toString().replace("-", "")
+        val instanceName = newInstanceName()
         assertTrue(
             context.bindIsolatedService(
                 Intent(context, RendererService::class.java),
@@ -57,15 +63,15 @@ class RendererIsolatedServiceTest {
             renderer.negotiateSession(createHelloEnvelope())
 
             val validMessage = createControlEnvelope(
-                page = "abcdef0123456789abcdef0123456789",
+                page = TEST_PAGE_ID,
                 sequence = 2L,
             )
             renderer.validateEnvelope(validMessage)
 
-            assertThrows(IllegalArgumentException::class.java) {
+            assertThrowsRemote {
                 renderer.validateEnvelope(validMessage)
             }
-            assertThrows(IllegalArgumentException::class.java) {
+            assertThrowsRemote {
                 renderer.validateEnvelope(
                     createControlEnvelope(
                         page = "ffffffffffffffffffffffffffffffff",
@@ -73,19 +79,28 @@ class RendererIsolatedServiceTest {
                     )
                 )
             }
-            assertThrows(IllegalArgumentException::class.java) {
+            assertThrowsRemote {
                 renderer.validateEnvelope(
                     createControlEnvelope(
-                        page = "abcdef0123456789abcdef0123456789",
+                        page = TEST_PAGE_ID,
+                        session = "ffffffffffffffffffffffffffffffff",
+                        sequence = 3L,
+                    )
+                )
+            }
+            assertThrowsRemote {
+                renderer.validateEnvelope(
+                    createControlEnvelope(
+                        page = TEST_PAGE_ID,
                         generation = 1L,
                         sequence = 3L,
                     )
                 )
             }
-            assertThrows(IllegalArgumentException::class.java) {
+            assertThrowsRemote {
                 renderer.validateEnvelope(
                     createControlEnvelope(
-                        page = "abcdef0123456789abcdef0123456789",
+                        page = TEST_PAGE_ID,
                         sequence = 3L,
                         type = RendererMessageType.PAGE_TITLE,
                     )
@@ -94,7 +109,7 @@ class RendererIsolatedServiceTest {
 
             renderer.validateEnvelope(
                 createControlEnvelope(
-                    page = "abcdef0123456789abcdef0123456789",
+                    page = TEST_PAGE_ID,
                     sequence = 3L,
                 )
             )
@@ -102,33 +117,6 @@ class RendererIsolatedServiceTest {
             context.unbindService(connection)
         }
     }
-
-    private fun createHelloEnvelope() = RendererProtocolEnvelope(
-        protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
-        protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
-        sessionId = "0123456789abcdef0123456789abcdef",
-        pageId = "abcdef0123456789abcdef0123456789",
-        documentGeneration = 0L,
-        sequenceNumber = 1L,
-        requestId = "11111111111111111111111111111111",
-        messageType = RendererMessageType.HELLO,
-    )
-
-    private fun createControlEnvelope(
-        page: String,
-        generation: Long = 0L,
-        sequence: Long,
-        type: RendererMessageType = RendererMessageType.UPDATE_VIEWPORT,
-    ) = RendererProtocolEnvelope(
-        protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
-        protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
-        sessionId = "0123456789abcdef0123456789abcdef",
-        pageId = page,
-        documentGeneration = generation,
-        sequenceNumber = sequence,
-        requestId = sequence.toString().padStart(32, '0'),
-        messageType = type,
-    )
 
     @Test
     fun bindsUniqueIsolatedInstanceAndNegotiatesProtocolV1() {
@@ -143,7 +131,7 @@ class RendererIsolatedServiceTest {
 
             override fun onServiceDisconnected(name: ComponentName?) = Unit
         }
-        val instanceName = "renderer_test_" + UUID.randomUUID().toString().replace("-", "")
+        val instanceName = newInstanceName()
         val bound = context.bindIsolatedService(
             Intent(context, RendererService::class.java),
             Context.BIND_AUTO_CREATE,
@@ -165,12 +153,204 @@ class RendererIsolatedServiceTest {
             val renderer = IRainRendererService.Stub.asInterface(requireNotNull(remoteBinder))
             val protocolInfo = renderer.negotiateSession(createHelloEnvelope())
 
-            // RendererService checks Process.isIsolated() before returning this response.
             assertEquals(RendererProtocolInfo.PROTOCOL_MAJOR, protocolInfo.protocolMajor)
             assertEquals(RendererProtocolInfo.PROTOCOL_MINOR, protocolInfo.protocolMinor)
             assertEquals(0L, protocolInfo.supportedFeatureBits)
+            assertNotEquals(Process.myPid(), renderer.processId)
         } finally {
             context.unbindService(connection)
         }
+    }
+
+    @Test
+    fun binderDeathReconnectsWithNewInstanceSessionAndDocumentGeneration() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val first = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+
+        try {
+            assertNotEquals(Process.myPid(), first.processId)
+            Process.killProcess(first.processId)
+            first.deathSignal.get(10, TimeUnit.SECONDS)
+
+            val recovered = manager.reconnect(first).get(15, TimeUnit.SECONDS)
+            try {
+                assertNotEquals(first.instanceName, recovered.instanceName)
+                assertNotEquals(first.sessionId, recovered.sessionId)
+                assertEquals(first.pageId, recovered.pageId)
+                assertEquals(first.documentGeneration + 1L, recovered.documentGeneration)
+                assertNotEquals(Process.myPid(), recovered.processId)
+                assertTrue(recovered.processId > 0)
+            } finally {
+                manager.close(recovered)
+            }
+        } finally {
+            manager.close(first)
+        }
+    }
+
+    @Test
+    fun pfdStreamCompletesAtEofAndReportsExactByteCount() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val requestId = "22222222222222222222222222222222"
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    sequence = 2L,
+                    requestId = requestId,
+                    type = RendererMessageType.LOAD_DOCUMENT,
+                ),
+                pipe[0],
+                64,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use {
+                it.write(byteArrayOf(1, 2, 3, 4, 5, 6))
+            }
+
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(6L, result.bytesRead)
+            assertEquals(RendererStreamStatus.COMPLETE, result.status)
+        } finally {
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun pfdStreamCancellationClosesReadDescriptorAndReportsCancelled() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val requestId = "33333333333333333333333333333333"
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    sequence = 2L,
+                    requestId = requestId,
+                    type = RendererMessageType.LOAD_DOCUMENT,
+                ),
+                pipe[0],
+                64,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            session.service.cancelStream(
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    sequence = 3L,
+                    requestId = requestId,
+                    type = RendererMessageType.CANCEL_REQUEST,
+                )
+            )
+
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.CANCELLED, result.status)
+            assertTrue(!pipe[0].fileDescriptor.valid())
+        } finally {
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun oversizedPfdStreamIsRejectedAndDescriptorIsClosed() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    sequence = 2L,
+                    requestId = "44444444444444444444444444444444",
+                    type = RendererMessageType.LOAD_DOCUMENT,
+                ),
+                pipe[0],
+                RendererStreamStatus.MAX_STREAM_BYTES + 1,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.INVALID_REQUEST, result.status)
+            assertTrue(!pipe[0].fileDescriptor.valid())
+        } finally {
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
+
+    private fun streamCallback(
+        result: CompletableFuture<StreamResult>,
+    ) = object : IRendererStreamCallback.Stub() {
+        override fun onStreamComplete(requestId: String?, bytesRead: Long, status: Int) {
+            result.complete(StreamResult(bytesRead, status))
+        }
+    }
+
+    private fun assertThrowsRemote(block: () -> Unit) {
+        try {
+            block()
+            throw AssertionError("Expected remote protocol rejection.")
+        } catch (_: android.os.RemoteException) {
+            // Expected: the remote service rejects the invalid Binder transaction.
+        } catch (_: IllegalArgumentException) {
+            // Expected when the framework propagates the service-side validation error.
+        }
+    }
+
+    private fun createHelloEnvelope(
+        session: String = TEST_SESSION_ID,
+        generation: Long = 0L,
+    ) = RendererProtocolEnvelope(
+        protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
+        protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
+        sessionId = session,
+        pageId = TEST_PAGE_ID,
+        documentGeneration = generation,
+        sequenceNumber = 1L,
+        requestId = "11111111111111111111111111111111",
+        messageType = RendererMessageType.HELLO,
+    )
+
+    private fun createControlEnvelope(
+        page: String,
+        generation: Long = 0L,
+        sequence: Long,
+        type: RendererMessageType = RendererMessageType.UPDATE_VIEWPORT,
+        session: String = TEST_SESSION_ID,
+        requestId: String = sequence.toString().padStart(32, '0'),
+    ) = RendererProtocolEnvelope(
+        protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
+        protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
+        sessionId = session,
+        pageId = page,
+        documentGeneration = generation,
+        sequenceNumber = sequence,
+        requestId = requestId,
+        messageType = type,
+    )
+
+    private fun newInstanceName() =
+        "renderer_test_" + UUID.randomUUID().toString().replace("-", "")
+
+    private data class StreamResult(val bytesRead: Long, val status: Int)
+
+    private companion object {
+        const val TEST_SESSION_ID = "0123456789abcdef0123456789abcdef"
+        const val TEST_PAGE_ID = "abcdef0123456789abcdef0123456789"
     }
 }
