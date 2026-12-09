@@ -53,7 +53,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S5 | บริการกลาง: Room และ DataStore | DONE | 64a065b7cd2fef5b0b4b6fbc12a943bf3595dce5 | 48181219581 (success) | Unit tests 19/19 passed, failed 0, skipped 0; ModuleDataServiceTest 2/2, RainDatabaseMigrationTest 1/1, ModuleSettingsServiceTest 2/2; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
 | S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | DONE | 07ceedc59c1805cf54355a447cebc2d9cfc3ed73 | 48195469247 (success) | Unit tests 30/30 ผ่าน (S6 เพิ่ม 11); Android instrumentation 15/15 ผ่าน; รวม 45/45, failed 0, skipped 0; lint/build/Android 16 install-launch smoke ผ่าน (`SMOKE_RESULT=PASS`, process stable 30s) |
 | S7 | โมดูลทดลอง A และ B | DONE | `01f6142dd9159a60004b8678700d1a58a56686da` | `48209272627` (success) | A มี 2 จุดเข้าและส่งข้อความ; B รับ/แสดงข้อความที่ส่งก่อนเปิด; generic Compose host; Demo A/B อยู่ใน debug source set; Unit 34/34, Instrumentation 15/15, lint/build/Android 16 smoke ผ่าน |
-| S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | TODO | - | - | |
+| S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | DONE | `8d456acb9b52ff3532a1d9a173123d2f378bc886` + `a7352ab92ec5b1974bbf2c54a84a39602775185a` | `48220222198`, `48223915619` (success) | C แยก failure isolation; D เพิ่มผ่าน Hilt โดยไม่แตะ Core; Unit 36/36, Instrumentation 15/15, lint/build/Android 16 smoke ผ่าน; D diff 6 ไฟล์ตามขอบเขต |
 | S9 | ตรวจรับรวม | TODO | - | - | ข้อ 7 รออนุมัติ candidate |
 
 ## 5. รายละเอียดแต่ละขั้น
@@ -135,13 +135,14 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | 1 | แอปบูตได้ เมนูมาจากโมดูลทดลอง | S1, S3, S7 | TODO | - |
 | 2 | กดปุ่มแล้วเข้าจุดเข้าที่ถูกต้อง รวมกรณีหลายจุดเข้า | S3, S7 | TODO | - |
 | 3 | ข้อความ A ถึง B ผ่านช่องสื่อสาร โดยไม่รู้จักกัน | S4, S7 | TODO | - |
-| 4 | C พัง แต่แอปและโมดูลอื่นใช้ได้ | S2, S8 | TODO | - |
-| 5 | เพิ่ม D โดยไม่แก้โค้ดแกน | S8 | TODO | - |
+| 4 | C พัง แต่แอปและโมดูลอื่นใช้ได้ | S2, S8 | DONE | `DemoModuleCTest`; CI `48220222198` success; A/B ยัง RUNNING หลัง C FAILED |
+| 5 | เพิ่ม D โดยไม่แก้โค้ดแกน | S8 | DONE | `DemoModuleDTest`; diff จาก `8d456ac` ถึง `a7352ab`: 6 ไฟล์ เฉพาะ D + debug strings; ไม่มี Core files |
 | 6 | lint, unit test, build ผ่านใน CI | ทุกขั้น | TODO | - |
 | 7 | ติดตั้งทับ 0.1.9 ได้ | S9 (รออนุมัติ) | TODO | - |
 | 8 | ไม่มีโค้ดฟีเจอร์จริง | S9 | TODO | - |
 
 ## 7. Attempt Log (เพิ่มแถวทุกครั้งที่แก้ปัญหา)
+| 2026-12-09 | S8 | CI Run `48223915619` ตรวจ S8-D | Run completed `success`; artifact `16245819653`: Unit Tests 36/36 ผ่าน, failed 0, skipped 0; Android 16 instrumentation 15/15 ผ่าน, failed 0, skipped 0; lint, assembleDebug และ smoke ผ่าน (`SMOKE_RESULT=PASS`, PID คงอยู่ 30 วินาที) | ไม่ต้องแก้โค้ด; ตรวจ artifact XML และ compare `8d456ac...` → `a7352ab...` ยืนยัน D เพิ่มโดยไม่แก้ Core | ผ่าน; `DemoModuleDTest` 1/1, `DemoModuleCTest` 1/1; compare มี 6 ไฟล์ตรงขอบเขต | 1 |
 
 | 2026-12-09 | S7 | CI Run `48207052299` ผ่าน lint และ assemble แต่ Unit Tests ล้ม 4/34 ใน `ModuleMessageBusTest`; pending queue ไม่ว่างหลังผู้รับได้รับข้อความ | Artifact `16239576908` ยืนยัน assertion ที่ตรวจ pending queue ล้มทั้ง 4 กรณี; source เดิมเรียก `acknowledge()` หลัง `emit()` ซึ่งอาจไม่ทำงานเมื่อ terminal operator (`first()`/`take()`) ยกเลิก Flow หลังรับค่า | ปัญหาใหม่ด้าน acknowledgement; แก้ให้ยืนยันใน `finally` ภายใต้ `NonCancellable` โดยไม่เปลี่ยน semantics ของ queue หรือเกณฑ์ทดสอบ | แก้สำเร็จใน commit `01f6142`; CI `48209272627` ผ่าน: Unit 34/34, Instrumentation 15/15, lint/build/Android 16 smoke ผ่าน | 1 |
 | 2026-12-09 | S7 | CI Run `48205860178` ล้มที่ `:app:lintDebug`; พบ `MissingTranslation` 10 รายการใน Core main resources สำหรับ locale `th` | Artifact lint report `16239590468` ระบุ `app_name`, `module_home_empty`, `module_no_entry_points`, `module_status_available`, `module_status_running`, `module_status_disabled`, `module_status_failed`, `module_entry_point_title`, `module_navigation_back`, `permission_rationale_generic`; ตรวจ repo พบ `values/strings.xml` และ `values-en/strings.xml` แต่ไม่มี `values-th/strings.xml`; `locales_config.xml` ประกาศทั้ง `th` และ `en` | รอบที่ 2 ของปัญหา MissingTranslation: รอบก่อนเพิ่มเฉพาะ debug localized resources; รอบนี้เพิ่ม locale resources ให้ Core main โดยไม่ suppress lint หรือเปลี่ยนเกณฑ์ | บันทึกสมมติฐานก่อนแก้; Unit/Instrumentation ถูก skip เพราะ lint ล้ม | 2 |
@@ -157,6 +158,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | 2026-12-08 | S3 | Compose UI test โยน `IllegalArgumentException` ขณะ render module card | CI Run `48053763421`; test XML ของ `ModuleHomeScreenTest` ทั้ง 3 กรณีระบุ `Only VectorDrawables and rasterized asset types are supported`; stack trace ชี้ `painterResource` ใน `ModuleHomeScreen.kt:94`; test fixture ใช้ `R.mipmap.ic_launcher` ซึ่งเป็น adaptive icon ไม่ใช่ชนิดที่ Compose `painterResource` รองรับ | เปลี่ยนเฉพาะ icon fixture เป็น VectorDrawable สำหรับทดสอบ; คง production rendering และเกณฑ์ UI test เดิม | แก้สำเร็จ; UI test suite ผ่านใน CI Run `48064531319` | 1 |
 
 ## 8. บันทึกการตัดสินใจ
+- 2026-12-09 S8 DONE: S8-C commit `8d456acb9b52ff3532a1d9a173123d2f378bc886`, CI Run `48220222198` success; S8-D commit `a7352ab92ec5b1974bbf2c54a84a39602775185a`, CI Run `48223915619` success. Artifact `16245819653` ยืนยัน Unit Tests 36/36 ผ่าน, failed 0, skipped 0; `DemoModuleCTest` 1/1 และ `DemoModuleDTest` 1/1. Android 16 instrumentation 15/15 ผ่าน, failed 0, skipped 0; lint และ assembleDebug ผ่าน; install-launch smoke `SMOKE_RESULT=PASS`, process PID 4614 คงอยู่ครบ 30 วินาที. Compare จาก `8d456ac` ถึง `a7352ab` มี 6 ไฟล์เท่านั้น: D source 2, D test 1, debug strings ไทย/อังกฤษ/default 3; ไม่มี Core file เปลี่ยน. PR #105 ยังคง Draft/Open/Not merged; ไม่สร้าง candidate APK และไม่แตะ updater/signing/release workflow.
+
 - 2026-12-09 S7 DONE: implementation commit `01f6142dd9159a60004b8678700d1a58a56686da` บน `feature/core-build`; CI Run `48209272627` success. Artifact `rain-android-build` ID `16238674160` ยืนยัน Unit Tests 34/34 passed, failed 0, skipped 0 (รวม `ModuleMessageBusTest` 9/9 และ `DemoModulesTest` 1/1); Android 16 instrumentation 15/15 passed, failed 0, skipped 0. Lint และ assembleDebug ผ่าน; Android 16 install-launch smoke ผ่าน (`SMOKE_RESULT=PASS`) และ process คงอยู่ครบ 30 วินาที. ตรวจ source พบ Demo A/B ถูก bind ใน `app/src/debug` เท่านั้น; A มี 2 entry points และ UI publish ข้อความ, B subscribe และแสดงข้อความ; Core host เรียก Composable ผ่าน `FeatureModule.Content` แบบ generic. ไม่ merge PR และไม่สร้าง candidate APK.
 
 - 2026-12-09 S7 owner approval: อนุมัติ generic module UI host ใน Core โดยให้แต่ละโมดูลเป็นเจ้าของ Composable ของตนเอง; อนุมัติให้ข้อความทดสอบจาก A ถูกเก็บรอใน Message Bus แบบ in-memory จน B เปิดและรับข้อความ แล้วจึงนำออกจาก pending queue. ไม่เพิ่ม persistent storage และไม่เก็บข้าม process.
