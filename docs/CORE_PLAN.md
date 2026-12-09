@@ -51,7 +51,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S3 | หน้าหลักแสดงเมนูจากทะเบียน | DONE | 0e9b11355276dc365096123f36a94f7776c33e07 | 48064531319 (success) | Compose menu จาก ModuleRegistry, route host, JVM UI tests ผ่าน; Android 16 instrumentation/install-launch smoke ผ่าน |
 | S4 | ช่องสื่อสาร (Message Bus) | DONE | dabae15151232bc73f69cac977712e2c43d06e2b | 48172966547 (success) | ModuleMessageBusTest 6/6 passed; unit tests ทั้งโปรเจกต์ 14/14 passed, skipped 0; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
 | S5 | บริการกลาง: Room และ DataStore | DONE | 64a065b7cd2fef5b0b4b6fbc12a943bf3595dce5 | 48181219581 (success) | Unit tests 19/19 passed, failed 0, skipped 0; ModuleDataServiceTest 2/2, RainDatabaseMigrationTest 1/1, ModuleSettingsServiceTest 2/2; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
-| S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | DOING | - | - | เริ่มดำเนินการตามคำสั่งงาน #5; ห้ามเพิ่ม permission ใน manifest |
+| S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | DOING | 07ceedc59c1805cf54355a447cebc2d9cfc3ed73 | 48195469247 (in_progress) | 12 ไฟล์; เพิ่ม per-app language, structured safe logging, Core Permission Service และ 11 unit tests; CI รอผล |
 | S7 | โมดูลทดลอง A และ B | TODO | - | - | |
 | S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | TODO | - | - | |
 | S9 | ตรวจรับรวม | TODO | - | - | ข้อ 7 รออนุมัติ candidate |
@@ -151,6 +151,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | 2026-12-08 | S3 | Compose UI test โยน `IllegalArgumentException` ขณะ render module card | CI Run `48053763421`; test XML ของ `ModuleHomeScreenTest` ทั้ง 3 กรณีระบุ `Only VectorDrawables and rasterized asset types are supported`; stack trace ชี้ `painterResource` ใน `ModuleHomeScreen.kt:94`; test fixture ใช้ `R.mipmap.ic_launcher` ซึ่งเป็น adaptive icon ไม่ใช่ชนิดที่ Compose `painterResource` รองรับ | เปลี่ยนเฉพาะ icon fixture เป็น VectorDrawable สำหรับทดสอบ; คง production rendering และเกณฑ์ UI test เดิม | แก้สำเร็จ; UI test suite ผ่านใน CI Run `48064531319` | 1 |
 
 ## 8. บันทึกการตัดสินใจ
+- 2026-12-09 S6 implementation submitted: commit `07ceedc59c1805cf54355a447cebc2d9cfc3ed73` on `feature/core-build`; CI Run `48195469247` is in progress. Changed only the manifest localeConfig attribute, localization/logging/permission service files, Thai/English strings, locale config resource, and their unit tests. No new manifest permission was added; updater, signing, release workflow, and scripts were not changed. Unit test source contains 11 cases; actual run/pass/skip counts remain unconfirmed until CI artifact is available.
+
 
 - 2026-12-09 S5 DONE: commit `64a065b7cd2fef5b0b4b6fbc12a943bf3595dce5` บน `feature/core-build`; CI Run `48181219581` success. Artifact `rain-android-build` ID `16227256882` มี JUnit XML ยืนยัน Unit Test ทั้งโปรเจกต์ 19 รัน, ผ่าน 19, ไม่ผ่าน 0, ข้าม 0: MainActivityTest 1, ModuleHomeScreenTest 3, ModuleMessageBusTest 6, ModuleRegistryTest 4, ModuleDataServiceTest 2, RainDatabaseMigrationTest 1, ModuleSettingsServiceTest 2. S5 tests: Room module isolation/removal 2/2; additive migration preservation 1/1; per-module DataStore isolation/removal 2/2. CI ผ่าน lint, assembleDebug, unit tests (attempt 1), KVM, Android 16 instrumentation/install-launch smoke (`SMOKE_RESULT=PASS`) และ diagnostics upload. มี Kotlin compiler warnings เรื่อง parameter name `database` เทียบกับ supertype `db` ใน migration test; ไม่ทำให้ build/test ล้ม และยังไม่แก้เพราะไม่กระทบ acceptance criteria.
 
