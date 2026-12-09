@@ -822,3 +822,29 @@ B2 documentation and design work is complete. The owner accepted Architecture Sp
 - B4 remains TODO. Do not begin B4 without the owner's next-phase authorization.
 - No Core, updater, Keystore, signing certificate, Application ID, version, Release workflow, workflow/script, PR metadata or main branch change was made for this B3 closeout.
 
+
+
+## 33. B4 initial CSS implementation slice — 2026-12-10
+
+The owner approved the B4 initial implementation scope on 2026-12-10. The first source slice is recorded on branch `feature/browser-css-engine`; it is work in progress, not an acceptance claim.
+
+### Implemented in the initial slice
+
+- A standalone CSS tokenizer and stylesheet/declaration parser with configurable character, token, rule, declaration, selector and value limits.
+- Selector model and matching for type, universal, ID, class and attribute selectors (`=`, `~=`, `|=`, `^=`, `$=`, `*=`) plus descendant, child, adjacent-sibling and general-sibling combinators.
+- Specificity tuples, author stylesheet ordering, inline style declarations and `!important` priority.
+- A computed-style map with a limited inherited-property set and initial values for selected common properties.
+- Explicit element/subtree invalidation entry points for attribute and child-list mutations.
+
+### Current limitations and required completion work
+
+- This is an initial parser slice, not a claim of complete CSS Syntax Module Level 3 tokenizer/parser conformance. Escape processing, token coverage, malformed-input recovery and standards edge cases still require implementation and tests.
+- Pseudo-classes/elements, namespace selectors, selector lists beyond the implemented grammar, media/conditional rule evaluation, custom properties and cascade layers are not implemented.
+- At-rules are skipped; they are not evaluated.
+- Property values are retained as declaration strings. Complete per-property grammar validation, shorthand expansion, variable substitution, used/computed value resolution and serialization are not implemented.
+- Inheritance and initial-value behavior is currently represented by a limited property table and is not a complete CSS property database.
+- The current HTML DOM has no mutation observer. Browser/DOM integration must call the explicit invalidation methods; automatic invalidation is not yet connected.
+- No layout, text shaping, display list, paint or renderer integration is part of B4; those belong to B5.
+- The supplied Firefox research archive does not include readable Stylo engine source. Its Reader Mode/WebCompat CSS examples are behavioral references only; RAIN implementation remains independently authored.
+
+B4 remains DOING until the complete approved parser/selector/cascade/invalidation acceptance criteria are implemented, tests are executed, and CI evidence is recorded. No dependency, build configuration, manifest, Core contract, workflow/script or release configuration change is authorized by this section.
