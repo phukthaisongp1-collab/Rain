@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,7 +116,7 @@ class RendererIsolatedServiceTest {
         pageId = page,
         documentGeneration = generation,
         sequenceNumber = sequence,
-        requestId = "22222222222222222222222222222222",
+        requestId = sequence.toString().padStart(32, '0'),
         messageType = RendererMessageType.UPDATE_VIEWPORT,
     )
 

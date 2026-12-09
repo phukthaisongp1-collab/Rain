@@ -65,8 +65,8 @@ class RendererService : Service() {
                 expectedGeneration = activeGeneration,
                 lastAcceptedSequence = lastAcceptedSequence,
             )
-            require(message.messageType != RendererMessageType.HELLO) {
-                "HELLO cannot be replayed after session initialization."
+            require(message.messageType.isHostToRenderer) {
+                "Renderer received a message type that is not valid in the host-to-renderer direction."
             }
             lastAcceptedSequence = message.sequenceNumber
         }

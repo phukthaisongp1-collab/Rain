@@ -28,6 +28,9 @@ enum class RendererMessageType(val wireCode: Int) {
     CLOSE_PAGE(29),
     SHUTDOWN(30);
 
+    val isHostToRenderer: Boolean
+        get() = wireCode in 20..30
+
     companion object {
         fun fromWireCode(code: Int): RendererMessageType =
             entries.firstOrNull { it.wireCode == code }
