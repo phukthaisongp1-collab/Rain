@@ -197,3 +197,16 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No CI run is required for this docs-only research update unless GitHub starts one.
 - Next: inspect official native source and tests for cookies/OriginAttributes, QuotaManager, IndexedDB, DOM storage and cache; then continue HTML/DOM/CSS/layout/script/network/media/font/accessibility source-and-test passes.
 - No failed implementation attempts recorded.
+
+
+## 15. Session report — 2026-12-09 (Firefox research pass 7)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Reviewed official Firefox documentation for Fission-aware storage actor ownership, IndexedDB lifecycle/deletion, LocalStorage versus IndexedDB responsiveness, and IndexedDB performance testing.
+- Added process-boundary, asynchronous operation, blocked deletion and test-strategy findings to `ENGINE_RESEARCH.md`.
+- Clarified that DevTools watcher placement is evidence about inspection architecture only; it is not treated as a complete runtime ownership map.
+- No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
+- No CI run is required for this docs-only research update unless GitHub starts one.
+- Next: inspect native source and tests for DOM Storage, QuotaManager, IndexedDB transaction/actor behavior, cookies and Necko cache context; then continue rendering, JS, networking, media, fonts/Thai and accessibility.
+- No failed implementation attempts recorded.
