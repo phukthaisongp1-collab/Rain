@@ -252,3 +252,44 @@ These source files are inspected only to understand subsystem boundaries and com
 - Review state/reducer/middleware and persistence classes by feature, including history, downloads, media and extensions.
 - Review native engine source/test directories in a subsystem sequence: HTML parser -> DOM/WebIDL -> CSS/Stylo -> layout -> graphics/WebRender -> SpiderMonkey -> networking -> storage/security/process isolation -> media/i18n/accessibility.
 - For each subsystem, record representative source files and test suites reviewed, behavior, dependencies, standards, risks and unresolved questions.
+
+
+## 13. Android UI/UX semantic review — pass 2 (2026-12-09)
+
+Representative files reviewed from the supplied Firefox 161.0.1 decompilation:
+
+### Browser menu
+
+- `BrowserMenuConfiguration.java` defines menu sections and presentation modes rather than one fixed list. The inspected default groups include navigation actions, reader mode, page actions (bookmark, find, desktop site, extensions and an overflow group), browser library destinations (history, bookmarks, downloads, passwords), account/settings and quit.
+- The overflow group includes additional page actions such as translation, page summary, moving between normal/private tabs, broken-site reporting, shortcuts, add-to-home, collections, open-in-app, save-as-PDF and print.
+- Menu sections have IDs and can be reordered/hidden through customized menu information; a required section is retained. This shows the menu is configuration/state-driven and page/context-dependent.
+- Some entries depend on Mozilla accounts, IP protection, remote services, telemetry or other optional integrations. Their appearance in Firefox is not approval to include them in RAIN.
+
+### Toolbar and page controls
+
+- `BrowserToolbarComposable.java` exposes toolbar scrolling behavior and toolbar-position behavior; the actual toolbar is integrated through middleware and a toolbar state/store layer.
+- `BrowserToolbarStore.java` and related action/state classes indicate that toolbar state and interactions are represented separately from the composable UI.
+- `HomeFragment.java` contains separate top and bottom toolbar/navigation compositions, tab-strip integration, toolbar swipe-to-switch behavior, navigation actions and lifecycle handling. RAIN's UI plan must account for toolbar placement and state transitions, not just draw a row of buttons.
+
+### Home and tab tray
+
+- `HomepageKt.java` contains independent homepage sections for bookmarks, collections, recent tabs, recently visited items and top sites, with other optional setup/onboarding content.
+- `TabLayoutKt.java` is a very large composable source output (6,710 lines in this decompilation), with list/grid layout helpers, responsive column calculations, padding/thumbnail sizing and scroll helpers. The tab tray is a substantial UI subsystem.
+- `TabSearchMiddleware.java` filters tabs based on the selected normal/private page, searches both URL and title, flattens grouped tabs for matching, sorts results, and prioritizes a homepage tab item. The exact ranking logic must be reviewed further against the source because the decompiled output can be imperfect.
+- `TabSearchScreenKt.java` separates empty results, individual tab search results, result lists and the overall search screen.
+
+### Settings and private browsing
+
+- `SettingsFragment.java` is a large settings coordinator with preference tree creation, preference click/change handling, authentication/account callbacks and lifecycle observers. It should be decomposed into RAIN-owned settings sections rather than copied as one large class.
+- `PrivateBrowsingFragment.java` has dedicated preference behavior and screenshot-preference handling. Private mode therefore has product settings and OS privacy implications beyond simply using a different tab color.
+
+### Initial RAIN UI implications
+
+1. The Browser menu should be represented as typed sections/actions with context-aware availability, not a hard-coded unstructured list.
+2. Toolbar layout and placement need explicit state, including scrolling and gesture behavior.
+3. The tab tray requires distinct normal/private states, list/grid presentation, grouping, inactive/recent tabs, search and lifecycle handling.
+4. Homepage sections are independent capabilities and should remain configurable; RAIN's current homepage product decisions still take precedence over Firefox's default sections.
+5. Settings, privacy and private-mode controls need their own requirements and security review.
+6. Optional Firefox services (account, IP protection, AI summaries, telemetry, remote recommendations, etc.) are not automatically part of RAIN.
+
+These observations extend the feature inventory only. They do not authorize implementing Firefox's menu contents, copying its visual assets, or adopting its service integrations.
