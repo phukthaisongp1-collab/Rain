@@ -293,3 +293,34 @@ Representative files reviewed from the supplied Firefox 161.0.1 decompilation:
 6. Optional Firefox services (account, IP protection, AI summaries, telemetry, remote recommendations, etc.) are not automatically part of RAIN.
 
 These observations extend the feature inventory only. They do not authorize implementing Firefox's menu contents, copying its visual assets, or adopting its service integrations.
+
+
+## 14. Native Gecko source review — pass 3 (2026-12-09)
+
+The official `mozilla-firefox/firefox` source tree was accessed through its public repository. Representative current source files were reviewed for subsystem boundaries and dependency relationships:
+
+- `parser/html/nsHtml5TreeOpExecutor.cpp`: the HTML tree-operation executor coordinates the HTML5 parser, stream parser, tokenizer and tree builder with document updates, CSS loading, script loading, CSP, docshell and asynchronous scheduling. The parser pipeline is not simply "split tags and build nodes".
+- `dom/base/Document.cpp`: the document implementation is connected to principals/security, storage access, CSS state, script context, events, anti-tracking, content blocking, viewport management and other DOM/platform services. A real DOM implementation is a broad web-platform object model.
+- `layout/style/ServoStyleSet.cpp`: the style set integrates Servo-based style data with CSSOM rule types, document/style roots, fonts, animation, restyle management and layout frame construction. CSS parsing and computed-style resolution must integrate with DOM mutation and layout invalidation.
+- `layout/base/PresShell.cpp`: the presentation shell connects frame construction/reflow, style, DOM, graphics, scrolling, input, refresh scheduling and browser/content-process context.
+- `js/src/frontend/Parser.cpp`: SpiderMonkey's JavaScript parser is documented in the source as a recursive-descent parser for ECMAScript with lexical/semantic feedback; it constructs parse-node trees and performs later tree rewriting/constant folding. This is distinct from bytecode generation and runtime execution.
+- `js/src/vm/Interpreter.cpp`: the interpreter executes bytecode and is coupled to runtime objects, promises, garbage collection and JIT components.
+- `netwerk/protocol/http/nsHttpChannel.cpp`: an HTTP channel participates in cache, cookies, load context, principals, CORS, CSP, service workers, referrer policy, anti-tracking, security and protocol handling.
+- `netwerk/protocol/http/HttpChannelParent.cpp`: parent-side HTTP channel handling also coordinates process IPC, content process context, cache, cookies, redirects, streams and flow control.
+
+### Engineering conclusions from this pass
+
+1. A browser engine is not a linear HTML parser -> renderer pipeline. DOM, CSS, scripts, networking, security, process isolation, storage, events and rendering form a tightly coupled system.
+2. Parser output must be coordinated with script execution and incremental document updates. The order of script execution, style loading and parsing affects visible page behavior.
+3. CSS changes can trigger style invalidation and layout/reflow; rendering is a pipeline with scheduling and partial updates, not a one-time bitmap operation.
+4. JavaScript compatibility requires both a language runtime and host Web APIs/DOM integration. A parser alone is not a JavaScript engine.
+5. Network requests carry security context (origin/principal, cookies, referrer policy, CORS/CSP and service-worker state). A generic HTTP client without browser security semantics is insufficient.
+6. RAIN must design explicit boundaries and asynchronous contracts between these subsystems before choosing implementation language or splitting threads/processes.
+
+These files were reviewed for architecture and subsystem responsibility only. Their implementation code is not copied, translated or adapted into RAIN.
+
+## 15. Archive provenance
+
+- SHA-256 of the supplied ZIP: `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`
+- SHA-256 of the generated per-entry inventory TSV: `dc88b475d53534e6820f4d951d547534054424ba47789c6167464fddc1f8c295`
+- The inventory TSV is kept as a local working artifact and is not committed to the project.
