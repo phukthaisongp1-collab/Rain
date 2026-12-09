@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -106,8 +108,15 @@ class ModuleMessageBus @Inject constructor(
                     val matchesReceiver = receiverModuleId in item.awaitingReceiverIds
                     val matchesType = item.envelope.message::class == messageType
                     if (matchesReceiver && matchesType && deliveredMessageIds.add(item.id)) {
-                        emit(messageType.java.cast(item.envelope.message))
-                        acknowledge(item.id, receiverModuleId)
+                        try {
+                            emit(messageType.java.cast(item.envelope.message))
+                        } finally {
+                            // Terminal Flow operators may cancel upstream immediately after
+                            // receiving a value. Complete the acknowledgement before leaving.
+                            withContext(NonCancellable) {
+                                acknowledge(item.id, receiverModuleId)
+                            }
+                        }
                     }
                 }
             }
