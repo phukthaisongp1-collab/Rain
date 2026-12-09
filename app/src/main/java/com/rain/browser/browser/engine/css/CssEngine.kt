@@ -1,0 +1,686 @@
+package com.rain.browser.browser.engine.css
+
+import com.rain.browser.browser.engine.html.HtmlElement
+import com.rain.browser.browser.engine.html.HtmlNode
+import java.util.IdentityHashMap
+
+enum class CssTokenType {
+    IDENT, AT_KEYWORD, HASH, STRING, NUMBER, WHITESPACE,
+    COLON, SEMICOLON, COMMA, OPEN_BRACE, CLOSE_BRACE,
+    OPEN_BRACKET, CLOSE_BRACKET, OPEN_PAREN, CLOSE_PAREN, DELIM, EOF
+}
+
+data class CssToken(val type: CssTokenType, val value: String, val offset: Int)
+
+class CssParseException(message: String) : IllegalArgumentException(message)
+
+class CssTokenizer(private val source: String) {
+    fun tokenize(): List<CssToken> {
+        val result = mutableListOf<CssToken>()
+        var index = 0
+        while (index < source.length) {
+            val start = index
+            val ch = source[index]
+            when {
+                ch.isWhitespace() -> {
+                    while (index < source.length && source[index].isWhitespace()) index++
+                    result += CssToken(CssTokenType.WHITESPACE, source.substring(start, index), start)
+                }
+                ch == '/' && source.getOrNull(index + 1) == '*' -> {
+                    index += 2
+                    val end = source.indexOf("*/", index)
+                    if (end < 0) throw CssParseException("Unterminated CSS comment at $start.")
+                    index = end + 2
+                }
+                ch == '"' || ch == '\'' -> {
+                    val quote = ch
+                    index++
+                    val value = StringBuilder()
+                    while (index < source.length && source[index] != quote) {
+                        if (source[index] == '\\' && index + 1 < source.length) {
+                            index++
+                        }
+                        value.append(source[index++])
+                    }
+                    if (index >= source.length) throw CssParseException("Unterminated CSS string at $start.")
+                    index++
+                    result += CssToken(CssTokenType.STRING, value.toString(), start)
+                }
+                ch == '@' -> {
+                    index++
+                    val nameStart = index
+                    while (index < source.length && isNameChar(source[index])) index++
+                    result += CssToken(CssTokenType.AT_KEYWORD, source.substring(nameStart, index), start)
+                }
+                ch == '#' -> {
+                    index++
+                    val nameStart = index
+                    while (index < source.length && isNameChar(source[index])) index++
+                    result += CssToken(CssTokenType.HASH, source.substring(nameStart, index), start)
+                }
+                ch.isDigit() || (ch == '.' && source.getOrNull(index + 1)?.isDigit() == true) -> {
+                    index++
+                    while (index < source.length && (source[index].isDigit() || source[index] == '.')) index++
+                    result += CssToken(CssTokenType.NUMBER, source.substring(start, index), start)
+                }
+                isNameStart(ch) || ch == '-' -> {
+                    index++
+                    while (index < source.length && isNameChar(source[index])) index++
+                    result += CssToken(CssTokenType.IDENT, source.substring(start, index), start)
+                }
+                else -> {
+                    index++
+                    val type = when (ch) {
+                        ':' -> CssTokenType.COLON
+                        ';' -> CssTokenType.SEMICOLON
+                        ',' -> CssTokenType.COMMA
+                        '{' -> CssTokenType.OPEN_BRACE
+                        '}' -> CssTokenType.CLOSE_BRACE
+                        '[' -> CssTokenType.OPEN_BRACKET
+                        ']' -> CssTokenType.CLOSE_BRACKET
+                        '(' -> CssTokenType.OPEN_PAREN
+                        ')' -> CssTokenType.CLOSE_PAREN
+                        else -> CssTokenType.DELIM
+                    }
+                    result += CssToken(type, ch.toString(), start)
+                }
+            }
+        }
+        result += CssToken(CssTokenType.EOF, "", source.length)
+        return result
+    }
+
+    private fun isNameStart(ch: Char) = ch.isLetter() || ch == '_' || ch.code >= 0x80
+    private fun isNameChar(ch: Char) = isNameStart(ch) || ch.isDigit() || ch == '-'
+}
+
+data class CssDeclaration(val property: String, val value: String, val important: Boolean)
+
+data class CssStylesheet(val rules: List<CssRule>)
+
+data class CssRule(
+    val selectors: List<CssSelector>,
+    val declarations: List<CssDeclaration>,
+    val sourceOrder: Int
+)
+
+data class CssSpecificity(
+    val inline: Int = 0,
+    val ids: Int = 0,
+    val classes: Int = 0,
+    val types: Int = 0
+) : Comparable<CssSpecificity> {
+    override fun compareTo(other: CssSpecificity): Int =
+        compareValuesBy(this, other, CssSpecificity::inline, CssSpecificity::ids,
+            CssSpecificity::classes, CssSpecificity::types)
+
+    operator fun plus(other: CssSpecificity) = CssSpecificity(
+        inline + other.inline, ids + other.ids, classes + other.classes, types + other.types
+    )
+}
+
+enum class CssCombinator { DESCENDANT, CHILD, ADJACENT_SIBLING, GENERAL_SIBLING }
+
+sealed interface CssSimpleSelector {
+    data class Type(val name: String) : CssSimpleSelector
+    data object Universal : CssSimpleSelector
+    data class Id(val value: String) : CssSimpleSelector
+    data class ClassName(val value: String) : CssSimpleSelector
+    data class Attribute(
+        val name: String,
+        val operator: String?,
+        val value: String?,
+        val insensitive: Boolean
+    ) : CssSimpleSelector
+}
+
+data class CssCompoundSelector(val selectors: List<CssSimpleSelector>)
+data class CssSelector(
+    val compounds: List<CssCompoundSelector>,
+    val combinators: List<CssCombinator>,
+    val specificity: CssSpecificity
+)
+
+class CssSelectorParser(private val source: String) {
+    private var index = 0
+
+    fun parseSelectorList(): List<CssSelector> {
+        val result = mutableListOf<CssSelector>()
+        while (true) {
+            skipWhitespace()
+            if (index >= source.length) break
+            result += parseSelector()
+            skipWhitespace()
+            if (index >= source.length) break
+            expect(',')
+        }
+        if (result.isEmpty()) throw CssParseException("Selector list is empty.")
+        return result
+    }
+
+    private fun parseSelector(): CssSelector {
+        val compounds = mutableListOf<CssCompoundSelector>()
+        val combinators = mutableListOf<CssCombinator>()
+        var specificity = CssSpecificity()
+        compounds += parseCompound().also { specificity += specificityOf(it) }
+
+        while (true) {
+            val hadWhitespace = skipWhitespace()
+            if (index >= source.length || source[index] == ',') break
+            val combinator = when (source[index]) {
+                '>' -> CssCombinator.CHILD.also { index++ }
+                '+' -> CssCombinator.ADJACENT_SIBLING.also { index++ }
+                '~' -> CssCombinator.GENERAL_SIBLING.also { index++ }
+                else -> if (hadWhitespace) CssCombinator.DESCENDANT
+                    else throw CssParseException("Expected a selector combinator at $index.")
+            }
+            skipWhitespace()
+            combinators += combinator
+            val compound = parseCompound()
+            compounds += compound
+            specificity += specificityOf(compound)
+        }
+        return CssSelector(compounds, combinators, specificity)
+    }
+
+    private fun parseCompound(): CssCompoundSelector {
+        val parts = mutableListOf<CssSimpleSelector>()
+        if (index < source.length && source[index] == '*') {
+            parts += CssSimpleSelector.Universal
+            index++
+        } else if (index < source.length && isIdentifierStart(source[index])) {
+            parts += CssSimpleSelector.Type(readIdentifier().lowercase())
+        }
+        while (index < source.length) {
+            when (source[index]) {
+                '#' -> {
+                    index++
+                    parts += CssSimpleSelector.Id(readIdentifier())
+                }
+                '.' -> {
+                    index++
+                    parts += CssSimpleSelector.ClassName(readIdentifier())
+                }
+                '[' -> parts += parseAttribute()
+                ':' -> throw CssParseException("Pseudo-classes and pseudo-elements are outside the B4 initial selector profile.")
+                else -> break
+            }
+        }
+        if (parts.isEmpty()) throw CssParseException("Expected a simple selector at $index.")
+        return CssCompoundSelector(parts)
+    }
+
+    private fun parseAttribute(): CssSimpleSelector.Attribute {
+        expect('[')
+        skipWhitespace()
+        val name = readIdentifier().lowercase()
+        skipWhitespace()
+        var operator: String? = null
+        var value: String? = null
+        var insensitive = false
+        if (index < source.length && source[index] != ']') {
+            operator = listOf("~=", "|=", "^=", "$=", "*=", "=")
+                .firstOrNull { source.startsWith(it, index) }
+                ?: throw CssParseException("Unsupported attribute selector operator at $index.")
+            index += operator.length
+            skipWhitespace()
+            value = if (index < source.length && (source[index] == '"' || source[index] == '\'')) {
+                readString()
+            } else {
+                readIdentifier()
+            }
+            skipWhitespace()
+            if (index < source.length && (source[index] == 'i' || source[index] == 'I' ||
+                    source[index] == 's' || source[index] == 'S')) {
+                insensitive = source[index].equals('i', true)
+                index++
+                skipWhitespace()
+            }
+        }
+        expect(']')
+        return CssSimpleSelector.Attribute(name, operator, value, insensitive)
+    }
+
+    private fun readString(): String {
+        val quote = source[index++]
+        val result = StringBuilder()
+        while (index < source.length && source[index] != quote) {
+            if (source[index] == '\\' && index + 1 < source.length) index++
+            result.append(source[index++])
+        }
+        if (index >= source.length) throw CssParseException("Unterminated attribute selector string.")
+        index++
+        return result.toString()
+    }
+
+    private fun readIdentifier(): String {
+        val start = index
+        val result = StringBuilder()
+        while (index < source.length) {
+            val ch = source[index]
+            if (ch == '\\' && index + 1 < source.length) {
+                index++
+                result.append(source[index++])
+            } else if (ch.isLetterOrDigit() || ch == '-' || ch == '_' || ch.code >= 0x80) {
+                result.append(ch)
+                index++
+            } else break
+        }
+        if (result.isEmpty()) throw CssParseException("Expected an identifier at $start.")
+        return result.toString()
+    }
+
+    private fun skipWhitespace(): Boolean {
+        val start = index
+        while (index < source.length && source[index].isWhitespace()) index++
+        return index > start
+    }
+
+    private fun expect(ch: Char) {
+        if (index >= source.length || source[index] != ch) {
+            throw CssParseException("Expected '$ch' at $index.")
+        }
+        index++
+    }
+
+    private fun isIdentifierStart(ch: Char) = ch.isLetter() || ch == '_' || ch == '-' || ch.code >= 0x80
+
+    private fun specificityOf(compound: CssCompoundSelector): CssSpecificity =
+        compound.selectors.fold(CssSpecificity()) { total, selector ->
+            total + when (selector) {
+                is CssSimpleSelector.Id -> CssSpecificity(ids = 1)
+                is CssSimpleSelector.ClassName, is CssSimpleSelector.Attribute -> CssSpecificity(classes = 1)
+                is CssSimpleSelector.Type -> CssSpecificity(types = 1)
+                CssSimpleSelector.Universal -> CssSpecificity()
+            }
+        }
+}
+
+class CssParser {
+    fun parseStylesheet(source: String): CssStylesheet {
+        val rules = mutableListOf<CssRule>()
+        var index = 0
+        var order = 0
+        while (index < source.length) {
+            index = skipTrivia(source, index)
+            if (index >= source.length) break
+            if (source[index] == '@') {
+                index = skipAtRule(source, index)
+                continue
+            }
+            val open = findTopLevel(source, index, '{')
+            if (open < 0) break
+            val close = findMatchingBrace(source, open)
+            if (close < 0) throw CssParseException("Unterminated CSS rule block at $open.")
+            val selectorText = source.substring(index, open).trim()
+            val declarations = parseDeclarations(source.substring(open + 1, close))
+            if (selectorText.isNotEmpty() && declarations.isNotEmpty()) {
+                rules += CssRule(CssSelectorParser(selectorText).parseSelectorList(), declarations, order++)
+            }
+            index = close + 1
+        }
+        return CssStylesheet(rules)
+    }
+
+    fun parseDeclarations(source: String): List<CssDeclaration> {
+        val result = mutableListOf<CssDeclaration>()
+        for (segment in splitTopLevel(source, ';')) {
+            val colon = findTopLevel(segment, 0, ':')
+            if (colon <= 0) continue
+            val property = stripComments(segment.substring(0, colon)).trim().lowercase()
+            if (property.isEmpty() || property.startsWith("--")) continue
+            var value = stripComments(segment.substring(colon + 1)).trim()
+            if (value.isEmpty()) continue
+            val important = IMPORTANT_SUFFIX.containsMatchIn(value)
+            if (important) value = value.replace(IMPORTANT_SUFFIX, "").trim()
+            if (property.matches(Regex("-?[a-zA-Z_][a-zA-Z0-9_-]*"))) {
+                result += CssDeclaration(property, value, important)
+            }
+        }
+        return result
+    }
+
+    private fun skipTrivia(text: String, start: Int): Int {
+        var index = start
+        while (index < text.length) {
+            if (text[index].isWhitespace()) index++
+            else if (text.startsWith("/*", index)) {
+                val end = text.indexOf("*/", index + 2)
+                if (end < 0) throw CssParseException("Unterminated CSS comment at $index.")
+                index = end + 2
+            } else break
+        }
+        return index
+    }
+
+    private fun skipAtRule(text: String, start: Int): Int {
+        var index = start
+        var quote: Char? = null
+        var depth = 0
+        while (index < text.length) {
+            val ch = text[index]
+            if (quote != null) {
+                if (ch == '\\') index++
+                else if (ch == quote) quote = null
+            } else when {
+                ch == '"' || ch == '\'' -> quote = ch
+                text.startsWith("/*", index) -> {
+                    val end = text.indexOf("*/", index + 2)
+                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    index = end + 1
+                }
+                ch == '{' -> depth++
+                ch == '}' -> {
+                    depth--
+                    if (depth <= 0) return index + 1
+                }
+                ch == ';' && depth == 0 -> return index + 1
+            }
+            index++
+        }
+        return index
+    }
+
+    private fun findTopLevel(text: String, start: Int, target: Char): Int {
+        var quote: Char? = null
+        var parens = 0
+        var brackets = 0
+        var index = start
+        while (index < text.length) {
+            val ch = text[index]
+            if (quote != null) {
+                if (ch == '\\') index++
+                else if (ch == quote) quote = null
+            } else when {
+                text.startsWith("/*", index) -> {
+                    val end = text.indexOf("*/", index + 2)
+                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    index = end + 1
+                }
+                ch == '"' || ch == '\'' -> quote = ch
+                ch == '(' -> parens++
+                ch == ')' -> parens = (parens - 1).coerceAtLeast(0)
+                ch == '[' -> brackets++
+                ch == ']' -> brackets = (brackets - 1).coerceAtLeast(0)
+                ch == target && parens == 0 && brackets == 0 -> return index
+            }
+            index++
+        }
+        return -1
+    }
+
+    private fun findMatchingBrace(text: String, open: Int): Int {
+        var depth = 1
+        var quote: Char? = null
+        var index = open + 1
+        while (index < text.length) {
+            val ch = text[index]
+            if (quote != null) {
+                if (ch == '\\') index++
+                else if (ch == quote) quote = null
+            } else when {
+                text.startsWith("/*", index) -> {
+                    val end = text.indexOf("*/", index + 2)
+                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    index = end + 1
+                }
+                ch == '"' || ch == '\'' -> quote = ch
+                ch == '{' -> depth++
+                ch == '}' -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+            }
+            index++
+        }
+        return -1
+    }
+
+    private fun splitTopLevel(text: String, delimiter: Char): List<String> {
+        val parts = mutableListOf<String>()
+        var start = 0
+        var quote: Char? = null
+        var parens = 0
+        var brackets = 0
+        var index = 0
+        while (index < text.length) {
+            val ch = text[index]
+            if (quote != null) {
+                if (ch == '\\') index++
+                else if (ch == quote) quote = null
+            } else when {
+                text.startsWith("/*", index) -> {
+                    val end = text.indexOf("*/", index + 2)
+                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    index = end + 1
+                }
+                ch == '"' || ch == '\'' -> quote = ch
+                ch == '(' -> parens++
+                ch == ')' -> parens = (parens - 1).coerceAtLeast(0)
+                ch == '[' -> brackets++
+                ch == ']' -> brackets = (brackets - 1).coerceAtLeast(0)
+                ch == delimiter && parens == 0 && brackets == 0 -> {
+                    parts += text.substring(start, index)
+                    start = index + 1
+                }
+            }
+            index++
+        }
+        parts += text.substring(start)
+        return parts
+    }
+
+    private fun stripComments(value: String): String {
+        val output = StringBuilder()
+        var quote: Char? = null
+        var index = 0
+        while (index < value.length) {
+            val ch = value[index]
+            if (quote != null) {
+                output.append(ch)
+                if (ch == '\\' && index + 1 < value.length) output.append(value[++index])
+                else if (ch == quote) quote = null
+            } else if (ch == '"' || ch == '\'') {
+                quote = ch
+                output.append(ch)
+            } else if (value.startsWith("/*", index)) {
+                val end = value.indexOf("*/", index + 2)
+                if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                output.append(' ')
+                index = end + 1
+            } else output.append(ch)
+            index++
+        }
+        return output.toString()
+    }
+
+    companion object {
+        private val IMPORTANT_SUFFIX = Regex("""\s*!important\s*$""", RegexOption.IGNORE_CASE)
+    }
+}
+
+private data class Candidate(
+    val declaration: CssDeclaration,
+    val specificity: CssSpecificity,
+    val order: Int
+)
+
+data class CssComputedStyle(val properties: Map<String, String>) {
+    operator fun get(property: String): String? = properties[property.lowercase()]
+}
+
+class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
+    private data class CacheEntry(val parentProperties: Map<String, String>, val style: CssComputedStyle)
+
+    private val cache = IdentityHashMap<HtmlElement, CacheEntry>()
+    var invalidationCount: Long = 0
+        private set
+
+    fun computeStyle(element: HtmlElement, parentStyle: CssComputedStyle? = null): CssComputedStyle {
+        val parentProperties = parentStyle?.properties.orEmpty()
+        cache[element]?.let { if (it.parentProperties == parentProperties) return it.style }
+
+        val winners = linkedMapOf<String, Candidate>()
+        var order = 0
+        for (sheet in stylesheets) {
+            for (rule in sheet.rules) {
+                if (rule.selectors.any { matches(it, element) }) {
+                    val specificity = rule.selectors.filter { matches(it, element) }
+                        .maxOfOrNull { it.specificity } ?: CssSpecificity()
+                    for (declaration in rule.declarations) {
+                        applyCandidate(winners, declaration, specificity, order++)
+                    }
+                }
+            }
+        }
+        parseInlineStyle(element.getAttribute("style")).forEach { declaration ->
+            applyCandidate(winners, declaration, CssSpecificity(inline = 1), order++)
+        }
+
+        val properties = linkedMapOf<String, String>()
+        for ((name, candidate) in winners) {
+            val value = candidate.declaration.value
+            when (value.lowercase()) {
+                "inherit" -> parentProperties[name]?.let { properties[name] = it }
+                "initial" -> Unit
+                "unset" -> if (name in INHERITED_PROPERTIES) {
+                    parentProperties[name]?.let { properties[name] = it }
+                }
+                "revert" -> Unit
+                else -> properties[name] = value
+            }
+        }
+        for (name in INHERITED_PROPERTIES) {
+            if (name !in properties) parentProperties[name]?.let { properties[name] = it }
+        }
+        return CssComputedStyle(properties.toMap()).also {
+            cache[element] = CacheEntry(parentProperties.toMap(), it)
+        }
+    }
+
+    fun invalidateElement(element: HtmlElement) {
+        cache.remove(element)
+        invalidationCount++
+    }
+
+    fun invalidateSubtree(root: HtmlNode) {
+        fun visit(node: HtmlNode) {
+            if (node is HtmlElement) cache.remove(node)
+            node.children.forEach(::visit)
+        }
+        visit(root)
+        invalidationCount++
+    }
+
+    fun invalidateAfterAttributeChange(element: HtmlElement) {
+        invalidateSubtree(element.parent ?: element)
+    }
+
+    fun invalidateAfterChildListChange(parent: HtmlNode) {
+        invalidateSubtree(parent)
+    }
+
+    fun invalidateAll() {
+        cache.clear()
+        invalidationCount++
+    }
+
+    private fun parseInlineStyle(value: String?): List<CssDeclaration> =
+        value?.let { CssParser().parseDeclarations(it) }.orEmpty()
+
+    private fun applyCandidate(
+        winners: MutableMap<String, Candidate>,
+        declaration: CssDeclaration,
+        specificity: CssSpecificity,
+        order: Int
+    ) {
+        val candidate = Candidate(declaration, specificity, order)
+        val previous = winners[declaration.property]
+        val wins = previous == null ||
+            (declaration.important && !previous.declaration.important) ||
+            (declaration.important == previous.declaration.important &&
+                (specificity > previous.specificity ||
+                    (specificity == previous.specificity && order >= previous.order)))
+        if (wins) winners[declaration.property] = candidate
+    }
+
+    private fun matches(selector: CssSelector, element: HtmlElement): Boolean {
+        fun matchAt(partIndex: Int, current: HtmlElement): Boolean {
+            if (!matchesCompound(selector.compounds[partIndex], current)) return false
+            if (partIndex == 0) return true
+            return when (selector.combinators[partIndex - 1]) {
+                CssCombinator.CHILD -> (current.parent as? HtmlElement)?.let {
+                    matchAt(partIndex - 1, it)
+                } == true
+                CssCombinator.DESCENDANT -> {
+                    var ancestor = current.parent as? HtmlElement
+                    var found = false
+                    while (ancestor != null && !found) {
+                        found = matchAt(partIndex - 1, ancestor)
+                        ancestor = ancestor.parent as? HtmlElement
+                    }
+                    found
+                }
+                CssCombinator.ADJACENT_SIBLING -> previousElementSibling(current)?.let {
+                    matchAt(partIndex - 1, it)
+                } == true
+                CssCombinator.GENERAL_SIBLING -> {
+                    var sibling = previousElementSibling(current)
+                    var found = false
+                    while (sibling != null && !found) {
+                        found = matchAt(partIndex - 1, sibling)
+                        sibling = previousElementSibling(sibling)
+                    }
+                    found
+                }
+            }
+        }
+        return matchAt(selector.compounds.lastIndex, element)
+    }
+
+    private fun matchesCompound(compound: CssCompoundSelector, element: HtmlElement): Boolean =
+        compound.selectors.all { selector ->
+            when (selector) {
+                CssSimpleSelector.Universal -> true
+                is CssSimpleSelector.Type -> element.tagName.equals(selector.name, true)
+                is CssSimpleSelector.Id -> element.getAttribute("id") == selector.value
+                is CssSimpleSelector.ClassName ->
+                    element.getAttribute("class")?.split(Regex("\\s+"))?.contains(selector.value) == true
+                is CssSimpleSelector.Attribute -> {
+                    val actual = element.getAttribute(selector.name) ?: return@all false
+                    val expected = selector.value
+                    if (selector.operator == null) true
+                    else {
+                        val left = if (selector.insensitive) actual.lowercase() else actual
+                        val right = if (selector.insensitive) expected.orEmpty().lowercase() else expected.orEmpty()
+                        when (selector.operator) {
+                            "=" -> left == right
+                            "~=" -> right.isNotEmpty() && left.split(Regex("\\s+")).contains(right)
+                            "|=" -> left == right || left.startsWith("$right-")
+                            "^=" -> right.isNotEmpty() && left.startsWith(right)
+                            "$=" -> right.isNotEmpty() && left.endsWith(right)
+                            "*=" -> right.isNotEmpty() && left.contains(right)
+                            else -> false
+                        }
+                    }
+                }
+            }
+        }
+
+    private fun previousElementSibling(element: HtmlElement): HtmlElement? {
+        val siblings = element.parent?.children ?: return null
+        val index = siblings.indexOf(element)
+        if (index <= 0) return null
+        return siblings.subList(0, index).asReversed().firstOrNull { it is HtmlElement } as? HtmlElement
+    }
+
+    companion object {
+        private val INHERITED_PROPERTIES = setOf(
+            "color", "cursor", "direction", "font", "font-family", "font-size",
+            "font-style", "font-variant", "font-weight", "letter-spacing",
+            "line-height", "list-style", "list-style-image", "list-style-position",
+            "list-style-type", "text-align", "text-indent", "text-transform",
+            "visibility", "white-space", "word-spacing", "writing-mode"
+        )
+    }
+}
