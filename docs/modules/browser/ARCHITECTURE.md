@@ -1,7 +1,7 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: DRAFT 0.2 — B2 architecture proposal; requires owner review; not an implementation specification yet
+- Status: DRAFT 0.3 — owner approved isolated-renderer direction; detailed implementation specification remains under B2 review
 - Owner decision: 2026-12-09 — RAIN will build its own Browser Engine; Firefox is a reference for capabilities and behavior, not a source-code base.
 - Related research: `ENGINE_RESEARCH.md`
 - No engine code or dependency is approved by this draft.
@@ -265,7 +265,7 @@ No Gradle, manifest, dependency, source-code or workflow changes are made by thi
 - Keep one authoritative state owner per page/document. Cross-thread messages are immutable, typed commands/results with sequence IDs and cancellation.
 - Profile parsing, style, layout, raster, GC and memory before considering native acceleration. Any native transition is a separate proposal with benchmarks and security/license review.
 
-This is a recommendation for owner review, not permission to add dependencies or native toolchains.
+Owner decision recorded 2026-12-09: Kotlin/JVM 17 + Android SDK is the selected initial implementation direction. This does not authorize new dependencies or native toolchains.
 
 ## 13. Process, thread and content-isolation model
 
@@ -296,7 +296,7 @@ Android isolated renderer service process (untrusted-content side)
   no direct filesystem, app-secret, credential or unrestricted network access
 ```
 
-The target is an isolated renderer service declared with Android's isolated-process facility, but this requires revisiting the Core single-process constraint and explicitly approving manifest/service/IPC changes. No such service is added by this document.
+Owner decision recorded 2026-12-09: use an Android isolated renderer service for untrusted web content, with Browser Host/Core in the primary app process. This is a narrow Browser-only exception to the original one-process baseline, not a general multi-process Core framework. The decision authorizes architecture/documentation work only; no manifest, service or IPC implementation is added by this document.
 
 ### 13.3 Responsibilities and security boundary
 
@@ -321,7 +321,7 @@ The target is an isolated renderer service declared with Android's isolated-proc
 
 ### 13.5 Required gate
 
-Until the owner resolves the single-process versus isolated-renderer conflict, only isolated test fixtures and non-production architecture/prototype work may proceed. Do not claim that a thread, coroutine or Kotlin object boundary is a security sandbox. Do not expose arbitrary public websites to an untrusted renderer as a production feature without an approved and tested isolation model.
+The owner has resolved the architectural direction in favor of an isolated renderer. Production implementation remains gated until detailed IPC/security/lifecycle contracts, Core impact review and implementation scope are completed and approved. Do not claim that a thread, coroutine or Kotlin object boundary is a security sandbox. Do not expose arbitrary public websites to an untrusted renderer as a production feature without an approved and tested isolation model.
 
 ## 14. Engine subsystem contracts and data flow
 
@@ -406,8 +406,8 @@ B2 establishes the measurement contract:
 
 ### B2 acceptance checklist
 - [ ] Product / Engine / Core / module boundaries and public Engine API are stable.
-- [ ] Language/toolchain choice is reviewed and approved.
-- [ ] Single-process constraint versus isolated-renderer target is explicitly resolved by the owner.
+- [x] Language/toolchain direction reviewed: Kotlin/JVM 17 + Android SDK; implementation remains subject to B2 detailed-design and scope gates.
+- [x] Owner resolved the conflict on 2026-12-09: isolated Android Renderer Process, with a Browser-only exception; recorded in CORE_PLAN.md.
 - [ ] Process, IPC, thread, lifecycle, crash and content-isolation contracts are specified.
 - [ ] Initial compatibility profiles and excluded capabilities are accepted.
 - [ ] Network, storage, rendering and JavaScript security boundaries are internally consistent.
@@ -415,4 +415,16 @@ B2 establishes the measurement contract:
 - [ ] Test strategy, dependency policy, licensing and risks are accepted.
 - [ ] No unresolved critical contradiction remains between BROWSER_PLAN.md, ARCHITECTURE.md and CORE_PLAN.md.
 
-B2 remains REVIEW/TODO until the owner has reviewed this proposal and the checklist is satisfied. No production Engine code is authorized by this draft.
+B2 remains DOING/REVIEW until the remaining architecture checklist is satisfied and the owner accepts the complete implementation specification. The isolated-renderer direction is approved, but no production Engine code is authorized by this draft.
+
+
+## 19. Owner decision record — 2026-12-09
+
+- Decision: APPROVED direction A — Android Isolated Process for the untrusted Browser Renderer; Browser Host and Core remain in the primary application process.
+- Scope: Browser Renderer only. This is a narrow exception to the Core one-process baseline, not a general Core multi-process framework.
+- Language/toolchain direction: Kotlin/JVM 17 + Android SDK for the initial Engine baseline; no native toolchain or new dependency approved.
+- Authorized now: architecture design and documentation updates, including recording the bounded exception in CORE_PLAN.md.
+- Not authorized by this decision: production Engine implementation, AndroidManifest/service/IPC changes, Core contract changes, Gradle/dependency changes, workflow/scripts, updater/signing/release changes, PR merge or APK publication.
+- Required before implementation: detailed IPC schema/versioning and validation; capability and credential boundary; Binder size limits and streaming/FD handle design; service binding/reconnection and renderer crash recovery; lifecycle, cancellation and stale-generation rules; memory/CPU limits; permission/network/storage broker contract; security, integration, lifecycle and adversarial IPC tests; exact Core and manifest impact diff.
+- Security invariants: renderer is untrusted; no direct privileged network/filesystem access; no Cookie, Authorization, Token, Referer or raw credentials cross IPC; Browser Host validates every request; all IPC inputs are bounded and hostile by default.
+- Approval does not claim that Android sandboxing has been implemented or tested.
