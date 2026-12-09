@@ -1,9 +1,21 @@
 package com.rain.browser.browser.engine.ipc;
 
+import android.os.ParcelFileDescriptor;
+import com.rain.browser.browser.engine.ipc.IRendererStreamCallback;
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope;
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo;
 
 interface IRainRendererService {
     RendererProtocolInfo negotiateSession(in RendererProtocolEnvelope hello);
     void validateEnvelope(in RendererProtocolEnvelope message);
+    int getProcessId();
+
+    oneway void receiveStream(
+        in RendererProtocolEnvelope message,
+        in ParcelFileDescriptor stream,
+        int maxBytes,
+        IRendererStreamCallback callback
+    );
+
+    oneway void cancelStream(in RendererProtocolEnvelope message);
 }
