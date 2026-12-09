@@ -20,7 +20,9 @@ sealed class HtmlNode {
         get() = mutableChildren.joinToString(separator = "") { it.textContent }
         set(value) {
             if (!canHaveChildren) return
-            mutableChildren.clear()
+            while (mutableChildren.isNotEmpty()) {
+                removeChild(mutableChildren.last())
+            }
             appendChild(HtmlText(value))
         }
 

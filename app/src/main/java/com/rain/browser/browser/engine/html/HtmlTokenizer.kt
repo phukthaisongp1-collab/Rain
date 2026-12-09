@@ -25,7 +25,7 @@ internal class HtmlTokenizer(
         if (position >= input.length) return counted(HtmlToken.Eof)
 
         rawTextTag?.let { tag ->
-            val closing = input.indexOf("</$tag", startIndex = position, ignoreCase = true)
+            val closing = findRawTextClosing(tag)
             if (closing < 0) {
                 val text = input.substring(position)
                 position = input.length
@@ -57,6 +57,22 @@ internal class HtmlTokenizer(
         return counted(HtmlToken.Text("<"))
     }
 
+    private fun findRawTextClosing(tag: String): Int {
+        var candidate = input.indexOf("</$tag", startIndex = position, ignoreCase = true)
+        while (candidate >= 0) {
+            val afterName = candidate + tag.length + 2
+            if (afterName >= input.length ||
+                input[afterName].isWhitespace() ||
+                input[afterName] == '>' ||
+                input[afterName] == '/'
+            ) {
+                return candidate
+            }
+            candidate = input.indexOf("</$tag", startIndex = afterName, ignoreCase = true)
+        }
+        return -1
+    }
+
     private fun readComment(): HtmlToken {
         position += 4
         val end = input.indexOf("-->", position)
@@ -86,6 +102,9 @@ internal class HtmlTokenizer(
         val start = position
         while (position < input.length && input[position].isTagNameCharacter()) position++
         val name = input.substring(start, position).lowercase()
+        if (name.length > limits.maxNameLength) {
+            throw HtmlParseException("Tag name exceeds configured limit.")
+        }
         skipUntilTagEnd()
         return if (name.isEmpty()) counted(HtmlToken.Text("</"))
         else counted(HtmlToken.EndTag(name))
@@ -96,6 +115,9 @@ internal class HtmlTokenizer(
         val nameStart = position
         while (position < input.length && input[position].isTagNameCharacter()) position++
         val name = input.substring(nameStart, position).lowercase()
+        if (name.length > limits.maxNameLength) {
+            throw HtmlParseException("Tag name exceeds configured limit.")
+        }
         val attributes = linkedMapOf<String, String>()
         var selfClosing = false
 

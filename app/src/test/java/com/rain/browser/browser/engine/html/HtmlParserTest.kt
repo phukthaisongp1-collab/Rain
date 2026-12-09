@@ -47,7 +47,7 @@ class HtmlParserTest {
 
     @Test
     fun recognizesCommentsDoctypeAndVoidElements() {
-        val document = parse("<!doctype html><!--note--><img src='x'><br>")
+        val document = parse("<!doctype html><body><!--note--><img src='x'><br>")
         assertTrue(document.children.first() is HtmlDoctype)
         val body = findFirst(document, "body")
         assertTrue(body?.children?.any { it is HtmlComment } == true)
@@ -68,6 +68,15 @@ class HtmlParserTest {
         assertEquals("two", paragraphs[1].textContent)
         assertEquals("a", items[0].textContent)
         assertEquals("b", items[1].textContent)
+    }
+
+    @Test
+    fun preservesTitleAndStyleContentInsideHead() {
+        val document = parse("<title>RAIN &amp; Browser</title><style>.x { color: red; }</style><p>body</p>")
+
+        assertEquals("RAIN & Browser", findFirst(document, "title")?.textContent)
+        assertTrue(findFirst(document, "style")?.textContent?.contains("color: red") == true)
+        assertEquals("body", findFirst(document, "p")?.textContent)
     }
 
     @Test

@@ -206,8 +206,13 @@ private class HtmlTreeBuilder(
                 setOf("h1", "h2", "h3", "h4", "h5", "h6")
             else -> emptySet()
         }
-        if (closeCurrent.isEmpty()) return
-        val index = openElements.indexOfLast { it.tagName in closeCurrent }
+        val effectiveClose = if (incomingTag in BLOCK_TAGS) {
+            closeCurrent + "p"
+        } else {
+            closeCurrent
+        }
+        if (effectiveClose.isEmpty()) return
+        val index = openElements.indexOfLast { it.tagName in effectiveClose }
         if (index >= 0) {
             while (openElements.size > index) openElements.removeAt(openElements.lastIndex)
         }
@@ -261,6 +266,11 @@ private class HtmlTreeBuilder(
         )
         private val HEAD_CONTENT_TAGS = setOf(
             "base", "link", "meta", "title", "style", "script", "noscript",
+        )
+        private val BLOCK_TAGS = setOf(
+            "address", "article", "aside", "blockquote", "div", "dl", "fieldset",
+            "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+            "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul",
         )
     }
 }
