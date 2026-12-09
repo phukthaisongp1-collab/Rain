@@ -609,3 +609,66 @@ This pass deepened the official-source review of how Firefox divides storage wor
 - IndexedDB performance testing and Raptor/Browsertime: https://firefox-source-docs.mozilla.org/testing/perfdocs/IndexedDB.html
 - Gecko multi-process architecture and asynchronous IPC: https://firefox-source-docs.mozilla.org/overview/gecko.html
 - Storage API implementation areas and DOM storage ownership: https://firefox-source-docs.mozilla.org/dom/workersAndStorage/index.html
+
+
+## 27. Storage implementation boundaries and security review — pass 8 (2026-12-09)
+
+This pass re-audited the supplied Android archive for storage-related implementation evidence and cross-checked Mozilla's current source-tree ownership, networking review guidance, IPC model and performance documentation. It does not claim to inspect Gecko native source from the APK: the archive contains compiled native libraries, and the targeted native source paths are absent.
+
+### Archive evidence and limits
+
+Reviewed exact archive paths:
+
+- `org/mozilla/fenix/settings/deletebrowsingdata/DefaultDeleteBrowsingDataController.java`
+- `org/mozilla/fenix/settings/deletebrowsingdata/DefaultDeleteBrowsingDataController$deleteCookiesAndSiteData$2.java`
+- `org/mozilla/fenix/settings/deletebrowsingdata/DefaultDeleteBrowsingDataController$deleteCachedFiles$2.java`
+- `org/mozilla/fenix/nimbus/ThirdPartyCookieBlocking.java`
+- `mozilla/components/browser/state/engine/middleware/EngineDelegateMiddleware$clearData$1.java`
+- `org/mozilla/fenix/settings/trustpanel/middleware/TrustPanelMiddleware$clearSiteData$1.java`
+
+Observed:
+
+- The Android browsing-data controller delegates cleanup through the generic Engine/DataCleanable abstraction. Its cookie/site-data and cached-file coroutine wrappers invoke separate Engine clear-data calls. The integer bitmasks in decompiled output are deliberately not decoded into category names because the matching enum/constants were not established from authoritative source in this pass.
+- The cached-files path also requests deletion of the translation language-model cache through a separate Engine translation-model API. This demonstrates that the product-level “clear cached files” action may coordinate more than one Engine-owned cache, but does not prove the exact user-visible category mapping.
+- The third-party-cookie configuration object exposes separate enabled, enabled-normal and enabled-private values. Its decompiled defaults report overall=false, normal=false and private=true. Treat this strictly as the archive's captured configuration defaults, not a permanent Firefox policy or a recommendation for RAIN.
+- The site trust-panel clear action supplies a base-domain string to Engine cleanup, then proceeds with UI dismissal. Decompiled coroutine flow is insufficient to prove that every native deletion is complete before the dialog closes.
+- The archive contains no readable `QuotaManager`, `ActorsParent.cpp`, `CookieService.cpp`, `CookieJarSettings`, `DOMStorage`, `OriginAttributes` or `HttpChannelChild.cpp` source paths. It also contains no IndexedDB implementation source tree. This is consistent with the archive being an Android APK/decompilation bundle, not a Gecko source checkout.
+
+### Official Mozilla source-tree and security findings
+
+- Mozilla's ownership directory identifies Quota Manager as the centralized quota-tracked storage manager and StorageManager implementation, with source under `dom/quota/**` and `dom/simpledb/**`. The local/session storage implementation is separately identified under `dom/localstorage/**` and `dom/storage/**`. These are useful source-navigation boundaries, not a substitute for reading those files and tests.
+- Mozilla's DOM Workers & Storage code-style page lists distinct implementation areas for `dom/indexedDB`, `dom/localstorage`, `dom/quota`, `dom/serviceworkers` and `dom/workers`. This confirms that storage is spread across coordinated subsystems rather than one monolithic database layer.
+- Necko review guidance explicitly treats the content process as untrusted: values arriving from child processes must be validated/recomputed in the parent; security-sensitive keys must include OriginAttributes; principals should be used for security checks rather than trusting a URI string; anonymous requests must not reuse connections that carry cookies.
+- IPDL defines typed parent/child actor endpoints bound to specific threads/processes and predeclared messages. This reinforces that process boundaries are explicit contracts, not ordinary in-process method calls.
+- Mozilla's Android simpleperf example shows QuotaManager initialization walking per-origin storage metadata on a dedicated QuotaManager IO thread. The example also demonstrates that profile growth can make startup work scale with the number of stored origins. This is a measured case study, not a universal performance guarantee.
+- Mozilla's IPC documentation describes shutdown as phased; QuotaManager shutdown is a distinct late phase and may be IO-heavy/hang-prone. RAIN must therefore design deterministic storage shutdown and not rely on abrupt process termination as normal cleanup.
+
+### RAIN design implications
+
+1. Separate the storage facade from concrete stores: Cookie Jar, HTTP Cache, Web Storage, IndexedDB, Cache Storage, Service Worker storage and Quota Manager need explicit ownership and interfaces.
+2. A shared immutable request/security context must be created by trusted navigation code and propagated to network/storage owners. Content-controlled messages cannot choose arbitrary origin, partition or storage identity.
+3. Parent/privileged code must validate every security-relevant identity and operation received from a content process. Never trust a child-provided origin string or origin identifier without binding it to the sender's principal/context.
+4. Cookie handling must be request-context aware. Anonymous/no-cookie requests must not be allowed to ride a connection that carries authenticated cookie state; cookie policy must be enforced in the network owner, not only in UI preferences.
+5. Quota accounting and eviction need explicit budgets, per-origin usage accounting, safe locking, cancellation and observable failure. Avoid a startup design that scans every origin synchronously on the UI or Engine main thread.
+6. Storage shutdown needs an ordered lifecycle: stop new work, settle/cancel transactions, flush durable state, close databases and actors, then release profile resources. Crash recovery must handle incomplete writes.
+7. Cache deletion, cookie deletion, site storage deletion and translation-model cache deletion are separate operations. RAIN's clear-data UI must name scopes precisely and report success only after the owning subsystem confirms completion.
+8. The captured Firefox third-party-cookie defaults must not be copied as a RAIN policy. RAIN's cookie policy needs a separate product/security decision and standards review.
+
+### Facts, limitations and unknowns
+
+- Fact: the supplied APK archive exposes Android-level clear-data coordination and a feature-flag object for third-party-cookie modes.
+- Fact: official Mozilla documentation assigns Quota Manager, DOM storage and IndexedDB to distinct source areas and documents defensive parent-side validation for Necko IPC.
+- Fact: Mozilla documents QuotaManager IO and profile shutdown as lifecycle/performance concerns.
+- Limitation: no native Gecko source or native test files were present in the supplied archive; the above native findings come from official documentation, not from decompiling native code.
+- Unknown: exact cookie acceptance/sending algorithm, SameSite/prefix enforcement, connection-pool partitioning, quota eviction rules, IndexedDB transaction locking and recovery, DOM Storage journal format, and Android process ownership. These require a pinned Mozilla source checkout and direct source/test review.
+- No Mozilla code, binaries, resources or product assets have been copied into RAIN.
+
+## 28. Official sources reviewed in pass 8
+
+- Mozilla source ownership map — Quota Manager and local/session storage: https://firefox-source-docs.mozilla.org/mots/index.html
+- DOM Workers & Storage implementation areas: https://firefox-source-docs.mozilla.org/dom/workersAndStorage/CodeStyle.html
+- Necko patch review security guidance: https://firefox-source-docs.mozilla.org/ai-agent-tools/skills/necko-review/SKILL.html
+- IPDL actor/process/thread model: https://firefox-source-docs.mozilla.org/ipc/ipdl.html
+- Android simpleperf example — QuotaManager IO and profile startup: https://firefox-source-docs.mozilla.org/ai-agent-tools/skills/profiler-analysis/references/simpleperf-non-rooted-firefox-startup.html
+- Gecko shutdown phases and QuotaManager shutdown: https://firefox-source-docs.mozilla.org/ipc/proc_shutdown.html
+- Necko networking source/docs map: https://firefox-source-docs.mozilla.org/networking/index.html
