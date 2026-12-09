@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -152,8 +153,7 @@ class RendererIsolatedServiceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = RendererProcessManager(context)
         val first = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
-        val secondPageId = "fedcba9876543210fedcba9876543210"
-        val second = manager.bind(secondPageId).get(15, TimeUnit.SECONDS)
+        val second = manager.bind("fedcba9876543210fedcba9876543210").get(15, TimeUnit.SECONDS)
 
         try {
             assertNotEquals(first.instanceName, second.instanceName)
@@ -206,15 +206,33 @@ class RendererIsolatedServiceTest {
     }
 
     @Test
-    fun binderDeathReconnectsWithNewInstanceSessionAndDocumentGeneration() {
+    fun binderDeathClosesPfdAndReconnectsWithNewSessionAndGeneration() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = RendererProcessManager(context)
         val first = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val streamStarted = CountDownLatch(1)
+        val pipe = ParcelFileDescriptor.createPipe()
 
         try {
+            first.service.receiveStream(
+                streamEnvelope(sequence = 2L, requestId = "77777777777777777777777777777777"),
+                pipe[0],
+                64,
+                30_000L,
+                streamCallback(CompletableFuture(), streamStarted),
+            )
+            pipe[0].close()
+            assertTrue("Renderer did not acquire the PFD stream.", streamStarted.await(10, TimeUnit.SECONDS))
+
             assertNotEquals(Process.myPid(), first.processId)
-            Process.killProcess(first.processId)
+            runCatching { first.service.terminateForTesting() }
             first.deathSignal.get(10, TimeUnit.SECONDS)
+
+            val output = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
+            assertThrows(IOException::class.java) {
+                output.write(byteArrayOf(9))
+            }
+            runCatching { output.close() }
 
             val recovered = manager.reconnect(first).get(15, TimeUnit.SECONDS)
             try {
@@ -228,6 +246,8 @@ class RendererIsolatedServiceTest {
                 manager.close(recovered)
             }
         } finally {
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
             manager.close(first)
         }
     }
@@ -381,14 +401,12 @@ class RendererIsolatedServiceTest {
         val reply = Parcel.obtain()
         try {
             data.writeInterfaceToken("com.rain.browser.browser.engine.ipc.IRainRendererService")
-            data.writeInt(1) // non-null Parcelable marker
+            data.writeInt(1)
             data.writeInt(RendererProtocolEnvelope.PROTOCOL_MAJOR)
             if (oversized) {
                 data.writeByteArray(ByteArray(RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES + 1))
             }
-            assertTrue(
-                binder.transact(IBinder.FIRST_CALL_TRANSACTION + 1, data, reply, 0)
-            )
+            assertTrue(binder.transact(IBinder.FIRST_CALL_TRANSACTION + 1, data, reply, 0))
             try {
                 reply.readException()
             } catch (_: Exception) {
@@ -408,12 +426,18 @@ class RendererIsolatedServiceTest {
             type = RendererMessageType.LOAD_DOCUMENT,
         )
 
-    private fun streamCallback(result: CompletableFuture<StreamResult>) =
-        object : IRendererStreamCallback.Stub() {
-            override fun onStreamComplete(requestId: String?, bytesRead: Long, status: Int) {
-                result.complete(StreamResult(bytesRead, status))
-            }
+    private fun streamCallback(
+        result: CompletableFuture<StreamResult>,
+        started: CountDownLatch? = null,
+    ) = object : IRendererStreamCallback.Stub() {
+        override fun onStreamStarted(requestId: String?) {
+            started?.countDown()
         }
+
+        override fun onStreamComplete(requestId: String?, bytesRead: Long, status: Int) {
+            result.complete(StreamResult(bytesRead, status))
+        }
+    }
 
     private fun assertThrowsRemote(block: () -> Unit) {
         try {

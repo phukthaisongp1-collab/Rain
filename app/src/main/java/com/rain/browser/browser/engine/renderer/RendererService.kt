@@ -2,6 +2,7 @@ package com.rain.browser.browser.engine.renderer
 
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
@@ -83,6 +84,14 @@ class RendererService : Service() {
         override fun getProcessId(): Int {
             requireIsolatedProcess()
             return Process.myPid()
+        }
+
+        override fun terminateForTesting() {
+            requireIsolatedProcess()
+            check(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                "Renderer termination hook is available only in debug builds."
+            }
+            Process.killProcess(Process.myPid())
         }
 
         override fun receiveStream(
@@ -196,6 +205,7 @@ class RendererService : Service() {
     private fun consumeStream(task: StreamTask, maxBytes: Int) {
         var bytesRead = 0L
         var status = RendererStreamStatus.COMPLETE
+        task.notifyStarted()
         try {
             ParcelFileDescriptor.AutoCloseInputStream(task.descriptor).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -244,6 +254,10 @@ class RendererService : Service() {
         private val completed = AtomicBoolean(false)
         @Volatile
         var timeoutFuture: ScheduledFuture<*>? = null
+
+        fun notifyStarted() {
+            runCatching { callback.onStreamStarted(requestId) }
+        }
 
         fun closeDescriptor() {
             if (descriptorClosed.compareAndSet(false, true)) {

@@ -9,6 +9,7 @@ interface IRainRendererService {
     RendererProtocolInfo negotiateSession(in RendererProtocolEnvelope hello);
     void validateEnvelope(in RendererProtocolEnvelope message);
     int getProcessId();
+    void terminateForTesting();
 
     oneway void receiveStream(
         in RendererProtocolEnvelope message,
