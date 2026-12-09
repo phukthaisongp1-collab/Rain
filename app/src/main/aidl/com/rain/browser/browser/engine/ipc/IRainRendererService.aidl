@@ -14,6 +14,7 @@ interface IRainRendererService {
         in RendererProtocolEnvelope message,
         in ParcelFileDescriptor stream,
         int maxBytes,
+        long timeoutMillis,
         IRendererStreamCallback callback
     );
 

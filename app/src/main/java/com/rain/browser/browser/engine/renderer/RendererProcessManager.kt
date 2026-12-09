@@ -37,24 +37,16 @@ class RendererProcessManager(
         val deathSignal = CompletableFuture<Unit>()
         val bound = AtomicBoolean(false)
         val completed = AtomicBoolean(false)
-        val connectionRef = arrayOfNulls<ServiceConnection>(1)
-        val binderRef = arrayOfNulls<IBinder>(1)
-        val deathRecipientRef = arrayOfNulls<IBinder.DeathRecipient>(1)
 
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, serviceBinder: IBinder?) {
-                if (serviceBinder == null || result.isDone) {
-                    return
-                }
+                if (serviceBinder == null || result.isDone) return
                 try {
                     val service = IRainRendererService.Stub.asInterface(serviceBinder)
                     val deathRecipient = IBinder.DeathRecipient {
                         deathSignal.complete(Unit)
                     }
                     serviceBinder.linkToDeath(deathRecipient, 0)
-                    binderRef[0] = serviceBinder
-                    deathRecipientRef[0] = deathRecipient
-
                     val info = service.negotiateSession(
                         RendererProtocolEnvelope(
                             protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
@@ -93,7 +85,7 @@ class RendererProcessManager(
                     } else {
                         close(session)
                     }
-                } catch (failure: Throwable) {
+                } catch (failure: Exception) {
                     if (completed.compareAndSet(false, true)) {
                         result.completeExceptionally(failure)
                     }
@@ -118,8 +110,8 @@ class RendererProcessManager(
                 }
             }
         }
-        connectionRef[0] = connection
 
+        bound.set(true)
         try {
             val accepted = appContext.bindIsolatedService(
                 Intent(appContext, RendererService::class.java),
@@ -129,13 +121,13 @@ class RendererProcessManager(
                 connection,
             )
             if (!accepted) {
+                bound.set(false)
                 result.completeExceptionally(
                     IllegalStateException("Android rejected isolated Renderer binding.")
                 )
-            } else {
-                bound.set(true)
             }
-        } catch (failure: Throwable) {
+        } catch (failure: Exception) {
+            bound.set(false)
             result.completeExceptionally(failure)
         }
 
@@ -154,9 +146,7 @@ class RendererProcessManager(
     }
 
     fun close(session: RendererSession) {
-        if (!session.closed.compareAndSet(false, true)) {
-            return
-        }
+        if (!session.closed.compareAndSet(false, true)) return
         runCatching { session.binder.unlinkToDeath(session.deathRecipient, 0) }
         if (session.bound.compareAndSet(true, false)) {
             runCatching { session.appContext.unbindService(session.connection) }

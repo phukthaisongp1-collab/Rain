@@ -15,6 +15,8 @@ import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,6 +44,7 @@ class RendererService : Service() {
         ArrayBlockingQueue(8),
         ThreadPoolExecutor.AbortPolicy(),
     )
+    private val streamTimeouts = ScheduledThreadPoolExecutor(1)
 
     private val binder = object : IRainRendererService.Stub() {
         override fun negotiateSession(
@@ -86,6 +89,7 @@ class RendererService : Service() {
             message: RendererProtocolEnvelope,
             stream: ParcelFileDescriptor,
             maxBytes: Int,
+            timeoutMillis: Long,
             callback: IRendererStreamCallback,
         ) {
             requireIsolatedProcess()
@@ -101,24 +105,36 @@ class RendererService : Service() {
                 require(maxBytes in 1..RendererStreamStatus.MAX_STREAM_BYTES) {
                     "Stream byte budget is outside the allowed range."
                 }
-                task = StreamTask(message.requestId, stream, callback)
-                check(activeStreams.putIfAbsent(message.requestId, task) == null) {
+                require(timeoutMillis in 1L..RendererStreamStatus.MAX_STREAM_TIMEOUT_MILLIS) {
+                    "Stream timeout is outside the allowed range."
+                }
+
+                val acceptedTask = StreamTask(message.requestId, stream, callback)
+                task = acceptedTask
+                check(activeStreams.putIfAbsent(message.requestId, acceptedTask) == null) {
                     "A stream with this request ID is already active."
                 }
-                streamExecutor.execute { consumeStream(task, maxBytes) }
-            } catch (failure: Throwable) {
+                acceptedTask.timeoutFuture = streamTimeouts.schedule(
+                    { acceptedTask.timeout() },
+                    timeoutMillis,
+                    TimeUnit.MILLISECONDS,
+                )
+                streamExecutor.execute { consumeStream(acceptedTask, maxBytes) }
+            } catch (failure: Exception) {
+                val status = if (failure is RejectedExecutionException) {
+                    RendererStreamStatus.BUSY
+                } else {
+                    RendererStreamStatus.INVALID_REQUEST
+                }
                 if (task != null) {
                     activeStreams.remove(task.requestId, task)
+                    task.cancelTimeout()
                     task.closeDescriptor()
-                    task.complete(0L, RendererStreamStatus.INVALID_REQUEST)
+                    task.complete(0L, status)
                 } else {
                     runCatching { stream.close() }
                     runCatching {
-                        callback.onStreamComplete(
-                            message.requestId,
-                            0L,
-                            RendererStreamStatus.INVALID_REQUEST,
-                        )
+                        callback.onStreamComplete(message.requestId, 0L, status)
                     }
                 }
             }
@@ -133,7 +149,7 @@ class RendererService : Service() {
                 }
                 activeStreams.remove(message.requestId)?.cancel()
             } catch (_: RuntimeException) {
-                // Invalid cancellation is rejected without changing stream state.
+                // Invalid cancellation cannot alter active stream state.
             }
         }
     }
@@ -152,6 +168,7 @@ class RendererService : Service() {
         activeStreams.values.toList().forEach { it.cancel() }
         activeStreams.clear()
         streamExecutor.shutdownNow()
+        streamTimeouts.shutdownNow()
         super.onDestroy()
     }
 
@@ -193,19 +210,19 @@ class RendererService : Service() {
                 }
             }
         } catch (_: IOException) {
-            status = if (task.cancelled.get()) {
-                RendererStreamStatus.CANCELLED
-            } else {
-                RendererStreamStatus.IO_ERROR
+            status = when {
+                task.timedOut.get() -> RendererStreamStatus.TIMEOUT
+                task.cancelled.get() -> RendererStreamStatus.CANCELLED
+                else -> RendererStreamStatus.IO_ERROR
             }
         } catch (_: RuntimeException) {
             status = RendererStreamStatus.IO_ERROR
         } finally {
+            task.cancelTimeout()
             task.closeDescriptor()
             activeStreams.remove(task.requestId, task)
-            if (task.cancelled.get()) {
-                status = RendererStreamStatus.CANCELLED
-            }
+            if (task.cancelled.get()) status = RendererStreamStatus.CANCELLED
+            if (task.timedOut.get()) status = RendererStreamStatus.TIMEOUT
             task.complete(bytesRead, status)
         }
     }
@@ -222,13 +239,25 @@ class RendererService : Service() {
         private val callback: IRendererStreamCallback,
     ) {
         val cancelled = AtomicBoolean(false)
+        val timedOut = AtomicBoolean(false)
         private val descriptorClosed = AtomicBoolean(false)
         private val completed = AtomicBoolean(false)
+        @Volatile
+        var timeoutFuture: ScheduledFuture<*>? = null
 
         fun closeDescriptor() {
             if (descriptorClosed.compareAndSet(false, true)) {
                 runCatching { descriptor.close() }
             }
+        }
+
+        fun cancelTimeout() {
+            timeoutFuture?.cancel(false)
+        }
+
+        fun timeout() {
+            timedOut.set(true)
+            closeDescriptor()
         }
 
         fun cancel() {
