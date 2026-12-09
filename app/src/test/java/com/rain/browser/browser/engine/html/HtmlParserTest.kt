@@ -127,6 +127,30 @@ class HtmlParserTest {
     }
 
     @Test
+    fun rejectsTokenNodeAttributeAndNameResourceLimits() {
+        assertThrows(HtmlParseException::class.java) {
+            HtmlParser(HtmlParserLimits(maxTokens = 2))
+                .parse("<p>x</p>".toByteArray(StandardCharsets.UTF_8))
+        }
+        assertThrows(HtmlParseException::class.java) {
+            HtmlParser(HtmlParserLimits(maxNodes = 3))
+                .parse("<p>x</p>".toByteArray(StandardCharsets.UTF_8))
+        }
+        assertThrows(HtmlParseException::class.java) {
+            HtmlParser(HtmlParserLimits(maxAttributesPerElement = 1))
+                .parse("<p a=1 b=2></p>".toByteArray(StandardCharsets.UTF_8))
+        }
+        assertThrows(HtmlParseException::class.java) {
+            HtmlParser(HtmlParserLimits(maxNameLength = 3))
+                .parse("<long></long>".toByteArray(StandardCharsets.UTF_8))
+        }
+        assertThrows(HtmlParseException::class.java) {
+            HtmlParser(HtmlParserLimits(maxAttributeValueLength = 3))
+                .parse("<p a=long></p>".toByteArray(StandardCharsets.UTF_8))
+        }
+    }
+
+    @Test
     fun deterministicMalformedInputFuzzNeverProducesBrokenParentLinks() {
         val random = Random(0x5241494E)
         val alphabet = charArrayOf('<', '>', '/', '=', '\"', '\'', '&', ';', ' ', 'a', 'b', 'p', 'i', 'm', 'g', '0', '1', '\n')
