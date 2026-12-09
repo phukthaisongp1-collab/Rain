@@ -14,11 +14,21 @@ data class CssToken(val type: CssTokenType, val value: String, val offset: Int)
 
 class CssParseException(message: String) : IllegalArgumentException(message)
 
-class CssTokenizer(private val source: String) {
+class CssTokenizer(
+    private val source: String,
+    private val maxInputChars: Int = 1_048_576,
+    private val maxTokens: Int = 100_000
+) {
+    init {
+        require(maxInputChars > 0 && maxTokens > 0)
+        if (source.length > maxInputChars) throw CssParseException("CSS input exceeds configured character limit.")
+    }
+
     fun tokenize(): List<CssToken> {
         val result = mutableListOf<CssToken>()
         var index = 0
         while (index < source.length) {
+            if (result.size >= maxTokens) throw CssParseException("CSS token count exceeds configured limit.")
             val start = index
             val ch = source[index]
             when {
@@ -296,8 +306,24 @@ class CssSelectorParser(private val source: String) {
         }
 }
 
-class CssParser {
+data class CssParserLimits(
+    val maxInputChars: Int = 1_048_576,
+    val maxRules: Int = 10_000,
+    val maxDeclarations: Int = 50_000,
+    val maxSelectorChars: Int = 4_096,
+    val maxValueChars: Int = 16_384
+) {
+    init {
+        require(maxInputChars > 0 && maxRules > 0 && maxDeclarations > 0)
+        require(maxSelectorChars > 0 && maxValueChars > 0)
+    }
+}
+
+class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
     fun parseStylesheet(source: String): CssStylesheet {
+        if (source.length > limits.maxInputChars) {
+            throw CssParseException("CSS input exceeds configured character limit.")
+        }
         val rules = mutableListOf<CssRule>()
         var index = 0
         var order = 0
@@ -312,9 +338,13 @@ class CssParser {
             if (open < 0) break
             val close = findMatchingBrace(source, open)
             if (close < 0) throw CssParseException("Unterminated CSS rule block at $open.")
-            val selectorText = source.substring(index, open).trim()
+            val selectorText = stripComments(source.substring(index, open)).trim()
+            if (selectorText.length > limits.maxSelectorChars) {
+                throw CssParseException("CSS selector exceeds configured character limit.")
+            }
             val declarations = parseDeclarations(source.substring(open + 1, close))
             if (selectorText.isNotEmpty() && declarations.isNotEmpty()) {
+                if (rules.size >= limits.maxRules) throw CssParseException("CSS rule count exceeds configured limit.")
                 rules += CssRule(CssSelectorParser(selectorText).parseSelectorList(), declarations, order++)
             }
             index = close + 1
@@ -323,6 +353,9 @@ class CssParser {
     }
 
     fun parseDeclarations(source: String): List<CssDeclaration> {
+        if (source.length > limits.maxInputChars) {
+            throw CssParseException("CSS declaration input exceeds configured character limit.")
+        }
         val result = mutableListOf<CssDeclaration>()
         for (segment in splitTopLevel(source, ';')) {
             val colon = findTopLevel(segment, 0, ':')
@@ -333,7 +366,13 @@ class CssParser {
             if (value.isEmpty()) continue
             val important = IMPORTANT_SUFFIX.containsMatchIn(value)
             if (important) value = value.replace(IMPORTANT_SUFFIX, "").trim()
+            if (value.length > limits.maxValueChars) {
+                throw CssParseException("CSS declaration value exceeds configured character limit.")
+            }
             if (property.matches(Regex("-?[a-zA-Z_][a-zA-Z0-9_-]*"))) {
+                if (result.size >= limits.maxDeclarations) {
+                    throw CssParseException("CSS declaration count exceeds configured limit.")
+                }
                 result += CssDeclaration(property, value, important)
             }
         }
