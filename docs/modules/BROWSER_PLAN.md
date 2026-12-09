@@ -1,243 +1,159 @@
-‎แผนงานและตารางติดตาม: โมดูลเบราว์เซอร์ RAIN (SPEC-01)
-‎ไฟล์ใน repo: docs/modules/BROWSER_PLAN.md · เอนจิน: GeckoView · ยึดแกนกลางตาม SPEC-00 · ผู้อนุมัติ: เจ้าของโครงการ · ร่างเมื่อ 2026-12-08
-‎0. วิธีใช้ไฟล์นี้ และการแยกจากงานอื่น
-‎• เอกสารโครงสร้างโค้ดและ Roadmap ที่ใช้คู่กัน: [ARCHITECTURE.md](browser/ARCHITECTURE.md)
-‎• ไฟล์นี้คือความจริงเดียวของ งานโมดูลเบราว์เซอร์เท่านั้น ไม่ปะปนกับ CORE_PLAN.md และแผนของแอปอื่น แอปอื่นที่จะศึกษาให้มีไฟล์แผนของตัวเอง (เช่น docs/modules/<ชื่อ>_PLAN.md หรือ repo แยก ตามที่เจ้าของตัดสิน)
-‎• ใช้ branch ขึ้นต้น feature/browser-, PR แยก, ตารางและ Attempt Log ของไฟล์นี้เท่านั้น ห้ามแก้ไฟล์แผนอื่น (ยกเว้นเพิ่มลิงก์อ้างอิงข้ามไฟล์)
-‎• อ่านไฟล์นี้ทั้งไฟล์ ก่อนเริ่มงานทุกครั้ง อย่าเชื่อความจำ และอัปเดตก่อนจบทุกเซสชัน (commit เอกสาร)
-‎• ลำดับความสำคัญเมื่อขัดกัน: คำตัดสินล่าสุดของเจ้าของ > ไฟล์นี้ > SPEC-00 / CORE_PLAN > โค้ดและผล CI
-‎1. เงื่อนไขเริ่มงาน (Gate)
-‎ห้ามเริ่ม B1 จนกว่าครบทั้ง 3 ข้อ: (1) ขั้น S9 ของแกนเป็น DONE (2) เจ้าของอนุมัติให้เริ่ม (3) เจ้าของตัดสินแล้วว่าแกนจะ merge เข้า main อย่างไร และให้ branch โมดูลแตกจากไหน
-‎2. กติกากันวนซ้ำ (บังคับ)
-‎1.  ทำทีละขั้น ห้ามข้าม ห้ามเริ่มขั้นถัดไปก่อนขั้นปัจจุบันเป็น DONE
-‎2.  สถานะมี 5 ค่า: TODO, DOING, REVIEW, BLOCKED, DONE เป็น DONE ได้เมื่อมี commit + CI Run ID เขียว + หลักฐานตามเกณฑ์
-‎3.  โควตา 3 รอบ ต่อปัญหาเดียวกัน รอบที่ 3 ไม่ผ่านให้ตั้ง BLOCKED หยุดและรายงาน ห้ามรอบที่ 4
-‎4.  ก่อนแก้ซ้ำทุกรอบ ต้องเขียนใน Attempt Log: สาเหตุที่คาด, หลักฐาน, สิ่งที่ต่างจากรอบก่อน เขียนไม่ได้ให้หยุดและรายงาน
-‎5.  ห้ามผ่อนเกณฑ์ ห้ามลบหรือข้าม test ห้ามเพิ่ม timeout/retry เพื่อให้ผ่าน
-‎6.  ห้ามทำนอกขอบเขตของขั้น ห้ามรื้อขั้นที่ DONE แล้ว (เปิดซ้ำได้เมื่อเจ้าของอนุมัติ)
-‎7.  สิ่งที่ยังไม่รู้ให้เขียนว่า 'ยังไม่ยืนยัน' ห้ามเดา และแยก ข้อเท็จจริง / ข้อสันนิษฐาน / สิ่งที่ไม่รู้ ในรายงานเสมอ
-‎8.  พิกัดและเวอร์ชันไลบรารีทุกตัวต้องยืนยันจากแหล่งทางการ แล้วบันทึกวันที่ตรวจในไฟล์นี้ ห้ามจำหรือเดาเวอร์ชัน
-‎9.  หยุดและรายงานทันทีเมื่อ: ติดครบ 3 รอบ, ต้องแก้โค้ดแกน, ต้องแตะระบบอัปเดต/workflow/scripts, ต้องเพิ่ม dependency นอกที่อนุมัติ, ขัดข้อกำหนดตายตัว, หรือ CI ไม่เสถียร
-‎3. ข้อกำหนดตายตัว
-‎• เอนจินคือ GeckoView (เจ้าของตัดสิน 2026-12-08) ไม่ใช้ WebView ของระบบ
-‎• โมดูลเสียบเข้าแกนผ่านสัญญาโมดูลเท่านั้น แกนห้ามรู้จัก GeckoView ห้ามแก้โค้ดแกน ถ้าจำเป็นให้หยุดและเสนอแก้ SPEC-00 แทน
-‎• ห้ามแก้ระบบอัปเดตแอป, Keystore, Signing, Application ID, Release Workflow, workflow, scripts และห้ามเพิ่ม versionCode โดยไม่ได้รับอนุมัติ
-‎• ห้าม merge PR, ห้ามสร้าง tag/Release, ห้าม build candidate APK โดยไม่ได้รับอนุมัติ
-‎• แหล่งไลบรารี: เฉพาะแพ็กเกจทางการของ Mozilla (maven.mozilla.org) การใช้ Mozilla Android Components ต้องขออนุมัติเป็นรายตัวหลัง B1
-‎• ห้ามคัดลอกโค้ดจากไฟล์ที่ถอดรหัส (Firefox-Research) เข้า repo ใช้เป็นแผนที่อ้างอิงเท่านั้น และห้าม commit ไฟล์ zip/APK ของ Firefox ลง repo
-‎• ห้ามพก: Adjust, Sentry, telemetry (Glean), Nimbus experiments และการส่งข้อมูลผู้ใช้ออกนอกเครื่องทุกชนิด ห้ามใช้ชื่อหรือโลโก้ Firefox
-‎• ใบอนุญาต: ไฟล์ MPL 2.0 ที่ดัดแปลงต้องเปิดเผยส่วนนั้น และบันทึกรายการไลบรารีบุคคลที่สามใน docs/licenses/ (NOTICE)
-‎• ABI: arm64-v8a เท่านั้น วัดขนาด APK และเวลา build ทุกขั้นที่เพิ่มไลบรารี รายงานเป็นตัวเลข
-‎• ห้ามส่ง Cookie, Authorization, Token, Referer ผ่านช่องสื่อสารของแกน
-‎• CI ใช้วิธีฟรีเท่านั้น ไม่ลดระดับความปลอดภัย ไม่มี DRM bypass
-‎4. ขอบเขต
-‎เป้าหมายผลิตภัณฑ์ (อนุมัติ 2026-12-09): RAIN Browser ต้องมุ่งสู่ความสามารถและประสบการณ์ใช้งานโดยรวมใกล้เคียง Firefox ครอบคลุม UI, UX, ฟีเจอร์, พฤติกรรมการทำงาน และระบบภายใน โดยศึกษาจาก Firefox เป็นข้อมูลอ้างอิง แล้วออกแบบและเขียน implementation ใหม่ในสถาปัตยกรรม RAIN ห้ามคัดลอกหรือแปลงโค้ด Firefox มาใช้โดยตรง และห้ามใช้ชื่อหรือโลโก้ Firefox
-‎ขอบเขตนี้เป็นเป้าหมายระยะยาว ไม่จำกัดอยู่แค่ MVP B0-B10 เดิม โดยต้องทำ feature inventory และ roadmap แบบเป็นขั้นก่อนขยายการพัฒนา ห้ามอ้างว่ามี feature parity จนกว่าจะมีหลักฐานตรวจรับจริง
-‎MVP ระยะแรก: แสดงหน้าเว็บด้วย GeckoView, หลายแท็บ, นำทาง, แถบที่อยู่และการค้นหา, สิทธิ์ของเว็บ, ส่งสัญญาณว่าพบสื่อในหน้าให้โมดูลอื่น, คืนสถานะแท็บ, ฐานรองรับส่วนเสริม
-‎การเชื่อมต่อโมดูล: Downloader, Player, Offline, Translate และ TTS เป็นเพียงตัวอย่างโมดูลเริ่มต้น ไม่ใช่รายการปิด ต้องออกแบบ Contracts/Message Bus ให้รองรับโมดูลใหม่ในอนาคต โดย Browser ไม่ผูกกับ implementation ของผู้รับ และต้องทำงานได้เมื่อไม่มีผู้รับ
-‎อยู่นอก MVP แรกและเป็นโมดูลแยก: ดาวน์โหลด, เครื่องเล่น, แปลภาษา, อ่านออกเสียง และออฟไลน์ ส่วนบัญชี/ซิงก์, ประวัติ/บุ๊กมาร์กเต็มรูปแบบ และความสามารถ Firefox อื่น ๆ ให้สำรวจใน feature inventory และจัดลำดับ roadmap ไม่ถือว่าถูกตัดออกจากเป้าหมายระยะยาว
-‎5. ตารางติดตามงานหลัก
-‎ขั้น
-‎งาน
-‎สถานะ
-‎Commit
-‎CI Run
-‎หมายเหตุ
-‎B0
-‎ตรวจเงื่อนไขเริ่มงาน (หัวข้อ 1)
-‎DONE
-‎19c4ce7
-‎ไม่ต้องใช้ (ตรวจ gate แบบอ่านอย่างเดียว)
-‎S9 DONE; เจ้าของสั่งเริ่มและรับทราบผล gate; เลือก integration/core-s1-s9 เป็นฐาน; สร้าง feature/browser-firefox-parity; PR #106 ไม่ merge
-‎B1
-‎วิจัยและยืนยันแหล่งไลบรารี (ไม่เขียนโค้ดแอป)
-‎REVIEW
-‎7dbb30e
-‎ไม่พบ CI push run (เอกสารอย่างเดียว; ไม่เปลี่ยน build)
-‎จัดทำ docs/modules/browser/RESEARCH.md; เสนอ GeckoView ARM64 stable 162.0.20261204170453 (89.7 MB AAR ตาม artifact index, MPL-2.0); รออนุมัติ dependency และตรวจ POM/AAR โดยตรง
-‎B2
-‎สัญญาโมดูลเบราว์เซอร์ + 2 จุดเข้า (ยังไม่มี Gecko)
-‎TODO
-‎-
-‎-
-‎
-‎B3
-‎ฝัง GeckoView แสดงหน้าเว็บ 1 หน้า
-‎TODO
-‎-
-‎-
-‎วัดขนาด APK
-‎B4
-‎หลายแท็บและการนำทาง
-‎TODO
-‎-
-‎-
-‎
-‎B5
-‎แถบที่อยู่และการค้นหา
-‎TODO
-‎-
-‎-
-‎
-‎B6
-‎สิทธิ์และ prompts ของเว็บ
-‎TODO
-‎-
-‎-
-‎
-‎B7
-‎สัญญาณพบสื่อในหน้า (ส่งผ่านช่องสื่อสาร)
-‎TODO
-‎-
-‎-
-‎
-‎B8
-‎คืนสถานะแท็บ
-‎TODO
-‎-
-‎-
-‎
-‎B9
-‎ฐานส่วนเสริม WebExtension
-‎TODO
-‎-
-‎-
-‎ตรวจใบอนุญาตก่อน
-‎B10
-‎ตรวจรับรวม
-‎TODO
-‎-
-‎-
-‎ข้อ 8 รออนุมัติ
-‎6. รายละเอียดแต่ละขั้น
-‎B0 ตรวจเงื่อนไขเริ่มงาน
-‎• ทำ: ยืนยันว่าครบ 3 ข้อในหัวข้อ 1 อ่าน CORE_PLAN.md ล่าสุด รายงานสถานะแกนและ branch ฐาน
-‎• ผลตรวจ: S9 เป็น DONE ตาม CORE_PLAN.md บน integration/core-s1-s9; เจ้าของอนุมัติให้เริ่ม Browser และเป้าหมาย Firefox-like ทั้งระบบ; เลือกแตก branch จาก integration/core-s1-s9 เพื่อให้ Browser ใช้ Core S1-S9 ที่รวมไว้ โดยไม่ merge PR #106 เข้า main
-‎• Branch ที่สร้าง: feature/browser-firefox-parity
-‎• DONE เมื่อ: เจ้าของรับทราบรายงาน B0
-‎B1 วิจัยและยืนยันแหล่งไลบรารี
-‎• ทำ: เขียน docs/modules/browser/RESEARCH.md ประกอบด้วย พิกัด+เวอร์ชัน GeckoView ที่ยืนยันจากแหล่งทางการ (พร้อมวันที่ตรวจ), ข้อกำหนดขั้นต่ำ (Java, Gradle, minSdk), ขนาดที่เพิ่ม, ใบอนุญาตของแต่ละชิ้น, รายการ Mozilla Android Components ที่เสนอให้ใช้/ไม่ใช้พร้อมเหตุผล, รายการ SDK ติดตามที่ต้องไม่พก
-‎• ผลวิจัย 2026-12-09: Firefox for Android 162.0 เป็น Release ล่าสุดที่พบ; archive อ้างอิงเป็น Firefox 161.0.1 (JADX มีข้อผิดพลาด 358 จุด จึงใช้ inventory เป็นแผนที่ ไม่ใช้เป็นหลักฐาน runtime หรือแหล่งคัดลอก)
-‎• ข้อเสนอ: GeckoView ARM64 stable candidate `org.mozilla.geckoview:geckoview-arm64-v8a:162.0.20261204170453`, AAR 89.7 MB ตาม artifact index, MPL-2.0; Java 17 ตรงกับโปรเจกต์; ยังต้องตรวจ POM/AAR จาก Mozilla Maven โดยตรง, minSdk, transitive licenses และ compatibility AGP/Gradle
-‎• Mozilla Android Components: ไม่เสนอให้เพิ่มเป็น dependency ตามคำตัดสิน 2026-12-08; ใช้แนวคิดและเอกสารเป็นข้อมูลอ้างอิงเท่านั้น
-‎• ไม่อนุญาต: Glean, Nimbus, Adjust, Sentry, telemetry, advertising ID และบริการภายนอกที่ยังไม่ได้อนุมัติ
-‎• ไม่ทำ: ไม่เพิ่ม dependency ใดใน build ไม่แก้โค้ดแอป
-‎• DONE เมื่อ: เจ้าของอนุมัติรายการไลบรารีใน RESEARCH.md เป็นรายตัว และตรวจสอบช่องว่างด้าน artifact/license ตามที่ระบุครบ
-‎B2 สัญญาโมดูลและจุดเข้า
-‎• ทำ: โมดูลเบราว์เซอร์ลงทะเบียนกับแกนผ่านสัญญา SPEC-00 มี 2 จุดเข้า ('ค้นหา', 'เว็บ') แสดงหน้าว่างชั่วคราว ประกาศชนิดข้อความที่ส่ง/รับ
-‎• DONE เมื่อ: เมนูหน้าหลักแสดง 2 จุดเข้าจากโมดูลนี้ และ git diff พิสูจน์ว่าไม่แก้ไฟล์ของแกน
-‎B3 ฝัง GeckoView
-‎• ทำ: เพิ่ม GeckoView ตามที่อนุมัติใน B1, GeckoRuntime เป็น singleton ผ่าน Hilt, 1 GeckoSession แสดงในหน้า Compose (AndroidView) เปิดหน้าเว็บทดสอบ, arm64 เท่านั้น
-‎• DONE เมื่อ: CI เขียวรวม smoke, หน้าเว็บแสดงได้, ไม่มี tracking SDK ใน dependency tree, รายงานขนาด APK และเวลา build เป็นตัวเลข, เส้นทาง UpdateGateActivity -> MainActivity ยังปกติ
-‎B4 หลายแท็บและการนำทาง
-‎• ทำ: เปิด/ปิด/สลับแท็บ, ย้อน/ไปหน้า/โหลดซ้ำ/หยุด, จัดการวงจรชีวิต session ให้ไม่รั่ว
-‎• DONE เมื่อ: test ครอบคลุมการเปิด-ปิด-สลับแท็บและการปิด session ครบ (รายงานจำนวน test จริง)
-‎B5 แถบที่อยู่และการค้นหา
-‎• ทำ: ป้อน URL หรือคำค้น, เลือกเครื่องมือค้นหา, ค่าตั้งเก็บผ่าน DataStore ของแกน, จุดเข้า 'ค้นหา' เปิดหน้าค้นหา
-‎• DONE เมื่อ: test แยกแยะ URL กับคำค้น และการเปลี่ยนเครื่องมือค้นหา
-‎B6 สิทธิ์และ prompts ของเว็บ
-‎• ทำ: คำขอสิทธิ์จากเว็บ (กล้อง ไมค์ ตำแหน่ง แจ้งเตือน) ผ่านบริการสิทธิ์ของแกนพร้อมเหตุผลที่ผู้ใช้เห็น
-‎• ไม่ทำ: ห้ามเพิ่ม permission ใน manifest เกินที่ขออนุมัติเป็นรายตัว
-‎• DONE เมื่อ: test ว่าทุกคำขอผ่านบริการของแกน และปฏิเสธเป็นค่าเริ่มต้นเมื่อผู้ใช้ไม่ตอบ
-‎B7 สัญญาณพบสื่อในหน้า
-‎• ทำ: ตรวจพบวิดีโอ/เสียงในหน้า แล้วส่งข้อความชนิดที่ประกาศไว้ผ่านช่องสื่อสารของแกน (โมดูลอื่นรับไปทำต่อ)
-‎• ไม่ทำ: ไม่ดาวน์โหลดเอง ไม่ส่ง Cookie/Authorization/Token/Referer
-‎• DONE เมื่อ: test ว่าข้อความถูกส่งและไม่มีข้อมูลลับ, ไม่มีผู้รับแล้วไม่ล้ม
-‎B8 คืนสถานะแท็บ
-‎• ทำ: บันทึกและคืนแท็บหลังแอปถูกปิดหรือ process ถูกฆ่า ผ่าน Room/DataStore ของแกน (migration แบบเพิ่มอย่างเดียว)
-‎• DONE เมื่อ: test บันทึก-คืนสถานะ และ migration
-‎B9 ฐานส่วนเสริม WebExtension
-‎• ทำ: รองรับติดตั้งส่วนเสริมที่รวมมากับแอป 1 ตัวทดสอบ และเขียนผลตรวจใบอนุญาตของตัวบล็อกโฆษณาที่เป็นตัวเลือก (ยังไม่ผูกตัวใด)
-‎• DONE เมื่อ: ส่วนเสริมทดสอบทำงานได้ และเจ้าของรับทราบผลตรวจใบอนุญาต
-‎B10 ตรวจรับรวม
-‎• ทำ: ไล่เกณฑ์ในหัวข้อ 7 ทุกข้อ แนบหลักฐาน ตรวจ dependency tree และ APK ว่าไม่มี tracking SDK ตรวจ NOTICE ครบ ขอ CI เขียว 3 รอบติดกันบนโค้ดเดิม (สั่ง re-run ไม่ได้ให้ขอเจ้าของกด)
-‎• ข้อ 8 (ติดตั้งทับและระบบอัปเดตกับไฟล์ใหญ่): ห้ามทำเอง รออนุมัติ candidate APK
-‎• DONE เมื่อ: เจ้าของลงนามรับ
-‎7. เกณฑ์ตรวจรับโมดูล
-‎ข้อ
-‎เกณฑ์
-‎พิสูจน์ที่ขั้น
-‎สถานะ
-‎หลักฐาน
-‎1
-‎โมดูลลงทะเบียนและเมนูแสดง 2 จุดเข้า โดยไม่แก้โค้ดแกน (git diff)
-‎B2
-‎TODO
-‎-
-‎2
-‎เปิดเว็บใน GeckoView ได้ หลายแท็บ นำทางได้
-‎B3, B4
-‎TODO
-‎-
-‎3
-‎ค้นหาจากจุดเข้า 'ค้นหา' ได้ เปลี่ยนเครื่องมือค้นหาได้
-‎B5
-‎TODO
-‎-
-‎4
-‎สิทธิ์ของเว็บผ่านบริการสิทธิ์ของแกน
-‎B6
-‎TODO
-‎-
-‎5
-‎สัญญาณพบสื่อส่งผ่านช่องสื่อสาร ไม่มีข้อมูลลับ (test)
-‎B7
-‎TODO
-‎-
-‎6
-‎ไม่มี Adjust/Sentry/telemetry/Nimbus ใน dependency tree และ APK
-‎B3, B10
-‎TODO
-‎-
-‎7
-‎ขนาด APK และเวลา build รายงานเป็นตัวเลข
-‎B3, B10
-‎TODO
-‎-
-‎8
-‎ติดตั้งทับเวอร์ชันเดิมได้ และระบบอัปเดตรับไฟล์ขนาดใหม่ได้
-‎B10
-‎TODO
-‎รออนุมัติ
-‎9
-‎NOTICE และใบอนุญาตครบ
-‎B10
-‎TODO
-‎-
-‎8. Attempt Log (เพิ่มแถวทุกครั้งที่แก้ปัญหา)
-‎วันที่
-‎ขั้น
-‎ปัญหา
-‎สาเหตุที่คาด + หลักฐาน
-‎สิ่งที่ต่างจากรอบก่อน
-‎ผล
-‎รอบที่ (1-3)
-‎
-‎
-‎
-‎
-‎
-‎
-‎
-‎9. บันทึกการตัดสินใจและคำถามที่ยังเปิดอยู่
-‎• 2026-12-08: ใช้ชั้นบางของเราเองบน GeckoView ไม่ใช้ Mozilla Android Components ทั้งชุด
-‎ตัดสินแล้ว
-‎• 2026-12-08: เบราว์เซอร์ใช้ GeckoView แบบ Firefox
-‎• 2026-12-08: ดาวน์โหลด เครื่องเล่น แปลภาษา อ่านออกเสียง ออฟไลน์ เป็นโมดูลแยก มีแผนของตัวเอง
-‎• 2026-12-09: เจ้าของอนุมัติเป้าหมาย RAIN Browser ให้มุ่งสู่ความสามารถ UI/UX/ฟีเจอร์/พฤติกรรม/ระบบภายในโดยรวมใกล้เคียง Firefox ด้วย implementation ของ RAIN เอง ไม่คัดลอกโค้ด
-‎• 2026-12-09: รายชื่อโมดูลที่ยกตัวอย่าง (Downloader, Player, Offline, Translate, TTS) เป็นเพียงตัวอย่าง ไม่ใช่รายการปิด; ต้องรองรับโมดูลใหม่ในอนาคตผ่าน Core Contracts/Message Bus
-‎• 2026-12-09: เลือก integration/core-s1-s9 เป็น branch ฐานของ Browser; สร้าง feature/browser-firefox-parity; คง PR #106 เปิดอยู่และไม่ merge
-‎• 2026-12-09: เจ้าของสั่งเริ่มงาน เป็นการรับทราบ B0; B0 ปิด DONE
-‎• 2026-12-09: ตรวจ Firefox-Research-Full.zip พบ snapshot Firefox 161.0.1, SDK 32/target 37, 24,268 source outputs, 4,149 resources และ JADX errors 358; ใช้ inventory เพื่อทำ feature map เท่านั้น ไม่คัดลอก source/assets
-‎• 2026-12-09: Firefox for Android 162.0 Release notes เป็นข้อมูลอ้างอิงล่าสุดที่พบ; GeckoView ARM64 162.0.20261204170453 เสนอเป็น candidate เท่านั้น; B1 REVIEW รอ owner approval และตรวจ artifact โดยตรง
-‎ยังเปิดอยู่ (ตัดสินหลัง B1)
-‎• ตัวบล็อกโฆษณาที่จะใช้ (ต้องตรวจใบอนุญาต)
-‎• เพดานขนาด APK ที่ยอมรับได้ (เจ้าของกำหนดเป็น MB)
-‎• ที่อยู่ของแอปอื่นที่จะศึกษา: แผนแยกไฟล์หรือ repo แยก
-‎10. แม่แบบรายงาน (ใช้ทุกขั้น)
-‎1.  ขั้นที่และสถานะ
-‎2.  สิ่งที่เปลี่ยน (ไฟล์ + commit)
-‎3.  หลักฐาน (CI Run ID, ผล test เป็นตัวเลข, ขนาด APK)
-‎4.  ข้อเท็จจริง / ข้อสันนิษฐาน / สิ่งที่ยังไม่ยืนยัน
-‎5.  ปัญหาที่ติดและรอบที่ใช้ (จาก Attempt Log)
-‎6.  ขั้นถัดไปและสิ่งที่ต้องขออนุมัติ
+# RAIN Browser — Project Plan and Work Tracking (SPEC-01)
+
+- Repository: `phukthaisongp1-collab/Rain`
+- Active branch: `feature/browser-firefox-parity`
+- Base branch: `integration/core-s1-s9`
+- Product owner: project owner
+- Current direction: RAIN-owned Browser Engine, researched from Firefox and implemented independently.
+- Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
+
+## 0. Source of truth and working rules
+
+1. This file is the source of truth for Browser work. Read it in full before each work session and update it before ending the session.
+2. `ARCHITECTURE.md` defines the proposed RAIN Engine structure; `ENGINE_RESEARCH.md` records Firefox research and evidence.
+3. Use the existing Browser branch prefix and keep Browser work isolated from Core and other modules.
+4. Do not merge PR #106, do not open or merge a new PR unless explicitly instructed, and do not change `main`.
+5. Priority when documents conflict: latest explicit owner decision > this plan > architecture/research documents > code/CI.
+6. Do not claim a task is DONE without its stated evidence. For documentation-only research, record the commit and concrete audit evidence; CI is not required unless a workflow actually runs.
+7. Separate facts, hypotheses and unknowns. Do not guess source behavior from class names or decompiler output.
+8. Do not begin production Engine implementation until B1 research and B2 architecture are accepted.
+
+## 1. Owner-approved target
+
+On 2026-12-09, the owner approved this direction:
+- Study Firefox deeply across UI/UX, features, behavior, application architecture and engine internals.
+- Build RAIN's Browser Engine and Browser implementation independently.
+- Do not copy, port, translate, rename or adapt Firefox/Mozilla source code or assets.
+- Firefox is a reference for capability, behavior, system boundaries and test ideas.
+- The Engine runs on the Android device. RAIN does not need to operate its own server; online pages still connect to their origin servers.
+- The long-term target is broad Firefox-like capability, but parity must be demonstrated feature-by-feature with tests and evidence.
+
+## 2. Fixed project boundaries
+
+- Core S1–S9 is consumed through existing Core Contracts and Message Bus only; do not modify Core code or contracts in Browser work without a separate owner decision.
+- Browser must not directly depend on Downloader, Player, Offline, Translate, TTS or future module implementations.
+- Missing, disabled or unavailable module receivers must not crash Browser.
+- Never send Cookie, Authorization, Token, Referer, request headers or credentials through Core messages.
+- Do not change app updater, Keystore, signing certificate, Application ID, versionCode, Release Workflow, workflows or scripts without explicit owner approval.
+- Do not merge PR #105 or PR #106; preserve existing PR states and branches.
+- No tag, Release, Official APK or candidate APK without explicit approval.
+- Do not commit the Firefox research ZIP, APKs, decompiled source, Firefox resources, icons, strings or other product assets.
+- No telemetry, analytics, Glean, Nimbus, Adjust, Sentry, advertising ID or browsing-data exfiltration.
+- No DRM bypass.
+- Keep arm64-v8a as the current project ABI constraint unless the owner changes it.
+- Use free CI only; do not reduce security or skip tests.
+- Any external library or runtime must undergo technical, security and license review and receive explicit approval before adoption. The active target is a RAIN-owned Engine, not an embedded third-party browser engine.
+
+## 3. Work method
+
+1. Work one phase at a time; do not skip gates.
+2. Status values: TODO, DOING, REVIEW, BLOCKED, DONE.
+3. Record each failed attempt with cause hypothesis, evidence and what changed. Maximum three attempts for the same problem; after the third failure mark BLOCKED and stop.
+4. Do not weaken acceptance criteria, remove tests, skip tests, or add retries/timeouts to hide failures.
+5. Do not reopen DONE work without owner approval.
+6. Stop and report if a task requires Core changes, updater/signing/release changes, workflow/script changes, unapproved dependencies, or conflicts with fixed boundaries.
+7. Every new dependency/version must be verified from an official source and recorded with date, license, transitive dependencies, security impact and measured size/build impact.
+8. Research and documentation may proceed without changing application code or build configuration.
+
+## 4. Main work tracker
+
+| Phase | Work | Status | Evidence / notes |
+|---|---|---|---|
+| B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
+| B1 | Firefox full-system research and supplied archive audit | DOING | Archive-wide container/text scan completed; native engine source and semantic source review remain |
+| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | TODO | Must be completed and reviewed before production Engine code |
+| B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
+| B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
+| B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
+| B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
+| B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
+| B8 | Storage, cookies, permissions and private-mode boundaries | TODO | Privacy/security tests required |
+| B9 | Process isolation, Android integration, media/accessibility and module events | TODO | Must not expose privileged APIs or credentials |
+| B10 | Standards compatibility, security, performance and product acceptance | TODO | No parity claim without measured evidence |
+
+The exact critical path and sub-phase ordering may be refined in B2 based on research. No code work is authorized by a TODO row alone; the B1/B2 gates still apply.
+
+## 5. B1 — Firefox full-system research
+
+### Scope
+- Audit the supplied `Firefox-Research-Full.zip` in full at archive/container level.
+- Study the Android frontend separately from Gecko's native engine.
+- Read relevant decompiled files by subsystem and cross-check findings against official Mozilla source documentation and source files.
+- Map HTML, DOM, CSS, layout, graphics, JavaScript, networking, storage, security, media, fonts/i18n, accessibility, browser UI and tests.
+- Build a Firefox capability inventory and classify ownership for RAIN Browser, RAIN Engine, Core, other modules, optional services or deferred items.
+- Identify security, performance, Android process and memory implications.
+- Record source paths, representative files, tests, facts, assumptions and unknowns.
+
+### Archive audit results (2026-12-09)
+- Archive: `Firefox-Research-Full.zip`, 179,759,155 bytes, Firefox for Android 161.0.1.
+- 30,447 ZIP entries including directory entries; all entry payloads were streamed through SHA-256.
+- 24,268 Java decompilation outputs; 3,515 XML files; 233 JavaScript files; 103 CSS files.
+- 167,256,298 text-like bytes scanned; 164,496,752 decoded characters; 3,001,998 lines; zero UTF-8 decoding errors.
+- 2,207 binary/non-text entries; JADX reports 358 decompilation errors.
+- APK splits include 20 ARM64 native libraries; `libxul.so` is 154,849,240 bytes. Native engine implementation is present as compiled binary, not readable C++/Rust source.
+- The archive's 300-row feature-class candidate inventory is a navigation aid only, not a complete feature list or runtime proof.
+
+### B1 completion gate
+B1 is DONE only after the full research matrix in `ENGINE_RESEARCH.md` has been covered with official source references and representative implementation/test review, the feature inventory is classified, and remaining unknowns are explicit. Archive scanning alone is not sufficient.
+
+## 6. B2 — RAIN Engine architecture
+
+Must document and review:
+- Engine/product/Core/module boundaries.
+- Engine subsystem responsibilities and interfaces.
+- Implementation language(s), native boundary and build toolchain.
+- Android process/thread/lifecycle model and content isolation.
+- HTML/CSS/DOM/JS/layout/graphics/network/storage/security/media architecture.
+- Initial web compatibility profile and feature priorities.
+- Memory, CPU, APK size and build-time budgets.
+- Unit, parser, layout, rendering, standards, fuzz, security and device test strategy.
+- Dependency and license policy.
+
+B2 is DONE only after the architecture is internally consistent, its critical risks and unknowns are explicit, and the owner has reviewed the implementation specification. No production Engine code before then.
+
+## 7. Browser-to-module contract principles
+
+Potential events are examples only and do not authorize contract changes:
+- Browser -> Downloader: safe user-initiated external-resource/download intent.
+- Browser -> Player: media detection and page/media context.
+- Browser -> Offline: save-page request.
+- Browser -> Translate: page/selection context.
+- Browser -> TTS: page/selection text context.
+- Future modules: capability-oriented typed events.
+
+Browser must not know receiver implementation classes. Messages must be minimal, typed/versioned and safe when there is no receiver. Never include credentials, cookies or request headers.
+
+## 8. Acceptance principles
+
+- Feature behavior must be tied to a documented requirement and a reproducible test.
+- Parser and URL boundaries require fuzzing and malformed-input tests.
+- Layout and rendering require reference/golden tests.
+- Web APIs require conformance tests, not only happy-path samples.
+- Security requires origin, permission, sandbox, process-isolation and data-separation tests.
+- Performance requires measurements on target Android hardware.
+- APK size, native library size, memory and build duration must be reported with measured values.
+- Test counts must report passed/failed/skipped separately.
+- CI success must be tied to an actual workflow run ID; absence of a run is not a pass.
+
+## 9. Historical decision record
+
+- 2026-12-08: owner initially selected a RAIN-owned thin browser layer over GeckoView and rejected wholesale Mozilla Android Components adoption.
+- 2026-12-09: owner expanded the product target to broad Firefox capability/behavior parity through RAIN-owned implementation.
+- 2026-12-09 (latest decision): owner changed the engine direction to a RAIN-owned Engine built independently after deep Firefox study. This latest decision supersedes the earlier GeckoView engine choice. The old GeckoView research is retained only as historical research; GeckoView is not the active Engine target.
+- 2026-12-09: owner selected `integration/core-s1-s9` as the Browser base; branch `feature/browser-firefox-parity` exists; PR #106 remains open and unmerged.
+- 2026-12-09: owner authorized the full Firefox study and RAIN Engine architecture work before writing production Engine code.
+
+## 10. Attempt Log
+
+| Date | Phase | Problem | Cause hypothesis / evidence | Change from previous attempt | Result | Attempt |
+|---|---|---|---|---|---|---|
+| — | — | No failed implementation attempts recorded | Research audit is not a failed attempt | — | — | — |
+
+## 11. Session report template
+
+1. Phase and status.
+2. Files changed and commit.
+3. Evidence (audit results, test counts, CI run ID if one exists).
+4. Facts / assumptions / unknowns.
+5. Problems and attempt count.
+6. Next phase and any required owner decision.
