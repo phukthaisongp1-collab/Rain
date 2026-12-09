@@ -170,3 +170,15 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No CI run is expected for this documentation-only update unless GitHub starts one.
 - Remaining work: history/bookmarks/search/address bar/extensions/content blocking/storage/cookies/media/accessibility, deeper native implementation and test review, and feature-to-RAIN ownership matrix.
 - No failed implementation attempts recorded.
+
+
+## 13. Session report — 2026-12-09 (Firefox research pass 5)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Additional archive source families reviewed: PlacesHistoryStorage, PlacesBookmarksStorage, SearchMiddleware/provider families, GeckoTrackingProtectionExceptionStorage, GeckoMediaSessionDelegate, CrashMiddleware and WebExtensionMiddleware.
+- Added findings on structured history/bookmark models, search intent and suggestion boundaries, content-blocking enforcement, media-session integration, per-tab crash suspension and WebExtension lifecycle.
+- Updated `ENGINE_RESEARCH.md` with source paths, limitations, RAIN design implications and remaining research areas.
+- No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
+- No CI run is expected for this documentation-only commit unless GitHub starts one.
+- Next: cookies/storage partitioning/private mode, deeper native source and tests, media/font/Thai shaping/accessibility, and feature-to-RAIN compatibility matrix.
