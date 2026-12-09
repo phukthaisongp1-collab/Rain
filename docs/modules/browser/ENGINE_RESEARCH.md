@@ -722,3 +722,182 @@ This pass moved from storage to the document-to-screen pipeline, using Mozilla's
 - Layout visual tests and invalidation/reftest behavior: https://firefox-source-docs.mozilla.org/layout/Reftest.html
 - Layout debugger and structural dumps: https://firefox-source-docs.mozilla.org/layout/LayoutDebugger.html
 - Frontend performance guidance for style flushes and synchronous reflow: https://firefox-source-docs.mozilla.org/performance/bestpractices.html
+
+
+## 31. Cross-subsystem closure review — B1 consolidated pass (2026-12-09)
+
+This section consolidates the nine subsystem passes and closes the B1 research phase at the documented research/architecture-input level. “B1 DONE” means the required Firefox research inventory, product/engine separation, subsystem map, representative evidence, test strategy references, RAIN ownership classification and explicit unknowns are recorded. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
+
+### 31.1 HTML parsing and encoding
+
+- Firefox source ownership: `parser/html/**`; legacy XML/HTML parser paths are separate. Mozilla source-tree documentation identifies this as the HTML parser implementation area.
+- Representative RAIN-relevant archive/native source previously inspected: `parser/html/nsHtml5TreeOpExecutor.cpp` (tree-operation execution); archive also contains compiled `libxul.so`, not a full native source checkout.
+- Required behavior to account for: byte-stream encoding decisions, tokenization, insertion modes/tree construction, malformed markup recovery, parser pause/resume around scripts, streaming input, and fragment parsing.
+- Test references: Web Platform Tests HTML parsing/tree-construction suites; parser-specific Gecko tests under parser/html test directories; broader WPT harness.
+- RAIN owner: Engine. Browser owns navigation/document lifecycle, not parsing algorithms.
+- Unknowns: exact current Gecko tokenizer/tree-builder source behavior and full test manifests were not available in the supplied APK; a pinned source checkout is needed for line-by-line implementation comparison.
+
+### 31.2 DOM, WebIDL, events and workers
+
+- Source areas: `dom/base/**`, `dom/events/**`, `dom/bindings/**`, `dom/workers/**`; Mozilla DOM documentation covers navigation, IPC, script security, WebIDL, workers/storage and microtask ordering.
+- Representative archive/native source previously inspected: `dom/base/Document.cpp`; Android-facing source families include EngineSession and page feature delegates. Mozilla Inspector architecture documents mutation notifications and DOM tree actor behavior.
+- Required behavior: node/document lifetime, tree mutation, event capture/target/bubble, default actions, shadow DOM boundaries, MutationObserver delivery, microtask checkpoints, WebIDL conversion/brand checks, workers and cross-process DOM constraints.
+- Test references: WPT DOM/events/MutationObserver/WebIDL/workers; Gecko mochitests and WebIDL parser tests.
+- RAIN owner: Engine. Browser only consumes safe page/navigation events through its adapter.
+- Unknowns: exact supported DOM/API subset and process ownership must be decided in B2; do not claim full DOM coverage.
+
+### 31.3 CSS parser, cascade and style system
+
+- Source areas: `layout/style/**`, Servo/Stylo Rust style implementation, CSS loader/scanner/parser and CSSOM.
+- Representative archive/native source previously inspected: `layout/style/ServoStyleSet.cpp`.
+- Findings: stylesheet source data and computed style are distinct; rule matching/cascade produces computed values; style data is structured for sharing/optimization; dynamic changes require invalidation and flush discipline. Current Firefox uses the parallel Rust Stylo style system; older Gecko style documentation is explicitly historical and must not be mistaken for the current implementation.
+- Test references: WPT CSS test suites, style-system unit tests, mochitests and layout reftests for observable rendering/cascade outcomes.
+- RAIN owner: Engine.
+- Unknowns: exact CSS module compatibility profile, selector invalidation algorithms, cascade layers/container queries and implementation-language boundary require B2 decisions.
+
+### 31.4 Layout, text and viewport geometry
+
+- Source areas: `layout/base/**`, `layout/generic/**`, `layout/forms/**`, `layout/tables/**`, `layout/svg/**` and text/font subsystems.
+- Representative archive/native source previously inspected: `layout/base/PresShell.cpp`; additional layout and frame-tree behavior cross-checked against Mozilla layout documentation.
+- Findings: DOM tree and frame tree are distinct; frame construction and reflow are separate; incremental dirty-state propagation is required; script-visible geometry/style reads can force synchronous flushes; layout is not equivalent to assigning one rectangle per DOM node.
+- Test references: layout reftests, WPT CSS layout tests, dynamic-change/invalidation tests and performance suites.
+- RAIN owner: Engine.
+- Unknowns: initial formatting-context scope, fragmentation, flex/grid/tables, writing modes, zoom and mobile viewport behavior are not yet a RAIN implementation spec.
+
+### 31.5 Graphics, rasterization, compositor and input scrolling
+
+- Source areas: `gfx/**`, `gfx/wr/**`, compositor and APZ modules.
+- Findings: display-list/scene construction is distinct from layout; WebRender has standalone Rust tests, raw tests and reftests; APZ uses input intent and transforms to support responsive pan/zoom while rendering proceeds asynchronously; vsync aligns compositor, refresh/painting and input.
+- Test references: WebRender wrench tests, graphics reftests, APZ tests, pixel/reference tests and Android surface/device tests.
+- RAIN owner: Engine plus Android Platform Adapter; Browser owns user-facing controls and gestures policy.
+- Unknowns: RAIN GPU API, software fallback, tile/cache strategy, surface lifecycle and device matrix require B2 and measured prototypes.
+
+### 31.6 JavaScript runtime and garbage collection
+
+- Source areas: `js/src/**` (SpiderMonkey), bytecode/interpreter/JIT/GC/WASM.
+- Representative archive/native source previously inspected: `js/src/frontend/Parser.cpp` and `js/src/vm/Interpreter.cpp`.
+- Findings: a modern engine includes parser, bytecode, interpreter, tiered JIT, runtime objects, garbage collection and WebAssembly; GC rooting and exception/OOM discipline are security-critical. JIT is not a free add-on and must be justified by profiling.
+- Test references: Test262 via `mach jstests`, SpiderMonkey `mach jit-test`, GC stress/compacting modes, JSAPI tests and WPT JavaScript/Web API tests.
+- RAIN owner: Engine. The initial RAIN prototype must define an explicit compatibility subset and must not promise full modern-JS compatibility without evidence.
+- Unknowns: RAIN runtime language, GC design, bytecode, JIT/WASM feasibility and memory ceilings remain B2 decisions.
+
+### 31.7 Networking, TLS, HTTP and resource loading
+
+- Source areas: `netwerk/**`, NSS, URL/URI handling, HTTP channel/cache, socket and DNS services.
+- Representative archive/native source previously inspected: `netwerk/protocol/http/nsHttpChannel.cpp` and `netwerk/protocol/http/HttpChannelParent.cpp`.
+- Findings: Necko owns URL/network transfers and supports protocol-level behavior beyond a simple HTTP GET; TLS is provided through NSS; content processes are untrusted and parent-side IPC validation is mandatory; anonymous requests must not reuse authenticated cookie-bearing connections; security keys require origin attributes/principal context.
+- Test references: Necko xpcshell unit tests, browser/chrome tests, mochitests for WebIDL-triggered APIs, WPT Fetch/XHR/WebSocket and HTTP protocol test servers.
+- RAIN owner: Engine. Downloader receives only explicit user-initiated download intents; it is not the page resource loader.
+- Unknowns: HTTP/2 and HTTP/3 support strategy, certificate UI, proxy/DNS behavior, connection pooling, service workers, CSP/CORS completeness and cache semantics require scoped compatibility decisions.
+
+### 31.8 Cookies, storage and profile lifecycle
+
+- Source areas: `netwerk/cookie/**`, `dom/quota/**`, `dom/indexedDB/**`, `dom/localstorage/**`, `dom/storage/**`, Cache API/service workers and profile storage.
+- Representative Android archive source reviewed in passes 6–8: browsing-data deletion controller, Engine clear-data middleware, per-site clear action and third-party-cookie configuration. Native storage source is not present in the APK archive.
+- Findings: storage types have distinct data models, API semantics and lifecycles; LocalStorage is synchronous while IndexedDB is asynchronous; open IndexedDB connections can block deletion; quota/profile startup and shutdown require dedicated IO/lifecycle design; private/partition context is an Engine security boundary.
+- Test references: WPT IndexedDB/Web Storage/Cache API/cookies, Gecko xpcshell storage tests, quota tests, crash/recovery tests and performance suites.
+- RAIN owner: Engine; Browser owns history/bookmarks; Offline owns saved-page content and retention; Downloader owns download queue/files.
+- Unknowns: exact quota/eviction policy, cookie algorithms, IDB transaction recovery and Android process ownership require native-source/test inspection before those components are implemented.
+
+### 31.9 Security, origin and process isolation
+
+- Source areas: content-security, principals, `dom/ipc/**`, IPDL, Fission/site isolation, sandbox, permissions and Necko security boundaries.
+- Findings: origin identity is richer than a URL string; security checks should use principals/context; child processes are untrusted; messages are typed and asynchronous; process/site isolation reduces cross-site compromise impact. Private mode and storage partitioning must be enforced below the UI.
+- Test references: WPT security/CORS/CSP/SOP suites, mochitests, IPDL tests, browser integration tests, fuzzing and Android process-death tests.
+- RAIN owner: Engine security boundary and Android process adapter; Browser presents permission prompts but cannot grant page code privileged access.
+- Unknowns: whether RAIN's first renderer runs in an isolated Android process, sandbox profile, IPC protocol and recovery model are blocking B2 decisions.
+
+### 31.10 Media, image and download discovery
+
+- Source evidence: archive Android feature classes for media-session delegates, download detection and Engine session events; Mozilla Gecko architecture and Android Components documentation.
+- Findings: web media decoding/playback state belongs to Engine/platform integration; RAIN Player owns playback UX/session. Browser detects safe user-initiated download intent and hands it to Downloader; ordinary subresource loading remains Engine-owned. No DRM bypass.
+- Test references: WPT media, media playback integration tests, codec/device matrix, lifecycle/audio-focus tests and Android intent/download tests.
+- RAIN owner: Engine (resource/decode integration), Player (playback product), Downloader (transfers), Browser (handoff and controls).
+- Unknowns: supported codecs, MSE/EME policy, hardware decode, surface transfer and Player handoff protocol require separate product and technical decisions.
+
+### 31.11 Fonts, Unicode, Thai shaping and localization
+
+- Source areas: `gfx/thebes/**`, `gfx/graphite2/**` where applicable, `intl/**`, font fallback/shaping and line-break code.
+- Findings: text correctness requires shaping, fallback, bidi, grapheme/cluster handling, script-specific line breaking and font metrics; rendering tests can vary by platform/font rasterizer. Thai text must be a first-class test corpus, not a late UI polish item.
+- Test references: WPT CSS text/writing-mode tests, shaping/font tests, layout reftests, Unicode/bidi tests and Android device golden tests using known fonts.
+- RAIN owner: Engine text pipeline plus Android font/platform adapter; Browser localization is separate from page text shaping.
+- Unknowns: selected shaping stack, font licensing/fallback, Thai line-break data, emoji/color-font support and cross-device determinism require B2 evaluation.
+
+### 31.12 Accessibility
+
+- Source areas: `accessible/**`, DOM accessibility tree, platform bridges and Android accessibility integration.
+- Findings: Firefox maintains accessibility trees across processes; parent-side accessibility clients may consume cached remote trees. Accessibility semantics and focus cannot be reconstructed reliably from screenshots alone.
+- Test references: accessibility tree/unit tests, WPT accessibility-related behavior where available, Android TalkBack manual/automated checks, focus order and announcement tests.
+- RAIN owner: Engine produces semantic/accessibility tree; Android adapter exposes it; Browser UI must remain independently accessible.
+- Unknowns: remote tree protocol, Android node mapping, dynamic updates and performance under large documents require a prototype and device validation.
+
+### 31.13 Android frontend and Browser product architecture
+
+- Source evidence reviewed in archive: Fenix BrowserState/reducers, session storage, BrowserFragment/menu/toolbar/home/tab tray/search/settings, permissions, downloads, history/bookmarks, crash and WebExtension middleware, media session delegate.
+- Official architecture: Fenix product -> Android Components -> GeckoView -> Gecko; these layers are separate. RAIN does not adopt GeckoView/Android Components as its engine under the current owner decision.
+- RAIN ownership: Browser product owns tabs/navigation/history/bookmarks/search/settings/UI; Engine owns page execution and web platform; Core is only the module message bus/contracts; Downloader/Player/Offline/Translate/TTS own their separate work.
+- Test references: Fenix/Android Components/GeckoView unit and integration tests; Browser UI state/reducer tests; Android instrumentation and device lifecycle tests.
+- Unknowns: exact RAIN Browser state model, process adapter and event contracts are to be finalized in B2 without changing Core contracts.
+
+### 31.14 Cross-cutting test and quality strategy
+
+Use a layered test strategy rather than one end-to-end “website opens” test:
+
+1. Unit/property tests for parsers, URL/origin normalization, reducers, state machines and storage keys.
+2. Fuzzing for HTML/CSS/JS/URL/HTTP parsing, binary decoders and IPC validation.
+3. WPT for standards-observable HTML, DOM, CSS, JS and web APIs; pin a revision and record imported test licensing/metadata.
+4. Reftest/golden tests for CSS/layout/text/graphics, with explicit device/font/scale baselines.
+5. Security tests for SOP, CORS, CSP, cookie partitioning, private isolation, permissions, sandbox and hostile IPC.
+6. Lifecycle tests for navigation cancellation, process death, renderer crash, memory pressure, background/foreground and storage shutdown.
+7. Performance tests on target ARM64 Android hardware for startup, page load, script, layout, scroll, memory, thermal behavior and storage growth.
+8. Browser UI and module integration tests, including absent/disabled module receivers and credential-free Core messages.
+9. Report pass/fail/skip separately; no claim of CI success without a real run ID.
+
+### 31.15 Firefox capability-to-RAIN ownership classification
+
+| Capability | RAIN owner | Boundary / note |
+|---|---|---|
+| Tabs, navigation, address/search, history, bookmarks, settings | Browser | Product state/UI, not Engine parser internals |
+| HTML/CSS/DOM/JS/layout/graphics | Engine | Runs locally on Android; RAIN-owned implementation |
+| URL/HTTP/TLS/resource loading, cookies, web storage | Engine | Must enforce origin and private/partition contexts |
+| Permissions and site security UI | Browser + Engine | Engine enforces; Browser explains/prompts |
+| Media decoding/session integration | Engine + Player | Engine discovers/decodes; Player owns playback UX |
+| Download queue and file transfer | Downloader | Browser/Engine only emits safe intent/metadata |
+| Saved page capture and retention | Offline | Explicitly distinct from Engine caches and web storage |
+| Translation | Translate | Browser provides safe page/selection context |
+| Text-to-speech | TTS | Browser provides safe page/selection context |
+| Module messaging | Core Contracts/Message Bus | Typed, minimal, no credentials/cookies/headers |
+| Android surfaces, fonts, lifecycle, accessibility | Engine Platform Adapter + Browser UI | No Android UI types leak into engine core |
+| Telemetry, analytics, user-data exfiltration | Prohibited | Local diagnostics only |
+| DRM circumvention | Prohibited | No bypass |
+| WebExtensions | Deferred/optional | Large privileged API/security project; no parity promise |
+
+### 31.16 B1 completion statement and residual limits
+
+B1 research coverage is now complete for the phase gate: archive/container inventory; Android product/frontend separation; all 14 subsystem areas in the research matrix; representative archive/native source paths; official Mozilla architecture/implementation documentation; test-family references; RAIN ownership mapping; security/performance/lifecycle implications; and explicit unknowns have been recorded.
+
+Residual limitations are intentionally retained rather than hidden:
+- The supplied APK is not a full Mozilla source checkout. Native C++/Rust implementation and test files are not all present in the ZIP; compiled libraries cannot be semantically read as source.
+- 358 JADX decompilation errors mean some Android decompilation outputs may be incomplete or inaccurate.
+- No independent Firefox build/test run was performed; test references are documented, not claimed as executed.
+- No RAIN implementation or device performance measurements exist yet.
+- The complete native source tree has not been read line-by-line; that is neither possible from this APK artifact nor required to establish the research map. Targeted native source/test inspection will continue as B2 risk resolution and later subsystem implementation preparation.
+
+B1 may therefore be marked DONE as a research phase with the above limits explicit. B2 remains TODO and is the mandatory next gate. No production Engine code is authorized until B2 architecture is complete and owner-reviewed.
+
+## 32. Consolidated official source and test index
+
+- Gecko architecture, process model, Necko, SpiderMonkey, DOM, CSS, layout, graphics, profiles and principals: https://firefox-source-docs.mozilla.org/overview/gecko.html
+- Source directory structure: https://firefox-source-docs.mozilla.org/contributing/directory_structure.html
+- DOM design and WebIDL: https://firefox-source-docs.mozilla.org/dom/index.html and https://firefox-source-docs.mozilla.org/dom/bindings/webidl/index.html
+- CSS/Stylo: https://firefox-source-docs.mozilla.org/layout/StyleSystemOverview.html
+- Layout and dynamic changes: https://firefox-source-docs.mozilla.org/layout/LayoutOverview.html and https://firefox-source-docs.mozilla.org/layout/DynamicChangeHandling.html
+- Graphics/WebRender/APZ: https://firefox-source-docs.mozilla.org/gfx/RenderingOverview.html and https://firefox-source-docs.mozilla.org/gfx/AsyncPanZoom.html
+- WebRender standalone tests: https://firefox-source-docs.mozilla.org/testing/webrender/index.html
+- SpiderMonkey and JS tests: https://firefox-source-docs.mozilla.org/js/ and https://firefox-source-docs.mozilla.org/js/test.html
+- SpiderMonkey GC: https://firefox-source-docs.mozilla.org/js/gc.html
+- Necko test strategy: https://firefox-source-docs.mozilla.org/networking/network_test_guidelines.html
+- Automated test taxonomy: https://firefox-source-docs.mozilla.org/testing/automated-testing/index.html
+- Accessibility architecture: https://firefox-source-docs.mozilla.org/accessible/Architecture.html
+- Android product/build/testing: https://firefox-source-docs.mozilla.org/mobile/android/fenix.html and https://firefox-source-docs.mozilla.org/contributing/build/building_mobile_firefox.html
+- Android accessibility guidance: https://firefox-source-docs.mozilla.org/mobile/android/shared/android/accessibility_guide.html
