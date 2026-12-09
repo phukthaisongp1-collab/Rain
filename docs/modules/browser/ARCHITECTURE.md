@@ -1,7 +1,7 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: DRAFT 0.3 — owner approved isolated-renderer direction; detailed implementation specification remains under B2 review
+- Status: B2 SPECIFICATION COMPLETE — revision 1.0 draft; ready for owner acceptance review; no implementation authorized
 - Owner decision: 2026-12-09 — RAIN will build its own Browser Engine; Firefox is a reference for capabilities and behavior, not a source-code base.
 - Related research: `ENGINE_RESEARCH.md`
 - No engine code or dependency is approved by this draft.
@@ -60,7 +60,7 @@ Core Contracts / Message Bus
     └── Future modules
 ```
 
-The diagram is logical, not a final process/thread topology. The process model must be decided after security and Android lifecycle research.
+The logical layers are split across two Android process domains as specified in §§13 and 20–30: Browser Host/Core in the primary app process and one isolated Renderer process per live top-level tab.
 
 ## 4. Engine subsystem responsibilities
 
@@ -124,7 +124,7 @@ The diagram is logical, not a final process/thread topology. The process model m
 ### 4.10 Security and Isolation
 - Treat every website and script as untrusted input.
 - Research origin/principal model, process isolation, sandboxing, CORS, CSP, TLS, certificate errors, permission prompts and safe IPC.
-- Determine whether renderer work must run in Android isolated processes/services and how memory pressure/process death is recovered.
+- Renderer runs in an Android isolated service process per live top-level tab; lifecycle, resource pressure and process-death recovery are specified in §§20–30.
 - Do not expose filesystem, app secrets, credentials or privileged Android APIs to page scripts.
 - Security architecture is a blocker before loading arbitrary public websites beyond controlled test fixtures.
 
@@ -136,7 +136,7 @@ The diagram is logical, not a final process/thread topology. The process model m
 
 ## 5. RAIN-owned interfaces and module boundaries
 
-The exact Kotlin/native API and event schema remain to be specified after the language and process-model research. The intended conceptual boundary is:
+The stable Kotlin-facing API and versioned IPC schema are specified in §§20–23. The intended product boundary is:
 
 - Browser Product -> Engine API: create/close page, navigate, stop/reload, viewport updates, input dispatch, lifecycle changes and state snapshots.
 - Engine -> Browser Product: navigation state, title, progress, document readiness, render surface/frame, permission requests, crash state and safe resource/media events.
@@ -147,7 +147,7 @@ No raw HTTP headers, Cookie, Authorization, Token or Referer may be included in 
 
 ## 6. Provisional package/component map
 
-This is a logical map, not final source paths or language decisions.
+This is a logical package map. It does not authorize new Gradle modules or source files; the current repository remains a single Gradle :app module.
 
 ```text
 browser/
@@ -182,7 +182,7 @@ browser/
     compatibility/
 ```
 
-The implementation language boundary (Kotlin, Rust, C++, or a mixed design) is intentionally undecided. B2 must compare performance, memory safety, Android NDK/JNI or FFI complexity, build/CI constraints, testability, maintainability and developer tooling before selecting it.
+The initial implementation direction is Kotlin/JVM 17 + Android SDK. Rust, C++, NDK, JNI/FFI and third-party browser runtimes are not approved. Reconsideration requires measured evidence and a separate owner decision.
 
 ## 7. Proposed development sequence
 
@@ -215,20 +215,13 @@ The final order may change only after B2 documents dependencies and critical-pat
 
 ## 9. Open decisions for B2
 
-1. Implementation language(s) and native boundary.
-2. Renderer process isolation model on Android.
-3. Initial supported HTML/CSS/JavaScript/Web API compatibility profile.
-4. Network stack protocol scope and TLS integration.
-5. Rendering strategy and GPU/platform surface.
-6. Memory, CPU, APK-size and build-time budgets.
-7. Test harness and standards-test subset.
-8. Which optional web capabilities are deferred and why.
+Resolved in this B2 specification: Kotlin/JVM 17 + Android SDK; isolated service per top-level tab; incremental E0–E4 compatibility profiles; host-brokered HTTP(S) with platform TLS validation; software raster frames streamed to the host (no renderer-owned Android Surface/GPU surface in the initial architecture); measurement-based resource budgets; layered unit/property/fuzz/golden/WPT/security/device testing; explicit deferrals for active content, cross-origin frames, service workers, JIT and WASM.
 
 ## 10. Current status
 
-- This is an architecture draft, not an approved detailed implementation spec.
+- This document now contains the complete B2 architecture and implementation specification draft; owner acceptance is the remaining B2 gate.
 - No GeckoView or other browser engine dependency has been added.
-- No RAIN Engine code has been written.
+- No RAIN Engine production code has been written; B2 documentation does not authorize implementation.
 - Firefox archive audit and source research are tracked in `ENGINE_RESEARCH.md`.
 
 
@@ -269,13 +262,11 @@ Owner decision recorded 2026-12-09: Kotlin/JVM 17 + Android SDK is the selected 
 
 ## 13. Process, thread and content-isolation model
 
-### 13.1 Existing constraint conflict
+### 13.1 Resolved Core constraint
 
-The Core plan fixes the application to one Android process. Strong renderer isolation for untrusted web content normally requires a separate isolated process. Android documents isolated services as a distinct process with no permissions of its own, communicating through service binding; Android's WebView architecture also documents a sandboxed renderer process. These are materially different security models.
+The original Core baseline is one app process. The owner approved a narrow exception for Browser Renderer only: Browser Host/Core remain in the primary process and each live top-level tab receives its own Android isolated service process. This is not a general multi-process Core framework. Android documents that an isolated service runs in a special process with no permissions of its own; a renderer thread or coroutine is not a substitute for this OS process boundary.
 
-Therefore the current one-process rule and a production-grade isolated renderer cannot both be claimed as satisfied by a renderer thread alone.
-
-### 13.2 Proposed target topology (requires an explicit owner decision)
+### 13.2 Approved target topology
 
 ```text
 RAIN app / Browser host process (privileged app process)
@@ -296,7 +287,7 @@ Android isolated renderer service process (untrusted-content side)
   no direct filesystem, app-secret, credential or unrestricted network access
 ```
 
-Owner decision recorded 2026-12-09: use an Android isolated renderer service for untrusted web content, with Browser Host/Core in the primary app process. This is a narrow Browser-only exception to the original one-process baseline, not a general multi-process Core framework. The decision authorizes architecture/documentation work only; no manifest, service or IPC implementation is added by this document.
+Owner decision recorded 2026-12-09: use an Android isolated renderer service for untrusted web content, with Browser Host/Core in the primary app process. This is a narrow Browser-only exception to the original one-process baseline, not a general multi-process Core framework. The approved isolation granularity and service binding model are specified in §20.
 
 ### 13.3 Responsibilities and security boundary
 
@@ -321,7 +312,7 @@ Owner decision recorded 2026-12-09: use an Android isolated renderer service for
 
 ### 13.5 Required gate
 
-The owner has resolved the architectural direction in favor of an isolated renderer. Production implementation remains gated until detailed IPC/security/lifecycle contracts, Core impact review and implementation scope are completed and approved. Do not claim that a thread, coroutine or Kotlin object boundary is a security sandbox. Do not expose arbitrary public websites to an untrusted renderer as a production feature without an approved and tested isolation model.
+The owner has approved the isolated-renderer direction. The detailed contracts and implementation sequence are now specified in §§20–30. Production implementation remains gated on owner acceptance of this specification and a separately scoped implementation task. Do not claim that a thread, coroutine or Kotlin object boundary is a security sandbox. Do not expose arbitrary public websites as a production feature until the relevant compatibility and security gates pass.
 
 ## 14. Engine subsystem contracts and data flow
 
@@ -415,7 +406,7 @@ B2 establishes the measurement contract:
 - [ ] Test strategy, dependency policy, licensing and risks are accepted.
 - [ ] No unresolved critical contradiction remains between BROWSER_PLAN.md, ARCHITECTURE.md and CORE_PLAN.md.
 
-B2 remains DOING/REVIEW until the remaining architecture checklist is satisfied and the owner accepts the complete implementation specification. The isolated-renderer direction is approved, but no production Engine code is authorized by this draft.
+B2 architecture work is complete and the specification is ready for owner acceptance. Status remains REVIEW until the owner accepts this complete specification. No production Engine code is authorized by this document.
 
 
 ## 19. Owner decision record — 2026-12-09
@@ -428,3 +419,323 @@ B2 remains DOING/REVIEW until the remaining architecture checklist is satisfied 
 - Required before implementation: detailed IPC schema/versioning and validation; capability and credential boundary; Binder size limits and streaming/FD handle design; service binding/reconnection and renderer crash recovery; lifecycle, cancellation and stale-generation rules; memory/CPU limits; permission/network/storage broker contract; security, integration, lifecycle and adversarial IPC tests; exact Core and manifest impact diff.
 - Security invariants: renderer is untrusted; no direct privileged network/filesystem access; no Cookie, Authorization, Token, Referer or raw credentials cross IPC; Browser Host validates every request; all IPC inputs are bounded and hostile by default.
 - Approval does not claim that Android sandboxing has been implemented or tested.
+
+
+## 20. Final process and renderer-instance decision
+
+### 20.1 Process topology
+
+```text
+Primary app process (trusted application boundary)
+  MainActivity / Browser UI
+  Browser Product state, tabs and navigation authority
+  BrowserEngineHost facade
+  RendererProcessManager
+  NetworkBroker (all DNS / sockets / HTTP(S) / TLS)
+  ProfileStorageBroker (cookies / origin stores / cache)
+  PermissionBroker
+  Android presentation adapter (receives validated pixel frames)
+  Core Contracts + process-local ModuleMessageBus
+          |
+          | explicit, private, versioned Binder IPC
+          | no app data paths, no credentials, no raw headers
+          v
+One Android isolated service process per live top-level tab
+  RendererService
+  RAIN Engine Runtime + per-document scheduler
+  HTML / DOM / CSS / layout
+  RAIN JavaScript runtime (only after E3 gate)
+  image/font decoding and software raster
+  bounded frame and resource streams
+  no direct network, app storage, Core bus or privileged UI access
+```
+
+### 20.2 Isolation granularity
+
+- Initial production granularity: one isolated service process per live top-level tab. A renderer process must never host two unrelated top-level tabs.
+- Use Android's `bindIsolatedService(..., instanceName, ...)` with a unique, opaque instance name for each live tab. The service declaration uses `android:isolatedProcess="true"`, `android:exported="false"`, and no intent filter. The exact manifest declaration is an implementation detail to be reviewed in the later scoped code task.
+- Do not use shared-isolated-process binding flags. Do not reuse an instance name across unrelated tabs. Do not silently fall back to the app process if isolated binding fails.
+- Current repository minSdk is 36; Android documents `bindIsolatedService` from API 29, so the API is available across the current declared minimum. This must still be verified in build and device tests at implementation time.
+- This per-tab boundary isolates tabs from one another at the OS process/UID boundary. It does not yet provide separate processes for cross-origin iframes within one tab. Cross-origin frames, workers shared across documents and service workers remain disabled/deferred until a separate origin/site-isolation design is specified and tested.
+- A compromised renderer can still attack the Android kernel and platform graphics/parser attack surface; process isolation reduces authority and cross-tab exposure but is not a perfect security guarantee.
+
+### 20.3 Resource-pressure policy
+
+- Renderer count is finite and governed by a host-side admission controller. The initial numeric live-process limit is set only after measuring the target device; it must never be unlimited.
+- When capacity is reached, the host may suspend/evict an inactive renderer and preserve only safe Browser-owned navigation/session metadata. It must not move the tab into the privileged app process as a fallback.
+- A tab whose renderer cannot be started remains in a recoverable suspended/error state; the user may retry after capacity becomes available.
+- Background renderer processes are not guaranteed to survive Android memory pressure. The host must tolerate process death at any time.
+- No foreground service is required merely to keep inactive tabs alive. Any future foreground-service use for a distinct user-visible task requires separate policy and approval.
+
+## 21. RAIN Engine API and IPC protocol v1
+
+### 21.1 API layers
+
+- Browser Product calls a process-local `BrowserEngineHost` facade. The facade owns tab/page IDs, navigation authority, renderer allocation and state reconciliation.
+- `RendererProcessManager` owns service binding, per-tab instance names, protocol handshake, binder death, reconnection and shutdown.
+- The renderer exposes only a narrow `RendererService` protocol. It never implements or receives Core's `FeatureModule`, `ModuleUiContext` or `ModuleMessageBus`.
+- Use Android AIDL with explicit Parcelable request/response types for the cross-process contract. AIDL is part of the Android SDK/Gradle toolchain, not a third-party runtime dependency. Enable/configure its build feature only in a separately approved implementation task.
+- Do not use generic `Bundle`, Java serialization, arbitrary class names, reflection-based payloads or unbounded maps as the protocol format.
+
+### 21.2 Protocol envelope
+
+Every command, event and asynchronous result carries:
+
+| Field | Type / rule |
+|---|---|
+| protocolMajor | Integer; incompatible major version fails closed |
+| protocolMinor | Integer; negotiated additive capabilities only |
+| sessionId | Random 128-bit identifier for one service binding lifetime |
+| pageId | Random 128-bit Browser-owned tab/page identifier |
+| documentGeneration | Monotonic generation incremented on each navigation/restart |
+| sequenceNumber | Strictly increasing per direction and session |
+| requestId | Random/monotonic unique ID for request-response operations |
+| messageType | Closed enum; unknown values rejected |
+
+The host is authoritative for page IDs, generations, navigation and allowed capabilities. The renderer cannot create an arbitrary host page or change its profile.
+
+### 21.3 Renderer-to-host command/event contract
+
+| Message | Required fields | Host behavior |
+|---|---|---|
+| Hello / ProtocolInfo | protocol versions, supported feature bits | Validate exact major version; negotiate only known minor features |
+| NavigationRequested | pageId, generation, canonical URL, navigation kind | Validate scheme, URL and user/navigation policy; host owns the actual request |
+| ResourceRequested | requestId, generation, URL, resource type, structured initiator origin, request mode, credentials mode | Validate origin, scheme, resource policy and quotas; fetch only through NetworkBroker |
+| StorageOperationRequested | requestId, generation, structured origin, store enum, operation enum, bounded key/value or stream handle | Enforce profile/origin quota and operation allowlist; reject paths and arbitrary SQL |
+| PermissionRequested | requestId, generation, structured origin, permission enum, reason enum | Browser UI prompts user; renderer never invokes Android permission APIs |
+| FrameReady | generation, frame sequence, viewport dimensions, pixel format, PFD stream | Validate dimensions, stride, byte count and generation before copying/presenting |
+| PageTitle / Progress / Lifecycle | generation and bounded value | Update Browser state after validation; never trust renderer as navigation authority |
+| SafeMediaOrDownloadIntent | generation, resource descriptor and user-gesture evidence | Browser Host validates and decides whether to publish a safe module event |
+| RendererError | generation, closed error enum, diagnostic code | Record non-sensitive diagnostics; do not accept renderer-provided file paths or secrets |
+
+### 21.4 Host-to-renderer command/response contract
+
+- `CreatePage`: host-issued page ID, profile class (normal/private), viewport, supported feature profile and initial resource limits.
+- `LoadDocument`: host-issued navigation ID, final URL, sanitized response policy metadata and a read-only `ParcelFileDescriptor` stream for document bytes.
+- `DeliverResourceResponse`: request ID, generation, allow/deny/error result, sanitized response policy metadata and optional read-only PFD stream.
+- `DeliverStorageResult`: request ID, generation, bounded result or read-only stream; never a filesystem path.
+- `DeliverPermissionResult`: request ID, generation, granted/denied/ask-again result.
+- `UpdateViewport` / `DispatchInput` / `SetVisibility`: bounded typed values; coalesce obsolete viewport/input updates where semantics permit.
+- `CancelRequest`: request ID and generation; cancellation is idempotent.
+- `ClosePage` / `Shutdown`: stop new work, cancel streams and release document resources.
+
+### 21.5 Transport, payload and backpressure rules
+
+- Binder carries only small control messages and file-descriptor handles. Do not send HTML documents, media, image blobs, bitmaps or large display lists as inline Parcel data.
+- Hard initial inline control-message cap: 16 KiB serialized per transaction, additionally bounded by `IBinder.getSuggestedMaxIpcSizeBytes()` where available. The 1 MiB Binder buffer is shared by transactions in progress and is not a usable per-message allowance.
+- URL fields are capped at 8 KiB UTF-8; IDs and enum values have fixed maximum lengths; collection counts and nesting depth are explicitly bounded. Invalid or oversized input is rejected before allocation-heavy parsing.
+- Document/resource bytes use host-created `ParcelFileDescriptor` pipes. Renderer receives only the read end; host retains the write end. Pixel/frame output uses renderer-created pipe output; host receives only the read end. No raw filesystem path is ever transferred.
+- Every stream has a request ID, document generation, byte budget, cancellation path, EOF/error result and strict descriptor-close ownership. Both sides close descriptors on success, error, cancellation, timeout or process death.
+- Frame output is software-raster pixel data with declared width, height, stride and format. Host validates arithmetic overflow, viewport bounds, pixel budget and exact stream length before allocating/copying. No renderer-owned `Surface`, `SurfaceControl` or direct host GPU surface is exposed in the initial architecture.
+- At most one frame per page is in presentation at a time; stale frames are discarded. Resource request concurrency, stream count and per-document byte budgets are finite configuration values with target-device measurements recorded before release.
+- Binder callbacks are asynchronous/one-way where appropriate. Never perform network, parsing, disk I/O or wait for another Binder callback on a Binder thread or Android main thread.
+
+## 22. Network, credentials and origin broker contract
+
+### 22.1 Renderer request intent
+
+A resource request may contain only:
+- Canonical absolute URL (scheme, host, port, path and query as required by the resource).
+- Resource category enum (document, stylesheet, script, image, font, media, fetch/xhr or other explicitly supported category).
+- Structured initiator origin tuple (scheme, host, effective port), not a free-form header.
+- Request mode and credentials mode enums.
+- Document generation and unique request ID.
+- A bounded body stream only for a later explicitly enabled request method.
+
+It must not contain arbitrary request headers, Cookie, Set-Cookie, Authorization, Proxy-Authorization, Token, raw Referer, client certificates, app secrets or filesystem paths.
+
+### 22.2 Host broker authority
+
+- Browser Host is the only component with INTERNET permission and socket access.
+- Host re-parses and canonicalizes every URL; blocks unsupported schemes, user-info credentials, invalid ports, malformed hosts and forbidden local/file/content targets.
+- Host enforces navigation, redirect, TLS, certificate, mixed-content and downgrade policy. HTTPS certificate failures are errors; there is no user bypass in the initial profile.
+- Host computes Referer from host-held navigation context and the applicable referrer policy. The raw value is never sent to the renderer or Core.
+- Host owns cookies and authentication. It may attach eligible credentials to an outbound request and process Set-Cookie internally, but credential values never cross IPC.
+- Host applies request quotas, cancellation, redirect limits, response-size limits and resource-type policy. Redirects are resolved by the host; renderer cannot override a redirect decision.
+- Renderer receives only the response bytes and a sanitized response-policy object containing the fields needed for standards enforcement (e.g. parsed CSP/CORS/CORP/COEP decisions, MIME, charset, status and TLS outcome). Raw response headers are not forwarded wholesale.
+- Initial controlled-network profile supports HTTP(S) GET/HEAD only, same-origin document subresources by default. Cross-origin fetch/XHR, credentialed cross-origin requests, form POST and arbitrary methods remain disabled until their standards/security contracts are implemented and tested.
+- Platform TLS validation is mandatory. No custom trust-all manager, certificate bypass, cleartext exception or external proxy is allowed by this architecture.
+
+## 23. Storage, permission, module and rendering ownership
+
+### 23.1 Storage broker
+
+- Browser Host owns the profile registry and all persistent storage. Renderer asks for typed origin-scoped operations only.
+- Cookie jar, HTTP cache, localStorage, sessionStorage, IndexedDB and Cache API remain separate stores with explicit profile/origin partitioning; each API is enabled only after its own implementation and test gate.
+- Normal and private profile contexts are separate. Private context is ephemeral and is never merged with normal browsing data.
+- Renderer has no direct Room, DataStore, SQLite, app files, shared preferences or filesystem access.
+- History/bookmarks/browser settings are Browser product data, not website-origin storage.
+- The Offline module retains ownership of saved pages and downloads; the approved explicit-delete retention policy remains unchanged.
+
+### 23.2 Permissions and module integration
+
+- Renderer may request a typed web permission; Browser Host maps it to a user-visible prompt and stores the decision in the correct profile/origin scope.
+- Android runtime permissions and Activity launches remain in the primary app process.
+- Renderer does not call Core or any feature module. Browser Host validates a safe intent and publishes a typed event through the existing process-local Core Message Bus.
+- Repository inspection confirms `ModuleMessageBus` is an in-memory `StateFlow` queue in the primary process. It is not an IPC transport and must not be used from the renderer process.
+- Downloader, Player, Offline, Translate and TTS remain optional receivers. Missing/disabled receivers cannot crash Browser.
+- Module events carry minimal non-sensitive metadata or an opaque host-managed capability. They never carry credentials, raw headers, cookies, tokens, raw Referer or sensitive signed URLs. A future transfer of protected resources must use a host-mediated grant contract reviewed separately.
+
+### 23.3 Rendering path
+
+- Renderer performs HTML/CSS/layout, text shaping and initial software raster inside the isolated process.
+- Renderer emits bounded pixel-frame streams through PFD pipes. Browser Host validates the frame header and copies pixel data into a host-owned bitmap/surface for Compose presentation.
+- Initial renderer has no direct access to the app's UI hierarchy, Activity, Window, Surface, SurfaceControl or host GPU context.
+- GPU acceleration, direct Surface handoff, hardware video overlays and shared GPU buffers are deferred until a separate attack-surface/performance review and explicit approval.
+- Frame dimensions, stride, pixel format, scale and generation are explicit. Invalid dimensions, overflow, stale frames and excessive allocation are rejected.
+
+## 24. Lifecycle, cancellation and crash recovery
+
+### 24.1 Page state machine
+
+```text
+UNBOUND
+  -> BINDING
+  -> HANDSHAKING
+  -> READY
+  -> LOADING
+  -> ACTIVE
+  -> SUSPENDING -> SUSPENDED
+  -> CLOSING -> CLOSED
+
+Any live state -> PROCESS_DIED -> RECOVERABLE
+Any protocol/security violation -> TERMINATING -> FAILED
+```
+
+- Host owns state transitions; renderer events are inputs, not authoritative state changes.
+- A protocol major mismatch, invalid sequence, wrong page/session/generation, oversized payload or illegal state transition terminates the renderer session.
+- Every navigation increments documentGeneration. All pending work from an older generation is cancelled and all late responses/events are discarded.
+- Closing a tab cancels network/storage operations, closes PFD streams, sends ClosePage best-effort, unbinds the service and drops the session.
+- Renderer crash, binder death, service disconnection or Android process reclaim transitions the page to RECOVERABLE. Host keeps Browser chrome and other tabs alive.
+- Host may restore a safe GET navigation after a fresh renderer handshake. It must never automatically replay POST, form submission, payment, upload, authentication or other non-idempotent actions.
+- If safe restoration is unavailable, show an explicit crashed/reload state and let the user retry.
+- Process restart always receives a new sessionId and renderer instance; old Binder objects, PFDs and request IDs are invalid.
+- Shutdown order: reject new commands; increment generation; cancel outstanding requests; close streams; release page/document resources; unbind; clear in-memory private context when its session ends.
+
+### 24.2 Thread ownership
+
+- Android main thread: Browser UI only.
+- Host broker executor: network policy, storage, permission and IPC orchestration; no blocking UI work.
+- Renderer Binder entrypoints: validate envelope and enqueue only; never parse HTML or execute script on Binder threads.
+- Per-page Engine scheduler: single-writer DOM/document state, ordered task and microtask queues.
+- Bounded worker pool: independent decoding/parsing tasks with immutable results; workers cannot mutate DOM directly.
+- Renderer raster worker: software frame generation with cancellation and frame backpressure.
+- All asynchronous callbacks carry generation and request IDs; stale callbacks are ignored.
+- No unbounded coroutine launch or unbounded queue is permitted inside Engine or Host.
+
+## 25. Threat model and mandatory security invariants
+
+### Assets to protect
+- App identity/signing material, updater state, private files and databases.
+- Cookies, authentication, browsing profiles and private-mode data.
+- Other tabs' DOM, storage and navigation state.
+- User-granted permissions, downloads and module capabilities.
+- Host process availability and Android UI responsiveness.
+
+### Threat actors and failures
+- Malicious or compromised website content, script and media/parser inputs.
+- A memory-safety or logic bug in the RAIN Renderer or Android decoding/raster stack.
+- Malformed or replayed IPC from a compromised renderer.
+- Renderer crash, OOM, process reclaim, binder death and navigation races.
+- Cross-origin confusion, redirect downgrade, credential leakage and private-profile mix-up.
+
+### Invariants
+1. Renderer is untrusted even though it is RAIN-owned code.
+2. Renderer has no direct network/socket access, app data files, Core bus, runtime permission APIs, app secrets or privileged Android UI access.
+3. Browser Host is the policy enforcement point for network, credentials, storage, permissions and module handoff.
+4. No Cookie, Set-Cookie, Authorization, Proxy-Authorization, Token, raw Referer, arbitrary request headers or raw credentials cross IPC or Core messages.
+5. Every IPC field is bounded, validated and tied to the active session/page/document generation.
+6. Origin is a structured tuple; security decisions never rely on string suffix checks or untrusted renderer claims.
+7. Cross-origin frames and shared workers remain blocked until a separate process/origin isolation model exists.
+8. TLS certificate validation cannot be bypassed; HTTPS-to-HTTP downgrade is rejected by default.
+9. Private profile data cannot be read by normal profile APIs and is cleared on private-session termination according to an explicit completion contract.
+10. No renderer output can allocate unbounded host memory or issue arbitrary host drawing/API calls.
+11. Failure is closed: invalid protocol, unavailable broker, quota exhaustion or uncertain navigation state returns a bounded error, not privileged fallback.
+12. Process isolation is defense in depth, not a guarantee against kernel, driver or platform vulnerabilities.
+
+## 26. Performance and resource-budget policy
+
+No target-device numeric performance budget is claimed yet. The following resource controls are mandatory design requirements:
+- Finite maximum live renderer process count, outstanding resource requests, open PFD streams, queued IPC messages, DOM nodes, parser depth, CSS rule count, image dimensions, decoded pixel bytes, script execution work and frame bytes.
+- Limits are configurable and enforced before expensive allocation or execution. Exceeding a limit yields a deterministic resource error and safe cancellation.
+- Script execution (E3+) must have cooperative interruption checkpoints, per-task work budgets and a watchdog. Do not attempt unsafe thread termination.
+- Raster output uses viewport-bounded tiles/frames and backpressure; stale frames are dropped.
+- Background tabs may be suspended and re-created from host-owned safe state; no process-sharing fallback is permitted to save memory.
+- Measure: app/host/renderer PSS and RSS; peak and steady memory; per-tab incremental memory; process startup and bind latency; parse/style/layout/raster durations; P50/P95 navigation milestones; frame time/jank; CPU; GC pauses; IPC bytes/latency; pipe throughput; crash/OOM rate; APK and native-library delta; clean build time.
+- Benchmark fixtures: small static page, malformed/deep DOM, long Thai text, image-heavy page, many-resource page, multi-tab workload, navigation churn, background/foreground, renderer death and private-session close.
+- Every numeric budget must cite target device model, Android build/API, fixture hash, warm/cold state, sample count and measurement method. Do not invent budgets before the baseline run; do not weaken correctness/security to meet them.
+
+## 27. Test and verification matrix
+
+| Layer | Required cases | Evidence required |
+|---|---|---|
+| Protocol unit tests | Version negotiation, closed enums, field bounds, IDs, sequence ordering, stale generation, unknown fields | Deterministic JUnit results |
+| IPC integration | Bind isolated service, unique process per tab, no shared instance, service reconnect, binder death, descriptor closure | Android instrumentation logs and process/UID observations |
+| Adversarial IPC | Oversized Parcel, invalid Parcelable, replay, duplicate sequence, wrong page/session, malformed stream, invalid frame header | Rejection without host crash or privilege escalation |
+| Network security | Scheme validation, redirect loops/limit, HTTPS downgrade, TLS failure, origin mismatch, request cancellation, credential non-disclosure | Broker tests and controlled local test server |
+| Storage/privacy | Origin/profile partitioning, private vs normal, quota, clear-data completion, renderer cannot access app files | Integration tests and storage audit |
+| Parser/runtime | Malformed HTML/CSS/URL, deep nesting, invalid encoding, parser fuzz corpus, execution limits | Unit/property/fuzz results with corpus hashes |
+| Rendering | Pixel golden tests, frame overflow, stale frame, Thai shaping/line breaks, viewport/zoom, large image limits | Golden image diff and geometry assertions |
+| Lifecycle | Rotate, background/foreground, low-memory reclaim, close during stream, rapid navigation, renderer crash/reload, app process death | Instrumentation traces and state assertions |
+| Compatibility | Selected WPT/reftest/ECMAScript tests per enabled feature | Separate pass/fail/skip counts and pinned test revision |
+| Performance | Single tab, multi-tab, resource-heavy pages, process startup and background reclaim | Reproducible device benchmark report |
+
+Test policy:
+- Never report a skipped test as passed.
+- Fuzzing must be time-bounded in CI and have a reproducible seed/corpus for failures.
+- Golden changes require a reviewed expected-output reason; do not regenerate snapshots just to silence a failure.
+- Security and process tests are blocking gates before enabling the relevant feature profile.
+- Real-device testing is a separate acceptance record and must not be misreported as GitHub CI evidence.
+
+## 28. Compatibility and implementation sequence
+
+| Step | Scope | Must pass before next step |
+|---|---|---|
+| B2-A | Owner accepts this architecture and IPC/security contract | Signed-off spec revision and scope boundaries |
+| B3 | Engine shell, isolated-service bootstrap test fixture, IPC protocol v1 skeleton and HTML tokenizer/tree-builder + minimal DOM proof of concept | Service is confirmed isolated; IPC adversarial tests; parser unit/property/fuzz baseline |
+| B4 | CSS parser, selectors, cascade and computed style | CSS unit/property tests and style invalidation tests |
+| B5 | Layout, Thai text metrics, software raster and host frame presentation | Geometry assertions, pixel goldens, frame IPC bounds, target-device baseline |
+| B6 | RAIN-owned JavaScript interpreter, DOM/events and event loop | ECMAScript subset tests, execution quotas, cancellation and security gates |
+| B7 | Host network broker, HTTP(S), redirects, resource loading and web security | TLS/origin/CORS/CSP/redirect tests and no-credential IPC audit |
+| B8 | Cookies and origin storage, permissions, private mode and deletion | Partitioning, quota, private-profile and clear-data tests |
+| B9 | Media/accessibility integration, module intents, process/lifecycle hardening and broader APIs | Module-absence tests, lifecycle/crash/permission/accessibility evidence |
+| B10 | Standards compatibility, security, performance and product acceptance | Per-feature evidence, target-device benchmark and owner product acceptance |
+
+The sequence intentionally brings the isolated-service and IPC test fixture forward into B3 so no parser or page implementation is treated as a production renderer before the approved process boundary is proven. This does not authorize B3 implementation; it defines its acceptance criteria.
+
+## 29. Risk register and mitigations
+
+| Risk | Severity | Mitigation / stop condition |
+|---|---|---|
+| Kotlin/JVM performance and GC under large pages | High | Measure early; bound allocations; do not add native runtime without separate evidence and approval |
+| One isolated process per tab memory overhead | High | Admission control, background suspension, target-device PSS benchmarks; never fallback to privileged process |
+| AIDL/IPC protocol attack surface | High | Closed schemas, small Parcel cap, strict validation, sequence/generation checks, adversarial instrumentation |
+| Android platform graphics attack surface | High | Software raster inside isolated process; no renderer Surface/GPU handle in initial design; host validates raw frames |
+| Cross-origin iframe isolation absent | High | Disable/defer frames and shared workers until site/origin process architecture and tests exist |
+| Network broker correctness and web compatibility | High | Start same-origin GET/HEAD only; explicit redirect/TLS/origin policy; expand only with tests |
+| Storage deletion and private-mode leaks | High | Host-owned profile stores, separate APIs, explicit completion tests and private teardown |
+| Incomplete standards support | Medium/High | E0–E4 profiles; feature-level claims only; selected WPT/reftest evidence |
+| APK size and build-time growth | Medium | Kotlin-only initial path, no native runtime, record artifact deltas each milestone |
+| Renderer process termination by Android | Medium/High | Host-owned tab state, generation invalidation, safe GET recovery, user retry for non-idempotent work |
+
+## 30. B2 closure record and owner acceptance
+
+### Completed architecture decisions
+- [x] Product, Engine, Core and optional-module boundaries.
+- [x] Kotlin/JVM 17 + Android SDK initial toolchain direction.
+- [x] Browser-only isolated-process exception recorded in CORE_PLAN.md.
+- [x] One isolated Renderer process per live top-level tab; cross-origin frames explicitly deferred.
+- [x] AIDL-based versioned IPC contract, message envelope, control limits and PFD stream ownership.
+- [x] Host-only network, credentials, storage, permission and Core Message Bus ownership.
+- [x] Renderer lifecycle, crash recovery, cancellation and thread ownership.
+- [x] Software raster frame path with no renderer Surface/GPU capability in initial architecture.
+- [x] E0–E4 compatibility gates and implementation order.
+- [x] Resource-control and target-device measurement protocol.
+- [x] Parser, protocol, IPC, security, privacy, lifecycle, rendering, compatibility and performance test matrix.
+- [x] Dependency, licensing, privacy and risk policy.
+
+### Owner acceptance still required
+- [ ] Owner accepts Architecture Specification revision 1.0 as the implementation baseline.
+- [ ] Owner authorizes the separately scoped B3 implementation task (which will require reviewed AndroidManifest/AIDL build-feature changes for the isolated-service fixture).
+
+B2 documentation and design work is complete. Phase status is REVIEW, not DONE, until the owner accepts the specification. No source code, manifest, Gradle, dependency, workflow, script, updater, signing, release or PR state is changed by this document.
