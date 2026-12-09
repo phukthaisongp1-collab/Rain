@@ -52,7 +52,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S4 | ช่องสื่อสาร (Message Bus) | DONE | dabae15151232bc73f69cac977712e2c43d06e2b | 48172966547 (success) | ModuleMessageBusTest 6/6 passed; unit tests ทั้งโปรเจกต์ 14/14 passed, skipped 0; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
 | S5 | บริการกลาง: Room และ DataStore | DONE | 64a065b7cd2fef5b0b4b6fbc12a943bf3595dce5 | 48181219581 (success) | Unit tests 19/19 passed, failed 0, skipped 0; ModuleDataServiceTest 2/2, RainDatabaseMigrationTest 1/1, ModuleSettingsServiceTest 2/2; lint/build/Android 16 instrumentation + install-launch smoke ผ่าน |
 | S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | DONE | 07ceedc59c1805cf54355a447cebc2d9cfc3ed73 | 48195469247 (success) | Unit tests 30/30 ผ่าน (S6 เพิ่ม 11); Android instrumentation 15/15 ผ่าน; รวม 45/45, failed 0, skipped 0; lint/build/Android 16 install-launch smoke ผ่าน (`SMOKE_RESULT=PASS`, process stable 30s) |
-| S7 | โมดูลทดลอง A และ B | TODO | - | - | |
+| S7 | โมดูลทดลอง A และ B | DOING | - | - | เจ้าของอนุมัติ generic module UI host และการเก็บข้อความทดสอบรอ B แบบ in-memory; รอ implementation + CI |
 | S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | TODO | - | - | |
 | S9 | ตรวจรับรวม | TODO | - | - | ข้อ 7 รออนุมัติ candidate |
 
@@ -113,6 +113,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 ### S7 โมดูลทดลอง A และ B
 
 - ทำ: A มี 2 จุดเข้าและส่งข้อความทดสอบ, B รับแล้วแสดงผล อยู่เฉพาะ debug build และไม่นับเป็นโมดูลจริง
+- Core ต้องมี generic Compose UI host ผ่าน Module Contract; แต่ละโมดูลเป็นเจ้าของ Composable ของตนเอง และ Core เรียกผ่าน registration/entry point โดยไม่รู้จักชื่อหรือรายละเอียดโมดูล
+- ข้อความทดสอบที่ส่งก่อน B เปิดต้องค้างใน Message Bus แบบ in-memory ภายใน process จน B subscribe และรับข้อความ; เมื่อรับแล้วให้เอาออกจาก pending queue เพื่อไม่ส่งซ้ำ การเก็บนี้ไม่ใช่ persistent storage และไม่เปลี่ยนเป็นการเก็บข้าม process
 - DONE เมื่อ: เกณฑ์ข้อ 1–3 ในหัวข้อ 6 ผ่านใน CI โดย A และ B ไม่รู้จักกัน
 
 ### S8 โมดูล C (พัง) และโมดูล D
@@ -151,6 +153,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | 2026-12-08 | S3 | Compose UI test โยน `IllegalArgumentException` ขณะ render module card | CI Run `48053763421`; test XML ของ `ModuleHomeScreenTest` ทั้ง 3 กรณีระบุ `Only VectorDrawables and rasterized asset types are supported`; stack trace ชี้ `painterResource` ใน `ModuleHomeScreen.kt:94`; test fixture ใช้ `R.mipmap.ic_launcher` ซึ่งเป็น adaptive icon ไม่ใช่ชนิดที่ Compose `painterResource` รองรับ | เปลี่ยนเฉพาะ icon fixture เป็น VectorDrawable สำหรับทดสอบ; คง production rendering และเกณฑ์ UI test เดิม | แก้สำเร็จ; UI test suite ผ่านใน CI Run `48064531319` | 1 |
 
 ## 8. บันทึกการตัดสินใจ
+- 2026-12-09 S7 owner approval: อนุมัติ generic module UI host ใน Core โดยให้แต่ละโมดูลเป็นเจ้าของ Composable ของตนเอง; อนุมัติให้ข้อความทดสอบจาก A ถูกเก็บรอใน Message Bus แบบ in-memory จน B เปิดและรับข้อความ แล้วจึงนำออกจาก pending queue. ไม่เพิ่ม persistent storage และไม่เก็บข้าม process.
 - 2026-12-09 S6 DONE: commit `07ceedc59c1805cf54355a447cebc2d9cfc3ed73` on `feature/core-build`; CI Run `48195469247` success. Artifact `rain-android-build` ID `16232822812` JUnit XML confirms Unit Tests 30/30 passed, failed 0, skipped 0; S6 additions: AppLanguageServiceTest 4/4, CoreLoggerTest 3/3, CorePermissionServiceTest 4/4 (11/11). Android 16 instrumentation 15/15 passed (existing smoke probe classes). Total reported test cases across both suites: 45/45 passed, failed 0, skipped 0. CI lint, assembleDebug, KVM, Android 16 instrumentation and install-launch smoke passed; log confirms `SMOKE_RESULT=PASS` and stable process for 30 seconds. Permission service returns a required rationale resource before launching the platform request; the caller remains responsible for presenting it, and the Activity/platform launcher remains outside Core. No new manifest permission was added; updater, signing, release workflow, and scripts were not changed.
 
 
