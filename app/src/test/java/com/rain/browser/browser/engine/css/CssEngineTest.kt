@@ -167,6 +167,7 @@ class CssEngineTest {
     @Test
     fun malformedSelectorsAndUnclosedRuleBlocksFailClosed() {
         assertThrows(CssParseException::class.java) { CssSelectorParser("div >").parseSelectorList() }
+        assertThrows(CssParseException::class.java) { CssSelectorParser("div,").parseSelectorList() }
         assertThrows(CssParseException::class.java) { parser.parseStylesheet("div { color: red") }
     }
 
