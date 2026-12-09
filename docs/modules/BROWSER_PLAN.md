@@ -60,8 +60,8 @@ On 2026-12-09, the owner approved this direction:
 | Phase | Work | Status | Evidence / notes |
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
-| B1 | Firefox full-system research and supplied archive audit | DONE | Consolidated 14-area research matrix, archive audit, representative source paths, official implementation/test references, RAIN ownership matrix and explicit residual limits in ENGINE_RESEARCH.md §§31–32; native source not fully included in supplied APK |
-| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | TODO | Must be completed and reviewed before production Engine code |
+| B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
+| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | TODO | Next phase; not started. First deliverable is a complete architecture proposal in ARCHITECTURE.md, then consistency/risk review against BROWSER_PLAN.md and CORE_PLAN.md. No production Engine code before B2 review/acceptance. |
 | B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
@@ -250,3 +250,12 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No app source, Gradle, manifest, dependency, Core contract, workflow/script, signing, updater, Application ID, release or main-branch file changed.
 - Latest docs-only commit has no associated workflow run; no CI success is claimed.
 - No failed implementation attempts recorded.
+
+
+## 19. Work tracker refresh — 2026-12-09
+
+- Refreshed the main work tracker after B1 closeout so the next phase is unambiguous.
+- B1 remains DONE with both closeout commit references and the native-source limitation stated in the evidence cell.
+- B2 remains TODO / not started; it is the next phase, with architecture documentation and review as its deliverable. Production Engine code remains gated.
+- B3–B10 remain TODO and are not authorized to start ahead of the B2 gate.
+- No source code, build configuration, dependency, Core contract, workflow/script, signing, updater or release configuration changed.
