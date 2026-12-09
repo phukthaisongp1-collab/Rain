@@ -163,6 +163,7 @@ class CssSelectorParser(private val source: String) {
             skipWhitespace()
             if (index >= source.length) break
             expect(',')
+            if (index >= source.length) throw CssParseException("Selector list cannot end with a comma.")
         }
         if (result.isEmpty()) throw CssParseException("Selector list is empty.")
         return result
