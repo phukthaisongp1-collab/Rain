@@ -61,7 +61,7 @@ On 2026-12-09, the owner approved this direction:
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
-| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | TODO | Next phase; not started. First deliverable is a complete architecture proposal in ARCHITECTURE.md, then consistency/risk review against BROWSER_PLAN.md and CORE_PLAN.md. No production Engine code before B2 review/acceptance. |
+| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DOING | Architecture proposal expanded in ARCHITECTURE.md §§11–18. Key unresolved owner decision: Core plan fixes one process, while strong untrusted-renderer isolation requires a separate isolated process. No production code or dependencies added. B2 is not complete until owner review resolves the conflict and accepts the full architecture. |
 | B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
@@ -259,3 +259,18 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - B2 remains TODO / not started; it is the next phase, with architecture documentation and review as its deliverable. Production Engine code remains gated.
 - B3–B10 remain TODO and are not authorized to start ahead of the B2 gate.
 - No source code, build configuration, dependency, Core contract, workflow/script, signing, updater or release configuration changed.
+
+
+## 20. Session report — 2026-12-09 (B2 architecture proposal)
+
+- Phase: B2 — RAIN Engine architecture, language/toolchain, process/security model and test strategy.
+- Status: DOING; architecture proposal drafted, awaiting owner review. B2 is not DONE.
+- Updated `docs/modules/browser/ARCHITECTURE.md` with verified repository baseline, Kotlin/toolchain comparison, proposed subsystem/process/thread model, IPC and credential boundary, compatibility profiles E0–E4, network/storage/rendering/JavaScript boundaries, performance measurement protocol, test strategy, dependency/license policy and acceptance checklist.
+- Updated this tracker to point to the proposal and identify the unresolved single-process versus isolated-renderer decision.
+- Repository facts verified: single Gradle module `:app`; Kotlin 2.2.10/JVM 17; AGP 9.5.2; API 36; fixed Core stack; current manifest has no renderer service. Existing AndroidX WebKit/OkHttp/Media3 dependencies are not treated as approval to use them as the RAIN Engine.
+- Proposed baseline for review: Kotlin/JVM 17 and Android SDK APIs first; no new dependency, NDK, Rust or native library. Native acceleration is deferred pending measured evidence and separate approval.
+- Critical conflict: `docs/CORE_PLAN.md` fixes one Android process, while a production isolated renderer requires a separate Android isolated process and IPC. A renderer thread is not a security sandbox. This conflict must be resolved by the owner before public-site active content or production Engine code.
+- No source code, Gradle, manifest, dependency, Core contract, workflow/script, updater, signing, version, release or main-branch files changed.
+- No CI run was triggered or claimed; this is a documentation-only architecture proposal.
+- No failed implementation attempts recorded.
+- Next: owner reviews ARCHITECTURE.md §§11–18 and decides the process-isolation conflict; then close remaining B2 review items. Production Engine code remains gated.
