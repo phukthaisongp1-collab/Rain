@@ -32,7 +32,7 @@
 - CI ใช้วิธีฟรีเท่านั้น
 - ไม่ลดระดับความปลอดภัย ไม่มี DRM bypass ไม่ส่ง Cookie, Authorization, Token, Referer ผ่านช่องสื่อสาร
 - ไม่เขียนฟีเจอร์จริง (เบราว์เซอร์ ดาวน์โหลด เครื่องเล่น ฯลฯ)
-- โครงสร้าง: แพ็กเกจแยกชัดเจนใน Gradle module เดียว และใช้กระบวนการเดียว
+- โครงสร้าง Core baseline (2026-12-08): แพ็กเกจแยกชัดเจนใน Gradle module เดียว; การแยก Process ของ Browser Renderer เป็นข้อยกเว้นเฉพาะ Browser ที่เจ้าของอนุมัติเมื่อ 2026-12-09 ตามบันทึกการตัดสินใจด้านล่าง โดยไม่เปลี่ยน Core เป็น multi-process service framework และไม่อนุญาตให้โมดูลอื่นสร้าง Process เอง
 
 ## 3. Tech Stack (ตายตัว)
 
@@ -178,6 +178,9 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 
 - 2026-12-08: ใช้ repo เดิม, แพ็กเกจแยกใน Gradle module เดียว, กระบวนการเดียว, Tech Stack ตามหัวข้อ 3
 - 2026-12-08: ระบบอัปเดตแอปคงไว้ ไม่แก้ และเป็นข้อกำหนดถาวรของ Master Plan (SPEC-00 หัวข้อ 13)
+
+- 2026-12-09 — Owner architecture decision (Browser Renderer isolation): เจ้าของโครงการอนุมัติแนวทาง A ให้ RAIN Browser Engine แยกส่วน Renderer ที่ประมวลผลเนื้อหาเว็บที่ไม่น่าเชื่อถือออกเป็น Android Isolated Process โดย Browser Host/Core ยังคงอยู่ใน app process หลัก. รายการนี้เป็นข้อยกเว้นแบบจำกัดขอบเขตต่อข้อกำหนด "ใช้กระบวนการเดียว" เดิม เฉพาะ Browser Renderer เท่านั้น; ไม่ใช่การอนุมัติให้เปลี่ยน Core เป็น multi-process framework หรือให้โมดูลอื่นสร้าง process เอง. การอนุมัตินี้ครอบคลุมการออกแบบและการแก้เอกสารเท่านั้น; ยังไม่อนุมัติการแก้ AndroidManifest, Service/IPC implementation, Core contracts, Gradle/dependencies, production Engine code หรือ workflow. ก่อน implementation ต้องจัดทำและตรวจสอบ IPC contract, privilege boundary, process lifecycle/crash recovery, Binder payload limits, resource-handle policy, test matrix และผลกระทบต่อ Core; การเปลี่ยนไฟล์ Core/manifest ต้องแยกขอบเขตและขออนุมัติตามแผนงานก่อนลงมือ. ห้ามส่ง Cookie, Authorization, Token, Referer หรือ raw credentials ข้าม IPC.
+
 - ยังเปิดอยู่: รายชื่อโมดูลจริง (แยกเป็นเอกสารต่างหาก ยังไม่ตัดสิน) และการย้ายระบบอัปเดตมาเป็นบริการกลาง (พิจารณาภายหลัง)
 
 - 2026-12-09: ห้ามใช้ force update หรือ reset เพื่อเขียนทับประวัติของ `main` และทุก branch ที่มี PR เปิดอยู่; หากต้องแก้ commit ที่ผิด ให้เพิ่ม commit ใหม่เท่านั้น. การเลื่อน ref ต้องเป็น Fast-forward เท่านั้นและใช้ `force:false`; หากไม่ผ่านให้หยุดตรวจสอบ ห้ามเปลี่ยนไปใช้ force. ห้ามใช้ `git reset` กับ refs เหล่านี้
