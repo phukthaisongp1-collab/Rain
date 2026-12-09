@@ -61,7 +61,7 @@ On 2026-12-09, the owner approved this direction:
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
-| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DOING | Architecture proposal expanded in ARCHITECTURE.md §§11–18. Key unresolved owner decision: Core plan fixes one process, while strong untrusted-renderer isolation requires a separate isolated process. No production code or dependencies added. B2 is not complete until owner review resolves the conflict and accepts the full architecture. |
+| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DOING | Architecture proposal in ARCHITECTURE.md §§11–19. Owner approved isolated Android Renderer Process (Browser-only exception) on 2026-12-09; decision recorded in CORE_PLAN.md. Kotlin/JVM 17 + Android SDK is the selected baseline direction. Detailed IPC/security/lifecycle contracts and implementation impact review remain. No production code or dependencies added. |
 | B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
@@ -274,3 +274,17 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No CI run was triggered or claimed; this is a documentation-only architecture proposal.
 - No failed implementation attempts recorded.
 - Next: owner reviews ARCHITECTURE.md §§11–18 and decides the process-isolation conflict; then close remaining B2 review items. Production Engine code remains gated.
+
+
+## 21. Session report — 2026-12-09 (B2 owner decision: isolated renderer)
+
+- Owner decision: approved direction A — untrusted Browser Renderer runs in an Android Isolated Process; Browser Host/Core remains in the primary app process.
+- Scope is Browser Renderer only. This is a narrow, explicit exception to the original single-process Core baseline, not permission to create a general multi-process Core framework or let other modules create processes.
+- Recorded the decision in CORE_PLAN.md and expanded ARCHITECTURE.md §§13 and 19.
+- Kotlin/JVM 17 + Android SDK is the selected initial implementation direction. No native toolchain, new dependency or runtime is approved.
+- Approval covers architecture/documentation only. It does not authorize production Engine code, manifest/service/IPC implementation, Core contract, Gradle/dependency, workflow/script, updater/signing/release changes, PR merge or APK publication.
+- Required before implementation: complete IPC schema and validation, capability/credential boundary, Binder payload and FD/streaming design, lifecycle/reconnect/crash recovery, cancellation/stale-generation rules, resource limits, broker contracts, security/integration/adversarial IPC tests, and exact Core/manifest impact review.
+- Security invariants: renderer is untrusted; no direct privileged network/filesystem access; no Cookie, Authorization, Token, Referer or raw credentials across IPC; host validates every request; all IPC inputs are bounded and hostile by default.
+- No application source, AndroidManifest, Gradle, dependency, workflow or script changed. No CI run was triggered or claimed.
+- B2 remains DOING. The architecture direction is approved, but detailed implementation specification and remaining acceptance checks are not complete.
+- Next: complete the IPC and renderer lifecycle/security specification and verify exact Core integration points before asking for implementation authorization.
