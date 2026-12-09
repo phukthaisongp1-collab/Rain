@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_a_name">Demo Module A</string>
+    <string name="demo_a_entry_first">A: Send from entry point 1</string>
+    <string name="demo_a_entry_second">A: Send from entry point 2</string>
+    <string name="demo_b_name">Demo Module B</string>
+    <string name="demo_b_entry_inbox">B: Message inbox</string>
+    <string name="demo_a_title">Module A</string>
+    <string name="demo_b_title">Module B</string>
+    <string name="demo_send_button">Send test message</string>
+    <string name="demo_message_sent">Test message sent</string>
+    <string name="demo_waiting_message">Waiting for a message from Module A</string>
+    <string name="demo_received_message">Received: %1$s</string>
+    <string name="demo_sender_missing">Sender is not registered</string>
+    <string name="demo_message_type_missing">Message type is not declared</string>
+</resources>
