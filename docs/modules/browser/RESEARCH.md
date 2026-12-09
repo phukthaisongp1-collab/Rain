@@ -1,3 +1,27 @@
+# Historical Research: GeckoView and Firefox Feature Reference
+
+> **SUPERSEDED — 2026-12-09.** The owner has since directed RAIN to build its own Browser Engine. This document is retained as historical research about the earlier GeckoView option only. GeckoView is not the active Engine target, and the candidate dependency below is not approved or added.
+
+- Project: RAIN Browser (SPEC-01)
+- Research date: 2026-12-09
+- Historical branch: `feature/browser-firefox-parity`
+- Status: HISTORICAL / NOT ACTIVE
+- No application source, Gradle files, manifest, workflow, scripts, signing, updater, or release configuration was changed by the original research.
+
+## Historical conclusion
+
+The earlier proposal was to use GeckoView ARM64 stable as an engine dependency and write a RAIN-owned browser layer around it. That proposal is superseded by the owner's latest decision to create a RAIN-owned Engine from independent implementation after deep Firefox study.
+
+For the active direction, see:
+- [ENGINE_RESEARCH.md](ENGINE_RESEARCH.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [BROWSER_PLAN.md](../BROWSER_PLAN.md)
+
+The original GeckoView candidate details, artifact uncertainties, license notes and Firefox feature inventory remain below as historical evidence. They must not be treated as active dependency approval.
+
+
+---
+
 # B1 Research: GeckoView and Firefox Feature Reference
 
 - Project: RAIN Browser (SPEC-01)
