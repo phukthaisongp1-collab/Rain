@@ -23,6 +23,7 @@ class RendererService : Service() {
     private var lastAcceptedSequence: Long = 0L
 
     private val binder = object : IRainRendererService.Stub() {
+        @Synchronized
         override fun negotiateSession(
             hello: RendererProtocolEnvelope,
         ): RendererProtocolInfo {
@@ -51,6 +52,7 @@ class RendererService : Service() {
             )
         }
 
+        @Synchronized
         override fun validateEnvelope(message: RendererProtocolEnvelope) {
             requireIsolatedProcess()
             val sessionId = checkNotNull(activeSessionId) {
