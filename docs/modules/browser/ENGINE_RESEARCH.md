@@ -672,3 +672,53 @@ Observed:
 - Android simpleperf example — QuotaManager IO and profile startup: https://firefox-source-docs.mozilla.org/ai-agent-tools/skills/profiler-analysis/references/simpleperf-non-rooted-firefox-startup.html
 - Gecko shutdown phases and QuotaManager shutdown: https://firefox-source-docs.mozilla.org/ipc/proc_shutdown.html
 - Necko networking source/docs map: https://firefox-source-docs.mozilla.org/networking/index.html
+
+
+## 29. Rendering pipeline and incremental layout research — pass 9 (2026-12-09)
+
+This pass moved from storage to the document-to-screen pipeline, using Mozilla's layout/rendering design documentation and the previously inspected representative native source files in the archive. The APK archive still does not contain the complete Gecko C++/Rust source or its test tree, so this pass is a design-document review rather than a full source/test audit.
+
+### Rendering and layout model
+
+- Gecko distinguishes the DOM/content tree from the frame tree used for visual layout. They are related but not one-to-one: some DOM nodes have no frame, some produce multiple frames, and fragmentation/bidi can split visual representation.
+- Frame construction is a distinct operation from reflow. Frame construction establishes the visual tree shape; reflow computes frame geometry under layout constraints.
+- Frame lifetime is managed by the presentation/layout owner; frames are not general-purpose reference-counted objects and must not be retained as stable DOM identities. Frame access is main-thread constrained within the owning process.
+- Reflow is incremental. Dirty-frame and dirty-descendant state allows coalescing updates; intrinsic inline-size invalidation is a separate concern. A small DOM change should avoid recomputing unrelated document regions where dependencies allow it.
+- Style, frame construction, layout and painting can be buffered. Script-visible reads that require current geometry/style can force synchronous flushes, exposing a performance cliff and potentially causing repeated layout work.
+- Gecko's dynamic-change documentation describes propagation from content mutations through style, frame tree, geometry and screen updates. It explicitly relies on batching and flush boundaries so script sees the required synchronous semantics without forcing every internal update to happen immediately.
+- Rendering documentation describes the broad pipeline as DOM + JS + CSS -> frame tree/style data -> display/scene construction -> GPU-oriented rendering. Glyph rasterization and SVG have distinct preparation paths; not all content is simply sent directly to the GPU.
+
+### Test and diagnostic implications
+
+- Reftests compare rendered output against reference images and can exercise asynchronous readiness, invalidation, display-list behavior and WebRender rasterization.
+- Layout debugger outputs can expose matched CSS rules, stylesheets, DOM/content tree, text runs, frames and retained display lists. These are useful debugging artifacts but do not replace automated conformance tests.
+- Performance tests must detect forced synchronous style/layout flushes as well as total frame time. A page that looks correct after a full-document reflow may still have unacceptable incremental-update performance.
+- Geometry tests need to cover fragmentation, inline wrapping, bidi text, overflow, dynamic insertion/removal, style changes and font metric changes. The exact supported subset must be stated for each RAIN milestone.
+
+### RAIN design implications
+
+1. Keep DOM identity and visual-layout objects separate. DOM nodes must not be represented by a single permanent layout rectangle or frame pointer.
+2. Introduce explicit invalidation categories for style, frame construction, intrinsic sizing, layout geometry, paint and compositing. Changes should propagate only to dependent stages.
+3. Define safe flush points for script-observable APIs such as geometry/style reads. Batch mutations and avoid accidental repeated synchronous layout.
+4. Make layout and rendering incremental by design; do not start with a renderer that rebuilds the entire page for every DOM mutation and then assume it can scale to modern sites.
+5. Keep layout-thread ownership explicit. DOM/layout object access must follow a documented thread/process rule; cross-process rendering inputs should be immutable snapshots or validated messages.
+6. Build deterministic reftests and pixel/golden tests early, including font/Thai text cases, but also measure invalidation area, layout work and frame latency separately from pixel correctness.
+7. Treat the frame tree/display list as derived state that can be rebuilt after invalidation or process recovery; persistent browser session state should store document/navigation state, not raw layout pointers.
+
+### Facts, limitations and unknowns
+
+- Fact: Mozilla's layout documentation describes a frame tree distinct from the DOM/content tree, main-thread frame ownership, separate frame construction and reflow, and incremental dirty-state propagation.
+- Fact: Mozilla documents dynamic-change batching/flushes and the cost of synchronous style/layout reads.
+- Fact: Firefox reftests and layout-debugger tools provide reference-image and structural diagnostics.
+- Limitation: the archive's native files are representative decompilation outputs and compiled binaries; the full layout implementation and test suites were not available in the ZIP.
+- Unknown: exact RAIN layout object model, supported CSS formatting contexts, invalidation graph, text shaping backend, GPU API, tile strategy and Android surface lifecycle. These are B2 architecture decisions, not conclusions to invent during research.
+- No Mozilla implementation code, test files, binaries or assets have been copied into RAIN.
+
+## 30. Official sources reviewed in pass 9
+
+- Gecko Layout Overview — frame tree, frame construction, reflow and frame lifetime: https://firefox-source-docs.mozilla.org/layout/LayoutOverview.html
+- Dynamic change handling across DOM/style/layout/paint: https://firefox-source-docs.mozilla.org/layout/DynamicChangeHandling.html
+- Firefox rendering pipeline overview: https://firefox-source-docs.mozilla.org/gfx/RenderingOverview.html
+- Layout visual tests and invalidation/reftest behavior: https://firefox-source-docs.mozilla.org/layout/Reftest.html
+- Layout debugger and structural dumps: https://firefox-source-docs.mozilla.org/layout/LayoutDebugger.html
+- Frontend performance guidance for style flushes and synchronous reflow: https://firefox-source-docs.mozilla.org/performance/bestpractices.html
