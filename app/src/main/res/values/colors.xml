@@ -1,19 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="rain_background">#070B20</color>
-    <color name="rain_accent">#49F2FF</color>
-    <color name="rain_surface">#111A38</color>
-    <color name="rain_text">#ECF7FF</color>
     <color name="rain_neon_background">#070B20</color>
-    <color name="rain_neon_surface">#111A38</color>
-    <color name="rain_neon_surface_alt">#182449</color>
     <color name="rain_neon_cyan">#49F2FF</color>
-    <color name="rain_neon_blue">#4C9EFF</color>
-    <color name="rain_neon_pink">#FF59D6</color>
-    <color name="rain_neon_violet">#A98BFF</color>
     <color name="rain_neon_text">#ECF7FF</color>
     <color name="rain_neon_muted">#A7B8D8</color>
-    <color name="rain_neon_success">#5CF2C2</color>
-    <color name="rain_neon_warning">#FFD166</color>
-    <color name="rain_neon_error">#FF6B91</color>
 </resources>
