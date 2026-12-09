@@ -1,10 +1,10 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: B2 SPECIFICATION COMPLETE — revision 1.0 draft; ready for owner acceptance review; no implementation authorized
+- Status: B2 DONE — revision 1.0 accepted by owner on 2026-12-09; B3 implementation is in progress
 - Owner decision: 2026-12-09 — RAIN will build its own Browser Engine; Firefox is a reference for capabilities and behavior, not a source-code base.
 - Related research: `ENGINE_RESEARCH.md`
-- No engine code or dependency is approved by this draft.
+- B3 code is limited to the owner-approved isolated Renderer bootstrap and E0 parser/DOM proof of concept. No new production dependency is approved.
 
 ## 1. Objective
 
@@ -326,7 +326,7 @@ The owner has approved the isolated-renderer direction. The detailed contracts a
 
 ## 15. Initial compatibility profile and delivery gates
 
-The long-term objective remains broad web compatibility, but implementation and claims must be incremental.
+The long-term objective remains broad web compatibility, but implementation and claims must be incremental. E0 is a local-fixture-only parser milestone; it does not enable network navigation, script execution or persistent website storage.
 
 | Profile | Scope | Explicit exclusions | Acceptance evidence |
 |---|---|---|---|
@@ -337,6 +337,16 @@ The long-term objective remains broad web compatibility, but implementation and 
 | E4 — compatibility expansion | CSS/layout/media/storage/accessibility and broader standards support | No parity claim without feature-level evidence | Selected WPT/reftest/golden suites, device benchmarks and regression evidence |
 
 E0/E1 are engineering milestones, not a claim that RAIN is ready to browse arbitrary public websites. The order may be adjusted only with documented dependency and security evidence.
+
+E0 implementation boundary for B3 (first proof-of-concept slice):
+- Byte decoding: UTF-8 by default, UTF-8 BOM, UTF-16LE BOM and UTF-16BE BOM; malformed byte sequences use replacement characters. HTML meta-charset sniffing and legacy encodings are deferred.
+- Token subset: doctype, comments, start/end tags, text, quoted/unquoted attributes, duplicate-attribute first-wins behavior, common named references plus decimal/hex numeric references, and raw-text/RCDATA handling for script/style/title/textarea. This is a deliberately bounded subset, not the complete WHATWG tokenizer state machine.
+- Tree-builder subset: implicit html/head/body, void elements, basic p/li/dt/dd/option/heading closure and malformed end-tag recovery. Table foster parenting, adoption-agency formatting recovery, templates, foreign SVG/MathML, scripting-enabled parser behavior and full insertion-mode conformance are deferred.
+- DOM proof: document/element/text/comment/doctype nodes, parent/child relationships, append/remove, cycle prevention, attributes and textContent. It is not a complete WHATWG DOM or WebIDL implementation.
+- Initial defensive limits: 1 MiB input, 100,000 tokens, 100,000 DOM nodes, depth 256, 128 attributes per element, 256-character names and 16 KiB attribute values. These are provisional engineering caps, not measured device budgets.
+- Tests include deterministic unit fixtures and a seeded malformed-input corpus. Passing source tests still requires an actual Gradle test run before the E0 gate can be closed.
+
+
 
 ## 16. Networking, storage, rendering and script boundaries
 
@@ -406,7 +416,7 @@ B2 establishes the measurement contract:
 - [x] Test strategy, dependency/license policy and risk register specified in §§18 and 27–29; owner acceptance remains in §30.
 - [x] Cross-document review found no remaining critical contradiction; Browser-only isolated-process exception is recorded in CORE_PLAN.md.
 
-B2 architecture work is complete and the specification is ready for owner acceptance. Status remains REVIEW until the owner accepts this complete specification. No production Engine code is authorized by this document.
+B2 architecture work is complete and was accepted by the owner on 2026-12-09. B3 implementation is separately authorized and in progress. The E0 parser subset above is a proof of concept only; E0 cannot be marked complete until Gradle unit tests, property/fuzz baseline and the DOM invariants have actually passed.
 
 
 ## 19. Owner decision record — 2026-12-09

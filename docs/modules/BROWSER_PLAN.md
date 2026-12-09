@@ -322,3 +322,19 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Tests: source added but not executed in this environment. No Gradle build, instrumentation run, CI workflow run or real-device test is claimed.
 - No Core code/contracts, updater, Keystore, signing certificate, Application ID, version, release workflow, scripts, PR metadata or main branch changed. PR #105 and PR #106 remain open drafts and unmerged.
 - No dependencies were added. No Firefox/Mozilla code or assets were copied.
+
+## 24. Session report — 2026-12-09 (B3 E0 HTML parser and DOM proof of concept)
+
+- Phase: B3 — Engine shell, isolated Renderer bootstrap, AIDL v1 and E0 parser/DOM.
+- Status: DOING. The E0 parser/DOM source and deterministic test suite have been added; B3 is not complete because tests have not been executed and IPC adversarial verification remains outstanding.
+- Added a bounded byte decoder (UTF-8 default, UTF-8/UTF-16 BOM handling), HTML tokenizer subset, tree-builder subset and small mutable DOM model.
+- Token coverage: doctype, comments, start/end tags, text, attributes, duplicate-attribute first-wins, common named and numeric character references, and raw-text/RCDATA handling for script/style/title/textarea.
+- Tree-builder coverage: implicit html/head/body, void elements, basic implied closure for paragraphs/list items/definition items/options/headings and bounded malformed-input recovery.
+- DOM operations: document element lookup, getElementById, attributes, textContent, append/remove child, parent tracking and cycle prevention.
+- Defensive defaults: 1 MiB input, 100,000 tokens, 100,000 nodes, depth 256, 128 attributes per element, 256-character names and 16 KiB attribute values.
+- Added 11 deterministic unit/property-style tests, including a seeded 500-input malformed HTML corpus. This corpus is a deterministic smoke-fuzz baseline, not a replacement for coverage-guided fuzzing or WHATWG conformance suites.
+- Explicit exclusions: no network, JavaScript execution, storage, meta-charset sniffing/legacy encodings, full WHATWG tokenizer/insertion modes, table foster parenting, adoption-agency algorithm, templates, SVG/MathML or WebIDL.
+- Tests: source has not been executed. No Gradle build, unit-test result, Android instrumentation run, CI run or real-device test is claimed.
+- No new dependency, Core contract, workflow/script, updater, signing, version, release or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
+- No Firefox/Mozilla source or assets were copied.
+
