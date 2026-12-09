@@ -61,7 +61,7 @@ On 2026-12-09, the owner approved this direction:
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
-| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DOING | Architecture proposal in ARCHITECTURE.md §§11–19. Owner approved isolated Android Renderer Process (Browser-only exception) on 2026-12-09; decision recorded in CORE_PLAN.md. Kotlin/JVM 17 + Android SDK is the selected baseline direction. Detailed IPC/security/lifecycle contracts and implementation impact review remain. No production code or dependencies added. |
+| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | REVIEW | Complete architecture specification draft in ARCHITECTURE.md §§11–31 (revision 1.0). Owner-approved direction: isolated Android Renderer Process, Browser-only exception recorded in CORE_PLAN.md. Detailed proposal: one isolated process per live top-level tab, AIDL v1 contract, host-only network/storage/permissions, PFD streams, software-raster frames, lifecycle/crash recovery, E0–E4 gates, security/test/resource budgets. Kotlin/JVM 17 + Android SDK is recommended, pending owner acceptance. No production code or dependencies added. Awaiting owner acceptance of spec and separate B3 scope. |
 | B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
@@ -288,3 +288,22 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No application source, AndroidManifest, Gradle, dependency, workflow or script changed. No CI run was triggered or claimed.
 - B2 remains DOING. The architecture direction is approved, but detailed implementation specification and remaining acceptance checks are not complete.
 - Next: complete the IPC and renderer lifecycle/security specification and verify exact Core integration points before asking for implementation authorization.
+
+
+## 22. Session report — 2026-12-09 (B2 architecture specification complete)
+
+- Phase: B2 — RAIN Engine architecture, language/toolchain, process/security model and test strategy.
+- Status: REVIEW — complete specification draft is ready for owner acceptance; not marked DONE before owner acceptance.
+- Main deliverable: `docs/modules/browser/ARCHITECTURE.md`, revision 1.0 draft, §§20–31 added and earlier contradictory draft statements reconciled.
+- Specified process topology: Browser Host/Core remains in the primary app process; proposed initial isolation granularity is one Android isolated service process per live top-level tab. The owner-approved Browser-only isolated-process exception is recorded in `docs/CORE_PLAN.md`.
+- Specified IPC v1: AIDL interfaces with explicit Parcelable schemas, protocol major/minor negotiation, session/page/document-generation IDs, strict sequencing, bounded 16 KiB control payloads, PFD streaming, cancellation, descriptor ownership and backpressure. This is a design proposal; no AIDL has been compiled.
+- Specified trust boundaries: host-only network/TLS/cookie/authentication/storage/permission authority; renderer receives no raw credentials, headers, cookies, tokens or Referer; renderer cannot access Core Message Bus, app files or privileged Android APIs.
+- Specified rendering: isolated-process software raster to bounded pixel streams; host validates and presents; no renderer Surface/SurfaceControl/GPU capability in initial architecture.
+- Specified lifecycle and failure behavior: service binding/handshake, process reclaim, binder death, stale generation rejection, cancellation, safe GET restoration only, no automatic replay of non-idempotent requests.
+- Specified compatibility profiles E0–E4, feature exclusions (including cross-origin frames and service workers until their isolation model exists), B3–B10 implementation order, threat model, risk register, test matrix and target-device resource-measurement protocol.
+- Repository evidence reviewed: current manifest has no renderer service; minSdk/targetSdk/compileSdk are 36; Kotlin 2.2.10/JVM 17; one Gradle `:app` module; Core MessageBus is process-local StateFlow and is not IPC.
+- Official Android references recorded in ARCHITECTURE.md §31: isolated service permissions, bindIsolatedService API 29+, Binder transaction buffer constraints and suggested IPC size.
+- Kotlin/JVM 17 + Android SDK 36 is recommended as the initial toolchain, but this is not recorded as an explicit owner approval. Owner acceptance is still required.
+- No application source, AndroidManifest, Gradle, dependency, Core runtime contract, workflow, script, updater, signing, version, release or PR state changed.
+- No AIDL build, Android instrumentation, CI, WPT, fuzz, rendering or target-device benchmark was run. No implementation or test pass is claimed.
+- B2 design work is complete; status REVIEW pending owner acceptance of the complete specification. B3 implementation is not authorized by this report.
