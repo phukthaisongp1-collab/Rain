@@ -1,7 +1,7 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: B2 DONE — revision 1.0 accepted by owner on 2026-12-09; B3 implementation is in progress
+- Status: B2 DONE; B3 DONE for the scoped E0 bootstrap and verification acceptance — final CI Run `48418280171` passed on 2026-12-10; see §32.
 - Owner decision: 2026-12-09 — RAIN will build its own Browser Engine; Firefox is a reference for capabilities and behavior, not a source-code base.
 - Related research: `ENGINE_RESEARCH.md`
 - B3 code is limited to the owner-approved isolated Renderer bootstrap and E0 parser/DOM proof of concept. No new production dependency is approved.
@@ -416,7 +416,7 @@ B2 establishes the measurement contract:
 - [x] Test strategy, dependency/license policy and risk register specified in §§18 and 27–29; owner acceptance remains in §30.
 - [x] Cross-document review found no remaining critical contradiction; Browser-only isolated-process exception is recorded in CORE_PLAN.md.
 
-B2 architecture work is complete and was accepted by the owner on 2026-12-09. B3 implementation is separately authorized and in progress. The E0 parser subset above is a proof of concept only; E0 cannot be marked complete until Gradle unit tests, property/fuzz baseline and the DOM invariants have actually passed.
+B2 architecture work is complete and was accepted by the owner on 2026-12-09. The scoped B3 implementation and its acceptance evidence are complete as recorded in §32 and BROWSER_PLAN.md session report #29. The E0 parser subset remains a proof of concept only; passing B3 does not claim full WHATWG HTML5 conformance or production web-rendering capability.
 
 
 ## 19. Owner decision record — 2026-12-09
@@ -491,6 +491,8 @@ One Android isolated service process per live top-level tab
 
 B3 implementation note (2026-12-09): the initial code now defines the v1 envelope, closed message registry and isolated-service HELLO handshake. The envelope validates fixed-size identifiers, protocol major, generation and sequence values, and rejects Parcels over 16 KiB before reading its string fields. Session/page/generation/sequence and message-direction validation is wired into the isolated service's envelope-validation endpoint. It validates envelopes only; message-specific payload handlers and the general command dispatcher are not implemented in B3.
 
+B3 verification note (2026-12-10): the isolated service accepts one HELLO at sequence 1 for the host-supplied document generation. RendererProcessManager creates a fresh random session ID and unique isolated instance name per tab; reconnect creates a new session/instance and increments document generation. Instrumentation verifies replay, duplicate sequence, wrong session/page, stale generation and wrong direction rejection. The envelope endpoint remains a protocol skeleton; message-specific page handlers and the general command dispatcher are not implemented in B3.
+
 Every command, event and asynchronous result carries:
 
 | Field | Type / rule |
@@ -541,6 +543,8 @@ The host is authoritative for page IDs, generations, navigation and allowed capa
 - Frame output is software-raster pixel data with declared width, height, stride and format. Host validates arithmetic overflow, viewport bounds, pixel budget and exact stream length before allocating/copying. No renderer-owned `Surface`, `SurfaceControl` or direct host GPU surface is exposed in the initial architecture.
 - At most one frame per page is in presentation at a time; stale frames are discarded. Resource request concurrency, stream count and per-document byte budgets are finite configuration values with target-device measurements recorded before release.
 - Binder callbacks are asynchronous/one-way where appropriate. Never perform network, parsing, disk I/O or wait for another Binder callback on a Binder thread or Android main thread.
+
+B3 implementation note (2026-12-10): RendererService consumes host-provided PFD read ends on a bounded executor (two workers, queue capacity eight). The B3 fixture enforces a 1 MiB maximum per stream and a 60-second maximum timeout, reports EOF byte count/IO error/cancel/timeout/over-budget/invalid-request outcomes, and closes the descriptor on all terminal paths. Tests verify cancellation, timeout, I/O failure and OS descriptor release when the isolated process dies. These are bootstrap guardrails, not final production throughput or resource budgets; re-measure and review before product release.
 
 ## 22. Network, credentials and origin broker contract
 
@@ -624,6 +628,8 @@ Any protocol/security violation -> TERMINATING -> FAILED
 - Process restart always receives a new sessionId and renderer instance; old Binder objects, PFDs and request IDs are invalid.
 - Shutdown order: reject new commands; increment generation; cancel outstanding requests; close streams; release page/document resources; unbind; clear in-memory private context when its session ends.
 
+B3 implementation note (2026-12-10): RendererProcessManager uses bindIsolatedService with a unique opaque instance name for each top-level tab and registers a Binder death recipient. A dead session is never rebound in the app process. Explicit recovery unbinds the old instance, creates a new isolated instance/session, and advances document generation; instrumentation kills a Renderer process with a debug-only test hook and verifies PFD release and successful fresh-session reconnect.
+
 ### 24.2 Thread ownership
 
 - Android main thread: Browser UI only.
@@ -699,6 +705,8 @@ Test policy:
 - Security and process tests are blocking gates before enabling the relevant feature profile.
 - Real-device testing is a separate acceptance record and must not be misreported as GitHub CI evidence.
 
+B3 CI evidence (2026-12-10): Run `48418280171` on commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877` passed. It reports 68/68 JVM unit tests and 26/26 Android 16 instrumentation tests (including all 11 RendererIsolatedServiceTest cases), KVM usable, and SMOKE_RESULT=PASS with stable app PID for 30 seconds. Artifact ID: `16341014468`. The instrumentation suite is reached through the existing Html5VideoDetectionProbeTest class selector; no workflow or script change was made.
+
 ## 28. Compatibility and implementation sequence
 
 | Step | Scope | Must pass before next step |
@@ -712,6 +720,8 @@ Test policy:
 | B8 | Cookies and origin storage, permissions, private mode and deletion | Partitioning, quota, private-profile and clear-data tests |
 | B9 | Media/accessibility integration, module intents, process/lifecycle hardening and broader APIs | Module-absence tests, lifecycle/crash/permission/accessibility evidence |
 | B10 | Standards compatibility, security, performance and product acceptance | Per-feature evidence, target-device benchmark and owner product acceptance |
+
+B3 closeout: the B3 row above is accepted for its scoped proof-of-concept deliverables. See §32 for the verified implementation, CI evidence and explicit limitations.
 
 The sequence intentionally brings the isolated-service and IPC test fixture forward into B3 so no parser or page implementation is treated as a production renderer before the proposed process boundary is proven. This does not authorize B3 implementation; it defines its acceptance criteria.
 
@@ -750,7 +760,7 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 - [x] Owner accepted Architecture Specification revision 1.0 as the implementation baseline on 2026-12-09.
 - [x] Owner separately authorized B3 implementation: AndroidManifest isolated Renderer declaration, AIDL build-feature/protocol skeleton and isolated-service test fixture.
 
-B2 documentation and design work is complete. The owner accepted Architecture Specification revision 1.0 on 2026-12-09; B2 status is DONE. B3 implementation is tracked separately in BROWSER_PLAN.md. At the time this architecture document was authored, no source code, manifest, Gradle, dependency, workflow, script, updater, signing, release or PR state had been changed.
+B2 documentation and design work is complete. The owner accepted Architecture Specification revision 1.0 on 2026-12-09; B2 status is DONE. B3 implementation was authorized separately and is now verified as complete for the scoped E0 proof of concept; see §32 and BROWSER_PLAN.md session report #29. No claim is made that the full Browser Engine or web compatibility target is complete.
 
 
 ## 31. Repository and Android platform evidence
@@ -778,3 +788,37 @@ B2 documentation and design work is complete. The owner accepted Architecture Sp
 - No AIDL contract has been compiled or exercised yet.
 - No target-device process count, PSS/RSS, frame throughput, IPC latency or memory budget has been measured.
 - No WPT, fuzz, security, rendering or real-device Engine test has been run; this is an architecture specification, not implementation/test evidence.
+
+## 32. B3 implementation and verification closeout — 2026-12-10
+
+### Implemented scope
+
+- Android isolated Renderer service declared private/non-exported; service refuses to operate outside an isolated process.
+- AIDL protocol v1 skeleton with bounded Parcelable envelope, closed message types, HELLO negotiation, session/page/document-generation binding and monotonic sequence validation.
+- Host-side RendererProcessManager creates one unique isolated service instance per top-level tab, links Binder death, exposes death notification, and performs explicit reconnect with a new session/instance and incremented document generation. There is no app-process fallback.
+- Bounded PFD stream fixture with explicit cancellation, EOF, I/O error, timeout, over-budget and invalid-request outcomes; descriptor cleanup verified on normal completion, failure, cancellation, timeout and process death.
+- Bounded frame-header Parcelable with format, dimensions, stride, generation, exact byte-count, viewport and overflow validation.
+- E0 HTML tokenizer/tree-builder and minimal DOM proof of concept. It remains a deliberately incomplete standards subset.
+
+### Verified CI evidence
+
+| Evidence | Result |
+|---|---|
+| CI run | `48418280171` — Success |
+| Tested commit | `6fe5bbd8afb402073fc04bff705dd6205eb4e877` |
+| Lint + Debug APK assembly | Passed |
+| JVM unit tests | 68 passed, 0 failed, 0 skipped |
+| Android 16 instrumentation | 26 passed, 0 failed, 0 skipped |
+| Renderer instrumentation subset | 11 passed, including per-tab isolated PIDs, malformed/oversized Binder Parcels, replay/session/page/generation/direction checks, Binder death/reconnect, PFD EOF/I/O error/cancel/timeout/size rejection/process-death cleanup |
+| KVM | Version 12 installed and usable |
+| Android 16 install/launch smoke | Passed; 30-second process observation with stable PID `4948` |
+| Artifact | `rain-android-build`, ID `16341014468` |
+
+### Limits and next gate
+
+- This is an Engine foundation and E0 parser/DOM proof of concept, not a production browser, complete HTML5 parser, CSS engine, layout engine, JavaScript runtime, network stack or Firefox parity implementation.
+- The 1 MiB stream cap, 60-second timeout and bounded executor are B3 fixture guardrails only. Production budgets require target-device measurement and owner review.
+- Real-device testing is tracked separately and must occur after the planned app update. Emulator CI evidence is not phone evidence.
+- B4 remains TODO. Do not begin B4 without the owner's next-phase authorization.
+- No Core, updater, Keystore, signing certificate, Application ID, version, Release workflow, workflow/script, PR metadata or main branch change was made for this B3 closeout.
+
