@@ -3,6 +3,7 @@ package com.rain.browser.browser.engine.ipc
 import android.os.Parcel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +26,41 @@ class RendererProtocolEnvelopeTest {
             expected.writeToParcel(parcel, 0)
             parcel.setDataPosition(0)
             assertEquals(expected, RendererProtocolEnvelope.CREATOR.createFromParcel(parcel))
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
+    fun rejectsUnknownMessageTypeWhenReadingParcel() {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeInt(RendererProtocolEnvelope.PROTOCOL_MAJOR)
+            parcel.writeInt(RendererProtocolEnvelope.PROTOCOL_MINOR)
+            parcel.writeString(sessionId)
+            parcel.writeString(pageId)
+            parcel.writeLong(4L)
+            parcel.writeLong(7L)
+            parcel.writeString(requestId)
+            parcel.writeInt(999)
+            parcel.setDataPosition(0)
+
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererProtocolEnvelope.CREATOR.createFromParcel(parcel)
+            }
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
+    fun serializedEnvelopeRemainsBelowInlineControlLimit() {
+        val parcel = Parcel.obtain()
+        try {
+            envelope().writeToParcel(parcel, 0)
+            assertTrue(
+                parcel.dataSize() <= RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES
+            )
         } finally {
             parcel.recycle()
         }
