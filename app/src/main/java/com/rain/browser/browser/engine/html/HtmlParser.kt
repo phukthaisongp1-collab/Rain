@@ -105,11 +105,19 @@ private class HtmlTreeBuilder(
 
     private fun insertText(data: String) {
         if (data.isEmpty()) return
+        if (openElements.isNotEmpty()) {
+            appendOrMergeText(openElements.last(), data)
+            return
+        }
         if (inHead && data.any { !it.isWhitespace() }) {
             inHead = false
             ensureBody()
         }
-        val parent = if (inHead) ensureHead() else currentParentOrBody()
+        val parent = if (inHead) ensureHead() else ensureBody()
+        appendOrMergeText(parent, data)
+    }
+
+    private fun appendOrMergeText(parent: HtmlNode, data: String) {
         val last = parent.children.lastOrNull()
         if (last is HtmlText) {
             last.textContent += data
@@ -149,11 +157,16 @@ private class HtmlTreeBuilder(
             ensureBody()
         }
 
-        val parent = if (inHead) ensureHead() else currentParentOrBody()
         applyImpliedEndTags(token.name)
-        val actualParent = currentParentOrBody()
+        val parent = if (openElements.isNotEmpty()) {
+            openElements.last()
+        } else if (inHead) {
+            ensureHead()
+        } else {
+            ensureBody()
+        }
         val element = HtmlElement(token.name, attributes)
-        append(actualParent, element)
+        append(parent, element)
 
         if (!token.selfClosing && token.name !in VOID_ELEMENTS) {
             if (openElements.size + 1 > limits.maxDepth) {
