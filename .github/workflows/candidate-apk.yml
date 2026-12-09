@@ -171,3 +171,5 @@ jobs:
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/rain-candidate.jks"
+
+# Candidate workflow trigger enabled for the approved build branch.
