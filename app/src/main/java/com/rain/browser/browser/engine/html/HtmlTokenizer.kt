@@ -30,12 +30,22 @@ internal class HtmlTokenizer(
                 val text = input.substring(position)
                 position = input.length
                 rawTextTag = null
-                return counted(HtmlToken.Text(text))
+                val decoded = if (tag == "title" || tag == "textarea") {
+                    decodeCharacterReferences(text)
+                } else {
+                    text
+                }
+                return counted(HtmlToken.Text(decoded))
             }
             if (closing > position) {
                 val text = input.substring(position, closing)
                 position = closing
-                return counted(HtmlToken.Text(text))
+                val decoded = if (tag == "title" || tag == "textarea") {
+                    decodeCharacterReferences(text)
+                } else {
+                    text
+                }
+                return counted(HtmlToken.Text(decoded))
             }
             rawTextTag = null
         }
