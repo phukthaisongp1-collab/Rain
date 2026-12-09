@@ -332,7 +332,7 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Tree-builder coverage: implicit html/head/body, void elements, basic implied closure for paragraphs/list items/definition items/options/headings and bounded malformed-input recovery.
 - DOM operations: document element lookup, getElementById, attributes, textContent, append/remove child, parent tracking and cycle prevention.
 - Defensive defaults: 1 MiB input, 100,000 tokens, 100,000 nodes, depth 256, 128 attributes per element, 256-character names and 16,384-character attribute values.
-- Added 11 deterministic unit/property-style tests, including a seeded 500-input malformed HTML corpus. This corpus is a deterministic smoke-fuzz baseline, not a replacement for coverage-guided fuzzing or WHATWG conformance suites.
+- Added 12 deterministic unit/property-style tests, including a seeded 500-input malformed HTML corpus. This corpus is a deterministic smoke-fuzz baseline, not a replacement for coverage-guided fuzzing or WHATWG conformance suites.
 - Explicit exclusions: no network, JavaScript execution, storage, meta-charset sniffing/legacy encodings, full WHATWG tokenizer/insertion modes, table foster parenting, adoption-agency algorithm, templates, SVG/MathML or WebIDL.
 - Tests: source has not been executed. No Gradle build, unit-test result, Android instrumentation run, CI run or real-device test is claimed.
 - No new dependency, Core contract, workflow/script, updater, signing, version, release or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
