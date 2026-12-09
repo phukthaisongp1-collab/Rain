@@ -343,7 +343,7 @@ E0 implementation boundary for B3 (first proof-of-concept slice):
 - Token subset: doctype, comments, start/end tags, text, quoted/unquoted attributes, duplicate-attribute first-wins behavior, common named references plus decimal/hex numeric references, and raw-text/RCDATA handling for script/style/title/textarea. This is a deliberately bounded subset, not the complete WHATWG tokenizer state machine.
 - Tree-builder subset: implicit html/head/body, void elements, basic p/li/dt/dd/option/heading closure and malformed end-tag recovery. Table foster parenting, adoption-agency formatting recovery, templates, foreign SVG/MathML, scripting-enabled parser behavior and full insertion-mode conformance are deferred.
 - DOM proof: document/element/text/comment/doctype nodes, parent/child relationships, append/remove, cycle prevention, attributes and textContent. It is not a complete WHATWG DOM or WebIDL implementation.
-- Initial defensive limits: 1 MiB input, 100,000 tokens, 100,000 DOM nodes, depth 256, 128 attributes per element, 256-character names and 16 KiB attribute values. These are provisional engineering caps, not measured device budgets.
+- Initial defensive limits: 1 MiB input, 100,000 tokens, 100,000 DOM nodes, depth 256, 128 attributes per element, 256-character names and 16,384-character attribute values. These are provisional engineering caps, not measured device budgets.
 - Tests include deterministic unit fixtures and a seeded malformed-input corpus. Passing source tests still requires an actual Gradle test run before the E0 gate can be closed.
 
 
