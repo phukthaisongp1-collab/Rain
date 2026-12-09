@@ -62,7 +62,7 @@ On 2026-12-09, the owner approved this direction:
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
-| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | Isolated Renderer/AIDL HELLO handshake, bounded IPC v1 envelope and Binder-side session/page/generation/sequence/direction validation are committed. E0 parser/DOM and deterministic parser/IPC tests are committed. Binder death/reconnect and PFD stream lifecycle remain to implement and verify. Android build, unit and instrumentation results remain unverified pending the branch-triggered workflow run. See session reports #23–26. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | BLOCKED | CI Run `48309427468` (`ec4d69bb0bb0c467168f493a19e38f1271ca7816`): lint and `assembleDebug` passed; Unit Tests executed 59 with 1 failure (`HtmlParserTest.domOperationsMaintainParentAndRejectCycles`, line 111; 58 passed by difference). The same failure persisted through all 3 configured attempts, so the project attempt limit is reached and B3 is BLOCKED. KVM and Android 16 instrumentation/smoke were skipped by workflow fail-fast. Binder death/reconnect, PFD stream/descriptor lifecycle and remaining adversarial tests are still unimplemented/unverified. See session report #27 and Attempt Log. |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
@@ -147,7 +147,7 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 
 | Date | Phase | Problem | Cause hypothesis / evidence | Change from previous attempt | Result | Attempt |
 |---|---|---|---|---|---|---|
-| — | — | No failed implementation attempts recorded | Research audit is not a failed attempt | — | — | — |
+| 2026-12-09 | B3 | `HtmlParserTest.domOperationsMaintainParentAndRejectCycles` fails at line 111 | CI Run `48309427468` executed 59 tests; the same assertion failed on attempts 1–3. Inspection shows the test removes `child` from `parent` before expecting `child.appendChild(parent)` to reject a cycle; after removal they are detached, so the expected cycle is no longer present. This is a test-expectation defect, not evidence of a production DOM cycle. | No source change; diagnosis only | BLOCKED after 3/3 attempts per §3; stop further retries until the block is explicitly resumed | 3/3 CI attempts |
 
 ## 11. Session report template
 
@@ -368,3 +368,15 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No application source, Gradle configuration, manifest, dependencies, Core contracts, updater, signing, version, release configuration, PR metadata or main branch changed in this report.
 - PR #105 and PR #106 remain Draft/Open/Not merged.
 - Next: inspect the resulting workflow run and logs, fix any demonstrated failures within B3 scope, then implement and verify Binder death/reconnect and PFD stream lifecycle. Do not mark B3 DONE until all B3 acceptance evidence is available.
+
+
+## 27. Session report — 2026-12-09 (B3 CI result and test failure)
+
+- Phase: B3 — Engine shell and E0 parser/DOM proof of concept.
+- Status: BLOCKED. CI Run `48309427468` on commit `ec4d69bb0bb0c467168f493a19e38f1271ca7816` completed with failure.
+- Evidence: lint and `assembleDebug` passed. Unit test task ran 59 tests; 1 failed (`HtmlParserTest.domOperationsMaintainParentAndRejectCycles`, `HtmlParserTest.kt:111`), so 58 passed by difference. The workflow repeated the same failing test across its initial attempt and two retries (3/3). KVM and Android 16 instrumentation/install-launch smoke were skipped because the unit-test step failed. Diagnostics artifact `rain-android-build`, ID `16287213675`, uploaded successfully.
+- Failure diagnosis: the test calls `parent.removeChild(child)` and then expects `child.appendChild(parent)` to throw for a cycle. Once detached, `parent` is no longer an ancestor of `child`; the assertion is therefore invalid for the intended cycle check. This is a test defect identified by source inspection; no source fix has been applied in this report.
+- Per §3, the same problem reached the three-attempt limit. B3 is marked BLOCKED and no further retry/fix attempt is started in this session.
+- Not complete: Binder death/reconnection, PFD stream and descriptor lifecycle, full adversarial transport coverage, and Android 16 instrumentation/smoke evidence.
+- No Core, updater, Keystore, signing certificate, Application ID, release workflow, PR state or `main` branch changes. PR #105 and #106 remain Draft/Open/Not merged.
+- Next action: report the exact blocker and await an explicit instruction to resume the blocked B3 issue; do not begin B4.
