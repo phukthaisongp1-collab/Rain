@@ -1,0 +1,203 @@
+# RAIN Browser Engine — Firefox Full-System Research
+
+- Project: RAIN Browser
+- Research branch: `feature/browser-firefox-parity`
+- Status: DOING — archive-wide audit completed; subsystem source study remains in progress
+- Owner direction (2026-12-09): build a RAIN-owned Browser Engine from the ground up; Firefox is a study/reference target, not a codebase to copy.
+- Runtime target: on-device Android execution. RAIN does not require its own server; online pages still communicate with their origin servers.
+- No application code, Gradle files, manifest, workflows, scripts, signing, updater, or release configuration changed by this research.
+
+## 1. Research rules
+
+1. Study Firefox's product behavior, architecture, interfaces, source organization, tests, and relevant standards.
+2. Implement RAIN independently. Do not copy, translate, rename, adapt, or paste decompiled Firefox code or Mozilla UI assets into RAIN.
+3. Treat the supplied archive as a static, decompiled APK snapshot. It is not the original Mozilla source checkout and does not prove runtime behavior.
+4. Use official Mozilla source documentation and the corresponding public source tree to understand native engine internals that are absent from the APK decompilation.
+5. Record facts, hypotheses, and unknowns separately. Do not claim complete understanding or Firefox parity without evidence.
+6. Do not add an engine dependency or third-party implementation library without an explicit research, license, security, and owner review.
+
+## 2. Supplied archive — complete container audit
+
+Library file: `Firefox-Research-Full.zip`  
+Archive size: 179,759,155 bytes  
+Snapshot: Firefox for Android 161.0.1, package `org.mozilla.firefox`, versionCode `2016199487`.
+
+The archive was enumerated and every ZIP entry payload was streamed through SHA-256 hashing. All text-like entries were decoded as UTF-8 and scanned for size/line metrics.
+
+| Audit item | Result |
+|---|---:|
+| ZIP entries, including directory entries | 30,447 |
+| Total uncompressed payload | 463,794,919 bytes |
+| Java decompilation outputs | 24,268 |
+| XML files | 3,515 |
+| JavaScript files | 233 |
+| CSS files | 103 |
+| Text-like bytes scanned | 167,256,298 |
+| Decoded characters scanned | 164,496,752 |
+| Lines scanned | 3,001,998 |
+| UTF-8 decoding errors | 0 |
+| Binary / non-text entries | 2,207 |
+| JADX decompilation errors reported by archive | 358 |
+
+The archive contains 4,149 resource files according to its own research status, in addition to source outputs, inventories, metadata and APKs. ZIP directory entries are included in the 30,447 total.
+
+### APK and native payload observations
+
+The archive includes:
+- base APK: 71,192,322 bytes
+- arm64-v8a split APK: 206,177,927 bytes
+- xxhdpi split APK: 99,572 bytes
+
+The arm64 split contains 20 native shared libraries. The largest is `libxul.so` at 154,849,240 bytes; `libmegazord.so` is 22,666,384 bytes. These are compiled native binaries, not readable C++/Rust source files.
+
+### Feature-class inventory supplied in the archive
+
+The supplied 300-row RAIN feature-class candidate list is distributed approximately as follows:
+- downloads: 92
+- search: 84
+- media: 39
+- tab: 19
+- tab groups: 14
+- tabs: 14
+- browser/engine: 13
+- reader view: 12
+- tab data: 9
+- toolbar: 4
+
+These counts describe candidate decompiled classes, not the complete Firefox feature set and not proof that a class is used at runtime.
+
+### Critical limitation
+
+The ZIP is useful for mapping the Android application/frontend and some Android Components integration. It does **not** provide the source implementation of Gecko's native HTML/CSS/layout/graphics/networking engine or SpiderMonkey. Those internals are mainly represented in the APK by compiled native libraries such as `libxul.so`. JADX also reports 358 errors, so decompiled output can be incomplete or inaccurate.
+
+Therefore, the ZIP audit is complete at the archive-container and text-scan level, but semantic study of every source file is not yet complete. The next research passes must examine relevant files by subsystem and cross-check them against official Mozilla source documentation/source files. This distinction prevents a false claim that every internal engine implementation has already been read.
+
+A local, generated per-entry TSV inventory with path, byte size, compressed size, extension, and SHA-256 was produced during the audit. It is a working audit artifact and is not committed to the RAIN repository. The ZIP and APKs are not to be committed.
+
+## 3. Firefox architecture — initial verified model
+
+Mozilla documents Firefox for Android as three broad layers:
+1. GeckoView: Android-facing library exposing Gecko capabilities.
+2. Android Components: reusable browser building blocks.
+3. Fenix: Firefox for Android product frontend.
+
+The Gecko engine itself is substantially larger than the Android frontend. Mozilla's engine documentation identifies areas including HTML parsing, DOM/WebIDL, CSS style resolution, layout, graphics, networking (Necko), JavaScript (SpiderMonkey), IPC/process separation, and platform abstractions.
+
+Important architectural observations:
+- Gecko is a web platform engine, not merely an HTML-to-image renderer.
+- HTML parsing builds the DOM; CSS style resolution computes styles; layout creates visual frames; graphics turns those results into screen output.
+- SpiderMonkey includes parsing, bytecode generation, interpretation, JIT compilation, garbage collection, and WebAssembly support.
+- Necko handles URL/network transfers and protocol functionality.
+- Firefox uses multiple processes and asynchronous IPC to isolate web content and other work.
+- Fenix/Android Components are browser-product layers; they are not the native rendering engine itself.
+
+These observations are a map for further study, not a proposal to reproduce Mozilla's internal implementation line-for-line.
+
+## 4. Required subsystem research matrix
+
+Each row must receive source references, behavior notes, dependencies, security implications, test references, and a RAIN implementation decision before the architecture is frozen.
+
+| Subsystem | Firefox areas to study | RAIN research questions |
+|---|---|---|
+| HTML parsing | `parser/html`, parser tests | Tokenization, tree construction, error recovery, streaming, encoding |
+| DOM / Web APIs | `dom/`, WebIDL, bindings | Node model, events, mutation, lifecycle, API exposure |
+| CSS | `layout/style`, Servo/Stylo, CSSOM | Tokenizer/parser, selectors, cascade, inheritance, computed values |
+| Layout | `layout/` | Formatting contexts, block/inline, flex/grid, tables, text, reflow |
+| Graphics | `gfx/`, WebRender, compositor | Display lists, rasterization, GPU, invalidation, compositing |
+| JavaScript | `js/src` / SpiderMonkey | Lexer/parser, AST, bytecode, interpreter, GC, event loop, Web APIs |
+| Networking | `netwerk/`, Necko docs | URL parsing, DNS, HTTP, TLS, redirects, cache, CORS, fetch |
+| Storage | cookies, quota, IndexedDB, Cache API, local storage | Origin partitioning, quotas, persistence, clear-data semantics |
+| Security | principals, sandbox, CSP, CORS, process model | Origin model, renderer isolation, permission boundary, attack surface |
+| Media | image/audio/video, codecs, MediaSource, WebAudio | Decode boundaries, rendering surfaces, Player module handoff |
+| Fonts / i18n | `gfx/thebes`, `intl/`, shaping | Font fallback, shaping, Unicode, Thai line breaking and bidi |
+| Accessibility | accessibility tree and platform bridge | Semantics, focus, Android accessibility integration |
+| Browser integration | Fenix, Android Components, GeckoView | UI behavior, tab lifecycle, permissions, downloads and module boundaries |
+| Testing | WPT, mochitest, reftest, xpcshell, Android tests | Conformance strategy, deterministic tests, fuzzing and regression gates |
+
+## 5. RAIN ownership boundaries
+
+RAIN Browser owns:
+- Browser UI/UX, tabs, navigation state, address/search interface, history/bookmarks and browser settings.
+- Engine lifecycle and the interface between browser product code and the RAIN Engine.
+- Page-level browser actions and safe discovery of media/external resources.
+
+The RAIN Engine owns:
+- Web document parsing and DOM.
+- CSS processing and style computation.
+- Layout, paint, rendering and compositing.
+- JavaScript execution and web event loop.
+- Resource loading and web-platform networking.
+- Web storage primitives, origin/security enforcement, and browser-facing engine events.
+
+Other RAIN modules own their own work:
+- Downloader owns download queues, transfer management, storage and notifications.
+- Player owns playback UI and playback lifecycle.
+- Offline owns saved-page capture/storage/indexing/retention.
+- Translate and TTS own their respective processing and UI.
+- Future modules remain possible; this is not a closed list.
+
+Cross-module communication must use Core Contracts and Message Bus only. Browser/Engine must not import another module's implementation. Missing, disabled or unavailable receivers must not crash the Browser. Never send Cookie, Authorization, Token, Referer, request headers or credentials through Core messages.
+
+## 6. Initial RAIN Engine capability inventory
+
+The architecture must account for these areas even if implementation is staged:
+- HTML tokenizer and tree builder
+- DOM tree, mutation, events and WebIDL-like API surface
+- CSS tokenizer/parser, selector matching, cascade and computed style
+- Layout tree, text shaping, line breaking and viewport geometry
+- Display list, paint, rasterization and compositor
+- JavaScript lexer/parser, AST, bytecode/interpreter, runtime, garbage collection and event loop
+- Web APIs required by real websites (initial list to be derived from compatibility research)
+- URL handling, HTTP(S), DNS, TLS, redirects, cache and resource scheduling
+- Origin/security model, CORS, CSP, permissions and content isolation
+- Cookies and web storage with clear/private-mode boundaries
+- Image/font/media resource decoding and platform integration
+- Accessibility, localization, Unicode and Thai text behavior
+- Diagnostics and test instrumentation that remain local and do not collect telemetry
+
+No claim is made that this list is complete. The feature inventory will expand as the source and standards research proceeds.
+
+## 7. Known risks and unknowns
+
+- A production-compatible browser engine is a very large project; Firefox's compiled native payload demonstrates the scale but does not set RAIN's size target.
+- Modern websites depend on a broad set of interoperating web standards; implementing only a parser and drawing text is not sufficient.
+- JavaScript runtime compatibility, DOM/Web APIs, CSS/layout, security isolation and networking are major independent workstreams.
+- Android process isolation, memory pressure, thermal limits and lifecycle behavior must be designed before loading untrusted pages.
+- The implementation language and native boundary are not selected yet. Do not choose Kotlin, Rust or C++ solely by preference; compare Android integration, performance, memory safety, tooling, testing and maintainability.
+- External libraries are not automatically forbidden, but none may be adopted without checking the owner's "our own Engine" requirement, source/license obligations, security posture, offline behavior and dependency size. Any engine-defining third-party runtime requires explicit owner review.
+- A fully standards-compatible JavaScript engine and web platform cannot be promised on a short schedule.
+
+## 8. Research completion criteria
+
+B1 cannot be marked DONE until:
+1. The archive's inventories, source outputs, resources, APK metadata and native-library contents have been mapped.
+2. Firefox's Android product/frontend architecture has been studied separately from Gecko's engine internals.
+3. Each subsystem in Section 4 has documented official source references and representative source/test files reviewed.
+4. The Firefox feature inventory has been classified into Browser, Engine, Core, other RAIN modules, optional/service-backed, and not planned with reasons.
+5. Facts, assumptions and unknowns are explicitly recorded.
+6. No decompiled source or asset has been copied into RAIN.
+
+B2 cannot be marked DONE until the RAIN Engine architecture, language/toolchain proposal, process/security model, interfaces, data flow, testing strategy, resource budgets and staged roadmap are documented and reviewed. No production engine code begins before B1 and B2 are accepted.
+
+## 9. Official references
+
+- Firefox for Android layers: https://source.firefox.dev/docs/mobile/android/index.html
+- Gecko architecture overview: https://firefox-source-docs.mozilla.org/overview/gecko.html
+- Firefox source directory structure: https://firefox-source-docs.mozilla.org/contributing/directory_structure.html
+- GeckoView architecture and process model: https://firefox-source-docs.mozilla.org/mobile/android/geckoview/contributor/geckoview-architecture.html
+- Rendering pipeline overview: https://firefox-source-docs.mozilla.org/gfx/RenderingOverview.html
+- SpiderMonkey architecture: https://firefox-source-docs.mozilla.org/js/
+- SpiderMonkey optimization and execution tiers: https://firefox-source-docs.mozilla.org/js/how-we-optimize.html
+- CSS style system: https://firefox-source-docs.mozilla.org/layout/StyleSystemOverview.html
+- Networking / Necko: https://firefox-source-docs.mozilla.org/networking/
+- Style system and layout documentation: https://firefox-source-docs.mozilla.org/layout/
+- Mozilla Firefox source tree: https://searchfox.org/mozilla-central/source/
+
+## 10. Current session result
+
+- Archive container audit: COMPLETE.
+- Full semantic review of all 24,268 decompiled Java outputs: NOT COMPLETE.
+- Native Gecko source review: NOT COMPLETE; the supplied APK archive contains native binaries rather than their source.
+- Firefox subsystem research: IN PROGRESS.
+- RAIN Engine architecture: DRAFT to be developed in `ARCHITECTURE.md`.
+- Application implementation: NOT STARTED.
