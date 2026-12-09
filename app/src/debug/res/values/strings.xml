@@ -11,4 +11,6 @@
     <string name="demo_message_sent">Test message sent</string>
     <string name="demo_waiting_message">Waiting for a message from Module A</string>
     <string name="demo_received_message">Received: %1$s</string>
+    <string name="demo_sender_missing">Sender is not registered</string>
+    <string name="demo_message_type_missing">Message type is not declared</string>
 </resources>

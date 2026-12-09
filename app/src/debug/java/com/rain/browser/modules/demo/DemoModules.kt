@@ -58,6 +58,9 @@ internal class DemoModuleA : FeatureModule {
     ) {
         val scope = rememberCoroutineScope()
         var status by remember(entryPoint.id) { mutableStateOf("") }
+        val sentStatusText = stringResource(R.string.demo_message_sent)
+        val senderMissingText = stringResource(R.string.demo_sender_missing)
+        val messageTypeMissingText = stringResource(R.string.demo_message_type_missing)
         val messageText = when (entryPoint.id) {
             "send-first" -> "Message from A entry point 1"
             else -> "Message from A entry point 2"
@@ -81,12 +84,9 @@ internal class DemoModuleA : FeatureModule {
                                 message = DemoMessage(messageText),
                             )
                         ) {
-                            MessagePublishResult.Published ->
-                                stringResource(R.string.demo_message_sent)
-                            MessagePublishResult.SenderNotRegistered ->
-                                "Sender is not registered"
-                            MessagePublishResult.MessageTypeNotDeclared ->
-                                "Message type is not declared"
+                            MessagePublishResult.Published -> sentStatusText
+                            MessagePublishResult.SenderNotRegistered -> senderMissingText
+                            MessagePublishResult.MessageTypeNotDeclared -> messageTypeMissingText
                         }
                     }
                 },

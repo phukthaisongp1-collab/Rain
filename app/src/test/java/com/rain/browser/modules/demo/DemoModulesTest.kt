@@ -14,7 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -23,7 +22,7 @@ class DemoModulesTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun moduleAHasTwoEntryPointsAndModuleBDisplaysMessageSentBeforeItOpened() = runBlocking {
+    fun moduleAHasTwoEntryPointsAndModuleBDisplaysMessageSentBeforeItOpened() {
         val moduleA = DemoModuleA()
         val moduleB = DemoModuleB()
         assertEquals(2, moduleA.entryPoints.size)
@@ -32,10 +31,12 @@ class DemoModulesTest {
         val bus = ModuleMessageBus(registry)
         val message = DemoMessage("queued before B opened")
 
-        assertEquals(
-            MessagePublishResult.Published,
-            bus.publish(moduleA.id, message),
-        )
+        kotlinx.coroutines.runBlocking {
+            assertEquals(
+                MessagePublishResult.Published,
+                bus.publish(moduleA.id, message),
+            )
+        }
 
         composeRule.setContent {
             MaterialTheme {
