@@ -489,7 +489,7 @@ One Android isolated service process per live top-level tab
 
 ### 21.2 Protocol envelope
 
-B3 implementation note (2026-12-09): the initial code now defines the v1 envelope, closed message registry and isolated-service HELLO handshake. The envelope validates fixed-size identifiers, protocol major, generation and sequence values, and rejects Parcels over 16 KiB before reading its string fields. Session/page/generation/sequence validation is available as a host-side helper; it is not yet wired to a general message dispatcher because subsequent message methods are not implemented in B3.
+B3 implementation note (2026-12-09): the initial code now defines the v1 envelope, closed message registry and isolated-service HELLO handshake. The envelope validates fixed-size identifiers, protocol major, generation and sequence values, and rejects Parcels over 16 KiB before reading its string fields. Session/page/generation/sequence and message-direction validation is wired into the isolated service's envelope-validation endpoint. It validates envelopes only; message-specific payload handlers and the general command dispatcher are not implemented in B3.
 
 Every command, event and asynchronous result carries:
 
