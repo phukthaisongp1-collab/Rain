@@ -258,7 +258,7 @@ No Gradle, manifest, dependency, source-code or workflow changes are made by thi
 - Keep one authoritative state owner per page/document. Cross-thread messages are immutable, typed commands/results with sequence IDs and cancellation.
 - Profile parsing, style, layout, raster, GC and memory before considering native acceleration. Any native transition is a separate proposal with benchmarks and security/license review.
 
-Owner decision recorded 2026-12-09: Kotlin/JVM 17 + Android SDK is the selected initial implementation direction. This does not authorize new dependencies or native toolchains.
+Recommended baseline for owner acceptance: Kotlin 2.2.10/JVM 17 + Android SDK 36, matching the current repository toolchain and fixed Core stack. This is a proposal, not a separately recorded owner approval. It does not authorize new dependencies or native toolchains.
 
 ## 13. Process, thread and content-isolation model
 
@@ -396,15 +396,15 @@ B2 establishes the measurement contract:
 - Every future dependency proposal must include official source, exact version, license, transitive dependency tree, security posture, maintenance status, ABI/APK size, build impact and an explicit owner decision.
 
 ### B2 acceptance checklist
-- [ ] Product / Engine / Core / module boundaries and public Engine API are stable.
-- [x] Language/toolchain direction reviewed: Kotlin/JVM 17 + Android SDK; implementation remains subject to B2 detailed-design and scope gates.
+- [x] Product / Engine / Core / module boundaries and public Engine API are specified in §§20–23.
+- [x] Language/toolchain options compared; Kotlin 2.2.10/JVM 17 + Android SDK 36 recommended as baseline, pending owner acceptance.
 - [x] Owner resolved the conflict on 2026-12-09: isolated Android Renderer Process, with a Browser-only exception; recorded in CORE_PLAN.md.
-- [ ] Process, IPC, thread, lifecycle, crash and content-isolation contracts are specified.
-- [ ] Initial compatibility profiles and excluded capabilities are accepted.
-- [ ] Network, storage, rendering and JavaScript security boundaries are internally consistent.
-- [ ] Performance/memory/APK/build measurement protocol is accepted.
-- [ ] Test strategy, dependency policy, licensing and risks are accepted.
-- [ ] No unresolved critical contradiction remains between BROWSER_PLAN.md, ARCHITECTURE.md and CORE_PLAN.md.
+- [x] Process, IPC, thread, lifecycle, crash and content-isolation contracts specified in §§20–25.
+- [x] Initial compatibility profiles and excluded capabilities specified in §§15 and 28; owner acceptance remains in §30.
+- [x] Network, storage, rendering and JavaScript security boundaries specified in §§22–25.
+- [x] Performance/memory/APK/build measurement protocol specified in §§17 and 26; numeric budgets await target-device baseline.
+- [x] Test strategy, dependency/license policy and risk register specified in §§18 and 27–29; owner acceptance remains in §30.
+- [x] Cross-document review found no remaining critical contradiction; Browser-only isolated-process exception is recorded in CORE_PLAN.md.
 
 B2 architecture work is complete and the specification is ready for owner acceptance. Status remains REVIEW until the owner accepts this complete specification. No production Engine code is authorized by this document.
 
@@ -722,7 +722,7 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 
 ### Completed architecture decisions
 - [x] Product, Engine, Core and optional-module boundaries.
-- [x] Kotlin/JVM 17 + Android SDK initial toolchain direction.
+- [x] Kotlin/JVM 17 + Android SDK initial toolchain recommendation documented (owner acceptance pending).
 - [x] Browser-only isolated-process exception recorded in CORE_PLAN.md.
 - [x] One isolated Renderer process per live top-level tab; cross-origin frames explicitly deferred.
 - [x] AIDL-based versioned IPC contract, message envelope, control limits and PFD stream ownership.
@@ -739,3 +739,30 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 - [ ] Owner authorizes the separately scoped B3 implementation task (which will require reviewed AndroidManifest/AIDL build-feature changes for the isolated-service fixture).
 
 B2 documentation and design work is complete. Phase status is REVIEW, not DONE, until the owner accepts the specification. No source code, manifest, Gradle, dependency, workflow, script, updater, signing, release or PR state is changed by this document.
+
+
+## 31. Repository and Android platform evidence
+
+### Repository evidence checked on 2026-12-09
+
+- `app/src/main/AndroidManifest.xml`: current manifest declares INTERNET and REQUEST_INSTALL_PACKAGES; no Renderer service exists; `usesCleartextTraffic="false"`; launcher remains `.update.UpdateGateActivity`; MainActivity is not exported.
+- `app/build.gradle.kts`: current namespace/applicationId is `com.rain.browser`; minSdk/targetSdk/compileSdk are 36; Kotlin JVM toolchain is 17; repository is a single `:app` application module.
+- `gradle/libs.versions.toml`: Kotlin 2.2.10 and AGP 9.5.2 are current pins. Existing AndroidX WebKit, OkHttp and Media3 artifacts are not approved as the RAIN Engine or its network stack by their mere presence.
+- `core/module/ModuleContract.kt`: feature modules expose declared entry points, requirements and typed module message classes.
+- `core/message/ModuleMessageBus.kt`: Core Message Bus is a process-local in-memory StateFlow queue; its own source documentation prohibits credentials and request headers. It is not a cross-process transport.
+- These observations are source facts, not permission to modify those files. No app source, manifest, Gradle, dependency or workflow file was changed in B2.
+
+### Official Android platform references reviewed
+
+- Android manifest `<service>` reference — `android:isolatedProcess="true"` runs the service in a special isolated process with no permissions of its own: https://developer.android.com/guide/topics/manifest/service-element
+- Android `Context.bindIsolatedService` reference — permits multiple concurrent instances of an isolated service using a distinct instance name; API 29+: https://developer.android.com/reference/android/content/Context#bindIsolatedService(android.content.Intent,int,java.lang.String,java.util.concurrent.Executor,android.content.ServiceConnection)
+- Android `TransactionTooLargeException` reference — Binder transaction buffer is currently 1 MiB and shared among in-flight transactions; keep Parcel payloads small: https://developer.android.com/reference/android/os/TransactionTooLargeException
+- Android `IBinder.getSuggestedMaxIpcSizeBytes()` reference — provides a suggested safe IPC payload ceiling: https://developer.android.com/reference/android/os/IBinder#getSuggestedMaxIpcSizeBytes()
+- Android processes and threads guide — Android may terminate processes under resource pressure; component process placement is configured through manifest/service binding: https://developer.android.com/guide/components/activities/process-lifecycle
+
+### Evidence limitations
+
+- No isolated service has been declared, built, launched or inspected yet.
+- No AIDL contract has been compiled or exercised yet.
+- No target-device process count, PSS/RSS, frame throughput, IPC latency or memory budget has been measured.
+- No WPT, fuzz, security, rendering or real-device Engine test has been run; this is an architecture specification, not implementation/test evidence.
