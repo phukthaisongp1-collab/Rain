@@ -60,7 +60,7 @@ On 2026-12-09, the owner approved this direction:
 | Phase | Work | Status | Evidence / notes |
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
-| B1 | Firefox full-system research and supplied archive audit | DOING | Archive-wide container/text scan completed; native engine source and semantic source review remain |
+| B1 | Firefox full-system research and supplied archive audit | DONE | Consolidated 14-area research matrix, archive audit, representative source paths, official implementation/test references, RAIN ownership matrix and explicit residual limits in ENGINE_RESEARCH.md §§31–32; native source not fully included in supplied APK |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | TODO | Must be completed and reviewed before production Engine code |
 | B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
@@ -236,4 +236,17 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No application source, build files, dependencies, Core contracts, workflows/scripts, signing or release configuration changed.
 - No CI run is required for this documentation-only update unless GitHub starts one; no CI success is claimed.
 - Next: inspect HTML parser/tree-builder and DOM/event/mutation source documentation and test organization; then CSS cascade/style system, JavaScript runtime and networking. The B1 matrix remains open.
+- No failed implementation attempts recorded.
+
+
+## 18. Session report — 2026-12-09 (B1 consolidated closeout)
+
+- Phase: B1 — Firefox full-system research and supplied archive audit.
+- Status: DONE at research-phase scope; see explicit residual limits in ENGINE_RESEARCH.md §31.16. This is not a claim that every Mozilla source line was read or that Firefox parity exists.
+- Consolidated the prior nine passes into a subsystem-by-subsystem review covering HTML parsing, DOM/WebIDL/events, CSS/Stylo, layout, graphics/APZ, JavaScript/GC, networking/TLS, cookies/storage, security/process isolation, media/download handoff, fonts/Thai/i18n, accessibility, Android frontend and test strategy.
+- Added source ownership areas, representative inspected paths, official implementation documentation, test-family references, RAIN ownership classification and a cross-cutting test strategy.
+- Archive limitations remain explicit: native engine sources/test suites are not fully contained in the supplied APK; 358 JADX errors; no independent Firefox build/test run; no RAIN device measurements.
+- B1 tracker changed from DOING to DONE. B2 remains TODO and is the next mandatory architecture gate. No production Engine implementation started.
+- No app source, Gradle, manifest, dependency, Core contract, workflow/script, signing, updater, Application ID, release or main-branch file changed.
+- Latest docs-only commit has no associated workflow run; no CI success is claimed.
 - No failed implementation attempts recorded.
