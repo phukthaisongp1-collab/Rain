@@ -564,3 +564,48 @@ Observed behavior and boundaries:
 - Firefox Storage Inspector storage inventory: https://firefox-source-docs.mozilla.org/devtools-user/storage_inspector/index.html
 - Cookie purging and coordinated site-data categories: https://firefox-source-docs.mozilla.org/toolkit/components/antitracking/anti-tracking/cookie-purging/index.html
 - Mozilla DOM workers/storage source directory overview: https://firefox-source-docs.mozilla.org/dom/workersAndStorage/CodeStyle.html
+
+
+## 25. Storage process ownership and API behavior — pass 7 (2026-12-09)
+
+This pass deepened the official-source review of how Firefox divides storage work across processes and how storage APIs affect responsiveness and lifecycle.
+
+### Storage ownership across process boundaries
+
+- Firefox's Storage Panel architecture documentation states that the newer Fission-aware design does not rely on one global Storage actor. Storage-type-specific actors are created by watchers.
+- The documented ownership split is not uniform: Cookies and IndexedDB watchers are parent-process responsibilities, while LocalStorage, SessionStorage and Cache watchers can run in the content process. This is a DevTools observation architecture, not a complete statement of every storage API's runtime implementation; it is still useful evidence that storage visibility and ownership cross process boundaries.
+- Firefox's general Gecko architecture describes a multi-process application with asynchronous IPC abstractions. Browser-side storage management must therefore tolerate process creation/destruction and asynchronous state changes.
+- IndexedDB deletion can fail when active connections remain open. The official Storage Inspector documentation describes this as a common reason a database cannot be deleted and warns the user. RAIN must account for blocked deletion and connection lifecycle rather than assuming filesystem removal is immediate.
+
+### API responsiveness and data model
+
+- Mozilla performance guidance warns that LocalStorage is synchronous and can block the main thread; IndexedDB is asynchronous and performs disk operations off the main thread.
+- IndexedDB exposes structured-clone semantics and supports data beyond JSON strings (for example, structured values and binary objects). A JSON-file key/value store is not a drop-in replacement for IndexedDB.
+- The official Storage Inspector surfaces distinct data models: cookies have attributes such as domain, path, expiry, HttpOnly, Secure and SameSite; IndexedDB is organized as database -> object store -> records/indexes; Cache Storage is organized by origin -> named cache; local/session storage are origin-scoped key/value items.
+- Firefox's documented IndexedDB performance testing uses dedicated Browsertime/Raptor workloads and CI test selection. This is evidence that storage correctness and storage performance need separate measurements.
+
+### RAIN implications added by this pass
+
+1. Keep synchronous Web Storage operations tightly bounded and model their blocking semantics accurately; do not implement them as arbitrary asynchronous calls that change observable web behavior. At the same time, prevent unbounded storage work from blocking Android UI.
+2. IndexedDB needs transaction scheduling, structured-clone support, version upgrades, active-connection tracking, blocked/versionchange events, quota integration and crash-safe persistence. These are separate implementation requirements, not a simple database wrapper.
+3. Storage subsystem interfaces need explicit process/thread ownership and asynchronous IPC rules. A storage operation must not hold mutable DOM objects or privileged Android references across process boundaries.
+4. Define deletion results with states such as completed, blocked-by-open-connection, denied, cancelled and failed; the UI must not report success before the storage owner confirms completion.
+5. Test storage semantics separately from performance: API conformance, origin/partition boundaries, transaction ordering, blocked upgrades/deletes, process termination and quota failure all need deterministic tests.
+
+### Facts, limitations and unknowns
+
+- Fact: official Firefox documentation describes different process-side watchers for different storage categories in its Fission-aware Storage Panel architecture.
+- Fact: Mozilla documentation distinguishes synchronous LocalStorage from asynchronous IndexedDB disk operations.
+- Fact: open IndexedDB connections can block database deletion.
+- Limitation: the Storage Panel architecture describes DevTools watchers, not a complete implementation blueprint for RAIN or a complete map of all runtime actors.
+- Unknown: exact Gecko parent/content process ownership for every storage API operation and all Android-specific process constraints; requires direct native source and test review.
+- Unknown: exact current Gecko quota and eviction algorithms and the full IndexedDB transaction/actor implementation.
+
+## 26. Official sources reviewed in pass 7
+
+- Fission-aware Storage Panel actor ownership: https://firefox-source-docs.mozilla.org/devtools/tools/storage.html
+- IndexedDB storage inspection, object stores and blocked deletion: https://firefox-source-docs.mozilla.org/devtools-user/storage_inspector/indexeddb/index.html
+- Mozilla performance guidance for LocalStorage and IndexedDB: https://firefox-source-docs.mozilla.org/performance/bestpractices.html
+- IndexedDB performance testing and Raptor/Browsertime: https://firefox-source-docs.mozilla.org/testing/perfdocs/IndexedDB.html
+- Gecko multi-process architecture and asynchronous IPC: https://firefox-source-docs.mozilla.org/overview/gecko.html
+- Storage API implementation areas and DOM storage ownership: https://firefox-source-docs.mozilla.org/dom/workersAndStorage/index.html
