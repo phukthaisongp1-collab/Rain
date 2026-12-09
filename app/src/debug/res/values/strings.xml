@@ -15,4 +15,6 @@
     <string name="demo_message_type_missing">Message type is not declared</string>
     <string name="demo_c_name">Demo Module C</string>
     <string name="demo_c_entry_start">C: Trigger startup failure</string>
+    <string name="demo_d_name">Demo Module D</string>
+    <string name="demo_d_entry_overview">D: Overview</string>
 </resources>
