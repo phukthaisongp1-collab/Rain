@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,20 +58,13 @@ class RendererIsolatedServiceTest {
 
         try {
             assertTrue(connected.await(10, TimeUnit.SECONDS))
-            val renderer = IRainRendererService.Stub.asInterface(
-                requireNotNull(binderReference.get())
-            )
+            val renderer = IRainRendererService.Stub.asInterface(requireNotNull(binderReference.get()))
             renderer.negotiateSession(createHelloEnvelope())
 
-            val validMessage = createControlEnvelope(
-                page = TEST_PAGE_ID,
-                sequence = 2L,
-            )
+            val validMessage = createControlEnvelope(page = TEST_PAGE_ID, sequence = 2L)
             renderer.validateEnvelope(validMessage)
 
-            assertThrowsRemote {
-                renderer.validateEnvelope(validMessage)
-            }
+            assertThrowsRemote { renderer.validateEnvelope(validMessage) }
             assertThrowsRemote {
                 renderer.validateEnvelope(
                     createControlEnvelope(
@@ -107,12 +101,7 @@ class RendererIsolatedServiceTest {
                 )
             }
 
-            renderer.validateEnvelope(
-                createControlEnvelope(
-                    page = TEST_PAGE_ID,
-                    sequence = 3L,
-                )
-            )
+            renderer.validateEnvelope(createControlEnvelope(page = TEST_PAGE_ID, sequence = 3L))
         } finally {
             context.unbindService(connection)
         }
@@ -141,12 +130,8 @@ class RendererIsolatedServiceTest {
         )
 
         assertTrue("Android rejected isolated Renderer binding.", bound)
-
         try {
-            assertTrue(
-                "Isolated Renderer did not connect within the test deadline.",
-                connected.await(10, TimeUnit.SECONDS),
-            )
+            assertTrue("Isolated Renderer did not connect within the test deadline.", connected.await(10, TimeUnit.SECONDS))
             val remoteBinder = binderReference.get()
             assertNotNull("Renderer connected without an AIDL Binder.", remoteBinder)
 
@@ -156,6 +141,64 @@ class RendererIsolatedServiceTest {
             assertEquals(RendererProtocolInfo.PROTOCOL_MAJOR, protocolInfo.protocolMajor)
             assertEquals(RendererProtocolInfo.PROTOCOL_MINOR, protocolInfo.protocolMinor)
             assertEquals(0L, protocolInfo.supportedFeatureBits)
+            assertNotEquals(Process.myPid(), renderer.processId)
+        } finally {
+            context.unbindService(connection)
+        }
+    }
+
+    @Test
+    fun separateTopLevelTabsReceiveSeparateIsolatedProcesses() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val first = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val secondPageId = "fedcba9876543210fedcba9876543210"
+        val second = manager.bind(secondPageId).get(15, TimeUnit.SECONDS)
+
+        try {
+            assertNotEquals(first.instanceName, second.instanceName)
+            assertNotEquals(first.processId, second.processId)
+            assertNotEquals(Process.myPid(), first.processId)
+            assertNotEquals(Process.myPid(), second.processId)
+        } finally {
+            manager.close(second)
+            manager.close(first)
+        }
+    }
+
+    @Test
+    fun malformedAndOversizedRawBinderParcelsAreRejectedWithoutKillingRenderer() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val connected = CountDownLatch(1)
+        val binderReference = AtomicReference<IBinder?>()
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                binderReference.set(service)
+                connected.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        assertTrue(
+            context.bindIsolatedService(
+                Intent(context, RendererService::class.java),
+                Context.BIND_AUTO_CREATE,
+                newInstanceName(),
+                context.mainExecutor,
+                connection,
+            )
+        )
+
+        try {
+            assertTrue(connected.await(10, TimeUnit.SECONDS))
+            val binder = requireNotNull(binderReference.get())
+            val renderer = IRainRendererService.Stub.asInterface(binder)
+            renderer.negotiateSession(createHelloEnvelope())
+
+            transactMalformedEnvelope(binder, oversized = false)
+            transactMalformedEnvelope(binder, oversized = true)
+
+            renderer.validateEnvelope(createControlEnvelope(page = TEST_PAGE_ID, sequence = 2L))
             assertNotEquals(Process.myPid(), renderer.processId)
         } finally {
             context.unbindService(connection)
@@ -195,19 +238,14 @@ class RendererIsolatedServiceTest {
         val manager = RendererProcessManager(context)
         val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
         val completed = CompletableFuture<StreamResult>()
-        val requestId = "22222222222222222222222222222222"
         val pipe = ParcelFileDescriptor.createPipe()
 
         try {
             session.service.receiveStream(
-                createControlEnvelope(
-                    page = TEST_PAGE_ID,
-                    sequence = 2L,
-                    requestId = requestId,
-                    type = RendererMessageType.LOAD_DOCUMENT,
-                ),
+                streamEnvelope(sequence = 2L, requestId = "22222222222222222222222222222222"),
                 pipe[0],
                 64,
+                5_000L,
                 streamCallback(completed),
             )
             pipe[0].close()
@@ -234,14 +272,10 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                createControlEnvelope(
-                    page = TEST_PAGE_ID,
-                    sequence = 2L,
-                    requestId = requestId,
-                    type = RendererMessageType.LOAD_DOCUMENT,
-                ),
+                streamEnvelope(sequence = 2L, requestId = requestId),
                 pipe[0],
                 64,
+                5_000L,
                 streamCallback(completed),
             )
             pipe[0].close()
@@ -264,7 +298,7 @@ class RendererIsolatedServiceTest {
     }
 
     @Test
-    fun oversizedPfdStreamIsRejectedAndDescriptorIsClosed() {
+    fun pfdStreamTimeoutClosesReadDescriptorAndReportsTimeout() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = RendererProcessManager(context)
         val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
@@ -273,14 +307,63 @@ class RendererIsolatedServiceTest {
 
         try {
             session.service.receiveStream(
-                createControlEnvelope(
-                    page = TEST_PAGE_ID,
-                    sequence = 2L,
-                    requestId = "44444444444444444444444444444444",
-                    type = RendererMessageType.LOAD_DOCUMENT,
-                ),
+                streamEnvelope(sequence = 2L, requestId = "55555555555555555555555555555555"),
+                pipe[0],
+                64,
+                100L,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.TIMEOUT, result.status)
+            assertTrue(!pipe[0].fileDescriptor.valid())
+        } finally {
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun pfdStreamExceedingByteBudgetReportsTooLarge() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                streamEnvelope(sequence = 2L, requestId = "66666666666666666666666666666666"),
+                pipe[0],
+                4,
+                5_000L,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use {
+                it.write(byteArrayOf(1, 2, 3, 4, 5))
+            }
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.TOO_LARGE, result.status)
+        } finally {
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun oversizedPfdStreamBudgetIsRejectedAndDescriptorIsClosed() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                streamEnvelope(sequence = 2L, requestId = "44444444444444444444444444444444"),
                 pipe[0],
                 RendererStreamStatus.MAX_STREAM_BYTES + 1,
+                5_000L,
                 streamCallback(completed),
             )
             pipe[0].close()
@@ -293,13 +376,44 @@ class RendererIsolatedServiceTest {
         }
     }
 
-    private fun streamCallback(
-        result: CompletableFuture<StreamResult>,
-    ) = object : IRendererStreamCallback.Stub() {
-        override fun onStreamComplete(requestId: String?, bytesRead: Long, status: Int) {
-            result.complete(StreamResult(bytesRead, status))
+    private fun transactMalformedEnvelope(binder: IBinder, oversized: Boolean) {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken("com.rain.browser.browser.engine.ipc.IRainRendererService")
+            data.writeInt(1) // non-null Parcelable marker
+            data.writeInt(RendererProtocolEnvelope.PROTOCOL_MAJOR)
+            if (oversized) {
+                data.writeByteArray(ByteArray(RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES + 1))
+            }
+            assertTrue(
+                binder.transact(IBinder.FIRST_CALL_TRANSACTION + 1, data, reply, 0)
+            )
+            try {
+                reply.readException()
+            } catch (_: Exception) {
+                // Malformed input must be rejected by Binder, not crash the caller.
+            }
+        } finally {
+            data.recycle()
+            reply.recycle()
         }
     }
+
+    private fun streamEnvelope(sequence: Long, requestId: String) =
+        createControlEnvelope(
+            page = TEST_PAGE_ID,
+            sequence = sequence,
+            requestId = requestId,
+            type = RendererMessageType.LOAD_DOCUMENT,
+        )
+
+    private fun streamCallback(result: CompletableFuture<StreamResult>) =
+        object : IRendererStreamCallback.Stub() {
+            override fun onStreamComplete(requestId: String?, bytesRead: Long, status: Int) {
+                result.complete(StreamResult(bytesRead, status))
+            }
+        }
 
     private fun assertThrowsRemote(block: () -> Unit) {
         try {
@@ -308,7 +422,7 @@ class RendererIsolatedServiceTest {
         } catch (_: android.os.RemoteException) {
             // Expected: the remote service rejects the invalid Binder transaction.
         } catch (_: IllegalArgumentException) {
-            // Expected when the framework propagates the service-side validation error.
+            // Expected when the framework propagates service-side validation errors.
         }
     }
 
