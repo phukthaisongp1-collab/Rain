@@ -371,6 +371,38 @@ class RendererIsolatedServiceTest {
     }
 
     @Test
+    fun pfdReadFailureReportsIoErrorAndClosesDescriptor() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val temporaryFile = java.io.File.createTempFile("renderer-stream", ".tmp", context.cacheDir)
+        val writeOnlyDescriptor = ParcelFileDescriptor.open(
+            temporaryFile,
+            ParcelFileDescriptor.MODE_WRITE_ONLY,
+        )
+
+        try {
+            session.service.receiveStream(
+                streamEnvelope(sequence = 2L, requestId = "88888888888888888888888888888888"),
+                writeOnlyDescriptor,
+                64,
+                5_000L,
+                streamCallback(completed),
+            )
+            writeOnlyDescriptor.close()
+
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.IO_ERROR, result.status)
+            assertTrue(!writeOnlyDescriptor.fileDescriptor.valid())
+        } finally {
+            runCatching { writeOnlyDescriptor.close() }
+            temporaryFile.delete()
+            manager.close(session)
+        }
+    }
+
+    @Test
     fun oversizedPfdStreamBudgetIsRejectedAndDescriptorIsClosed() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = RendererProcessManager(context)
