@@ -210,3 +210,17 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No CI run is required for this docs-only research update unless GitHub starts one.
 - Next: inspect native source and tests for DOM Storage, QuotaManager, IndexedDB transaction/actor behavior, cookies and Necko cache context; then continue rendering, JS, networking, media, fonts/Thai and accessibility.
 - No failed implementation attempts recorded.
+
+
+## 16. Session report — 2026-12-09 (Firefox research pass 8)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Re-materialized and re-inspected the supplied Firefox Android archive. Reviewed exact browsing-data controller, cookie/site-data cleanup, cached-files cleanup, third-party-cookie configuration and Engine clear-data delegation classes.
+- Confirmed the archive does not contain readable native QuotaManager, CookieService, OriginAttributes, DOM Storage, IndexedDB or Necko implementation source paths; native source conclusions were therefore taken only from official Mozilla documentation.
+- Reviewed Mozilla source ownership maps, Necko security review guidance, IPDL actor model, QuotaManager startup profiling and shutdown phases.
+- Added RAIN implications for trusted request context, parent-side IPC validation, cookie/network isolation, quota accounting, storage shutdown and precise clear-data completion.
+- No application source, build files, dependencies, Core contracts, workflows/scripts, signing or release configuration changed.
+- No CI run is required for this documentation-only update unless GitHub starts one; no CI success is claimed.
+- Next: move to HTML parser and DOM research with official implementation/test paths; then CSS/style invalidation, layout/reflow, JS runtime, Necko and graphics. B1 remains open until the full matrix and feature ownership mapping are complete.
+- No failed implementation attempts recorded.
