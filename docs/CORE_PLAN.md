@@ -52,8 +52,8 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 | S5 | บริการกลาง: Room และ DataStore | TODO | - | - | |
 | S6 | บริการกลาง: ภาษา, Log, สิทธิ์ | TODO | - | - | |
 | S7 | โมดูลทดลอง A และ B | TODO | - | - | |
-| S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | TODO | - | - | |
-| S9 | ตรวจรับรวม | TODO | - | - | ข้อ 7 รออนุมัติ candidate |
+| S8 | โมดูลทดลอง C (พัง) และ D (เพิ่มโดยไม่แก้แกน) | DONE | `8d456acb9b52ff3532a1d9a173123d2f378bc886` + `a7352ab92ec5b1974bbf2c54a84a39602775185a` | `48220222198`, `48223915619` (success) | C failure isolation และ D registration ผ่าน; Unit 36/36, Instrumentation 15/15; diff D 6 ไฟล์ ไม่มี Core changes |
+| S9 | ตรวจรับรวม | DOING | - | `48223915619` (success; 1/3 same application source) | ตรวจ source/identity/ขอบเขตแล้ว; ข้อ 7 รออนุมัติ candidate; ต้องมี CI success 3 รอบบน application source เดิม |
 
 ## 5. รายละเอียดแต่ละขั้น
 
@@ -129,14 +129,14 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 
 | ข้อ | เกณฑ์ | พิสูจน์ที่ขั้น | สถานะ | หลักฐาน |
 |---|---|---|---|---|
-| 1 | แอปบูตได้ เมนูมาจากโมดูลทดลอง | S1, S3, S7 | TODO | - |
-| 2 | กดปุ่มแล้วเข้าจุดเข้าที่ถูกต้อง รวมกรณีหลายจุดเข้า | S3, S7 | TODO | - |
-| 3 | ข้อความ A ถึง B ผ่านช่องสื่อสาร โดยไม่รู้จักกัน | S4, S7 | TODO | - |
-| 4 | C พัง แต่แอปและโมดูลอื่นใช้ได้ | S2, S8 | TODO | - |
-| 5 | เพิ่ม D โดยไม่แก้โค้ดแกน | S8 | TODO | - |
-| 6 | lint, unit test, build ผ่านใน CI | ทุกขั้น | TODO | - |
+| 1 | แอปบูตได้ เมนูมาจากโมดูลทดลอง | S1, S3, S7 | REVIEW | `48223915619`: Android 16 install-launch smoke PASS; MainActivity ใช้ ModuleRegistry |
+| 2 | กดปุ่มแล้วเข้าจุดเข้าที่ถูกต้อง รวมกรณีหลายจุดเข้า | S3, S7 | REVIEW | ModuleHomeScreen tests + Demo A 2 entry points; prior CI `48209272627` success |
+| 3 | ข้อความ A ถึง B ผ่านช่องสื่อสาร โดยไม่รู้จักกัน | S4, S7 | REVIEW | ModuleMessageBusTest 9/9 + DemoModulesTest; CI `48223915619` success |
+| 4 | C พัง แต่แอปและโมดูลอื่นใช้ได้ | S2, S8 | REVIEW | DemoModuleCTest 1/1; C FAILED, A/B remain RUNNING; CI `48223915619` success |
+| 5 | เพิ่ม D โดยไม่แก้โค้ดแกน | S8 | REVIEW | DemoModuleDTest 1/1; compare diff contains only D source/test and D debug strings |
+| 6 | lint, unit test, build ผ่านใน CI | ทุกขั้น | REVIEW | `48223915619`: lint/build success; Unit 36/36, Instrumentation 15/15, skips 0 |
 | 7 | ติดตั้งทับ 0.1.9 ได้ | S9 (รออนุมัติ) | TODO | - |
-| 8 | ไม่มีโค้ดฟีเจอร์จริง | S9 | TODO | - |
+| 8 | ไม่มีโค้ดฟีเจอร์จริง | S9 | REVIEW | Source audit: no browser/download/player feature implementation in main/debug source; update gate retained |
 
 ## 7. Attempt Log (เพิ่มแถวทุกครั้งที่แก้ปัญหา)
 
@@ -144,6 +144,7 @@ Kotlin · Jetpack Compose · Gradle · Hilt · Coroutines/Flow · Room · DataSt
 |---|---|---|---|---|---|---|
 
 ## 8. บันทึกการตัดสินใจ
+- 2026-12-09 S9 started: static audit at application source commit `a7352ab92ec5b1974bbf2c54a84a39602775185a`. Confirmed `applicationId=com.rain.browser`, `versionCode=10`, `versionName=0.1.9`, compile/target SDK 36; `MainActivity` is still the UpdateGateActivity-compatible entry and launches registry-driven module UI. No production Browser/Downloader/Player feature implementation found in `app/src/main/java` or debug module source; demo modules are debug-only. S9 criterion 7 remains unverified because candidate APK creation/version bump/signing verification require explicit owner approval; do not build candidate or change updater/signing/release workflow. CI `48223915619` is first success on unchanged application source; two more successful CI runs required.
 
 - 2026-12-08: ใช้ repo เดิม, แพ็กเกจแยกใน Gradle module เดียว, กระบวนการเดียว, Tech Stack ตามหัวข้อ 3
 - 2026-12-08: ระบบอัปเดตแอปคงไว้ ไม่แก้ และเป็นข้อกำหนดถาวรของ Master Plan (SPEC-00 หัวข้อ 13)
