@@ -62,7 +62,7 @@ On 2026-12-09, the owner approved this direction:
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
-| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | Isolated Renderer/AIDL HELLO handshake, bounded IPC v1 envelope and Binder-side session/page/generation/sequence/direction validation are committed. E0 parser/DOM source and 12 parser/DOM tests are committed; IPC tests cover malformed/oversized Parcels, unknown types, identity/generation and replay rejection. Tests are not executed; Binder-death/reconnect, FD lifecycle and full transport verification remain outstanding. See session reports #23–25. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | Isolated Renderer/AIDL HELLO handshake, bounded IPC v1 envelope and Binder-side session/page/generation/sequence/direction validation are committed. E0 parser/DOM and deterministic parser/IPC tests are committed. Binder death/reconnect and PFD stream lifecycle remain to implement and verify. Android build, unit and instrumentation results remain unverified pending the branch-triggered workflow run. See session reports #23–26. |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
@@ -355,3 +355,16 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Tests: source is authored but has not been executed. No Gradle build, JUnit result, Android instrumentation, Binder-death/reconnect test, CI run or real-device test is claimed.
 - Remaining B3 work includes binder-death/reconnect and descriptor lifecycle tests, broader transport-level adversarial cases, and running the parser/IPC/instrumentation suites in a supported Android build environment.
 - No new dependency, Core contract, workflow/script, updater, signing, version, release, PR metadata or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
+
+
+## 26. Session report — 2026-12-09 (B3 workflow trigger verification and owner authorization)
+
+- Phase: B3 — Engine Foundation.
+- Status: DOING; this report corrects the previous session's CI-trigger assumption. It does not close B3.
+- Owner explicitly authorized changes to the GitHub Actions workflow if needed to complete B3.
+- Re-inspected `.github/workflows/android-build.yml` on `feature/browser-firefox-parity`. The workflow already has a `push` trigger for this exact branch and also declares `workflow_dispatch`. Therefore no workflow edit is required to run the existing Android validation; a new commit pushed to this branch should trigger the configured build. The previous statement that the workflow did not trigger on this branch was incorrect and is withdrawn.
+- The available GitHub integration in this session exposes workflow-run inspection and rerun operations but no workflow-dispatch operation. Use the already configured push trigger; do not change workflow semantics unnecessarily.
+- Existing workflow runs for the prior B3 implementation commit were not present in the inspected result. A docs-only commit is being used to verify the configured push trigger; it is not a substitute for the required application-source validation.
+- No application source, Gradle configuration, manifest, dependencies, Core contracts, updater, signing, version, release configuration, PR metadata or main branch changed in this report.
+- PR #105 and PR #106 remain Draft/Open/Not merged.
+- Next: inspect the resulting workflow run and logs, fix any demonstrated failures within B3 scope, then implement and verify Binder death/reconnect and PFD stream lifecycle. Do not mark B3 DONE until all B3 acceptance evidence is available.
