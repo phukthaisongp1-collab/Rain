@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RAIN</string>
+    <string name="module_home_empty">ยังไม่มีโมดูลที่ลงทะเบียน</string>
+    <string name="module_no_entry_points">ไม่มีจุดเข้าใช้งาน</string>
+    <string name="module_status_available">พร้อมใช้งาน</string>
+    <string name="module_status_running">กำลังทำงาน</string>
+    <string name="module_status_disabled">ปิดใช้งาน</string>
+    <string name="module_status_failed">ไม่พร้อมใช้งาน</string>
+    <string name="module_entry_point_title">จุดเข้าโมดูล</string>
+    <string name="module_navigation_back">กลับหน้าหลัก</string>
+    <string name="permission_rationale_generic">แอปต้องใช้สิทธิ์นี้เพื่อให้บริการความสามารถที่คุณร้องขอ</string>
+</resources>
