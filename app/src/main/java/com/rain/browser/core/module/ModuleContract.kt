@@ -2,6 +2,8 @@ package com.rain.browser.core.module
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import com.rain.browser.core.message.ModuleMessageBus
 import kotlin.reflect.KClass
 
 /**
@@ -28,6 +30,16 @@ data class ModuleRequirements(
 interface ModuleMessage
 
 /**
+ * Core services exposed to a module while its own entry-point UI is rendered.
+ *
+ * The context identifies only the current module. It does not expose receiver identities.
+ */
+data class ModuleUiContext(
+    val moduleId: String,
+    val messageBus: ModuleMessageBus,
+)
+
+/**
  * Contract implemented by each independently registered RAIN feature module.
  */
 interface FeatureModule {
@@ -43,6 +55,16 @@ interface FeatureModule {
     val outgoingMessageTypes: Set<KClass<out ModuleMessage>>
     val incomingMessageTypes: Set<KClass<out ModuleMessage>>
     val requirements: ModuleRequirements
+
+    /**
+     * Renders this module's own UI for the selected entry point.
+     * Core owns navigation and invokes this slot without knowing module-specific UI details.
+     */
+    @Composable
+    fun Content(
+        entryPoint: ModuleEntryPoint,
+        context: ModuleUiContext,
+    ) = Unit
 
     fun onRegister() = Unit
 

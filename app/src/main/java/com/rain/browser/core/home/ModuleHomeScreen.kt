@@ -25,9 +25,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.rain.browser.R
+import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleRegistration
+import com.rain.browser.core.module.ModuleUiContext
 
 @Composable
 fun ModuleHomeScreen(
@@ -138,6 +140,37 @@ data class ModuleDestination(
     val moduleId: String,
     val entryPoint: ModuleEntryPoint,
 )
+
+@Composable
+fun ModuleEntryPointHost(
+    registration: ModuleRegistration,
+    entryPoint: ModuleEntryPoint,
+    messageBus: ModuleMessageBus,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        registration.module.Content(
+            entryPoint = entryPoint,
+            context = ModuleUiContext(
+                moduleId = registration.module.id,
+                messageBus = messageBus,
+            ),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(
+            onClick = onBack,
+            modifier = Modifier.testTag("module-navigation-back"),
+        ) {
+            Text(text = stringResource(R.string.module_navigation_back))
+        }
+    }
+}
 
 @Composable
 fun ModuleEntryPointScreen(

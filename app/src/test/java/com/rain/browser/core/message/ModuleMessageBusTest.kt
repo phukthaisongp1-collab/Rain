@@ -7,6 +7,7 @@ import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleRequirements
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -51,10 +52,67 @@ class ModuleMessageBusTest {
         assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
         assertEquals(message, receiverA.await())
         assertEquals(message, receiverB.await())
+        assertTrue(pendingMessages(bus).isEmpty())
     }
 
     @Test
-    fun publishingWithoutSubscribersDoesNotFail() = runBlocking {
+    fun retainsMessageUntilReceiverSubscribesAndConsumesIt() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(
+            TestFeatureModule(
+                id = "sender",
+                outgoing = setOf(TestMessage::class),
+            ),
+        )
+        registry.register(
+            TestFeatureModule(
+                id = "receiver",
+                incoming = setOf(TestMessage::class),
+            ),
+        )
+        val bus = ModuleMessageBus(registry)
+        val message = TestMessage("wait for receiver")
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        assertEquals(message, bus.subscribe("receiver", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun retainsBroadcastForEveryEligibleReceiverIndependently() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(TestFeatureModule("sender", outgoing = setOf(TestMessage::class)))
+        registry.register(TestFeatureModule("receiver-a", incoming = setOf(TestMessage::class)))
+        registry.register(TestFeatureModule("receiver-b", incoming = setOf(TestMessage::class)))
+        val bus = ModuleMessageBus(registry)
+        val message = TestMessage("broadcast")
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertEquals(1, pendingMessages(bus).size)
+        assertEquals(message, bus.subscribe("receiver-b", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun queuesMultipleMessagesInOrderForLateReceiver() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(TestFeatureModule("sender", outgoing = setOf(TestMessage::class)))
+        registry.register(TestFeatureModule("receiver", incoming = setOf(TestMessage::class)))
+        val bus = ModuleMessageBus(registry)
+        val first = TestMessage("first")
+        val second = TestMessage("second")
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", first))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", second))
+
+        val received = bus.subscribe("receiver", TestMessage::class).take(2).toList()
+        assertEquals(listOf(first, second), received)
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun publishingWithoutEligibleReceiversDoesNotFail() = runBlocking {
         val registry = ModuleRegistry(emptySet())
         registry.register(
             TestFeatureModule(
@@ -68,6 +126,7 @@ class ModuleMessageBusTest {
             MessagePublishResult.Published,
             bus.publish("sender", TestMessage("no receiver")),
         )
+        assertTrue(pendingMessages(bus).isEmpty())
     }
 
     @Test
@@ -118,6 +177,13 @@ class ModuleMessageBusTest {
         assertTrue(TestMessage::class.java.declaredFields.none {
             it.name.lowercase() in FORBIDDEN_HEADER_FIELDS
         })
+    }
+
+    private fun pendingMessages(bus: ModuleMessageBus): List<*> {
+        val field = ModuleMessageBus::class.java.getDeclaredField("pendingMessages")
+        field.isAccessible = true
+        val state = field.get(bus) as StateFlow<*>
+        return state.value as List<*>
     }
 
     private data class TestMessage(val value: String) : ModuleMessage

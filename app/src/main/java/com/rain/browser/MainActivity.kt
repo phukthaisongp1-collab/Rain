@@ -12,8 +12,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.rain.browser.core.home.ModuleDestination
+import com.rain.browser.core.home.ModuleEntryPointHost
 import com.rain.browser.core.home.ModuleEntryPointScreen
 import com.rain.browser.core.home.ModuleHomeScreen
+import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.ModuleRegistry
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -25,6 +27,9 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject
     lateinit var moduleRegistry: ModuleRegistry
+
+    @Inject
+    lateinit var moduleMessageBus: ModuleMessageBus
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,14 +58,28 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     } else {
-                        ModuleEntryPointScreen(
-                            destination = selectedDestination,
-                            onBack = {
-                                moduleRegistry.stop(selectedDestination.moduleId)
-                                registrations = moduleRegistry.all()
-                                destination = null
-                            },
-                        )
+                        val registration = moduleRegistry.get(selectedDestination.moduleId)
+                        if (registration == null) {
+                            ModuleEntryPointScreen(
+                                destination = selectedDestination,
+                                onBack = {
+                                    moduleRegistry.stop(selectedDestination.moduleId)
+                                    registrations = moduleRegistry.all()
+                                    destination = null
+                                },
+                            )
+                        } else {
+                            ModuleEntryPointHost(
+                                registration = registration,
+                                entryPoint = selectedDestination.entryPoint,
+                                messageBus = moduleMessageBus,
+                                onBack = {
+                                    moduleRegistry.stop(selectedDestination.moduleId)
+                                    registrations = moduleRegistry.all()
+                                    destination = null
+                                },
+                            )
+                        }
                     }
                 }
             }
