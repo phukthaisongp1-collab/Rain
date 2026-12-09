@@ -157,3 +157,16 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 4. Facts / assumptions / unknowns.
 5. Problems and attempt count.
 6. Next phase and any required owner decision.
+
+
+## 12. Session report — 2026-12-09 (continued research)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; not complete.
+- Reviewed additional archive source families: BrowserState, TabListReducer, SessionStorage, SitePermissionsFeature, DownloadsFeature, FindInPageFeature, ReaderViewFeature and ContextMenuFeature.
+- Added a source-grounded research pass covering tab state transitions, recoverable session persistence, permission workflows, download ownership, lifecycle-aware page features, and layout/render invalidation.
+- Official Mozilla documentation reviewed for Gecko architecture, DOM design topics, layout/reflow and rendering pipeline.
+- No application source, build configuration, dependency, Core contract, workflow, signing or release files changed.
+- No CI run is expected for this documentation-only update unless GitHub starts one.
+- Remaining work: history/bookmarks/search/address bar/extensions/content blocking/storage/cookies/media/accessibility, deeper native implementation and test review, and feature-to-RAIN ownership matrix.
+- No failed implementation attempts recorded.
