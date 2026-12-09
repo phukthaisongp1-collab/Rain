@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.Process
 import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.RendererMessageType
+import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 
 /**
@@ -16,18 +18,17 @@ import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 class RendererService : Service() {
 
     private var activeSessionId: String? = null
-    private var activePageId: String? = null
 
     private val binder = object : IRainRendererService.Stub() {
         override fun negotiateSession(
-            hello: com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope,
+            hello: RendererProtocolEnvelope,
         ): RendererProtocolInfo {
             requireIsolatedProcess()
             check(activeSessionId == null) {
                 "Renderer session has already been initialized."
             }
             require(hello.messageType ==
-                com.rain.browser.browser.engine.ipc.RendererMessageType.HELLO
+                RendererMessageType.HELLO
             ) {
                 "First Renderer message must be HELLO."
             }
@@ -36,7 +37,6 @@ class RendererService : Service() {
             }
 
             activeSessionId = hello.sessionId
-            activePageId = hello.pageId
 
             return RendererProtocolInfo(
                 protocolMajor = RendererProtocolInfo.PROTOCOL_MAJOR,
