@@ -35,6 +35,29 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v4
 
+      - name: Restore Robolectric Android 16 runtime cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/robolectric
+          key: robolectric-android-all-16-robolectric-13921718-i7-v1
+
+      - name: Prepare Robolectric Android 16 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/robolectric
+          jar_file=".cache/robolectric/android-all-instrumented-16-robolectric-13921718-i7.jar"
+          if [ ! -s "$jar_file" ]; then
+            artifact_path="org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.jar"
+            if ! curl --fail --location --connect-timeout 20 --max-time 180 "https://maven-central-asia.storage-download.googleapis.com/maven2/$artifact_path" --output "$jar_file"; then
+              rm -f "$jar_file"
+              echo "Google's Maven Central mirror failed; using canonical Maven Central."
+              curl --fail --location --connect-timeout 20 --max-time 180 "https://repo1.maven.org/maven2/$artifact_path" --output "$jar_file"
+            fi
+          fi
+          test -s "$jar_file"
+          jar tf "$jar_file" >/dev/null
+
       - name: Check required signing secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -91,6 +114,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ github.workspace }}/.cache/robolectric
         run: ./gradlew --no-daemon --stacktrace clean testDebugUnitTest assembleRelease
 
       - name: Verify original signing certificate
