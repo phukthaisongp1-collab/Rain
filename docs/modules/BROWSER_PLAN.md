@@ -224,3 +224,16 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No CI run is required for this documentation-only update unless GitHub starts one; no CI success is claimed.
 - Next: move to HTML parser and DOM research with official implementation/test paths; then CSS/style invalidation, layout/reflow, JS runtime, Necko and graphics. B1 remains open until the full matrix and feature ownership mapping are complete.
 - No failed implementation attempts recorded.
+
+
+## 17. Session report — 2026-12-09 (Firefox research pass 9)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Reviewed Mozilla's layout, dynamic-change, rendering, reftest, layout-debugger and frontend performance documentation; cross-referenced the representative parser/DOM/layout native paths previously inspected in the supplied archive.
+- Added findings on DOM/content tree versus frame tree, frame construction, incremental reflow, invalidation, synchronous flushes, GPU-oriented scene preparation and reference-image testing.
+- No claim is made that the APK archive contains complete native layout source or Gecko layout test suites.
+- No application source, build files, dependencies, Core contracts, workflows/scripts, signing or release configuration changed.
+- No CI run is required for this documentation-only update unless GitHub starts one; no CI success is claimed.
+- Next: inspect HTML parser/tree-builder and DOM/event/mutation source documentation and test organization; then CSS cascade/style system, JavaScript runtime and networking. The B1 matrix remains open.
+- No failed implementation attempts recorded.
