@@ -54,6 +54,22 @@ class RendererProtocolEnvelopeTest {
     }
 
     @Test
+    fun rejectsOversizedParcelBeforeReadingStringFields() {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeInt(RendererProtocolEnvelope.PROTOCOL_MAJOR)
+            parcel.writeByteArray(ByteArray(RendererProtocolEnvelope.MAX_INLINE_CONTROL_BYTES + 1))
+            parcel.setDataPosition(0)
+
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererProtocolEnvelope.CREATOR.createFromParcel(parcel)
+            }
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
     fun serializedEnvelopeRemainsBelowInlineControlLimit() {
         val parcel = Parcel.obtain()
         try {
