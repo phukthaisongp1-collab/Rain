@@ -1,0 +1,174 @@
+package com.rain.browser.browser.engine.html
+
+import java.nio.charset.StandardCharsets
+import java.util.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HtmlParserTest {
+
+    private val parser = HtmlParser()
+
+    @Test
+    fun buildsDocumentWithImplicitHtmlHeadAndBody() {
+        val document = parse("<h1>Hello</h1><p>World</p>")
+
+        val html = document.documentElement
+        assertNotNull(html)
+        assertEquals("html", html?.tagName)
+        assertEquals("head", html?.children?.get(0)?.let { (it as HtmlElement).tagName })
+        assertEquals("body", html?.children?.get(1)?.let { (it as HtmlElement).tagName })
+        assertEquals("HelloWorld", html?.textContent?.replace("\n", ""))
+    }
+
+    @Test
+    fun parsesAttributesAndKeepsFirstDuplicate() {
+        val document = parse("<div ID='main' data-x=one id=second title=\"a &amp; b\">x</div>")
+        val div = document.getElementById("main")
+
+        assertNotNull(div)
+        assertEquals("one", div?.getAttribute("data-x"))
+        assertEquals("a & b", div?.getAttribute("title"))
+        assertEquals("main", div?.getAttribute("id"))
+    }
+
+    @Test
+    fun decodesCommonAndNumericCharacterReferences() {
+        val document = parse("<p>&lt;RAIN&gt; &amp; &#65; &#x1F600; &nbsp;</p>")
+        val text = document.getElementById("missing")
+        assertNull(text)
+        assertTrue(document.documentElement?.textContent?.contains("<RAIN> & A 😀") == true)
+    }
+
+    @Test
+    fun recognizesCommentsDoctypeAndVoidElements() {
+        val document = parse("<!doctype html><!--note--><img src='x'><br>")
+        assertTrue(document.children.first() is HtmlDoctype)
+        val body = findFirst(document, "body")
+        assertTrue(body?.children?.any { it is HtmlComment } == true)
+        assertTrue(body?.children?.filterIsInstance<HtmlElement>()?.any { it.tagName == "img" } == true)
+        assertTrue(body?.children?.filterIsInstance<HtmlElement>()?.any { it.tagName == "br" } == true)
+    }
+
+    @Test
+    fun closesParagraphAndListItemsImplicitly() {
+        val document = parse("<p>one<p>two<ul><li>a<li>b</ul>")
+        val body = findFirst(document, "body")
+        val paragraphs = findAll(body, "p")
+        val items = findAll(body, "li")
+
+        assertEquals(2, paragraphs.size)
+        assertEquals(2, items.size)
+        assertEquals("one", paragraphs[0].textContent)
+        assertEquals("two", paragraphs[1].textContent)
+        assertEquals("a", items[0].textContent)
+        assertEquals("b", items[1].textContent)
+    }
+
+    @Test
+    fun handlesRawTextWithoutParsingEmbeddedMarkup() {
+        val document = parse("<script>if (a < b) { x = '<p>'; }</script><p>after</p>")
+        val script = findFirst(document, "script")
+        assertNotNull(script)
+        assertTrue(script?.textContent?.contains("<p>") == true)
+        assertEquals("after", findFirst(document, "p")?.textContent)
+    }
+
+    @Test
+    fun supportsUtf8AndUtf16BomDecoding() {
+        val utf8 = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+            "<p>ไทย</p>".toByteArray(StandardCharsets.UTF_8)
+        val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) +
+            "<p>ไทย</p>".toByteArray(StandardCharsets.UTF_16LE)
+
+        assertTrue(HtmlParser().parse(utf8).documentElement?.textContent?.contains("ไทย") == true)
+        assertTrue(HtmlParser().parse(utf16).documentElement?.textContent?.contains("ไทย") == true)
+    }
+
+    @Test
+    fun domOperationsMaintainParentAndRejectCycles() {
+        val parent = HtmlElement("div")
+        val child = HtmlElement("span")
+        parent.appendChild(child)
+
+        assertEquals(parent, child.parent)
+        parent.removeChild(child)
+        assertNull(child.parent)
+        assertThrows(IllegalArgumentException::class.java) {
+            child.appendChild(parent)
+        }
+    }
+
+    @Test
+    fun rejectsOversizedInputAndExcessiveNesting() {
+        val inputLimited = HtmlParser(HtmlParserLimits(maxInputBytes = 4))
+        assertThrows(HtmlParseException::class.java) {
+            inputLimited.parse("<p>hello</p>".toByteArray())
+        }
+
+        val depthLimited = HtmlParser(HtmlParserLimits(maxDepth = 2))
+        assertThrows(HtmlParseException::class.java) {
+            depthLimited.parse("<div><span><b>x</b></span></div>".toByteArray())
+        }
+    }
+
+    @Test
+    fun deterministicMalformedInputFuzzNeverProducesBrokenParentLinks() {
+        val random = Random(0x5241494E)
+        val alphabet = charArrayOf('<', '>', '/', '=', '\"', '\'', '&', ';', ' ', 'a', 'b', 'p', 'i', 'm', 'g', '0', '1', '\n')
+
+        repeat(500) {
+            val length = random.nextInt(256)
+            val source = buildString(length) {
+                repeat(length) { append(alphabet[random.nextInt(alphabet.size)]) }
+            }
+
+            try {
+                val document = HtmlParser(
+                    HtmlParserLimits(
+                        maxInputBytes = 4_096,
+                        maxTokens = 2_000,
+                        maxNodes = 2_000,
+                        maxDepth = 64,
+                    )
+                ).parse(source.toByteArray(StandardCharsets.UTF_8))
+                assertTreeInvariants(document)
+            } catch (expectedLimit: HtmlParseException) {
+                // Deterministic resource-limit rejection is an allowed parser outcome.
+            }
+        }
+    }
+
+    private fun parse(source: String): HtmlDocument =
+        parser.parse(source.toByteArray(StandardCharsets.UTF_8))
+
+    private fun findFirst(node: HtmlNode?, tag: String): HtmlElement? =
+        findAll(node, tag).firstOrNull()
+
+    private fun findAll(node: HtmlNode?, tag: String): List<HtmlElement> {
+        if (node == null) return emptyList()
+        val result = mutableListOf<HtmlElement>()
+        fun visit(current: HtmlNode) {
+            if (current is HtmlElement && current.tagName == tag) result.add(current)
+            current.children.forEach(::visit)
+        }
+        visit(node)
+        return result
+    }
+
+    private fun assertTreeInvariants(root: HtmlNode) {
+        fun visit(node: HtmlNode, ancestors: Set<HtmlNode>) {
+            assertFalse("DOM cycle detected.", ancestors.contains(node))
+            node.children.forEach { child ->
+                assertEquals(node, child.parent)
+                visit(child, ancestors + node)
+            }
+        }
+        visit(root, emptySet())
+    }
+}
