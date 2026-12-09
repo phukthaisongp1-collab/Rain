@@ -24,6 +24,12 @@
                 android:resource="@xml/rain_update_file_paths" />
         </provider>
 
+        <service
+            android:name=".browser.engine.renderer.RendererService"
+            android:process=":renderer"
+            android:isolatedProcess="true"
+            android:exported="false" />
+
         <activity
             android:name=".update.UpdateGateActivity"
             android:exported="true">

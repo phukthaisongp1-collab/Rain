@@ -722,7 +722,7 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 
 ### Completed architecture decisions
 - [x] Product, Engine, Core and optional-module boundaries.
-- [x] Kotlin/JVM 17 + Android SDK initial toolchain recommendation documented (owner acceptance pending).
+- [x] Kotlin/JVM 17 + Android SDK 36 initial toolchain accepted by owner on 2026-12-09.
 - [x] Browser-only isolated-process exception recorded in CORE_PLAN.md.
 - [x] One isolated Renderer process per live top-level tab; cross-origin frames explicitly deferred.
 - [x] AIDL-based versioned IPC contract, message envelope, control limits and PFD stream ownership.
@@ -735,10 +735,10 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 - [x] Dependency, licensing, privacy and risk policy.
 
 ### Owner acceptance still required
-- [ ] Owner accepts Architecture Specification revision 1.0 as the implementation baseline.
-- [ ] Owner authorizes the separately scoped B3 implementation task (which will require reviewed AndroidManifest/AIDL build-feature changes for the isolated-service fixture).
+- [x] Owner accepted Architecture Specification revision 1.0 as the implementation baseline on 2026-12-09.
+- [x] Owner separately authorized B3 implementation: AndroidManifest isolated Renderer declaration, AIDL build-feature/protocol skeleton and isolated-service test fixture.
 
-B2 documentation and design work is complete. Phase status is REVIEW, not DONE, until the owner accepts the specification. No source code, manifest, Gradle, dependency, workflow, script, updater, signing, release or PR state is changed by this document.
+B2 documentation and design work is complete. The owner accepted Architecture Specification revision 1.0 on 2026-12-09; B2 status is DONE. B3 implementation is tracked separately in BROWSER_PLAN.md. At the time this architecture document was authored, no source code, manifest, Gradle, dependency, workflow, script, updater, signing, release or PR state had been changed.
 
 
 ## 31. Repository and Android platform evidence

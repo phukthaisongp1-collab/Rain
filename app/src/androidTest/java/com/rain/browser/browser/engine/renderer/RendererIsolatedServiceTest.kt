@@ -1,0 +1,68 @@
+package com.rain.browser.browser.engine.renderer
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class RendererIsolatedServiceTest {
+
+    @Test
+    fun bindsUniqueIsolatedInstanceAndNegotiatesProtocolV1() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val connected = CountDownLatch(1)
+        val binderReference = AtomicReference<IBinder?>()
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                binderReference.set(service)
+                connected.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        val instanceName = "renderer_test_" + UUID.randomUUID().toString().replace("-", "")
+        val bound = context.bindIsolatedService(
+            Intent(context, RendererService::class.java),
+            Context.BIND_AUTO_CREATE,
+            instanceName,
+            context.mainExecutor,
+            connection,
+        )
+
+        assertTrue("Android rejected isolated Renderer binding.", bound)
+
+        try {
+            assertTrue(
+                "Isolated Renderer did not connect within the test deadline.",
+                connected.await(10, TimeUnit.SECONDS),
+            )
+            val remoteBinder = binderReference.get()
+            assertNotNull("Renderer connected without an AIDL Binder.", remoteBinder)
+
+            val renderer = IRainRendererService.Stub.asInterface(requireNotNull(remoteBinder))
+            val protocolInfo = renderer.getProtocolInfo()
+
+            // RendererService checks Process.isIsolated() before returning this response.
+            assertEquals(RendererProtocolInfo.PROTOCOL_MAJOR, protocolInfo.protocolMajor)
+            assertEquals(RendererProtocolInfo.PROTOCOL_MINOR, protocolInfo.protocolMinor)
+            assertEquals(0L, protocolInfo.supportedFeatureBits)
+        } finally {
+            context.unbindService(connection)
+        }
+    }
+}

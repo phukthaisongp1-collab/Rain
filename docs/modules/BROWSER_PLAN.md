@@ -61,8 +61,8 @@ On 2026-12-09, the owner approved this direction:
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
-| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | REVIEW | Complete architecture specification draft in ARCHITECTURE.md §§11–31 (revision 1.0). Owner-approved direction: isolated Android Renderer Process, Browser-only exception recorded in CORE_PLAN.md. Detailed proposal: one isolated process per live top-level tab, AIDL v1 contract, host-only network/storage/permissions, PFD streams, software-raster frames, lifecycle/crash recovery, E0–E4 gates, security/test/resource budgets. Kotlin/JVM 17 + Android SDK is recommended, pending owner acceptance. No production code or dependencies added. Awaiting owner acceptance of spec and separate B3 scope. |
-| B3 | HTML tokenizer, tree builder and minimal DOM proof of concept | TODO | Only after B1/B2 acceptance |
+| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | B1/B2 accepted. Initial approved slice: isolated Renderer service declaration, AIDL build support/protocol handshake, fail-closed isolated-process guard and instrumentation fixture. Parser/DOM proof and remaining IPC adversarial tests are still outstanding. |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
@@ -307,3 +307,17 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No application source, AndroidManifest, Gradle, dependency, Core runtime contract, workflow, script, updater, signing, version, release or PR state changed.
 - No AIDL build, Android instrumentation, CI, WPT, fuzz, rendering or target-device benchmark was run. No implementation or test pass is claimed.
 - B2 design work is complete; status REVIEW pending owner acceptance of the complete specification. B3 implementation is not authorized by this report.
+
+
+## 23. Session report — 2026-12-09 (B2 accepted; B3 isolated Renderer bootstrap)
+
+- Phase: B3 — Engine shell and isolated Renderer bootstrap.
+- Status: DOING; this commit implements the isolated-service/AIDL bootstrap slice only. B3 is not complete.
+- Owner decision: Architecture Specification revision 1.0 and its Kotlin/JVM 17 + Android SDK 36 toolchain baseline accepted; the scoped B3 implementation was explicitly authorized.
+- Added an Android isolated Renderer service declaration with a private, non-exported component and a dedicated process name. The service fails closed unless Android reports that it is running in an isolated sandbox.
+- Enabled the Android AIDL build feature and added the initial protocol-v1 handshake interface plus a bounded Parcelable protocol-info value. No page, navigation, network, storage, DOM or rendering capability is exposed.
+- Added a unit test for Parcelable round-trip/validation and an Android instrumentation test that binds a uniquely named isolated service instance and negotiates protocol v1.
+- Updated the B2 acceptance record and B3 tracker. The HTML tokenizer/tree-builder/minimal DOM proof of concept and adversarial IPC test matrix remain outstanding.
+- Tests: source added but not executed in this environment. No Gradle build, instrumentation run, CI workflow run or real-device test is claimed.
+- No Core code/contracts, updater, Keystore, signing certificate, Application ID, version, release workflow, scripts, PR metadata or main branch changed. PR #105 and PR #106 remain open drafts and unmerged.
+- No dependencies were added. No Firefox/Mozilla code or assets were copied.
