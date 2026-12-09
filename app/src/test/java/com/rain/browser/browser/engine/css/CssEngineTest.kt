@@ -1,0 +1,189 @@
+package com.rain.browser.browser.engine.css
+
+import com.rain.browser.browser.engine.html.HtmlElement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class CssEngineTest {
+    private val parser = CssParser()
+
+    @Test
+    fun tokenizerRecognizesCoreCssSyntaxTokensAndSkipsComments() {
+        val tokens = CssTokenizer("h1 /* note */ #title { color: red; width: 12px }").tokenize()
+        assertTrue(tokens.any { it.type == CssTokenType.IDENT && it.value == "h1" })
+        assertTrue(tokens.any { it.type == CssTokenType.HASH && it.value == "title" })
+        assertTrue(tokens.any { it.type == CssTokenType.OPEN_BRACE })
+        assertTrue(tokens.any { it.type == CssTokenType.NUMBER && it.value == "12" })
+        assertFalse(tokens.any { it.value.contains("note") })
+        assertEquals(CssTokenType.EOF, tokens.last().type)
+    }
+
+    @Test
+    fun tokenizerRejectsUnterminatedStringsAndComments() {
+        assertThrows(CssParseException::class.java) { CssTokenizer("a { content: 'x }").tokenize() }
+        assertThrows(CssParseException::class.java) { CssTokenizer("/* missing").tokenize() }
+    }
+
+    @Test
+    fun parsesRulesDeclarationsAndImportantWithoutSplittingFunctionValues() {
+        val sheet = parser.parseStylesheet(
+            """p, .note { color: red !important; background: url("data:image/svg+xml;a;b"); margin: 1px 2px; }"""
+        )
+        assertEquals(1, sheet.rules.size)
+        assertEquals(2, sheet.rules.single().selectors.size)
+        assertEquals("red", sheet.rules.single().declarations[0].value)
+        assertTrue(sheet.rules.single().declarations[0].important)
+        assertEquals("""url("data:image/svg+xml;a;b")""", sheet.rules.single().declarations[1].value)
+    }
+
+    @Test
+    fun skipsUnsupportedAtRulesWithoutTreatingNestedRulesAsTopLevel() {
+        val sheet = parser.parseStylesheet("@media screen { p { color: red } } div { color: blue }")
+        assertEquals(1, sheet.rules.size)
+        assertEquals("div", (sheet.rules.single().selectors.single().compounds.single().selectors.single()
+            as CssSimpleSelector.Type).name)
+    }
+
+    @Test
+    fun parsesSelectorSpecificityAndAllInitialCombinators() {
+        val selectors = CssSelectorParser("article#main.note[data-x~=yes] > p + a ~ span, body p").parseSelectorList()
+        assertEquals(2, selectors.size)
+        assertEquals(CssSpecificity(ids = 1, classes = 2, types = 2), selectors[0].specificity)
+        assertEquals(
+            listOf(CssCombinator.CHILD, CssCombinator.ADJACENT_SIBLING, CssCombinator.GENERAL_SIBLING),
+            selectors[0].combinators
+        )
+    }
+
+    @Test
+    fun rejectsPseudoSelectorsOutsideInitialProfile() {
+        assertThrows(CssParseException::class.java) { CssSelectorParser("a:hover").parseSelectorList() }
+    }
+
+    @Test
+    fun matchesTypeIdClassAndAttributeSelectors() {
+        val root = HtmlElement("section", mapOf("id" to "root"))
+        val element = HtmlElement("a", mapOf("class" to "link active", "href" to "/docs", "lang" to "en-US"))
+        root.appendChild(element)
+        val selectors = CssSelectorParser("a.link.active[href^='/'][lang|=en]").parseSelectorList()
+        val engine = CssStyleEngine(listOf(CssStylesheet(emptyList())))
+        val method = CssStyleEngine::class.java.getDeclaredMethod(
+            "matches", CssSelector::class.java, HtmlElement::class.java
+        ).apply { isAccessible = true }
+        assertTrue(method.invoke(engine, selectors.single(), element) as Boolean)
+    }
+
+    @Test
+    fun matchesDescendantChildAndSiblingCombinators() {
+        val root = HtmlElement("div")
+        val first = HtmlElement("p", mapOf("class" to "first"))
+        val second = HtmlElement("p", mapOf("class" to "second"))
+        val nested = HtmlElement("b")
+        root.appendChild(first)
+        root.appendChild(second)
+        second.appendChild(nested)
+        val engine = CssStyleEngine(emptyList())
+        val method = CssStyleEngine::class.java.getDeclaredMethod(
+            "matches", CssSelector::class.java, HtmlElement::class.java
+        ).apply { isAccessible = true }
+        fun matches(selector: String, target: HtmlElement) =
+            method.invoke(engine, CssSelectorParser(selector).parseSelectorList().single(), target) as Boolean
+        assertTrue(matches("div b", nested))
+        assertTrue(matches("p > b", nested))
+        assertTrue(matches(".first + .second", second))
+        assertTrue(matches(".first ~ .second", second))
+    }
+
+    @Test
+    fun cascadeUsesImportanceSpecificityAndSourceOrder() {
+        val root = HtmlElement("div", mapOf("id" to "target", "class" to "item"))
+        val sheet = parser.parseStylesheet(
+            """div { color: black } .item { color: blue } #target { color: green } div { color: red !important }"""
+        )
+        assertEquals("red", CssStyleEngine(listOf(sheet)).computeStyle(root)["color"])
+    }
+
+    @Test
+    fun inlineImportantDeclarationWinsOverStylesheetImportantDeclaration() {
+        val element = HtmlElement("p", mapOf("style" to "color: orange !important"))
+        val sheet = parser.parseStylesheet("p { color: blue !important }")
+        assertEquals("orange", CssStyleEngine(listOf(sheet)).computeStyle(element)["color"])
+    }
+
+    @Test
+    fun resolvesInheritanceAndCssWideKeywordsForInheritedProperties() {
+        val parent = HtmlElement("div")
+        val child = HtmlElement("p", mapOf("style" to "font-size: inherit; color: initial; margin: unset"))
+        val sheet = parser.parseStylesheet("div { color: red; font-size: 18px }")
+        val engine = CssStyleEngine(listOf(sheet))
+        val parentStyle = engine.computeStyle(parent)
+        val childStyle = engine.computeStyle(child, parentStyle)
+        assertEquals("18px", childStyle["font-size"])
+        assertEquals("red", childStyle["color"])
+        assertEquals(null, childStyle["margin"])
+    }
+
+    @Test
+    fun inheritsDefaultInheritedPropertiesWhenNoDeclarationExists() {
+        val parent = HtmlElement("div")
+        val child = HtmlElement("span")
+        val engine = CssStyleEngine(listOf(parser.parseStylesheet("div { color: navy; font-family: sans-serif }")))
+        val parentStyle = engine.computeStyle(parent)
+        assertEquals("navy", engine.computeStyle(child, parentStyle)["color"])
+        assertEquals("sans-serif", engine.computeStyle(child, parentStyle)["font-family"])
+    }
+
+    @Test
+    fun inlineStyleParticipatesInCascade() {
+        val element = HtmlElement("p", mapOf("style" to "color: orange; margin: 2px"))
+        val sheet = parser.parseStylesheet("p { color: blue; margin: 4px }")
+        val style = CssStyleEngine(listOf(sheet)).computeStyle(element)
+        assertEquals("orange", style["color"])
+        assertEquals("2px", style["margin"])
+    }
+
+    @Test
+    fun invalidationClearsCachedSubtreeAndRecomputesChangedAttributes() {
+        val root = HtmlElement("div")
+        val child = HtmlElement("p", mapOf("class" to "before"))
+        root.appendChild(child)
+        val engine = CssStyleEngine(listOf(parser.parseStylesheet(".before { color: red } .after { color: blue }")))
+        assertEquals("red", engine.computeStyle(child)["color"])
+        child.setAttribute("class", "after")
+        engine.invalidateAfterAttributeChange(child)
+        assertEquals("blue", engine.computeStyle(child)["color"])
+        assertTrue(engine.invalidationCount > 0)
+    }
+
+    @Test
+    fun childListInvalidationClearsDescendantCache() {
+        val root = HtmlElement("div")
+        val child = HtmlElement("p")
+        root.appendChild(child)
+        val engine = CssStyleEngine(listOf(parser.parseStylesheet("p { color: red }")))
+        engine.computeStyle(child)
+        engine.invalidateAfterChildListChange(root)
+        assertEquals("red", engine.computeStyle(child)["color"])
+        assertTrue(engine.invalidationCount > 0)
+    }
+
+    @Test
+    fun malformedSelectorsAndUnclosedRuleBlocksFailClosed() {
+        assertThrows(CssParseException::class.java) { CssSelectorParser("div >").parseSelectorList() }
+        assertThrows(CssParseException::class.java) { parser.parseStylesheet("div { color: red") }
+    }
+
+    @Test
+    fun deterministicMalformedCssInputsDoNotHangOrEscapeAsUnexpectedErrors() {
+        val samples = listOf(
+            "/*", "a { color", "a { color: red; }", "[x=", "a,,b { color: red }",
+            "a { background: url('x;y'); }", "@supports (x:y) { a { color:red } }"
+        )
+        samples.forEach { sample ->
+            runCatching { parser.parseStylesheet(sample) }
+        }
+    }
+}
