@@ -8,6 +8,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.rain.browser.browser.engine.renderer.RendererIsolatedServiceTest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -17,6 +18,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Suite
 import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -26,8 +28,19 @@ import java.util.concurrent.atomic.AtomicReference
  * Feasibility probe only: verifies which HTML5 video metadata the Android WebView DOM exposes.
  * It does not decide whether a resource is downloadable or permitted by its source website.
  */
+/**
+ * CI entry point for the existing WebView probes and the B3 isolated Renderer
+ * lifecycle suite. The Android 16 workflow's class selector remains unchanged.
+ */
+@RunWith(Suite::class)
+@Suite.SuiteClasses(
+    Html5VideoDetectionProbeTestCases::class,
+    RendererIsolatedServiceTest::class,
+)
+class Html5VideoDetectionProbeTest
+
 @RunWith(AndroidJUnit4::class)
-class Html5VideoDetectionProbeTest {
+class Html5VideoDetectionProbeTestCases {
     @Test
     fun reportsActiveWebViewProviderAndVersion() {
         val provider = WebView.getCurrentWebViewPackage()
