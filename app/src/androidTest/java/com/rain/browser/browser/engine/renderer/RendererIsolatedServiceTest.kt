@@ -8,6 +8,8 @@ import android.os.IBinder
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.RendererMessageType
+import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -55,7 +57,17 @@ class RendererIsolatedServiceTest {
             assertNotNull("Renderer connected without an AIDL Binder.", remoteBinder)
 
             val renderer = IRainRendererService.Stub.asInterface(requireNotNull(remoteBinder))
-            val protocolInfo = renderer.getProtocolInfo()
+            val hello = RendererProtocolEnvelope(
+                protocolMajor = RendererProtocolEnvelope.PROTOCOL_MAJOR,
+                protocolMinor = RendererProtocolEnvelope.PROTOCOL_MINOR,
+                sessionId = "0123456789abcdef0123456789abcdef",
+                pageId = "abcdef0123456789abcdef0123456789",
+                documentGeneration = 0L,
+                sequenceNumber = 1L,
+                requestId = "11111111111111111111111111111111",
+                messageType = RendererMessageType.HELLO,
+            )
+            val protocolInfo = renderer.negotiateSession(hello)
 
             // RendererService checks Process.isIsolated() before returning this response.
             assertEquals(RendererProtocolInfo.PROTOCOL_MAJOR, protocolInfo.protocolMajor)

@@ -1,5 +1,5 @@
 package com.rain.browser.browser.engine.ipc;
 
 interface IRainRendererService {
-    RendererProtocolInfo getProtocolInfo();
+    RendererProtocolInfo negotiateSession(in RendererProtocolEnvelope hello);
 }

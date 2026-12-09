@@ -15,9 +15,29 @@ import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
  */
 class RendererService : Service() {
 
+    private var activeSessionId: String? = null
+    private var activePageId: String? = null
+
     private val binder = object : IRainRendererService.Stub() {
-        override fun getProtocolInfo(): RendererProtocolInfo {
+        override fun negotiateSession(
+            hello: com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope,
+        ): RendererProtocolInfo {
             requireIsolatedProcess()
+            check(activeSessionId == null) {
+                "Renderer session has already been initialized."
+            }
+            require(hello.messageType ==
+                com.rain.browser.browser.engine.ipc.RendererMessageType.HELLO
+            ) {
+                "First Renderer message must be HELLO."
+            }
+            require(hello.documentGeneration == 0L && hello.sequenceNumber == 1L) {
+                "HELLO must start at generation zero and sequence one."
+            }
+
+            activeSessionId = hello.sessionId
+            activePageId = hello.pageId
+
             return RendererProtocolInfo(
                 protocolMajor = RendererProtocolInfo.PROTOCOL_MAJOR,
                 protocolMinor = RendererProtocolInfo.PROTOCOL_MINOR,
