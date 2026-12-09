@@ -201,3 +201,54 @@ B2 cannot be marked DONE until the RAIN Engine architecture, language/toolchain 
 - Firefox subsystem research: IN PROGRESS.
 - RAIN Engine architecture: DRAFT to be developed in `ARCHITECTURE.md`.
 - Application implementation: NOT STARTED.
+
+
+## 11. Android frontend semantic review — pass 1 (2026-12-09)
+
+The following representative decompiled files were opened and reviewed for their class responsibilities and control-flow surfaces. These are observations from a decompiler output and must be cross-checked before being treated as exact runtime behavior.
+
+### Engine adapter boundary
+
+- `mozilla/components/browser/engine/gecko/GeckoEngine.java` is a large engine adapter (109,703 bytes / 1,628 lines in this archive). Its imports and class responsibilities span Gecko runtime/session integration, preferences, service workers, web extensions, push/web notifications, translations, AI accessors, IP-protection integration, browser state, and product feature code. This is evidence that the Firefox Android engine adapter is not a minimal rendering wrapper.
+- `GeckoEngineSession.java` is 119,536 bytes / 1,931 lines. It adapts Gecko session callbacks into the generic EngineSession observer surface. The reviewed method map includes navigation requests/location, page start/stop/progress, security state, session-state updates, new-window requests, context menus, crash/kill, external responses, fullscreen, title/manifest, content blocking, Android and web-content permissions, history, scroll, PDF actions, find-in-page, translation, back/forward, load/reload/stop and desktop mode.
+- Delegate registration in this adapter covers navigation, progress, content, content blocking, permission, prompt, history, media, media session, scroll and translation. This is a useful behavior inventory for RAIN's future Engine API, not a list to copy verbatim.
+- The adapter imports Mozilla product/feature classes and optional services. RAIN must not inherit those direct dependencies; it must define its own internal interfaces and keep external RAIN modules behind Core contracts.
+
+### Browser state and lifecycle
+
+- `BrowserStore.java` extends a generic Store over `BrowserState` and `BrowserAction`, initializes a reducer, and dispatches an initialization action. Its annotation explicitly discourages mocking the store because doing so hides state transitions; tests should assert dispatched actions and resulting state.
+- `BrowserState.java` contains more than a tab list: normal tabs, custom tabs, closed/recoverable tabs, selected tab, containers, extensions, pending extension updates/prompts, downloads, search state, undo history, restore status, locale, desktop mode, translations state, and recently killed tabs.
+- `TabListReducer.java` handles tab add/select/remove/restore operations, including selection fallback, parent-tab relationships and separate private/normal tab removal. This confirms tab lifecycle is state-transition logic rather than only a UI list operation.
+- `SessionStorage.java` serializes recoverable BrowserState, filters a crash-parent placeholder, validates the selected-tab reference and handles the empty-normal-tab case by deleting the saved session file. The exact persistence policy for private data requires further review.
+
+### Product frontend and module separation
+
+- `BrowserFragment.java` composes multiple independent feature integrations: window handling, reader mode, translation, listen-to-page, QR scan, voice search, Lens/camera, context menus, tab collections and toolbar integrations. Firefox's Browser screen is therefore a coordinator for many capabilities, not a single screen class.
+- `DownloadsFeature.java` and the separate download manager/storage classes show that the download user flow and transfer lifecycle are modeled as a feature outside the EngineSession adapter. This supports RAIN's decision to hand downloads to the Downloader module instead of embedding the transfer manager in Browser Engine.
+- `GeckoPromptDelegate.java` maps many distinct web-originated prompt types (alert/confirm/text/choice, authentication, file/folder selection, date/time, popup, redirect, repost, certificate and credential-related prompts) into product callbacks. RAIN's prompt inventory must be derived from web standards and security review, not copied from this decompiled class.
+
+### Initial RAIN implications
+
+1. RAIN needs a typed, asynchronous Engine event model that covers navigation, progress, security, permissions, prompts, lifecycle/crashes, resource handoff, media and viewport/rendering events.
+2. Browser State must own browser concepts such as tabs, selection, closed tabs, private-mode boundaries and restore state; the Engine should own page/document/runtime state.
+3. UI, Engine and module responsibilities must remain distinct. In particular, downloads, playback and saved-page retention stay with their respective RAIN modules.
+4. Engine callbacks can arrive asynchronously and may race with navigation, tab closure or process death. RAIN needs explicit session identity, cancellation and stale-event rejection.
+5. The decompiled sources contain synthetic lambda classes and obfuscated Kotlin compiler output; method signatures and control flow must be validated against official source when exact behavior matters.
+
+### Official native-source spot checks
+
+The public Mozilla source documentation and source tree confirm the native Engine is a collection of cooperating subsystems, not a single parser or renderer:
+- Gecko architecture documentation identifies HTML, DOM/WebIDL, CSS, layout, graphics, Necko networking, SpiderMonkey, IPC and process separation.
+- The current `layout/base/PresShell.cpp` source includes frame construction, style, DOM, graphics, event/input, scrolling, refresh scheduling and process/browser context interfaces. It demonstrates cross-subsystem coupling in the presentation shell.
+- The current `js/src/vm/Interpreter.cpp` source is explicitly the JavaScript bytecode interpreter and depends on runtime objects, bytecode, promises, garbage collection and JIT subsystems.
+- The current `netwerk/protocol/http/HttpChannelParent.cpp` source coordinates HTTP channel lifecycle, redirects, load information, cache, CORS, cookies, service workers, IPC streams and content-process communication.
+- The initial attempt to retrieve `parser/html/nsHtml5TreeOpExecutor.cpp` through the raw source endpoint was unavailable in this session; the HTML parser path is documented in Mozilla's source-tree directory documentation and remains to be inspected from another official source view.
+
+These source files are inspected only to understand subsystem boundaries and complexity. No Mozilla source code has been copied into RAIN.
+
+## 12. Next research pass
+
+- Continue Android product/UI review: address bar/search, menus, tab tray, home, settings, history/bookmarks, permissions, privacy and private browsing.
+- Review state/reducer/middleware and persistence classes by feature, including history, downloads, media and extensions.
+- Review native engine source/test directories in a subsystem sequence: HTML parser -> DOM/WebIDL -> CSS/Stylo -> layout -> graphics/WebRender -> SpiderMonkey -> networking -> storage/security/process isolation -> media/i18n/accessibility.
+- For each subsystem, record representative source files and test suites reviewed, behavior, dependencies, standards, risks and unresolved questions.
