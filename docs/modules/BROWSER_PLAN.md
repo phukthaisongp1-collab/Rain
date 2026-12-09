@@ -62,7 +62,7 @@ On 2026-12-09, the owner approved this direction:
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
-| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | Isolated Renderer/AIDL bootstrap and E0 parser/DOM source are committed. 11 deterministic parser/DOM unit/property-style tests are authored, including a seeded 500-input malformed corpus. Tests have not been executed; IPC adversarial tests and verified isolated-process instrumentation remain outstanding. See session reports #23–24. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1 skeleton, HTML tokenizer/tree builder and minimal DOM proof of concept | DOING | Isolated Renderer/AIDL HELLO handshake and bounded IPC v1 envelope are committed. E0 parser/DOM source and 11 parser/DOM tests are committed; IPC envelope tests cover version/IDs/closed message types/session-page-generation-sequence validation and oversized Parcel rejection. Tests are not executed; remote instrumentation, Binder-death/reconnect and remaining adversarial transport checks remain outstanding. See session reports #23–25. |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
@@ -338,3 +338,20 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No new dependency, Core contract, workflow/script, updater, signing, version, release or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
 - No Firefox/Mozilla source or assets were copied.
 
+
+
+## 25. Session report — 2026-12-09 (B3 IPC v1 envelope and HELLO handshake)
+
+- Phase: B3 — isolated Renderer bootstrap, IPC protocol v1 and E0 parser/DOM proof of concept.
+- Status: DOING. The protocol envelope and handshake source are committed; no test execution or end-to-end acceptance is claimed.
+- Added a closed Renderer message-type registry and an AIDL Parcelable declaration for RendererProtocolEnvelope.
+- Envelope fields: protocol major/minor, 128-bit lowercase-hex session/page/request IDs, document generation, monotonic sequence number and closed message type.
+- Structural validation rejects unsupported major versions, negative minor/generation, non-positive sequence numbers, malformed IDs and unknown message codes.
+- Added host-side validation helper for exact session/page/generation matching and strictly increasing sequence numbers.
+- Enforced a 16 KiB remaining-Parcel limit before decoding envelope fields; the envelope itself contains no variable-size page payload, URL, header or credential.
+- Changed the isolated Renderer AIDL endpoint to accept one HELLO envelope per isolated service instance; the first message must use generation zero and sequence one. The service still exposes no network, storage, Core or page-rendering capability.
+- Extended the isolated-service instrumentation fixture to send the HELLO envelope through Binder and receive protocol v1 metadata.
+- Added IPC unit tests for Parcel round-trip, unknown wire type, malformed IDs/version/generation/sequence, wrong session/page, stale/replayed sequence, serialized-size bound and oversized Parcel rejection.
+- Tests: source is authored but has not been executed. No Gradle build, JUnit result, Android instrumentation, Binder-death/reconnect test, CI run or real-device test is claimed.
+- Remaining B3 work includes wiring session validation into subsequent message handling, transport-level replay/identity tests, binder-death/descriptor lifecycle tests, and running the parser/IPC/instrumentation suites in a supported Android build environment.
+- No new dependency, Core contract, workflow/script, updater, signing, version, release, PR metadata or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
