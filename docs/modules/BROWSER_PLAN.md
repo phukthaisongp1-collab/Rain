@@ -62,7 +62,7 @@ On 2026-12-09, the owner approved this direction:
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
-| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Verified on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. See session report #29 and ARCHITECTURE.md §32. Real-device testing remains a separate post-update acceptance record. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Acceptance passed on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. Owner reaffirmed on 2026-12-10 that passing acceptance evidence means B3 is passed; post-update physical-device checks are tracked separately and do not downgrade or hold B3. See session reports #29–30 and ARCHITECTURE.md §32. |
 | B4 | CSS parser, selectors, cascade and computed style | TODO | Only after B3 interfaces are stable |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
@@ -415,3 +415,12 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Real-device testing remains a separate record to be performed after the planned app update; CI Emulator evidence is not represented as phone evidence.
 - B4 has not started. Do not begin B4 until the owner reviews the B3 closeout and authorizes the next phase.
 
+
+
+## 30. Owner clarification — 2026-12-10 (B3 acceptance status)
+
+- Owner confirmed that acceptance evidence which passes the defined criteria is accepted as passed; do not keep a completed phase pending or downgrade it without a concrete failed acceptance result.
+- B3 remains **DONE** based on CI Run `48418280171` and the evidence recorded in session report #29 and ARCHITECTURE.md §32.
+- Physical-device testing remains a separate post-update activity. It is not a prerequisite for B3's GitHub/CI acceptance and must not be represented as completed phone testing.
+- B4 remains TODO and has not started. The existing phase gate still requires the owner to review the B3 closeout and explicitly authorize B4 before implementation.
+- No application source, tests, build configuration, dependency, workflow/script, Core contract, updater, signing, Application ID, version, Release configuration, PR state or main branch changed in this tracker update.
