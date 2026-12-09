@@ -170,6 +170,29 @@ class CssEngineTest {
         assertThrows(CssParseException::class.java) { parser.parseStylesheet("div { color: red") }
     }
 
+
+    @Test
+    fun enforcesCssInputTokenRuleDeclarationSelectorAndValueLimits() {
+        assertThrows(CssParseException::class.java) {
+            CssTokenizer("a b", maxTokens = 1).tokenize()
+        }
+        assertThrows(CssParseException::class.java) {
+            CssParser(CssParserLimits(maxInputChars = 4)).parseStylesheet("div { color:red }")
+        }
+        assertThrows(CssParseException::class.java) {
+            CssParser(CssParserLimits(maxRules = 1)).parseStylesheet("a { color:red } b { color:blue }")
+        }
+        assertThrows(CssParseException::class.java) {
+            CssParser(CssParserLimits(maxDeclarations = 1)).parseDeclarations("color:red; margin:0")
+        }
+        assertThrows(CssParseException::class.java) {
+            CssParser(CssParserLimits(maxValueChars = 3)).parseDeclarations("color:abcdef")
+        }
+        assertThrows(CssParseException::class.java) {
+            CssParser(CssParserLimits(maxSelectorChars = 2)).parseStylesheet("div { color:red }")
+        }
+    }
+
     @Test
     fun deterministicMalformedCssInputsDoNotHangOrEscapeAsUnexpectedErrors() {
         val samples = listOf(
