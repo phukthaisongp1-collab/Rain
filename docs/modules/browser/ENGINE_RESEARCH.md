@@ -324,3 +324,102 @@ These files were reviewed for architecture and subsystem responsibility only. Th
 - SHA-256 of the supplied ZIP: `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`
 - SHA-256 of the generated per-entry inventory TSV: `dc88b475d53534e6820f4d951d547534054424ba47789c6167464fddc1f8c295`
 - The inventory TSV is kept as a local working artifact and is not committed to the project.
+
+
+## 16. Android frontend semantic review — pass 4 (2026-12-09)
+
+This pass focused on state transitions, session persistence, permissions, downloads and page interaction features. The reviewed paths are from the supplied Firefox 161.0.1 decompiled archive.
+
+### Browser state and tab reducer
+
+- `mozilla/components/browser/state/state/BrowserState.java` is an immutable-style state container with separate collections/references for normal tabs, custom tabs, recently closed tabs, selected tab, containers, extensions, pending extension prompts/updates, downloads, search state, undo history, locale, desktop mode, translation state and recently killed tabs.
+- `TabListReducer.reduce()` handles tab actions as explicit state transitions. The reviewed AddTab branch validates unique tab identity, resolves a parent tab when present, inserts a child tab relative to its parent, and changes selection according to the action's select flag or the absence of an existing selected tab.
+- The reducer also contains distinct action handling for selection, removal, restore and related tab-list transitions. Decompiler warnings occur in this file; exact branch details must be cross-checked against the public Kotlin source before using them as a precise behavioral specification.
+- Architectural implication: RAIN should separate Browser-level tab state from Engine-level page/session state. Tab identity, parent-child relation, selected tab, private/normal classification, recently closed and restoration are product concerns; the document/runtime lifecycle is an Engine concern.
+
+### Session persistence
+
+- `SessionStorage.java` coordinates persistence of recoverable browser state through a serializer/writer and coroutine scope, rather than synchronously writing the full UI state on every view callback.
+- The related serializer classes (`BrowserStateWriter`, `BrowserStateReader`, and recoverable tab/session models) are a separate persistence subsystem.
+- RAIN must define which data is persisted, how often writes are coalesced, how interrupted writes are recovered, how selected-tab references are validated, and how private browsing data is excluded or securely discarded. These are requirements to investigate, not assumptions about Firefox's exact policy.
+
+### Site permissions and security prompts
+
+- `SitePermissionsFeature.java` coordinates web-originated permission requests with Android runtime permission results, stored per-site permissions, UI prompts and fullscreen exit behavior.
+- The reviewed class imports the Engine permission abstractions and a Gecko-specific permission storage adapter. This is a clear separation between a browser-facing permission workflow and engine-specific permission state.
+- Permission requests are asynchronous and can involve both website-level consent and Android OS permission. A user granting one layer does not automatically imply the other layer is granted.
+- RAIN must distinguish at least: request origin, permission type, current persisted decision, OS permission state, one-time/session/site scope, denial, cancellation, and whether the request is still valid for the currently active tab.
+- RAIN permission UI must be its own design. The Firefox prompt visuals and implementation are not to be copied.
+
+### Downloads and external handoff
+
+- `DownloadsFeature.java` is a product feature coordinator connected to BrowserStore, content/download state, a DownloadManager, a fetch manager, OS intents, available external apps and permission handling.
+- The feature includes decision points for insufficient storage, denied permissions, app chooser/external open, and download lifecycle integration. It is not merely a callback that writes a URL to disk.
+- This supports the RAIN ownership rule: Browser/Engine detects a user-relevant download request and publishes a safe typed event; Downloader owns the transfer queue, persistence, progress, retries, destination and notification behavior.
+- The Browser-to-Downloader contract must be reviewed separately. Do not pass cookies, authorization headers, tokens, referrers or raw request headers through Core messages. If authenticated or protected downloads are later required, design a narrowly scoped secure handoff without exposing credentials in the general Message Bus.
+
+### Find-in-page, reader mode and context menus
+
+- `FindInPageFeature.java` follows a lifecycle-aware Presenter/Interactor/View split. It binds to the current EngineSession, clears matches when unbound, and removes its UI listener and coroutine scope when stopped.
+- `ReaderViewFeature.java` uses BrowserStore state, EngineSession and a WebExtension message handler/controller to coordinate reader availability, reader controls and content messages. It is a product feature layered over the engine, not a core HTML rendering primitive.
+- `ContextMenuFeature.java` observes BrowserState and delegates user-selected context actions through use cases. Context menu candidates are therefore based on current page/selection/link/image/media context, not a single static menu.
+- RAIN should model these as independent Browser features with lifecycle-aware bindings and explicit Engine capabilities. They must not be embedded as hard-coded responsibilities inside the parser or renderer.
+
+### RAIN design conclusions
+
+1. Use explicit tab/session IDs and reject stale asynchronous callbacks after navigation, tab closure or process restart.
+2. Keep Browser state, Engine state and persistent session state separate, with documented serialization boundaries.
+3. Treat site permissions as security-sensitive asynchronous workflows involving both origin and Android OS permission state.
+4. Keep download transfer ownership in Downloader; Browser only detects and routes the user's intent through Core.
+5. Find-in-page, reader mode and context menus should be Browser features consuming narrow Engine APIs/events.
+6. Lifecycle stop/close must cancel observers, listeners, jobs and session references to avoid leaks and callbacks into destroyed UI.
+7. The supplied decompilation has synthetic/obfuscated Kotlin artifacts and explicit JADX warnings; it is a navigation/research aid. Do not treat it as authoritative exact source where control flow is ambiguous.
+
+## 17. Additional official source documentation reviewed
+
+- Gecko architecture documentation describes Gecko as an integrated platform including HTML parsing/rendering, networking, JavaScript, IPC, DOM, OS widget abstractions and graphics. It explicitly identifies Necko, SpiderMonkey, WebIDL, CSS style resolution, layout and graphics as connected subsystems.
+- Firefox's layout overview documents a distinct frame tree rather than treating the DOM itself as the final render tree. A DOM node may create zero, one or multiple frames; frames are created/recreated as style and content change.
+- Layout reflow is incremental: dirty-frame flags and reflow roots allow changes to be coalesced and recomputed without always laying out the entire page.
+- Gecko's rendering overview describes a pipeline from DOM plus CSS through layout/frame tree and graphics commands toward GPU presentation.
+- The DOM documentation index points to separate design topics including DOM IPC, navigation, script security, workers/storage and WebIDL bindings.
+
+### Implications for RAIN
+
+- DOM tree and layout tree must be distinct structures.
+- Layout must support invalidation/reflow and partial recomputation; a one-shot full-page layout will not scale to dynamic sites.
+- Rendering must be designed as a pipeline with frame scheduling and invalidation rather than repeatedly repainting the entire page.
+- DOM/Web API exposure must be mediated by a defined binding layer and security model.
+- Process/thread ownership for DOM and layout structures must be explicit; do not share mutable tree nodes across threads without a proven synchronization/ownership model.
+
+## 18. Current research coverage update
+
+| Area | Status | Evidence |
+|---|---|---|
+| Archive integrity and text inventory | COMPLETE at container/scan level | Section 2 and archive SHA-256 |
+| Android browser/engine adapter | INITIAL REVIEW | Sections 11 and earlier source review |
+| Browser state and tab lifecycle | INITIAL REVIEW | Section 16 |
+| Session persistence | INITIAL REVIEW | Section 16 |
+| Browser menu, toolbar, homepage and tab tray | INITIAL REVIEW | Section 13 |
+| Site permissions and prompts | INITIAL REVIEW | Section 16 |
+| Downloads and module boundary | INITIAL REVIEW | Section 16 |
+| Find-in-page, reader mode and context menus | INITIAL REVIEW | Section 16 |
+| Native HTML parser | DOCUMENTATION + representative source path mapped; detailed implementation review pending | Sections 14 and 17 |
+| DOM/WebIDL | DOCUMENTATION + representative source spot check | Sections 14 and 17 |
+| CSS/Stylo | DOCUMENTATION + representative source spot check | Sections 14 and 17 |
+| Layout/reflow | DOCUMENTATION REVIEWED; representative native source review | Sections 14 and 17 |
+| Graphics/WebRender | DOCUMENTATION REVIEWED; detailed source review pending | Sections 14 and 17 |
+| SpiderMonkey | DOCUMENTATION + representative parser/interpreter source review | Section 14 |
+| Networking/Necko | DOCUMENTATION + representative HTTP source review | Section 14 |
+| Storage, cookie partitioning and cache | NOT YET DEEP REVIEWED | Pending |
+| Content process isolation / Fission | ARCHITECTURE DOCUMENTATION REVIEWED; implementation and Android mapping pending | Sections 3 and 17 |
+| Media, fonts, Thai shaping, accessibility | NOT YET DEEP REVIEWED | Pending |
+| Firefox full feature inventory and standards test mapping | NOT COMPLETE | Pending |
+
+The word "complete" in the first row refers only to archive enumeration and text scanning, not semantic understanding of every entry. No subsystem in this table is claimed to be fully reimplemented or completely understood.
+
+## 19. Next research pass
+
+1. Inspect the remaining browser frontend feature families: history/Places, bookmarks, search/address bar, WebExtensions, downloads manager/storage, media session, content blocking/tracking protection, cookie/storage controls, private browsing and crash/session restore.
+2. Study official native source and tests in more depth for HTML tokenizer/tree builder, DOM event and mutation handling, CSS parsing/cascade, layout invalidation/reflow, WebRender, SpiderMonkey runtime/GC, Necko/cache/TLS and process isolation.
+3. Build a Firefox feature-to-RAIN ownership matrix: Browser UI, Engine primitive, Core contract, Downloader, Player, Offline, Translate, TTS, optional remote service, or deferred/not planned.
+4. Keep B1 DOING until representative implementation and test coverage is recorded for every required research area.
