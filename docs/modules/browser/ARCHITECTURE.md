@@ -182,7 +182,7 @@ browser/
     compatibility/
 ```
 
-The initial implementation direction is Kotlin/JVM 17 + Android SDK. Rust, C++, NDK, JNI/FFI and third-party browser runtimes are not approved. Reconsideration requires measured evidence and a separate owner decision.
+The recommended initial implementation direction is Kotlin/JVM 17 + Android SDK, pending owner acceptance. Rust, C++, NDK, JNI/FFI and third-party browser runtimes are not approved. Reconsideration requires measured evidence and a separate owner decision.
 
 ## 7. Proposed development sequence
 
@@ -701,7 +701,7 @@ Test policy:
 | B9 | Media/accessibility integration, module intents, process/lifecycle hardening and broader APIs | Module-absence tests, lifecycle/crash/permission/accessibility evidence |
 | B10 | Standards compatibility, security, performance and product acceptance | Per-feature evidence, target-device benchmark and owner product acceptance |
 
-The sequence intentionally brings the isolated-service and IPC test fixture forward into B3 so no parser or page implementation is treated as a production renderer before the approved process boundary is proven. This does not authorize B3 implementation; it defines its acceptance criteria.
+The sequence intentionally brings the isolated-service and IPC test fixture forward into B3 so no parser or page implementation is treated as a production renderer before the proposed process boundary is proven. This does not authorize B3 implementation; it defines its acceptance criteria.
 
 ## 29. Risk register and mitigations
 
