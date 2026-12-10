@@ -595,7 +595,14 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             }
 
             val openIndex = findQualifiedRuleOpenBrace(tokens, tokenIndex)
-            if (openIndex < 0) break
+            if (openIndex < 0) {
+                val recoveryBoundary = findTopLevelRecoveryBoundary(tokens, tokenIndex)
+                if (recoveryBoundary >= 0) {
+                    tokenIndex = recoveryBoundary + 1
+                    continue
+                }
+                break
+            }
             val closeIndex = findMatchingBlockToken(tokens, openIndex)
             val hasExplicitClose = closeIndex >= 0
             val effectiveCloseIndex = if (hasExplicitClose) closeIndex else tokens.lastIndex
@@ -715,6 +722,23 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             )
         ) index++
         return index
+    }
+
+    private fun findTopLevelRecoveryBoundary(tokens: List<CssToken>, start: Int): Int {
+        var parentheses = 0
+        var brackets = 0
+        for (index in start until tokens.lastIndex) {
+            when (tokens[index].type) {
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACKET -> brackets++
+                CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
+                CssTokenType.SEMICOLON, CssTokenType.CLOSE_BRACE ->
+                    if (parentheses == 0 && brackets == 0) return index
+                else -> Unit
+            }
+        }
+        return -1
     }
 
     private fun findQualifiedRuleOpenBrace(tokens: List<CssToken>, start: Int): Int {
