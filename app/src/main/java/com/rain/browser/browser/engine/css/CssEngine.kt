@@ -804,7 +804,6 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             } else if (value.startsWith("/*", index)) {
                 val end = value.indexOf("*/", index + 2)
                 if (end < 0) throw CssParseException("Unterminated CSS comment.")
-                output.append(' ')
                 index = end + 1
             } else output.append(ch)
             index++
