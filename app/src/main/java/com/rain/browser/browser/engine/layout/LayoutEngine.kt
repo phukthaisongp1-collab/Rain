@@ -111,19 +111,19 @@ class LayoutEngine(
         parentStyle: CssComputedStyle?,
     ): BoxResult {
         countNode()
-        if (style.value("display") == "none" || style.value("visibility") == "hidden") {
+        if (style["display"] == "none" || style["visibility"] == "hidden") {
             return BoxResult(0f)
         }
 
-        val margin = parseBox(style.value("margin"), availableWidth)
-        val padding = parseBox(style.value("padding"), availableWidth)
+        val margin = parseBox(style["margin"], availableWidth)
+        val padding = parseBox(style["padding"], availableWidth)
         val left = x + margin[3]
         val top = y + margin[0]
         val contentX = left + padding[3]
         val contentY = top + padding[0]
         val contentWidth = max(0f, availableWidth - margin[1] - margin[3] - padding[1] - padding[3])
 
-        parseColor(style.value("background-color"))?.let { color ->
+        parseColor(style["background-color"])?.let { color ->
             commands += DisplayCommand.FillRect(
                 LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), 0f), color
             )
@@ -142,14 +142,14 @@ class LayoutEngine(
             countNode()
             when (child) {
                 is HtmlText -> {
-                    if (style.value("display") == "none") continue
+                    if (style["display"] == "none") continue
                     visitedTextChars += child.textContent.length
                     if (visitedTextChars > maxTextChars) throw LayoutException("Text content exceeds the layout character budget.")
                     inline += InlineItem(child.textContent, style)
                 }
                 is HtmlElement -> {
                     val childStyle = styleEngine.computeStyle(child, style)
-                    if (childStyle.value("display") == "none") continue
+                    if (childStyle["display"] == "none") continue
                     if (displayFor(child, childStyle) == "block") {
                         flushInline()
                         val childResult = layoutBlock(child, childStyle, contentX, cursorY, contentWidth, style)
@@ -164,11 +164,11 @@ class LayoutEngine(
         flushInline()
 
         val contentHeight = max(0f, cursorY - contentY)
-        val height = parseLength(style.value("height"), contentHeight, style, null) ?: contentHeight
+        val height = parseLength(style["height"], contentHeight, style, null) ?: contentHeight
         val totalHeight = margin[0] + padding[0] + height + padding[2] + margin[2]
 
         // Background is emitted after measuring children so the box has its final geometry.
-        val background = parseColor(style.value("background-color"))
+        val background = parseColor(style["background-color"])
         if (background != null && height + padding[0] + padding[2] > 0f) {
             val rect = LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), height + padding[0] + padding[2])
             val index = commands.indexOfFirst { it is DisplayCommand.FillRect && it.rect.height == 0f && it.rect.x == left && it.rect.y == top }
@@ -197,15 +197,15 @@ class LayoutEngine(
         for (item in items) {
             val text = item.text.replace('\r', ' ').replace('\n', ' ')
             if (text.isEmpty()) continue
-            val size = parseFontSize(item.style.value("font-size"), parentStyle)
+            val size = parseFontSize(item.style["font-size"], parentStyle)
             paint.textSize = size
             paint.typeface = android.graphics.Typeface.create(
-                item.style.value("font-family")?.trim(' ', '\"', '\'') ?: "sans-serif",
+                item.style["font-family"]?.trim(' ', '\"', '\'') ?: "sans-serif",
                 typefaceStyle(item.style),
             )
-            val color = parseColor(item.style.value("color")) ?: android.graphics.Color.BLACK
+            val color = parseColor(item.style["color"]) ?: android.graphics.Color.BLACK
             val metrics = paint.fontMetrics
-            val itemLineHeight = parseLineHeight(item.style.value("line-height"), size, metrics)
+            val itemLineHeight = parseLineHeight(item.style["line-height"], size, metrics)
             lineHeight = max(lineHeight, itemLineHeight)
             val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
             iterator.setText(text)
@@ -235,15 +235,15 @@ class LayoutEngine(
     }
 
     private fun displayFor(element: HtmlElement, style: CssComputedStyle): String {
-        val specified = style.value("display")
+        val specified = style["display"]
         if (specified != "inline") return specified
         return if (element.tagName.lowercase() in BLOCK_TAGS) "block" else "inline"
     }
 
     private fun defaultLineHeight(style: CssComputedStyle, paint: Paint): Float {
-        val size = parseFontSize(style.value("font-size"), null)
+        val size = parseFontSize(style["font-size"], null)
         paint.textSize = size
-        return parseLineHeight(style.value("line-height"), size, paint.fontMetrics)
+        return parseLineHeight(style["line-height"], size, paint.fontMetrics)
     }
 
     private fun parseLineHeight(value: String?, size: Float, metrics: Paint.FontMetrics): Float {
@@ -287,7 +287,7 @@ class LayoutEngine(
             "dp" -> amount * viewport.deviceScale
             "sp" -> amount * viewport.deviceScale
             "pt" -> amount * (viewport.deviceScale * 96f / 72f)
-            "em" -> amount * parseFontSize(style?.value("font-size") ?: parent?.value("font-size"), null)
+            "em" -> amount * parseFontSize(style?["font-size"] ?: parent?["font-size"], null)
             "rem" -> amount * 16f
             "%" -> amount * basis / 100f
             else -> null
@@ -295,8 +295,8 @@ class LayoutEngine(
     }
 
     private fun typefaceStyle(style: CssComputedStyle): Int {
-        val bold = style.value("font-weight")?.let { it == "bold" || (it.toIntOrNull() ?: 400) >= 600 } == true
-        val italic = style.value("font-style") == "italic"
+        val bold = style["font-weight"]?.let { it == "bold" || (it.toIntOrNull() ?: 400) >= 600 } == true
+        val italic = style["font-style"] == "italic"
         return (if (bold) android.graphics.Typeface.BOLD else 0) or
             (if (italic) android.graphics.Typeface.ITALIC else 0)
     }
