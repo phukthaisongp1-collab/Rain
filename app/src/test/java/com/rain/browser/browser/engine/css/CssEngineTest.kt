@@ -76,10 +76,21 @@ class CssEngineTest {
 
     @Test
     fun tokenizerEmitsBadStringAndRecoversFromUnterminatedComment() {
-        val badString = CssTokenizer("a { content: 'x }").tokenize()
+        val badString = CssTokenizer("a { content: 'x\\n").tokenize()
         assertTrue(badString.any { it.type == CssTokenType.BAD_STRING })
         val commentAtEof = CssTokenizer("/* missing").tokenize()
         assertEquals(CssTokenType.EOF, commentAtEof.single().type)
+    }
+
+    @Test
+    fun tokenizerReturnsStringAtEofAndReplacesEscapedEof() {
+        val unterminated = CssTokenizer("'unfinished").tokenize().first()
+        assertEquals(CssTokenType.STRING, unterminated.type)
+        assertEquals("unfinished", unterminated.value)
+
+        val escapedEof = CssTokenizer("'value\\").tokenize().first()
+        assertEquals(CssTokenType.STRING, escapedEof.type)
+        assertEquals("value\\uFFFD", escapedEof.value)
     }
 
     @Test
