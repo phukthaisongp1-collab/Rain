@@ -546,3 +546,15 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - CI Run `48481173715` was queued for the exact test commit when this report was written. Do not claim it passed until its completed result and job steps are inspected.
 - This addition advances component-value/block parsing but is not by itself proof of full CSS Syntax Level 3 conformance or complete B4 acceptance. Remaining acceptance review includes parser/tokenizer recovery edges, supported selector/cascade cases, computed-style semantics for the approved property set, and invalidation after attribute/child-list changes.
 - B5 remains TODO and must not start until B4 acceptance is complete. No PR was merged, no main branch update, no Official APK, tag or Release was created; no signing, Keystore, Application ID, version, updater or Release workflow change was made. Physical-device testing remains separate.
+
+
+## 41. Session report — 2026-12-10 (B4 failed CI diagnosis and test expectation correction)
+
+- CI Run `48481173715`, attempt 2, completed with FAILURE for test commit `74eb11a40a0528b31683bb0b5fa88b8a5a599282`.
+- Lint and Debug APK assembly passed. JVM unit tests ran 123 tests and reported two failures; KVM verification and Android 16 instrumentation were skipped by the workflow after the unit-test gate failed.
+- Failure 1: `declarationParserRecognizesImportantOnlyAsTrailingTopLevelTokens` expected the CSS string declaration value without its surrounding quotes. The parser preserves the quoted CSS string token in the declaration source value; corrected the expected value to include quotes.
+- Failure 2: `childListInvalidationRecomputesSiblingDependentStyles` expected a missing `color` value after the sibling selector stopped matching. The style engine correctly supplies the supported initial value `color: black`; corrected the assertion to verify that initial value.
+- Test-only correction commit: `b54cb7ef4a6360d226962e15fccf1ff369db7269`. No production CSS implementation was changed for these two failures.
+- This is a new test-failure diagnosis and correction; rerun CI against the corrected test commit before treating the workflow gates as passed. Do not bypass, skip or weaken tests.
+- B4 remains DOING. A passing CI run alone will not establish full CSS Syntax Level 3 conformance or close B4; the remaining parser/tokenizer recovery, selector/cascade, computed-style and invalidation acceptance review is still required. B5 remains TODO.
+- No PR was merged, no main-branch update, Official APK, tag or Release was created. No Keystore, signing certificate, Application ID, version, updater or Release workflow change was made. Physical-device testing remains separate.
