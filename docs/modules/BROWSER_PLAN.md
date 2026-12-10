@@ -488,3 +488,21 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - B5 remains TODO and must not start until B4's approved acceptance criteria are completed and recorded.
 - No dependency, Core contract, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch was changed. No PR was merged and no Official APK, tag or Release was created.
 - Real-device testing remains a separate post-update activity; Android Emulator CI evidence is not phone evidence.
+
+
+## 35. Session report — 2026-12-10 (B4 token-stream parser and escaped-EOF correction)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; the parser architecture has been advanced and new conformance-oriented cases added, but the latest code snapshot is awaiting CI validation and B4 is not closed.
+- Refactored stylesheet rule-boundary parsing to consume `CssTokenizer` tokens. Qualified-rule opening braces, matching block braces and at-rule skipping are now determined from token types rather than independent raw-character scanning.
+- Refactored declaration segmentation and colon detection to use token boundaries and nested component depth. Function tokens count as an opening parenthesis so semicolons/colons inside functions do not split declarations.
+- Corrected escaped-EOF handling: a trailing backslash is a valid CSS escape and produces U+FFFD in names/identifiers. The selector escape path now follows the same behavior.
+- Added coverage for quoted/escaped braces, semicolons inside function tokens and escaped EOF in identifiers, dimensions, URLs and selectors. The CSS test file now contains 43 authored `@Test` methods.
+- Relevant normative reference: CSS Syntax Module Level 3, tokenization and parsing algorithms: https://www.w3.org/TR/css-syntax-3/
+- Relevant upstream behavioral reference: WPT `css/css-syntax/escaped-eof.html`: https://github.com/web-platform-tests/wpt/blob/master/css/css-syntax/escaped-eof.html. The RAIN test is independently authored; no WPT test harness or third-party code was copied.
+- Latest source commit: `fe6c0065e2b5dc5e1fc53d4f28fd6cd3910dd230`. Latest test commit: `e25e3533835443e9d91c2175e85098f0537493e9`.
+- CI Run `48459955494` was started for the latest test commit. Its result is not yet available at this report's preparation; do not claim this snapshot passed until a completed CI result is inspected.
+- Remaining standards work includes full tokenizer edge coverage (including optional Unicode-range tokenization and complete token metadata), CSS Syntax component-value/block parsing and error recovery, broader WPT-derived coverage, and review of selector/cascade/property semantics. Property grammar, shorthand expansion, custom properties, full computed-value resolution, automatic DOM mutation observation and renderer integration remain incomplete or out of B4's approved initial profile.
+- B5 remains TODO and must not start until B4 acceptance is complete.
+- No dependency, Core contract, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch was changed. No PR was merged and no Official APK, tag or Release was created.
+- Real-device testing remains a separate post-update activity; CI Emulator evidence is not phone evidence.
