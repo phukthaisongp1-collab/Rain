@@ -218,7 +218,7 @@ class LayoutEngine(
                     lineHeight = itemLineHeight
                 }
                 if (segmentWidth > width && segment.length > 1) {
-                    val characterIterator = BreakIterator.getCharacterInstance(locale)
+                    val characterIterator = BreakIterator.getCharacterInstance(Locale.ROOT)
                     characterIterator.setText(segment)
                     var clusterStart = characterIterator.first()
                     var clusterEnd = characterIterator.next()
@@ -369,8 +369,8 @@ class SoftwareRasterizer(
         val bytes = Math.multiplyExact(Math.multiplyExact(width.toLong(), height.toLong()), 4L)
         if (bytes > maxFrameBytes) throw LayoutException("Raster frame exceeds the configured byte budget.")
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(backgroundColor)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(backgroundColor)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (command in result.commands) {
             when (command) {
