@@ -83,6 +83,13 @@ class CssEngineTest {
     }
 
     @Test
+    fun tokenizerConsumesEscapedFormFeedAsStringLineContinuation() {
+        val token = CssTokenizer("'one\\\u000Ctwo'").tokenize().first()
+        assertEquals(CssTokenType.STRING, token.type)
+        assertEquals("onetwo", token.value)
+    }
+
+    @Test
     fun tokenizerReturnsStringAtEofAndReplacesEscapedEof() {
         val unterminated = CssTokenizer("'unfinished").tokenize().first()
         assertEquals(CssTokenType.STRING, unterminated.type)
@@ -103,6 +110,29 @@ class CssEngineTest {
         assertEquals("red", sheet.rules.single().declarations[0].value)
         assertTrue(sheet.rules.single().declarations[0].important)
         assertEquals("""url("data:image/svg+xml;a;b")""", sheet.rules.single().declarations[1].value)
+    }
+
+    @Test
+    fun declarationParserRecognizesImportantOnlyAsTrailingTopLevelTokens() {
+        val declarations = parser.parseDeclarations(
+            """content: "!important"; color: red !important; background: image-set(url("x") !important)"""
+        )
+        assertEquals(3, declarations.size)
+        assertFalse(declarations[0].important)
+        assertTrue(declarations[1].important)
+        assertFalse(declarations[2].important)
+        assertEquals("!important", declarations[0].value)
+        assertEquals("red", declarations[1].value)
+    }
+
+    @Test
+    fun declarationParserDecodesEscapedPropertyNamesAndRejectsMalformedNames() {
+        val declarations = parser.parseDeclarations(
+            """c\\6flor: red; co lor: blue; color!bad: green"""
+        )
+        assertEquals(1, declarations.size)
+        assertEquals("color", declarations.single().property)
+        assertEquals("red", declarations.single().value)
     }
 
     @Test
@@ -177,6 +207,20 @@ class CssEngineTest {
         val selector = CssSelectorParser("[data-value='line\\\nbreak']").parseSelectorList().single()
         val element = HtmlElement("div", mapOf("data-value" to "linebreak"))
         assertTrue(CssStyleEngine(emptyList()).matchesSelector(selector, element))
+    }
+
+    @Test
+    fun stylesheetParserRecoversFromInvalidSelectorsAndUnclosedFinalBlocks() {
+        val sheet = parser.parseStylesheet("div > { color: red } p { color: blue")
+        assertEquals(1, sheet.rules.size)
+        assertEquals("blue", CssStyleEngine(listOf(sheet)).computeStyle(HtmlElement("p"))["color"])
+    }
+
+    @Test
+    fun stylesheetParserSkipsStrayTopLevelDelimitersAndContinues() {
+        val sheet = parser.parseStylesheet("; } p { color: blue }")
+        assertEquals(1, sheet.rules.size)
+        assertEquals("blue", CssStyleEngine(listOf(sheet)).computeStyle(HtmlElement("p"))["color"])
     }
 
     @Test
@@ -457,10 +501,12 @@ class CssEngineTest {
     }
 
     @Test
-    fun malformedSelectorsAndUnclosedRuleBlocksFailClosed() {
+    fun malformedSelectorsFailClosedWhenParsedDirectlyButStylesheetParsingRecovers() {
         assertThrows(CssParseException::class.java) { CssSelectorParser("div >").parseSelectorList() }
         assertThrows(CssParseException::class.java) { CssSelectorParser("div,").parseSelectorList() }
-        assertThrows(CssParseException::class.java) { parser.parseStylesheet("div { color: red") }
+        val recovered = parser.parseStylesheet("div { color: red")
+        assertEquals(1, recovered.rules.size)
+        assertEquals("red", CssStyleEngine(listOf(recovered)).computeStyle(HtmlElement("div"))["color"])
     }
 
 
