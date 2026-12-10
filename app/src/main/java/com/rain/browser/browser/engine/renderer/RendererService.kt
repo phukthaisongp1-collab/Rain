@@ -49,6 +49,8 @@ class RendererService : Service() {
     private var activePageId: String? = null
     private var activeGeneration: Long = 0L
     private var lastAcceptedSequence: Long = 0L
+    private var activeViewportRevision: Long = 0L
+    private var lastFrameSequence: Long = 0L
 
     @Volatile
     private var frameCallback: IRendererFrameCallback? = null
@@ -115,11 +117,15 @@ class RendererService : Service() {
             deviceScale: Float,
         ) {
             requireIsolatedProcess()
-            validateHostMessage(message)
-            require(message.messageType == RendererMessageType.UPDATE_VIEWPORT) {
-                "Viewport update requires UPDATE_VIEWPORT."
+            synchronized(protocolLock) {
+                validateHostMessage(message)
+                require(message.messageType == RendererMessageType.UPDATE_VIEWPORT) {
+                    "Viewport update requires UPDATE_VIEWPORT."
+                }
+                val viewport = LayoutViewport(widthPx, heightPx, deviceScale)
+                activeViewportRevision = Math.addExact(activeViewportRevision, 1L)
+                activeViewport = viewport
             }
-            activeViewport = LayoutViewport(widthPx, heightPx, deviceScale)
         }
 
         override fun setFrameCallback(callback: IRendererFrameCallback) {
@@ -223,15 +229,30 @@ class RendererService : Service() {
     internal fun publishFrame(
         bitmap: Bitmap,
         generation: Long,
+        viewportRevision: Long,
         writerExecutor: Executor,
     ): RendererFrameTransfer {
         requireIsolatedProcess()
-        val callback = synchronized(protocolLock) {
+        val dispatch = synchronized(protocolLock) {
             check(activeSessionId != null) { "Renderer session has not been initialized." }
             require(generation == activeGeneration) { "Frame belongs to a stale document generation." }
-            checkNotNull(frameCallback) { "Browser Host has not registered a frame callback." }
+            require(viewportRevision == activeViewportRevision) {
+                "Frame belongs to a stale viewport revision."
+            }
+            val sequence = Math.addExact(lastFrameSequence, 1L)
+            lastFrameSequence = sequence
+            sequence to checkNotNull(frameCallback) {
+                "Browser Host has not registered a frame callback."
+            }
         }
-        return RendererFrameTransport.dispatchFrame(bitmap, generation, callback, writerExecutor)
+        return RendererFrameTransport.dispatchFrame(
+            bitmap,
+            generation,
+            dispatch.first,
+            viewportRevision,
+            dispatch.second,
+            writerExecutor,
+        )
     }
 
     private fun validateHostMessage(message: RendererProtocolEnvelope) {
@@ -306,9 +327,13 @@ class RendererService : Service() {
 
     private fun renderDocument(bytes: ByteArray, generation: Long, task: StreamTask) {
         check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled." }
-        val viewport = checkNotNull(activeViewport) {
-            "Renderer viewport must be configured before rendering."
+        val viewportSnapshot = synchronized(protocolLock) {
+            checkNotNull(activeViewport) {
+                "Renderer viewport must be configured before rendering."
+            } to activeViewportRevision
         }
+        val viewport = viewportSnapshot.first
+        val viewportRevision = viewportSnapshot.second
         checkNotNull(frameCallback) {
             "Browser Host must register a frame callback before rendering."
         }
@@ -330,7 +355,7 @@ class RendererService : Service() {
         try {
             check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled or timed out." }
             synchronized(frameTransferLock) {
-                val transfer = publishFrame(bitmap, generation, frameWriterExecutor)
+                val transfer = publishFrame(bitmap, generation, viewportRevision, frameWriterExecutor)
                 task.frameTransfer = transfer
                 if (task.cancelled.get() || task.timedOut.get()) transfer.cancel()
                 try {
@@ -400,22 +425,45 @@ class RendererService : Service() {
         }
 
         fun timeout() {
-            timedOut.set(true)
+            val shouldTimeout = synchronized(this) {
+                if (completed.get() || cancelled.get()) {
+                    false
+                } else {
+                    timedOut.set(true)
+                    true
+                }
+            }
+            if (!shouldTimeout) return
             closeDescriptor()
             frameTransfer?.cancel()
         }
 
         fun cancel() {
-            cancelled.set(true)
+            val shouldCancel = synchronized(this) {
+                if (completed.get()) {
+                    false
+                } else {
+                    cancelled.set(true)
+                    true
+                }
+            }
+            if (!shouldCancel) return
             closeDescriptor()
             frameTransfer?.cancel()
         }
 
         fun complete(bytesRead: Long, status: Int) {
-            if (completed.compareAndSet(false, true)) {
-                runCatching {
-                    callback.onStreamComplete(requestId, bytesRead, status)
+            val finalStatus = synchronized(this) {
+                if (!completed.compareAndSet(false, true)) return
+                when {
+                    cancelled.get() -> RendererStreamStatus.CANCELLED
+                    timedOut.get() -> RendererStreamStatus.TIMEOUT
+                    else -> status
                 }
+            }
+            cancelTimeout()
+            runCatching {
+                callback.onStreamComplete(requestId, bytesRead, finalStatus)
             }
         }
     }

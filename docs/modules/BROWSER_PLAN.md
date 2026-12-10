@@ -772,3 +772,11 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 
 - CI Run `48666159985` confirmed 26/27 Android 16 instrumentation tests passed. The single failure was `pfdStreamCompletesAtEofAndReportsExactByteCount`: it supplied a valid LOAD_DOCUMENT stream but no viewport or frame callback, then expected COMPLETE. The new production behavior correctly returns RENDER_ERROR because no frame can be rendered. The test is corrected to configure viewport revision 1, consume the PFD frame, assert frame sequence 1/revision 1, and then verify EOF byte count and COMPLETE. This preserves the intended successful-render assertion.
 - No production source was changed to satisfy the test. Exact-HEAD CI is required before considering the correction verified.
+
+
+## 57. Renderer service protocol integration correction — 2026-12-11
+
+- A post-commit source audit found the RendererService call site had not yet been wired to the new frame metadata contract. The Parcelable and transport APIs were updated, but the service still called the previous dispatch signature. This was corrected before accepting the new CI result.
+- RendererService now snapshots viewport and revision together, serializes viewport validation/update, increments a per-session frame sequence, rejects publication if the viewport revision changed during rendering, and passes sequence/revision to the PFD transport.
+- StreamTask timeout, cancellation and completion transitions now share a synchronized terminal-state decision. A timeout cannot overwrite a completed request, and a late completion reports the terminal status that actually won.
+- The current exact-HEAD CI must verify this correction. No AIDL method signature, PFD pixel format, process isolation or privileged-access boundary was changed.
