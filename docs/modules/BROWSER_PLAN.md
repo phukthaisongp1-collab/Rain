@@ -63,7 +63,7 @@ On 2026-12-09, the owner approved this direction:
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Acceptance passed on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. Owner reaffirmed on 2026-12-10 that passing acceptance evidence means B3 is passed; post-update physical-device checks are tracked separately and do not downgrade or hold B3. See session reports #29–30 and ARCHITECTURE.md §32. |
-| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DOING | Latest source commit `2deb9b79c0d066f8434424a60470c22e30d05d24`; latest test commit `2f019ac9e186caf189f63e76e37907c3d0387aea`; 44 CSS test methods authored. CI Run `48461560112` is validating the EOF string-token correction; status must be checked before claiming pass. Prior snapshot CI Run `48460060497` passed build/lint, JVM unit-test task, Android 16 instrumentation and 30-second install/launch smoke. CSS Syntax conformance, full component-value/error recovery, property semantics and renderer integration remain open. |
+| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | BLOCKED | Code branch `feature/browser-css-engine` at `837d95d9768105813a2335115a6cb3944d2c6879`. CI Run `48468625665`: Build/Lint/Debug APK passed; JVM unit tests completed 120 with 2 assertion failures, repeated unchanged on all 3 attempts. Artifact `16364378727`. Attempt cap reached; no fourth run, no skipped tests. See session report #38. B5 remains TODO. |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
 | B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
@@ -522,3 +522,20 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - B5 remains TODO and must not begin until B4's approved acceptance criteria are complete.
 - No dependencies, build configuration, workflow/scripts, Core contracts, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch were changed. No PR was merged and no APK, tag or Release was published.
 - Real-device testing remains separate and is not represented by Emulator CI evidence.
+
+
+## 38. Session report — 2026-12-10 (B4 attempt limit reached)
+
+- Phase: B4 — CSS Engine.
+- Status: BLOCKED; do not mark DONE and do not start B5.
+- Code branch: `feature/browser-css-engine`; tested commit: `837d95d9768105813a2335115a6cb3944d2c6879`.
+- Latest CI Run `48468625665`: Build, Lint and Debug APK assembly passed. JVM unit tests completed 120 tests with 2 failures. The workflow ran the unit-test task three times (initial attempt plus two retries); the same two assertion failures reproduced each time.
+- Failure 1: `declarationParserRecognizesImportantOnlyAsTrailingTopLevelTokens`, `CssEngineTest.kt:124`. The parser preserved the quote characters in the CSS string value `"!important"`; the test expected the unquoted text `!important`. The test expectation is inconsistent with preserving a CSS STRING token's content.
+- Failure 2: `childListInvalidationRecomputesSiblingDependentStyles`, `CssEngineTest.kt:451`. After cache invalidation, computed style returns the configured initial `color: black`; the test still expected `null`. The assertion is stale after adding initial computed values.
+- Both failures are test-expectation mismatches identified from the uploaded JUnit XML. They do not establish a production Engine defect, but the snapshot is not accepted until the assertions are corrected and a permitted validation is completed.
+- Artifact: `rain-android-build`, ID `16364378727`.
+- KVM, Android 16 instrumentation and install/launch smoke were skipped by the workflow because the unit-test gate failed. Do not infer results for those gates from this run.
+- The three-attempt limit in §3 has been reached. Stop; do not trigger another CI run, weaken/remove tests, or bypass the gate. A new validation attempt requires an explicit owner decision changing the attempt limit.
+- A documentation-only branch `feature/browser-css-engine-attempt-log` records this blocked state so the exhausted code branch is not pushed again and does not trigger a fourth validation run.
+- B5 remains TODO. Physical-device testing remains separate and has not been performed.
+- No main branch, PR state, workflow/script, dependency, Core contract, updater, signing, Keystore, Application ID, version, Release configuration, APK, tag or Release was changed. No PR was opened or merged.
