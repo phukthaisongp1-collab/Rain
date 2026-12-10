@@ -1,0 +1,371 @@
+package com.rain.browser.browser.engine.layout
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import com.rain.browser.browser.engine.css.CssComputedStyle
+import com.rain.browser.browser.engine.css.CssStyleEngine
+import com.rain.browser.browser.engine.html.HtmlDocument
+import com.rain.browser.browser.engine.html.HtmlElement
+import com.rain.browser.browser.engine.html.HtmlNode
+import com.rain.browser.browser.engine.html.HtmlText
+import java.text.BreakIterator
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+data class LayoutViewport(
+    val widthPx: Int,
+    val heightPx: Int,
+    val deviceScale: Float = 1f,
+) {
+    init {
+        require(widthPx in 1..MAX_DIMENSION_PX)
+        require(heightPx in 1..MAX_DIMENSION_PX)
+        require(deviceScale.isFinite() && deviceScale in 0.25f..8f)
+    }
+
+    companion object {
+        const val MAX_DIMENSION_PX = 4096
+        const val MAX_FRAME_BYTES = 32L * 1024L * 1024L
+    }
+}
+
+data class LayoutRect(val x: Float, val y: Float, val width: Float, val height: Float) {
+    init {
+        require(listOf(x, y, width, height).all(Float::isFinite))
+        require(width >= 0f && height >= 0f)
+    }
+
+    val right: Float get() = x + width
+    val bottom: Float get() = y + height
+}
+
+data class TextRun(
+    val text: String,
+    val x: Float,
+    val baseline: Float,
+    val color: Int,
+    val textSizePx: Float,
+    val typefaceStyle: Int,
+)
+
+sealed interface DisplayCommand {
+    data class FillRect(val rect: LayoutRect, val color: Int) : DisplayCommand
+    data class DrawText(val run: TextRun) : DisplayCommand
+}
+
+data class LayoutResult(
+    val viewport: LayoutViewport,
+    val commands: List<DisplayCommand>,
+    val documentBounds: LayoutRect,
+)
+
+class LayoutException(message: String) : IllegalArgumentException(message)
+
+/**
+ * Initial deterministic layout profile. RAIN owns box geometry and line breaking;
+ * Android Paint is used only for font metrics and glyph measurement.
+ */
+class LayoutEngine(
+    private val styleEngine: CssStyleEngine,
+    private val maxNodes: Int = 100_000,
+    private val maxTextChars: Int = 1_048_576,
+) {
+    init {
+        require(maxNodes > 0 && maxTextChars > 0)
+    }
+
+    private val commands = mutableListOf<DisplayCommand>()
+    private var visitedNodes = 0
+    private var visitedTextChars = 0
+    private lateinit var viewport: LayoutViewport
+
+    fun layout(document: HtmlDocument, viewport: LayoutViewport): LayoutResult {
+        this.viewport = viewport
+        commands.clear()
+        visitedNodes = 0
+        visitedTextChars = 0
+        val root = document.documentElement ?: return LayoutResult(
+            viewport, emptyList(), LayoutRect(0f, 0f, viewport.widthPx.toFloat(), 0f)
+        )
+        val rootStyle = styleEngine.computeStyle(root)
+        val rootBox = layoutBlock(root, rootStyle, 0f, 0f, viewport.widthPx.toFloat(), null)
+        return LayoutResult(
+            viewport = viewport,
+            commands = commands.toList(),
+            documentBounds = LayoutRect(0f, 0f, viewport.widthPx.toFloat(), rootBox.height),
+        )
+    }
+
+    private data class BoxResult(val height: Float)
+
+    private fun layoutBlock(
+        element: HtmlElement,
+        style: CssComputedStyle,
+        x: Float,
+        y: Float,
+        availableWidth: Float,
+        parentStyle: CssComputedStyle?,
+    ): BoxResult {
+        countNode()
+        if (style.value("display") == "none" || style.value("visibility") == "hidden") {
+            return BoxResult(0f)
+        }
+
+        val margin = parseBox(style.value("margin"), availableWidth)
+        val padding = parseBox(style.value("padding"), availableWidth)
+        val left = x + margin[3]
+        val top = y + margin[0]
+        val contentX = left + padding[3]
+        val contentY = top + padding[0]
+        val contentWidth = max(0f, availableWidth - margin[1] - margin[3] - padding[1] - padding[3])
+
+        parseColor(style.value("background-color"))?.let { color ->
+            commands += DisplayCommand.FillRect(
+                LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), 0f), color
+            )
+        }
+
+        var cursorY = contentY
+        val inline = mutableListOf<InlineItem>()
+
+        fun flushInline() {
+            if (inline.isEmpty()) return
+            cursorY += layoutInline(inline, contentX, cursorY, contentWidth, style)
+            inline.clear()
+        }
+
+        for (child in element.children) {
+            countNode()
+            when (child) {
+                is HtmlText -> {
+                    if (style.value("display") == "none") continue
+                    visitedTextChars += child.textContent.length
+                    if (visitedTextChars > maxTextChars) throw LayoutException("Text content exceeds the layout character budget.")
+                    inline += InlineItem(child.textContent, style)
+                }
+                is HtmlElement -> {
+                    val childStyle = styleEngine.computeStyle(child, style)
+                    if (childStyle.value("display") == "none") continue
+                    if (displayFor(child, childStyle) == "block") {
+                        flushInline()
+                        val childResult = layoutBlock(child, childStyle, contentX, cursorY, contentWidth, style)
+                        cursorY += childResult.height
+                    } else {
+                        inline += InlineItem(child.textContent, childStyle)
+                    }
+                }
+                else -> Unit
+            }
+        }
+        flushInline()
+
+        val contentHeight = max(0f, cursorY - contentY)
+        val height = parseLength(style.value("height"), contentHeight, style, null) ?: contentHeight
+        val totalHeight = margin[0] + padding[0] + height + padding[2] + margin[2]
+
+        // Background is emitted after measuring children so the box has its final geometry.
+        val background = parseColor(style.value("background-color"))
+        if (background != null && height + padding[0] + padding[2] > 0f) {
+            val rect = LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), height + padding[0] + padding[2])
+            val index = commands.indexOfFirst { it is DisplayCommand.FillRect && it.rect.height == 0f && it.rect.x == left && it.rect.y == top }
+            if (index >= 0) commands[index] = DisplayCommand.FillRect(rect, background)
+            else commands.add(0, DisplayCommand.FillRect(rect, background))
+        }
+        return BoxResult(totalHeight)
+    }
+
+    private data class InlineItem(val text: String, val style: CssComputedStyle)
+
+    private fun layoutInline(
+        items: List<InlineItem>,
+        x: Float,
+        y: Float,
+        width: Float,
+        parentStyle: CssComputedStyle,
+    ): Float {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var cursorX = x
+        var baseline = y
+        var lineHeight = defaultLineHeight(parentStyle, paint)
+        var lineTop = y
+        var usedHeight = 0f
+
+        for (item in items) {
+            val text = item.text.replace('\r', ' ').replace('\n', ' ')
+            if (text.isEmpty()) continue
+            val size = parseFontSize(item.style.value("font-size"), parentStyle)
+            paint.textSize = size
+            paint.typeface = android.graphics.Typeface.create(
+                item.style.value("font-family")?.trim(' ', '\"', '\'') ?: "sans-serif",
+                typefaceStyle(item.style),
+            )
+            val color = parseColor(item.style.value("color")) ?: android.graphics.Color.BLACK
+            val metrics = paint.fontMetrics
+            val itemLineHeight = parseLineHeight(item.style.value("line-height"), size, metrics)
+            lineHeight = max(lineHeight, itemLineHeight)
+            val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
+            iterator.setText(text)
+            var start = iterator.first()
+            var end = iterator.next()
+            while (end != BreakIterator.DONE) {
+                val cluster = text.substring(start, end)
+                val clusterWidth = paint.measureText(cluster)
+                if (cursorX > x && cursorX + clusterWidth > x + width) {
+                    baseline = lineTop + lineHeight - metrics.descent
+                    usedHeight += lineHeight
+                    lineTop += lineHeight
+                    cursorX = x
+                    lineHeight = itemLineHeight
+                }
+                if (cluster.isNotEmpty() && !cluster.all(Char::isWhitespace)) {
+                    val run = TextRun(cluster, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style))
+                    commands += DisplayCommand.DrawText(run)
+                }
+                cursorX += clusterWidth
+                start = end
+                end = iterator.next()
+            }
+        }
+        if (cursorX > x || usedHeight == 0f) usedHeight += lineHeight
+        return usedHeight
+    }
+
+    private fun displayFor(element: HtmlElement, style: CssComputedStyle): String {
+        val specified = style.value("display")
+        if (specified != "inline") return specified
+        return if (element.tagName.lowercase() in BLOCK_TAGS) "block" else "inline"
+    }
+
+    private fun defaultLineHeight(style: CssComputedStyle, paint: Paint): Float {
+        val size = parseFontSize(style.value("font-size"), null)
+        paint.textSize = size
+        return parseLineHeight(style.value("line-height"), size, paint.fontMetrics)
+    }
+
+    private fun parseLineHeight(value: String?, size: Float, metrics: Paint.FontMetrics): Float {
+        if (value == null || value == "normal") return max(size * 1.2f, metrics.descent - metrics.ascent)
+        val number = value.toFloatOrNull()
+        if (number != null) return max(size, number * size)
+        return parseLength(value, size, null, null) ?: max(size * 1.2f, metrics.descent - metrics.ascent)
+    }
+
+    private fun parseFontSize(value: String?, parent: CssComputedStyle?): Float {
+        val raw = value ?: "16px"
+        val parsed = parseLength(raw, 16f, null, parent) ?: 16f
+        return parsed.coerceIn(1f, 256f)
+    }
+
+    private fun parseBox(value: String?, basis: Float): FloatArray {
+        val parts = (value ?: "0").trim().split(Regex("\\s+")).filter(String::isNotEmpty)
+        val values = parts.map { parseLength(it, basis, null, null) ?: 0f }
+        val expanded = when (values.size) {
+            1 -> listOf(values[0], values[0], values[0], values[0])
+            2 -> listOf(values[0], values[1], values[0], values[1])
+            3 -> listOf(values[0], values[1], values[2], values[1])
+            else -> listOf(values.getOrElse(0) { 0f }, values.getOrElse(1) { 0f }, values.getOrElse(2) { 0f }, values.getOrElse(3) { 0f })
+        }
+        return expanded.map { it.coerceIn(-basis, basis) }.toFloatArray()
+    }
+
+    private fun parseLength(
+        value: String?,
+        basis: Float,
+        style: CssComputedStyle?,
+        parent: CssComputedStyle?,
+    ): Float? {
+        if (value == null) return null
+        val raw = value.trim().lowercase()
+        val number = Regex("^([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))(px|dp|sp|pt|em|rem|%)?$").matchEntire(raw)
+            ?: return null
+        val amount = number.groupValues[1].toFloatOrNull()?.takeIf(Float::isFinite) ?: return null
+        return when (number.groupValues[2]) {
+            "px", "" -> amount
+            "dp" -> amount * viewport.deviceScale
+            "sp" -> amount * viewport.deviceScale
+            "pt" -> amount * (viewport.deviceScale * 96f / 72f)
+            "em" -> amount * parseFontSize(style?.value("font-size") ?: parent?.value("font-size"), null)
+            "rem" -> amount * 16f
+            "%" -> amount * basis / 100f
+            else -> null
+        }
+    }
+
+    private fun typefaceStyle(style: CssComputedStyle): Int {
+        val bold = style.value("font-weight")?.let { it == "bold" || (it.toIntOrNull() ?: 400) >= 600 } == true
+        val italic = style.value("font-style") == "italic"
+        return (if (bold) android.graphics.Typeface.BOLD else 0) or
+            (if (italic) android.graphics.Typeface.ITALIC else 0)
+    }
+
+    private fun parseColor(value: String?): Int? {
+        if (value == null || value == "transparent") return null
+        return when (value.lowercase()) {
+            "black" -> android.graphics.Color.BLACK
+            "white" -> android.graphics.Color.WHITE
+            "red" -> android.graphics.Color.RED
+            "green" -> android.graphics.Color.GREEN
+            "blue" -> android.graphics.Color.BLUE
+            else -> runCatching { android.graphics.Color.parseColor(value) }.getOrNull()
+        }
+    }
+
+    private fun countNode() {
+        visitedNodes++
+        if (visitedNodes > maxNodes) throw LayoutException("DOM node count exceeds the layout node budget.")
+    }
+
+    companion object {
+        private val BLOCK_TAGS = setOf(
+            "html", "body", "div", "p", "section", "article", "header", "footer",
+            "main", "nav", "aside", "ul", "ol", "li", "pre", "blockquote",
+            "h1", "h2", "h3", "h4", "h5", "h6", "form"
+        )
+    }
+}
+
+/**
+ * Software-only output adapter. It does not own layout or line-breaking decisions.
+ */
+class SoftwareRasterizer(
+    private val maxFrameBytes: Long = LayoutViewport.MAX_FRAME_BYTES,
+) {
+    init {
+        require(maxFrameBytes in 4L..LayoutViewport.MAX_FRAME_BYTES)
+    }
+
+    fun rasterize(result: LayoutResult, backgroundColor: Int = android.graphics.Color.WHITE): Bitmap {
+        val width = result.viewport.widthPx
+        val height = result.viewport.heightPx
+        val bytes = Math.multiplyExact(Math.multiplyExact(width.toLong(), height.toLong()), 4L)
+        if (bytes > maxFrameBytes) throw LayoutException("Raster frame exceeds the configured byte budget.")
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(backgroundColor)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (command in result.commands) {
+            when (command) {
+                is DisplayCommand.FillRect -> {
+                    paint.color = command.color
+                    paint.style = Paint.Style.FILL
+                    canvas.drawRect(
+                        command.rect.x, command.rect.y,
+                        command.rect.right, command.rect.bottom, paint
+                    )
+                }
+                is DisplayCommand.DrawText -> {
+                    paint.color = command.run.color
+                    paint.textSize = command.run.textSizePx
+                    paint.typeface = android.graphics.Typeface.create(
+                        "sans-serif", command.run.typefaceStyle
+                    )
+                    canvas.drawText(command.run.text, command.run.x, command.run.baseline, paint)
+                }
+            }
+        }
+        return bitmap
+    }
+}
