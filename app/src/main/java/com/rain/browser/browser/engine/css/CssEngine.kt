@@ -400,7 +400,8 @@ class CssSelectorParser(private val source: String) {
         if (index < source.length && source[index] == '*') {
             parts += CssSimpleSelector.Universal
             index++
-        } else if (index < source.length && isIdentifierStart(source[index])) {
+        } else if (index < source.length &&
+            (isIdentifierStart(source[index]) || isValidSelectorEscape(index))) {
             parts += CssSimpleSelector.Type(readIdentifier().lowercase())
         }
         while (index < source.length) {
@@ -457,8 +458,21 @@ class CssSelectorParser(private val source: String) {
         val quote = source[index++]
         val result = StringBuilder()
         while (index < source.length && source[index] != quote) {
-            if (source[index] == '\\' && index + 1 < source.length) index++
-            result.append(source[index++])
+            when (source[index]) {
+                '\\' -> {
+                    if (index + 1 >= source.length) {
+                        throw CssParseException("Invalid escape at end of attribute selector string.")
+                    }
+                    if (source[index + 1] == '\n' || source[index + 1] == '\r' ||
+                        source[index + 1] == '\u000C') {
+                        throw CssParseException("Newline escape is not valid in an attribute selector string.")
+                    }
+                    val escaped = decodeSelectorEscape(source, index)
+                    result.append(escaped.first)
+                    index = escaped.second
+                }
+                else -> result.append(source[index++])
+            }
         }
         if (index >= source.length) throw CssParseException("Unterminated attribute selector string.")
         index++
@@ -470,17 +484,26 @@ class CssSelectorParser(private val source: String) {
         val result = StringBuilder()
         while (index < source.length) {
             val ch = source[index]
-            if (ch == '\\' && index + 1 < source.length) {
-                index++
-                result.append(source[index++])
-            } else if (ch.isLetterOrDigit() || ch == '-' || ch == '_' || ch.code >= 0x80) {
-                result.append(ch)
-                index++
-            } else break
+            when {
+                ch == '\\' && isValidSelectorEscape(index) -> {
+                    val escaped = decodeSelectorEscape(source, index)
+                    result.append(escaped.first)
+                    index = escaped.second
+                }
+                ch.isLetterOrDigit() || ch == '-' || ch == '_' || ch.code >= 0x80 -> {
+                    result.append(ch)
+                    index++
+                }
+                else -> break
+            }
         }
         if (result.isEmpty()) throw CssParseException("Expected an identifier at $start.")
         return result.toString()
     }
+
+    private fun isValidSelectorEscape(offset: Int): Boolean =
+        source.getOrNull(offset) == '\\' &&
+            source.getOrNull(offset + 1) !in listOf(null, '\n', '\r', '\u000C')
 
     private fun skipWhitespace(): Boolean {
         val start = index
@@ -740,6 +763,39 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
     }
 }
 
+private fun decodeSelectorEscape(source: String, start: Int): Pair<String, Int> {
+    var index = start + 1
+    if (index >= source.length) throw CssParseException("Incomplete CSS escape.")
+    if (source[index].isCssHexDigit()) {
+        val digits = StringBuilder()
+        while (index < source.length && digits.length < 6 && source[index].isCssHexDigit()) {
+            digits.append(source[index++])
+        }
+        if (index < source.length && source[index].isCssWhitespaceChar()) {
+            if (source[index] == '\r' && source.getOrNull(index + 1) == '\n') index++
+            index++
+        }
+        val codePoint = digits.toString().toIntOrNull(16) ?: 0xFFFD
+        val safeCodePoint = if (codePoint == 0 || codePoint > 0x10FFFF ||
+            codePoint in 0xD800..0xDFFF) 0xFFFD else codePoint
+        return String(Character.toChars(safeCodePoint)) to index
+    }
+    val codePoint = source.codePointAt(index)
+    return String(Character.toChars(codePoint)) to (index + Character.charCount(codePoint))
+}
+
+private fun Char.isCssHexDigit(): Boolean =
+    this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+
+private fun Char.isCssWhitespaceChar(): Boolean =
+    this == ' ' || this == '\n' || this == '\t' || this == '\r' || this == '\u000C'
+
+private fun String.asciiLowercase(): String = buildString(length) {
+    for (ch in this@asciiLowercase) {
+        append(if (ch in 'A'..'Z') ch + ('a' - 'A') else ch)
+    }
+}
+
 private data class Candidate(
     val declaration: CssDeclaration,
     val specificity: CssSpecificity,
@@ -909,8 +965,8 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
                     val expected = selector.value
                     if (selector.operator == null) true
                     else {
-                        val left = if (selector.insensitive) actual.lowercase() else actual
-                        val right = if (selector.insensitive) expected.orEmpty().lowercase() else expected.orEmpty()
+                        val left = if (selector.insensitive) actual.asciiLowercase() else actual
+                        val right = if (selector.insensitive) expected.orEmpty().asciiLowercase() else expected.orEmpty()
                         when (selector.operator) {
                             "=" -> left == right
                             "~=" -> right.isNotEmpty() && left.split(Regex("\\s+")).contains(right)
