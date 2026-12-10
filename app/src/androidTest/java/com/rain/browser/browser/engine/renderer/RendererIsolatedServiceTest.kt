@@ -19,6 +19,9 @@ import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 import com.rain.browser.browser.engine.ipc.RendererStreamStatus
 import java.io.IOException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -121,6 +124,87 @@ class RendererIsolatedServiceTest {
             assertEquals(RendererStreamStatus.COMPLETE, streamResult.status)
             assertTrue("Host did not receive a rendered red text pixel.", frameReceived.get(10, TimeUnit.SECONDS))
         } finally {
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun hostPresenterDisplaysFrameFromTheIsolatedRendererProcess() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val presenter = RendererFramePresenter(
+            initialGeneration = session.documentGeneration,
+            initialViewportRevision = 1L,
+            initialWidthPx = 160,
+            initialHeightPx = 120,
+        )
+        val streamCompleted = CompletableFuture<StreamResult>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            manager.updateViewport(
+                session,
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    generation = session.documentGeneration,
+                    sequence = 2L,
+                    type = RendererMessageType.UPDATE_VIEWPORT,
+                    session = session.sessionId,
+                ),
+                widthPx = 160,
+                heightPx = 120,
+                deviceScale = 1f,
+            )
+            manager.setFrameCallback(session, presenter.callback)
+            session.service.receiveStream(
+                streamEnvelope(
+                    sequence = 3L,
+                    requestId = "abababababababababababababababab",
+                    sessionId = session.sessionId,
+                    generation = session.documentGeneration,
+                ),
+                pipe[0],
+                1_048_576,
+                30_000L,
+                streamCallback(streamCompleted),
+            )
+            pipe[0].close()
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { output ->
+                output.write(
+                    """<html><head><style>p { color: #ff0000; font-size: 20px; }</style></head><body><p>RAIN host presenter</p></body></html>"""
+                        .toByteArray(Charsets.UTF_8)
+                )
+            }
+
+            val streamResult = streamCompleted.get(40, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.COMPLETE, streamResult.status)
+            val bitmap = withTimeout(10_000L) {
+                presenter.frame.first { it != null }
+            } ?: error("Host presenter did not publish a validated frame.")
+            try {
+                var foundRedPixel = false
+                for (y in 0 until bitmap.height) {
+                    for (x in 0 until bitmap.width) {
+                        val pixel = bitmap.getPixel(x, y)
+                        if (android.graphics.Color.red(pixel) > 150 &&
+                            android.graphics.Color.green(pixel) < 100 &&
+                            android.graphics.Color.blue(pixel) < 100
+                        ) {
+                            foundRedPixel = true
+                            break
+                        }
+                    }
+                    if (foundRedPixel) break
+                }
+                assertTrue("Host presenter did not display the Renderer pixel output.", foundRedPixel)
+            } finally {
+                presenter.releaseFrame(bitmap)
+            }
+        } finally {
+            presenter.close()
             runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
             manager.close(session)
