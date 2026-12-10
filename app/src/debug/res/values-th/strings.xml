@@ -13,6 +13,7 @@
     <string name="demo_received_message">ได้รับข้อความ: %1$s</string>
     <string name="demo_sender_missing">ไม่พบผู้ส่งในทะเบียนโมดูล</string>
     <string name="demo_message_type_missing">ไม่ได้ประกาศชนิดข้อความ</string>
+    <string name="demo_message_queue_full">คิวข้อความเต็ม กรุณาลองอีกครั้งเมื่อโมดูลปลายทางรับข้อความแล้ว</string>
     <string name="demo_c_name">โมดูลทดลอง C</string>
     <string name="demo_c_entry_start">C: ทดสอบการเริ่มต้นที่ล้มเหลว</string>
     <string name="demo_d_name">โมดูลทดลอง D</string>
