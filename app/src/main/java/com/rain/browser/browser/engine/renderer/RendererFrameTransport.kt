@@ -65,24 +65,22 @@ object RendererFrameTransport {
 
         val pipe = ParcelFileDescriptor.createPipe()
         val result = CompletableFuture<Unit>()
-        val callbackReadEnd = try {
-            ParcelFileDescriptor.dup(pipe[0].fileDescriptor)
-        } catch (failure: Exception) {
-            runCatching { pipe[0].close() }
-            runCatching { pipe[1].close() }
-            result.completeExceptionally(failure)
-            return RendererFrameTransfer(result, null)
-        }
+        val isLocalCallback = callback.asBinder().queryLocalInterface(
+            "com.rain.browser.browser.engine.ipc.IRendererFrameCallback"
+        ) != null
         try {
-            // The callback owns this independent descriptor after a successful handoff.
-            callback.onFrameReady(header, callbackReadEnd)
+            // Local Stub calls transfer the original descriptor by reference.
+            // Remote Binder calls parcel the descriptor, so the sender closes its copy
+            // after the one-way transaction has accepted the handoff.
+            callback.onFrameReady(header, pipe[0])
+            if (!isLocalCallback) {
+                pipe[0].close()
+            }
         } catch (failure: Exception) {
-            runCatching { callbackReadEnd.close() }
+            runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
             result.completeExceptionally(failure)
             return RendererFrameTransfer(result, null)
-        } finally {
-            runCatching { pipe[0].close() }
         }
 
         try {
