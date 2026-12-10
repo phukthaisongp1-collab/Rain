@@ -63,7 +63,7 @@ On 2026-12-09, the owner approved this direction:
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Acceptance passed on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. Owner reaffirmed on 2026-12-10 that passing acceptance evidence means B3 is passed; post-update physical-device checks are tracked separately and do not downgrade or hold B3. See session reports #29–30 and ARCHITECTURE.md §32. |
-| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DOING | Latest source commit `6eb78e88d05e4517d682e70266dccf21972e4e28`; latest test commit `729ec0a9403534e7b2f6fd6bc8a06a384e83b93f`; 39 CSS unit-test methods authored. CI Run `48455587768` is pending against the latest test commit; no pass is claimed yet. CSS Syntax conformance, property semantics and renderer integration remain open. |
+| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DOING | Latest source commit `2deb9b79c0d066f8434424a60470c22e30d05d24`; latest test commit `2f019ac9e186caf189f63e76e37907c3d0387aea`; 44 CSS test methods authored. CI Run `48461560112` is validating the EOF string-token correction; status must be checked before claiming pass. Prior snapshot CI Run `48460060497` passed build/lint, JVM unit-test task, Android 16 instrumentation and 30-second install/launch smoke. CSS Syntax conformance, full component-value/error recovery, property semantics and renderer integration remain open. |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
 | B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
@@ -506,3 +506,19 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - B5 remains TODO and must not start until B4 acceptance is complete.
 - No dependency, Core contract, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch was changed. No PR was merged and no Official APK, tag or Release was created.
 - Real-device testing remains a separate post-update activity; CI Emulator evidence is not phone evidence.
+
+
+## 37. Session report — 2026-12-10 (B4 CSS string-token EOF recovery)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; the correction is committed and the latest CI validation is in progress. B4 is not closed.
+- Corrected CSS string token EOF behavior: reaching EOF without a closing quote now returns a STRING token; a trailing backslash is consumed as an escaped code point and contributes U+FFFD. BAD_STRING remains reserved for an unescaped newline encountered before the closing quote.
+- Added a regression test for ordinary unterminated strings and escaped EOF. The existing bad-string test now uses an unescaped newline. The CSS test file contains 44 authored `@Test` methods.
+- Source commit: `2deb9b79c0d066f8434424a60470c22e30d05d24`.
+- Test commits: `78c12ac8131b6a21d83eac97ecbf7c009ccebf1f` and `2f019ac9e186caf189f63e76e37907c3d0387aea` (final expected-value correction).
+- Prior snapshot CI Run `48460060497` — Success: Build/Lint/Debug APK assembly and JVM unit-test task passed; Android API 36 instrumentation completed; install/launch smoke passed with stable PID `5142` over 30 seconds. Artifact `rain-android-build`, ID `16360889192`. This run predates the EOF string-token correction.
+- Latest CI Run `48461560112` is in progress against the corrected source/test snapshot. No pass is claimed until its completed result and job steps are inspected.
+- Remaining B4 work: full CSS Syntax Level 3 tokenizer/parser conformance is not demonstrated; component-value/block parsing and complete error recovery, broad WPT-derived coverage, selector/cascade edge cases, supported-property grammar/computed values and integration remain open. The initial profile's explicitly unsupported pseudo-selectors, namespaces, at-rule evaluation, custom properties and cascade layers remain limitations.
+- B5 remains TODO and must not begin until B4's approved acceptance criteria are complete.
+- No dependencies, build configuration, workflow/scripts, Core contracts, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch were changed. No PR was merged and no APK, tag or Release was published.
+- Real-device testing remains separate and is not represented by Emulator CI evidence.
