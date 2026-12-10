@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.util.Log
 import android.graphics.Bitmap
 import com.rain.browser.browser.engine.ipc.IRainRendererService
 import com.rain.browser.browser.engine.ipc.IRendererFrameCallback
@@ -291,7 +292,13 @@ class RendererService : Service() {
         ) {
             try {
                 renderDocument(documentBuffer.toByteArray(), task.message.documentGeneration, task)
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                // Log only exception diagnostics; never include document or browsing data.
+                Log.e(
+                    RENDERER_LOG_TAG,
+                    "Static document rendering failed: ${failure.javaClass.simpleName}: ${failure.message}",
+                    failure,
+                )
                 status = RendererStreamStatus.RENDER_ERROR
             }
         }
@@ -343,6 +350,10 @@ class RendererService : Service() {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    companion object {
+        private const val RENDERER_LOG_TAG = "RainRenderer"
     }
 
     private fun requireIsolatedProcess() {
