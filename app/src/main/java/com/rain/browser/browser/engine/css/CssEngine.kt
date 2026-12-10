@@ -92,7 +92,7 @@ class CssTokenizer(
                     if (index < source.length && source[index] == '(') {
                         index++
                         if (name.first.equals("url", ignoreCase = true) &&
-                            source.getOrNull(index)?.let { it != '"' && it != '\'' } != false) {
+                            !startsQuotedUrlArgument(index)) {
                             val url = consumeUrl(index)
                             index = url.second
                             result += CssToken(url.third, url.first, start)
@@ -123,6 +123,12 @@ class CssTokenizer(
         }
         result += CssToken(CssTokenType.EOF, "", source.length)
         return result
+    }
+
+    private fun startsQuotedUrlArgument(start: Int): Boolean {
+        var index = start
+        while (index < source.length && source[index].isCssWhitespace()) index++
+        return source.getOrNull(index) == '"' || source.getOrNull(index) == '\''
     }
 
     private fun consumeUrl(start: Int): Triple<String, Int, CssTokenType> {
