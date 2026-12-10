@@ -848,3 +848,17 @@ The owner approved the B4 initial implementation scope on 2026-12-10. The first 
 - The supplied Firefox research archive does not include readable Stylo engine source. Its Reader Mode/WebCompat CSS examples are behavioral references only; RAIN implementation remains independently authored.
 
 B4 remains DOING until the complete approved parser/selector/cascade/invalidation acceptance criteria are implemented, tests are executed, and CI evidence is recorded. No dependency, build configuration, manifest, Core contract, workflow/script or release configuration change is authorized by this section.
+
+
+## 34. B4 CSS tokenizer hardening — 2026-12-10
+
+The initial B4 tokenizer has been extended to cover additional CSS Syntax tokenization behavior:
+
+- Token categories now distinguish identifiers, functions, at-keywords, hashes, strings/bad strings, URLs/bad URLs, numbers, percentages, dimensions, whitespace, CDO/CDC, punctuation and EOF.
+- Number consumption handles optional signs, fractional components and valid exponent components.
+- Name and string consumption decodes CSS escapes, including hexadecimal escapes with up to six digits and optional following whitespace.
+- Unquoted URL tokens distinguish valid URL content from bad-URL recovery; quoted url() remains a function followed by normal argument tokens.
+- Unterminated comments are consumed through EOF; unterminated strings produce BAD_STRING rather than aborting tokenization.
+- Token and input character limits remain enforced.
+
+This is incremental standards-oriented coverage, not a declaration of full CSS Syntax Module Level 3 conformance. The stylesheet parser still scans source text independently rather than consuming the token stream, and complete tokenizer edge cases (including Unicode ranges and a broad standards corpus), parser recovery, and conformance validation remain open. The B4 acceptance gate therefore remains DOING.
