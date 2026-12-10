@@ -13,6 +13,7 @@
     <string name="demo_received_message">Received: %1$s</string>
     <string name="demo_sender_missing">Sender is not registered</string>
     <string name="demo_message_type_missing">Message type is not declared</string>
+    <string name="demo_message_queue_full">Message queue is full; try again after a receiver consumes messages</string>
     <string name="demo_c_name">Demo Module C</string>
     <string name="demo_c_entry_start">C: Trigger startup failure</string>
     <string name="demo_d_name">Demo Module D</string>
