@@ -206,7 +206,7 @@ class CssEngineTest {
     @Test
     fun stylesheetParserUsesTokenBoundariesForQuotedAndEscapedBraces() {
         val sheet = parser.parseStylesheet(
-            """p { content: "};{"; color: red } #a\\{b { color: blue }"""
+            """p { content: "};{"; color: red } #a\{b { color: blue }"""
         )
         assertEquals(2, sheet.rules.size)
 
