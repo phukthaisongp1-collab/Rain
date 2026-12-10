@@ -284,7 +284,7 @@ class CssTokenizer(
         val first = source.getOrNull(index) ?: return false
         val second = source.getOrNull(index + 1)
         return when (first) {
-            '-' -> second == '-' || isNameStartCodePoint(second) || isValidEscape(index)
+            '-' -> second == '-' || isNameStartCodePoint(second) || isValidEscape(index + 1)
             '\\' -> isValidEscape(index)
             else -> isNameStartCodePoint(first)
         }
