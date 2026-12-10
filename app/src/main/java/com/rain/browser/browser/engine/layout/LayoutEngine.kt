@@ -107,7 +107,7 @@ class LayoutEngine(
         availableWidth: Float,
     ): BoxResult {
         countNode()
-        if (style["display"] == "none" || style["visibility"] == "hidden") {
+        if (element.tagName.lowercase() in NON_RENDERED_TAGS || style["display"] == "none" || style["visibility"] == "hidden") {
             return BoxResult(0f)
         }
 
@@ -145,8 +145,9 @@ class LayoutEngine(
                 }
                 is HtmlElement -> {
                     val childStyle = styleEngine.computeStyle(child, style)
-                    if (childStyle["display"] == "none") continue
-                    if (displayFor(child, childStyle) == "block") {
+                    val childDisplay = displayFor(child, childStyle)
+                    if (childDisplay == "none") continue
+                    if (childDisplay == "block") {
                         flushInline()
                         val childResult = layoutBlock(child, childStyle, contentX, cursorY, contentWidth)
                         cursorY += childResult.height
@@ -258,6 +259,7 @@ class LayoutEngine(
     }
 
     private fun displayFor(element: HtmlElement, style: CssComputedStyle): String {
+        if (element.tagName.lowercase() in NON_RENDERED_TAGS) return "none"
         val specified = style["display"] ?: "inline"
         if (specified != "inline") return specified
         return if (element.tagName.lowercase() in BLOCK_TAGS) "block" else "inline"
@@ -342,6 +344,7 @@ class LayoutEngine(
     }
 
     companion object {
+        private val NON_RENDERED_TAGS = setOf("head", "style", "script", "title", "meta", "link", "base")
         private val BLOCK_TAGS = setOf(
             "html", "body", "div", "p", "section", "article", "header", "footer",
             "main", "nav", "aside", "ul", "ol", "li", "pre", "blockquote",
