@@ -401,8 +401,7 @@ class CssSelectorParser(private val source: String) {
         if (index < source.length && source[index] == '*') {
             parts += CssSimpleSelector.Universal
             index++
-        } else if (index < source.length &&
-            (isIdentifierStart(source[index]) || isValidSelectorEscape(index))) {
+        } else if (index < source.length && wouldStartIdentifier(index)) {
             parts += CssSimpleSelector.Type(readIdentifier().lowercase())
         }
         while (index < source.length) {
@@ -458,30 +457,43 @@ class CssSelectorParser(private val source: String) {
     private fun readString(): String {
         val quote = source[index++]
         val result = StringBuilder()
-        while (index < source.length && source[index] != quote) {
-            when (source[index]) {
+        while (index < source.length) {
+            when (val ch = source[index]) {
+                quote -> {
+                    index++
+                    return result.toString()
+                }
                 '\\' -> {
                     if (index + 1 >= source.length) {
                         throw CssParseException("Invalid escape at end of attribute selector string.")
                     }
-                    if (source[index + 1] == '\n' || source[index + 1] == '\r' ||
-                        source[index + 1] == '\u000C') {
-                        throw CssParseException("Newline escape is not valid in an attribute selector string.")
+                    when (source[index + 1]) {
+                        '\n' -> index += 2
+                        '\r' -> index += if (source.getOrNull(index + 2) == '\n') 3 else 2
+                        '\u000C' -> index += 2
+                        else -> {
+                            val escaped = decodeSelectorEscape(source, index)
+                            result.append(escaped.first)
+                            index = escaped.second
+                        }
                     }
-                    val escaped = decodeSelectorEscape(source, index)
-                    result.append(escaped.first)
-                    index = escaped.second
                 }
-                else -> result.append(source[index++])
+                '\n', '\r', '\u000C' ->
+                    throw CssParseException("Unescaped newline in attribute selector string.")
+                else -> {
+                    result.append(ch)
+                    index++
+                }
             }
         }
-        if (index >= source.length) throw CssParseException("Unterminated attribute selector string.")
-        index++
-        return result.toString()
+        throw CssParseException("Unterminated attribute selector string.")
     }
 
     private fun readIdentifier(): String {
         val start = index
+        if (!wouldStartIdentifier(index)) {
+            throw CssParseException("Expected an identifier at $start.")
+        }
         val result = StringBuilder()
         while (index < source.length) {
             val ch = source[index]
@@ -491,7 +503,7 @@ class CssSelectorParser(private val source: String) {
                     result.append(escaped.first)
                     index = escaped.second
                 }
-                ch.isLetterOrDigit() || ch == '-' || ch == '_' || ch.code >= 0x80 -> {
+                ch.isLetter() || ch in '0'..'9' || ch == '-' || ch == '_' || ch.code >= 0x80 -> {
                     result.append(ch)
                     index++
                 }
@@ -506,9 +518,22 @@ class CssSelectorParser(private val source: String) {
         source.getOrNull(offset) == '\\' &&
             source.getOrNull(offset + 1) !in listOf(null, '\n', '\r', '\u000C')
 
+    private fun wouldStartIdentifier(offset: Int): Boolean {
+        val first = source.getOrNull(offset) ?: return false
+        val second = source.getOrNull(offset + 1)
+        return when (first) {
+            '-' -> second == '-' || isNameStartCodePoint(second) || isValidSelectorEscape(offset + 1)
+            '\\' -> isValidSelectorEscape(offset)
+            else -> isNameStartCodePoint(first)
+        }
+    }
+
+    private fun isNameStartCodePoint(ch: Char?): Boolean =
+        ch != null && (ch.isLetter() || ch == '_' || ch.code >= 0x80)
+
     private fun skipWhitespace(): Boolean {
         val start = index
-        while (index < source.length && source[index].isWhitespace()) index++
+        while (index < source.length && source[index].isCssWhitespaceChar()) index++
         return index > start
     }
 
@@ -518,8 +543,6 @@ class CssSelectorParser(private val source: String) {
         }
         index++
     }
-
-    private fun isIdentifierStart(ch: Char) = ch.isLetter() || ch == '_' || ch == '-' || ch.code >= 0x80
 
     private fun specificityOf(compound: CssCompoundSelector): CssSpecificity =
         compound.selectors.fold(CssSpecificity()) { total, selector ->
@@ -627,7 +650,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
     private fun skipTrivia(text: String, start: Int): Int {
         var index = start
         while (index < text.length) {
-            if (text[index].isWhitespace()) index++
+            if (text[index].isCssWhitespaceChar()) index++
             else if (text.startsWith("/*", index)) {
                 val end = text.indexOf("*/", index + 2)
                 if (end < 0) throw CssParseException("Unterminated CSS comment at $index.")
