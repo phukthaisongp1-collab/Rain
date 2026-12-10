@@ -1115,17 +1115,22 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
         var order = 0
         for (sheet in stylesheets) {
             for (rule in sheet.rules) {
-                if (rule.selectors.any { matchesSelector(it, element) }) {
-                    val specificity = rule.selectors.filter { matchesSelector(it, element) }
-                        .maxOfOrNull { it.specificity } ?: CssSpecificity()
+                val matchingSpecificity = rule.selectors.asSequence()
+                    .filter { matchesSelector(it, element) }
+                    .maxOfOrNull { it.specificity }
+                if (matchingSpecificity != null) {
                     for (declaration in rule.declarations) {
-                        applyCandidate(winners, declaration, specificity, order++)
+                        if (declaration.property in SUPPORTED_PROPERTIES) {
+                            applyCandidate(winners, declaration, matchingSpecificity, order++)
+                        }
                     }
                 }
             }
         }
         parseInlineStyle(element.getAttribute("style")).forEach { declaration ->
-            applyCandidate(winners, declaration, CssSpecificity(inline = 1), order++)
+            if (declaration.property in SUPPORTED_PROPERTIES) {
+                applyCandidate(winners, declaration, CssSpecificity(inline = 1), order++)
+            }
         }
 
         val properties = linkedMapOf<String, String>()
@@ -1155,9 +1160,12 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
                 }
             }
         }
-        for (name in INHERITED_PROPERTIES) {
-            if (name !in properties && name !in resetToInitial) {
+        for (name in SUPPORTED_PROPERTIES) {
+            if (name !in properties && name in INHERITED_PROPERTIES && name !in resetToInitial) {
                 parentProperties[name]?.let { properties[name] = it }
+            }
+            if (name !in properties) {
+                INITIAL_VALUES[name]?.let { properties[name] = it }
             }
         }
         return CssComputedStyle(properties.toMap()).also {
@@ -1192,8 +1200,14 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
         invalidationCount++
     }
 
-    private fun parseInlineStyle(value: String?): List<CssDeclaration> =
-        value?.let { CssParser().parseDeclarations(it) }.orEmpty()
+    private fun parseInlineStyle(value: String?): List<CssDeclaration> {
+        if (value == null) return emptyList()
+        return try {
+            CssParser().parseDeclarations(value)
+        } catch (_: CssParseException) {
+            emptyList()
+        }
+    }
 
     private fun applyCandidate(
         winners: MutableMap<String, Candidate>,
@@ -1297,7 +1311,21 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
             "margin" to "0",
             "padding" to "0",
             "border-width" to "medium",
-            "border-style" to "none"
+            "border-style" to "none",
+            "cursor" to "auto",
+            "direction" to "ltr",
+            "font" to "normal",
+            "font-family" to "serif",
+            "font-variant" to "normal",
+            "letter-spacing" to "normal",
+            "list-style" to "disc outside none",
+            "list-style-image" to "none",
+            "list-style-position" to "outside",
+            "list-style-type" to "disc",
+            "text-indent" to "0",
+            "text-transform" to "none",
+            "word-spacing" to "normal",
+            "writing-mode" to "horizontal-tb"
         )
 
         private val INHERITED_PROPERTIES = setOf(
@@ -1307,5 +1335,7 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
             "list-style-type", "text-align", "text-indent", "text-transform",
             "visibility", "white-space", "word-spacing", "writing-mode"
         )
+
+        private val SUPPORTED_PROPERTIES = INITIAL_VALUES.keys
     }
 }
