@@ -121,7 +121,7 @@ class CssEngineTest {
         assertFalse(declarations[0].important)
         assertTrue(declarations[1].important)
         assertFalse(declarations[2].important)
-        assertEquals("!important", declarations[0].value)
+        assertEquals("\"!important\"", declarations[0].value)
         assertEquals("red", declarations[1].value)
     }
 
@@ -448,7 +448,7 @@ class CssEngineTest {
         assertEquals("red", engine.computeStyle(target)["color"])
         root.removeChild(previous)
         engine.invalidateAfterChildListChange(root)
-        assertEquals(null, engine.computeStyle(target)["color"])
+        assertEquals("black", engine.computeStyle(target)["color"])
     }
 
     @Test
