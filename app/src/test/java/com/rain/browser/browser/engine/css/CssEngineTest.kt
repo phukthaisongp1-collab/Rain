@@ -128,7 +128,7 @@ class CssEngineTest {
     @Test
     fun declarationParserDecodesEscapedPropertyNamesAndRejectsMalformedNames() {
         val declarations = parser.parseDeclarations(
-            """c\\6flor: red; co lor: blue; color!bad: green"""
+            """c\6flor: red; co lor: blue; color!bad: green"""
         )
         assertEquals(1, declarations.size)
         assertEquals("color", declarations.single().property)
