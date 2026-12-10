@@ -730,3 +730,13 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - After the exception is exposed, fix only the proven cause within B5 scope, retain isolated-process execution and the existing PFD pixel-frame contract, then rerun the complete CI workflow.
 - Thai wrapping corrective attempt 3 is complete for its original unit-test failure: the Thai wrap test now passes in the 132-test JVM suite. This does not establish full Thai line-breaking/shaping conformance.
 - No Mozilla source, dependency, Gradle/NDK/Rust/Cargo/JNI configuration, IPC contract, workflow, updater, signing, version, Release, PR metadata or main-branch file is changed by this diagnosis. B5 remains DOING; B6 remains blocked until B5 acceptance is complete.
+
+
+## 53. B5 session report — AIDL frame-header parcel boundary diagnosis (2026-12-11)
+
+- CI Run #1743 (`48655783022`) failed Android 16 instrumentation at `RendererIsolatedServiceTest.rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost`; JVM tests, lint, Debug APK and KVM passed.
+- Artifact `16462096101` Logcat establishes the failure chain: the Host-side Binder callback throws `RendererProtocolViolation: Frame header contains trailing data` from `RendererFrameHeader.CREATOR`; the rejected callback closes the receiving PFD; Renderer frame writer then fails with `EPIPE`; stream completion reports `RENDER_ERROR (7)`.
+- Root cause: `RendererFrameHeader.CREATOR` incorrectly treats `Parcel.dataAvail()` as the remaining byte count of the Parcelable itself. In the AIDL transaction, the same Parcel also contains the subsequent `ParcelFileDescriptor`, so the strict zero-trailing-data check rejects a valid frame callback.
+- Planned correction: make `RendererFrameHeader` self-delimiting with a bounded size prefix, validate the declared object length and required fields, and advance to the declared end so following AIDL arguments remain available. Preserve strict size/truncation/unknown-format validation. Add regression coverage simulating a following field in the same Parcel and malformed/truncated sizes.
+- Do not alter AIDL method signatures, PFD ownership/lifecycle, pixel payload format, frame limits, process isolation, test assertions, or error status mapping.
+- After correction, run the full CI workflow and inspect Android 16 instrumentation plus artifact/logcat. No B5 closure until all remaining acceptance gates pass.
