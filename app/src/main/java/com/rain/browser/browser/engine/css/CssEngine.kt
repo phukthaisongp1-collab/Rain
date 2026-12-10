@@ -311,6 +311,93 @@ class CssTokenizer(
     private fun Char.isHexDigit(): Boolean = this in '0'..'9' ||
         this in 'a'..'f' || this in 'A'..'F'
 }
+/**
+ * Parsed CSS component values. Functions and simple blocks retain their nested
+ * structure; unmatched closing tokens remain ordinary token values.
+ */
+sealed interface CssComponentValue
+
+data class CssTokenValue(val token: CssToken) : CssComponentValue
+
+data class CssFunctionValue(
+    val name: String,
+    val values: List<CssComponentValue>,
+    val closed: Boolean
+) : CssComponentValue
+
+data class CssSimpleBlockValue(
+    val opener: CssTokenType,
+    val values: List<CssComponentValue>,
+    val closed: Boolean
+) : CssComponentValue
+
+/**
+ * Consumes component values using the CSS Syntax nesting model. Unterminated
+ * functions/blocks are represented with closed=false after EOF recovery.
+ */
+class CssComponentValueParser(
+    source: String,
+    private val maxDepth: Int = 128,
+    private val maxComponents: Int = 100_000,
+    private val maxInputChars: Int = 1_048_576
+) {
+    private val tokens: List<CssToken>
+
+    init {
+        require(maxDepth > 0 && maxComponents > 0 && maxInputChars > 0)
+        tokens = CssTokenizer(source, maxInputChars, maxComponents + 1).tokenize()
+    }
+
+    private var index = 0
+    private var componentCount = 0
+
+    fun parse(): List<CssComponentValue> = consumeList(null, 0).values
+
+    private data class ParsedList(
+        val values: List<CssComponentValue>,
+        val closed: Boolean
+    )
+
+    private fun consumeList(expectedCloser: CssTokenType?, depth: Int): ParsedList {
+        if (depth > maxDepth) {
+            throw CssParseException("CSS component-value nesting exceeds configured limit.")
+        }
+        val values = mutableListOf<CssComponentValue>()
+        while (index < tokens.lastIndex) {
+            val token = tokens[index]
+            if (expectedCloser != null && token.type == expectedCloser) {
+                index++
+                return ParsedList(values, true)
+            }
+            index++
+            val value = when (token.type) {
+                CssTokenType.FUNCTION -> {
+                    val nested = consumeList(CssTokenType.CLOSE_PAREN, depth + 1)
+                    CssFunctionValue(token.value, nested.values, nested.closed)
+                }
+                CssTokenType.OPEN_PAREN,
+                CssTokenType.OPEN_BRACKET,
+                CssTokenType.OPEN_BRACE -> {
+                    val closer = when (token.type) {
+                        CssTokenType.OPEN_PAREN -> CssTokenType.CLOSE_PAREN
+                        CssTokenType.OPEN_BRACKET -> CssTokenType.CLOSE_BRACKET
+                        else -> CssTokenType.CLOSE_BRACE
+                    }
+                    val nested = consumeList(closer, depth + 1)
+                    CssSimpleBlockValue(token.type, nested.values, nested.closed)
+                }
+                else -> CssTokenValue(token)
+            }
+            componentCount++
+            if (componentCount > maxComponents) {
+                throw CssParseException("CSS component count exceeds configured limit.")
+            }
+            values += value
+        }
+        return ParsedList(values, expectedCloser == null)
+    }
+}
+
 data class CssDeclaration(val property: String, val value: String, val important: Boolean)
 
 data class CssStylesheet(val rules: List<CssRule>)
