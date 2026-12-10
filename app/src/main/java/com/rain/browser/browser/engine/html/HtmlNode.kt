@@ -64,9 +64,20 @@ sealed class HtmlNode {
             require(ancestor !== child) { "Appending this node would create a cycle." }
             ancestor = ancestor.parent
         }
-        val index = if (reference == null) -1 else mutableChildren.indexOf(reference)
-        require(reference == null || index >= 0) { "Reference node is not a child." }
+        require(reference == null || mutableChildren.contains(reference)) {
+            "Reference node is not a child."
+        }
+        if (reference === child) return
+
+        if (this is HtmlDocument && child is HtmlElement) {
+            require(mutableChildren.none { it is HtmlElement && it !== child }) {
+                "A document can contain only one document element."
+            }
+        }
+
         child.parent?.removeChild(child)
+        val index = if (reference == null) -1 else mutableChildren.indexOf(reference)
+        require(reference == null || index >= 0) { "Reference node is not a child after detaching the child." }
         if (index < 0) mutableChildren.add(child) else mutableChildren.add(index, child)
         child.parent = this
     }
