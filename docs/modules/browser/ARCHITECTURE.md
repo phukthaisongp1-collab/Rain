@@ -1092,3 +1092,30 @@ B1 must complete source-family and per-file license/dependency review. B2 must t
 
 No imported source, new dependency, native build configuration or production code is authorized by this addendum alone. The next permitted work is the source and architecture audit described in ENGINE_RESEARCH.md §33.
 
+
+
+## 52. Source-derived runtime integration constraints (2026-12-10)
+
+This section supplements §51 with constraints found by inspecting the pinned Mozilla source. It does not authorize production code or change the existing IPC contract.
+
+### 52.1 INSEE / SpiderMonkey lifecycle
+
+- SpiderMonkey's source build defines a separate `js` library target and exports a public JSAPI surface.
+- The runtime must be initialized once per isolated Renderer process. The inspected source states that SpiderMonkey cannot currently be initialized, shut down and initialized again within the same process.
+- Every JS/Wasm execution thread requires its own JSContext. A context must be destroyed on its creating thread; initial library/context initialization must be single-threaded.
+- Promise/microtask processing must be integrated with the RAIN HTML event loop. The embedder must install async task callbacks or use the internal job queue and call its job-drain API at the correct event-loop points. Async tasks must be cancelled/shut down before context/process teardown.
+- INSEE must not treat SpiderMonkey as a complete browser runtime: RAIN still owns DOM/WebIDL bindings, host hooks, web APIs, origin/security integration and the HTML event loop.
+- The JSAPI revision is pinned with the source revision; do not assume older embedding examples match the current API.
+
+### 52.2 SINGTO / WebRender and SWGL
+
+- WebRender consumes a display list and performs rendering/compositing; it does not provide HTML parsing, CSS cascade or layout.
+- SWGL is a software rasterizer/fallback backend for WebRender. Its source has a separate Rust/C++ build surface.
+- The optional WebRender `gecko` feature brings Glean-related dependencies and is prohibited for RAIN.
+- Before adoption, prove an Android arm64 software output/readback path that fits the existing bounded PFD frame contract. Until then, the existing host-validated PFD transport and no-Surface rule remain unchanged.
+- SINGTO therefore comprises a RAIN-owned layout/display-list boundary plus any approved WebRender/SWGL backend; it is not synonymous with WebRender alone.
+
+### 52.3 Gate
+
+B1 remains DOING until the source-family and license/dependency audit is complete. B2 remains DOING until the exact native build, source pin, JNI/FFI, thread/event-loop lifecycle, SWGL output path, PFD compatibility, telemetry-free configuration and resource budgets are documented and accepted. No source import, NDK/Rust/Gradle configuration, JNI code, or workflow/script change is made before that gate.
+
