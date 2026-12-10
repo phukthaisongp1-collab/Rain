@@ -1048,3 +1048,41 @@ Implications for SINGTO:
 4. Continue Stylo/Servo source-family review before deciding whether SINGTO needs source-derived layout/style components or retains RAIN layout.
 5. Produce an integration spike only after B2's exact source/toolchain/IPC contract is accepted. No application source or build configuration changed in this research pass.
 
+
+
+## 35. WebRender render-thread and pixel-readback audit (2026-12-10)
+
+Source files inspected at `931381b1133c7a436c9a9c63fb8d6fd100f65b51`:
+- `gfx/wr/webrender/src/renderer/mod.rs` (blob `88cecb36ee9a8ae89d6dca485c8b429255c9a310`)
+- `gfx/webrender_bindings/src/bindings.rs` (blob `01d61ece7e20711f23264345f6cc850bbb4104c4`)
+- `gfx/wr/wrench/src/wrench.rs` (pinned source revision)
+- `gfx/wr/swgl/src/lib.rs` (blob `e8fc030e0c91c74e82564352121e06501b4ab582`)
+
+### Verified facts
+
+1. WebRender has a dedicated `Renderer` that submits work prepared by the RenderBackend. Its source comments state there is a Renderer instance per WebRender instance/window and that instances share the render thread.
+2. The renderer exposes `read_pixels_into` and `read_pixels_rgba8` methods that read from the default render target.
+3. Mozilla's Rust/C++ binding layer exposes `wr_renderer_readback`; it must be called after `wr_renderer_render` and asserts that the caller is on the render thread.
+4. The Gecko binding chooses `CompositorConfig::Native` with `SwCompositor` when its `software` option is enabled, passing a SWGL context. The Wrench test application also constructs `SwCompositor` when its software GL context is available and software compositor is requested.
+5. The inspected Gecko binding layer depends on many Gecko-specific Rust/C++ types and callbacks. It is not a suitable RAIN binding to copy wholesale.
+
+### RAIN implication
+
+There is a plausible architecture path for SINGTO to retain RAIN's PFD contract:
+- SINGTO owns a WebRender instance and its render thread inside the isolated Renderer process.
+- An approved software GL/SWGL configuration renders the frame.
+- On the render thread, after the render call, a RAIN-owned FFI adapter reads back RGBA pixels into a bounded buffer.
+- The existing frame transport validates and streams those bytes over PFD to Browser Host.
+
+This is a **candidate design only**, not a proven Android implementation. The source confirms readback APIs and a SWGL compositor construction path, but does not yet prove that the Android arm64 configuration can initialize this software path without a hardware surface, that readback returns the intended final composed pixels, or that its performance/memory are acceptable.
+
+### Remaining proof required
+
+- Trace the exact WebRender device initialization path when `software=true`, including GL context creation and SWGL ownership.
+- Confirm that the readback target contains the final composed frame when using SWGL, not an intermediate or empty target.
+- Verify orientation, stride, pixel format, alpha handling, viewport clipping and deterministic output.
+- Build and run a minimal pinned WebRender+SWGL test on Android arm64; read pixels and compare against a golden image.
+- Measure per-renderer thread count, CPU, memory, frame latency and process startup for multiple isolated tabs.
+- Implement no Gecko-specific `gfx/webrender_bindings` layer; create a minimal RAIN-owned FFI boundary only after B2 acceptance.
+
+No RAIN application source, Gradle configuration, native build configuration or IPC contract changed during this audit.
