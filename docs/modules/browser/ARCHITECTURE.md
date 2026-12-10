@@ -1014,3 +1014,34 @@ Frame output uses a bounded writer executor and cancellable transfer handle. The
 The Renderer-side static document path is now connected: Host viewport updates are validated through the session envelope; bounded `LOAD_DOCUMENT` bytes are parsed with E0; inline style blocks feed B4; B5 layout/display commands feed software rasterization; and RGBA_8888 frame rows return through the AIDL PFD callback. The Host frame receiver validates the generation, geometry, stride, format and byte count before creating its bitmap.
 
 Frame delivery uses a bounded writer executor and a cancellable transfer handle. Stream cancellation and Renderer shutdown close the writer descriptor; frame transfer has a bounded deadline. This remains an initial local static-document implementation, not arbitrary web browsing. Host UI presentation, external resource loading, script execution, full CSS layout conformance, complete Thai shaping/line breaking, pixel goldens, adversarial cancellation tests and target-device measurements remain deferred.
+
+
+## 50. B5 implementation and Firefox-reference audit — 2026-12-10
+
+Status: B5 remains DOING. This is an audit of the current implementation snapshot, not a B5 acceptance or parity claim.
+
+### CI evidence
+
+- Exact tested HEAD: fdb58fc2049ba7008088d5458508fb583419838f.
+- CI Run 48541078536 (#1728) completed FAILURE. Lint and Debug APK assembly passed; 132 JVM tests completed with one failure: LayoutEngineTest.wrapsThaiTextAtGraphemeBoundariesWithoutDroppingCharacters at line 46.
+- Test XML shows text concatenation equality passes, but distinct text baselines remain one: the layout emits one line. RendererFrameTransportTest passed all 3 tests, so the latest PFD descriptor ownership correction is verified at unit-test level.
+- KVM and Android 16 instrumentation were skipped after the JVM gate failed. Artifact 16404540446.
+
+### Confirmed implementation gaps and defects
+
+1. **Thai line breaking:** the current fallback is not a Thai dictionary line-break algorithm or a complete Unicode grapheme implementation. It groups code points with combining marks but separates Thai spacing leading vowels from following consonants. measuredFragmentWidth accepts any positive Paint width, so a very small positive measurement can bypass the fallback; this is the leading hypothesis for the Robolectric one-line failure, not proven without numeric measurement diagnostics. The current per-fragment draw commands also lack evidence of correct full-run shaping.
+2. **CSS display override:** CssStyleEngine supplies initial display:inline; LayoutEngine.displayFor treats inline as “not explicitly set” and applies semantic tag defaults. An explicit display:inline on a semantic block element therefore cannot override the default.
+3. **Visibility semantics:** layoutBlock drops visibility:hidden nodes from layout entirely. Visibility should suppress painting while retaining geometry; descendants may override inherited visibility.
+4. **Nested inline content:** inline descendants are flattened to textContent, losing nested DOM boundaries and per-element computed styles.
+5. **Background stacking:** placeholder fill commands are matched by x/y and zero height only. Nested boxes sharing an origin can replace the wrong background command; fallback insertion at index zero can change stacking order.
+6. **Frame freshness:** RendererFrameHeader has document generation but no frame sequence or viewport revision. This does not satisfy §21.3's frame-sequence contract or §26's stale-frame dropping rule. The Host receiver currently validates maximum dimensions, not an exact current viewport, so a frame from an older viewport in the same document generation cannot be distinguished reliably.
+7. **Host presentation:** the real Browser Host UI adapter is not implemented. The instrumentation test reads the PFD and checks for a red pixel, but the Browser UI does not yet present the frame. This leaves the host-owned bitmap/surface presentation requirement in §23.3 incomplete.
+8. Pixel golden baselines, adversarial cancellation/backpressure coverage and target-device performance/memory measurements remain open B5 acceptance items.
+
+### Firefox Android reference findings
+
+- The supplied ZIP's nested ARM64 split contains 20 native libraries, including libxul.so (154,849,240 bytes). The archive does not provide readable Gecko native layout or text-shaping source; Gecko's internal line-breaking and shaping algorithms cannot be audited from this APK.
+- Decompiled Android Java classes show the platform graphics bridge: SurfaceAllocator and RemoteSurfaceAllocator manage per-client surface handles and Binder death cleanup; GeckoSurface parcels Android Surface objects; GeckoSurfaceTexture tracks use counts and GL-context attachment; the GPU process owns compositor surfaces.
+- These classes document Android surface lifecycle and process handoff, not Gecko's internal layout algorithm. RAIN's PFD raw-pixel frame path is intentionally different and matches the RAIN-specific contracts in §§21.5 and 23.3. Do not replace it with Firefox's Surface path without a new owner-approved architecture decision.
+
+No source changes were made during this audit. Keep B5 DOING. The Thai wrapping issue is at corrective attempt 2; the next correction is attempt 3 under the existing maximum-three-attempt rule. If it fails, mark that issue BLOCKED rather than weakening or bypassing tests.
