@@ -91,7 +91,14 @@ class CssTokenizer(
                     index = name.second
                     if (index < source.length && source[index] == '(') {
                         index++
-                        result += CssToken(CssTokenType.FUNCTION, name.first, start)
+                        if (name.first.equals("url", ignoreCase = true) &&
+                            source.getOrNull(index)?.let { it != '"' && it != '\'' } != false) {
+                            val url = consumeUrl(index)
+                            index = url.second
+                            result += CssToken(url.third, url.first, start)
+                        } else {
+                            result += CssToken(CssTokenType.FUNCTION, name.first, start)
+                        }
                     } else {
                         result += CssToken(CssTokenType.IDENT, name.first, start)
                     }
@@ -116,6 +123,49 @@ class CssTokenizer(
         }
         result += CssToken(CssTokenType.EOF, "", source.length)
         return result
+    }
+
+    private fun consumeUrl(start: Int): Triple<String, Int, CssTokenType> {
+        val value = StringBuilder()
+        var index = start
+        while (index < source.length && source[index].isCssWhitespace()) index++
+        while (index < source.length) {
+            val ch = source[index]
+            when {
+                ch == ')' -> return Triple(value.toString(), index + 1, CssTokenType.URL)
+                ch.isCssWhitespace() -> {
+                    while (index < source.length && source[index].isCssWhitespace()) index++
+                    if (index >= source.length) return Triple(value.toString(), index, CssTokenType.URL)
+                    if (source[index] == ')') return Triple(value.toString(), index + 1, CssTokenType.URL)
+                    return Triple("", consumeBadUrlRemnants(index), CssTokenType.BAD_URL)
+                }
+                ch == '"' || ch == '\'' || ch == '(' || ch.code <= 0x08 ||
+                    ch in '\u000B'..'\u000D' || ch in '\u000E'..'\u001F' || ch.code == 0x7F ->
+                    return Triple("", consumeBadUrlRemnants(index), CssTokenType.BAD_URL)
+                ch == '\\' -> {
+                    if (!isValidEscape(index)) {
+                        return Triple("", consumeBadUrlRemnants(index), CssTokenType.BAD_URL)
+                    }
+                    val escaped = consumeEscape(index)
+                    value.append(escaped.first)
+                    index = escaped.second
+                }
+                else -> {
+                    value.append(ch)
+                    index++
+                }
+            }
+        }
+        return Triple(value.toString(), index, CssTokenType.URL)
+    }
+
+    private fun consumeBadUrlRemnants(start: Int): Int {
+        var index = start
+        while (index < source.length) {
+            if (source[index] == ')') return index + 1
+            if (isValidEscape(index)) index = consumeEscape(index).second else index++
+        }
+        return index
     }
 
     private fun consumeString(start: Int): Triple<String, Int, CssTokenType> {
