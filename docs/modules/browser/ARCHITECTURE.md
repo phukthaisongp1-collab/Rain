@@ -974,3 +974,18 @@ Acceptance review:
 This closeout does not assert complete CSS Syntax Module Level 3 conformance or complete browser CSS support. Deferred/excluded capabilities remain: optional Unicode-range tokenization and broad WPT conformance coverage; pseudo-classes/elements; namespaces; conditional at-rule evaluation; custom properties and cascade layers; complete property grammar, shorthand expansion and variable substitution; full computed-value resolution and multi-origin cascade; automatic DOM mutation observation; and integration with layout/renderer. At-rules are currently skipped. Callers must explicitly invoke the style invalidation APIs after DOM mutations.
 
 B5 remains the next phase and is not included in this B4 acceptance. No PR was opened or merged; no main-branch, dependency, build/workflow, release, signing, updater or APK distribution changes were made. Physical-device testing remains a separate post-update record.
+
+
+## 46. B5 implementation note — initial layout and software raster slice (2026-12-10)
+
+Owner-approved adapter decision: Android SDK `Paint` and `Canvas` may be used for text measurement/font metrics and software pixel rasterization. They do not own CSS layout, box geometry, line breaking or display-list semantics.
+
+The first implementation slice on `feature/browser-layout-renderer` adds:
+- A bounded viewport and document traversal profile.
+- Initial block/inline DOM traversal using B4 computed styles.
+- A basic box geometry result and display commands for fills and text runs.
+- Grapheme-boundary text segmentation for line wrapping, with glyph measurement from Android `Paint`.
+- Software ARGB_8888 bitmap output through Android `Canvas` and `Paint`, capped at 32 MiB per frame and 4096 pixels per viewport dimension.
+- Initial unit tests for geometry/text commands, Thai line wrapping, raster output and budget rejection.
+
+This is an implementation slice, not B5 acceptance. It does not implement full CSS formatting contexts, nested inline style preservation, word-break/white-space behavior, bidi, vertical writing, replaced elements, tables, floats, flex/grid, intrinsic sizing, images or accessibility geometry. It also does not yet connect document loading to RendererService or deliver pixel frames over PFD IPC to Browser Host. Pixel golden baselines and target-device measurements remain required. No new dependency or architecture/process privilege was added.
