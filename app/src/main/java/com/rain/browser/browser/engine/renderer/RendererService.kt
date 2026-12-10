@@ -285,14 +285,16 @@ class RendererService : Service() {
         } catch (_: RuntimeException) {
             status = RendererStreamStatus.IO_ERROR
         }
-        if (status == RendererStreamStatus.COMPLETE && documentBuffer != null) {
+        task.cancelTimeout()
+        if (status == RendererStreamStatus.COMPLETE && !task.cancelled.get() &&
+            !task.timedOut.get() && documentBuffer != null
+        ) {
             try {
-                renderDocument(documentBuffer.toByteArray(), task.message.documentGeneration)
+                renderDocument(documentBuffer.toByteArray(), task.message.documentGeneration, task)
             } catch (_: Exception) {
                 status = RendererStreamStatus.RENDER_ERROR
             }
         }
-        task.cancelTimeout()
         task.closeDescriptor()
         activeStreams.remove(task.requestId, task)
         if (task.cancelled.get()) status = RendererStreamStatus.CANCELLED
@@ -300,7 +302,8 @@ class RendererService : Service() {
         task.complete(bytesRead, status)
     }
 
-    private fun renderDocument(bytes: ByteArray, generation: Long) {
+    private fun renderDocument(bytes: ByteArray, generation: Long, task: StreamTask) {
+        check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled." }
         val viewport = activeViewport
         val callbackAvailable = frameCallback != null
         if (viewport == null && !callbackAvailable) return
@@ -308,6 +311,7 @@ class RendererService : Service() {
             "Renderer viewport and frame callback must both be configured before rendering."
         }
         val document = HtmlParser().parse(bytes)
+        check(!task.cancelled.get()) { "Document rendering was cancelled." }
         val stylesheets = mutableListOf<com.rain.browser.browser.engine.css.CssStylesheet>()
         fun collectStyles(node: HtmlNode) {
             if (node is HtmlElement && node.tagName.equals("style", ignoreCase = true)) {
@@ -318,8 +322,10 @@ class RendererService : Service() {
         }
         collectStyles(document)
         val layout = LayoutEngine(CssStyleEngine(stylesheets)).layout(document, viewport)
+        check(!task.cancelled.get()) { "Document rendering was cancelled." }
         val bitmap = SoftwareRasterizer().rasterize(layout)
         try {
+            check(!task.cancelled.get()) { "Document rendering was cancelled." }
             publishFrame(bitmap, generation, frameWriterExecutor).get(
                 RendererStreamStatus.MAX_STREAM_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS
             )
