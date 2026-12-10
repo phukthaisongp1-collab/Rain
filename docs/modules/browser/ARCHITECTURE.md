@@ -948,3 +948,10 @@ Run `48481173715` failed at the JVM unit-test gate: two assertions had incorrect
 The corrected test snapshot `b54cb7ef4a6360d226962e15fccf1ff369db7269` passed CI Run `48497547054` (attempt 2). Lint/Debug APK assembly and JVM unit tests passed; KVM version 12 was usable; Android API 36 instrumentation and install/launch smoke passed. Smoke observation reported a stable process for 30 seconds (PID `4906`). Artifact ID: `16377687408`.
 
 This validates the CI workflow gates for this snapshot, not full CSS Syntax Level 3 conformance. B4 still requires code-level acceptance review; B5 must remain unstarted until that review is complete.
+
+
+## 44. B4 child-list invalidation correction — 2026-12-10
+
+A detached element is no longer reachable by traversing the former parent's subtree. Clearing only that subtree can leave the detached element's cached style based on selectors that depended on its former ancestor or sibling context. `invalidateAfterChildListChange(parent)` therefore clears the complete style cache. This is a conservative correctness choice for the current API, which receives the parent but not a snapshot of removed children. The regression test removes a `span` that matched `div > span` and verifies that its style is recomputed to the initial value.
+
+Source commit: `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`; test commit: `4c6281388a3d18db9b7129889adb8e5bde430c46`; CI Run `48501216073` is pending. The change does not add automatic DOM mutation observation: the Browser/DOM integration must continue to call explicit invalidation methods. B4 remains DOING until the current CI result and the remaining approved acceptance review are complete. No B5 work is authorized by this correction.
