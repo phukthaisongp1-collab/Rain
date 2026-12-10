@@ -140,6 +140,17 @@ class RendererProcessManager(
         return result
     }
 
+    fun updateViewport(
+        session: RendererSession,
+        message: RendererProtocolEnvelope,
+        widthPx: Int,
+        heightPx: Int,
+        deviceScale: Float,
+    ) {
+        check(!session.closed.get()) { "Renderer session is already closed." }
+        session.service.updateViewport(message, widthPx, heightPx, deviceScale)
+    }
+
     fun setFrameCallback(session: RendererSession, callback: IRendererFrameCallback) {
         check(!session.closed.get()) { "Renderer session is already closed." }
         session.service.setFrameCallback(callback)
