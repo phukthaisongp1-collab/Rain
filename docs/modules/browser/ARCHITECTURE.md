@@ -881,3 +881,19 @@ Latest test commit: `729ec0a9403534e7b2f6fd6bc8a06a384e83b93f`.
 CI Run `48455587768` is the validation run for the latest test commit; its result is pending at the time of this record.
 
 These changes do not establish full CSS Syntax Module Level 3 conformance. The stylesheet parser still has a hand-written source scanner and does not consume the tokenizer stream as its sole input. Full tokenizer edge coverage, broad WPT/CSS Syntax corpus validation, complete selector grammar, property grammar/validation, shorthand expansion, custom properties, complete computed-value resolution, automatic DOM mutation observation and renderer integration remain open. B4 remains DOING; B5 layout/rendering remains out of scope until B4 acceptance.
+
+
+## 36. B4 CI validation snapshot — 2026-12-10
+
+The B4 test-fixture correction at commit `07fc127e6f54814c67e958eca5aace564eeb2c04` was validated by CI Run `48458166187` (Success).
+
+- Build, lint and Debug APK assembly: passed.
+- JVM unit-test task: passed on attempt 1.
+- KVM: version 12 installed and usable.
+- Android API 36 instrumentation task: completed successfully.
+- Install/launch smoke: passed; process PID `4927` remained stable for the 30-second observation.
+- Artifact: `rain-android-build`, ID `16359149504`.
+
+The test correction fixes a mismatched fixture only: the double-hyphen identifier is now tested as a class selector against a matching class token. No production selector logic was changed in this commit.
+
+This CI result validates the tested branch snapshot, not complete CSS Syntax Level 3 conformance. The stylesheet parser still uses a separate source scanner rather than consuming the tokenizer token stream as its sole parser input. Full standards conformance, complete parser recovery, complete property grammar/computed-value resolution, automatic DOM mutation observation and renderer integration remain unverified or out of scope. B4 remains DOING; B5 layout/rendering must not begin until B4 acceptance is complete.
