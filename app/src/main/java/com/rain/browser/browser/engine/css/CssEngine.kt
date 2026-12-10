@@ -191,11 +191,9 @@ class CssTokenizer(
                 ch == '\n' || ch == '\r' || ch == '\u000C' ->
                     return Triple(value.toString(), index, CssTokenType.BAD_STRING)
                 ch == '\\' -> {
-                    if (index + 1 >= source.length) {
-                        index++
-                    } else if (source[index + 1] == '\n') {
+                    if (index + 1 < source.length && source[index + 1] == '\n') {
                         index += 2
-                    } else if (source[index + 1] == '\r') {
+                    } else if (index + 1 < source.length && source[index + 1] == '\r') {
                         index += if (source.getOrNull(index + 2) == '\n') 3 else 2
                     } else {
                         val escaped = consumeEscape(index)
@@ -209,7 +207,7 @@ class CssTokenizer(
                 }
             }
         }
-        return Triple(value.toString(), index, CssTokenType.BAD_STRING)
+        return Triple(value.toString(), index, CssTokenType.STRING)
     }
 
     private fun consumeName(start: Int): Pair<String, Int> {
