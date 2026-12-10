@@ -706,6 +706,8 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             if (quote != null) {
                 if (ch == '\\') index++
                 else if (ch == quote) quote = null
+            } else if (ch == '\\') {
+                index = consumeEscapeEnd(text, index) - 1
             } else when {
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
@@ -736,6 +738,8 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             if (quote != null) {
                 if (ch == '\\') index++
                 else if (ch == quote) quote = null
+            } else if (ch == '\\') {
+                index = consumeEscapeEnd(text, index) - 1
             } else when {
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
