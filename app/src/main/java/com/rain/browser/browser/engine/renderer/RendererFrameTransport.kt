@@ -101,7 +101,6 @@ object RendererFrameTransport {
             }
         } catch (failure: Exception) {
             runCatching { pipe[1].close() }
-            runCatching { pipe[1].close() }
             result.completeExceptionally(failure)
             return RendererFrameTransfer(result, null)
         }
