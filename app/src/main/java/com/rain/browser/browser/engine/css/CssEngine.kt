@@ -252,17 +252,17 @@ class CssTokenizer(
     private fun consumeNumber(start: Int): Pair<String, Int> {
         var index = start
         if (source[index] == '+' || source[index] == '-') index++
-        while (index < source.length && source[index].isDigit()) index++
-        if (index + 1 < source.length && source[index] == '.' && source[index + 1].isDigit()) {
+        while (index < source.length && source[index].isCssDigit()) index++
+        if (index + 1 < source.length && source[index] == '.' && source[index + 1].isCssDigit()) {
             index += 2
-            while (index < source.length && source[index].isDigit()) index++
+            while (index < source.length && source[index].isCssDigit()) index++
         }
         if (index < source.length && (source[index] == 'e' || source[index] == 'E')) {
             var exponent = index + 1
             if (exponent < source.length && (source[exponent] == '+' || source[exponent] == '-')) exponent++
-            if (exponent < source.length && source[exponent].isDigit()) {
+            if (exponent < source.length && source[exponent].isCssDigit()) {
                 index = exponent + 1
-                while (index < source.length && source[index].isDigit()) index++
+                while (index < source.length && source[index].isCssDigit()) index++
             }
         }
         return source.substring(start, index) to index
@@ -273,10 +273,10 @@ class CssTokenizer(
         val second = source.getOrNull(index + 1)
         val third = source.getOrNull(index + 2)
         return when {
-            first == '+' || first == '-' -> second?.isDigit() == true ||
-                (second == '.' && third?.isDigit() == true)
-            first == '.' -> second?.isDigit() == true
-            else -> first.isDigit()
+            first == '+' || first == '-' -> second?.isCssDigit() == true ||
+                (second == '.' && third?.isCssDigit() == true)
+            first == '.' -> second?.isCssDigit() == true
+            else -> first.isCssDigit()
         }
     }
 
@@ -295,7 +295,7 @@ class CssTokenizer(
             source.getOrNull(index + 1) !in listOf(null, '\n', '\r', '\u000C')
 
     private fun isNameCodePoint(ch: Char?): Boolean =
-        ch != null && (isNameStartCodePoint(ch) || ch.isDigit() || ch == '-')
+        ch != null && (isNameStartCodePoint(ch) || ch.isCssDigit() || ch == '-')
 
     private fun isNameStartCodePoint(ch: Char?): Boolean =
         ch != null && (ch.isLetter() || ch == '_' || ch.code >= 0x80)
@@ -845,6 +845,8 @@ private fun Char.isCssHexDigit(): Boolean =
 
 private fun Char.isCssWhitespaceChar(): Boolean =
     this == ' ' || this == '\n' || this == '\t' || this == '\r' || this == '\u000C'
+
+private fun Char.isCssDigit(): Boolean = this in '0'..'9'
 
 private fun String.trimCssWhitespace(): String = trim { it.isCssWhitespaceChar() }
 
