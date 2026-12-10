@@ -897,3 +897,15 @@ The B4 test-fixture correction at commit `07fc127e6f54814c67e958eca5aace564eeb2c
 The test correction fixes a mismatched fixture only: the double-hyphen identifier is now tested as a class selector against a matching class token. No production selector logic was changed in this commit.
 
 This CI result validates the tested branch snapshot, not complete CSS Syntax Level 3 conformance. The stylesheet parser still uses a separate source scanner rather than consuming the tokenizer token stream as its sole parser input. Full standards conformance, complete parser recovery, complete property grammar/computed-value resolution, automatic DOM mutation observation and renderer integration remain unverified or out of scope. B4 remains DOING; B5 layout/rendering must not begin until B4 acceptance is complete.
+
+
+## 37. B4 token-stream parser progress — 2026-12-10
+
+- Stylesheet qualified-rule boundaries, matching rule blocks and at-rule skipping now use the CSS tokenizer's token stream.
+- Declaration boundaries and property-colon detection now use token types plus nested function/parenthesis/bracket/brace depth. Function tokens are treated as opening parentheses because the tokenizer consumes the opening `(` as part of the function token.
+- Escaped EOF is accepted as a valid escape and decoded to U+FFFD in tokenizer names and selector identifiers, aligned with CSS Syntax Level 3 behavior.
+- Added tests for quoted/escaped braces, semicolons within function tokens and escaped EOF cases. CSS test file contains 43 authored test methods.
+- References: https://www.w3.org/TR/css-syntax-3/ and WPT escaped-EOF case https://github.com/web-platform-tests/wpt/blob/master/css/css-syntax/escaped-eof.html.
+- Source commit: `fe6c0065e2b5dc5e1fc53d4f28fd6cd3910dd230`; test commit: `e25e3533835443e9d91c2175e85098f0537493e9`.
+- CI Run `48459955494` is pending validation; no pass is claimed for this snapshot yet.
+- This is not complete CSS Syntax Level 3 conformance. Unicode-range tokenization (where enabled), full component-value parsing and error recovery, broad conformance corpus testing and complete selector/property behavior remain open. B4 remains DOING; B5 must wait for B4 acceptance.
