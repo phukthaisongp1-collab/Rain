@@ -31,6 +31,17 @@ class CssEngineTest {
     }
 
     @Test
+    fun tokenizerPreprocessesNullAndCarriageReturnsPerCssSyntax() {
+        val nullToken = CssTokenizer("\u0000").tokenize().first()
+        assertEquals(CssTokenType.IDENT, nullToken.type)
+        assertEquals("\uFFFD", nullToken.value)
+
+        val whitespace = CssTokenizer("\r\n").tokenize().first()
+        assertEquals(CssTokenType.WHITESPACE, whitespace.type)
+        assertEquals("\n", whitespace.value)
+    }
+
+    @Test
     fun tokenizerTreatsNonAsciiDigitsAsNameCharactersNotNumberSyntax() {
         val token = CssTokenizer("\u0661").tokenize().first()
         assertEquals(CssTokenType.IDENT, token.type)
