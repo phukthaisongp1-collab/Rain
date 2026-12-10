@@ -287,7 +287,7 @@ class LayoutEngine(
             "dp" -> amount * viewport.deviceScale
             "sp" -> amount * viewport.deviceScale
             "pt" -> amount * (viewport.deviceScale * 96f / 72f)
-            "em" -> amount * parseFontSize(style?["font-size"] ?: parent?["font-size"], null)
+            "em" -> amount * parseFontSize(style?.get("font-size") ?: parent?.get("font-size"), null)
             "rem" -> amount * 16f
             "%" -> amount * basis / 100f
             else -> null
