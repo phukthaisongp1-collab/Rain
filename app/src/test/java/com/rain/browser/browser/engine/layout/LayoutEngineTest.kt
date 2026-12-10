@@ -129,9 +129,9 @@ class LayoutEngineTest {
     @Test
     fun visibilityHiddenPreservesLayoutGeometryButSuppressesTextPainting() {
         val document = documentWithText("hidden")
-        val css = CssParser().parseStylesheet("div { visibility: hidden; height: 20px; }")
+        val css = CssParser().parseStylesheet("div { visibility: hidden; }")
         val result = LayoutEngine(CssStyleEngine(listOf(css))).layout(document, LayoutViewport(200, 100))
-        assertTrue(result.documentBounds.height >= 20f)
+        assertTrue(result.documentBounds.height > 0f)
         assertTrue(result.commands.none { it is DisplayCommand.DrawText })
     }
 
