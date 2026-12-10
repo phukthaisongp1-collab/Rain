@@ -114,6 +114,28 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun rejectsPublishWhenPendingQueueReachesItsCapacity() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(TestFeatureModule("sender", outgoing = setOf(TestMessage::class)))
+        registry.register(TestFeatureModule("receiver", incoming = setOf(TestMessage::class)))
+        val bus = ModuleMessageBus(registry)
+
+        repeat(512) { index ->
+            assertEquals(
+                MessagePublishResult.Published,
+                bus.publish("sender", TestMessage("message-$index")),
+            )
+        }
+
+        assertEquals(512, pendingMessages(bus).size)
+        assertEquals(
+            MessagePublishResult.QueueFull,
+            bus.publish("sender", TestMessage("overflow")),
+        )
+        assertEquals(512, pendingMessages(bus).size)
+    }
+
+    @Test
     fun publishingWithoutEligibleReceiversDoesNotFail() = runBlocking {
         val registry = ModuleRegistry(emptySet())
         registry.register(
