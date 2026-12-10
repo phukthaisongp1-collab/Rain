@@ -473,3 +473,18 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - CI Run `48455587768` targets the latest test commit. At the time of this report it is queued/in progress; Build, Unit Tests, KVM, Android 16 instrumentation and smoke-test results are not yet available. Earlier runs cancelled by newer pushes are superseded runs, not recorded test failures.
 - No dependency, Gradle configuration, manifest, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, Release configuration, PR metadata or main branch was changed. No PR, APK, tag or Release was created.
 - Remaining: inspect the latest CI result, continue standards-oriented CSS parser/tokenizer and cascade/invalidation review, then update this tracker with final evidence. B5 remains TODO and must not start until B4 passes its acceptance gate.
+
+
+## 34. Session report — 2026-12-10 (B4 CSS CI validation and selector fixture correction)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; CI acceptance for the current implementation snapshot passed, but the approved standards/implementation scope is not yet complete.
+- Corrected the test fixture in `acceptsEscapedDigitAndDoubleHyphenIdentifiers`: the prior test incorrectly tried to match the type selector `--custom-tag` against an element named `custom-tag`. The fixture now places `--custom-tag` in the element's class attribute and tests `.--custom-tag`. Escaped numeric ID/class assertions remain unchanged. No production CSS behavior was changed by this correction.
+- Test commit: `07fc127e6f54814c67e958eca5aace564eeb2c04`.
+- CI Run `48458166187` — Success for the exact test commit above. Build/Lint/Debug APK assembly passed; JVM unit-test task passed on attempt 1; KVM version 12 was usable; Android API 36 instrumentation task completed successfully; install/launch smoke passed with stable app PID `4927` throughout a 30-second observation. Artifact: `rain-android-build`, ID `16359149504`.
+- The successful run supersedes the earlier cancelled/failed validation attempts. The earlier failed run exposed the invalid test fixture; it did not establish a production CSS assertion failure.
+- The CSS test file contains 39 authored `@Test` methods. The CI result validates the branch snapshot at this commit, not complete CSS Syntax Level 3 conformance or browser integration.
+- Remaining B4 work: the stylesheet parser still has a separate hand-written source scanner rather than consuming the CSS tokenizer's token stream as its parser input; full tokenizer/parser recovery and CSS Syntax Level 3 conformance are not demonstrated; pseudo-classes/elements, namespaces, at-rule evaluation, custom properties, complete property grammar/computed-value resolution, and automatic DOM mutation observation remain outside the current implementation. The approved selector profile and cascade behavior still require standards-oriented edge-case review.
+- B5 remains TODO and must not start until B4's approved acceptance criteria are completed and recorded.
+- No dependency, Core contract, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch was changed. No PR was merged and no Official APK, tag or Release was created.
+- Real-device testing remains a separate post-update activity; Android Emulator CI evidence is not phone evidence.
