@@ -920,3 +920,10 @@ This CI result validates the tested branch snapshot, not complete CSS Syntax Lev
 - Prior snapshot CI Run `48460060497` passed build/lint, JVM unit-test task, Android 16 instrumentation and 30-second install/launch smoke (PID `5142`; artifact ID `16360889192`). It predates this correction.
 - CI Run `48461560112` is the validation run for the corrected snapshot and was still in progress when this section was recorded. No result is inferred.
 - B4 remains DOING. Full CSS Syntax Level 3 conformance, component-value/block parsing and complete error recovery, broad WPT-derived coverage, complete selector/property semantics and integration are still open. B5 layout/rendering remains out of scope until B4 acceptance.
+
+
+## 39. B4 CI validation snapshot — 2026-12-10
+
+CI Run `48466236457` completed successfully for commit `f192f3def60d652b9a1a58e9a4999f7e4ee3a810`. Its single workflow job completed lint and Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation, and install/launch smoke. Artifact: `rain-android-build`, ID `16363368994`.
+
+This confirms the tested snapshot passes the repository workflow gates. It does not prove complete CSS Syntax Module Level 3 conformance or close B4. B4 remains DOING pending completion and review of component-value/block parsing and malformed-input recovery, supported selector/cascade edge cases, supported-property inheritance/computed-style semantics, and DOM-change style invalidation coverage. The explicitly excluded B4 features and all B5 layout/rendering work remain outside this acceptance gate. B5 must not begin until B4 acceptance is recorded.
