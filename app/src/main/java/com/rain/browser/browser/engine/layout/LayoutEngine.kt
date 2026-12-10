@@ -3,18 +3,14 @@ package com.rain.browser.browser.engine.layout
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Rect
 import com.rain.browser.browser.engine.css.CssComputedStyle
 import com.rain.browser.browser.engine.css.CssStyleEngine
 import com.rain.browser.browser.engine.html.HtmlDocument
 import com.rain.browser.browser.engine.html.HtmlElement
-import com.rain.browser.browser.engine.html.HtmlNode
 import com.rain.browser.browser.engine.html.HtmlText
 import java.text.BreakIterator
 import java.util.Locale
-import kotlin.math.ceil
 import kotlin.math.max
-import kotlin.math.min
 
 data class LayoutViewport(
     val widthPx: Int,
@@ -50,6 +46,7 @@ data class TextRun(
     val color: Int,
     val textSizePx: Float,
     val typefaceStyle: Int,
+    val fontFamily: String,
 )
 
 sealed interface DisplayCommand {
@@ -92,7 +89,7 @@ class LayoutEngine(
             viewport, emptyList(), LayoutRect(0f, 0f, viewport.widthPx.toFloat(), 0f)
         )
         val rootStyle = styleEngine.computeStyle(root)
-        val rootBox = layoutBlock(root, rootStyle, 0f, 0f, viewport.widthPx.toFloat(), null)
+        val rootBox = layoutBlock(root, rootStyle, 0f, 0f, viewport.widthPx.toFloat())
         return LayoutResult(
             viewport = viewport,
             commands = commands.toList(),
@@ -108,7 +105,6 @@ class LayoutEngine(
         x: Float,
         y: Float,
         availableWidth: Float,
-        parentStyle: CssComputedStyle?,
     ): BoxResult {
         countNode()
         if (style["display"] == "none" || style["visibility"] == "hidden") {
@@ -152,7 +148,7 @@ class LayoutEngine(
                     if (childStyle["display"] == "none") continue
                     if (displayFor(child, childStyle) == "block") {
                         flushInline()
-                        val childResult = layoutBlock(child, childStyle, contentX, cursorY, contentWidth, style)
+                        val childResult = layoutBlock(child, childStyle, contentX, cursorY, contentWidth)
                         cursorY += childResult.height
                     } else {
                         inline += InlineItem(child.textContent, childStyle)
@@ -189,7 +185,6 @@ class LayoutEngine(
     ): Float {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var cursorX = x
-        var baseline = y
         var lineHeight = defaultLineHeight(parentStyle, paint)
         var lineTop = y
         var usedHeight = 0f
@@ -207,27 +202,55 @@ class LayoutEngine(
             val metrics = paint.fontMetrics
             val itemLineHeight = parseLineHeight(item.style["line-height"], size, metrics)
             lineHeight = max(lineHeight, itemLineHeight)
-            val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
-            iterator.setText(text)
-            var start = iterator.first()
-            var end = iterator.next()
+            val locale = if (text.any { it in '\u0E00'..'\u0E7F' }) Locale.forLanguageTag("th") else Locale.ROOT
+            val lineIterator = BreakIterator.getLineInstance(locale)
+            lineIterator.setText(text)
+            var start = lineIterator.first()
+            var end = lineIterator.next()
             while (end != BreakIterator.DONE) {
-                val cluster = text.substring(start, end)
-                val clusterWidth = paint.measureText(cluster)
-                if (cursorX > x && cursorX + clusterWidth > x + width) {
-                    baseline = lineTop + lineHeight - metrics.descent
+                val segment = text.substring(start, end)
+                val segmentWidth = paint.measureText(segment)
+                if (cursorX > x && cursorX + segmentWidth > x + width) {
                     usedHeight += lineHeight
                     lineTop += lineHeight
                     cursorX = x
                     lineHeight = itemLineHeight
                 }
-                if (cluster.isNotEmpty() && !cluster.all(Char::isWhitespace)) {
-                    val run = TextRun(cluster, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style))
-                    commands += DisplayCommand.DrawText(run)
+                if (segmentWidth > width && segment.length > 1) {
+                    val characterIterator = BreakIterator.getCharacterInstance(locale)
+                    characterIterator.setText(segment)
+                    var clusterStart = characterIterator.first()
+                    var clusterEnd = characterIterator.next()
+                    while (clusterEnd != BreakIterator.DONE) {
+                        val cluster = segment.substring(clusterStart, clusterEnd)
+                        val clusterWidth = paint.measureText(cluster)
+                        if (cursorX > x && cursorX + clusterWidth > x + width) {
+                            usedHeight += lineHeight
+                            lineTop += lineHeight
+                            cursorX = x
+                            lineHeight = itemLineHeight
+                        }
+                        if (cluster.isNotEmpty() && !cluster.all(Char::isWhitespace)) {
+                            commands += DisplayCommand.DrawText(
+                                TextRun(cluster, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style),
+                                    item.style["font-family"]?.trim(' ', '"', '\'') ?: "sans-serif")
+                            )
+                        }
+                        cursorX += clusterWidth
+                        clusterStart = clusterEnd
+                        clusterEnd = characterIterator.next()
+                    }
+                } else {
+                    if (segment.isNotEmpty() && !segment.all(Char::isWhitespace)) {
+                        commands += DisplayCommand.DrawText(
+                            TextRun(segment, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style),
+                                item.style["font-family"]?.trim(' ', '"', '\'') ?: "sans-serif")
+                        )
+                    }
+                    cursorX += segmentWidth
                 }
-                cursorX += clusterWidth
                 start = end
-                end = iterator.next()
+                end = lineIterator.next()
             }
         }
         if (cursorX > x || usedHeight == 0f) usedHeight += lineHeight
@@ -360,7 +383,7 @@ class SoftwareRasterizer(
                     paint.color = command.run.color
                     paint.textSize = command.run.textSizePx
                     paint.typeface = android.graphics.Typeface.create(
-                        "sans-serif", command.run.typefaceStyle
+                        command.run.fontFamily, command.run.typefaceStyle
                     )
                     canvas.drawText(command.run.text, command.run.x, command.run.baseline, paint)
                 }
