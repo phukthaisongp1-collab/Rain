@@ -1284,7 +1284,9 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
     }
 
     fun invalidateAfterChildListChange(parent: HtmlNode) {
-        invalidateSubtree(parent)
+        // A removed child is no longer reachable from parent, but may still have a cached style.
+        // Clear the cache so detached nodes cannot retain styles from their former selector context.
+        invalidateAll()
     }
 
     fun invalidateAll() {
