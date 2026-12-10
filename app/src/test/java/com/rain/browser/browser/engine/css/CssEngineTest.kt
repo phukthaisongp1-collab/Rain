@@ -39,6 +39,13 @@ class CssEngineTest {
     }
 
     @Test
+    fun tokenizerRecognizesUrlAndBadUrlTokens() {
+        val tokens = CssTokenizer("a { background: url(image.png); mask: url(bad url); }").tokenize()
+        assertTrue(tokens.any { it.type == CssTokenType.URL && it.value == "image.png" })
+        assertTrue(tokens.any { it.type == CssTokenType.BAD_URL })
+    }
+
+    @Test
     fun tokenizerEmitsBadStringAndRecoversFromUnterminatedComment() {
         val badString = CssTokenizer("a { content: 'x }").tokenize()
         assertTrue(badString.any { it.type == CssTokenType.BAD_STRING })
