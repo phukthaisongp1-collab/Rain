@@ -228,6 +228,16 @@ class CssEngineTest {
     }
 
     @Test
+    fun declarationParserDoesNotSplitSemicolonsInsideFunctionTokens() {
+        val declarations = parser.parseDeclarations(
+            "background: var(--image, fallback; alternate); color: green"
+        )
+        assertEquals(2, declarations.size)
+        assertEquals("var(--image, fallback; alternate)", declarations[0].value)
+        assertEquals("green", declarations[1].value)
+    }
+
+    @Test
     fun tokenizerIncludesEofInConfiguredTokenLimit() {
         assertThrows(CssParseException::class.java) {
             CssTokenizer("a", maxTokens = 1).tokenize()
