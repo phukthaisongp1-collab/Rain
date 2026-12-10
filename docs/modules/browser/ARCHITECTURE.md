@@ -920,3 +920,33 @@ This CI result validates the tested branch snapshot, not complete CSS Syntax Lev
 - Prior snapshot CI Run `48460060497` passed build/lint, JVM unit-test task, Android 16 instrumentation and 30-second install/launch smoke (PID `5142`; artifact ID `16360889192`). It predates this correction.
 - CI Run `48461560112` is the validation run for the corrected snapshot and was still in progress when this section was recorded. No result is inferred.
 - B4 remains DOING. Full CSS Syntax Level 3 conformance, component-value/block parsing and complete error recovery, broad WPT-derived coverage, complete selector/property semantics and integration are still open. B5 layout/rendering remains out of scope until B4 acceptance.
+
+
+## 39. B4 CSS Engine status and acceptance gate — 2026-12-10
+
+B4 is currently BLOCKED, not DONE. The active implementation remains on `feature/browser-css-engine` at tested commit `837d95d9768105813a2335115a6cb3944d2c6879`.
+
+### Implemented profile recorded in code
+
+- Tokenizer and parser work covers the CSS Syntax-oriented token classes and the approved style-rule/declaration profile.
+- Selector matching covers type, universal, ID, class and attribute selectors with descendant, child, adjacent-sibling and general-sibling combinators.
+- Cascade covers specificity, stylesheet/source order, inline declarations and `!important` within the limited author-origin model.
+- Computed-style storage is bounded to the explicit initial/inherited property table in `CssEngine.kt`; unsupported property names are not exposed by the computed-style result.
+- Style cache invalidation APIs cover attribute and child-list changes. Callers must invoke them after DOM mutations; automatic DOM mutation observation is not connected.
+
+### Latest CI gate
+
+CI Run `48468625665` passed Build/Lint/Debug APK assembly but failed the JVM unit-test gate: 120 tests completed, 2 assertion failures repeated on all 3 allowed attempts. The failures are stale test expectations for quoted CSS string preservation and the initial computed color after cache invalidation. Artifact ID: `16364378727`.
+
+Android 16 instrumentation and install/launch smoke were skipped after the unit-test gate failed. No physical-device test is claimed. Per project §3, B4 is BLOCKED after the three-attempt cap; do not rerun, skip or weaken tests without an explicit owner decision changing that limit.
+
+### Remaining standards and integration limits
+
+- Full CSS Syntax Level 3 conformance and a broad WPT corpus have not been demonstrated.
+- Optional Unicode-range tokenization, complete component-value/block AST handling and all parser recovery cases remain unverified.
+- Pseudo-classes/elements, namespaces, at-rule evaluation, custom properties, cascade layers, full property-value grammar, shorthand expansion and complete computed-value resolution are not implemented.
+- `revert` is a documented single-author-origin approximation; UA/user-origin cascade behavior is not implemented.
+- DOM invalidation remains caller-driven.
+- Layout, text shaping, display list, paint and renderer integration belong to B5 and have not started.
+
+B5 remains TODO until B4's blocked acceptance gate is resolved. No renderer work should begin while B4 is BLOCKED.
