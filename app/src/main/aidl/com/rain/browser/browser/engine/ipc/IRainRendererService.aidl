@@ -12,6 +12,7 @@ interface IRainRendererService {
     int getProcessId();
     void terminateForTesting();
     void setFrameCallback(IRendererFrameCallback callback);
+    void updateViewport(in RendererProtocolEnvelope message, int widthPx, int heightPx, float deviceScale);
 
     oneway void receiveStream(
         in RendererProtocolEnvelope message,
