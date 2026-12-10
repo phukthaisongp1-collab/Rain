@@ -144,11 +144,18 @@ class RendererFramePresenter(
         frameExecutor.shutdownNow()
     }
 
+    private data class FrameExpectation(
+        val generation: Long,
+        val viewportRevision: Long,
+        val widthPx: Int,
+        val heightPx: Int,
+    )
+
     private fun receiveFrame(
         header: RendererFrameHeader,
         pixelStream: ParcelFileDescriptor,
     ) {
-        val accepted = synchronized(lock) {
+        val expectation = synchronized(lock) {
             if (closed || processingFrame ||
                 header.documentGeneration != expectedGeneration ||
                 header.viewportRevision != expectedViewportRevision ||
@@ -156,7 +163,7 @@ class RendererFramePresenter(
                 header.width != expectedWidthPx ||
                 header.height != expectedHeightPx
             ) {
-                false
+                null
             } else {
                 runCatching {
                     header.validate(
@@ -167,16 +174,20 @@ class RendererFramePresenter(
                         expectedFrameSequence = header.frameSequence,
                         expectedViewportRevision = expectedViewportRevision,
                     )
-                }.isSuccess.also { valid ->
-                    if (valid) {
-                        processingFrame = true
-                        activeDescriptor.set(pixelStream)
-                    }
+                }.getOrNull()?.let {
+                    processingFrame = true
+                    activeDescriptor.set(pixelStream)
+                    FrameExpectation(
+                        generation = expectedGeneration,
+                        viewportRevision = expectedViewportRevision,
+                        widthPx = expectedWidthPx,
+                        heightPx = expectedHeightPx,
+                    )
                 }
             }
         }
 
-        if (!accepted) {
+        if (expectation == null) {
             runCatching { pixelStream.close() }
             return
         }
@@ -188,18 +199,18 @@ class RendererFramePresenter(
                     decoded = RendererFrameTransport.readFrame(
                         header = header,
                         pixelStream = pixelStream,
-                        expectedGeneration = header.documentGeneration,
-                        maxWidth = expectedWidthPx,
-                        maxHeight = expectedHeightPx,
+                        expectedGeneration = expectation.generation,
+                        maxWidth = expectation.widthPx,
+                        maxHeight = expectation.heightPx,
                         expectedFrameSequence = header.frameSequence,
                         expectedViewportRevision = header.viewportRevision,
                     )
                     synchronized(lock) {
                         if (!closed &&
-                            header.documentGeneration == expectedGeneration &&
-                            header.viewportRevision == expectedViewportRevision &&
-                            header.width == expectedWidthPx &&
-                            header.height == expectedHeightPx &&
+                            expectation.generation == expectedGeneration &&
+                            expectation.viewportRevision == expectedViewportRevision &&
+                            expectation.widthPx == expectedWidthPx &&
+                            expectation.heightPx == expectedHeightPx &&
                             header.frameSequence > lastFrameSequence
                         ) {
                             lastFrameSequence = header.frameSequence
