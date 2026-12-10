@@ -718,3 +718,15 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - Corrective attempt 3 plan: for Thai fragments, calculate a deterministic lower-bound advance from font size and grapheme content, then use the greater of the platform measurement and this lower bound. Keep platform measurements when they are larger. Preserve the existing assertions and add a direct regression test for the lower-bound behavior where feasible. Do not claim Thai dictionary line breaking or complete shaping conformance from this scoped fix.
 - Attempt policy: this is the third and final source correction for this Thai wrapping failure. If the next CI run still fails, mark the Thai issue BLOCKED and stop further retries unless the owner explicitly authorizes a new approach.
 - No source code, tests, Gradle, dependency, workflow, IPC, PFD contract, Core, updater, signing, version, Release, PR metadata or main-branch files changed in this planning step. No CI success is claimed.
+
+
+## 52. Session report — 2026-12-11 (B5 Android 16 Renderer failure diagnosis)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer; status remains DOING.
+- CI Run #1741 (`48560124928`) completed FAILURE for source commit `18fe2272c81cc1378ec74c5a7cb261e69d35ce3c`. Lint/Debug APK, JVM tests, KVM verification and artifact upload passed. Android 16 instrumentation ran 27 tests: 26 passed and one failed.
+- The only failure is `RendererIsolatedServiceTest.rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost` at line 117. The stream completion status was expected to be `COMPLETE (0)` but was `RENDER_ERROR (7)`. Other Renderer isolation, Binder lifecycle, PFD stream validation/cancellation/timeout, and separate-process tests passed.
+- Artifact `16412939065` was downloaded and inspected. Its XML confirms the exact failure. The captured logcat does not contain a Renderer-side exception because `consumeStream` currently catches all render exceptions and converts them to `RENDER_ERROR` without logging the cause.
+- The next diagnostic change is limited to emitting a bounded Android error log containing the exception class, message and stack trace at the existing render-error catch. It must not log HTML/CSS content, request payloads, URLs, cookies or other browsing data. No status mapping or test assertion will be changed.
+- After the exception is exposed, fix only the proven cause within B5 scope, retain isolated-process execution and the existing PFD pixel-frame contract, then rerun the complete CI workflow.
+- Thai wrapping corrective attempt 3 is complete for its original unit-test failure: the Thai wrap test now passes in the 132-test JVM suite. This does not establish full Thai line-breaking/shaping conformance.
+- No Mozilla source, dependency, Gradle/NDK/Rust/Cargo/JNI configuration, IPC contract, workflow, updater, signing, version, Release, PR metadata or main-branch file is changed by this diagnosis. B5 remains DOING; B6 remains blocked until B5 acceptance is complete.
