@@ -11,6 +11,8 @@ import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.IRendererFrameCallback
+import com.rain.browser.browser.engine.ipc.RendererFrameHeader
 import com.rain.browser.browser.engine.ipc.IRendererStreamCallback
 import com.rain.browser.browser.engine.ipc.RendererMessageType
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
@@ -32,6 +34,94 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RendererIsolatedServiceTest {
+
+    @Test
+    fun rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val streamCompleted = CompletableFuture<StreamResult>()
+        val frameReceived = CompletableFuture<Boolean>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            manager.updateViewport(
+                session,
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    generation = session.documentGeneration,
+                    sequence = 2L,
+                    type = RendererMessageType.UPDATE_VIEWPORT,
+                    session = session.sessionId,
+                ),
+                widthPx = 160,
+                heightPx = 120,
+                deviceScale = 1f,
+            )
+            manager.setFrameCallback(session, object : IRendererFrameCallback.Stub() {
+                override fun onFrameReady(header: RendererFrameHeader, pixelStream: ParcelFileDescriptor) {
+                    try {
+                        val bitmap = RendererFrameTransport.readFrame(
+                            header = header,
+                            pixelStream = pixelStream,
+                            expectedGeneration = session.documentGeneration,
+                            maxWidth = 160,
+                            maxHeight = 120,
+                        )
+                        try {
+                            var foundRedPixel = false
+                            for (y in 0 until bitmap.height) {
+                                for (x in 0 until bitmap.width) {
+                                    val pixel = bitmap.getPixel(x, y)
+                                    if (android.graphics.Color.red(pixel) > 150 &&
+                                        android.graphics.Color.green(pixel) < 100 &&
+                                        android.graphics.Color.blue(pixel) < 100
+                                    ) {
+                                        foundRedPixel = true
+                                        break
+                                    }
+                                }
+                                if (foundRedPixel) break
+                            }
+                            frameReceived.complete(foundRedPixel)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    } catch (failure: Exception) {
+                        frameReceived.completeExceptionally(failure)
+                    }
+                }
+            })
+
+            session.service.receiveStream(
+                streamEnvelope(
+                    sequence = 3L,
+                    requestId = "99999999999999999999999999999999",
+                    sessionId = session.sessionId,
+                    generation = session.documentGeneration,
+                ),
+                pipe[0],
+                1_048_576,
+                30_000L,
+                streamCallback(streamCompleted),
+            )
+            pipe[0].close()
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { output ->
+                output.write(
+                    """<html><head><style>p { color: #ff0000; font-size: 20px; }</style></head><body><p>RAIN static render</p></body></html>"""
+                        .toByteArray(Charsets.UTF_8)
+                )
+            }
+
+            val streamResult = streamCompleted.get(40, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.COMPLETE, streamResult.status)
+            assertTrue("Host did not receive a rendered red text pixel.", frameReceived.get(10, TimeUnit.SECONDS))
+        } finally {
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
 
     @Test
     fun rejectsReplayedAndCrossPageEnvelopesOverBinder() {
