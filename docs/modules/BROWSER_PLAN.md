@@ -806,3 +806,11 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - The frame transport unit fixture now waits for its 16-byte writer task to complete before reading. This exposes writer failures directly and avoids relying on scheduling order in the Robolectric PFD pipe; the pixel/header assertions are unchanged. Production PFD transport code and ownership semantics were not weakened or altered in this correction.
 - This CI verifies the current repair batch only. It does not complete the broader code audit or B5 acceptance: Browser Host pixel presentation, pixel golden baselines, adversarial cancellation/backpressure coverage and target-device performance/memory measurements remain open. Real-device owner testing remains separate from CI.
 - No Release workflow, main branch, PR merge/state, Keystore, signing certificate, App ID, app version, updater behavior, dependency, ABI, or APK publication was changed.
+
+
+## 61. Core message-bus bounded-memory audit — 2026-12-11
+
+- Code review found the process-local Core message bus retains pending messages until all eligible receivers consume them, but the queue has no capacity limit. A receiver that never subscribes can therefore cause unbounded memory growth. Each long-lived subscription also retains every delivered message ID even after the corresponding pending message has been acknowledged.
+- Corrective approach: cap pending messages at 512; return an explicit `QueueFull` publish result rather than silently dropping or falsely reporting a message as published; prune acknowledged IDs from each subscription's local delivered-ID set when the StateFlow emits the updated pending queue. Preserve per-receiver broadcast acknowledgements, ordering, declared message type validation and the existing payload privacy rules.
+- Update the debug demo's exhaustive result handling and Thai/English labels, and add tests for the capacity boundary and queue-full result. This is a compatible additive result case; no existing result meaning or message payload schema changes.
+- No change to Renderer IPC, process boundaries, module identity, persistence, or release behavior is part of this repair.
