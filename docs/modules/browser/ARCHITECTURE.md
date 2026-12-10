@@ -2,7 +2,7 @@
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
 - Status: B2 DONE; B3 DONE for the scoped E0 bootstrap and verification acceptance — CI Run `48418280171` passed; B4 DONE for the approved initial CSS Engine profile — CI Run `48501216073` passed; see §§32 and 45.
-- Owner decision: 2026-12-09 — RAIN will build its own Browser Engine; Firefox is a reference for capabilities and behavior, not a source-code base.
+- Owner decision: 2026-12-10 — RAIN will build its own Browser Engine while selectively reusing audited source components from the official Mozilla Firefox repository; no GeckoView or whole-Gecko embedding.
 - Related research: `ENGINE_RESEARCH.md`
 - B3 code is limited to the owner-approved isolated Renderer bootstrap and E0 parser/DOM proof of concept. No new production dependency is approved.
 
@@ -1045,3 +1045,50 @@ Status: B5 remains DOING. This is an audit of the current implementation snapsho
 - These classes document Android surface lifecycle and process handoff, not Gecko's internal layout algorithm. RAIN's PFD raw-pixel frame path is intentionally different and matches the RAIN-specific contracts in §§21.5 and 23.3. Do not replace it with Firefox's Surface path without a new owner-approved architecture decision.
 
 No source changes were made during this audit. Keep B5 DOING. The Thai wrapping issue is at corrective attempt 2; the next correction is attempt 3 under the existing maximum-three-attempt rule. If it fails, mark that issue BLOCKED rather than weakening or bypassing tests.
+
+
+## 51. Owner-approved selective Mozilla source reuse (2026-12-10)
+
+This section records the owner's latest decision and supersedes conflicting earlier statements in this document that prohibited all copying/adaptation of Mozilla source code or prohibited SpiderMonkey as an Engine component.
+
+### 51.1 Approved direction
+
+- RAIN may copy and adapt selected source files/components from the official Mozilla Firefox source repository after source-level technical, license, dependency and security review.
+- This is selective source reuse. It is not permission to embed GeckoView, the complete Gecko engine/libxul, the complete Fenix app, or unreviewed third-party code.
+- RAIN retains its own Browser Product, Engine API, process model, security boundary, integration contracts and product identity.
+- Do not use decompiled APK source or Mozilla product/UI assets.
+- Source audit baseline: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. Each imported file must be pinned to a source path and commit.
+
+### 51.2 Named RAIN components
+
+- **INSEE — JavaScript Engine:** SpiderMonkey is the first Mozilla source candidate. The RAIN-facing adapter and lifecycle remain RAIN-owned. Public JSAPI, Android aarch64 build, per-thread JSContext ownership, GC limits, JNI and dependency closure must be reviewed before adoption.
+- **SINGTO — Rendering Engine:** WebRender is a candidate rendering backend, not a complete layout engine. Its Rust/Cargo build, graphics backend, software compositor, font dependencies and Android integration must be reviewed. The name SINGTO remains the RAIN component name; it does not imply that all layout/CSS/text shaping is supplied by WebRender.
+- HTML parser, Stylo/CSS, Gecko layout, text shaping/line breaking and networking are separate source-family decisions. No source family is approved by association with SpiderMonkey or WebRender.
+
+### 51.3 Existing architecture contracts remain active
+
+Unless separately amended and approved:
+- Browser Host/Core remain in the primary app process.
+- One isolated Renderer process remains assigned per live top-level tab.
+- Renderer remains untrusted and receives no privileged filesystem, network, permission or credential access.
+- Host-brokered networking/storage/permissions and the existing versioned IPC contract remain in force.
+- The Renderer-to-Host pixel-frame transport remains bounded PFD streaming with host-side validation and host-owned presentation. Do not replace it with WebRender's direct GPU/Surface path without a separate documented owner decision.
+- Do not send Cookie, Authorization, Token, Referer, request headers or credentials over Core messages or Renderer IPC.
+- No telemetry, Glean, Nimbus, Adjust, Sentry, analytics or browsing-data exfiltration. Any optional feature or transitive dependency that introduces these must be excluded.
+- The existing arm64-v8a ABI constraint remains.
+
+### 51.4 Toolchain and implementation gate
+
+The previous Kotlin/JVM-only baseline is no longer sufficient to assume for every Engine subsystem. SpiderMonkey and WebRender introduce native C++ and Rust build surfaces. However, the source-reuse decision does not by itself approve a particular NDK, Rust/Cargo/JNI configuration, new Gradle dependency, workflow/script change or ABI expansion.
+
+B1 must complete source-family and per-file license/dependency review. B2 must then specify and receive owner acceptance for:
+- the exact SpiderMonkey/WebRender source components and pinned revisions;
+- native build toolchains, versions and host/target configurations;
+- JNI/FFI boundaries and Renderer lifecycle/thread ownership;
+- telemetry-free feature configuration;
+- license notices, source availability and third-party inventory;
+- APK/native size, memory, performance and CI/build budgets;
+- the compatibility strategy for the existing E0 parser, B4 CSS and B5 layout/render path.
+
+No imported source, new dependency, native build configuration or production code is authorized by this addendum alone. The next permitted work is the source and architecture audit described in ENGINE_RESEARCH.md §33.
+
