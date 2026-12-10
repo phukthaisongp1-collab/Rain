@@ -580,4 +580,43 @@ class CssEngineTest {
             runCatching { parser.parseStylesheet(sample) }
         }
     }
+
+
+    @Test
+    fun componentValueParserPreservesNestedFunctionsAndSimpleBlocks() {
+        val values = CssComponentValueParser("calc(1px + fn([x] { y })) tail").parse()
+        val function = values.first() as CssFunctionValue
+        assertEquals("calc", function.name)
+        assertTrue(function.closed)
+        val nestedFunction = function.values.filterIsInstance<CssFunctionValue>().single()
+        assertEquals("fn", nestedFunction.name)
+        assertTrue(nestedFunction.closed)
+        val bracket = nestedFunction.values.filterIsInstance<CssSimpleBlockValue>().first()
+        assertEquals(CssTokenType.OPEN_BRACKET, bracket.opener)
+        assertTrue(bracket.closed)
+        assertTrue(values.last() is CssTokenValue)
+    }
+
+    @Test
+    fun componentValueParserRecoversUnterminatedBlocksAtEofAndKeepsStrayClosers() {
+        val values = CssComponentValueParser("fn([value").parse()
+        val function = values.single() as CssFunctionValue
+        assertFalse(function.closed)
+        val block = function.values.single() as CssSimpleBlockValue
+        assertFalse(block.closed)
+
+        val stray = CssComponentValueParser("value)").parse().last() as CssTokenValue
+        assertEquals(CssTokenType.CLOSE_PAREN, stray.token.type)
+    }
+
+    @Test
+    fun componentValueParserEnforcesNestingAndComponentBudgets() {
+        assertThrows(CssParseException::class.java) {
+            CssComponentValueParser("f(g(x))", maxDepth = 1).parse()
+        }
+        assertThrows(CssParseException::class.java) {
+            CssComponentValueParser("a b", maxComponents = 1).parse()
+        }
+    }
+
 }
