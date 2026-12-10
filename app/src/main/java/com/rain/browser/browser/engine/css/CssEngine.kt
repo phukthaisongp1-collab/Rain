@@ -1163,6 +1163,10 @@ private fun preprocessCssInput(input: String): String = buildString(input.length
                 append('\n')
                 index += if (input.getOrNull(index + 1) == '\n') 2 else 1
             }
+            '\u000C' -> {
+                append('\n')
+                index++
+            }
             else -> append(input[index++])
         }
     }
@@ -1187,8 +1191,13 @@ private data class Candidate(
     val order: Int
 )
 
-data class CssComputedStyle(val properties: Map<String, String>) {
+data class CssComputedStyle(
+    val properties: Map<String, String>,
+    val specifiedProperties: Set<String> = emptySet(),
+) {
     operator fun get(property: String): String? = properties[property.lowercase()]
+
+    fun isSpecified(property: String): Boolean = property.lowercase() in specifiedProperties
 }
 
 class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
@@ -1260,7 +1269,7 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
                 INITIAL_VALUES[name]?.let { properties[name] = it }
             }
         }
-        return CssComputedStyle(properties.toMap()).also {
+        return CssComputedStyle(properties.toMap(), winners.keys.toSet()).also {
             cache[element] = CacheEntry(parentProperties.toMap(), it)
         }
     }

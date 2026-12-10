@@ -11,6 +11,8 @@ import android.os.Parcelable
  */
 data class RendererFrameHeader(
     val documentGeneration: Long,
+    val frameSequence: Long,
+    val viewportRevision: Long,
     val width: Int,
     val height: Int,
     val strideBytes: Int,
@@ -23,9 +25,19 @@ data class RendererFrameHeader(
         maxWidth: Int,
         maxHeight: Int,
         maxBytes: Long,
+        expectedFrameSequence: Long? = null,
+        expectedViewportRevision: Long? = null,
     ) {
         require(expectedGeneration >= 0L && documentGeneration == expectedGeneration) {
             "Frame belongs to a stale document generation."
+        }
+        require(frameSequence > 0L) { "Frame sequence must be positive." }
+        require(viewportRevision >= 0L) { "Viewport revision cannot be negative." }
+        if (expectedFrameSequence != null) {
+            require(frameSequence == expectedFrameSequence) { "Frame sequence is stale or unexpected." }
+        }
+        if (expectedViewportRevision != null) {
+            require(viewportRevision == expectedViewportRevision) { "Frame belongs to a stale viewport revision." }
         }
         require(maxWidth > 0 && maxHeight > 0 && maxBytes > 0L) {
             "Host frame limits must be positive."
@@ -48,6 +60,8 @@ data class RendererFrameHeader(
         objectEnd: Int,
     ) : this(
         documentGeneration = parcel.readLong(),
+        frameSequence = parcel.readLong(),
+        viewportRevision = parcel.readLong(),
         width = parcel.readInt(),
         height = parcel.readInt(),
         strideBytes = parcel.readInt(),
@@ -63,6 +77,8 @@ data class RendererFrameHeader(
         val sizePosition = destination.dataPosition()
         destination.writeInt(0)
         destination.writeLong(documentGeneration)
+        destination.writeLong(frameSequence)
+        destination.writeLong(viewportRevision)
         destination.writeInt(width)
         destination.writeInt(height)
         destination.writeInt(strideBytes)
@@ -77,7 +93,7 @@ data class RendererFrameHeader(
     override fun describeContents(): Int = 0
 
     companion object {
-        private const val MIN_PARCEL_SIZE = 36
+        private const val MIN_PARCEL_SIZE = 52
         private const val MAX_PARCEL_SIZE = 64
         private const val PARCEL_ALIGNMENT_BYTES = 4
 

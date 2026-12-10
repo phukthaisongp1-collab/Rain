@@ -14,6 +14,10 @@ import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -28,6 +32,13 @@ class RendererProcessManager(
 ) {
     private val appContext = context.applicationContext
 
+    private companion object {
+        const val BIND_TIMEOUT_MILLIS = 15_000L
+        val BIND_TIMEOUT_EXECUTOR = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "RainRendererBindTimeout").apply { isDaemon = true }
+        }
+    }
+
     fun bind(pageId: String, documentGeneration: Long = 0L): CompletableFuture<RendererSession> {
         requireIdentifier(pageId, "pageId")
         require(documentGeneration >= 0L) { "Document generation cannot be negative." }
@@ -39,9 +50,20 @@ class RendererProcessManager(
         val bound = AtomicBoolean(false)
         val completed = AtomicBoolean(false)
 
+        fun failBeforeConnected(failure: Throwable) {
+            if (completed.compareAndSet(false, true)) {
+                result.completeExceptionally(failure)
+            }
+            deathSignal.complete(Unit)
+        }
+
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, serviceBinder: IBinder?) {
-                if (serviceBinder == null || result.isDone) return
+                if (serviceBinder == null) {
+                    failBeforeConnected(IllegalStateException("Renderer service returned a null binder."))
+                    return
+                }
+                if (result.isDone) return
                 try {
                     val service = IRainRendererService.Stub.asInterface(serviceBinder)
                     val deathRecipient = IBinder.DeathRecipient {
@@ -87,28 +109,33 @@ class RendererProcessManager(
                         close(session)
                     }
                 } catch (failure: Exception) {
-                    if (completed.compareAndSet(false, true)) {
-                        result.completeExceptionally(failure)
-                    }
-                    deathSignal.complete(Unit)
+                    failBeforeConnected(failure)
                 }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                deathSignal.complete(Unit)
+                failBeforeConnected(IllegalStateException("Renderer service disconnected before binding completed."))
             }
 
             override fun onBindingDied(name: ComponentName?) {
-                deathSignal.complete(Unit)
+                failBeforeConnected(IllegalStateException("Renderer service binding died before completion."))
             }
 
             override fun onNullBinding(name: ComponentName?) {
-                deathSignal.complete(Unit)
-                if (completed.compareAndSet(false, true)) {
-                    result.completeExceptionally(
-                        IllegalStateException("Renderer service returned a null binding.")
-                    )
-                }
+                failBeforeConnected(IllegalStateException("Renderer service returned a null binding."))
+            }
+        }
+
+        val bindTimeout: ScheduledFuture<*> = BIND_TIMEOUT_EXECUTOR.schedule(
+            { failBeforeConnected(TimeoutException("Timed out while binding the isolated Renderer service.")) },
+            BIND_TIMEOUT_MILLIS,
+            TimeUnit.MILLISECONDS,
+        )
+
+        result.whenComplete { _, failure ->
+            bindTimeout.cancel(false)
+            if (failure != null && bound.compareAndSet(true, false)) {
+                runCatching { appContext.unbindService(connection) }
             }
         }
 
@@ -122,21 +149,12 @@ class RendererProcessManager(
                 connection,
             )
             if (!accepted) {
-                bound.set(false)
-                result.completeExceptionally(
-                    IllegalStateException("Android rejected isolated Renderer binding.")
-                )
+                failBeforeConnected(IllegalStateException("Android rejected isolated Renderer binding."))
             }
         } catch (failure: Exception) {
-            bound.set(false)
-            result.completeExceptionally(failure)
+            failBeforeConnected(failure)
         }
 
-        result.whenComplete { _, failure ->
-            if (failure != null && bound.compareAndSet(true, false)) {
-                runCatching { appContext.unbindService(connection) }
-            }
-        }
         return result
     }
 

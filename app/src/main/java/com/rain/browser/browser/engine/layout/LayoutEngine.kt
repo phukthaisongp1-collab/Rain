@@ -351,8 +351,7 @@ class LayoutEngine(
 
     private fun displayFor(element: HtmlElement, style: CssComputedStyle): String {
         if (element.tagName.lowercase() in NON_RENDERED_TAGS) return "none"
-        val specified = style["display"] ?: "inline"
-        if (specified != "inline") return specified
+        if (style.isSpecified("display")) return style["display"] ?: "inline"
         return if (element.tagName.lowercase() in BLOCK_TAGS) "block" else "inline"
     }
 

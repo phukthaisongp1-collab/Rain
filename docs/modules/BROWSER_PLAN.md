@@ -751,3 +751,18 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - Do not alter Core public contracts or module message semantics without an approved compatible fix; do not change updater/signing/version/App ID/Release workflow. No PR merge, main-branch update, dependency addition, ABI expansion or workflow/script modification is authorized by this repair approval.
 - Every repair must include a regression test. Run lint, all JVM tests, KVM, Android 16 instrumentation and install/launch smoke on the exact branch HEAD. Inspect failures; never weaken assertions or skip gates. Update this report and Attempt Log with evidence.
 - This session begins with audit findings only; no application source changes are included in this planning record. B5 remains DOING; B6 remains blocked until B5 acceptance is complete.
+
+
+## 55. Renderer, DOM and CSS correctness repairs — 2026-12-11
+
+- Owner-approved repair work is in progress on `feature/browser-layout-renderer`; B5 remains DOING and B6 remains blocked.
+- Renderer frame metadata now carries a monotonic per-session frame sequence and viewport revision. Protocol minor version is advanced to 1; AIDL method signatures and the PFD raw-pixel transport remain unchanged.
+- Renderer viewport updates are serialized with protocol validation. Frames from an obsolete viewport revision are rejected before dispatch. Stream timeout/cancel/completion transitions are synchronized so a completed request cannot later be changed to TIMEOUT.
+- Renderer binding now has a finite 15-second connection deadline and completes exceptionally on null binding, pre-connect disconnect or binding death; it never falls back into the app process.
+- LOAD_DOCUMENT is the only stream type accepted by this Renderer profile. Unsupported DELIVER_RESOURCE_RESPONSE is rejected rather than consumed and falsely reported as successful. Missing viewport/callback is a render error, not a successful empty render.
+- Layout viewport allocation is checked against the 32 MiB frame budget. DOM node counting is no longer double-counted; nested inline styles and non-rendered descendants are handled; hidden content retains layout geometry without painting; background command ordering is stable by command index.
+- CSS computed style now records which properties were explicitly specified, allowing an explicit `display:inline` to override the HTML semantic block default. CSS form-feed preprocessing is normalized to LF.
+- HTML DOM insertion now recalculates the reference index after moving a sibling and preserves the single-document-element invariant. HTML non-void elements ignore the self-closing flag as required by HTML parsing behavior.
+- Regression coverage added for frame sequence/revision validation, DOM insertion and self-closing behavior, CSS display metadata/form-feed normalization, nested inline styles, visibility painting and viewport frame budgets. Android instrumentation also covers unsupported resource response and rendering before viewport/callback setup.
+- CI Run `48666159985` tested the prior test-correction commit `59f1737fe8764b6cc1f9215c11a9db3191ecd610`: Lint/Debug APK, Unit Tests and KVM passed; Android 16 instrumentation was still running when this repair batch was prepared. Do not count it as passed or as validation of the current batch.
+- This batch does not modify Release workflow, signing, keystore, App ID, app version, updater, main branch, PR metadata, dependencies, or NDK/Cargo configuration. B5 acceptance remains open pending exact-HEAD CI, Host presentation integration, golden/adversarial tests and target-device measurements.

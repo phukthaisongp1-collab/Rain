@@ -121,6 +121,42 @@ class HtmlParserTest {
     }
 
     @Test
+    fun ignoresSelfClosingFlagOnNonVoidHtmlElements() {
+        val document = parse("<div/>inside<span/>nested</div>after")
+        val div = findFirst(document, "div")
+        val span = findFirst(document, "span")
+        assertEquals("insidenested", div?.textContent)
+        assertEquals("nested", span?.textContent)
+        assertEquals("insidenestedafter", findFirst(document, "body")?.textContent)
+    }
+
+    @Test
+    fun insertChildBeforeRecalculatesIndexAfterMovingSibling() {
+        val parent = HtmlElement("div")
+        val first = HtmlElement("first")
+        val middle = HtmlElement("middle")
+        val last = HtmlElement("last")
+        parent.appendChild(first)
+        parent.appendChild(middle)
+        parent.appendChild(last)
+
+        parent.insertChildBefore(first, last)
+        assertEquals(listOf(middle, first, last), parent.children)
+        parent.insertChildBefore(last, last)
+        assertEquals(listOf(middle, first, last), parent.children)
+    }
+
+    @Test
+    fun insertChildBeforePreservesSingleDocumentElementInvariant() {
+        val document = HtmlDocument()
+        val first = HtmlElement("html")
+        document.appendChild(first)
+        assertThrows(IllegalArgumentException::class.java) {
+            document.insertChildBefore(HtmlElement("other"), first)
+        }
+    }
+
+    @Test
     fun rejectsOversizedInputAndExcessiveNesting() {
         val inputLimited = HtmlParser(HtmlParserLimits(maxInputBytes = 4))
         assertThrows(HtmlParseException::class.java) {

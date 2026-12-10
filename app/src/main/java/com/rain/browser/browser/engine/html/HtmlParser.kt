@@ -168,7 +168,8 @@ private class HtmlTreeBuilder(
         val element = HtmlElement(token.name, attributes)
         append(parent, element)
 
-        if (!token.selfClosing && token.name !in VOID_ELEMENTS) {
+        // In HTML syntax the self-closing flag is ignored for non-void HTML elements.
+        if (token.name !in VOID_ELEMENTS) {
             if (openElements.size + 1 > limits.maxDepth) {
                 throw HtmlParseException("HTML element nesting exceeds configured depth.")
             }

@@ -36,9 +36,11 @@ class RendererFrameTransportTest {
         }
         val executor = Executors.newSingleThreadExecutor()
         try {
-            val transfer = RendererFrameTransport.dispatchFrame(source, 7L, callback, executor)
+            val transfer = RendererFrameTransport.dispatchFrame(source, 7L, 1L, 3L, callback, executor)
             val header = checkNotNull(receivedHeader.get())
             assertEquals(7L, header.documentGeneration)
+            assertEquals(1L, header.frameSequence)
+            assertEquals(3L, header.viewportRevision)
             assertEquals(2, header.width)
             assertEquals(2, header.height)
             assertEquals(RendererPixelFormat.RGBA_8888, header.pixelFormat)
@@ -49,6 +51,8 @@ class RendererFrameTransportTest {
                 expectedGeneration = 7L,
                 maxWidth = 2,
                 maxHeight = 2,
+                expectedFrameSequence = 1L,
+                expectedViewportRevision = 3L,
             )
             try {
                 assertEquals(Color.RED, received.getPixel(0, 0))
@@ -72,6 +76,8 @@ class RendererFrameTransportTest {
         pipe[1].close()
         val header = RendererFrameHeader(
             documentGeneration = 3L,
+            frameSequence = 1L,
+            viewportRevision = 1L,
             width = 1,
             height = 1,
             strideBytes = 4,
@@ -92,6 +98,8 @@ class RendererFrameTransportTest {
         ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { it.write(byteArrayOf(1, 2, 3, 4)) }
         val header = RendererFrameHeader(
             documentGeneration = 1L,
+            frameSequence = 1L,
+            viewportRevision = 1L,
             width = 2,
             height = 1,
             strideBytes = 8,

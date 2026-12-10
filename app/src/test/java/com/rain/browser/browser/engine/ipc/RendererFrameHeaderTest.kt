@@ -83,8 +83,10 @@ class RendererFrameHeaderTest {
     fun rejectsMisalignedParcelableSize() {
         val parcel = Parcel.obtain()
         try {
-            parcel.writeInt(37)
+            parcel.writeInt(53)
             parcel.writeLong(4L)
+            parcel.writeLong(7L)
+            parcel.writeLong(2L)
             parcel.writeInt(100)
             parcel.writeInt(100)
             parcel.writeInt(400)
@@ -100,11 +102,23 @@ class RendererFrameHeaderTest {
     }
 
     @Test
+    fun rejectsStaleFrameSequenceAndViewportRevision() {
+        assertThrows(IllegalArgumentException::class.java) {
+            header().validate(4L, 100, 100, 40_000L, expectedFrameSequence = 8L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            header().validate(4L, 100, 100, 40_000L, expectedViewportRevision = 3L)
+        }
+    }
+
+    @Test
     fun rejectsUnknownPixelFormatAndMalformedParcel() {
         val unknown = Parcel.obtain()
         try {
-            unknown.writeInt(36)
+            unknown.writeInt(52)
             unknown.writeLong(4L)
+            unknown.writeLong(7L)
+            unknown.writeLong(2L)
             unknown.writeInt(100)
             unknown.writeInt(100)
             unknown.writeInt(400)
@@ -131,7 +145,7 @@ class RendererFrameHeaderTest {
 
         val truncated = Parcel.obtain()
         try {
-            truncated.writeInt(36)
+            truncated.writeInt(52)
             truncated.writeLong(4L)
             truncated.setDataPosition(0)
             assertThrows(RendererProtocolViolation::class.java) {

@@ -301,8 +301,6 @@ class RendererService : Service() {
         task.cancelTimeout()
         task.closeDescriptor()
         activeStreams.remove(task.requestId, task)
-        if (task.cancelled.get()) status = RendererStreamStatus.CANCELLED
-        if (task.timedOut.get()) status = RendererStreamStatus.TIMEOUT
         task.complete(bytesRead, status)
     }
 

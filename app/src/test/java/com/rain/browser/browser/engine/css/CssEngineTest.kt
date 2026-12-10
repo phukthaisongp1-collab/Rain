@@ -39,6 +39,7 @@ class CssEngineTest {
         val whitespace = CssTokenizer("\r\n").tokenize().first()
         assertEquals(CssTokenType.WHITESPACE, whitespace.type)
         assertEquals("\n", whitespace.value)
+        assertEquals("\n", CssTokenizer("\u000C").normalizedInput())
     }
 
     @Test
@@ -502,6 +503,20 @@ class CssEngineTest {
         assertEquals("serif", style["font-family"])
         assertEquals(null, style["width"])
         assertEquals(null, style["unknown-property"])
+    }
+
+    @Test
+    fun computedStyleDistinguishesInitialDisplayFromExplicitDisplay() {
+        val element = HtmlElement("div")
+        val defaultStyle = CssStyleEngine(emptyList()).computeStyle(element)
+        assertEquals("inline", defaultStyle["display"])
+        assertFalse(defaultStyle.isSpecified("display"))
+
+        val explicitStyle = CssStyleEngine(
+            listOf(parser.parseStylesheet("div { display: inline; }"))
+        ).computeStyle(element)
+        assertEquals("inline", explicitStyle["display"])
+        assertTrue(explicitStyle.isSpecified("display"))
     }
 
     @Test

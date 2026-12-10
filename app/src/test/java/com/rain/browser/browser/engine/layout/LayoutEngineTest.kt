@@ -127,6 +127,15 @@ class LayoutEngineTest {
     }
 
     @Test
+    fun explicitInlineDisplayOverridesSemanticBlockDefault() {
+        val document = documentWithText("inline block")
+        val css = CssParser().parseStylesheet("div { display: inline; }")
+        val result = LayoutEngine(CssStyleEngine(listOf(css))).layout(document, LayoutViewport(200, 100))
+        val runs = result.commands.filterIsInstance<DisplayCommand.DrawText>()
+        assertEquals("inline block", runs.joinToString("") { it.run.text })
+    }
+
+    @Test
     fun visibilityHiddenPreservesLayoutGeometryButSuppressesTextPainting() {
         val document = documentWithText("hidden")
         val css = CssParser().parseStylesheet("div { visibility: hidden; }")

@@ -35,6 +35,8 @@ object RendererFrameTransport {
     fun dispatchFrame(
         bitmap: Bitmap,
         documentGeneration: Long,
+        frameSequence: Long,
+        viewportRevision: Long,
         callback: IRendererFrameCallback,
         writerExecutor: Executor,
     ): RendererFrameTransfer {
@@ -50,6 +52,8 @@ object RendererFrameTransport {
         val byteCount = Math.multiplyExact(stride.toLong(), height.toLong())
         val header = RendererFrameHeader(
             documentGeneration = documentGeneration,
+            frameSequence = frameSequence,
+            viewportRevision = viewportRevision,
             width = width,
             height = height,
             strideBytes = stride,
@@ -61,6 +65,8 @@ object RendererFrameTransport {
             maxWidth = LayoutViewport.MAX_DIMENSION_PX,
             maxHeight = LayoutViewport.MAX_DIMENSION_PX,
             maxBytes = LayoutViewport.MAX_FRAME_BYTES,
+            expectedFrameSequence = frameSequence,
+            expectedViewportRevision = viewportRevision,
         )
 
         val pipe = ParcelFileDescriptor.createPipe()
@@ -122,9 +128,18 @@ object RendererFrameTransport {
         maxWidth: Int,
         maxHeight: Int,
         maxBytes: Long = LayoutViewport.MAX_FRAME_BYTES,
+        expectedFrameSequence: Long? = null,
+        expectedViewportRevision: Long? = null,
     ): Bitmap {
         try {
-            header.validate(expectedGeneration, maxWidth, maxHeight, maxBytes)
+            header.validate(
+                expectedGeneration,
+                maxWidth,
+                maxHeight,
+                maxBytes,
+                expectedFrameSequence,
+                expectedViewportRevision,
+            )
             require(header.pixelFormat == RendererPixelFormat.RGBA_8888) {
                 "Unsupported pixel format for the RGBA frame receiver."
             }

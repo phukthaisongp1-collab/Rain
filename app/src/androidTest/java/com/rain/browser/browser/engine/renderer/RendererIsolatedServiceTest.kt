@@ -61,12 +61,16 @@ class RendererIsolatedServiceTest {
             manager.setFrameCallback(session, object : IRendererFrameCallback.Stub() {
                 override fun onFrameReady(header: RendererFrameHeader, pixelStream: ParcelFileDescriptor) {
                     try {
+                        assertEquals(1L, header.frameSequence)
+                        assertEquals(1L, header.viewportRevision)
                         val bitmap = RendererFrameTransport.readFrame(
                             header = header,
                             pixelStream = pixelStream,
                             expectedGeneration = session.documentGeneration,
                             maxWidth = 160,
                             maxHeight = 120,
+                            expectedFrameSequence = 1L,
+                            expectedViewportRevision = 1L,
                         )
                         try {
                             var foundRedPixel = false
@@ -116,6 +120,71 @@ class RendererIsolatedServiceTest {
             val streamResult = streamCompleted.get(40, TimeUnit.SECONDS)
             assertEquals(RendererStreamStatus.COMPLETE, streamResult.status)
             assertTrue("Host did not receive a rendered red text pixel.", frameReceived.get(10, TimeUnit.SECONDS))
+        } finally {
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedResourceResponseInsteadOfReportingSuccess() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                streamEnvelope(
+                    sequence = 2L,
+                    requestId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    sessionId = session.sessionId,
+                    generation = session.documentGeneration,
+                ).copy(messageType = RendererMessageType.DELIVER_RESOURCE_RESPONSE),
+                pipe[0],
+                1024,
+                5_000L,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.INVALID_REQUEST, result.status)
+        } finally {
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+            manager.close(session)
+        }
+    }
+
+    @Test
+    fun documentWithoutViewportOrFrameCallbackCannotReportComplete() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        val completed = CompletableFuture<StreamResult>()
+        val pipe = ParcelFileDescriptor.createPipe()
+
+        try {
+            session.service.receiveStream(
+                streamEnvelope(
+                    sequence = 2L,
+                    requestId = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    sessionId = session.sessionId,
+                    generation = session.documentGeneration,
+                ),
+                pipe[0],
+                1024,
+                5_000L,
+                streamCallback(completed),
+            )
+            pipe[0].close()
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use {
+                it.write("<html><body>not ready</body></html>".toByteArray(Charsets.UTF_8))
+            }
+            val result = completed.get(10, TimeUnit.SECONDS)
+            assertEquals(RendererStreamStatus.RENDER_ERROR, result.status)
         } finally {
             runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
