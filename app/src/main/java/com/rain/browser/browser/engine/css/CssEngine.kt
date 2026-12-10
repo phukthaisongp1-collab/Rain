@@ -297,7 +297,7 @@ class CssTokenizer(
 
     private fun isValidEscape(index: Int): Boolean =
         source.getOrNull(index) == '\\' &&
-            source.getOrNull(index + 1) !in listOf(null, '\n', '\r', '\u000C')
+            source.getOrNull(index + 1) !in listOf('\n', '\r', '\u000C')
 
     private fun isNameCodePoint(ch: Char?): Boolean =
         ch != null && (isNameStartCodePoint(ch) || ch.isCssDigit() || ch == '-')
@@ -521,7 +521,7 @@ class CssSelectorParser(private val source: String) {
 
     private fun isValidSelectorEscape(offset: Int): Boolean =
         source.getOrNull(offset) == '\\' &&
-            source.getOrNull(offset + 1) !in listOf(null, '\n', '\r', '\u000C')
+            source.getOrNull(offset + 1) !in listOf('\n', '\r', '\u000C')
 
     private fun wouldStartIdentifier(offset: Int): Boolean {
         val first = source.getOrNull(offset) ?: return false
@@ -962,7 +962,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
 
 private fun decodeSelectorEscape(source: String, start: Int): Pair<String, Int> {
     var index = start + 1
-    if (index >= source.length) throw CssParseException("Incomplete CSS escape.")
+    if (index >= source.length) return "\uFFFD" to index
     if (source[index].isCssHexDigit()) {
         val digits = StringBuilder()
         while (index < source.length && digits.length < 6 && source[index].isCssHexDigit()) {
