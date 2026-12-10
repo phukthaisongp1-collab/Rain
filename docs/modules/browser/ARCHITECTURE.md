@@ -909,3 +909,14 @@ This CI result validates the tested branch snapshot, not complete CSS Syntax Lev
 - Source commit: `fe6c0065e2b5dc5e1fc53d4f28fd6cd3910dd230`; test commit: `e25e3533835443e9d91c2175e85098f0537493e9`.
 - CI Run `48459955494` is pending validation; no pass is claimed for this snapshot yet.
 - This is not complete CSS Syntax Level 3 conformance. Unicode-range tokenization (where enabled), full component-value parsing and error recovery, broad conformance corpus testing and complete selector/property behavior remain open. B4 remains DOING; B5 must wait for B4 acceptance.
+
+
+## 38. B4 CSS string-token EOF recovery — 2026-12-10
+
+- The CSS tokenizer now returns a STRING token when an input string reaches EOF without a closing quote. An unescaped newline still terminates the token as BAD_STRING and is left for subsequent tokenization.
+- A backslash at EOF inside a string is consumed using CSS escaped-code-point handling and contributes U+FFFD to the token value.
+- Regression coverage distinguishes ordinary unterminated strings, escaped EOF, and BAD_STRING newline recovery. The CSS test file contains 44 authored test methods.
+- Source commit: `2deb9b79c0d066f8434424a60470c22e30d05d24`; final test commit: `2f019ac9e186caf189f63e76e37907c3d0387aea`.
+- Prior snapshot CI Run `48460060497` passed build/lint, JVM unit-test task, Android 16 instrumentation and 30-second install/launch smoke (PID `5142`; artifact ID `16360889192`). It predates this correction.
+- CI Run `48461560112` is the validation run for the corrected snapshot and was still in progress when this section was recorded. No result is inferred.
+- B4 remains DOING. Full CSS Syntax Level 3 conformance, component-value/block parsing and complete error recovery, broad WPT-derived coverage, complete selector/property semantics and integration are still open. B5 layout/rendering remains out of scope until B4 acceptance.
