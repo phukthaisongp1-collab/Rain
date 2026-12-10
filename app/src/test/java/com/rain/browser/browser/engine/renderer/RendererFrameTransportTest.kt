@@ -36,7 +36,7 @@ class RendererFrameTransportTest {
         }
         val executor = Executors.newSingleThreadExecutor()
         try {
-            val sent = RendererFrameTransport.dispatchFrame(source, 7L, callback, executor)
+            val transfer = RendererFrameTransport.dispatchFrame(source, 7L, callback, executor)
             val header = checkNotNull(receivedHeader.get())
             assertEquals(7L, header.documentGeneration)
             assertEquals(2, header.width)
@@ -58,7 +58,7 @@ class RendererFrameTransportTest {
             } finally {
                 received.recycle()
             }
-            sent.get(5, TimeUnit.SECONDS)
+            transfer.completion.get(5, TimeUnit.SECONDS)
         } finally {
             source.recycle()
             executor.shutdownNow()
