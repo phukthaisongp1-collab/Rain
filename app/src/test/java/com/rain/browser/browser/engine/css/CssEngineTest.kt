@@ -151,6 +151,13 @@ class CssEngineTest {
     }
 
     @Test
+    fun parserConsumesUnterminatedTrailingCommentsAtEof() {
+        assertTrue(parser.parseStylesheet("/* trailing comment").rules.isEmpty())
+        assertEquals("red", parser.parseDeclarations("color: red; /* trailing comment").single().value)
+        assertEquals(1, parser.parseStylesheet("p { color: red } /* trailing comment").rules.size)
+    }
+
+    @Test
     fun selectorCommentsAreRemovedWithoutAddingWhitespace() {
         val sheet = parser.parseStylesheet("div/**/span { color: red }")
         val selector = sheet.rules.single().selectors.single()
