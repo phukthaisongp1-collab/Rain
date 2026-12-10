@@ -195,6 +195,8 @@ class CssTokenizer(
                         index += 2
                     } else if (index + 1 < source.length && source[index + 1] == '\r') {
                         index += if (source.getOrNull(index + 2) == '\n') 3 else 2
+                    } else if (index + 1 < source.length && source[index + 1] == '\u000C') {
+                        index += 2
                     } else {
                         val escaped = consumeEscape(index)
                         value.append(escaped.first)
@@ -356,7 +358,8 @@ data class CssSelector(
     val specificity: CssSpecificity
 )
 
-class CssSelectorParser(private val source: String) {
+class CssSelectorParser(source: String) {
+    private val source = preprocessCssInput(source)
     private var index = 0
 
     fun parseSelectorList(): List<CssSelector> {
@@ -594,13 +597,16 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             val openIndex = findQualifiedRuleOpenBrace(tokens, tokenIndex)
             if (openIndex < 0) break
             val closeIndex = findMatchingBlockToken(tokens, openIndex)
-            if (closeIndex < 0) {
-                throw CssParseException("Unterminated CSS rule block at ${tokens[openIndex].offset}.")
-            }
+            val hasExplicitClose = closeIndex >= 0
+            val effectiveCloseIndex = if (hasExplicitClose) closeIndex else tokens.lastIndex
 
             val selectorStart = tokens[tokenIndex].offset
             val openOffset = tokens[openIndex].offset
-            val closeOffset = tokens[closeIndex].offset
+            val closeOffset = if (hasExplicitClose) {
+                tokens[effectiveCloseIndex].offset
+            } else {
+                normalizedSource.length
+            }
             val selectorText = stripComments(
                 normalizedSource.substring(selectorStart, openOffset)
             ).trimCssWhitespace()
@@ -612,12 +618,19 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
                 normalizedSource.substring(openOffset + 1, closeOffset)
             )
             if (selectorText.isNotEmpty() && declarations.isNotEmpty()) {
-                if (rules.size >= limits.maxRules) {
-                    throw CssParseException("CSS rule count exceeds configured limit.")
+                val selectors = try {
+                    CssSelectorParser(selectorText).parseSelectorList()
+                } catch (_: CssParseException) {
+                    emptyList()
                 }
-                rules += CssRule(CssSelectorParser(selectorText).parseSelectorList(), declarations, order++)
+                if (selectors.isNotEmpty()) {
+                    if (rules.size >= limits.maxRules) {
+                        throw CssParseException("CSS rule count exceeds configured limit.")
+                    }
+                    rules += CssRule(selectors, declarations, order++)
+                }
             }
-            tokenIndex = closeIndex + 1
+            tokenIndex = if (hasExplicitClose) effectiveCloseIndex + 1 else tokens.lastIndex
         }
         return CssStylesheet(rules)
     }
@@ -634,23 +647,65 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         for (segment in splitDeclarationSegments(input, tokens)) {
             val colon = findDeclarationColon(segment)
             if (colon <= 0) continue
-            val property = stripComments(segment.substring(0, colon)).trim().lowercase()
+            val rawProperty = stripComments(segment.substring(0, colon)).trimCssWhitespace()
+            val propertyTokens = CssTokenizer(rawProperty, limits.maxInputChars).tokenize()
+                .filter { it.type != CssTokenType.WHITESPACE && it.type != CssTokenType.EOF }
+            if (propertyTokens.size != 1 || propertyTokens.single().type != CssTokenType.IDENT) continue
+            val property = propertyTokens.single().value.asciiLowercase()
             if (property.isEmpty() || property.startsWith("--")) continue
-            var value = stripComments(segment.substring(colon + 1)).trim()
+
+            val rawValue = stripComments(segment.substring(colon + 1)).trimCssWhitespace()
+            if (rawValue.isEmpty()) continue
+            val (valueWithoutPriority, important) = removeImportantSuffix(rawValue)
+            val value = valueWithoutPriority.trimCssWhitespace()
             if (value.isEmpty()) continue
-            val important = IMPORTANT_SUFFIX.containsMatchIn(value)
-            if (important) value = value.replace(IMPORTANT_SUFFIX, "").trim()
             if (value.length > limits.maxValueChars) {
                 throw CssParseException("CSS declaration value exceeds configured character limit.")
             }
-            if (property.matches(Regex("-?[a-zA-Z_][a-zA-Z0-9_-]*"))) {
-                if (result.size >= limits.maxDeclarations) {
-                    throw CssParseException("CSS declaration count exceeds configured limit.")
-                }
-                result += CssDeclaration(property, value, important)
+            if (result.size >= limits.maxDeclarations) {
+                throw CssParseException("CSS declaration count exceeds configured limit.")
             }
+            result += CssDeclaration(property, value, important)
         }
         return result
+    }
+
+    private fun removeImportantSuffix(value: String): Pair<String, Boolean> {
+        val tokens = CssTokenizer(value, limits.maxInputChars).tokenize()
+        val significant = tokens.filter {
+            it.type != CssTokenType.WHITESPACE && it.type != CssTokenType.EOF
+        }
+        if (significant.size < 2) return value to false
+
+        val priority = significant.takeLast(2)
+        if (priority[0].type != CssTokenType.DELIM || priority[0].value != "!" ||
+            priority[1].type != CssTokenType.IDENT ||
+            !priority[1].value.equals("important", ignoreCase = true)
+        ) {
+            return value to false
+        }
+
+        val bangIndex = tokens.indexOf(priority[0])
+        if (!isTopLevelToken(tokens, bangIndex)) return value to false
+        return value.substring(0, priority[0].offset) to true
+    }
+
+    private fun isTopLevelToken(tokens: List<CssToken>, targetIndex: Int): Boolean {
+        var parentheses = 0
+        var brackets = 0
+        var braces = 0
+        for (index in 0 until targetIndex) {
+            when (tokens[index].type) {
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACKET -> brackets++
+                CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACE -> braces++
+                CssTokenType.CLOSE_BRACE -> braces = (braces - 1).coerceAtLeast(0)
+                else -> Unit
+            }
+        }
+        return parentheses == 0 && brackets == 0 && braces == 0
     }
 
     private fun skipIgnorableTokens(tokens: List<CssToken>, start: Int): Int {
@@ -953,9 +1008,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         return output.toString()
     }
 
-    companion object {
-        private val IMPORTANT_SUFFIX = Regex("""[ \t\n\r\f]*!important[ \t\n\r\f]*$""", RegexOption.IGNORE_CASE)
-    }
+}
 }
 
 private fun decodeSelectorEscape(source: String, start: Int): Pair<String, Int> {
