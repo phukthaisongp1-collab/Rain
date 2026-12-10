@@ -222,6 +222,32 @@ class CssEngineTest {
     }
 
     @Test
+    fun cssRevertFallsBackToInheritedOrInitialValueInSingleAuthorOriginProfile() {
+        val parent = HtmlElement("div")
+        val child = HtmlElement("p", mapOf("style" to "color: revert; margin: revert"))
+        val sheet = parser.parseStylesheet("div { color: purple }")
+        val engine = CssStyleEngine(listOf(sheet))
+        val parentStyle = engine.computeStyle(parent)
+        val childStyle = engine.computeStyle(child, parentStyle)
+        assertEquals("purple", childStyle["color"])
+        assertEquals("0", childStyle["margin"])
+    }
+
+    @Test
+    fun classAndAttributeWordMatchingUseCssWhitespaceOnly() {
+        val element = HtmlElement("div", mapOf(
+            "class" to "one\\u00A0two",
+            "data-words" to "one\\u00A0two"
+        ))
+        val engine = CssStyleEngine(emptyList())
+        fun matches(selector: String) =
+            engine.matchesSelector(CssSelectorParser(selector).parseSelectorList().single(), element)
+
+        assertFalse(matches(".two"))
+        assertFalse(matches("[data-words~=two]"))
+    }
+
+    @Test
     fun cascadeUsesImportanceSpecificityAndSourceOrder() {
         val root = HtmlElement("div", mapOf("id" to "target", "class" to "item"))
         val sheet = parser.parseStylesheet(
