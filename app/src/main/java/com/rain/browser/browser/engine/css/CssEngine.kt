@@ -44,8 +44,7 @@ class CssTokenizer(
                 }
                 source.startsWith("/*", index) -> {
                     val end = source.indexOf("*/", index + 2)
-                    if (end < 0) throw CssParseException("Unterminated CSS comment at $start.")
-                    index = end + 2
+                    index = if (end < 0) source.length else end + 2
                 }
                 source.startsWith("<!--", index) -> {
                     index += 4
