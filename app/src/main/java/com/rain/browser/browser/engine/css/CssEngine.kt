@@ -33,6 +33,8 @@ class CssTokenizer(
         this.source = preprocessCssInput(source)
     }
 
+    internal fun normalizedInput(): String = source
+
     fun tokenize(): List<CssToken> {
         val result = mutableListOf<CssToken>()
         var index = 0
@@ -576,30 +578,48 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         if (source.length > limits.maxInputChars) {
             throw CssParseException("CSS input exceeds configured character limit.")
         }
+        val tokenizer = CssTokenizer(source, limits.maxInputChars)
+        val tokens = tokenizer.tokenize()
+        val normalizedSource = tokenizer.normalizedInput()
         val rules = mutableListOf<CssRule>()
-        var index = 0
+        var tokenIndex = 0
         var order = 0
-        while (index < source.length) {
-            index = skipTrivia(source, index)
-            if (index >= source.length) break
-            if (source[index] == '@') {
-                index = skipAtRule(source, index)
+
+        while (tokenIndex < tokens.lastIndex) {
+            tokenIndex = skipIgnorableTokens(tokens, tokenIndex)
+            if (tokenIndex >= tokens.lastIndex) break
+            if (tokens[tokenIndex].type == CssTokenType.AT_KEYWORD) {
+                tokenIndex = skipAtRuleTokens(tokens, tokenIndex)
                 continue
             }
-            val open = findTopLevel(source, index, '{')
-            if (open < 0) break
-            val close = findMatchingBrace(source, open)
-            if (close < 0) throw CssParseException("Unterminated CSS rule block at $open.")
-            val selectorText = stripComments(source.substring(index, open)).trimCssWhitespace()
+
+            val openIndex = findQualifiedRuleOpenBrace(tokens, tokenIndex)
+            if (openIndex < 0) break
+            val closeIndex = findMatchingBlockToken(tokens, openIndex)
+            if (closeIndex < 0) {
+                throw CssParseException("Unterminated CSS rule block at ${tokens[openIndex].offset}.")
+            }
+
+            val selectorStart = tokens[tokenIndex].offset
+            val openOffset = tokens[openIndex].offset
+            val closeOffset = tokens[closeIndex].offset
+            val selectorText = stripComments(
+                normalizedSource.substring(selectorStart, openOffset)
+            ).trimCssWhitespace()
             if (selectorText.length > limits.maxSelectorChars) {
                 throw CssParseException("CSS selector exceeds configured character limit.")
             }
-            val declarations = parseDeclarations(source.substring(open + 1, close))
+
+            val declarations = parseDeclarations(
+                normalizedSource.substring(openOffset + 1, closeOffset)
+            )
             if (selectorText.isNotEmpty() && declarations.isNotEmpty()) {
-                if (rules.size >= limits.maxRules) throw CssParseException("CSS rule count exceeds configured limit.")
+                if (rules.size >= limits.maxRules) {
+                    throw CssParseException("CSS rule count exceeds configured limit.")
+                }
                 rules += CssRule(CssSelectorParser(selectorText).parseSelectorList(), declarations, order++)
             }
-            index = close + 1
+            tokenIndex = closeIndex + 1
         }
         return CssStylesheet(rules)
     }
@@ -608,9 +628,13 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         if (source.length > limits.maxInputChars) {
             throw CssParseException("CSS declaration input exceeds configured character limit.")
         }
+        val tokenizer = CssTokenizer(source, limits.maxInputChars)
+        val input = tokenizer.normalizedInput()
+        val tokens = tokenizer.tokenize()
         val result = mutableListOf<CssDeclaration>()
-        for (segment in splitTopLevel(source, ';')) {
-            val colon = findTopLevel(segment, 0, ':')
+
+        for (segment in splitDeclarationSegments(input, tokens)) {
+            val colon = findDeclarationColon(segment)
             if (colon <= 0) continue
             val property = stripComments(segment.substring(0, colon)).trim().lowercase()
             if (property.isEmpty() || property.startsWith("--")) continue
@@ -629,6 +653,120 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             }
         }
         return result
+    }
+
+    private fun skipIgnorableTokens(tokens: List<CssToken>, start: Int): Int {
+        var index = start
+        while (index < tokens.lastIndex && tokens[index].type in setOf(
+                CssTokenType.WHITESPACE, CssTokenType.CDO, CssTokenType.CDC
+            )
+        ) index++
+        return index
+    }
+
+    private fun findQualifiedRuleOpenBrace(tokens: List<CssToken>, start: Int): Int {
+        var parentheses = 0
+        var brackets = 0
+        for (index in start until tokens.lastIndex) {
+            when (tokens[index].type) {
+                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACKET -> brackets++
+                CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACE -> if (parentheses == 0 && brackets == 0) return index
+                CssTokenType.SEMICOLON, CssTokenType.CLOSE_BRACE ->
+                    if (parentheses == 0 && brackets == 0) return -1
+                else -> Unit
+            }
+        }
+        return -1
+    }
+
+    private fun findMatchingBlockToken(tokens: List<CssToken>, openIndex: Int): Int {
+        var depth = 0
+        for (index in openIndex until tokens.lastIndex) {
+            when (tokens[index].type) {
+                CssTokenType.OPEN_BRACE -> depth++
+                CssTokenType.CLOSE_BRACE -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+                else -> Unit
+            }
+        }
+        return -1
+    }
+
+    private fun skipAtRuleTokens(tokens: List<CssToken>, start: Int): Int {
+        var parentheses = 0
+        var brackets = 0
+        for (index in start + 1 until tokens.lastIndex) {
+            when (tokens[index].type) {
+                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACKET -> brackets++
+                CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
+                CssTokenType.SEMICOLON ->
+                    if (parentheses == 0 && brackets == 0) return index + 1
+                CssTokenType.OPEN_BRACE -> if (parentheses == 0 && brackets == 0) {
+                    val close = findMatchingBlockToken(tokens, index)
+                    return if (close < 0) tokens.lastIndex else close + 1
+                }
+                CssTokenType.CLOSE_BRACE ->
+                    if (parentheses == 0 && brackets == 0) return index + 1
+                else -> Unit
+            }
+        }
+        return tokens.lastIndex
+    }
+
+    private fun splitDeclarationSegments(source: String, tokens: List<CssToken>): List<String> {
+        val segments = mutableListOf<String>()
+        var segmentStart = 0
+        var parentheses = 0
+        var brackets = 0
+        var braces = 0
+        for (token in tokens) {
+            when (token.type) {
+                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACKET -> brackets++
+                CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACE -> braces++
+                CssTokenType.CLOSE_BRACE -> braces = (braces - 1).coerceAtLeast(0)
+                CssTokenType.SEMICOLON ->
+                    if (parentheses == 0 && brackets == 0 && braces == 0) {
+                        segments += source.substring(segmentStart, token.offset)
+                        segmentStart = token.offset + token.value.length
+                    }
+                CssTokenType.EOF -> break
+                else -> Unit
+            }
+        }
+        segments += source.substring(segmentStart)
+        return segments
+    }
+
+    private fun findDeclarationColon(segment: String): Int {
+        val tokens = CssTokenizer(segment, limits.maxInputChars).tokenize()
+        var parentheses = 0
+        var brackets = 0
+        var braces = 0
+        for (token in tokens) {
+            when (token.type) {
+                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACKET -> brackets++
+                CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
+                CssTokenType.OPEN_BRACE -> braces++
+                CssTokenType.CLOSE_BRACE -> braces = (braces - 1).coerceAtLeast(0)
+                CssTokenType.COLON ->
+                    if (parentheses == 0 && brackets == 0 && braces == 0) return token.offset
+                CssTokenType.EOF -> break
+                else -> Unit
+            }
+        }
+        return -1
     }
 
     private fun consumeEscapeEnd(text: String, start: Int): Int {
