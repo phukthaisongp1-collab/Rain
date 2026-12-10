@@ -413,6 +413,21 @@ class CssEngineTest {
     }
 
     @Test
+    fun attributeInvalidationRecomputesFollowingSiblingSelectors() {
+        val root = HtmlElement("div")
+        val previous = HtmlElement("p", mapOf("class" to "before"))
+        val target = HtmlElement("p", mapOf("class" to "target"))
+        root.appendChild(previous)
+        root.appendChild(target)
+        val engine = CssStyleEngine(listOf(parser.parseStylesheet(".before + .target { color: red }")))
+
+        assertEquals("red", engine.computeStyle(target)["color"])
+        previous.setAttribute("class", "after")
+        engine.invalidateAfterAttributeChange(previous)
+        assertEquals("black", engine.computeStyle(target)["color"])
+    }
+
+    @Test
     fun childListInvalidationRecomputesSiblingDependentStyles() {
         val root = HtmlElement("div")
         val previous = HtmlElement("p", mapOf("class" to "before"))
@@ -464,6 +479,20 @@ class CssEngineTest {
         val parentStyle = engine.computeStyle(parent)
         assertEquals("navy", engine.computeStyle(child, parentStyle)["color"])
         assertEquals("sans-serif", engine.computeStyle(child, parentStyle)["font-family"])
+    }
+
+    @Test
+    fun computedStyleProvidesInitialValuesAndIgnoresUnsupportedProperties() {
+        val sheet = parser.parseStylesheet(
+            "p { color: navy; width: 100px; unknown-property: value }"
+        )
+        val style = CssStyleEngine(listOf(sheet)).computeStyle(HtmlElement("p"))
+        assertEquals("navy", style["color"])
+        assertEquals("inline", style["display"])
+        assertEquals("transparent", style["background-color"])
+        assertEquals("serif", style["font-family"])
+        assertEquals(null, style["width"])
+        assertEquals(null, style["unknown-property"])
     }
 
     @Test
