@@ -65,14 +65,24 @@ object RendererFrameTransport {
 
         val pipe = ParcelFileDescriptor.createPipe()
         val result = CompletableFuture<Unit>()
-        try {
-            callback.onFrameReady(header, pipe[0])
-            pipe[0].close()
+        val callbackReadEnd = try {
+            ParcelFileDescriptor.dup(pipe[0].fileDescriptor)
         } catch (failure: Exception) {
             runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
             result.completeExceptionally(failure)
             return RendererFrameTransfer(result, null)
+        }
+        try {
+            // The callback owns this independent descriptor after a successful handoff.
+            callback.onFrameReady(header, callbackReadEnd)
+        } catch (failure: Exception) {
+            runCatching { callbackReadEnd.close() }
+            runCatching { pipe[1].close() }
+            result.completeExceptionally(failure)
+            return RendererFrameTransfer(result, null)
+        } finally {
+            runCatching { pipe[0].close() }
         }
 
         try {
