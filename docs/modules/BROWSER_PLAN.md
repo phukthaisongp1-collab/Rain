@@ -4,7 +4,7 @@
 - Active branch: `feature/browser-layout-renderer`
 - Base branch: `integration/core-s1-s9`
 - Product owner: project owner
-- Current direction: RAIN-owned Browser Engine, researched from Firefox and implemented independently.
+- Current direction: RAIN-owned Browser Engine with selectively reused, audited Mozilla Firefox source components; no GeckoView or whole-engine embedding.
 - Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
 
 ## 0. Source of truth and working rules
@@ -60,8 +60,8 @@ On 2026-12-09, the owner approved this direction:
 | Phase | Work | Status | Evidence / notes |
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
-| B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
-| B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
+| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
+| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Acceptance passed on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. Owner reaffirmed on 2026-12-10 that passing acceptance evidence means B3 is passed; post-update physical-device checks are tracked separately and do not downgrade or hold B3. See session reports #29–30 and ARCHITECTURE.md §32. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE | Scoped B4 acceptance completed on branch `feature/browser-css-engine`. Latest implementation/test commits: source `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`, tests `4c6281388a3d18db9b7129889adb8e5bde430c46`; 56 authored CSS `@Test` cases. CI Run `48501216073` completed SUCCESS for the exact test commit: lint, Debug APK build, JVM unit tests, KVM verification, Android 16 instrumentation, install/launch smoke and artifact upload all passed. Code review covered the approved tokenizer/parser, component values, selector profile, cascade, supported computed-style properties and explicit DOM invalidation APIs. See session report #45 and ARCHITECTURE.md §45. Known exclusions and integration boundaries are recorded; this is not a claim of complete CSS Syntax Level 3 or browser CSS conformance. |
 | B5 | Layout, text shaping, display list and first renderer | DOING | Latest branch HEAD `fdb58fc2049ba7008088d5458508fb583419838f`. Run `48541078536` (1728) failed: lint/Debug APK passed; 132 JVM tests, 1 failure (`wrapsThaiTextAtGraphemeBoundariesWithoutDroppingCharacters`, line 46); all 3 `RendererFrameTransportTest` cases passed; KVM and Android 16 instrumentation skipped. Artifact `16404540446`. Corrective attempt 2 resolved PFD round-trip but not Thai wrapping. Code audit found additional correctness gaps: `display:inline` cannot override semantic block defaults; `visibility:hidden` is incorrectly removed from layout; nested inline content is flattened; background placeholder matching can collide; frame header lacks required frame sequence/viewport revision; Browser Host UI presentation is not integrated. Thai grapheme fallback is not Thai dictionary line breaking and may split leading-vowel sequences; Paint width underestimation is the leading hypothesis for the current one-line CI failure, not yet proven. Firefox ZIP review confirms Android SurfaceTexture/Surface allocation and Binder ownership/death cleanup in Java frontend; Gecko layout/shaping source is native `libxul.so` and is not present as readable source. Architecture's RAIN PFD pixel-frame design is intentionally different from Firefox and is the correct project boundary. See report #50 and ARCHITECTURE.md §50. |
@@ -679,3 +679,32 @@ Browser must not know receiver implementation classes. Messages must be minimal,
   7. Pixel golden baselines, adversarial cancellation/backpressure coverage and target-device performance/memory measurements remain outstanding under B5 acceptance.
 - Firefox reference audit: the nested ARM64 APK contains 20 native libraries, including `libxul.so` (154,849,240 bytes). The supplied archive has no readable Gecko native layout/text-shaping source; those internals cannot be audited from this APK. Decompiled Android Java classes show Firefox's platform graphics bridge: `SurfaceAllocator` / `RemoteSurfaceAllocator` acquire and release per-client surface handles, register Binder death cleanup, and manage `GeckoSurfaceTexture` use counts; `GeckoSurface` parcels Android `Surface` objects; the GPU process owns compositor surfaces. This is evidence about Android surface lifecycle, not Gecko's internal layout algorithm. RAIN's PFD raw-pixel design differs intentionally and matches its own approved architecture §§21.5 and 23.3; do not replace it with Firefox's Surface design.
 - No application source was changed during this audit. No tests were removed/weakened, no workflow was bypassed, and no main/Release/Keystore/signing/App ID/version/PR state was changed. B5 remains DOING. The Thai wrapping issue is now at corrective attempt 2; the next source correction is attempt 3 and must address the measured-width/line-buffer problem without weakening the assertion. If that attempt fails, mark the issue BLOCKED under §3.
+
+
+## 11. Owner decision — selective Mozilla source reuse (2026-12-10)
+
+The owner explicitly approved changing the prior source policy: RAIN may now **copy and adapt selected source code from the official Mozilla Firefox source repository** to build RAIN Engine components. This supersedes the earlier blanket prohibition on copying, porting or adapting Mozilla source code in §1 and the earlier independent-reimplementation-only direction.
+
+The approved scope is selective source reuse, not embedding GeckoView, Gecko as a complete engine, or importing the complete Firefox application:
+- INSEE remains the RAIN JavaScript Engine component name. SpiderMonkey is an initial source candidate for review and possible integration; this is not yet a dependency or implementation approval.
+- SINGTO remains the RAIN Rendering Engine component name. WebRender is an initial rendering-backend candidate for review; it is not by itself a complete layout engine.
+- HTML parsing, CSS/style, layout, line breaking, graphics and other subsystems must be evaluated independently. No component is selected merely because it exists in Firefox.
+- Keep RAIN-owned APIs, Browser Host, process/security boundaries and module contracts. The existing PFD pixel-frame contract remains in force unless the owner separately approves a documented architecture change.
+- Do not copy decompiled APK code, Firefox UI/product assets, branding, icons or strings.
+- Audit every copied file's actual license header, adjacent license files, generated-source origin and dependency tree. Preserve notices and record source path, exact source commit, local modifications and required source availability. Do not assume the whole repository is uniformly MPL-2.0.
+- Exclude Glean, Nimbus, Adjust, Sentry, analytics and all browsing-data telemetry. Optional Mozilla features and transitive dependencies must be checked before adoption.
+- No Mozilla source has been copied into RAIN by this decision or by the initial source audit below.
+
+### Source baseline pinned for reproducible research
+
+- Official repository: https://github.com/mozilla-firefox/firefox
+- Audit baseline commit: `931381b1133c7a436c9a9c63fb8d6fd100f65b51` (2026-12-10)
+- This SHA pins the source snapshot used for the current study only. It does not mean every file at that revision is approved for reuse.
+
+### Phase impact
+
+- B1 and B2 are reopened as DOING for a focused source-reuse, per-file license, dependency, Android build and architecture compatibility review.
+- B3 and B4 retain their recorded acceptance evidence; do not silently rewrite or erase their history. Any later source substitution requires a separately documented impact/acceptance decision.
+- B5 remains DOING. Its Thai wrapping issue remains at corrective attempt 2; attempt 3 is not reset or waived. Do not weaken tests or bypass the attempt limit. Reassess B5's implementation against the source study before making another source change.
+- B6 must not begin until B5 is accepted as DONE.
+- No PR is opened or merged. No main-branch, workflow, script, dependency, updater, signing, version, release, tag or APK distribution changes are authorized by this decision alone.
