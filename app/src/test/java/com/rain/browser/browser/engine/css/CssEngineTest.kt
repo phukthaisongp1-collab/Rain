@@ -31,6 +31,12 @@ class CssEngineTest {
     }
 
     @Test
+    fun tokenizerTreatsNonAsciiDigitsAsNameCharactersNotNumberSyntax() {
+        val token = CssTokenizer("\u0661").tokenize().first()
+        assertEquals(CssTokenType.IDENT, token.type)
+    }
+
+    @Test
     fun tokenizerRecognizesEscapedIdentifierAfterLeadingHyphen() {
         val tokens = CssTokenizer("-\\31 foo -").tokenize()
         assertEquals(CssTokenType.IDENT, tokens[0].type)
