@@ -978,3 +978,73 @@ The owner has superseded the prior prohibition on copying Mozilla source. RAIN m
 5. Produce a per-file reuse manifest with license, source SHA, dependencies, build method, security review, local modifications and NOTICE/source-distribution obligations.
 6. Revise B2 architecture for the selected source components and native toolchain before changing application code.
 
+
+
+## 34. SpiderMonkey embedding and SWGL integration review — pass 1 (2026-12-10)
+
+### INSEE / SpiderMonkey — verified API and lifecycle constraints
+
+Source files inspected at `931381b1133c7a436c9a9c63fb8d6fd100f65b51`:
+- `js/src/moz.build` (blob `d03a55327d189fbe8d54db33ab92fbc6f7ac9cdf`)
+- `js/public/Initialization.h` (blob `26578b6efd93302376c40430d01646e694880e5e`)
+- `js/public/Context.h` (blob `2f2f0f202bea2ea0475ac0c8550fd89c4d95dda6`)
+- `js/public/Promise.h` (blob `564dee8caebec4a42f2d510c1e08aa8c822a23e3`)
+- `js/src/vm/JSContext.cpp` (blob `3da05465510b6e0ab8cfeaa11a7827dd958b1f7f`)
+
+Verified observations:
+1. `js/src/moz.build` declares `FINAL_LIBRARY = "js"`, distinct from Gecko's `xul` target. It exports the public JSAPI headers from `js/public`. This supports treating SpiderMonkey as a separable source subsystem, rather than copying isolated interpreter files.
+2. `JS_Init` must be called before any JSAPI use. The inspected header states that the library cannot currently be initialized, shut down and initialized again in the same process.
+3. `JS_NewContext` creates a context/runtime for a thread; the header states there must be exactly one JSContext per JS/Wasm thread. `JS_DestroyContext` must run on the thread that created it. The first context must be created single-threaded.
+4. Promise/microtask integration is an embedder responsibility. The current public header requires either async task callbacks or SpiderMonkey's internal job queue; if using internal queues, the embedder must call `js::RunJobs` on the JavaScript thread at appropriate times. Async tasks have explicit cancellation/shutdown APIs.
+5. SpiderMonkey is a JavaScript/WebAssembly engine, not a complete browser host. RAIN still owns DOM objects, WebIDL/browser bindings, HTML event loop integration, permissions, networking and web APIs not supplied by the JS engine itself.
+
+Implications for INSEE:
+- Initialize SpiderMonkey once in the isolated Renderer process, with a controlled startup path. Do not assume it can be restarted in-process after `JS_ShutDown`.
+- Define an explicit JS thread and create/destroy each JSContext on its owning thread. Tie context shutdown to page/process lifecycle and outstanding async-task cancellation.
+- Integrate Promise jobs with the RAIN HTML event loop. Do not drain microtasks at arbitrary coroutine or Binder callback boundaries.
+- The exact job-queue API is evolving; pin the source revision and test against that revision. Do not code against old examples without checking the current header.
+- JNI is a possible boundary between Kotlin Host/Renderer control and native INSEE, but no JNI ABI or implementation is approved yet.
+
+### SINGTO / WebRender + SWGL — verified source facts
+
+Additional source file inspected:
+- `gfx/wr/swgl/Cargo.toml` (blob `0455372e1fb136478e7c49d34fa0b3e8a16fac0c`).
+
+Verified observations:
+- Mozilla's governance documentation identifies SWGL as a software rasterizer used as a fallback backend for WebRender.
+- The SWGL crate manifest is MPL-2.0 and builds with a C/C++ build dependency plus generated GLSL-to-C++ and WebRender build support.
+- WebRender's `sw_compositor` feature enables `swgl`; WebRender's `gecko` feature enables Glean-related dependencies and must not be selected for RAIN.
+- WebRender's rendering pipeline consumes a display list and performs scene/frame preparation and raster/compositing. It does not replace HTML parsing, DOM, CSS cascade or CSS layout.
+- A software fallback exists upstream, but no evidence yet proves it can produce a host-readable bounded RGBA pixel stream on Android arm64 without a GPU Surface or other architecture change.
+
+Implications for SINGTO:
+- Study WebRender and SWGL together, not WebRender alone.
+- Keep the current RAIN PFD pixel-frame contract until an end-to-end Android proof demonstrates compatibility. Do not expose Android Surface/SurfaceControl or host GPU handles to the isolated Renderer without a separate owner decision.
+- Audit all Cargo workspace crates, build scripts, generated shader code, native C/C++ dependencies and license metadata. Avoid the `gecko` feature and any telemetry-bearing dependency path.
+- Treat WebRender as a candidate backend only. SINGTO still needs a compatible layout/display-list producer and RAIN-owned Android frame transport.
+
+### Evidence and unknowns
+
+**Verified facts**
+- SpiderMonkey's build metadata creates a distinct `js` library target and exports public JSAPI headers.
+- Its current public API imposes process initialization, thread-affine context lifecycle and explicit Promise job/microtask integration requirements.
+- SWGL is Mozilla's software rasterizer fallback for WebRender.
+- WebRender and SWGL are Rust/C++ build surfaces, not Kotlin-only modules.
+
+**Unknowns**
+- The exact SpiderMonkey shared/static library artifact and link configuration produced by the selected Android build profile.
+- The smallest supported SpiderMonkey source/build subset and its transitive third-party license inventory.
+- Whether SpiderMonkey's upstream Android aarch64 build can be reproduced with RAIN's available free CI runner and resource budget.
+- Whether a single SpiderMonkey runtime per isolated Renderer can support the intended per-page isolation and memory budgets without cross-page state leakage.
+- Whether WebRender+SWGL can be integrated as a Rust library and export deterministic bounded pixels compatible with the existing PFD contract.
+- Whether the WebRender crate's software path can avoid all direct GPU/surface ownership in the Renderer process.
+- Full Stylo/Servo and Gecko layout dependencies remain unreviewed.
+
+### Next pass
+
+1. Inspect SpiderMonkey Android build configuration, library outputs, public API examples, GC/memory controls, principals/realms and security-sensitive embedding hooks.
+2. Build a source-level inventory for WebRender/SWGL, including renderer creation, display-list serialization, render target/readback, threading and shutdown.
+3. Compare the WebRender/SWGL output path to RAIN architecture §§21.3, 21.5 and 23.3.
+4. Continue Stylo/Servo source-family review before deciding whether SINGTO needs source-derived layout/style components or retains RAIN layout.
+5. Produce an integration spike only after B2's exact source/toolchain/IPC contract is accepted. No application source or build configuration changed in this research pass.
+
