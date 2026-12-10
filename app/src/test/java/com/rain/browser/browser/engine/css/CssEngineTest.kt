@@ -527,6 +527,19 @@ class CssEngineTest {
     }
 
     @Test
+    fun childListInvalidationClearsCacheForRemovedNodes() {
+        val parent = HtmlElement("div")
+        val child = HtmlElement("span")
+        parent.appendChild(child)
+        val engine = CssStyleEngine(listOf(parser.parseStylesheet("div > span { color: red }")))
+
+        assertEquals("red", engine.computeStyle(child)["color"])
+        parent.removeChild(child)
+        engine.invalidateAfterChildListChange(parent)
+        assertEquals("black", engine.computeStyle(child)["color"])
+    }
+
+    @Test
     fun childListInvalidationClearsDescendantCache() {
         val root = HtmlElement("div")
         val child = HtmlElement("p")
