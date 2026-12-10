@@ -780,3 +780,9 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - RendererService now snapshots viewport and revision together, serializes viewport validation/update, increments a per-session frame sequence, rejects publication if the viewport revision changed during rendering, and passes sequence/revision to the PFD transport.
 - StreamTask timeout, cancellation and completion transitions now share a synchronized terminal-state decision. A timeout cannot overwrite a completed request, and a late completion reports the terminal status that actually won.
 - The current exact-HEAD CI must verify this correction. No AIDL method signature, PFD pixel format, process isolation or privileged-access boundary was changed.
+
+
+## 58. Frame header regression-test constructor update — 2026-12-11
+
+- CI Run `48667656515` passed Lint and Debug APK Build but failed Unit Test compilation. The test helper and arithmetic-overflow fixture still constructed `RendererFrameHeader` with the pre-v1 metadata constructor, omitting required `frameSequence` and `viewportRevision`. The production Parcelable and transport compiled successfully; this is a test-fixture migration error.
+- Both test constructors now supply deterministic sequence/revision values. Assertions and production validation remain unchanged. Re-run exact-HEAD CI before accepting.

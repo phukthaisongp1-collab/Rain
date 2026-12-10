@@ -57,6 +57,8 @@ class RendererFrameHeaderTest {
         assertThrows(ArithmeticException::class.java) {
             RendererFrameHeader(
                 documentGeneration = 4L,
+                frameSequence = 7L,
+                viewportRevision = 2L,
                 width = Int.MAX_VALUE,
                 height = Int.MAX_VALUE,
                 strideBytes = Int.MAX_VALUE,
@@ -180,6 +182,8 @@ class RendererFrameHeaderTest {
         bytes: Long = 40_000L,
     ) = RendererFrameHeader(
         documentGeneration = 4L,
+        frameSequence = 7L,
+        viewportRevision = 2L,
         width = width,
         height = height,
         strideBytes = stride,
