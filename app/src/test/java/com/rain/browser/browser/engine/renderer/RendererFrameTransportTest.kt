@@ -45,6 +45,10 @@ class RendererFrameTransportTest {
             assertEquals(2, header.height)
             assertEquals(RendererPixelFormat.RGBA_8888, header.pixelFormat)
 
+            // The fixture is smaller than the pipe capacity, so wait for the writer
+            // to finish before reading and surface any writer-side failure directly.
+            transfer.completion.get(5, TimeUnit.SECONDS)
+
             val received = RendererFrameTransport.readFrame(
                 header = header,
                 pixelStream = checkNotNull(receivedPipe.get()),
@@ -62,7 +66,6 @@ class RendererFrameTransportTest {
             } finally {
                 received.recycle()
             }
-            transfer.completion.get(5, TimeUnit.SECONDS)
         } finally {
             source.recycle()
             executor.shutdownNow()
