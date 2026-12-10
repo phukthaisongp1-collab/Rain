@@ -148,12 +148,12 @@ class CssEngineTest {
 
     @Test
     fun acceptsEscapedDigitAndDoubleHyphenIdentifiers() {
-        val element = HtmlElement("custom-tag", mapOf("id" to "123", "class" to "123"))
+        val element = HtmlElement("custom-tag", mapOf("id" to "123", "class" to "123 --custom-tag"))
         val engine = CssStyleEngine(emptyList())
         fun matches(selector: String) =
             engine.matchesSelector(CssSelectorParser(selector).parseSelectorList().single(), element)
 
-        assertTrue(matches("--custom-tag"))
+        assertTrue(matches(".--custom-tag"))
         assertTrue(matches("#\\31 23"))
         assertTrue(matches(".\\31 23"))
     }
