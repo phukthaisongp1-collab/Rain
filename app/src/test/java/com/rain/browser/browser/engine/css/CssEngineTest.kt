@@ -31,6 +31,14 @@ class CssEngineTest {
     }
 
     @Test
+    fun tokenizerRecognizesEscapedIdentifierAfterLeadingHyphen() {
+        val tokens = CssTokenizer("-\\31 foo -").tokenize()
+        assertEquals(CssTokenType.IDENT, tokens[0].type)
+        assertEquals("-1foo", tokens[0].value)
+        assertEquals(CssTokenType.DELIM, tokens[1].type)
+    }
+
+    @Test
     fun tokenizerDistinguishesFunctionsAndBadStrings() {
         val tokens = CssTokenizer("calc(100% - 2px) 'unterminated").tokenize()
         assertTrue(tokens.any { it.type == CssTokenType.FUNCTION && it.value == "calc" })
