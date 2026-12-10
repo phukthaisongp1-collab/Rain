@@ -936,3 +936,8 @@ The B4 CSS implementation now includes a bounded component-value parser over the
 Implementation commits: source `43a54e2341861bfb650c396f45874c8ce8bce1ab`; tests `74eb11a40a0528b31683bb0b5fa88b8a5a599282`.
 
 This is a scoped parser primitive, not a claim of full CSS Syntax Level 3 conformance. B4 still requires completed CI evidence and acceptance review of supported selector/cascade behavior, computed-style semantics and style invalidation. Pseudo-selectors, namespaces, conditional at-rule evaluation, custom properties/cascade layers, full property grammar and B5 layout/rendering remain excluded from this initial profile.
+
+
+## 41. B4 failed CI diagnosis — 2026-12-10
+
+Run `48481173715` failed at the JVM unit-test gate: two assertions had incorrect expected values. CSS string declaration values retain their quotes, and a selector that no longer matches exposes the supported initial `color: black` value. Both expectations were corrected in test-only commit `b54cb7ef4a6360d226962e15fccf1ff369db7269`. No production CSS code was changed for these failures. The corrected snapshot still requires a fresh CI run and the remaining B4 acceptance review; B4 is not closed.
