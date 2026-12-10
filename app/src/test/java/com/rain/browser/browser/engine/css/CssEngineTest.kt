@@ -204,6 +204,30 @@ class CssEngineTest {
     }
 
     @Test
+    fun stylesheetParserUsesTokenBoundariesForQuotedAndEscapedBraces() {
+        val sheet = parser.parseStylesheet(
+            """p { content: "};{"; color: red } #a\\{b { color: blue }"""
+        )
+        assertEquals(2, sheet.rules.size)
+
+        val content = sheet.rules[0].declarations.first { it.property == "content" }
+        assertEquals(""""};{"""", content.value)
+
+        val element = HtmlElement("div", mapOf("id" to "a{b"))
+        assertEquals("blue", CssStyleEngine(listOf(sheet)).computeStyle(element)["color"])
+    }
+
+    @Test
+    fun declarationParserUsesTokenNestingForFunctionAndBlockDelimiters() {
+        val declarations = parser.parseDeclarations(
+            """content: "left;middle:right}"; background: image-set(url("a;b:c}") 1x, url("d") 2x); color: green"""
+        )
+        assertEquals(3, declarations.size)
+        assertEquals("green", declarations.last().value)
+        assertTrue(declarations[1].value.contains("a;b:c}"))
+    }
+
+    @Test
     fun tokenizerIncludesEofInConfiguredTokenLimit() {
         assertThrows(CssParseException::class.java) {
             CssTokenizer("a", maxTokens = 1).tokenize()
