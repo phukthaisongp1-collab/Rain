@@ -1007,3 +1007,10 @@ The isolated Renderer now accepts a typed viewport update bound to the active pr
 The initial visual profile hides document metadata and script/style nodes. It does not execute script, access the network, load external resources, handle forms or claim arbitrary website compatibility. Existing E0 parser and B4 CSS scope limitations apply.
 
 Frame output uses a bounded writer executor and cancellable transfer handle. The active stream can cancel a frame transfer; renderer shutdown closes active streams and the frame writer executor. The host must still implement a real UI presentation adapter, and golden pixel baselines, adversarial lifecycle coverage and target-device measurements remain outstanding. The current Android Build workflow does not trigger on this feature branch, and it was not changed without separate approval.
+
+
+## 49. B5 implementation note — static document path and cancellable frame transfer (2026-12-10)
+
+The Renderer-side static document path is now connected: Host viewport updates are validated through the session envelope; bounded `LOAD_DOCUMENT` bytes are parsed with E0; inline style blocks feed B4; B5 layout/display commands feed software rasterization; and RGBA_8888 frame rows return through the AIDL PFD callback. The Host frame receiver validates the generation, geometry, stride, format and byte count before creating its bitmap.
+
+Frame delivery uses a bounded writer executor and a cancellable transfer handle. Stream cancellation and Renderer shutdown close the writer descriptor; frame transfer has a bounded deadline. This remains an initial local static-document implementation, not arbitrary web browsing. Host UI presentation, external resource loading, script execution, full CSS layout conformance, complete Thai shaping/line breaking, pixel goldens, adversarial cancellation tests and target-device measurements remain deferred.
