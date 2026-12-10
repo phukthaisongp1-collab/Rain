@@ -16,9 +16,26 @@ class CssEngineTest {
         assertTrue(tokens.any { it.type == CssTokenType.IDENT && it.value == "h1" })
         assertTrue(tokens.any { it.type == CssTokenType.HASH && it.value == "title" })
         assertTrue(tokens.any { it.type == CssTokenType.OPEN_BRACE })
-        assertTrue(tokens.any { it.type == CssTokenType.NUMBER && it.value == "12" })
+        assertTrue(tokens.any { it.type == CssTokenType.DIMENSION && it.value == "12px" })
         assertFalse(tokens.any { it.value.contains("note") })
         assertEquals(CssTokenType.EOF, tokens.last().type)
+    }
+
+
+    @Test
+    fun tokenizerRecognizesFunctionsPercentagesExponentNumbersAndEscapedNames() {
+        val tokens = CssTokenizer("width: 1.25e2px; opacity: .5; color: #\\72 ed;").tokenize()
+        assertTrue(tokens.any { it.type == CssTokenType.DIMENSION && it.value == "1.25e2px" })
+        assertTrue(tokens.any { it.type == CssTokenType.NUMBER && it.value == ".5" })
+        assertTrue(tokens.any { it.type == CssTokenType.HASH && it.value == "red" })
+    }
+
+    @Test
+    fun tokenizerDistinguishesFunctionsAndBadStrings() {
+        val tokens = CssTokenizer("calc(100% - 2px) 'unterminated").tokenize()
+        assertTrue(tokens.any { it.type == CssTokenType.FUNCTION && it.value == "calc" })
+        assertTrue(tokens.any { it.type == CssTokenType.PERCENTAGE && it.value == "100%" })
+        assertTrue(tokens.any { it.type == CssTokenType.BAD_STRING })
     }
 
     @Test
