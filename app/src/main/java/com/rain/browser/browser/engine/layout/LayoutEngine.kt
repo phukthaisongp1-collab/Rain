@@ -278,8 +278,13 @@ class LayoutEngine(
         allowDeterministicFallback: Boolean,
     ): Float {
         val measured = paint.measureText(fragment)
-        if (measured.isFinite() && measured > 0f) return measured
-        if (!allowDeterministicFallback) return 0f
+        if (!allowDeterministicFallback) {
+            return if (measured.isFinite() && measured > 0f) measured else 0f
+        }
+
+        // A finite positive platform measurement may still be implausibly small
+        // for Thai text in deterministic test environments. Preserve larger
+        // platform measurements while enforcing a conservative lower bound.
         val codePoints = fragment.codePoints().toArray()
         val baseCount = codePoints.count { codePoint ->
             val type = Character.getType(codePoint)
@@ -287,8 +292,10 @@ class LayoutEngine(
                 type != Character.COMBINING_SPACING_MARK.toInt() &&
                 type != Character.ENCLOSING_MARK.toInt() &&
                 codePoint != 0x200D
-        }
-        return max(textSize * 0.5f, textSize * baseCount.coerceAtLeast(1))
+        }.coerceAtLeast(1)
+        val minimumAdvance = textSize * 0.5f * baseCount
+        val platformAdvance = if (measured.isFinite() && measured > 0f) measured else 0f
+        return max(platformAdvance, minimumAdvance)
     }
 
     private fun displayFor(element: HtmlElement, style: CssComputedStyle): String {
