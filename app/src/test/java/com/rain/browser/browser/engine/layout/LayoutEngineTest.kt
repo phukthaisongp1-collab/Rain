@@ -144,6 +144,25 @@ class LayoutEngineTest {
         assertTrue(result.commands.none { it is DisplayCommand.DrawText })
     }
 
+    @Test
+    fun pixelGoldenPreservesSolidBackgroundAndCanvasPixels() {
+        val document = documentWithText("GOLDEN")
+        val css = CssParser().parseStylesheet("div { background-color: #FF0000; }")
+        val result = LayoutEngine(CssStyleEngine(listOf(css))).layout(
+            document,
+            LayoutViewport(widthPx = 64, heightPx = 48),
+        )
+        val bitmap = SoftwareRasterizer().rasterize(result)
+        try {
+            assertEquals(Color.RED, bitmap.getPixel(0, 0))
+            assertEquals(Color.WHITE, bitmap.getPixel(63, 47))
+            assertEquals(64, bitmap.width)
+            assertEquals(48, bitmap.height)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun documentWithText(value: String): HtmlDocument {
         val document = HtmlDocument()
         val html = HtmlElement("html")
