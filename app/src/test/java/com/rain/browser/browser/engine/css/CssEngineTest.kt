@@ -39,9 +39,11 @@ class CssEngineTest {
     }
 
     @Test
-    fun tokenizerRejectsUnterminatedStringsAndComments() {
-        assertThrows(CssParseException::class.java) { CssTokenizer("a { content: 'x }").tokenize() }
-        assertThrows(CssParseException::class.java) { CssTokenizer("/* missing").tokenize() }
+    fun tokenizerEmitsBadStringAndRecoversFromUnterminatedComment() {
+        val badString = CssTokenizer("a { content: 'x }").tokenize()
+        assertTrue(badString.any { it.type == CssTokenType.BAD_STRING })
+        val commentAtEof = CssTokenizer("/* missing").tokenize()
+        assertEquals(CssTokenType.EOF, commentAtEof.single().type)
     }
 
     @Test
