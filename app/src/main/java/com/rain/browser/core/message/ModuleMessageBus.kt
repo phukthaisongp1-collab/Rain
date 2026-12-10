@@ -23,6 +23,7 @@ sealed interface MessagePublishResult {
     data object Published : MessagePublishResult
     data object SenderNotRegistered : MessagePublishResult
     data object MessageTypeNotDeclared : MessagePublishResult
+    data object QueueFull : MessagePublishResult
 }
 
 /**
@@ -43,6 +44,10 @@ class ModuleMessageBus @Inject constructor(
     private val pendingMessages = MutableStateFlow<List<PendingMessage>>(emptyList())
     private val pendingLock = Mutex()
     private val nextMessageId = AtomicLong(0L)
+
+    private companion object {
+        const val MAX_PENDING_MESSAGES = 512
+    }
 
     /**
      * Publishes a message only when its runtime type is declared by the sender.
@@ -71,16 +76,23 @@ class ModuleMessageBus @Inject constructor(
             .toSet()
 
         if (receiverIds.isNotEmpty()) {
-            pendingLock.withLock {
-                pendingMessages.value = pendingMessages.value + PendingMessage(
-                    id = nextMessageId.incrementAndGet(),
-                    envelope = MessageEnvelope(
-                        senderModuleId = senderModuleId,
-                        message = message,
-                    ),
-                    awaitingReceiverIds = receiverIds,
-                )
+            val queued = pendingLock.withLock {
+                val current = pendingMessages.value
+                if (current.size >= MAX_PENDING_MESSAGES) {
+                    false
+                } else {
+                    pendingMessages.value = current + PendingMessage(
+                        id = nextMessageId.incrementAndGet(),
+                        envelope = MessageEnvelope(
+                            senderModuleId = senderModuleId,
+                            message = message,
+                        ),
+                        awaitingReceiverIds = receiverIds,
+                    )
+                    true
+                }
             }
+            if (!queued) return MessagePublishResult.QueueFull
         }
 
         return MessagePublishResult.Published
@@ -104,6 +116,8 @@ class ModuleMessageBus @Inject constructor(
         return flow {
             val deliveredMessageIds = mutableSetOf<Long>()
             pendingMessages.collect { pending ->
+                val pendingIds = pending.asSequence().map { it.id }.toSet()
+                deliveredMessageIds.retainAll(pendingIds)
                 pending.forEach { item ->
                     val matchesReceiver = receiverModuleId in item.awaitingReceiverIds
                     val matchesType = item.envelope.message::class == messageType
