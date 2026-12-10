@@ -989,3 +989,12 @@ The first implementation slice on `feature/browser-layout-renderer` adds:
 - Initial unit tests for geometry/text commands, Thai line wrapping, raster output and budget rejection.
 
 This is an implementation slice, not B5 acceptance. It does not implement full CSS formatting contexts, nested inline style preservation, word-break/white-space behavior, bidi, vertical writing, replaced elements, tables, floats, flex/grid, intrinsic sizing, images or accessibility geometry. It also does not yet connect document loading to RendererService or deliver pixel frames over PFD IPC to Browser Host. Pixel golden baselines and target-device measurements remain required. No new dependency or architecture/process privilege was added.
+
+
+## 47. B5 implementation note — bounded pixel-frame IPC (2026-12-10)
+
+The initial pixel-frame path now has a typed AIDL callback from the isolated Renderer to Browser Host. The Host registers its callback through the session manager. The Renderer publication entry point requires an initialized session and the active document generation. Pixel bytes travel over a PFD pipe and use explicit RGBA_8888 row encoding rather than relying on platform-native integer byte order.
+
+The Host receive utility validates the existing frame header against the expected generation, viewport dimensions and byte budget before allocating a bitmap. It requires tightly packed RGBA rows, reads the declared bytes exactly, rejects truncated and trailing data, and closes the received descriptor on both success and failure.
+
+Current caps: 4096 pixels per dimension and 32 MiB per frame. These are implementation safety caps, not device-derived performance budgets. The callback/transport is not yet connected to a completed document-render loop or Browser UI presentation. Timeout/cancellation/backpressure integration, pixel golden baselines, adversarial tests and target-device measurements remain outstanding. The Android Build workflow was not modified; this branch is not included in its push-trigger branch list, so CI has not run for this B5 snapshot.
