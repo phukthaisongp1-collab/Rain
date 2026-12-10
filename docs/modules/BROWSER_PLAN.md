@@ -558,3 +558,15 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - This is a new test-failure diagnosis and correction; rerun CI against the corrected test commit before treating the workflow gates as passed. Do not bypass, skip or weaken tests.
 - B4 remains DOING. A passing CI run alone will not establish full CSS Syntax Level 3 conformance or close B4; the remaining parser/tokenizer recovery, selector/cascade, computed-style and invalidation acceptance review is still required. B5 remains TODO.
 - No PR was merged, no main-branch update, Official APK, tag or Release was created. No Keystore, signing certificate, Application ID, version, updater or Release workflow change was made. Physical-device testing remains separate.
+
+
+## 42. Session report — 2026-12-10 (B4 corrected CI gates passed)
+
+- Corrected test commit: `b54cb7ef4a6360d226962e15fccf1ff369db7269`.
+- CI Run `48497547054`, attempt 2, completed with SUCCESS: https://github.com/phukthaisongp1-collab/Rain/actions/runs/48497547054
+- Confirmed successful steps: lint and Debug APK assembly; JVM unit tests (passed on test attempt 1); KVM version 12 installed and usable; Android API 36 instrumentation; install/launch smoke test; diagnostics artifact upload.
+- Android 16 smoke evidence: `SMOKE_RESULT=PASS`; process remained stable for 30 seconds with PID `4906`.
+- Artifact: `rain-android-build`, ID `16377687408`.
+- This CI result validates the workflow gates for the exact corrected snapshot only. It does not establish full CSS Syntax Level 3 conformance or close B4 by itself.
+- B4 remains DOING pending code-level acceptance review of tokenizer/parser recovery, selector/cascade supported-profile behavior, computed-style semantics and style invalidation. B5 remains TODO and must not start before B4 acceptance.
+- No PR merge, main update, Official APK, tag, Release, signing/Keystore, Application ID, version, updater or Release workflow changes were made. Physical-device testing remains separate.
