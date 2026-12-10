@@ -121,6 +121,7 @@ class CssTokenizer(
                 }
             }
         }
+        if (result.size >= maxTokens) throw CssParseException("CSS token count exceeds configured limit.")
         result += CssToken(CssTokenType.EOF, "", source.length)
         return result
     }
@@ -604,6 +605,25 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         return result
     }
 
+    private fun consumeEscapeEnd(text: String, start: Int): Int {
+        var index = start + 1
+        if (index >= text.length) return index
+        if (text[index].isCssHexDigit()) {
+            var digits = 0
+            while (index < text.length && digits < 6 && text[index].isCssHexDigit()) {
+                index++
+                digits++
+            }
+            if (index < text.length && text[index].isCssWhitespaceChar()) {
+                if (text[index] == '\r' && text.getOrNull(index + 1) == '\n') index++
+                index++
+            }
+            return index
+        }
+        if (text[index] == '\r' && text.getOrNull(index + 1) == '\n') return index + 2
+        return index + 1
+    }
+
     private fun skipTrivia(text: String, start: Int): Int {
         var index = start
         while (index < text.length) {
@@ -626,6 +646,8 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             if (quote != null) {
                 if (ch == '\\') index++
                 else if (ch == quote) quote = null
+            } else if (ch == '\\') {
+                index = consumeEscapeEnd(text, index) - 1
             } else when {
                 ch == '"' || ch == '\'' -> quote = ch
                 text.startsWith("/*", index) -> {
@@ -655,6 +677,8 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             if (quote != null) {
                 if (ch == '\\') index++
                 else if (ch == quote) quote = null
+            } else if (ch == '\\') {
+                index = consumeEscapeEnd(text, index) - 1
             } else when {
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
@@ -747,6 +771,9 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             } else if (ch == '"' || ch == '\'') {
                 quote = ch
                 output.append(ch)
+            } else if (ch == '\\') {
+                output.append(ch)
+                if (index + 1 < value.length) output.append(value[++index])
             } else if (value.startsWith("/*", index)) {
                 val end = value.indexOf("*/", index + 2)
                 if (end < 0) throw CssParseException("Unterminated CSS comment.")
