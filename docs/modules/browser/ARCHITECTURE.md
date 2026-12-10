@@ -941,3 +941,10 @@ This is a scoped parser primitive, not a claim of full CSS Syntax Level 3 confor
 ## 41. B4 failed CI diagnosis — 2026-12-10
 
 Run `48481173715` failed at the JVM unit-test gate: two assertions had incorrect expected values. CSS string declaration values retain their quotes, and a selector that no longer matches exposes the supported initial `color: black` value. Both expectations were corrected in test-only commit `b54cb7ef4a6360d226962e15fccf1ff369db7269`. No production CSS code was changed for these failures. The corrected snapshot still requires a fresh CI run and the remaining B4 acceptance review; B4 is not closed.
+
+
+## 42. B4 CI verification — 2026-12-10
+
+The corrected test snapshot `b54cb7ef4a6360d226962e15fccf1ff369db7269` passed CI Run `48497547054` (attempt 2). Lint/Debug APK assembly and JVM unit tests passed; KVM version 12 was usable; Android API 36 instrumentation and install/launch smoke passed. Smoke observation reported a stable process for 30 seconds (PID `4906`). Artifact ID: `16377687408`.
+
+This validates the CI workflow gates for this snapshot, not full CSS Syntax Level 3 conformance. B4 still requires code-level acceptance review; B5 must remain unstarted until that review is complete.
