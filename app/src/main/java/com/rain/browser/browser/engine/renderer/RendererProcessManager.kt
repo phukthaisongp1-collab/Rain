@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.IRendererFrameCallback
 import com.rain.browser.browser.engine.ipc.RendererMessageType
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
@@ -137,6 +138,11 @@ class RendererProcessManager(
             }
         }
         return result
+    }
+
+    fun setFrameCallback(session: RendererSession, callback: IRendererFrameCallback) {
+        check(!session.closed.get()) { "Renderer session is already closed." }
+        session.service.setFrameCallback(callback)
     }
 
     fun reconnect(previous: RendererSession): CompletableFuture<RendererSession> {
