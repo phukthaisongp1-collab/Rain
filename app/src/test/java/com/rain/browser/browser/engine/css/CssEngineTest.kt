@@ -90,7 +90,7 @@ class CssEngineTest {
 
         val escapedEof = CssTokenizer("'value\\").tokenize().first()
         assertEquals(CssTokenType.STRING, escapedEof.type)
-        assertEquals("value\\uFFFD", escapedEof.value)
+        assertEquals("value\uFFFD", escapedEof.value)
     }
 
     @Test
