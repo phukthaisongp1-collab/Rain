@@ -151,6 +151,17 @@ class CssEngineTest {
     }
 
     @Test
+    fun selectorCommentsAreRemovedWithoutAddingWhitespace() {
+        val sheet = parser.parseStylesheet("div/**/span { color: red }")
+        val selector = sheet.rules.single().selectors.single()
+        assertEquals(1, selector.compounds.size)
+        assertEquals(
+            "divspan",
+            (selector.compounds.single().selectors.single() as CssSimpleSelector.Type).name
+        )
+    }
+
+    @Test
     fun selectorWhitespaceUsesTheCssWhitespaceSet() {
         assertThrows(CssParseException::class.java) {
             CssSelectorParser("div\u000Bspan").parseSelectorList()
