@@ -238,6 +238,18 @@ class CssEngineTest {
     }
 
     @Test
+    fun tokenizerAndSelectorsReplaceEscapedEofWithReplacementCharacter() {
+        assertEquals("\uFFFD", CssTokenizer("\\").tokenize().first().value)
+        assertEquals("foo\uFFFD", CssTokenizer("foo\\").tokenize().first().value)
+        assertEquals("1foo\uFFFD", CssTokenizer("1foo\\").tokenize().first().value)
+        assertEquals("foo\uFFFD", CssTokenizer("url(foo\\").tokenize().first().value)
+
+        val selector = CssSelectorParser("#foo\\").parseSelectorList().single()
+        val element = HtmlElement("div", mapOf("id" to "foo\uFFFD"))
+        assertTrue(CssStyleEngine(emptyList()).matchesSelector(selector, element))
+    }
+
+    @Test
     fun tokenizerIncludesEofInConfiguredTokenLimit() {
         assertThrows(CssParseException::class.java) {
             CssTokenizer("a", maxTokens = 1).tokenize()
