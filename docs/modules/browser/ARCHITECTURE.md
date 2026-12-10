@@ -1119,3 +1119,18 @@ This section supplements §51 with constraints found by inspecting the pinned Mo
 
 B1 remains DOING until the source-family and license/dependency audit is complete. B2 remains DOING until the exact native build, source pin, JNI/FFI, thread/event-loop lifecycle, SWGL output path, PFD compatibility, telemetry-free configuration and resource budgets are documented and accepted. No source import, NDK/Rust/Gradle configuration, JNI code, or workflow/script change is made before that gate.
 
+
+
+## 53. SINGTO candidate readback path (2026-12-10)
+
+The pinned WebRender source exposes a renderer-thread pixel readback API, and Mozilla's binding calls it after rendering on the render thread. The Gecko integration can configure a native `SwCompositor` using SWGL when its software option is enabled.
+
+A candidate RAIN integration is therefore:
+1. Run one WebRender instance and its render thread inside the isolated Renderer process.
+2. Configure a software GL/SWGL backend, if Android arm64 support is proven.
+3. After the render call, read RGBA pixels on the required render thread into a bounded RAIN-owned buffer.
+4. Pass the pixels through the existing validated PFD frame transport.
+
+This does not yet prove that SWGL's final composed target is readable in the Android configuration or that it can run without a hardware surface. The next research/build spike must verify final-target readback, orientation/stride/alpha, deterministic golden output, thread/memory/performance budgets and multi-tab behavior. The Gecko `gfx/webrender_bindings` layer must not be copied wholesale; RAIN needs its own minimal FFI adapter.
+
+Until that proof and owner acceptance, the existing software raster/PFD implementation and no-Surface security boundary remain unchanged.
