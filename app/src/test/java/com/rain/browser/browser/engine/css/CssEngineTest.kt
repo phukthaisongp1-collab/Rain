@@ -43,6 +43,9 @@ class CssEngineTest {
         val tokens = CssTokenizer("a { background: url(image.png); mask: url(bad url); }").tokenize()
         assertTrue(tokens.any { it.type == CssTokenType.URL && it.value == "image.png" })
         assertTrue(tokens.any { it.type == CssTokenType.BAD_URL })
+        val quoted = CssTokenizer("background: url( \"image file.png\" );").tokenize()
+        assertTrue(quoted.any { it.type == CssTokenType.FUNCTION && it.value == "url" })
+        assertTrue(quoted.any { it.type == CssTokenType.STRING && it.value == "image file.png" })
     }
 
     @Test
