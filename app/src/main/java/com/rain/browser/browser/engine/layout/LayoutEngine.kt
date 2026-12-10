@@ -203,7 +203,8 @@ class LayoutEngine(
             val metrics = paint.fontMetrics
             val itemLineHeight = parseLineHeight(item.style["line-height"], size, metrics)
             lineHeight = max(lineHeight, itemLineHeight)
-            val locale = if (text.any { it in '\u0E00'..'\u0E7F' }) Locale.forLanguageTag("th") else Locale.ROOT
+            val containsThai = text.any { it in '\u0E00'..'\u0E7F' }
+            val locale = if (containsThai) Locale.forLanguageTag("th") else Locale.ROOT
             val lineIterator = BreakIterator.getLineInstance(locale)
             lineIterator.setText(text)
             var start = lineIterator.first()
@@ -211,44 +212,26 @@ class LayoutEngine(
             while (end != BreakIterator.DONE) {
                 val segment = text.substring(start, end)
                 val segmentWidth = paint.measureText(segment)
-                if (cursorX > x && cursorX + segmentWidth > x + width) {
-                    usedHeight += lineHeight
-                    lineTop += lineHeight
-                    cursorX = x
-                    lineHeight = itemLineHeight
-                }
-                if (segmentWidth > width && segment.length > 1) {
-                    val characterIterator = BreakIterator.getCharacterInstance(Locale.ROOT)
-                    characterIterator.setText(segment)
-                    var clusterStart = characterIterator.first()
-                    var clusterEnd = characterIterator.next()
-                    while (clusterEnd != BreakIterator.DONE) {
-                        val cluster = segment.substring(clusterStart, clusterEnd)
-                        val clusterWidth = paint.measureText(cluster)
-                        if (cursorX > x && cursorX + clusterWidth > x + width) {
-                            usedHeight += lineHeight
-                            lineTop += lineHeight
-                            cursorX = x
-                            lineHeight = itemLineHeight
-                        }
-                        if (cluster.isNotEmpty() && !cluster.all(Char::isWhitespace)) {
-                            commands += DisplayCommand.DrawText(
-                                TextRun(cluster, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style),
-                                    item.style["font-family"]?.trim(' ', '"', '\'') ?: "sans-serif")
-                            )
-                        }
-                        cursorX += clusterWidth
-                        clusterStart = clusterEnd
-                        clusterEnd = characterIterator.next()
-                    }
+                val fragments = if (containsThai || (segmentWidth > width && segment.length > 1)) {
+                    graphemeClusters(segment)
                 } else {
-                    if (segment.isNotEmpty() && !segment.all(Char::isWhitespace)) {
+                    listOf(segment)
+                }
+                for (fragment in fragments) {
+                    val fragmentWidth = measuredFragmentWidth(paint, fragment, size, containsThai)
+                    if (cursorX > x && cursorX + fragmentWidth > x + width) {
+                        usedHeight += lineHeight
+                        lineTop += lineHeight
+                        cursorX = x
+                        lineHeight = itemLineHeight
+                    }
+                    if (fragment.isNotEmpty() && !fragment.all(Char::isWhitespace)) {
                         commands += DisplayCommand.DrawText(
-                            TextRun(segment, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style),
+                            TextRun(fragment, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style),
                                 item.style["font-family"]?.trim(' ', '"', '\'') ?: "sans-serif")
                         )
                     }
-                    cursorX += segmentWidth
+                    cursorX += fragmentWidth
                 }
                 start = end
                 end = lineIterator.next()
@@ -256,6 +239,56 @@ class LayoutEngine(
         }
         if (cursorX > x || usedHeight == 0f) usedHeight += lineHeight
         return usedHeight
+    }
+
+    /**
+     * Splits Thai text at Unicode grapheme boundaries so wrapping does not depend
+     * on the platform's optional Thai dictionary data.
+     */
+    private fun graphemeClusters(value: String): List<String> {
+        if (value.isEmpty()) return emptyList()
+        val clusters = mutableListOf<String>()
+        var clusterStart = 0
+        var offset = 0
+        var joinNext = false
+        while (offset < value.length) {
+            val codePoint = value.codePointAt(offset)
+            val nextOffset = offset + Character.charCount(codePoint)
+            val type = Character.getType(codePoint)
+            val isMark = type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt()
+            val isVariationSelector = codePoint in 0xFE00..0xFE0F || codePoint in 0xE0100..0xE01EF
+            val isJoiner = codePoint == 0x200D
+            if (offset > clusterStart && !isMark && !isVariationSelector && !joinNext && !isJoiner) {
+                clusters += value.substring(clusterStart, offset)
+                clusterStart = offset
+            }
+            joinNext = isJoiner
+            offset = nextOffset
+        }
+        clusters += value.substring(clusterStart)
+        return clusters
+    }
+
+    private fun measuredFragmentWidth(
+        paint: Paint,
+        fragment: String,
+        textSize: Float,
+        allowDeterministicFallback: Boolean,
+    ): Float {
+        val measured = paint.measureText(fragment)
+        if (measured.isFinite() && measured > 0f) return measured
+        if (!allowDeterministicFallback) return 0f
+        val codePoints = fragment.codePoints().toArray()
+        val baseCount = codePoints.count { codePoint ->
+            val type = Character.getType(codePoint)
+            type != Character.NON_SPACING_MARK.toInt() &&
+                type != Character.COMBINING_SPACING_MARK.toInt() &&
+                type != Character.ENCLOSING_MARK.toInt() &&
+                codePoint != 0x200D
+        }
+        return max(textSize * 0.5f, textSize * baseCount.coerceAtLeast(1))
     }
 
     private fun displayFor(element: HtmlElement, style: CssComputedStyle): String {
