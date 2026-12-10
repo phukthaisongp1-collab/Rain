@@ -255,6 +255,67 @@ class CssEngineTest {
     }
 
     @Test
+    fun cascadeResolvesSpecificityAndEqualSpecificitySourceOrder() {
+        val element = HtmlElement("p", mapOf("id" to "target", "class" to "item"))
+        val specificitySheet = parser.parseStylesheet(
+            "p { color: black } .item { color: blue } #target { color: green }"
+        )
+        assertEquals("green", CssStyleEngine(listOf(specificitySheet)).computeStyle(element)["color"])
+
+        val orderSheet = parser.parseStylesheet(
+            ".item { color: blue } .item { color: red }"
+        )
+        assertEquals("red", CssStyleEngine(listOf(orderSheet)).computeStyle(element)["color"])
+    }
+
+    @Test
+    fun importantStylesheetDeclarationOutranksNonImportantInlineStyle() {
+        val element = HtmlElement("p", mapOf("style" to "color: orange"))
+        val sheet = parser.parseStylesheet("p { color: blue !important }")
+        assertEquals("blue", CssStyleEngine(listOf(sheet)).computeStyle(element)["color"])
+    }
+
+    @Test
+    fun matchesAllSupportedAttributeOperatorsAndUniversalSelector() {
+        val element = HtmlElement("div", mapOf(
+            "data-words" to "one two three",
+            "data-lang" to "en-US",
+            "data-prefix" to "prefix-value",
+            "data-suffix" to "value-suffix",
+            "data-substring" to "x-value-y"
+        ))
+        val engine = CssStyleEngine(emptyList())
+        listOf(
+            "*",
+            "[data-words~=two]",
+            "[data-lang|=en]",
+            "[data-prefix^=prefix]",
+            "[data-suffix$=suffix]",
+            "[data-substring*=value]"
+        ).forEach { selector ->
+            assertTrue(selector, engine.matchesSelector(
+                CssSelectorParser(selector).parseSelectorList().single(),
+                element
+            ))
+        }
+    }
+
+    @Test
+    fun childListInvalidationRecomputesSiblingDependentStyles() {
+        val root = HtmlElement("div")
+        val previous = HtmlElement("p", mapOf("class" to "before"))
+        val target = HtmlElement("p", mapOf("class" to "target"))
+        root.appendChild(previous)
+        root.appendChild(target)
+        val engine = CssStyleEngine(listOf(parser.parseStylesheet(".before + .target { color: red }")))
+
+        assertEquals("red", engine.computeStyle(target)["color"])
+        root.removeChild(previous)
+        engine.invalidateAfterChildListChange(root)
+        assertEquals(null, engine.computeStyle(target)["color"])
+    }
+
+    @Test
     fun cascadeUsesImportanceSpecificityAndSourceOrder() {
         val root = HtmlElement("div", mapOf("id" to "target", "class" to "item"))
         val sheet = parser.parseStylesheet(
