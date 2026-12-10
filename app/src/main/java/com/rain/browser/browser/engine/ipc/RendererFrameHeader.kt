@@ -43,39 +43,62 @@ data class RendererFrameHeader(
         }
     }
 
-    private constructor(parcel: Parcel) : this(
+    private constructor(
+        parcel: Parcel,
+        objectEnd: Int,
+    ) : this(
         documentGeneration = parcel.readLong(),
         width = parcel.readInt(),
         height = parcel.readInt(),
         strideBytes = parcel.readInt(),
         pixelFormat = RendererPixelFormat.fromWireCode(parcel.readInt()),
         byteCount = parcel.readLong(),
-    )
+    ) {
+        require(parcel.dataPosition() <= objectEnd) {
+            "Frame header fields exceed the declared Parcel size."
+        }
+    }
 
     override fun writeToParcel(destination: Parcel, flags: Int) {
+        val sizePosition = destination.dataPosition()
+        destination.writeInt(0)
         destination.writeLong(documentGeneration)
         destination.writeInt(width)
         destination.writeInt(height)
         destination.writeInt(strideBytes)
         destination.writeInt(pixelFormat.wireCode)
         destination.writeLong(byteCount)
+        val endPosition = destination.dataPosition()
+        destination.setDataPosition(sizePosition)
+        destination.writeInt(endPosition - sizePosition)
+        destination.setDataPosition(endPosition)
     }
 
     override fun describeContents(): Int = 0
 
     companion object {
+        private const val MIN_PARCEL_SIZE = 36
+        private const val MAX_PARCEL_SIZE = 64
+
         @JvmField
         val CREATOR: Parcelable.Creator<RendererFrameHeader> =
             object : Parcelable.Creator<RendererFrameHeader> {
                 override fun createFromParcel(source: Parcel): RendererFrameHeader {
-                    if (source.dataAvail() > 64) {
-                        throw RendererProtocolViolation("Frame header exceeds its fixed Parcel limit.")
-                    }
+                    val startPosition = source.dataPosition()
                     return try {
-                        RendererFrameHeader(source).also {
-                            if (source.dataAvail() != 0) {
-                                throw RendererProtocolViolation("Frame header contains trailing data.")
+                        val parcelableSize = source.readInt()
+                        if (parcelableSize < MIN_PARCEL_SIZE || parcelableSize > MAX_PARCEL_SIZE) {
+                            throw RendererProtocolViolation("Frame header Parcel size is outside the allowed range.")
+                        }
+                        val objectEnd = Math.addExact(startPosition, parcelableSize)
+                        if (objectEnd > source.dataSize()) {
+                            throw RendererProtocolViolation("Frame header Parcel is truncated.")
+                        }
+                        RendererFrameHeader(source, objectEnd).also {
+                            if (source.dataPosition() > objectEnd) {
+                                throw RendererProtocolViolation("Frame header fields exceed the declared Parcel size.")
                             }
+                            source.setDataPosition(objectEnd)
                         }
                     } catch (failure: RendererProtocolViolation) {
                         throw failure
