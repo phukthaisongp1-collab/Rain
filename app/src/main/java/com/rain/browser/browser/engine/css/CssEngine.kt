@@ -5,15 +5,21 @@ import com.rain.browser.browser.engine.html.HtmlNode
 import java.util.IdentityHashMap
 
 enum class CssTokenType {
-    IDENT, AT_KEYWORD, HASH, STRING, NUMBER, WHITESPACE,
+    IDENT, FUNCTION, AT_KEYWORD, HASH, STRING, BAD_STRING, URL, BAD_URL,
+    NUMBER, PERCENTAGE, DIMENSION, WHITESPACE,
     COLON, SEMICOLON, COMMA, OPEN_BRACE, CLOSE_BRACE,
-    OPEN_BRACKET, CLOSE_BRACKET, OPEN_PAREN, CLOSE_PAREN, DELIM, EOF
+    OPEN_BRACKET, CLOSE_BRACKET, OPEN_PAREN, CLOSE_PAREN,
+    CDO, CDC, DELIM, EOF
 }
 
 data class CssToken(val type: CssTokenType, val value: String, val offset: Int)
 
 class CssParseException(message: String) : IllegalArgumentException(message)
 
+/**
+ * Bounded CSS tokenizer implementing the core CSS Syntax tokenization rules
+ * needed by the initial RAIN CSS profile.
+ */
 class CssTokenizer(
     private val source: String,
     private val maxInputChars: Int = 1_048_576,
@@ -32,51 +38,64 @@ class CssTokenizer(
             val start = index
             val ch = source[index]
             when {
-                ch.isWhitespace() -> {
-                    while (index < source.length && source[index].isWhitespace()) index++
+                ch.isCssWhitespace() -> {
+                    while (index < source.length && source[index].isCssWhitespace()) index++
                     result += CssToken(CssTokenType.WHITESPACE, source.substring(start, index), start)
                 }
-                ch == '/' && source.getOrNull(index + 1) == '*' -> {
-                    index += 2
-                    val end = source.indexOf("*/", index)
+                source.startsWith("/*", index) -> {
+                    val end = source.indexOf("*/", index + 2)
                     if (end < 0) throw CssParseException("Unterminated CSS comment at $start.")
                     index = end + 2
                 }
+                source.startsWith("<!--", index) -> {
+                    index += 4
+                    result += CssToken(CssTokenType.CDO, "<!--", start)
+                }
+                source.startsWith("-->", index) -> {
+                    index += 3
+                    result += CssToken(CssTokenType.CDC, "-->", start)
+                }
                 ch == '"' || ch == '\'' -> {
-                    val quote = ch
-                    index++
-                    val value = StringBuilder()
-                    while (index < source.length && source[index] != quote) {
-                        if (source[index] == '\\' && index + 1 < source.length) {
+                    val parsed = consumeString(index)
+                    index = parsed.second
+                    result += CssToken(parsed.third, parsed.first, start)
+                }
+                ch == '@' && wouldStartIdentifier(index + 1) -> {
+                    val parsed = consumeName(index + 1)
+                    index = parsed.second
+                    result += CssToken(CssTokenType.AT_KEYWORD, parsed.first, start)
+                }
+                ch == '#' && (isNameCodePoint(source.getOrNull(index + 1)) ||
+                    isValidEscape(index + 1)) -> {
+                    val parsed = consumeName(index + 1)
+                    index = parsed.second
+                    result += CssToken(CssTokenType.HASH, parsed.first, start)
+                }
+                wouldStartNumber(index) -> {
+                    val number = consumeNumber(index)
+                    index = number.second
+                    when {
+                        index < source.length && source[index] == '%' -> {
                             index++
+                            result += CssToken(CssTokenType.PERCENTAGE, number.first + "%", start)
                         }
-                        value.append(source[index++])
+                        wouldStartIdentifier(index) -> {
+                            val unit = consumeName(index)
+                            index = unit.second
+                            result += CssToken(CssTokenType.DIMENSION, number.first + unit.first, start)
+                        }
+                        else -> result += CssToken(CssTokenType.NUMBER, number.first, start)
                     }
-                    if (index >= source.length) throw CssParseException("Unterminated CSS string at $start.")
-                    index++
-                    result += CssToken(CssTokenType.STRING, value.toString(), start)
                 }
-                ch == '@' -> {
-                    index++
-                    val nameStart = index
-                    while (index < source.length && isNameChar(source[index])) index++
-                    result += CssToken(CssTokenType.AT_KEYWORD, source.substring(nameStart, index), start)
-                }
-                ch == '#' -> {
-                    index++
-                    val nameStart = index
-                    while (index < source.length && isNameChar(source[index])) index++
-                    result += CssToken(CssTokenType.HASH, source.substring(nameStart, index), start)
-                }
-                ch.isDigit() || (ch == '.' && source.getOrNull(index + 1)?.isDigit() == true) -> {
-                    index++
-                    while (index < source.length && (source[index].isDigit() || source[index] == '.')) index++
-                    result += CssToken(CssTokenType.NUMBER, source.substring(start, index), start)
-                }
-                isNameStart(ch) || ch == '-' -> {
-                    index++
-                    while (index < source.length && isNameChar(source[index])) index++
-                    result += CssToken(CssTokenType.IDENT, source.substring(start, index), start)
+                wouldStartIdentifier(index) -> {
+                    val name = consumeName(index)
+                    index = name.second
+                    if (index < source.length && source[index] == '(') {
+                        index++
+                        result += CssToken(CssTokenType.FUNCTION, name.first, start)
+                    } else {
+                        result += CssToken(CssTokenType.IDENT, name.first, start)
+                    }
                 }
                 else -> {
                     index++
@@ -100,10 +119,137 @@ class CssTokenizer(
         return result
     }
 
-    private fun isNameStart(ch: Char) = ch.isLetter() || ch == '_' || ch.code >= 0x80
-    private fun isNameChar(ch: Char) = isNameStart(ch) || ch.isDigit() || ch == '-'
-}
+    private fun consumeString(start: Int): Triple<String, Int, CssTokenType> {
+        val quote = source[start]
+        val value = StringBuilder()
+        var index = start + 1
+        while (index < source.length) {
+            val ch = source[index]
+            when {
+                ch == quote -> return Triple(value.toString(), index + 1, CssTokenType.STRING)
+                ch == '\n' || ch == '\r' || ch == '\u000C' ->
+                    return Triple(value.toString(), index, CssTokenType.BAD_STRING)
+                ch == '\\' -> {
+                    if (index + 1 >= source.length) {
+                        index++
+                    } else if (source[index + 1] == '\n') {
+                        index += 2
+                    } else if (source[index + 1] == '\r') {
+                        index += if (source.getOrNull(index + 2) == '\n') 3 else 2
+                    } else {
+                        val escaped = consumeEscape(index)
+                        value.append(escaped.first)
+                        index = escaped.second
+                    }
+                }
+                else -> {
+                    value.append(ch)
+                    index++
+                }
+            }
+        }
+        return Triple(value.toString(), index, CssTokenType.BAD_STRING)
+    }
 
+    private fun consumeName(start: Int): Pair<String, Int> {
+        val value = StringBuilder()
+        var index = start
+        while (index < source.length) {
+            val ch = source[index]
+            when {
+                isNameCodePoint(ch) -> {
+                    value.append(ch)
+                    index++
+                }
+                isValidEscape(index) -> {
+                    val escaped = consumeEscape(index)
+                    value.append(escaped.first)
+                    index = escaped.second
+                }
+                else -> return value.toString() to index
+            }
+        }
+        return value.toString() to index
+    }
+
+    private fun consumeEscape(start: Int): Pair<String, Int> {
+        var index = start + 1
+        if (index >= source.length) return "\uFFFD" to index
+        if (source[index].isHexDigit()) {
+            val digits = StringBuilder()
+            while (index < source.length && digits.length < 6 && source[index].isHexDigit()) {
+                digits.append(source[index++])
+            }
+            if (index < source.length && source[index].isCssWhitespace()) {
+                if (source[index] == '\r' && source.getOrNull(index + 1) == '\n') index++
+                index++
+            }
+            val codePoint = digits.toString().toIntOrNull(16) ?: 0xFFFD
+            val safeCodePoint = if (codePoint == 0 || codePoint > 0x10FFFF ||
+                codePoint in 0xD800..0xDFFF) 0xFFFD else codePoint
+            return String(Character.toChars(safeCodePoint)) to index
+        }
+        val codePoint = source.codePointAt(index)
+        return String(Character.toChars(codePoint)) to (index + Character.charCount(codePoint))
+    }
+
+    private fun consumeNumber(start: Int): Pair<String, Int> {
+        var index = start
+        if (source[index] == '+' || source[index] == '-') index++
+        while (index < source.length && source[index].isDigit()) index++
+        if (index + 1 < source.length && source[index] == '.' && source[index + 1].isDigit()) {
+            index += 2
+            while (index < source.length && source[index].isDigit()) index++
+        }
+        if (index < source.length && (source[index] == 'e' || source[index] == 'E')) {
+            var exponent = index + 1
+            if (exponent < source.length && (source[exponent] == '+' || source[exponent] == '-')) exponent++
+            if (exponent < source.length && source[exponent].isDigit()) {
+                index = exponent + 1
+                while (index < source.length && source[index].isDigit()) index++
+            }
+        }
+        return source.substring(start, index) to index
+    }
+
+    private fun wouldStartNumber(index: Int): Boolean {
+        val first = source.getOrNull(index) ?: return false
+        val second = source.getOrNull(index + 1)
+        val third = source.getOrNull(index + 2)
+        return when {
+            first == '+' || first == '-' -> second?.isDigit() == true ||
+                (second == '.' && third?.isDigit() == true)
+            first == '.' -> second?.isDigit() == true
+            else -> first.isDigit()
+        }
+    }
+
+    private fun wouldStartIdentifier(index: Int): Boolean {
+        val first = source.getOrNull(index) ?: return false
+        val second = source.getOrNull(index + 1)
+        return when (first) {
+            '-' -> second == '-' || isNameStartCodePoint(second) || isValidEscape(index)
+            '\\' -> isValidEscape(index)
+            else -> isNameStartCodePoint(first)
+        }
+    }
+
+    private fun isValidEscape(index: Int): Boolean =
+        source.getOrNull(index) == '\\' &&
+            source.getOrNull(index + 1) !in listOf(null, '\n', '\r', '\u000C')
+
+    private fun isNameCodePoint(ch: Char?): Boolean =
+        ch != null && (isNameStartCodePoint(ch) || ch.isDigit() || ch == '-')
+
+    private fun isNameStartCodePoint(ch: Char?): Boolean =
+        ch != null && (ch.isLetter() || ch == '_' || ch.code >= 0x80)
+
+    private fun Char.isCssWhitespace(): Boolean = this == ' ' || this == '\n' ||
+        this == '\t' || this == '\r' || this == '\u000C'
+
+    private fun Char.isHexDigit(): Boolean = this in '0'..'9' ||
+        this in 'a'..'f' || this in 'A'..'F'
+}
 data class CssDeclaration(val property: String, val value: String, val important: Boolean)
 
 data class CssStylesheet(val rules: List<CssRule>)
