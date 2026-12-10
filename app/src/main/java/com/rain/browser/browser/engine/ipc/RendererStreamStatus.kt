@@ -11,6 +11,7 @@ object RendererStreamStatus {
     const val BUSY = 4
     const val INVALID_REQUEST = 5
     const val TIMEOUT = 6
+    const val RENDER_ERROR = 7
 
     const val MAX_STREAM_BYTES = 1 * 1024 * 1024
     const val MAX_STREAM_TIMEOUT_MILLIS = 60_000L
