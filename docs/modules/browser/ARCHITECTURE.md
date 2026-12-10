@@ -998,3 +998,12 @@ The initial pixel-frame path now has a typed AIDL callback from the isolated Ren
 The Host receive utility validates the existing frame header against the expected generation, viewport dimensions and byte budget before allocating a bitmap. It requires tightly packed RGBA rows, reads the declared bytes exactly, rejects truncated and trailing data, and closes the received descriptor on both success and failure.
 
 Current caps: 4096 pixels per dimension and 32 MiB per frame. These are implementation safety caps, not device-derived performance budgets. The callback/transport is not yet connected to a completed document-render loop or Browser UI presentation. Timeout/cancellation/backpressure integration, pixel golden baselines, adversarial tests and target-device measurements remain outstanding. The Android Build workflow was not modified; this branch is not included in its push-trigger branch list, so CI has not run for this B5 snapshot.
+
+
+## 48. B5 implementation note — first isolated static-document render path (2026-12-10)
+
+The isolated Renderer now accepts a typed viewport update bound to the active protocol session and document generation. For a bounded `LOAD_DOCUMENT` stream, it parses local HTML with the existing E0 parser, collects inline `style` blocks, computes styles with the B4 CSS engine, creates the initial B5 layout/display list, rasterizes an ARGB_8888 bitmap and sends RGBA_8888 rows to the Host over the registered PFD callback.
+
+The initial visual profile hides document metadata and script/style nodes. It does not execute script, access the network, load external resources, handle forms or claim arbitrary website compatibility. Existing E0 parser and B4 CSS scope limitations apply.
+
+Frame output uses a bounded writer executor and cancellable transfer handle. The active stream can cancel a frame transfer; renderer shutdown closes active streams and the frame writer executor. The host must still implement a real UI presentation adapter, and golden pixel baselines, adversarial lifecycle coverage and target-device measurements remain outstanding. The current Android Build workflow does not trigger on this feature branch, and it was not changed without separate approval.
