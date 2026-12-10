@@ -1,7 +1,7 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: B2 DONE; B3 DONE for the scoped E0 bootstrap and verification acceptance — final CI Run `48418280171` passed on 2026-12-10; see §32.
+- Status: B2 DONE; B3 DONE for the scoped E0 bootstrap and verification acceptance — CI Run `48418280171` passed; B4 DONE for the approved initial CSS Engine profile — CI Run `48501216073` passed; see §§32 and 45.
 - Owner decision: 2026-12-09 — RAIN will build its own Browser Engine; Firefox is a reference for capabilities and behavior, not a source-code base.
 - Related research: `ENGINE_RESEARCH.md`
 - B3 code is limited to the owner-approved isolated Renderer bootstrap and E0 parser/DOM proof of concept. No new production dependency is approved.
@@ -955,3 +955,22 @@ This validates the CI workflow gates for this snapshot, not full CSS Syntax Leve
 A detached element is no longer reachable by traversing the former parent's subtree. Clearing only that subtree can leave the detached element's cached style based on selectors that depended on its former ancestor or sibling context. `invalidateAfterChildListChange(parent)` therefore clears the complete style cache. This is a conservative correctness choice for the current API, which receives the parent but not a snapshot of removed children. The regression test removes a `span` that matched `div > span` and verifies that its style is recomputed to the initial value.
 
 Source commit: `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`; test commit: `4c6281388a3d18db9b7129889adb8e5bde430c46`; CI Run `48501216073` is pending. The change does not add automatic DOM mutation observation: the Browser/DOM integration must continue to call explicit invalidation methods. B4 remains DOING until the current CI result and the remaining approved acceptance review are complete. No B5 work is authorized by this correction.
+
+
+## 45. B4 CSS Engine acceptance closeout — 2026-12-10
+
+B4 is accepted as DONE for the owner-approved initial CSS Engine scope. The accepted branch snapshot is source commit `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c` plus test commit `4c6281388a3d18db9b7129889adb8e5bde430c46` on `feature/browser-css-engine`.
+
+CI Run `48501216073` completed successfully for the exact test commit. The workflow job completed lint, Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation, install/launch smoke and diagnostics artifact upload. The CSS test file contains 56 authored test cases.
+
+Acceptance review:
+- Tokenization and preprocessing cover the implemented CSS Syntax profile, including comments, CSS escapes, strings and EOF recovery, numeric/dimension/percentage tokens, URL tokens, CDO/CDC, and bounded token/input handling.
+- Stylesheet/declaration parsing uses token boundaries and nesting-aware delimiter handling. The bounded component-value parser represents nested functions/simple blocks and malformed EOF closure state.
+- Selector matching covers the approved type, universal, ID, class and attribute selectors and the four approved combinators. Specificity, attribute operators, malformed selectors and unsupported pseudo-selectors are tested.
+- Cascade coverage includes specificity, source order, importance, inline style and the implemented CSS-wide keyword behavior within the single author-origin model.
+- Computed-style coverage is intentionally limited to the explicit supported-property table and its initial/inherited values.
+- Invalidation coverage includes attribute changes, sibling-dependent effects, child-list changes and detached-node cache clearing.
+
+This closeout does not assert complete CSS Syntax Module Level 3 conformance or complete browser CSS support. Deferred/excluded capabilities remain: optional Unicode-range tokenization and broad WPT conformance coverage; pseudo-classes/elements; namespaces; conditional at-rule evaluation; custom properties and cascade layers; complete property grammar, shorthand expansion and variable substitution; full computed-value resolution and multi-origin cascade; automatic DOM mutation observation; and integration with layout/renderer. At-rules are currently skipped. Callers must explicitly invoke the style invalidation APIs after DOM mutations.
+
+B5 remains the next phase and is not included in this B4 acceptance. No PR was opened or merged; no main-branch, dependency, build/workflow, release, signing, updater or APK distribution changes were made. Physical-device testing remains a separate post-update record.
