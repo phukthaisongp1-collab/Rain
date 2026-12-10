@@ -1,15 +1,12 @@
 package com.rain.browser.browser.engine.layout
 
 import android.graphics.Color
-import androidx.test.core.app.ApplicationProvider
 import com.rain.browser.browser.engine.css.CssParser
 import com.rain.browser.browser.engine.css.CssStyleEngine
 import com.rain.browser.browser.engine.html.HtmlDocument
 import com.rain.browser.browser.engine.html.HtmlElement
 import com.rain.browser.browser.engine.html.HtmlText
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
