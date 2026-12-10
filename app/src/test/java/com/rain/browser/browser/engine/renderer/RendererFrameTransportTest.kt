@@ -74,6 +74,37 @@ class RendererFrameTransportTest {
     }
 
     @Test
+    fun cancellingFrameTransferClosesThePipeAndCancelsWriterCompletion() {
+        val source = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        val receivedPipe = AtomicReference<ParcelFileDescriptor>()
+        val callback = object : IRendererFrameCallback.Stub() {
+            override fun onFrameReady(header: RendererFrameHeader, pixelStream: ParcelFileDescriptor) {
+                receivedPipe.set(pixelStream)
+            }
+        }
+        try {
+            val transfer = RendererFrameTransport.dispatchFrame(
+                bitmap = source,
+                documentGeneration = 1L,
+                frameSequence = 1L,
+                viewportRevision = 1L,
+                callback = callback,
+                writerExecutor = java.util.concurrent.Executor { },
+            )
+            transfer.cancel()
+
+            assertTrue(transfer.completion.isCancelled)
+            val readEnd = checkNotNull(receivedPipe.get())
+            ParcelFileDescriptor.AutoCloseInputStream(readEnd).use { input ->
+                assertEquals(-1, input.read())
+            }
+        } finally {
+            source.recycle()
+            receivedPipe.get()?.let { runCatching { it.close() } }
+        }
+    }
+
+    @Test
     fun rejectsStaleGenerationBeforeReadingFrameBytes() {
         val pipe = ParcelFileDescriptor.createPipe()
         pipe[1].close()
