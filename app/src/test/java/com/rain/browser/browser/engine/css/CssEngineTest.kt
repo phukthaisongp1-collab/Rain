@@ -35,7 +35,8 @@ class CssEngineTest {
         val tokens = CssTokenizer("-\\31 foo -").tokenize()
         assertEquals(CssTokenType.IDENT, tokens[0].type)
         assertEquals("-1foo", tokens[0].value)
-        assertEquals(CssTokenType.DELIM, tokens[1].type)
+        assertEquals(CssTokenType.WHITESPACE, tokens[1].type)
+        assertEquals(CssTokenType.DELIM, tokens[2].type)
     }
 
     @Test
