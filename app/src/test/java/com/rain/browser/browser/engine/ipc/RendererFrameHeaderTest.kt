@@ -83,6 +83,7 @@ class RendererFrameHeaderTest {
     fun rejectsUnknownPixelFormatAndMalformedParcel() {
         val unknown = Parcel.obtain()
         try {
+            unknown.writeInt(36)
             unknown.writeLong(4L)
             unknown.writeInt(100)
             unknown.writeInt(100)
@@ -106,6 +107,35 @@ class RendererFrameHeaderTest {
             }
         } finally {
             malformed.recycle()
+        }
+
+        val truncated = Parcel.obtain()
+        try {
+            truncated.writeInt(36)
+            truncated.writeLong(4L)
+            truncated.setDataPosition(0)
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererFrameHeader.CREATOR.createFromParcel(truncated)
+            }
+        } finally {
+            truncated.recycle()
+        }
+    }
+
+    @Test
+    fun parcelRoundTripPreservesFollowingAidlArgument() {
+        val expected = header()
+        val followingArgument = 0x5241494E
+        val parcel = Parcel.obtain()
+        try {
+            expected.writeToParcel(parcel, 0)
+            parcel.writeInt(followingArgument)
+            parcel.setDataPosition(0)
+
+            assertEquals(expected, RendererFrameHeader.CREATOR.createFromParcel(parcel))
+            assertEquals(followingArgument, parcel.readInt())
+        } finally {
+            parcel.recycle()
         }
     }
 
