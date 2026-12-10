@@ -25,7 +25,6 @@ import com.rain.browser.browser.engine.layout.SoftwareRasterizer
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
@@ -36,10 +35,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Minimal isolated-process endpoint for the RAIN-owned Renderer.
+ * Isolated-process endpoint for the initial RAIN static-document Renderer.
  *
- * This bootstrap exposes protocol and bounded stream lifecycle operations only.
- * It does not load pages, access the network, access app storage, or use Core.
+ * It parses bounded HTML/CSS, computes the approved initial layout profile,
+ * rasterizes software frames and returns pixels through a bounded PFD callback.
+ * It has no direct network, app-storage or Core access.
  */
 class RendererService : Service() {
 
