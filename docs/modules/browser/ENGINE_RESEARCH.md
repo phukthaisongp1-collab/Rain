@@ -3,14 +3,14 @@
 - Project: RAIN Browser
 - Research branch: `feature/browser-firefox-parity`
 - Status: DOING — archive-wide audit completed; subsystem source study remains in progress
-- Owner direction (2026-12-09): build a RAIN-owned Browser Engine from the ground up; Firefox is a study/reference target, not a codebase to copy.
+- Owner direction (2026-12-10): build a RAIN-owned Browser Engine with selectively reused and adapted source components from the official Mozilla Firefox repository; do not embed GeckoView or the complete Gecko engine.
 - Runtime target: on-device Android execution. RAIN does not require its own server; online pages still communicate with their origin servers.
 - No application code, Gradle files, manifest, workflows, scripts, signing, updater, or release configuration changed by this research.
 
 ## 1. Research rules
 
 1. Study Firefox's product behavior, architecture, interfaces, source organization, tests, and relevant standards.
-2. Implement RAIN independently. Do not copy, translate, rename, adapt, or paste decompiled Firefox code or Mozilla UI assets into RAIN.
+2. Selective source reuse from the official Mozilla repository is now owner-approved (2026-12-10), subject to per-file license, dependency, security and integration review. Decompiled APK code and Mozilla product/UI assets remain prohibited.
 3. Treat the supplied archive as a static, decompiled APK snapshot. It is not the original Mozilla source checkout and does not prove runtime behavior.
 4. Use official Mozilla source documentation and the corresponding public source tree to understand native engine internals that are absent from the APK decompilation.
 5. Record facts, hypotheses, and unknowns separately. Do not claim complete understanding or Firefox parity without evidence.
@@ -901,3 +901,80 @@ B1 may therefore be marked DONE as a research phase with the above limits explic
 - Accessibility architecture: https://firefox-source-docs.mozilla.org/accessible/Architecture.html
 - Android product/build/testing: https://firefox-source-docs.mozilla.org/mobile/android/fenix.html and https://firefox-source-docs.mozilla.org/contributing/build/building_mobile_firefox.html
 - Android accessibility guidance: https://firefox-source-docs.mozilla.org/mobile/android/shared/android/accessibility_guide.html
+
+
+## 33. Owner-approved selective source reuse — pinned source audit (2026-12-10)
+
+### Decision and scope
+
+The owner has superseded the prior prohibition on copying Mozilla source. RAIN may copy and adapt selected source components from the official Firefox source tree. This does not authorize GeckoView, complete Gecko/libxul embedding, the complete Fenix application, unreviewed dependencies, or use of decompiled APK source/assets.
+
+- Official source repository: https://github.com/mozilla-firefox/firefox
+- Pinned audit commit: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
+- The pin is a reproducible research baseline, not a blanket approval of all source files at that revision.
+- No source code has yet been copied into the RAIN repository.
+
+### Source files inspected at the pinned revision
+
+| Candidate / file | Observed facts | Initial RAIN assessment |
+|---|---|---|
+| `js/src/moz.build` | MPL-2.0 header; exports a broad public JSAPI header surface from `js/public`; SpiderMonkey is built as a dedicated JS subsystem with its own tests and Rust subdirectory. | Strong initial candidate for INSEE integration study. Must audit the complete JSAPI, build flags, runtime dependencies, memory/thread model, Android ABI and JNI boundary. |
+| `js/public/Initialization.h` | MPL-2.0; exposes initialization/shutdown APIs. | Candidate public embedding API; exact lifecycle and process/thread ownership need an integration design. |
+| `js/public/Context.h` | MPL-2.0; documents one JSContext per JS/Wasm thread, JSContext/JSRuntime ownership and thread-affine destruction; first initialization/context creation must be single-threaded. | Important constraint for INSEE scheduling and isolated Renderer lifecycle. |
+| `gfx/wr/webrender/Cargo.toml` | WebRender 0.62.0, Rust 2018, MPL-2.0; default feature is `static_freetype`; optional `gecko` feature enables `firefox-on-glean` and `glean`; `sw_compositor` enables `swgl`. | Candidate backend for SINGTO, not a full layout engine. Glean-related feature must not be enabled. Software output, Android GPU requirements, native packaging and transitive licenses need verification. |
+| `gfx/wr/Cargo.toml` | WebRender is part of a Cargo workspace with examples, API, wrench and shell members; workspace patches and dependencies are declared at the root. | Not a standalone source folder that can simply be copied. Need a minimal, audited build graph and exact feature set. |
+| `parser/html/nsHtml5Tokenizer.cpp` | File header is MIT, not MPL-2.0; file says it is generated and directs maintainers to edit `Tokenizer.java` and regenerate. | Potential HTML parser source family, but this generated file cannot be treated as a self-contained parser. Must inspect generator, tree builder, generated tables, paired classes and full MIT notice before reuse. |
+| `parser/html/moz.build` | MPL-2.0 build file lists tokenizer, tree-builder, stream-parser and supporting sources; final target is `xul`; includes DOM-related local headers. | Parser is coupled to Gecko build/DOM infrastructure. A minimal source subset and replacement adapter would require a separate dependency and behavior audit. |
+| `intl/lwbrk/LineBreaker.cpp` | MPL-2.0; uses ICU4X line-break iterators plus Mozilla types such as `nsTArray`, `nsThreadUtils`, `CheckedInt` and `ClearOnShutdown`. | Useful algorithm/integration reference; not directly portable as one file. Audit ICU4X version/license and remove Gecko-only lifecycle/types if adapting. |
+| `layout/moz.build` | MPL-2.0; includes style, base, generic, forms, tables, SVG, IPC, MathML, painting and printing subdirectories; final target is `xul`. | Gecko layout is deeply integrated. Do not cherry-pick isolated layout files without tracing frame, DOM, style, IPC and graphics dependencies. |
+
+### Verified build and architecture facts
+
+- Mozilla's official SpiderMonkey build guide documents an Android `aarch64-linux-android` target and an Android NDK-based build path. This establishes upstream build-target support, not yet a successful RAIN/JNI integration.
+- Mozilla's Rendering Overview describes a pipeline from DOM/style to Gecko frame tree and display list, then a serialized WebRender display list and GPU rendering path. WebRender therefore supplies a rendering backend, not the entire HTML/CSS/layout pipeline.
+- The WebRender source README describes it as a Rust GPU-based 2D renderer and identifies OpenGL use. Its software compositor feature is visible in the pinned Cargo manifest, but Android software-frame output compatible with RAIN's existing PFD contract has not yet been demonstrated.
+- Mozilla's source tree uses file-level licensing. The top-level `LICENSE` points to `toolkit/content/license.html`; individual source headers can carry different terms. The inspected HTML tokenizer is MIT while the inspected JSAPI, WebRender, layout build and line-break files carry MPL-2.0 headers. These examples are not a complete license inventory.
+
+### Preliminary component map
+
+| RAIN component | Firefox candidate | Status |
+|---|---|---|
+| INSEE — JavaScript Engine | SpiderMonkey public JSAPI + required runtime/build sources | Candidate; no import approved yet |
+| SINGTO — Rendering Engine | WebRender backend, with RAIN-owned integration and the existing layout/paint contracts reviewed separately | Candidate; no import approved yet |
+| HTML parser | Gecko HTML5 parser source family | Candidate for source-family study; generated MIT file and Gecko coupling require further review |
+| CSS/style | Stylo/Servo style sources and Gecko integration | Not yet assessed at source-file/dependency level |
+| Layout | Gecko `layout/` | High coupling to `xul`; no port decision |
+| Thai line breaking | Gecko `intl/lwbrk` and ICU4X | Algorithm candidate; wrapper is not standalone |
+| Networking | Necko `netwerk/` | No port decision; security and Gecko coupling require separate audit |
+
+### Facts, hypotheses and unknowns
+
+**Facts**
+- The official source snapshot is pinned to `931381b1133c7a436c9a9c63fb8d6fd100f65b51`.
+- SpiderMonkey has public C/C++ embedding headers and an upstream Android aarch64 build guide.
+- WebRender is Rust-based, has an MPL-2.0 manifest, an optional Glean-related feature and a software-compositor feature.
+- The inspected HTML tokenizer source is generated and carries an MIT notice.
+- The inspected parser, layout and line-break build units are integrated into Gecko's `xul` target.
+
+**Hypotheses**
+- SpiderMonkey is likely the most direct Mozilla source candidate for INSEE because it exposes an embedding API and upstream Android aarch64 build instructions. Actual suitability depends on the full dependency/build graph, runtime behavior, JNI and resource measurements.
+- WebRender may be usable as a SINGTO backend if its API can be integrated without violating RAIN's process isolation and PFD frame contract. This has not been proven.
+
+**Unknown / not yet verified**
+- Exact minimum native toolchain and Android API requirements for a RAIN-specific SpiderMonkey build.
+- Whether SpiderMonkey can be built reproducibly with the current free CI runner and packaged within the app's resource limits.
+- Exact JNI bridge design, JSContext lifecycle per Renderer, GC pressure, thread scheduling and security behavior.
+- Whether WebRender's software compositor can produce a deterministic, bounded pixel stream compatible with RAIN's current PFD contract on Android arm64.
+- Full transitive dependency licenses, binary sizes, build times, CVE posture and telemetry-free feature configuration for either candidate.
+- Complete source-family dependency graphs and generator requirements for HTML parser, Stylo, layout and ICU4X.
+- Whether any candidate requires changes to the existing architecture contracts. Such changes must be explicitly documented and approved before implementation.
+
+### Immediate next research steps
+
+1. Complete SpiderMonkey public API and Android aarch64 build/dependency audit.
+2. Complete WebRender API, backend, software compositor and Android integration audit.
+3. Trace the HTML parser generator and dependency closure; compare source family behavior with the existing E0 parser.
+4. Study Stylo, layout and line breaking source families and classify which pieces can be separated from Gecko.
+5. Produce a per-file reuse manifest with license, source SHA, dependencies, build method, security review, local modifications and NOTICE/source-distribution obligations.
+6. Revise B2 architecture for the selected source components and native toolchain before changing application code.
+
