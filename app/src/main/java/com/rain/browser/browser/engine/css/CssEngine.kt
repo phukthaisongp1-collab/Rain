@@ -1039,7 +1039,6 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
     }
 
 }
-}
 
 private fun decodeSelectorEscape(source: String, start: Int): Pair<String, Int> {
     var index = start + 1
