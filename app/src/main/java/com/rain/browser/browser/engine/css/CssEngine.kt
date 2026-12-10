@@ -669,7 +669,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         var brackets = 0
         for (index in start until tokens.lastIndex) {
             when (tokens[index].type) {
-                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN -> parentheses++
                 CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
                 CssTokenType.OPEN_BRACKET -> brackets++
                 CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
@@ -702,7 +702,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         var brackets = 0
         for (index in start + 1 until tokens.lastIndex) {
             when (tokens[index].type) {
-                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN -> parentheses++
                 CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
                 CssTokenType.OPEN_BRACKET -> brackets++
                 CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
@@ -728,7 +728,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         var braces = 0
         for (token in tokens) {
             when (token.type) {
-                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN -> parentheses++
                 CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
                 CssTokenType.OPEN_BRACKET -> brackets++
                 CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
@@ -754,7 +754,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
         var braces = 0
         for (token in tokens) {
             when (token.type) {
-                CssTokenType.OPEN_PAREN -> parentheses++
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN -> parentheses++
                 CssTokenType.CLOSE_PAREN -> parentheses = (parentheses - 1).coerceAtLeast(0)
                 CssTokenType.OPEN_BRACKET -> brackets++
                 CssTokenType.CLOSE_BRACKET -> brackets = (brackets - 1).coerceAtLeast(0)
