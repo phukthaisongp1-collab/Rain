@@ -110,6 +110,49 @@ class CssEngineTest {
         assertFalse(matches("[data-name='ä' i]"))
     }
 
+
+    @Test
+    fun rejectsSelectorIdentifiersWithInvalidUnescapedStarts() {
+        listOf("123", "-1item", ".123", "#123", "[123=value]", "-").forEach { selector ->
+            assertThrows(CssParseException::class.java) {
+                CssSelectorParser(selector).parseSelectorList()
+            }
+        }
+    }
+
+    @Test
+    fun acceptsEscapedDigitAndDoubleHyphenIdentifiers() {
+        val element = HtmlElement("custom-tag", mapOf("id" to "123", "class" to "123"))
+        val engine = CssStyleEngine(emptyList())
+        fun matches(selector: String) =
+            engine.matchesSelector(CssSelectorParser(selector).parseSelectorList().single(), element)
+
+        assertTrue(matches("--custom-tag"))
+        assertTrue(matches("#\\\\31 23"))
+        assertTrue(matches(".\\\\31 23"))
+    }
+
+    @Test
+    fun selectorStringsRejectRawNewlinesAndConsumeEscapedLineContinuations() {
+        assertThrows(CssParseException::class.java) {
+            CssSelectorParser("[data-value='line
+break']").parseSelectorList()
+        }
+        val selector = CssSelectorParser("[data-value='line\\\\
+break']").parseSelectorList().single()
+        val element = HtmlElement("div", mapOf("data-value" to "linebreak"))
+        assertTrue(CssStyleEngine(emptyList()).matchesSelector(selector, element))
+    }
+
+    @Test
+    fun selectorWhitespaceUsesTheCssWhitespaceSet() {
+        assertThrows(CssParseException::class.java) {
+            CssSelectorParser("div\\u000Bspan").parseSelectorList()
+        }
+        val selectors = CssSelectorParser("div\\nspan").parseSelectorList()
+        assertEquals(2, selectors.single().compounds.size)
+    }
+
     @Test
     fun stylesheetScannerDoesNotTreatEscapedBracesAsRuleBoundaries() {
         val sheet = parser.parseStylesheet("#a\\{b { color: red }")
