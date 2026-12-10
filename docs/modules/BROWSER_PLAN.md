@@ -1,7 +1,7 @@
 # RAIN Browser — Project Plan and Work Tracking (SPEC-01)
 
 - Repository: `phukthaisongp1-collab/Rain`
-- Active branch: `feature/browser-css-engine`
+- Active branch: `feature/browser-layout-renderer`
 - Base branch: `integration/core-s1-s9`
 - Product owner: project owner
 - Current direction: RAIN-owned Browser Engine, researched from Firefox and implemented independently.
@@ -64,7 +64,7 @@ On 2026-12-09, the owner approved this direction:
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Acceptance passed on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. Owner reaffirmed on 2026-12-10 that passing acceptance evidence means B3 is passed; post-update physical-device checks are tracked separately and do not downgrade or hold B3. See session reports #29–30 and ARCHITECTURE.md §32. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE | Scoped B4 acceptance completed on branch `feature/browser-css-engine`. Latest implementation/test commits: source `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`, tests `4c6281388a3d18db9b7129889adb8e5bde430c46`; 56 authored CSS `@Test` cases. CI Run `48501216073` completed SUCCESS for the exact test commit: lint, Debug APK build, JVM unit tests, KVM verification, Android 16 instrumentation, install/launch smoke and artifact upload all passed. Code review covered the approved tokenizer/parser, component values, selector profile, cascade, supported computed-style properties and explicit DOM invalidation APIs. See session report #45 and ARCHITECTURE.md §45. Known exclusions and integration boundaries are recorded; this is not a claim of complete CSS Syntax Level 3 or browser CSS conformance. |
-| B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
+| B5 | Layout, text shaping, display list and first renderer | DOING | Initial bounded block/inline layout, grapheme-aware Thai text runs, display commands and Android Paint/Canvas software rasterizer added on `feature/browser-layout-renderer`. Source commit `7dcd0ab62d2c207d121d5197060cce3799134ff9`; test commit `ea620859a6570e9cfb987692190432c864d370d1`. Geometry, Thai wrapping, raster and resource-budget tests authored; CI evidence pending. Frame IPC/Host presentation and pixel goldens remain open. See session report #46. |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
 | B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
 | B8 | Storage, cookies, permissions and private-mode boundaries | TODO | Privacy/security tests required |
@@ -600,3 +600,18 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Explicit limitations/deferred work: optional Unicode-range tokenization and broad WPT conformance corpus; pseudo-classes/elements and namespace selectors; conditional at-rule evaluation (at-rules are skipped); custom properties and cascade layers; complete property grammar, shorthand expansion and variable substitution; full computed-value resolution and multi-origin cascade; automatic DOM mutation observation; CSS-to-layout/renderer integration. Layout, text shaping, display-list generation and painting remain B5.
 - Integration contract: callers must invoke the CSS invalidation APIs after DOM mutations; this phase does not add mutation observers or renderer wiring.
 - B5 remains TODO and may be started as the next phase only under its own approved scope. No PR was opened or merged, no main-branch change, dependency, build/workflow script, Keystore, signing certificate, Application ID, version, updater, tag, Release or APK distribution change was made. Physical-device testing remains separate.
+
+
+## 46. Session report — 2026-12-10 (B5 initial layout and software raster slice)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer.
+- Status: DOING; the first implementation slice is committed, but B5 acceptance is not complete.
+- Owner explicitly approved Android SDK `Paint` and `Canvas` as a software output adapter. RAIN retains ownership of layout geometry, text-run placement, line breaking and display-list commands.
+- Created branch `feature/browser-layout-renderer` from the accepted B4 implementation branch; no existing PR branch or main branch was changed.
+- Added `LayoutEngine.kt` with bounded viewport/node/text budgets, initial block/inline traversal, CSS computed-style consumption, basic box geometry, grapheme-boundary text segmentation and text metrics measured with Android `Paint`.
+- Added a display-command model for fill rectangles and text runs, plus `SoftwareRasterizer` that renders to a bounded ARGB_8888 Bitmap using Android `Canvas`/ `Paint`.
+- Added `LayoutEngineTest.kt` with geometry/text output, Thai grapheme wrapping, software raster output and resource-budget cases. The tests are authored but have not yet been validated by CI.
+- Latest source commit for the layout implementation: `7dcd0ab62d2c207d121d5197060cce3799134ff9`. Latest test commit: `ea620859a6570e9cfb987692190432c864d370d1`.
+- Explicit current limitations: this is a first scoped layout profile, not CSS layout conformance. Inline descendants are currently flattened to text content; CSS box model, display semantics, intrinsic sizing, word-break/white-space, bidi, vertical writing, replaced elements, images, tables, floats, flex/grid, pagination and accessibility geometry are not implemented. The current grapheme-aware segmentation uses Android Paint metrics and Android text drawing; dedicated target-device Thai shaping evidence is still required.
+- Not yet implemented: RendererService document/layout execution, bounded pixel-frame PFD delivery to Browser Host, host-side frame validation/presentation wiring, deterministic pixel golden baselines and target-device baseline measurements.
+- No dependency, build configuration, workflow/script, Core contract, updater, Keystore, signing certificate, Application ID, version, release workflow, PR metadata or main branch was changed. No PR was opened or merged, no tag/Release/Official APK was created. Physical-device testing remains separate from GitHub/CI acceptance.
