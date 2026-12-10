@@ -79,6 +79,7 @@ data class RendererFrameHeader(
     companion object {
         private const val MIN_PARCEL_SIZE = 36
         private const val MAX_PARCEL_SIZE = 64
+        private const val PARCEL_ALIGNMENT_BYTES = 4
 
         @JvmField
         val CREATOR: Parcelable.Creator<RendererFrameHeader> =
@@ -87,7 +88,10 @@ data class RendererFrameHeader(
                     val startPosition = source.dataPosition()
                     return try {
                         val parcelableSize = source.readInt()
-                        if (parcelableSize < MIN_PARCEL_SIZE || parcelableSize > MAX_PARCEL_SIZE) {
+                        if (parcelableSize < MIN_PARCEL_SIZE ||
+                            parcelableSize > MAX_PARCEL_SIZE ||
+                            parcelableSize % PARCEL_ALIGNMENT_BYTES != 0
+                        ) {
                             throw RendererProtocolViolation("Frame header Parcel size is outside the allowed range.")
                         }
                         val objectEnd = Math.addExact(startPosition, parcelableSize)

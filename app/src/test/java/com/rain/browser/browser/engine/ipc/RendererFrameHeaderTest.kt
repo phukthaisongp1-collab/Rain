@@ -80,6 +80,26 @@ class RendererFrameHeaderTest {
     }
 
     @Test
+    fun rejectsMisalignedParcelableSize() {
+        val parcel = Parcel.obtain()
+        try {
+            parcel.writeInt(37)
+            parcel.writeLong(4L)
+            parcel.writeInt(100)
+            parcel.writeInt(100)
+            parcel.writeInt(400)
+            parcel.writeInt(1)
+            parcel.writeLong(40_000L)
+            parcel.setDataPosition(0)
+            assertThrows(RendererProtocolViolation::class.java) {
+                RendererFrameHeader.CREATOR.createFromParcel(parcel)
+            }
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
     fun rejectsUnknownPixelFormatAndMalformedParcel() {
         val unknown = Parcel.obtain()
         try {

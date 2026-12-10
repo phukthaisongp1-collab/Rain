@@ -90,6 +90,51 @@ class LayoutEngineTest {
         }
     }
 
+    @Test
+    fun rejectsViewportWhosePixelBufferExceedsFrameBudget() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LayoutViewport(widthPx = 4096, heightPx = 4096)
+        }
+    }
+
+    @Test
+    fun countsEachDomNodeOnlyOnce() {
+        val document = documentWithText("one")
+        val body = document.documentElement!!
+        body.appendChild(HtmlElement("span").apply { appendChild(HtmlText("two")) })
+        val result = LayoutEngine(CssStyleEngine(emptyList()), maxNodes = 4).layout(
+            document,
+            LayoutViewport(100, 100),
+        )
+        assertTrue(result.commands.isNotEmpty())
+    }
+
+    @Test
+    fun preservesNestedInlineStylesAndSkipsNonRenderedDescendants() {
+        val document = documentWithText("")
+        val div = document.documentElement!!.children.single() as HtmlElement
+        val span = HtmlElement("span")
+        val strong = HtmlElement("strong")
+        strong.appendChild(HtmlText("visible"))
+        span.appendChild(strong)
+        span.appendChild(HtmlElement("script").apply { appendChild(HtmlText("must-not-render")) })
+        div.appendChild(span)
+        val css = CssParser().parseStylesheet("strong { color: red; }")
+        val result = LayoutEngine(CssStyleEngine(listOf(css))).layout(document, LayoutViewport(200, 100))
+        val runs = result.commands.filterIsInstance<DisplayCommand.DrawText>().map { it.run }
+        assertEquals("visible", runs.joinToString("") { it.text })
+        assertEquals(Color.RED, runs.single().color)
+    }
+
+    @Test
+    fun visibilityHiddenPreservesLayoutGeometryButSuppressesTextPainting() {
+        val document = documentWithText("hidden")
+        val css = CssParser().parseStylesheet("div { visibility: hidden; height: 20px; }")
+        val result = LayoutEngine(CssStyleEngine(listOf(css))).layout(document, LayoutViewport(200, 100))
+        assertTrue(result.documentBounds.height >= 20f)
+        assertTrue(result.commands.none { it is DisplayCommand.DrawText })
+    }
+
     private fun documentWithText(value: String): HtmlDocument {
         val document = HtmlDocument()
         val html = HtmlElement("html")

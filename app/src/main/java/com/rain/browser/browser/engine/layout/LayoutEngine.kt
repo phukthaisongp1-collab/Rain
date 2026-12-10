@@ -20,6 +20,9 @@ data class LayoutViewport(
     init {
         require(widthPx in 1..MAX_DIMENSION_PX)
         require(heightPx in 1..MAX_DIMENSION_PX)
+        require(Math.multiplyExact(Math.multiplyExact(widthPx.toLong(), heightPx.toLong()), 4L) <= MAX_FRAME_BYTES) {
+            "Viewport pixel buffer exceeds the configured frame byte budget."
+        }
         require(deviceScale.isFinite() && deviceScale in 0.25f..8f)
     }
 
@@ -107,7 +110,7 @@ class LayoutEngine(
         availableWidth: Float,
     ): BoxResult {
         countNode()
-        if (element.tagName.lowercase() in NON_RENDERED_TAGS || style["display"] == "none" || style["visibility"] == "hidden") {
+        if (element.tagName.lowercase() in NON_RENDERED_TAGS || style["display"] == "none") {
             return BoxResult(0f)
         }
 
@@ -119,10 +122,18 @@ class LayoutEngine(
         val contentY = top + padding[0]
         val contentWidth = max(0f, availableWidth - margin[1] - margin[3] - padding[1] - padding[3])
 
-        parseColor(style["background-color"])?.let { color ->
-            commands += DisplayCommand.FillRect(
-                LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), 0f), color
-            )
+        val backgroundColor = if (style["visibility"] == "hidden") null else parseColor(style["background-color"])
+        val backgroundCommandIndex = if (backgroundColor != null) {
+            commands.size.also { index ->
+                commands.add(
+                    DisplayCommand.FillRect(
+                        LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), 0f),
+                        backgroundColor,
+                    )
+                )
+            }
+        } else {
+            -1
         }
 
         var cursorY = contentY
@@ -135,13 +146,10 @@ class LayoutEngine(
         }
 
         for (child in element.children) {
-            countNode()
             when (child) {
                 is HtmlText -> {
-                    if (style["display"] == "none") continue
-                    visitedTextChars += child.textContent.length
-                    if (visitedTextChars > maxTextChars) throw LayoutException("Text content exceeds the layout character budget.")
-                    inline += InlineItem(child.textContent, style)
+                    countNode()
+                    appendText(child, style, inline)
                 }
                 is HtmlElement -> {
                     val childStyle = styleEngine.computeStyle(child, style)
@@ -152,7 +160,8 @@ class LayoutEngine(
                         val childResult = layoutBlock(child, childStyle, contentX, cursorY, contentWidth)
                         cursorY += childResult.height
                     } else {
-                        inline += InlineItem(child.textContent, childStyle)
+                        countNode()
+                        appendInlineContent(child, childStyle, inline)
                     }
                 }
                 else -> Unit
@@ -165,17 +174,59 @@ class LayoutEngine(
         val totalHeight = margin[0] + padding[0] + height + padding[2] + margin[2]
 
         // Background is emitted after measuring children so the box has its final geometry.
-        val background = parseColor(style["background-color"])
-        if (background != null && height + padding[0] + padding[2] > 0f) {
-            val rect = LayoutRect(left, top, max(0f, availableWidth - margin[1] - margin[3]), height + padding[0] + padding[2])
-            val index = commands.indexOfFirst { it is DisplayCommand.FillRect && it.rect.height == 0f && it.rect.x == left && it.rect.y == top }
-            if (index >= 0) commands[index] = DisplayCommand.FillRect(rect, background)
-            else commands.add(0, DisplayCommand.FillRect(rect, background))
+        if (backgroundCommandIndex >= 0) {
+            if (height + padding[0] + padding[2] > 0f) {
+                val rect = LayoutRect(
+                    left,
+                    top,
+                    max(0f, availableWidth - margin[1] - margin[3]),
+                    height + padding[0] + padding[2],
+                )
+                commands[backgroundCommandIndex] = DisplayCommand.FillRect(rect, backgroundColor!!)
+            } else {
+                commands.removeAt(backgroundCommandIndex)
+            }
         }
         return BoxResult(totalHeight)
     }
 
-    private data class InlineItem(val text: String, val style: CssComputedStyle)
+    private data class InlineItem(val text: String, val style: CssComputedStyle, val visible: Boolean)
+
+    private fun appendText(node: HtmlText, style: CssComputedStyle, target: MutableList<InlineItem>) {
+        visitedTextChars += node.textContent.length
+        if (visitedTextChars > maxTextChars) {
+            throw LayoutException("Text content exceeds the layout character budget.")
+        }
+        if (node.textContent.isNotEmpty()) {
+            target += InlineItem(node.textContent, style, style["visibility"] != "hidden")
+        }
+    }
+
+    private fun appendInlineContent(
+        element: HtmlElement,
+        style: CssComputedStyle,
+        target: MutableList<InlineItem>,
+    ) {
+        if (element.tagName.lowercase() in NON_RENDERED_TAGS || displayFor(element, style) == "none") return
+        for (child in element.children) {
+            when (child) {
+                is HtmlText -> {
+                    countNode()
+                    appendText(child, style, target)
+                }
+                is HtmlElement -> {
+                    countNode()
+                    val childStyle = styleEngine.computeStyle(child, style)
+                    if (displayFor(child, childStyle) != "none" &&
+                        child.tagName.lowercase() !in NON_RENDERED_TAGS
+                    ) {
+                        appendInlineContent(child, childStyle, target)
+                    }
+                }
+                else -> Unit
+            }
+        }
+    }
 
     private fun layoutInline(
         items: List<InlineItem>,
@@ -225,7 +276,7 @@ class LayoutEngine(
                         cursorX = x
                         lineHeight = itemLineHeight
                     }
-                    if (fragment.isNotEmpty() && !fragment.all(Char::isWhitespace)) {
+                    if (item.visible && fragment.isNotEmpty() && !fragment.all(Char::isWhitespace)) {
                         commands += DisplayCommand.DrawText(
                             TextRun(fragment, cursorX, lineTop + lineHeight - metrics.descent, color, size, typefaceStyle(item.style),
                                 item.style["font-family"]?.trim(' ', '"', '\'') ?: "sans-serif")

@@ -146,11 +146,8 @@ class RendererService : Service() {
             var task: StreamTask? = null
             try {
                 validateHostMessage(message)
-                require(
-                    message.messageType == RendererMessageType.LOAD_DOCUMENT ||
-                        message.messageType == RendererMessageType.DELIVER_RESOURCE_RESPONSE
-                ) {
-                    "Message type cannot carry a stream."
+                require(message.messageType == RendererMessageType.LOAD_DOCUMENT) {
+                    "Only LOAD_DOCUMENT streams are supported by this Renderer profile."
                 }
                 require(maxBytes in 1..RendererStreamStatus.MAX_STREAM_BYTES) {
                     "Stream byte budget is outside the allowed range."
@@ -159,7 +156,7 @@ class RendererService : Service() {
                     "Stream timeout is outside the allowed range."
                 }
 
-                val acceptedTask = StreamTask(message, stream, callback)
+                val acceptedTask = StreamTask(message, stream, callback, timeoutMillis)
                 task = acceptedTask
                 check(activeStreams.putIfAbsent(message.requestId, acceptedTask) == null) {
                     "A stream with this request ID is already active."
@@ -286,7 +283,6 @@ class RendererService : Service() {
         } catch (_: RuntimeException) {
             status = RendererStreamStatus.IO_ERROR
         }
-        task.cancelTimeout()
         if (status == RendererStreamStatus.COMPLETE && !task.cancelled.get() &&
             !task.timedOut.get() && documentBuffer != null
         ) {
@@ -302,6 +298,7 @@ class RendererService : Service() {
                 status = RendererStreamStatus.RENDER_ERROR
             }
         }
+        task.cancelTimeout()
         task.closeDescriptor()
         activeStreams.remove(task.requestId, task)
         if (task.cancelled.get()) status = RendererStreamStatus.CANCELLED
@@ -311,14 +308,14 @@ class RendererService : Service() {
 
     private fun renderDocument(bytes: ByteArray, generation: Long, task: StreamTask) {
         check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled." }
-        val viewport = activeViewport
-        val callbackAvailable = frameCallback != null
-        if (viewport == null && !callbackAvailable) return
-        check(viewport != null && callbackAvailable) {
-            "Renderer viewport and frame callback must both be configured before rendering."
+        val viewport = checkNotNull(activeViewport) {
+            "Renderer viewport must be configured before rendering."
+        }
+        checkNotNull(frameCallback) {
+            "Browser Host must register a frame callback before rendering."
         }
         val document = HtmlParser().parse(bytes)
-        check(!task.cancelled.get()) { "Document rendering was cancelled." }
+        check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled or timed out." }
         val stylesheets = mutableListOf<com.rain.browser.browser.engine.css.CssStylesheet>()
         fun collectStyles(node: HtmlNode) {
             if (node is HtmlElement && node.tagName.equals("style", ignoreCase = true)) {
@@ -328,24 +325,25 @@ class RendererService : Service() {
             node.children.forEach(::collectStyles)
         }
         collectStyles(document)
+        check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled or timed out." }
         val layout = LayoutEngine(CssStyleEngine(stylesheets)).layout(document, viewport)
-        check(!task.cancelled.get()) { "Document rendering was cancelled." }
+        check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled or timed out." }
         val bitmap = SoftwareRasterizer().rasterize(layout)
         try {
-            check(!task.cancelled.get()) { "Document rendering was cancelled." }
-            val transfer = publishFrame(bitmap, generation, frameWriterExecutor)
-            task.frameTransfer = transfer
-            if (task.cancelled.get() || task.timedOut.get()) transfer.cancel()
-            try {
-                transfer.completion.get(
-                    RendererStreamStatus.MAX_STREAM_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS
-                )
-            } catch (timeout: java.util.concurrent.TimeoutException) {
-                task.timedOut.set(true)
-                transfer.cancel()
-                throw timeout
-            } finally {
-                task.frameTransfer = null
+            check(!task.cancelled.get() && !task.timedOut.get()) { "Document rendering was cancelled or timed out." }
+            synchronized(frameTransferLock) {
+                val transfer = publishFrame(bitmap, generation, frameWriterExecutor)
+                task.frameTransfer = transfer
+                if (task.cancelled.get() || task.timedOut.get()) transfer.cancel()
+                try {
+                    transfer.completion.get(task.remainingTimeoutMillis(), TimeUnit.MILLISECONDS)
+                } catch (timeout: java.util.concurrent.TimeoutException) {
+                    task.timedOut.set(true)
+                    transfer.cancel()
+                    throw timeout
+                } finally {
+                    task.frameTransfer = null
+                }
             }
         } finally {
             bitmap.recycle()
@@ -355,6 +353,8 @@ class RendererService : Service() {
     companion object {
         private const val RENDERER_LOG_TAG = "RainRenderer"
     }
+
+    private val frameTransferLock = Any()
 
     private fun requireIsolatedProcess() {
         check(Process.isIsolated()) {
@@ -366,7 +366,9 @@ class RendererService : Service() {
         val message: RendererProtocolEnvelope,
         val descriptor: ParcelFileDescriptor,
         private val callback: IRendererStreamCallback,
+        timeoutMillis: Long,
     ) {
+        private val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
         val requestId: String get() = message.requestId
         val cancelled = AtomicBoolean(false)
         val timedOut = AtomicBoolean(false)
@@ -389,6 +391,14 @@ class RendererService : Service() {
 
         fun cancelTimeout() {
             timeoutFuture?.cancel(false)
+        }
+
+        fun remainingTimeoutMillis(): Long {
+            val remainingNanos = deadlineNanos - System.nanoTime()
+            if (remainingNanos <= 0L) {
+                throw java.util.concurrent.TimeoutException("Renderer stream deadline expired.")
+            }
+            return maxOf(1L, TimeUnit.NANOSECONDS.toMillis(remainingNanos))
         }
 
         fun timeout() {
