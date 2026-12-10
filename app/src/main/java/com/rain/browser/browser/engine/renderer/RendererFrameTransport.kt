@@ -10,11 +10,26 @@ import java.io.EOFException
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Transfers software-rendered pixels through a bounded PFD pipe.
  * Pixel bytes are explicitly encoded as RGBA_8888, independent of native int byte order.
  */
+class RendererFrameTransfer internal constructor(
+    val completion: CompletableFuture<Unit>,
+    private val writerDescriptor: ParcelFileDescriptor?,
+) {
+    private val cancelled = AtomicBoolean(false)
+
+    fun cancel() {
+        if (cancelled.compareAndSet(false, true)) {
+            runCatching { writerDescriptor?.close() }
+            completion.cancel(true)
+        }
+    }
+}
+
 object RendererFrameTransport {
 
     fun dispatchFrame(
@@ -22,7 +37,7 @@ object RendererFrameTransport {
         documentGeneration: Long,
         callback: IRendererFrameCallback,
         writerExecutor: Executor,
-    ): CompletableFuture<Unit> {
+    ): RendererFrameTransfer {
         require(!bitmap.isRecycled) { "Cannot transfer a recycled frame bitmap." }
         require(bitmap.config == Bitmap.Config.ARGB_8888) {
             "Only software ARGB_8888 frames can be transferred."
@@ -57,7 +72,7 @@ object RendererFrameTransport {
             runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
             result.completeExceptionally(failure)
-            return result
+            return RendererFrameTransfer(result, null)
         }
 
         try {
@@ -86,9 +101,11 @@ object RendererFrameTransport {
             }
         } catch (failure: Exception) {
             runCatching { pipe[1].close() }
+            runCatching { pipe[1].close() }
             result.completeExceptionally(failure)
+            return RendererFrameTransfer(result, null)
         }
-        return result
+        return RendererFrameTransfer(result, pipe[1])
     }
 
     fun readFrame(
