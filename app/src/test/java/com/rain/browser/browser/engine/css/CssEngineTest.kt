@@ -58,7 +58,7 @@ class CssEngineTest {
 
     @Test
     fun tokenizerDistinguishesFunctionsAndBadStrings() {
-        val tokens = CssTokenizer("calc(100% - 2px) 'unterminated").tokenize()
+        val tokens = CssTokenizer("calc(100% - 2px) 'unterminated\n").tokenize()
         assertTrue(tokens.any { it.type == CssTokenType.FUNCTION && it.value == "calc" })
         assertTrue(tokens.any { it.type == CssTokenType.PERCENTAGE && it.value == "100%" })
         assertTrue(tokens.any { it.type == CssTokenType.BAD_STRING })
@@ -76,7 +76,7 @@ class CssEngineTest {
 
     @Test
     fun tokenizerEmitsBadStringAndRecoversFromUnterminatedComment() {
-        val badString = CssTokenizer("a { content: 'x\\n").tokenize()
+        val badString = CssTokenizer("a { content: 'x\n").tokenize()
         assertTrue(badString.any { it.type == CssTokenType.BAD_STRING })
         val commentAtEof = CssTokenizer("/* missing").tokenize()
         assertEquals(CssTokenType.EOF, commentAtEof.single().type)
