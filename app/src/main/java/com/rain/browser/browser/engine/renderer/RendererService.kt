@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.graphics.Bitmap
 import com.rain.browser.browser.engine.ipc.IRainRendererService
 import com.rain.browser.browser.engine.ipc.IRendererFrameCallback
 import com.rain.browser.browser.engine.ipc.IRendererStreamCallback
@@ -15,6 +16,8 @@ import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 import com.rain.browser.browser.engine.ipc.RendererStreamStatus
 import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
@@ -190,7 +193,19 @@ class RendererService : Service() {
         super.onDestroy()
     }
 
-    internal fun currentFrameCallback(): IRendererFrameCallback? = frameCallback
+    internal fun publishFrame(
+        bitmap: Bitmap,
+        generation: Long,
+        writerExecutor: Executor,
+    ): CompletableFuture<Unit> {
+        requireIsolatedProcess()
+        val callback = synchronized(protocolLock) {
+            check(activeSessionId != null) { "Renderer session has not been initialized." }
+            require(generation == activeGeneration) { "Frame belongs to a stale document generation." }
+            checkNotNull(frameCallback) { "Browser Host has not registered a frame callback." }
+        }
+        return RendererFrameTransport.dispatchFrame(bitmap, generation, callback, writerExecutor)
+    }
 
     private fun validateHostMessage(message: RendererProtocolEnvelope) {
         synchronized(protocolLock) {
