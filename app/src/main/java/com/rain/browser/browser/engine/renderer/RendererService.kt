@@ -14,6 +14,15 @@ import com.rain.browser.browser.engine.ipc.RendererMessageType
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
 import com.rain.browser.browser.engine.ipc.RendererProtocolInfo
 import com.rain.browser.browser.engine.ipc.RendererStreamStatus
+import com.rain.browser.browser.engine.html.HtmlElement
+import com.rain.browser.browser.engine.html.HtmlNode
+import com.rain.browser.browser.engine.html.HtmlParser
+import com.rain.browser.browser.engine.css.CssParser
+import com.rain.browser.browser.engine.css.CssStyleEngine
+import com.rain.browser.browser.engine.layout.LayoutEngine
+import com.rain.browser.browser.engine.layout.LayoutViewport
+import com.rain.browser.browser.engine.layout.SoftwareRasterizer
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CompletableFuture
@@ -42,6 +51,8 @@ class RendererService : Service() {
 
     @Volatile
     private var frameCallback: IRendererFrameCallback? = null
+    @Volatile
+    private var activeViewport: LayoutViewport? = null
 
     private val activeStreams = ConcurrentHashMap<String, StreamTask>()
     private val streamExecutor = ThreadPoolExecutor(
@@ -53,6 +64,9 @@ class RendererService : Service() {
         ThreadPoolExecutor.AbortPolicy(),
     )
     private val streamTimeouts = ScheduledThreadPoolExecutor(1)
+    private val frameWriterExecutor = ThreadPoolExecutor(
+        1, 2, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(2), ThreadPoolExecutor.AbortPolicy(),
+    )
 
     private val binder = object : IRainRendererService.Stub() {
         override fun negotiateSession(
@@ -93,6 +107,20 @@ class RendererService : Service() {
             return Process.myPid()
         }
 
+        override fun updateViewport(
+            message: RendererProtocolEnvelope,
+            widthPx: Int,
+            heightPx: Int,
+            deviceScale: Float,
+        ) {
+            requireIsolatedProcess()
+            validateHostMessage(message)
+            require(message.messageType == RendererMessageType.UPDATE_VIEWPORT) {
+                "Viewport update requires UPDATE_VIEWPORT."
+            }
+            activeViewport = LayoutViewport(widthPx, heightPx, deviceScale)
+        }
+
         override fun setFrameCallback(callback: IRendererFrameCallback) {
             requireIsolatedProcess()
             frameCallback = callback
@@ -130,7 +158,7 @@ class RendererService : Service() {
                     "Stream timeout is outside the allowed range."
                 }
 
-                val acceptedTask = StreamTask(message.requestId, stream, callback)
+                val acceptedTask = StreamTask(message, stream, callback)
                 task = acceptedTask
                 check(activeStreams.putIfAbsent(message.requestId, acceptedTask) == null) {
                     "A stream with this request ID is already active."
@@ -190,6 +218,7 @@ class RendererService : Service() {
         activeStreams.clear()
         streamExecutor.shutdownNow()
         streamTimeouts.shutdownNow()
+        frameWriterExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -231,6 +260,7 @@ class RendererService : Service() {
     private fun consumeStream(task: StreamTask, maxBytes: Int) {
         var bytesRead = 0L
         var status = RendererStreamStatus.COMPLETE
+        val documentBuffer = if (task.message.messageType == RendererMessageType.LOAD_DOCUMENT) ByteArrayOutputStream() else null
         task.notifyStarted()
         try {
             ParcelFileDescriptor.AutoCloseInputStream(task.descriptor).use { input ->
@@ -243,6 +273,7 @@ class RendererService : Service() {
                         status = RendererStreamStatus.TOO_LARGE
                         break
                     }
+                    documentBuffer?.write(buffer, 0, count)
                 }
             }
         } catch (_: IOException) {
@@ -253,13 +284,47 @@ class RendererService : Service() {
             }
         } catch (_: RuntimeException) {
             status = RendererStreamStatus.IO_ERROR
+        }
+        if (status == RendererStreamStatus.COMPLETE && documentBuffer != null) {
+            try {
+                renderDocument(documentBuffer.toByteArray(), task.message.documentGeneration)
+            } catch (_: Exception) {
+                status = RendererStreamStatus.RENDER_ERROR
+            }
+        }
+        task.cancelTimeout()
+        task.closeDescriptor()
+        activeStreams.remove(task.requestId, task)
+        if (task.cancelled.get()) status = RendererStreamStatus.CANCELLED
+        if (task.timedOut.get()) status = RendererStreamStatus.TIMEOUT
+        task.complete(bytesRead, status)
+    }
+
+    private fun renderDocument(bytes: ByteArray, generation: Long) {
+        val viewport = activeViewport
+        val callbackAvailable = frameCallback != null
+        if (viewport == null && !callbackAvailable) return
+        check(viewport != null && callbackAvailable) {
+            "Renderer viewport and frame callback must both be configured before rendering."
+        }
+        val document = HtmlParser().parse(bytes)
+        val stylesheets = mutableListOf<com.rain.browser.browser.engine.css.CssStylesheet>()
+        fun collectStyles(node: HtmlNode) {
+            if (node is HtmlElement && node.tagName.equals("style", ignoreCase = true)) {
+                val css = node.textContent
+                if (css.isNotBlank()) stylesheets += CssParser().parseStylesheet(css)
+            }
+            node.children.forEach(::collectStyles)
+        }
+        collectStyles(document)
+        val layout = LayoutEngine(CssStyleEngine(stylesheets)).layout(document, viewport)
+        val bitmap = SoftwareRasterizer().rasterize(layout)
+        try {
+            publishFrame(bitmap, generation, frameWriterExecutor).get(
+                RendererStreamStatus.MAX_STREAM_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS
+            )
         } finally {
-            task.cancelTimeout()
-            task.closeDescriptor()
-            activeStreams.remove(task.requestId, task)
-            if (task.cancelled.get()) status = RendererStreamStatus.CANCELLED
-            if (task.timedOut.get()) status = RendererStreamStatus.TIMEOUT
-            task.complete(bytesRead, status)
+            bitmap.recycle()
         }
     }
 
@@ -270,10 +335,11 @@ class RendererService : Service() {
     }
 
     private class StreamTask(
-        val requestId: String,
+        val message: RendererProtocolEnvelope,
         val descriptor: ParcelFileDescriptor,
         private val callback: IRendererStreamCallback,
     ) {
+        val requestId: String get() = message.requestId
         val cancelled = AtomicBoolean(false)
         val timedOut = AtomicBoolean(false)
         private val descriptorClosed = AtomicBoolean(false)
