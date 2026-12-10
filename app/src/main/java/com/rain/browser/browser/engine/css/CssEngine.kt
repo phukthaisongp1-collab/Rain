@@ -653,7 +653,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             if (text[index].isCssWhitespaceChar()) index++
             else if (text.startsWith("/*", index)) {
                 val end = text.indexOf("*/", index + 2)
-                if (end < 0) throw CssParseException("Unterminated CSS comment at $index.")
+                if (end < 0) return text.length
                 index = end + 2
             } else break
         }
@@ -675,7 +675,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
                 ch == '"' || ch == '\'' -> quote = ch
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
-                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    if (end < 0) return text.length
                     index = end + 1
                 }
                 ch == '{' -> depth++
@@ -705,7 +705,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             } else when {
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
-                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    if (end < 0) return -1
                     index = end + 1
                 }
                 ch == '"' || ch == '\'' -> quote = ch
@@ -734,7 +734,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             } else when {
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
-                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    if (end < 0) return -1
                     index = end + 1
                 }
                 ch == '"' || ch == '\'' -> quote = ch
@@ -766,7 +766,10 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             } else when {
                 text.startsWith("/*", index) -> {
                     val end = text.indexOf("*/", index + 2)
-                    if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                    if (end < 0) {
+                        index = text.length
+                        break
+                    }
                     index = end + 1
                 }
                 ch == '"' || ch == '\'' -> quote = ch
@@ -803,7 +806,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
                 if (index + 1 < value.length) output.append(value[++index])
             } else if (value.startsWith("/*", index)) {
                 val end = value.indexOf("*/", index + 2)
-                if (end < 0) throw CssParseException("Unterminated CSS comment.")
+                if (end < 0) break
                 index = end + 1
             } else output.append(ch)
             index++
