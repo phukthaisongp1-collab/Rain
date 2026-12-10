@@ -226,7 +226,7 @@ class RendererService : Service() {
         bitmap: Bitmap,
         generation: Long,
         writerExecutor: Executor,
-    ): CompletableFuture<Unit> {
+    ): RendererFrameTransfer {
         requireIsolatedProcess()
         val callback = synchronized(protocolLock) {
             check(activeSessionId != null) { "Renderer session has not been initialized." }
@@ -326,9 +326,20 @@ class RendererService : Service() {
         val bitmap = SoftwareRasterizer().rasterize(layout)
         try {
             check(!task.cancelled.get()) { "Document rendering was cancelled." }
-            publishFrame(bitmap, generation, frameWriterExecutor).get(
-                RendererStreamStatus.MAX_STREAM_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS
-            )
+            val transfer = publishFrame(bitmap, generation, frameWriterExecutor)
+            task.frameTransfer = transfer
+            if (task.cancelled.get() || task.timedOut.get()) transfer.cancel()
+            try {
+                transfer.completion.get(
+                    RendererStreamStatus.MAX_STREAM_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS
+                )
+            } catch (timeout: java.util.concurrent.TimeoutException) {
+                task.timedOut.set(true)
+                transfer.cancel()
+                throw timeout
+            } finally {
+                task.frameTransfer = null
+            }
         } finally {
             bitmap.recycle()
         }
@@ -352,6 +363,8 @@ class RendererService : Service() {
         private val completed = AtomicBoolean(false)
         @Volatile
         var timeoutFuture: ScheduledFuture<*>? = null
+        @Volatile
+        var frameTransfer: RendererFrameTransfer? = null
 
         fun notifyStarted() {
             runCatching { callback.onStreamStarted(requestId) }
@@ -370,11 +383,13 @@ class RendererService : Service() {
         fun timeout() {
             timedOut.set(true)
             closeDescriptor()
+            frameTransfer?.cancel()
         }
 
         fun cancel() {
             cancelled.set(true)
             closeDescriptor()
+            frameTransfer?.cancel()
         }
 
         fun complete(bytesRead: Long, status: Int) {
