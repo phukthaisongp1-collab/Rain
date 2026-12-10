@@ -862,3 +862,22 @@ The initial B4 tokenizer has been extended to cover additional CSS Syntax tokeni
 - Token and input character limits remain enforced.
 
 This is incremental standards-oriented coverage, not a declaration of full CSS Syntax Module Level 3 conformance. The stylesheet parser still scans source text independently rather than consuming the token stream, and complete tokenizer edge cases (including Unicode ranges and a broad standards corpus), parser recovery, and conformance validation remain open. The B4 acceptance gate therefore remains DOING.
+
+
+## 35. B4 selector grammar, parser recovery and cascade hardening — 2026-12-10
+
+The B4 implementation received another standards-oriented correction pass:
+
+- Selector identifiers now validate CSS identifier starts. Unescaped leading ASCII digits, lone hyphens and hyphen-digit starts are rejected; escaped digits and double-hyphen identifiers are accepted.
+- CSS selector strings reject raw newline characters and consume escaped LF, CRLF/CR and form-feed line continuations.
+- Selector and parser whitespace handling is restricted to the CSS whitespace set (space, tab, LF, CR and form feed). Class-token and attribute `~=` matching use the same set rather than general Unicode whitespace.
+- CSS comments are removed without injecting whitespace between adjacent tokens. An unterminated comment at EOF is consumed to EOF by the stylesheet/declaration parser.
+- CSS input preprocessing replaces NULL with U+FFFD and normalizes CRLF/CR to LF. Number token recognition uses ASCII digits only.
+- In the limited single-author-origin cascade model, `revert` now follows the inherited-or-initial fallback path instead of being treated unconditionally as `initial`. User/UA origins and a full cascade-origin stack remain unimplemented.
+- The CSS test file now contains 39 test methods. New coverage includes invalid/escaped identifier starts, selector string line continuation, CSS whitespace, comment token adjacency and EOF recovery, input preprocessing, Unicode numeral handling, every supported attribute operator, universal selectors, specificity/source order, important-vs-inline priority and sibling-dependent invalidation.
+
+Latest source commit: `6eb78e88d05e4517d682e70266dccf21972e4e28`.
+Latest test commit: `729ec0a9403534e7b2f6fd6bc8a06a384e83b93f`.
+CI Run `48455587768` is the validation run for the latest test commit; its result is pending at the time of this record.
+
+These changes do not establish full CSS Syntax Module Level 3 conformance. The stylesheet parser still has a hand-written source scanner and does not consume the tokenizer stream as its sole input. Full tokenizer edge coverage, broad WPT/CSS Syntax corpus validation, complete selector grammar, property grammar/validation, shorthand expansion, custom properties, complete computed-value resolution, automatic DOM mutation observation and renderer integration remain open. B4 remains DOING; B5 layout/rendering remains out of scope until B4 acceptance.
