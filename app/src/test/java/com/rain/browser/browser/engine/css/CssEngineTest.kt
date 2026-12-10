@@ -273,6 +273,15 @@ class CssEngineTest {
     }
 
     @Test
+    fun stylesheetParserDoesNotCloseOuterRuleForMismatchedNestedBlockCloser() {
+        val sheet = parser.parseStylesheet("p { content: [ } ]; color: red }")
+        val declarations = sheet.rules.single().declarations
+        assertEquals(2, declarations.size)
+        assertEquals("[ } ]", declarations[0].value)
+        assertEquals("red", declarations[1].value)
+    }
+
+    @Test
     fun declarationParserUsesTokenNestingForFunctionAndBlockDelimiters() {
         val declarations = parser.parseDeclarations(
             """content: "left;middle:right}"; background: image-set(url("a;b:c}") 1x, url("d") 2x); color: green"""
