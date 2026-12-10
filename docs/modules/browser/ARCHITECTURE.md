@@ -927,3 +927,12 @@ This CI result validates the tested branch snapshot, not complete CSS Syntax Lev
 CI Run `48466236457` completed successfully for commit `f192f3def60d652b9a1a58e9a4999f7e4ee3a810`. Its single workflow job completed lint and Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation, and install/launch smoke. Artifact: `rain-android-build`, ID `16363368994`.
 
 This confirms the tested snapshot passes the repository workflow gates. It does not prove complete CSS Syntax Module Level 3 conformance or close B4. B4 remains DOING pending completion and review of component-value/block parsing and malformed-input recovery, supported selector/cascade edge cases, supported-property inheritance/computed-style semantics, and DOM-change style invalidation coverage. The explicitly excluded B4 features and all B5 layout/rendering work remain outside this acceptance gate. B5 must not begin until B4 acceptance is recorded.
+
+
+## 40. B4 component-value parser update — 2026-12-10
+
+The B4 CSS implementation now includes a bounded component-value parser over the existing tokenizer output. It preserves nested functions and simple blocks, treats mismatched closing tokens as ordinary component values until the expected closer is encountered, and records EOF-terminated functions/blocks as not closed. Input length, nesting depth, token count and component count are bounded. Regression tests cover nested function/block structure, EOF recovery, stray closing tokens and resource limits.
+
+Implementation commits: source `43a54e2341861bfb650c396f45874c8ce8bce1ab`; tests `74eb11a40a0528b31683bb0b5fa88b8a5a599282`.
+
+This is a scoped parser primitive, not a claim of full CSS Syntax Level 3 conformance. B4 still requires completed CI evidence and acceptance review of supported selector/cascade behavior, computed-style semantics and style invalidation. Pseudo-selectors, namespaces, conditional at-rule evaluation, custom properties/cascade layers, full property grammar and B5 layout/rendering remain excluded from this initial profile.
