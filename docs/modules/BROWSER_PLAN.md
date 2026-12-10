@@ -440,3 +440,19 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - No dependency, Gradle/build configuration, manifest, Core contract, workflow/script, updater, Keystore, signing, Application ID, version, Release configuration, PR state, main branch or APK was changed.
 - Tests have not been executed in this session. GitHub Actions lookup for the latest commit returned no push run, no pull-request run and no commit status checks; no local Gradle result or CI pass is claimed. No PR was opened because that action was not authorized. Do not mark B4 DONE until source compilation, unit tests, required CI evidence and documented acceptance review pass.
 - Next: complete CSS Syntax Level 3 tokenization/error recovery to the approved subset, strengthen parser/selector/cascade adversarial coverage, run the existing build/test workflow through an authorized path, then update this tracker with evidence.
+
+
+## 32. Session report — 2026-12-10 (B4 CSS tokenizer hardening)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; the approved B4 acceptance gate is not yet complete.
+- Extended CssTokenizer with CSS-oriented token classes for functions, hashes, at-keywords, numbers, percentages, dimensions, quoted strings, bad strings, unquoted URLs, bad URLs, CDO/CDC and delimiters.
+- Added signed/decimal/exponent number consumption, CSS name escapes including hexadecimal escapes and optional trailing whitespace, escaped string/name handling, URL token handling and EOF recovery for unterminated comments/strings.
+- Expanded CssEngineTest.kt to 21 test methods. New coverage includes dimension and exponent numbers, percentages, escaped hash names, functions, bad-string recovery, unterminated-comment recovery, URL and bad-URL tokens.
+- Source commits: f8b97040df4676c4f4261a249c0a712bff14c72b, f7c7234fa7f9e5edad10b16a162718894661ad42, de0ae94b3c38da3a705f83273de38b4b2e81386d.
+- Test commits: 67e8c3c7f1a627a519094f11be3b6fb9a3c6661d, 93c327c0ad274f14c53209581f269226ce954c7f, bf3b871ea2f54e36111e836f904ed168e2ab114c.
+- CI run 48432077634 passed on the initial CSS implementation commit 50db47701057dcfb164d93ec67686cf808b1f3eb; it predates the tokenizer hardening in this report and does not validate these changes. CI run 48439336545 was cancelled by a subsequent push. No pass is claimed for the latest source.
+- The tokenizer now covers more of the CSS Syntax tokenization model, but complete CSS Syntax Level 3 conformance is still unproven. Unicode-range tokens, full URL/token edge cases, a standards-complete parser/error-recovery model and a broad CSS conformance corpus remain open. The stylesheet parser still has a separate hand-written source scanner; the tokenizer is not yet the parser's sole input.
+- Existing limitations remain: at-rules are skipped, selector grammar is limited to the approved basic selector profile, custom properties and cascade layers are not implemented, property grammar/validation and full computed-value resolution are incomplete, and DOM invalidation remains caller-driven.
+- No dependency, build configuration, manifest, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, Release configuration, PR metadata, main branch or APK was changed.
+- Next: run the full Android build/test workflow against the latest tokenizer changes; fix any compile/test failures without weakening tests; then continue standards-driven parser, selector, cascade and invalidation coverage. B4 remains DOING.
