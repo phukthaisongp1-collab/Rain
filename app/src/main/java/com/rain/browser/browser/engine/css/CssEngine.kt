@@ -21,13 +21,16 @@ class CssParseException(message: String) : IllegalArgumentException(message)
  * needed by the initial RAIN CSS profile.
  */
 class CssTokenizer(
-    private val source: String,
+    source: String,
     private val maxInputChars: Int = 1_048_576,
     private val maxTokens: Int = 100_000
 ) {
+    private val source: String
+
     init {
         require(maxInputChars > 0 && maxTokens > 0)
         if (source.length > maxInputChars) throw CssParseException("CSS input exceeds configured character limit.")
+        this.source = preprocessCssInput(source)
     }
 
     fun tokenize(): List<CssToken> {
@@ -842,6 +845,23 @@ private fun decodeSelectorEscape(source: String, start: Int): Pair<String, Int> 
 
 private fun Char.isCssHexDigit(): Boolean =
     this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+
+private fun preprocessCssInput(input: String): String = buildString(input.length) {
+    var index = 0
+    while (index < input.length) {
+        when (input[index]) {
+            '\u0000' -> {
+                append('\uFFFD')
+                index++
+            }
+            '\r' -> {
+                append('\n')
+                index += if (input.getOrNull(index + 1) == '\n') 2 else 1
+            }
+            else -> append(input[index++])
+        }
+    }
+}
 
 private fun Char.isCssWhitespaceChar(): Boolean =
     this == ' ' || this == '\n' || this == '\t' || this == '\r' || this == '\u000C'
