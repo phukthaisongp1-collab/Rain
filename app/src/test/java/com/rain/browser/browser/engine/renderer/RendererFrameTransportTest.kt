@@ -31,7 +31,7 @@ class RendererFrameTransportTest {
         val callback = object : IRendererFrameCallback.Stub() {
             override fun onFrameReady(header: RendererFrameHeader, pixelStream: ParcelFileDescriptor) {
                 receivedHeader.set(header)
-                receivedPipe.set(ParcelFileDescriptor.dup(pixelStream.fileDescriptor))
+                receivedPipe.set(pixelStream)
             }
         }
         val executor = Executors.newSingleThreadExecutor()
