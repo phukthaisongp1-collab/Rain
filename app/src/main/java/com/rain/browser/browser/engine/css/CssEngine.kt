@@ -760,13 +760,19 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
     }
 
     private fun findMatchingBlockToken(tokens: List<CssToken>, openIndex: Int): Int {
-        var depth = 0
-        for (index in openIndex until tokens.lastIndex) {
+        if (tokens.getOrNull(openIndex)?.type != CssTokenType.OPEN_BRACE) return -1
+        val expectedClosers = mutableListOf(CssTokenType.CLOSE_BRACE)
+        for (index in openIndex + 1 until tokens.lastIndex) {
             when (tokens[index].type) {
-                CssTokenType.OPEN_BRACE -> depth++
-                CssTokenType.CLOSE_BRACE -> {
-                    depth--
-                    if (depth == 0) return index
+                CssTokenType.FUNCTION, CssTokenType.OPEN_PAREN ->
+                    expectedClosers += CssTokenType.CLOSE_PAREN
+                CssTokenType.OPEN_BRACKET -> expectedClosers += CssTokenType.CLOSE_BRACKET
+                CssTokenType.OPEN_BRACE -> expectedClosers += CssTokenType.CLOSE_BRACE
+                CssTokenType.CLOSE_PAREN, CssTokenType.CLOSE_BRACKET, CssTokenType.CLOSE_BRACE -> {
+                    if (expectedClosers.lastOrNull() == tokens[index].type) {
+                        expectedClosers.removeAt(expectedClosers.lastIndex)
+                        if (expectedClosers.isEmpty()) return index
+                    }
                 }
                 else -> Unit
             }
