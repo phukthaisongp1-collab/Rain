@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import com.rain.browser.browser.engine.ipc.IRainRendererService
+import com.rain.browser.browser.engine.ipc.IRendererFrameCallback
 import com.rain.browser.browser.engine.ipc.IRendererStreamCallback
 import com.rain.browser.browser.engine.ipc.RendererMessageType
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
@@ -35,6 +36,9 @@ class RendererService : Service() {
     private var activePageId: String? = null
     private var activeGeneration: Long = 0L
     private var lastAcceptedSequence: Long = 0L
+
+    @Volatile
+    private var frameCallback: IRendererFrameCallback? = null
 
     private val activeStreams = ConcurrentHashMap<String, StreamTask>()
     private val streamExecutor = ThreadPoolExecutor(
@@ -84,6 +88,11 @@ class RendererService : Service() {
         override fun getProcessId(): Int {
             requireIsolatedProcess()
             return Process.myPid()
+        }
+
+        override fun setFrameCallback(callback: IRendererFrameCallback) {
+            requireIsolatedProcess()
+            frameCallback = callback
         }
 
         override fun terminateForTesting() {
@@ -180,6 +189,8 @@ class RendererService : Service() {
         streamTimeouts.shutdownNow()
         super.onDestroy()
     }
+
+    internal fun currentFrameCallback(): IRendererFrameCallback? = frameCallback
 
     private fun validateHostMessage(message: RendererProtocolEnvelope) {
         synchronized(protocolLock) {
