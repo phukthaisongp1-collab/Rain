@@ -93,6 +93,40 @@ class CssEngineTest {
     }
 
     @Test
+    fun decodesCssEscapesInTypeIdClassAndAttributeSelectors() {
+        val element = HtmlElement(
+            "div",
+            mapOf("id" to "a:b", "class" to "café", "data-label" to "a b", "data-name" to "Ä")
+        )
+        val engine = CssStyleEngine(emptyList())
+        fun matches(selector: String) =
+            engine.matchesSelector(CssSelectorParser(selector).parseSelectorList().single(), element)
+
+        assertTrue(matches("div"))
+        assertTrue(matches("#a\\:b"))
+        assertTrue(matches(".caf\\e9 "))
+        assertTrue(matches("[data-label='a\\20 b']"))
+        assertTrue(matches("[data-name='Ä' i]"))
+        assertFalse(matches("[data-name='ä' i]"))
+    }
+
+    @Test
+    fun stylesheetScannerDoesNotTreatEscapedBracesAsRuleBoundaries() {
+        val sheet = parser.parseStylesheet("#a\\{b { color: red }")
+        assertEquals(1, sheet.rules.size)
+        val element = HtmlElement("div", mapOf("id" to "a{b"))
+        assertEquals("red", CssStyleEngine(listOf(sheet)).computeStyle(element)["color"])
+    }
+
+    @Test
+    fun tokenizerIncludesEofInConfiguredTokenLimit() {
+        assertThrows(CssParseException::class.java) {
+            CssTokenizer("a", maxTokens = 1).tokenize()
+        }
+        assertEquals(CssTokenType.EOF, CssTokenizer("", maxTokens = 1).tokenize().single().type)
+    }
+
+    @Test
     fun matchesTypeIdClassAndAttributeSelectors() {
         val root = HtmlElement("section", mapOf("id" to "root"))
         val element = HtmlElement("a", mapOf("class" to "link active", "href" to "/docs", "lang" to "en-US"))
