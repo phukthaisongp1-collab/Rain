@@ -417,11 +417,44 @@ class RendererIsolatedServiceTest {
         val manager = RendererProcessManager(context)
         val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
         val completed = CompletableFuture<StreamResult>()
+        val frameReceived = CompletableFuture<Boolean>()
         val pipe = ParcelFileDescriptor.createPipe()
 
         try {
+            manager.updateViewport(
+                session,
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    generation = session.documentGeneration,
+                    sequence = 2L,
+                    type = RendererMessageType.UPDATE_VIEWPORT,
+                    session = session.sessionId,
+                ),
+                widthPx = 64,
+                heightPx = 64,
+                deviceScale = 1f,
+            )
+            manager.setFrameCallback(session, object : IRendererFrameCallback.Stub() {
+                override fun onFrameReady(header: RendererFrameHeader, pixelStream: ParcelFileDescriptor) {
+                    try {
+                        val bitmap = RendererFrameTransport.readFrame(
+                            header = header,
+                            pixelStream = pixelStream,
+                            expectedGeneration = session.documentGeneration,
+                            maxWidth = 64,
+                            maxHeight = 64,
+                            expectedFrameSequence = 1L,
+                            expectedViewportRevision = 1L,
+                        )
+                        bitmap.recycle()
+                        frameReceived.complete(true)
+                    } catch (failure: Exception) {
+                        frameReceived.completeExceptionally(failure)
+                    }
+                }
+            })
             session.service.receiveStream(
-                streamEnvelope(sequence = 2L, requestId = "22222222222222222222222222222222", sessionId = session.sessionId, generation = session.documentGeneration),
+                streamEnvelope(sequence = 3L, requestId = "22222222222222222222222222222222", sessionId = session.sessionId, generation = session.documentGeneration),
                 pipe[0],
                 64,
                 5_000L,
@@ -435,6 +468,7 @@ class RendererIsolatedServiceTest {
             val result = completed.get(10, TimeUnit.SECONDS)
             assertEquals(6L, result.bytesRead)
             assertEquals(RendererStreamStatus.COMPLETE, result.status)
+            assertTrue(frameReceived.get(10, TimeUnit.SECONDS))
         } finally {
             manager.close(session)
         }
