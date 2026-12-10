@@ -814,3 +814,10 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - Corrective approach: cap pending messages at 512; return an explicit `QueueFull` publish result rather than silently dropping or falsely reporting a message as published; prune acknowledged IDs from each subscription's local delivered-ID set when the StateFlow emits the updated pending queue. Preserve per-receiver broadcast acknowledgements, ordering, declared message type validation and the existing payload privacy rules.
 - Update the debug demo's exhaustive result handling and Thai/English labels, and add tests for the capacity boundary and queue-full result. This is a compatible additive result case; no existing result meaning or message payload schema changes.
 - No change to Renderer IPC, process boundaries, module identity, persistence, or release behavior is part of this repair.
+
+
+## 62. Core queue fix — lint correction from CI #1764 — 2026-12-11
+
+- CI #1764 (run `48674611453`) failed at `lintDebug` before unit tests because the debug English locale is explicitly stored in `app/src/debug/res/values-en/strings.xml`; adding the new queue-full message only to the unqualified `values/strings.xml` did not satisfy the explicit `en` locale. This is a localization resource omission, not a Kotlin or queue implementation failure.
+- Corrective action: add the same English message to `values-en/strings.xml`, retain the Thai translation in `values-th/strings.xml`, and keep the default fallback string. Do not suppress MissingTranslation or change lint policy.
+- Re-run the full Android Build workflow on the corrected branch head; no tests are skipped.
