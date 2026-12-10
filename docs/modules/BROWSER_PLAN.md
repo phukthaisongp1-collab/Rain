@@ -1,7 +1,7 @@
 # RAIN Browser — Project Plan and Work Tracking (SPEC-01)
 
 - Repository: `phukthaisongp1-collab/Rain`
-- Active branch: `feature/browser-firefox-parity`
+- Active branch: `feature/browser-css-engine`
 - Base branch: `integration/core-s1-s9`
 - Product owner: project owner
 - Current direction: RAIN-owned Browser Engine, researched from Firefox and implemented independently.
@@ -63,7 +63,7 @@ On 2026-12-09, the owner approved this direction:
 | B1 | Firefox full-system research and supplied archive audit | DONE | Closed with consolidated 14-area matrix, archive audit, source/test references, RAIN ownership matrix and explicit limits in ENGINE_RESEARCH.md §§31–32. Closeout commits: `4f9f0c0` (research), `3cdb0d2` (tracker). Native source is not fully included in supplied APK. |
 | B2 | RAIN Engine architecture, language/toolchain, process/security model and test strategy | DONE | Architecture Specification revision 1.0 in ARCHITECTURE.md §§11–31 accepted by owner on 2026-12-09, including Kotlin/JVM 17 + Android SDK 36 baseline and isolated Renderer process direction. Browser-only exception recorded in CORE_PLAN.md. B3 implementation scope separately approved. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE | Acceptance passed on CI Run `48418280171` at commit `6fe5bbd8afb402073fc04bff705dd6205eb4e877`: 68/68 unit tests and 26/26 Android 16 instrumentation tests passed; KVM usable; install/launch smoke passed with stable PID for 30 seconds. Includes 11 Renderer lifecycle/adversarial instrumentation tests. Artifact `16341014468`. Owner reaffirmed on 2026-12-10 that passing acceptance evidence means B3 is passed; post-update physical-device checks are tracked separately and do not downgrade or hold B3. See session reports #29–30 and ARCHITECTURE.md §32. |
-| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DOING | Initial implementation slice committed on `feature/browser-css-engine`; 18 unit tests authored. Not yet executed; CSS Syntax Level 3 conformance, full property semantics and renderer integration remain open. No CI run or acceptance claim yet. |
+| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DOING | Latest source commit `6eb78e88d05e4517d682e70266dccf21972e4e28`; latest test commit `729ec0a9403534e7b2f6fd6bc8a06a384e83b93f`; 39 CSS unit-test methods authored. CI Run `48455587768` is pending against the latest test commit; no pass is claimed yet. CSS Syntax conformance, property semantics and renderer integration remain open. |
 | B5 | Layout, text shaping, display list and first renderer | TODO | Golden/reference tests required |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | TODO | Interpreter first; JIT/WASM require separate feasibility evidence |
 | B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
@@ -457,3 +457,19 @@ Browser must not know receiver implementation classes. Messages must be minimal,
 - Existing limitations remain: at-rules are skipped, selector grammar is limited to the approved basic selector profile, custom properties and cascade layers are not implemented, property grammar/validation and full computed-value resolution are incomplete, and DOM invalidation remains caller-driven.
 - No dependency, build configuration, manifest, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, Release configuration, PR metadata, main branch or APK was changed.
 - Next: run the full Android build/test workflow against the latest tokenizer changes; fix any compile/test failures without weakening tests; then continue standards-driven parser, selector, cascade and invalidation coverage. B4 remains DOING.
+
+
+## 33. Session report — 2026-12-10 (B4 selector, parser recovery and cascade hardening)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; no B4 acceptance or completion claim.
+- Corrected CSS selector identifier-start validation: unescaped leading digits, lone hyphens and hyphen-digit starts are rejected; double-hyphen and escaped-digit identifiers are accepted. CSS escapes following a leading hyphen are recognized by the tokenizer.
+- Selector string parsing now rejects unescaped newlines and consumes valid escaped line continuations. Selector whitespace and stylesheet trivia use only CSS whitespace code points.
+- CSS comments are removed without introducing a synthetic whitespace token. Unterminated trailing comments are consumed through EOF by the stylesheet/declaration parser.
+- CSS input preprocessing replaces NULL with U+FFFD and normalizes CRLF/CR to LF. Numeric token syntax is restricted to ASCII digits; non-ASCII numerals remain name characters.
+- CSS class and `~=` word matching use CSS whitespace only. The limited single-author-origin cascade model resolves `revert` through the inherited-or-initial fallback path; this is not a complete multi-origin cascade implementation.
+- Expanded tests to 39 `@Test` methods, including selector grammar/escapes, string line continuation, comment removal and EOF recovery, input preprocessing, ASCII numeric syntax, all supported attribute operators, universal selector, specificity/source order, important-vs-inline priority, and sibling-dependent style invalidation.
+- Latest source commit: `6eb78e88d05e4517d682e70266dccf21972e4e28`. Latest test commit: `729ec0a9403534e7b2f6fd6bc8a06a384e83b93f`.
+- CI Run `48455587768` targets the latest test commit. At the time of this report it is queued/in progress; Build, Unit Tests, KVM, Android 16 instrumentation and smoke-test results are not yet available. Earlier runs cancelled by newer pushes are superseded runs, not recorded test failures.
+- No dependency, Gradle configuration, manifest, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, Release configuration, PR metadata or main branch was changed. No PR, APK, tag or Release was created.
+- Remaining: inspect the latest CI result, continue standards-oriented CSS parser/tokenizer and cascade/invalidation review, then update this tracker with final evidence. B5 remains TODO and must not start until B4 passes its acceptance gate.
