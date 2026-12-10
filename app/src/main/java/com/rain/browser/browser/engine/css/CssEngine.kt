@@ -587,7 +587,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
             if (open < 0) break
             val close = findMatchingBrace(source, open)
             if (close < 0) throw CssParseException("Unterminated CSS rule block at $open.")
-            val selectorText = stripComments(source.substring(index, open)).trim()
+            val selectorText = stripComments(source.substring(index, open)).trimCssWhitespace()
             if (selectorText.length > limits.maxSelectorChars) {
                 throw CssParseException("CSS selector exceeds configured character limit.")
             }
@@ -815,7 +815,7 @@ class CssParser(private val limits: CssParserLimits = CssParserLimits()) {
     }
 
     companion object {
-        private val IMPORTANT_SUFFIX = Regex("""\s*!important\s*$""", RegexOption.IGNORE_CASE)
+        private val IMPORTANT_SUFFIX = Regex("""[ \t\n\r\f]*!important[ \t\n\r\f]*$""", RegexOption.IGNORE_CASE)
     }
 }
 
@@ -845,6 +845,8 @@ private fun Char.isCssHexDigit(): Boolean =
 
 private fun Char.isCssWhitespaceChar(): Boolean =
     this == ' ' || this == '\n' || this == '\t' || this == '\r' || this == '\u000C'
+
+private fun String.trimCssWhitespace(): String = trim { it.isCssWhitespaceChar() }
 
 private fun String.asciiLowercase(): String = buildString(length) {
     for (ch in this@asciiLowercase) {
@@ -899,11 +901,11 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
                     resetToInitial.remove(name)
                     parentProperties[name]?.let { properties[name] = it }
                 }
-                "initial", "revert" -> {
+                "initial" -> {
                     resetToInitial.add(name)
                     INITIAL_VALUES[name]?.let { properties[name] = it }
                 }
-                "unset" -> {
+                "revert", "unset" -> {
                     if (name in INHERITED_PROPERTIES) {
                         resetToInitial.remove(name)
                         parentProperties[name]?.let { properties[name] = it }
@@ -1015,7 +1017,7 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
                 is CssSimpleSelector.Type -> element.tagName.equals(selector.name, true)
                 is CssSimpleSelector.Id -> element.getAttribute("id") == selector.value
                 is CssSimpleSelector.ClassName ->
-                    element.getAttribute("class")?.split(Regex("\\s+"))?.contains(selector.value) == true
+                    element.getAttribute("class")?.split(Regex("[ \t\n\r\u000C]+"))?.contains(selector.value) == true
                 is CssSimpleSelector.Attribute -> {
                     val actual = element.getAttribute(selector.name) ?: return@all false
                     val expected = selector.value
@@ -1025,7 +1027,7 @@ class CssStyleEngine(private val stylesheets: List<CssStylesheet>) {
                         val right = if (selector.insensitive) expected.orEmpty().asciiLowercase() else expected.orEmpty()
                         when (selector.operator) {
                             "=" -> left == right
-                            "~=" -> right.isNotEmpty() && left.split(Regex("\\s+")).contains(right)
+                            "~=" -> right.isNotEmpty() && left.split(Regex("[ \t\n\r\u000C]+")).contains(right)
                             "|=" -> left == right || left.startsWith("$right-")
                             "^=" -> right.isNotEmpty() && left.startsWith(right)
                             "$=" -> right.isNotEmpty() && left.endsWith(right)
