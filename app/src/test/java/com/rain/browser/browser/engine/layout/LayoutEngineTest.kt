@@ -102,7 +102,7 @@ class LayoutEngineTest {
         val document = documentWithText("one")
         val body = document.documentElement!!
         body.appendChild(HtmlElement("span").apply { appendChild(HtmlText("two")) })
-        val result = LayoutEngine(CssStyleEngine(emptyList()), maxNodes = 4).layout(
+        val result = LayoutEngine(CssStyleEngine(emptyList()), maxNodes = 5).layout(
             document,
             LayoutViewport(100, 100),
         )
