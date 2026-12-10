@@ -1,7 +1,7 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: B2 DONE; B3 DONE for the scoped E0 bootstrap and verification acceptance — CI Run `48418280171` passed; B4 DONE for the approved initial CSS Engine profile — CI Run `48501216073` passed; see §§32 and 45.
+- Status: Original B2 baseline accepted on 2026-12-09; source-reuse architecture revision is DOING under §§51–52. B3 DONE for scoped E0 bootstrap — CI Run `48418280171`; B4 DONE for approved initial CSS profile — CI Run `48501216073`; see §§32 and 45.
 - Owner decision: 2026-12-10 — RAIN will build its own Browser Engine while selectively reusing audited source components from the official Mozilla Firefox repository; no GeckoView or whole-Gecko embedding.
 - Related research: `ENGINE_RESEARCH.md`
 - B3 code is limited to the owner-approved isolated Renderer bootstrap and E0 parser/DOM proof of concept. No new production dependency is approved.
@@ -219,8 +219,8 @@ Resolved in this B2 specification: Kotlin/JVM 17 + Android SDK; isolated service
 
 ## 10. Current status
 
-- This document now contains the complete B2 architecture and implementation specification draft; owner acceptance is the remaining B2 gate.
-- No GeckoView or other browser engine dependency has been added.
+- The original B2 architecture baseline was accepted on 2026-12-09. The source-reuse integration revision is reopened as DOING under §§51–52.
+- No GeckoView or other complete browser engine dependency has been added; SpiderMonkey and WebRender/SWGL remain source candidates under review only.
 - No RAIN Engine production code has been written; B2 documentation does not authorize implementation.
 - Firefox archive audit and source research are tracked in `ENGINE_RESEARCH.md`.
 
