@@ -61,6 +61,7 @@ internal class DemoModuleA : FeatureModule {
         val sentStatusText = stringResource(R.string.demo_message_sent)
         val senderMissingText = stringResource(R.string.demo_sender_missing)
         val messageTypeMissingText = stringResource(R.string.demo_message_type_missing)
+        val queueFullText = stringResource(R.string.demo_message_queue_full)
         val messageText = when (entryPoint.id) {
             "send-first" -> "Message from A entry point 1"
             else -> "Message from A entry point 2"
@@ -87,6 +88,7 @@ internal class DemoModuleA : FeatureModule {
                             MessagePublishResult.Published -> sentStatusText
                             MessagePublishResult.SenderNotRegistered -> senderMissingText
                             MessagePublishResult.MessageTypeNotDeclared -> messageTypeMissingText
+                            MessagePublishResult.QueueFull -> queueFullText
                         }
                     }
                 },
