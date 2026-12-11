@@ -1283,3 +1283,22 @@ At the same pinned Mozilla revision:
 - B1/B2: DOING; B6: BLOCKED.
 
 **Next action:** finish the INSEE workflow run, inspect every artifact and fix any build/harness failures before starting N4. Then continue N5/N6 and N7 in the documented dependency order.
+
+
+## 78. Native CI execution record and trigger correction — 2026-12-11
+
+The first CI trigger policy caused documentation commits to launch duplicate native builds while the full Mozilla source checkout was still running. This was an orchestration issue, not a build result.
+
+| Run | ID | Trigger commit | Last verified state | Result/evidence |
+|---|---:|---|---|---|
+| #2 | `48794586736` | `ae4b75ffc4bb1e03fc1643b884728db3509c4d1e` | completed | CANCELLED during pinned Mozilla source checkout; no bootstrap/build/test evidence |
+| #3 | `48794906096` | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | IN_PROGRESS | Mozilla source checkout; not yet at build |
+| #4 | `48794929437` | `8ce67102c247005a9da08887602bdde7d883cde3` | IN_PROGRESS | Mozilla source checkout; not yet at build |
+| #5 | `48794966348` | `c907ce5df0ab13b009e86f9a173e6c1a0bfb1d09` | IN_PROGRESS | Workflow trigger/concurrency update; source checkout |
+| #6 | `48795010728` | `c256c30741f58226edd7724d40004e931a16c9bf` | IN_PROGRESS | Harness documentation update; source checkout |
+
+Run #2 was cancelled after new commits arrived while its concurrency group used `cancel-in-progress: true`. Runs #3–#6 were observed in parallel after the group was changed to include each commit SHA. They are redundant builds of the same pinned Mozilla source and should not be counted as four separate passes.
+
+**Required workflow correction after these in-flight runs finish:** use one concurrency group per branch/ref with `cancel-in-progress: false` so new pushes queue instead of running several full Mozilla builds concurrently. Restrict automatic push/PR triggers to `tools/native/**`; documentation-only updates must not launch native builds. Manual dispatch remains available. Keep all runs and outcomes in the ledger; do not discard cancelled/failed evidence.
+
+**Current N3 status remains DOING.** No Android NDK download, Mozilla bootstrap, SpiderMonkey compilation, JSAPI link, ARM64 runtime, or test result has yet been observed in the recorded run steps.
