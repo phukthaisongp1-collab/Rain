@@ -31,8 +31,8 @@ GENERATED_INTL_SOURCES = {
         ],
     },
     "js/src/builtin/intl/MeasureUnitGenerated.h": {
-        "license": "MPL-2.0",
-        "license_evidence": "generated-from-MPL-licensed-SanctionedSimpleUnitIdentifiers.yaml",
+        "license": "MULTI-SOURCE/NOTICE",
+        "license_evidence": "MPL-licensed-Mozilla-YAML-plus-ICU-Unicode-data; see per-input provenance manifest",
         "license_file": "",
         "inputs": [
             "js/src/builtin/intl/SanctionedSimpleUnitIdentifiers.yaml",
@@ -41,8 +41,8 @@ GENERATED_INTL_SOURCES = {
         ],
     },
     "js/src/builtin/intl/NumberingSystemsGenerated.h": {
-        "license": "Unicode-3.0",
-        "license_evidence": "generated-from-ICU-numberingSystems-resource-and-CLDR-data",
+        "license": "MULTI-SOURCE/NOTICE",
+        "license_evidence": "MPL-licensed-Mozilla-YAML-plus-ICU-Unicode-data; see per-input provenance manifest",
         "license_file": "intl/icu/LICENSE",
         "inputs": [
             "js/src/builtin/intl/NumberingSystems.yaml",
@@ -50,8 +50,8 @@ GENERATED_INTL_SOURCES = {
         ],
     },
     "js/src/builtin/intl/TimeZoneDataGenerated.h": {
-        "license": "Unicode-3.0",
-        "license_evidence": "generated-from-IANA-tzdata-2026f-and-ICU-time-zone-data",
+        "license": "MULTI-SOURCE/NOTICE",
+        "license_evidence": "IANA-public-domain-time-zone-data-plus-ICU-Unicode-data; see per-input provenance manifest",
         "license_file": "intl/tzdata/LICENSE",
         "inputs": [
             "https://www.iana.org/time-zones/repository/releases/tzdata2026f.tar.gz",
