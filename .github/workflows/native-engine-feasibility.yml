@@ -68,15 +68,6 @@ jobs:
               if list_packages:
                   subprocess.check_call(android_cli + ["list", "--all"] + platform)
           """
-          new = """    # RAIN feasibility: the pinned upstream code expects the removed
-              # legacy 'android' executable. Use the bundled sdkmanager API instead.
-              sdkmanager = sdk_path / "cmdline-tools" / CMDLINE_TOOLS_VERSION_STRING / "bin" / "sdkmanager"
-              subprocess.check_call(
-                  [str(sdkmanager), f"--sdk_root={sdk_path}", "--install", *sorted(packages)]
-              )
-              if list_packages:
-                  subprocess.check_call([str(sdkmanager), f"--sdk_root={sdk_path}", "--list"])
-          """
           if old not in source:
               raise SystemExit("Pinned Mozilla Android bootstrap block changed; refusing an unreviewed patch.")
           path.write_text(source.replace(old, new), encoding="utf-8")
