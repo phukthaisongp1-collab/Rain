@@ -1366,3 +1366,34 @@ N3 remains DOING. NDK download/checksum and source checkout are proven; Mozilla 
 - Retain the current Kotlin parser and B3 tests as regression baselines; no replacement decision is made here.
 
 **N7 remains DOING.** Source and corpus are frozen and license notices are inventoried; Android compilation, dependency verification from actual compiler output, RAIN adapter correctness and differential test results are not yet proven.
+
+
+## 81. N3 bootstrap cache-root correction — 2026-12-11
+
+### 81.1 Run #9 failure evidence
+
+Run #9 (`48795696202`) checked out the pinned Mozilla source and verified the NDK r30 archive SHA-1, but failed before bootstrap completed. The log showed:
+- Mozilla's `mach.util.get_state_dir()` sets `MOZBUILD_PATH` to the dedicated `$HOME/.mozbuild/mozboot` directory.
+- The workflow had pre-extracted NDK r30 to `$HOME/.mozbuild/android-ndk-r30`, which is not the `NDK_PATH` selected by the pinned `android.py`.
+- Bootstrap therefore attempted to download/unpack NDK again into `$HOME/.mozbuild/mozboot`; a partially restored cache caused an interactive unzip overwrite prompt and the command exited non-zero.
+
+This is a CI path/cache configuration failure, not an NDK checksum failure and not a SpiderMonkey build result.
+
+### 81.2 Corrective change
+
+- NDK is now installed at `$HOME/.mozbuild/mozboot/android-ndk-r30`, exactly matching `MOZBUILD_PATH/android-ndk-r30`.
+- SDK path is `$HOME/.mozbuild/mozboot/android-sdk-linux`; JDK path is `$HOME/.mozbuild/mozboot/jdk/jdk-25.0.5.1+2`.
+- The workflow exports `ANDROID_NDK_HOME` and `ANDROID_SDK_HOME` before `mach bootstrap`.
+- If cached NDK metadata is absent or incorrect, the workflow removes the incomplete NDK directory before extracting the checksum-verified archive.
+- Cache scope is narrowed to `~/.mozbuild/mozboot` and the cache key is versioned `mozboot-root-v2` to avoid restoring the earlier wrong-root cache.
+- The JSAPI build script and README defaults now point to the exact Mozilla bootstrap NDK location.
+
+### 81.3 Retry state
+
+- Workflow correction commit: `67e436c67cce9c1d21aae43ac72d873e7b10adfd`.
+- JSAPI script path correction: `0bf522127ca8cd010e1c30651553e0f1007b404d`.
+- Harness README path correction: `d225b2edfc3fb3acf6b4200b33034bb62ef8f2b5`.
+- Temporary Draft PR #107 head was updated to `ee8bd73adf57a5d1091d022ec61289f127ae0605` to request another pull-request validation run. No new run ID was visible at the last query.
+- Do not close PR #107 until the corrected bootstrap and build result have been recorded.
+
+**N3 remains DOING.** No SpiderMonkey compile, JSAPI link or Android ARM64 runtime result exists yet.
