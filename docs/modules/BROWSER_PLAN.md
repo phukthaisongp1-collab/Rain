@@ -1821,3 +1821,18 @@ SINGTO run #2 failed only at the Cargo manifest path because of the workflow exp
 DOM run #31 (48805039150, SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) has completed parser/corpus preparation and remains in the JVM test step. It includes the tokenizer test syntax correction and comment/PI callback correction. No final test report has been observed at the latest query.
 
 N3/N5/N7 remain DOING; no gate is accepted from an in-progress run.
+
+
+## 95. N6 existing PFD transport audit — 2026-12-11
+
+The existing RAIN frame transport was inspected without modifying its contracts or implementation:
+
+- RendererFrameTransport.dispatchFrame validates ARGB_8888 input, builds RendererFrameHeader with RGBA_8888 format, width/height/stride/byteCount and generation/sequence/viewport revision, then transfers pixels through ParcelFileDescriptor.createPipe().
+- RendererFrameTransport.readFrame validates the header against host-owned dimensions/byte budget, reads exact row bytes, rejects truncated/trailing data and converts RGBA_8888 into a host Bitmap.
+- RendererFramePresenter accepts frames on the Binder callback, validates generation/viewport/sequence/dimensions, bounds work to a single active read, applies a read timeout, closes stale descriptors and publishes the decoded Bitmap.
+- Existing RendererFrameTransportTest covers RGBA pixel round-trip, cancellation/descriptor close, stale-generation rejection and truncated stream rejection.
+- Existing RendererFramePresenterTest covers callback decode, pixel correctness, Compose presentation, stale viewport rejection and viewport revision reset.
+
+This is strong existing PFD transport evidence, but the tests currently use Robolectric/JVM fixtures. They do not yet prove that SINGTO's actual WebRender/SWGL Android ARM64 readback buffer traverses the existing Binder/PFD path correctly on an Android ARM64 runtime.
+
+N6 remains TODO until an actual SINGTO-rendered frame is read back, converted to the existing RGBA_8888 frame contract, sent through the unchanged PFD transport, and verified on the receiving side on Android ARM64. No PFD/AIDL/Core contract changes are authorized or needed by this audit.
