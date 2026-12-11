@@ -29,6 +29,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
@@ -221,6 +222,7 @@ class RendererIsolatedServiceTest {
             initialHeightPx = 1,
         )
         val pipe = ParcelFileDescriptor.createPipe()
+        val rejectedPipe = ParcelFileDescriptor.createPipe()
         try {
             // Keep the writer descriptor open without sending bytes. On Android this
             // leaves the host-side PFD read blocked until the presenter's deadline closes it.
@@ -238,6 +240,22 @@ class RendererIsolatedServiceTest {
                 pipe[0],
             )
 
+            // A second frame must be rejected immediately while one PFD read is active.
+            presenter.callback.onFrameReady(
+                RendererFrameHeader(
+                    documentGeneration = 3L,
+                    frameSequence = 2L,
+                    viewportRevision = 1L,
+                    width = 1,
+                    height = 1,
+                    strideBytes = 4,
+                    pixelFormat = RendererPixelFormat.RGBA_8888,
+                    byteCount = 4L,
+                ),
+                rejectedPipe[0],
+            )
+            assertFalse("Backpressure did not close the rejected frame descriptor.", rejectedPipe[0].fileDescriptor.valid())
+
             val timeoutError = withTimeout(7_000L) {
                 presenter.frameError.first { it == "FrameReadTimeout" }
             }
@@ -246,6 +264,8 @@ class RendererIsolatedServiceTest {
             presenter.close()
             runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
+            runCatching { rejectedPipe[0].close() }
+            runCatching { rejectedPipe[1].close() }
         }
     }
 
