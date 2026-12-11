@@ -80,6 +80,24 @@ jobs:
             --application-choice="GeckoView/Firefox for Android" \
             --no-interactive
 
+      - name: Export the exact Mozilla Android toolchain paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          JDK="$HOME/.mozbuild/jdk/jdk-25.0.5.1+2"
+          NDK="$HOME/.mozbuild/android-ndk-r30"
+          SDK="$HOME/.mozbuild/android-sdk-linux"
+          test -x "$JDK/bin/java"
+          test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+          test -x "$SDK/platform-tools/adb"
+          {
+            echo "JAVA_HOME=$JDK"
+            echo "ANDROID_NDK_HOME=$NDK"
+            echo "ANDROID_SDK_HOME=$HOME/.mozbuild"
+          } >> "$GITHUB_ENV"
+          echo "$JDK/bin" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+
       - name: Pin Rust and Cargo for the native build
         shell: bash
         run: |
@@ -137,7 +155,7 @@ jobs:
             echo "SDK_PLATFORMS=$(find "$SDK/platforms" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
           } > "$ARTIFACT_DIR/toolchain-manifest.txt"
 
-          "$MOZ_SRC/obj-rain-insee/dist/bin/js" --version || true
+          "$NDK_BIN/llvm-readelf" -h "$MOZ_SRC/obj-rain-insee/dist/bin/js" > "$ARTIFACT_DIR/js-shell-elf-header.txt"
           find "$MOZ_SRC/obj-rain-insee/dist/bin" -maxdepth 1 \
             -type f \( -name 'libmozjs-*.so' -o -name 'js' \) \
             -exec file {} \; > "$ARTIFACT_DIR/spidermonkey-binaries.txt"
