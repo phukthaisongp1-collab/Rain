@@ -290,3 +290,14 @@ Handoff verification:
 - N3/N5/N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect the latest DOM, INSEE and SINGTO runs. Continue the native builds and parser differential suites from their exact logs and artifacts.
+
+
+## 16. Latest continuation snapshot — 2026-12-11
+
+- INSEE native run #30 (48804361308, tested SHA b2415d3aafb9c75f5ee6b59a02392534ce7f8301) passed pinned Mozilla checkout, NDK r30 checksum/revision, sdkmanager bootstrap compatibility, Android SDK/JDK/NDK path checks, Ubuntu host Clang 19, Rust/Cargo 1.100.1 and Android ARM64 rust-std setup. It is actively building SpiderMonkey for aarch64-linux-android. No build completion or JSAPI artifact yet.
+- SINGTO run #2 (48805726424, tested SHA 67b64a3e9ca02dca778786115acdd14f360ddd41) is IN_PROGRESS at Mozilla source checkout. NDK install, Cargo feature audit and WebRender/SWGL build have not started.
+- DOM run #31 (48805039150, tested SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) is IN_PROGRESS at JVM test execution after parser source and corpus preparation succeeded. This SHA includes the tokenizer token-collector correction and comment/PI preservation fix. Inspect its reports when complete.
+- BROWSER_PLAN §§90–91 record SINGTO and current run states. Latest plan update commit c0141206b4b3878a69a8217cb080af1df605cc4c.
+- N3, N5 and N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect exact outcomes and artifacts for native run #30, SINGTO run #2 and DOM run #31. Do not advance a gate based on an in-progress run or source-only research.
