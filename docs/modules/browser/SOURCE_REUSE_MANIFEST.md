@@ -403,3 +403,24 @@ The Unity source mapping is verified by Run #53 SUCCESS. The combined audit-gene
 - The other four Intl rows identify generator/input paths, but the current TSV does not record content hashes for downloaded CLDR/tzdata archives or every ICU data input. It also assigns one output classification where the generator consumes multiple inputs. This is adequate provenance discovery, not complete per-input license closure.
 - The aggregate compile summary still labels the 131 generated Unity wrappers as GENERATED/REVIEW; that is expected for wrappers and must be read together with the separate constituent-source manifest. Do not interpret the wrapper label as 131 unresolved source files.
 - Decision: mechanical Unity mapping and CI validation are complete. Generated Intl per-input rights are not fully closed, and SIX ISO 4217 redistribution remains unresolved. B1 remains DOING; no source import or dependency adoption is approved.
+
+
+## 16.7 Generated Intl input audit hardening — 2026-12-12
+
+The previous generated-Intl table assigned one license label to outputs that combine multiple inputs. That was too coarse for source provenance. The audit now records one row per actual input with SHA-256, source URL/path, license evidence and notice hash, and reproduces generated outputs from the pinned inputs before comparing hashes.
+
+- New audit: `tools/native/insee-jsapi-smoke/audit_generated_intl.py`.
+- CI invokes the audit before writing the compiled-source manifest.
+- CLDR 48.2, IANA tzdata 2026f and SIX ISO 4217 List One are downloaded as explicit external inputs and hashed.
+- Local inputs include Mozilla's unit/numbering/time-zone mapping YAML, ICU unit and numbering resources, ICU time-zone resources, and the corresponding license/notice files.
+- `MeasureUnitGenerated.h`, `NumberingSystemsGenerated.h` and `TimeZoneDataGenerated.h` are classified as multi-source outputs; their licenses must be read from the per-input manifest rather than inferred from one output-level label.
+- The generator reproduction check restores the pinned checked-in generated files after checking, so the audit does not leave the Mozilla source checkout modified.
+- SIX Group's current website terms reserve rights in website content and do not provide an explicit redistribution grant for the downloaded XML list. The XML is therefore excluded from RAIN source reuse and redistribution unless written permission is obtained. This is a conservative project disposition, not a legal conclusion.
+- The audit implementation is committed, but its full CI result and generated artifact still need inspection before B1 can be closed.
+
+Official evidence:
+- CLDR release/download and license pointer: https://cldr.unicode.org/index/downloads
+- ICU data/software license and notices: https://github.com/unicode-org/icu/blob/main/LICENSE
+- SIX Group terms of use: https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html
+
+**B1 status remains DOING pending the new reproducibility/provenance CI artifact review.**
