@@ -1,27 +1,40 @@
 package com.rain.browser.browser.engine.html
 
-import nu.validator.htmlparser.io.Driver
 import nu.validator.htmlparser.impl.Tokenizer
-import org.xml.sax.InputSource
-import java.io.ByteArrayInputStream
+import nu.validator.htmlparser.impl.UTF16Buffer
+import org.xml.sax.SAXException
 
 /**
- * Test-only wrapper for the pinned validator/htmlparser runtime.
+ * Test-only wrapper for the pinned validator/htmlparser core tokenizer and tree builder.
+ *
+ * Inputs are decoded as UTF-8 for this tree-construction adapter. Byte-stream encoding
+ * sniffing is a separate acceptance item and is not silently delegated to optional
+ * ICU/Chardet integrations.
  */
 internal object RainHtmlParser {
-    fun parse(input: ByteArray): HtmlDocument {
+    fun parse(input: ByteArray): HtmlDocument = parse(input.toString(Charsets.UTF_8))
+
+    fun parse(input: String): HtmlDocument {
         val treeBuilder = RainHtmlTreeBuilder()
         treeBuilder.setScriptingEnabled(false)
-        val tokenizer = Tokenizer(treeBuilder, true)
-        val driver = Driver(tokenizer)
-        driver.tokenize(InputSource(ByteArrayInputStream(input)))
+        tokenize(input, treeBuilder)
         return treeBuilder.document
     }
 
-    fun parse(input: String): HtmlDocument = parse(input.toByteArray(Charsets.UTF_8))
-
     fun parseFragment(
         input: ByteArray,
+        contextTag: String,
+        contextNamespace: String = HTML_NAMESPACE,
+        quirks: Boolean = false,
+    ): HtmlDocumentFragment = parseFragment(
+        input.toString(Charsets.UTF_8),
+        contextTag,
+        contextNamespace,
+        quirks,
+    )
+
+    fun parseFragment(
+        input: String,
         contextTag: String,
         contextNamespace: String = HTML_NAMESPACE,
         quirks: Boolean = false,
@@ -32,25 +45,38 @@ internal object RainHtmlParser {
         val namespace = contextNamespace.intern()
         val contextElement = HtmlElement(contextName, namespaceUri = namespace)
         treeBuilder.setFragmentContext(contextName, namespace, contextElement, quirks)
-
-        val tokenizer = Tokenizer(treeBuilder, true)
-        val driver = Driver(tokenizer)
-        driver.tokenize(InputSource(ByteArrayInputStream(input)))
+        tokenize(input, treeBuilder)
 
         val sourceContainer = contextElement.templateContent ?: contextElement
         val fragment = HtmlDocumentFragment()
-        sourceContainer.children.forEach { child ->
+        sourceContainer.children.toList().forEach { child ->
             sourceContainer.removeChild(child)
             fragment.appendChild(child)
         }
         return fragment
     }
 
-    fun parseFragment(
-        input: String,
-        contextTag: String,
-        contextNamespace: String = HTML_NAMESPACE,
-        quirks: Boolean = false,
-    ): HtmlDocumentFragment =
-        parseFragment(input.toByteArray(Charsets.UTF_8), contextTag, contextNamespace, quirks)
+    private fun tokenize(input: String, treeBuilder: RainHtmlTreeBuilder) {
+        val tokenizer = Tokenizer(treeBuilder, true)
+        tokenizer.start()
+        try {
+            val normalizedInput = input.removePrefix("\uFEFF")
+            val characters = normalizedInput.toCharArray()
+            val buffer = UTF16Buffer(characters, 0, characters.size)
+            var lastWasCarriageReturn = false
+
+            while (buffer.hasMore()) {
+                buffer.adjust(lastWasCarriageReturn)
+                if (buffer.hasMore()) {
+                    lastWasCarriageReturn = tokenizer.tokenizeBuffer(buffer)
+                }
+            }
+
+            tokenizer.eof()
+        } catch (error: SAXException) {
+            throw IllegalArgumentException("Pinned HTML parser tokenization failed", error)
+        } finally {
+            tokenizer.end()
+        }
+    }
 }
