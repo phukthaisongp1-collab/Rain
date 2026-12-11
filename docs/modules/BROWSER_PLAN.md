@@ -1433,3 +1433,48 @@ Corrected the workflow to use the runner's preinstalled Android SDK at `/usr/loc
 - N7 still requires the actual `CoalescingTreeBuilder` adapter, Android compile of the 56 frozen Java sources, and html5lib differential results.
 - DOM tests have not yet passed on the corrected workflow.
 - N3 remains DOING; no SpiderMonkey compile or JSAPI runtime evidence yet.
+
+
+## 83. N3 bootstrap compatibility patch and current validation state — 2026-12-11
+
+### 83.1 Run #23 failure diagnosis
+
+Native feasibility run #23 (48798274779, tested SHA fa49482ea7414dd7b13121a3e95e8644fa208894) completed with FAILURE during Mozilla Android bootstrap, before Rust setup or SpiderMonkey configuration/build.
+
+The pinned Mozilla android.py still invokes the removed legacy executable:
+$ANDROID_SDK_HOME/cmdline-tools/24.0/bin/android.
+The pinned command-line-tools archive provides sdkmanager, not that legacy android executable. The failure is therefore an upstream bootstrap compatibility mismatch; NDK r30 download and SHA-1 verification both succeeded. No native library or JSAPI result exists.
+
+### 83.2 Corrective CI-only patch
+
+The native workflow now applies a narrowly scoped, exact-match patch to the ephemeral pinned Mozilla checkout:
+- Replaces only the obsolete android update and legacy android sdk install/list invocations in python/mozboot/mozboot/android.py.
+- Uses the SDK's pinned cmdline-tools/24.0/bin/sdkmanager for package installation and listing.
+- Fails closed if the exact upstream block changes, so the patch cannot silently modify a different Mozilla revision/API.
+- Preserves the immutable Mozilla checkout SHA; the patch is applied only in the CI workspace and its diff is uploaded as an artifact.
+- Adds the workflow file itself to the path filters so a workflow-only correction triggers validation.
+
+This is a CI bootstrap compatibility patch only. It does not modify or vendor Mozilla source into the RAIN application and does not change production source.
+
+### 83.3 Validation evidence and current state
+
+- Native run #23 (48798274779): FAILED at bootstrap because the legacy android executable was missing. No artifact was produced.
+- DOM run #5 (48797782972, SHA b80133af72a09309789ac39e758c8a87d56c4a41): SUCCESS for the then-current DOM JVM tests and Android test-source compilation. It predates the latest staged html5lib differential suite and therefore is not N7 acceptance evidence.
+- DOM run #9 (48798519684): was observed IN_PROGRESS at parser/DOM Gradle tests after pinned parser source staging; must inspect its final result and reports.
+- DOM run #14 (48798949082, SHA 535f3d2423274b065c605324594cca8be07d59a6): pending at the last query.
+- Native run triggered by the bootstrap compatibility workflow correction: pending observation; inspect it against its exact tested SHA.
+
+### 83.4 Gate status
+
+- N1: DONE.
+- N2: DONE.
+- N3: DOING — native build remains unproven until the corrected bootstrap, SpiderMonkey ARM64 library, JSAPI link and Android ARM64 runtime all pass.
+- N4: TODO.
+- N5: TODO — WebRender/SWGL source/feature findings are preliminary only.
+- N6: TODO.
+- N7: DOING — source and corpus are frozen; RAIN DOM model is extended; parser adapter/differential acceptance remains incomplete.
+- N8: TODO.
+- N9: BLOCKED.
+- B1/B2: DOING; B6: BLOCKED.
+
+**Next action:** inspect the new native workflow run and the latest parser validation run. Fix only evidence-backed failures, update this record immediately, and continue through N3–N8. No B6 work is authorized until N9 passes.
