@@ -59,3 +59,18 @@ The B3–B5 test counts above are transcribed from the Browser work plan and ret
 | Date | Work ID | Workflow/run | Tested commit | Passed / Failed / Skipped | Artifact | Result / scope |
 |---|---|---|---|---|---|---|
 | YYYY-MM-DD | N# / B# / module | ID | SHA | n / n / n | ID or URL | Exact demonstrated scope |
+
+
+## B1 candidate source/build evidence — 2026-12-12
+
+| Candidate / gate | Run | Tested commit | Artifact | Verified result | Limitation |
+|---|---:|---|---:|---|---|
+| INSEE / N3 | [48873988533](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48873988533) | `102cc320f93f59b42b6c0884cb6f33dc767015a7` | `16569532821` | SpiderMonkey Android ARM64 build and RAIN JSAPI embedder compile/link passed; AArch64 ELF/runtime dependency evidence preserved. | Source summary still has 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries; this is not N4 Android runtime evidence. |
+| SINGTO / N5 | [48867354212](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48867354212) | `e450b6364db9d2a316c6681d6acb110aec941331` | `16567210247` | WebRender 0.62.0 and SWGL Android ARM64 build passed; active 96-package target graph contains SWGL, no Gecko/Glean, and no undeclared Cargo license metadata. | No real Android frame render/readback/PFD proof; that remains N6. |
+| HTML parser / N7 | [48874151382](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48874151382) | `4789023268d0f9ad891d6afdf8957772df745341` | `16569467984` | 52 reviewed source files; 48 MIT, 2 WHATWG, 2 BSD-3-Clause; 136 import edges with zero unreviewed external imports; 8,896 passed, 0 failed, 0 skipped. | Test-only source subset and adapter differential suite; not production integration. |
+
+### INSEE license/source audit residual
+
+Artifact 16569532821 reports 2,764 compile-database source entries, 67 Rust dependencies, zero undeclared Cargo license expressions, one declared Cargo license-file dependency, 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW source entries. The 133 generated entries include 131 unity amalgamation translation units and two generated NSPR config headers. The 76 unknown entries group into 26 zlib, 20 imported V8 regexp, 14 GDB tests, 9 JSAPI tests, 5 generated Intl files, one public-domain Unicode utility and one WebRTC BSD thread-safety header. The exact source/generator/input mapping is still required before B1 can close.
+
+N4 and N6 remain separate runtime gates. Build results above must not be represented as runtime success or as N9 acceptance.
