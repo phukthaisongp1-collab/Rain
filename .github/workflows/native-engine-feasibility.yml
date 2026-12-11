@@ -131,6 +131,37 @@ jobs:
           MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap \
             --application-choice="GeckoView/Firefox for Android"
 
+      - name: Install pinned Ubuntu host Clang 19 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          LLVM_PACKAGE_VERSION="1:19.1.1-1ubuntu1~24.04.2"
+          sudo apt-get update
+          for package in clang-19 clang-19-tools lld-19 llvm-19 llvm-19-tools; do
+            apt-cache madison "$package" | awk '{print $3}' | grep -Fx "$LLVM_PACKAGE_VERSION"
+          done
+          sudo apt-get install --yes \
+            "clang-19=$LLVM_PACKAGE_VERSION" \
+            "clang-19-tools=$LLVM_PACKAGE_VERSION" \
+            "lld-19=$LLVM_PACKAGE_VERSION" \
+            "llvm-19=$LLVM_PACKAGE_VERSION" \
+            "llvm-19-tools=$LLVM_PACKAGE_VERSION"
+
+          CLANG_BIN="$HOME/.mozbuild/clang/bin"
+          mkdir -p "$CLANG_BIN"
+          for tool in clang clang++ clang-cpp llvm-ar llvm-nm llvm-objdump llvm-ranlib \
+                      llvm-readelf llvm-strip llvm-profdata llvm-cov llvm-symbolizer ld.lld; do
+            source="/usr/bin/$tool-19"
+            if [[ -x "$source" ]]; then
+              ln -sf "$source" "$CLANG_BIN/$tool"
+            fi
+          done
+          test -x "$CLANG_BIN/clang"
+          test -x "$CLANG_BIN/clang++"
+          "$CLANG_BIN/clang" --version | head -n 1
+          "$CLANG_BIN/clang++" --version | head -n 1
+          echo "$CLANG_BIN" >> "$GITHUB_PATH"
+
       - name: Export the exact Mozilla Android toolchain paths
         shell: bash
         run: |
@@ -174,6 +205,7 @@ jobs:
           ac_add_options --target=aarch64-linux-android
           ac_add_options --with-android-version=26
           ac_add_options --enable-optimize
+          ac_add_options --enable-bootstrap=no-update
           mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rain-insee
           EOF
           export MOZCONFIG="$MOZ_SRC/mozconfig"
@@ -195,6 +227,7 @@ jobs:
             echo "HOST=$(uname -a)"
             echo "NDK_REVISION=$(grep 'Pkg.Revision' "$NDK/source.properties" | cut -d= -f2 | xargs)"
             echo "NDK_SHA1=$ANDROID_NDK_SHA1"
+            echo "HOST_CLANG=$("$HOME/.mozbuild/clang/bin/clang" --version | head -n 1)"
             echo "CLANG=$("$NDK_BIN/aarch64-linux-android26-clang++" --version | head -n 1)"
             echo "LLD=$("$NDK_BIN/ld.lld" --version | head -n 1)"
             echo "RUST=$(rustc --version)"
