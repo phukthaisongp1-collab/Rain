@@ -5,19 +5,18 @@ import nu.validator.htmlparser.impl.Tokenizer
 import nu.validator.htmlparser.impl.UTF16Buffer
 import nu.validator.htmlparser.io.Encoding
 import nu.validator.htmlparser.io.MetaSniffer
+import org.xml.sax.SAXException
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
-import org.xml.sax.SAXException
 
 /**
- * Test-only wrapper for the pinned validator/htmlparser core tokenizer and tree builder.
- *
- * Inputs are decoded as UTF-8 for this tree-construction adapter. Byte-stream encoding
- * sniffing is a separate acceptance item and is not silently delegated to optional
- * ICU/Chardet integrations.
+ * Test-only wrapper for the pinned validator/htmlparser tokenizer, tree builder and
+ * upstream HTML encoding-label/meta prescanner.
  */
 internal object RainHtmlParser {
-    fun parse(input: ByteArray): HtmlDocument = parse(input.toString(Charsets.UTF_8))
+    private const val ENCODING_SNIFFING_LIMIT = 16 * 1024
+
+    fun parse(input: ByteArray): HtmlDocument = parse(decodeHtmlBytes(input))
 
     fun parse(input: String): HtmlDocument {
         val treeBuilder = RainHtmlTreeBuilder()
@@ -32,7 +31,7 @@ internal object RainHtmlParser {
         contextNamespace: String = HTML_NAMESPACE,
         quirks: Boolean = false,
     ): HtmlDocumentFragment = parseFragment(
-        input.toString(Charsets.UTF_8),
+        decodeHtmlBytes(input),
         contextTag,
         contextNamespace,
         quirks,
@@ -59,6 +58,50 @@ internal object RainHtmlParser {
             fragment.appendChild(child)
         }
         return fragment
+    }
+
+    internal fun detectEncodingName(input: ByteArray): String {
+        val (encoding, _) = sniffEncoding(input)
+        return encoding.newDecoder().charset().name()
+    }
+
+    private fun decodeHtmlBytes(input: ByteArray): String {
+        val (encoding, byteOrderMarkLength) = sniffEncoding(input)
+        val decoder = encoding.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPLACE)
+            .onUnmappableCharacter(CodingErrorAction.REPLACE)
+        return decoder.decode(
+            ByteBuffer.wrap(input, byteOrderMarkLength, input.size - byteOrderMarkLength),
+        ).toString()
+    }
+
+    private fun sniffEncoding(input: ByteArray): Pair<Encoding, Int> {
+        if (input.startsWithBytes(0xEF, 0xBB, 0xBF)) return Encoding.UTF8 to 3
+        if (input.startsWithBytes(0xFF, 0xFE)) return Encoding.UTF16LE to 2
+        if (input.startsWithBytes(0xFE, 0xFF)) return Encoding.UTF16BE to 2
+
+        val sniffLength = minOf(input.size, ENCODING_SNIFFING_LIMIT)
+        var offset = 0
+        val readable = object : ByteReadable {
+            override fun readByte(): Int =
+                if (offset >= sniffLength) -1 else input[offset++].toInt() and 0xFF
+        }
+
+        val encoding = try {
+            MetaSniffer(null, null).sniff(readable)
+        } catch (error: SAXException) {
+            throw IllegalArgumentException("HTML encoding prescan failed", error)
+        } catch (error: java.io.IOException) {
+            throw IllegalArgumentException("HTML encoding byte read failed", error)
+        }
+
+        // HTML's fallback encoding for this standalone parser profile is Windows-1252.
+        return (encoding ?: Encoding.WINDOWS1252) to 0
+    }
+
+    private fun ByteArray.startsWithBytes(vararg values: Int): Boolean {
+        if (size < values.size) return false
+        return values.indices.all { (this[it].toInt() and 0xFF) == values[it] }
     }
 
     private fun tokenize(input: String, treeBuilder: RainHtmlTreeBuilder) {
