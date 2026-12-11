@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 EXPECTED_REVISION = "67d4c9b2e1e149a24d7fdd561a9072cb418c6377"
-EXPECTED_LICENSE_COUNTS = {"MIT": 52, "WHATWG": 2, "BSD-3-Clause": 2}
+EXPECTED_LICENSE_COUNTS = {"MIT": 46, "WHATWG": 2, "BSD-3-Clause": 2}
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / ".native" / "htmlparser"
@@ -63,8 +63,8 @@ def main() -> None:
         for line in SOURCE_LIST.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    if len(relative_paths) != 56:
-        fail(f"Expected exactly 56 parser Java files, found {len(relative_paths)}")
+    if len(relative_paths) != 50:
+        fail(f"Expected exactly 50 parser core Java files, found {len(relative_paths)}")
 
     counts = {key: 0 for key in EXPECTED_LICENSE_COUNTS}
     manifest_rows = []
