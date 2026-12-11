@@ -279,6 +279,9 @@ jobs:
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
           bash tools/native/insee-jsapi-smoke/build.sh
+          python3 tools/native/insee-jsapi-smoke/audit_generated_intl.py \
+            --mozilla-src "$MOZ_SRC" \
+            --output-dir "$ARTIFACT_DIR"
           python3 tools/native/insee-jsapi-smoke/generate_manifest.py \
             --mozilla-src "$MOZ_SRC" \
             --object-dir "$MOZ_OBJDIR" \
