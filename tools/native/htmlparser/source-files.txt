@@ -1,4 +1,6 @@
-# validator/htmlparser runtime source set
+# validator/htmlparser core tokenizer and tree-builder source set
+# Optional byte-stream I/O classes are excluded from this core set because they depend on optional ICU/Chardet integrations.
+# Differential input is supplied as UTF-8 text through the upstream Tokenizer API.
 # Repository: https://github.com/validator/htmlparser
 # Commit: 67d4c9b2e1e149a24d7fdd561a9072cb418c6377
 # License headers are retained verbatim when copied into Android test sources.
@@ -50,11 +52,5 @@ src/nu/validator/htmlparser/impl/Tokenizer.java
 src/nu/validator/htmlparser/impl/TreeBuilder.java
 src/nu/validator/htmlparser/impl/TreeBuilderState.java
 src/nu/validator/htmlparser/impl/UTF16Buffer.java
-src/nu/validator/htmlparser/io/BomSniffer.java
-src/nu/validator/htmlparser/io/Confidence.java
-src/nu/validator/htmlparser/io/Driver.java
-src/nu/validator/htmlparser/io/Encoding.java
-src/nu/validator/htmlparser/io/HtmlInputStreamReader.java
-src/nu/validator/htmlparser/io/MetaSniffer.java
 src/nu/validator/htmlparser/rewindable/Rewindable.java
 src/nu/validator/htmlparser/rewindable/RewindableInputStream.java
