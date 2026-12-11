@@ -244,3 +244,17 @@ Handoff verification:
 - N3 remains DOING; N7 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect native runs #29/#30 and DOM run #27. Correct host compiler/toolchain acquisition and tokenizer/tree differential failures from exact logs. Do not promote B6 before N9 acceptance.
+
+
+## 13. Latest continuation snapshot — 2026-12-11
+
+- DOM run #25 (48803407966, SHA 8af9b88c699c9d6db7fc1e55ca1c99f331e175a4) compiled and ran 162 JVM tests. Html5libEncodingTest PASS; RainHtmlParserTest 5/5 PASS; tree-construction 1,633 passed, 20 failed (report capped at 20), 40 skipped.
+- Tree failures were mostly comments/processing instructions. RainHtmlTreeBuilder now overrides wantsComments=true and maps PI callbacks to comments; commit 2fcdd99c0eb3ec21836850e874bad582a1f03c05. The two malformed-name mismatches still need source-level tracing: upstream parser output contains U00003C while the corpus expects literal '<'.
+- Added Html5libTokenizerTest for all 14 non-scripted tokenizer files, using a local test-only JSON parser and upstream ErrorReportingTokenizer with matching XML violation policy settings. The harness is staged by prepare_sources.py. Follow-up state handling now matches upstream's carried lastStartTag behavior. Commits a74485678e4030e932f4f8e939961b8775fdb832, 681e80467278d9d17fea21caec914b4a5a9cbf3b, 5f9d9320961d7eb69a20eab1d593987317019f24.
+- DOM run #27 (48803652299, SHA 681e80467278d9d17fea21caec914b4a5a9cbf3b) was in progress and predates comment/PI and tokenizer state fixes. A new DOM run was triggered by commit 5f9d9320961d7eb69a20eab1d593987317019f24; inspect its full reports.
+- Native run #28 (48802702230) completed bootstrap, path validation and Rust target installation, but failed before SpiderMonkey compile because pinned GitHub mirror SHA had no Taskcluster host clang artifact. Workflow now installs pinned Ubuntu Clang 19.1.1 host tools and sets --enable-bootstrap=no-update, while Android target still uses NDK r30. The package-name correction is in b2415d3aafb9c75f5ee6b59a02392534ce7f8301.
+- Native run #29 (48804339804) was IN_PROGRESS; run #30 (48804361308) was PENDING at last query. Inspect both.
+- Latest BROWSER_PLAN update commit: 51a1dfa35c708185e5acd4f05128111459e7293c, including §88.
+- N3 and N7 remain DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect the latest native and DOM runs. Fix the actual compiler, tokenizer, tree and encoding failures; keep all gates open until evidence is complete.
