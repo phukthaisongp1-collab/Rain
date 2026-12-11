@@ -214,3 +214,20 @@ Handoff verification:
 - N7 remains DOING. The new direct Tokenizer adapter and corrected source/corpus manifests have not yet passed the complete validation suite.
 
 **Next action:** inspect the next native run after commit 3c839084a494370e7ac6ea61d7efd4df913c13fe and the DOM run after the final parser source/adapter fixes. Do not mark any gate DONE without its required evidence.
+
+
+## 11. Latest continuation snapshot — 2026-12-11
+
+- DOM run #18 (48800570424, tested SHA 28df54f01cdb554768f5ff1be0db1f001b5615d4) passed source preparation and Java/Kotlin test compilation but failed 2 of 161 JVM tests.
+- The tree differential result was passed=43, failed=20 (report output capped at 20), skipped=40 across 56 non-scripted files. Report inspection identified a systematic extra newline introduced by the test parser's unconditional input postfix; input normalization now preserves only explicit trailing blank lines.
+- The other failure was the existing Windows-1252 meta charset test, showing that the direct UTF-8-only test adapter was insufficient. Added pinned upstream Encoding.java and MetaSniffer.java to the selected source set and a RAIN test-only BOM/meta-charset byte decoder.
+- Selected parser/encoding source set is now 52 Java files: 48 MIT, 2 WHATWG notices and 2 BSD-3-Clause notices. Optional ICU/Chardet integrations remain excluded.
+- Added Html5libEncodingTest for tests1.dat, tests2.dat and test-yahoo-jp.dat; it has not yet run.
+- New code commits: input normalization 1a314dbd260336b6f8a806bb7c88a07f0ca86a1a; encoding sources 93ec8944add816b178c15dab29c009d006d154cc; source count 5b94f95915c85f4db4bbe887d81b811de259e1f1; adapter 7ce964e88e7a2d7b1fad4a1012144abb45b0a856; encoding suite 9603680f35967de92ce04fe880d4c4cadad75856.
+- Source reuse audit update: be4dc538561ac9c9480acce9a07ebbc135b2deca.
+- BROWSER_PLAN §86 records the run evidence and corrections. Latest plan commit: 20ee62095467c425d58de66643a4c066cd372c76.
+- Tokenizer differential tests remain unimplemented. N7 remains DOING, not passed.
+- Native run #27 (48801192175, SHA 3c839084a494370e7ac6ea61d7efd4df913c13fe) was IN_PROGRESS at Mozilla source checkout. Inspect its final result; no native pass has been recorded yet.
+- N3 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect the latest DOM run triggered by the encoding adapter/test changes and native run #27. Fix evidence-backed failures, implement tokenizer differential coverage, and continue the remaining native gates. Do not start B6 before N9 passes.
