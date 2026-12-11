@@ -1,6 +1,6 @@
 # RAIN Browser — Mozilla Source Reuse Manifest
 
-- Status: research and architecture evidence only; **no source import or new dependency is approved by this document**.
+- Status: research and architecture evidence only; **no source import or new dependency is approved by this document**. B1 candidate build/test evidence is recorded in §15; INSEE source-license provenance remains open.
 - Official source repository: https://github.com/mozilla-firefox/firefox
 - Pinned source snapshot: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
 - Audit date: 2026-12-11
@@ -337,3 +337,20 @@ The exact notice inventory is `tools/native/htmlparser/NOTICE.md`. No parser sou
 - Implement and test a RAIN tree-builder adapter, including namespace-aware elements/attributes, foster parenting, document/fragment contexts and template handling.
 - Run the pinned tokenizer, encoding and tree-construction differential suites; report pass/fail/skip counts and every excluded test. Encoding tests use the upstream Encoding/MetaSniffer source and RAIN byte adapter; optional ICU/Chardet auto-detection remains excluded and must be explicitly recorded as unsupported or separately reviewed.
 - Keep the existing Kotlin tokenizer/parser and B3 tests as regression baselines until the new parser passes and a separate integration decision is recorded.
+
+
+## 15. Candidate feasibility evidence reconciliation — 2026-12-12
+
+| Candidate | Exact run / commit | Verified result | Source-reuse decision |
+|---|---|---|---|
+| SpiderMonkey / INSEE | Run 48873988533; RAIN commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`; artifact 16569532821 | Android ARM64 SpiderMonkey build and RAIN JSAPI embedder compile/link passed. The artifact records 2,764 compile-database entries and 67 Rust dependencies. | Preferred technical candidate only. The artifact still reports 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries; no import is approved until underlying unity-source and generated-data provenance is closed. |
+| WebRender + SWGL / SINGTO | Run 48867354212; RAIN commit `e450b6364db9d2a316c6681d6acb110aec941331`; artifact 16567210247 | Android ARM64 WebRender/SWGL build passed; 96-package active target graph includes SWGL, excludes Gecko/Glean and has no undeclared Cargo license metadata. | Preferred backend candidate only. It is not a layout engine and is not integrated; N6 render/readback/PFD remains separate. |
+| HTML parser | Run 48874151382; RAIN commit `4789023268d0f9ad891d6afdf8957772df745341`; artifact 16569467984 | 52-file source/import/license audit and 8,896 html5lib cases passed with zero failures/skips. | Reviewed test-only source subset and RAIN adapter feasibility. No production source import is approved. |
+
+### 15.1 INSEE source/license audit residual
+
+The N3 source report's 76 UNKNOWN/REVIEW entries group into 26 zlib files, 20 imported V8 regexp files, 14 GDB test files, 9 JSAPI test files, 5 generated Intl files, one public-domain Unicode utility and one WebRTC BSD thread-safety header. Preliminary review identified the respective upstream license families, but the test-code public-domain status and generated Intl input provenance must be established from source metadata before closing the inventory.
+
+The 133 GENERATED/REVIEW entries include 131 `Unified_cpp_*` amalgamation translation units and two generated NSPR configuration headers. The unity translation units must be mapped to their underlying included source files; generated labels do not establish the license of their inputs.
+
+**B1 remains DOING.** No source import or new dependency is approved by this manifest. The next action is to close the INSEE underlying-source/generator provenance manifest and rerun the source/license audit. N4 Android runtime and N6 render/readback/PFD are later runtime gates and remain independent.
