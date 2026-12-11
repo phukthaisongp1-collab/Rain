@@ -60,26 +60,32 @@ jobs:
 
           path = Path("python/mozboot/mozboot/android.py")
           source = path.read_text(encoding="utf-8")
-          old = """    # Android CLI 1.0.16406183 exits 0xC0000409 on Windows after a successful update.
-              subprocess.call([*android, "update"])
-              subprocess.check_call(
-                  android_cli + ["install", "--force"] + platform + list(packages)
+          start_marker = "    # Android CLI 1.0.16406183 exits 0xC0000409 on Windows after a successful update.\n"
+          end_marker = "    missing = [p for p in packages if not (sdk_path / p.replace(\";\", \"/\")).exists()]\n"
+          if source.count(start_marker) != 1 or source.count(end_marker) != 1:
+              raise SystemExit("Pinned Mozilla Android bootstrap block changed; refusing an unreviewed patch.")
+          start = source.index(start_marker)
+          end = source.index(end_marker, start)
+          replacement = """    # RAIN feasibility: use the bundled sdkmanager; the legacy android
+              # executable was removed from current Android command-line tools.
+              sdkmanager = (
+                  sdk_path
+                  / "cmdline-tools"
+                  / CMDLINE_TOOLS_VERSION_STRING
+                  / "bin"
+                  / "sdkmanager"
               )
-              if list_packages:
-                  subprocess.check_call(android_cli + ["list", "--all"] + platform)
-          """
-          new = """    # RAIN feasibility: the pinned upstream code expects the removed
-              # legacy 'android' executable. Use the bundled sdkmanager API instead.
-              sdkmanager = sdk_path / "cmdline-tools" / CMDLINE_TOOLS_VERSION_STRING / "bin" / "sdkmanager"
+              if not sdkmanager.is_file():
+                  raise FileNotFoundError(f"Android sdkmanager not found: {sdkmanager}")
               subprocess.check_call(
                   [str(sdkmanager), f"--sdk_root={sdk_path}", "--install", *sorted(packages)]
               )
               if list_packages:
-                  subprocess.check_call([str(sdkmanager), f"--sdk_root={sdk_path}", "--list"])
+                  subprocess.check_call(
+                      [str(sdkmanager), f"--sdk_root={sdk_path}", "--list"]
+                  )
           """
-          if old not in source:
-              raise SystemExit("Pinned Mozilla Android bootstrap block changed; refusing an unreviewed patch.")
-          path.write_text(source.replace(old, new), encoding="utf-8")
+          path.write_text(source[:start] + replacement + source[end:], encoding="utf-8")
           print("Applied RAIN-only bootstrap compatibility patch to the ephemeral Mozilla checkout.")
           PY
           git diff --check
