@@ -879,7 +879,7 @@ This audit reconciles the work completed before and after the owner's 2026-12-10
 ### 67.1 B0 — project gate and branch lineage
 
 - Browser branch: feature/browser-layout-renderer; the latest branch HEAD is recorded in the current audit commit.
-- Its merge base with integration/core-s1-s9 is exactly 1c8115651981df68c10b7d2bb68b36bea884c8cd; at this audit the branch is 292 commits ahead and zero behind that base. The comparison contains 44 changed paths.
+- Its merge base with integration/core-s1-s9 is exactly 1c8115651981df68c10b7d2bb68b36bea884c8cd; at the earlier 04:05 UTC snapshot the branch was 292 commits ahead and zero behind, with 44 changed paths. The latest comparison is recorded in §69.
 - PR #106 remains OPEN/DRAFT/UNMERGED; it has head integration/core-s1-s9 and base main. PR #105 remains OPEN/DRAFT/UNMERGED; its head is feature/core-build and base is main. Neither PR was modified or merged.
 - Therefore B0's Browser branch-base selection is verified, but the Core integration branch itself is still a draft PR and must not be described as merged into main.
 
@@ -946,7 +946,7 @@ B1/B2 remain DOING. B6 remains BLOCKED until the source/dependency/build gates a
 
 ## 69. Full branch scope and out-of-phase change audit — 2026-12-11
 
-The branch comparison against `integration/core-s1-s9` reports 292 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 45 changed paths. The 44-path comparison is not a claim that every changed path belongs to B0–B5.
+The latest branch comparison against `integration/core-s1-s9` reports 299 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 45 changed paths (HEAD `c866b354dfff19b74b24e482e373d82c41519d0b`). The 45-path comparison is not a claim that every changed path belongs to B0–B5.
 
 ### In-scope Browser implementation
 
