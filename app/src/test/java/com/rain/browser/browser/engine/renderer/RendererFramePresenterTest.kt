@@ -3,7 +3,6 @@ package com.rain.browser.browser.engine.renderer
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
