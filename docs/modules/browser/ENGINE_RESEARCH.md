@@ -1435,3 +1435,57 @@ Source pin: Mozilla Firefox commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`; u
 ### RAIN disposition
 
 **Advance the upstream Java parser to a direct-Java feasibility candidate, but do not import it yet.** The complete upstream source tree is now pinned and its core files match Mozilla's snapshot. Direct Java reuse could avoid Gecko C++ translator/XUL coupling, but requires compiling the full required support classes on Android, replacing the DOM/tree-builder adapter, handling streaming/encoding/script-pause lifecycle, and running the pinned html5lib tokenizer/tree-construction tests. B1 remains DOING until source-level dependency and license closure plus compile/test feasibility are proven. B2 must decide how parser streaming, DOM ownership and script pause/resume integrate with INSEE and the Browser document lifecycle.
+
+
+## 45. Candidate build-graph and parser source-family closure — 2026-12-11
+
+Source pin remains `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`; HTML parser upstream remains `validator/htmlparser` commit `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`.
+
+### SpiderMonkey — build graph and feature boundary
+
+Additional inspected files: `js/src/moz.build`, `js/src/js-standalone.mozbuild`, `js/moz.configure`, `js/src/js-config.mozbuild`, `js/src/jit/moz.build`, `js/src/wasm/moz.build`, `js/src/frontend/moz.build`, `js/src/gc/moz.build`, `js/src/vm/moz.build`, `js/src/irregexp/moz.build`, `js/src/builtin/normalizer_glue/Cargo.toml`, `js/src/irregexp/properties_glue/Cargo.toml`, and `js/src/shell/moz.build`.
+
+- The core JS target is a generated Mozilla build target, not a standalone hand-written CMake/Gradle library. Its build includes frontend, GC, VM, JIT, Wasm, regexp, Intl and generated headers/sources.
+- Generated inputs include (at least) reserved-word/frontend tables, GC statistics phase tables, JIT architecture and CacheIR outputs, Wasm builtin module output, static preference headers, Intl/normalizer data and Glean metric metadata. Their generators and source data must be pinned and included in a reproducible build recipe.
+- `JS_STANDALONE` is a build-project mode, not proof that all Gecko dependencies disappear. The standalone shell links `static:js`, `jsrust`, zlib and optional editline; RAIN needs a JSAPI embedding target and should not treat the shell executable as its deliverable.
+- The aarch64 configure path selects ARM64 JIT code generation. JIT, Wasm, CTypes/libffi, Intl and experimental Wasm options are separately configurable; the RAIN profile must explicitly state which standards features remain enabled rather than disabling capabilities merely to simplify integration.
+- The normalizer glue depends on ICU4X compiled normalization data, `write16`, `smallvec` and `encoding_rs`; optional property glue adds ICU4X properties/collections/case mapping. This is part of the real feature closure when the corresponding Intl features are enabled.
+- `js/src/shell/moz.build` is a shell/test program with editline and test/fuzz hooks. It is not the production embedding target. The actual JS library must be built and linked with a small RAIN-owned embedding harness to prove exported API, native link closure and telemetry exclusions.
+
+**Unresolved:** no `mach configure`, `mach build`, target-filtered Cargo metadata, linker map, symbol scan or Android runtime test has been executed here. Therefore native transitive dependency closure and an APK-ready artifact are still NOT VERIFIED.
+
+### WebRender/SWGL — target build details
+
+Additional inspected files: `gfx/wr/webrender/Cargo.toml`, `gfx/wr/swgl/Cargo.toml`, `gfx/wr/wr_glyph_rasterizer/Cargo.toml`, `gfx/wr/webrender/build.rs`, `gfx/wr/swgl/build.rs`, `gfx/wr/README.md` and `gfx/wr/swgl/README.md`.
+
+- The canonical workspace contains examples, WebRender, API, Wrench and shell members. Its lockfile has 711 package records, but this includes non-runtime/dev/platform packages and is not the active Android dependency count.
+- WebRender's default `static_freetype` feature activates the FreeType sys binding. The Android target dependency table explicitly includes FreeType. A RAIN build must decide and prove the exact FreeType build/link/package route; assuming Android provides the needed FreeType ABI is unsupported.
+- The `sw_compositor` feature activates SWGL. SWGL's build script expands shader features and uses `cc`, `glsl-to-cxx` and `webrender_build` to generate/compile C/C++ shader code. WebRender's own build script invokes `glslopt` and selects GLES shader variants on Android.
+- SWGL documents itself as a single-threaded software rasterizer. WebRender's renderer module restricts GL commands to its render thread and delegates scene/backend work to other threads. RAIN must preserve this ownership; PFD readback must happen at a defined point on the render thread or through a synchronized owned buffer.
+- WebRender's default-target RGBA8 readback and Y-flipped framebuffer coordinates are source-confirmed. Actual RAIN frame output semantics (row order, stride, alpha premultiplication, channel order, fence/synchronization and memory copy bounds) remain unproven.
+
+**Unresolved:** no Android arm64 Cargo build, SWGL initialization, real display-list render, pixel golden test or PFD transfer has been run. Do not describe SINGTO as integrated or the dependency closure as closed.
+
+### HTML parser — complete repository inventory and source selection
+
+The immutable upstream Git tree at `67d4c9b2e1e149a24d7fdd561a9072cb418c6377` was enumerated: 244 tree entries, 193 blobs, 151 Java source files, and the HTML5lib test submodule at `e4463205ac3c4500e1379103daadfdcfe5e33af5`.
+
+- The 151 Java files are not all parser runtime files. The tree includes parser runtime packages, optional SAX/DOM/XOM adapters, GWT viewer code, a separate `nu.validator.saxtree` implementation, tests and the C++ translator/generator. These must be split into runtime-required, adapter-required, build-only and test-only sets before importing anything.
+- The runtime parser family includes annotation/common/impl, encoding/input, stream/parser entry points and selected tree-builder adapters. The existing generic `TreeBuilder` requires a RAIN-owned DOM/tree adapter; the upstream W3C DOM adapter is only one implementation and must not be assumed to fit RAIN's DOM.
+- The `super/translatable` package supplies Java/SAX compatibility types for the Java-to-C++ translator; whether those files are needed by a direct Android Java build must be decided from the selected source subset, not copied wholesale.
+- The upstream `.gitmodules` file confirms the html5lib test corpus is a Git submodule, not part of the parser source archive. Its immutable commit is recorded above. Test-corpus reuse requires a separate license/data notice review.
+- The main `LICENSE.txt` explicitly excludes the rewindable input stream, named-character data and Live DOM viewer from the main parser license. Individual Java files carry their own notices. The translator's tri-license and JavaParser's LGPL license are build-tool concerns if direct Java reuse avoids the C++ translator; they do not disappear if the translator itself is reused.
+
+**Disposition:** Direct Java parser reuse remains the leading HTML parser candidate, but import is blocked on a precise runtime source subset, per-file notice scan, RAIN DOM adapter, encoding/stream/script-pause integration and Android differential tests. The mutable upstream fetch in Mozilla's Makefile must not be copied; use immutable pins.
+
+### Updated B1/B2 gate conclusion
+
+This pass strengthens source/build understanding but does not create missing build/test evidence. B1 remains DOING, not DONE. The exact outstanding hard gates are:
+
+1. SpiderMonkey: configured Android aarch64 target build, feature-filtered C/C++/Rust link closure, all third-party notices, telemetry-free symbol/configuration proof, JSAPI harness and Test262/JIT execution.
+2. WebRender/SWGL: Android aarch64 feature-filtered Cargo closure, native shader/FreeType build closure, complete license scan, render-thread output and PFD pixel proof.
+3. HTML parser: runtime subset and per-file license inventory, RAIN tree adapter, streaming/encoding/script-pause behavior, Android compile and pinned html5lib differential tests.
+4. Stylo/Servo, Gecko layout/text and Necko: retain their current deferred/reference-only dispositions unless a complete candidate closure is proposed; no partial cherry-pick is justified by this source review.
+5. Cross-cutting: a reproducible source manifest and B3/B4/B5 disposition matrix tied to actual RAIN code/test paths.
+
+B2 has a coherent proposal in `ARCHITECTURE.md` §56, but it is still a proposal: exact toolchain, integration harness, resource budgets and readback evidence are open. B6 remains BLOCKED.
