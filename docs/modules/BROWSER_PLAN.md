@@ -1780,3 +1780,25 @@ Correction commit: 7b2bf614e2541539d23ad6cd0448af12797bc2a2. The new native run 
 - DOM run #31 (48805039150): IN_PROGRESS; source/corpus preparation complete, JVM tests in progress.
 
 N3 remains DOING. The minimal NDK compiler link smoke and SpiderMonkey ARM64 build must pass before JSAPI linking and runtime tests can start.
+
+
+## 93. SINGTO workflow path-expression correction — 2026-12-11
+
+### 93.1 Run #2 failure
+
+SINGTO run #2 (48805726424, tested SHA 67b64a3e9ca02dca778786115acdd14f360ddd41) passed:
+- Mozilla source checkout;
+- NDK r30 archive checksum and revision checks;
+- Ubuntu host Clang 19 installation;
+- Rust/Cargo 1.100.1 and Android ARM64 target installation;
+- Android cross-compiler environment setup.
+
+It failed at the Cargo feature audit because MOZ_SRC contained an invalid path prefix. The workflow had been authored through a raw-string template and retained a backslash before GitHub expression markers; the resulting path did not resolve to the checked-out .cache/mozilla directory. No Cargo metadata audit or WebRender build was attempted.
+
+### 93.2 Correction
+
+Commit 39ea250d7b3ab700bc93a87352956cc90ad78117 removes the unintended backslashes from GitHub expressions and shell array-length expressions in the SINGTO workflow. This restores the correct absolute MOZ_SRC and ARTIFACT_DIR paths and ensures the artifact globs are evaluated by Bash.
+
+SINGTO run #3 (48806651724, tested SHA 39ea250d7b3ab700bc93a87352956cc90ad78117) is IN_PROGRESS at Mozilla source checkout. It has not yet reached the feature audit.
+
+N5 remains DOING; no WebRender/SWGL feature closure or build result is accepted yet.
