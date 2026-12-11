@@ -176,3 +176,25 @@ Blockers / risks:
 Next action:
 Handoff verification:
 ```
+
+
+## 9. Latest continuation snapshot — 2026-12-11
+
+- Latest verified handoff update commit: 2d0c8cc811ec848654587eaf9696a8dd6b4a8637.
+- Native workflow compatibility patch commit: 48e887409770212fc011dff3c0c577813d19eb91.
+- The native workflow's push/pull_request path filters now include its own workflow file, so workflow-only fixes trigger validation.
+- Native run #23 (48798274779) failed during pinned Mozilla bootstrap because Mozilla's old bootstrap code invokes a removed cmdline-tools/24.0/bin/android executable. NDK r30 archive checksum verification passed. No SpiderMonkey build or JSAPI link was attempted.
+- The native workflow now applies a narrow, exact-match sdkmanager compatibility patch only to the ephemeral Mozilla checkout and uploads the patch diff as evidence. The pinned Mozilla source SHA remains unchanged.
+- The corrected native workflow run triggered by commit 48e887409770212fc011dff3c0c577813d19eb91 must be queried and inspected before proceeding.
+- DOM run #5 (48797782972, SHA b80133af72a09309789ac39e758c8a87d56c4a41) passed its then-current DOM JVM tests and Android test-source compilation. It predates the latest html5lib differential test staging and is not N7 acceptance.
+- DOM run #9 (48798519684) was in progress at parser/DOM Gradle tests. DOM run #14 (48798949082, SHA 535f3d2423274b065c605324594cca8be07d59a6) was pending. Inspect final status and artifacts.
+- BROWSER_PLAN §83 records the failure, correction and gate state. N3 remains DOING; N7 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+### Latest commit record
+
+| Change | Commit | Evidence / status |
+|---|---|---|
+| Native bootstrap sdkmanager compatibility workflow | 48e887409770212fc011dff3c0c577813d19eb91 | CI-only exact-match patch; awaiting new workflow result |
+| N3 failure/correction tracker | 2d0c8cc811ec848654587eaf9696a8dd6b4a8637 | BROWSER_PLAN §83 updated; no claim of native build pass |
+
+**Next action:** inspect the new native run and current parser validation run. Continue N3 and N7 only from their actual failure logs/results. Do not start B6 until N1–N8 are evidenced and N9 passes.
