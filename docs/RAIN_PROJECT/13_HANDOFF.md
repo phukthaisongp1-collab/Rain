@@ -1,6 +1,6 @@
 # RAIN Project Handoff
 
-**Last verified:** 2026-12-12  
+**Last verified:** 2026-12-12 (B1 candidate evidence reconciliation)  
 **Purpose:** Provide the next developer/PM/agent with a safe continuation point.
 
 ## Read first
@@ -26,23 +26,22 @@
 ## Current Browser gate
 
 - B3, B4 and B5 remain accepted only as prototypes within their recorded scope.
-- B1 and B2 are still DOING; neither final gate has been accepted.
-- N3 INSEE Android ARM64 build + JSAPI embedder compile passed on commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`; Android runtime remains unverified.
-- N5 WebRender/SWGL ARM64 build passed, but the RAIN-owned smoke executable failed on current native branch HEAD `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65`.
+- B1 is DOING: candidate build evidence is now available for INSEE (N3), SINGTO build/feature closure (N5) and HTML parser source/differential validation (N7), but the INSEE artifact still has 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries requiring source/generator provenance closure. B2 remains DOING; neither final gate has been accepted.
+- N3 INSEE Android ARM64 build + JSAPI embedder compile/link passed on commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`, Run 48873988533, artifact 16569532821; source/license audit remains incomplete (76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW entries). Android runtime remains unverified.
+- N5 WebRender/SWGL ARM64 build + active 96-package dependency/license audit passed on commit `e450b6364db9d2a316c6681d6acb110aec941331`, Run 48867354212, artifact 16567210247. This is build evidence only; N6 render/readback/PFD remains unpassed.
 - N6 render/readback/PFD acceptance is not passed.
-- N7 DOM/parser validation workflow passed on commit `4789023268d0f9ad891d6afdf8957772df745341`; keep it tied to that exact commit and confirm numeric counters from artifacts before quoting them.
+- N7 HTML parser source/import/license audit and html5lib differential suite passed on commit `4789023268d0f9ad891d6afdf8957772df745341`, Run 48874151382, artifact 16569467984: 8,896 passed, 0 failed, 0 skipped. This remains test-only parser evidence.
 - N9 B1/B2 Final Gate is not passed.
 - B6 remains BLOCKED until B1/B2 evidence is complete and the owner accepts the gate.
 
 ## Next safe actions
 
-1. Diagnose the SINGTO smoke executable failure without weakening acceptance criteria.
-2. Produce and verify INSEE Android runtime evidence (N4).
-3. Complete SINGTO render/readback/PFD evidence (N6).
-4. Confirm N7 numeric test counters and artifacts from the exact run.
-5. Finish B1 source/license/dependency closure and B2 architecture/native integration evidence; obtain explicit N9 owner acceptance.
-6. Only then proceed to B6 and subsequent Browser phases.
-7. Downloader follows Browser in the approved project sequence.
+1. Finish B1 by mapping the 131 INSEE unity compilation units to their underlying source files, resolving generated NSPR/Intl provenance and closing the remaining source/license manifest.
+2. Complete B2 architecture/native integration evidence and obtain explicit N9 owner acceptance.
+3. Produce and verify INSEE Android runtime evidence (N4).
+4. Complete SINGTO render/readback/PFD evidence (N6).
+5. Only after N9 passes, proceed to B6 and subsequent Browser phases.
+6. Downloader follows Browser in the approved project sequence.
 
 ## Change transaction requirements
 
