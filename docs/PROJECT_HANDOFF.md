@@ -198,3 +198,19 @@ Handoff verification:
 | N3 failure/correction tracker | 2d0c8cc811ec848654587eaf9696a8dd6b4a8637 | BROWSER_PLAN §83 updated; no claim of native build pass |
 
 **Next action:** inspect the new native run and current parser validation run. Continue N3 and N7 only from their actual failure logs/results. Do not start B6 until N1–N8 are evidenced and N9 passes.
+
+
+## 10. Latest continuation snapshot — 2026-12-11
+
+- Native run #26 (48799838195, SHA 48e887409770212fc011dff3c0c577813d19eb91) FAILED because the workflow set ANDROID_SDK_HOME to a directory different from the path where pinned Mozilla bootstrap extracts the SDK. NDK r30 checksum verification and the ephemeral sdkmanager compatibility patch both ran; sdkmanager was not found due to this split root.
+- Native workflow correction commit: 3c839084a494370e7ac6ea61d7efd4df913c13fe. It removes ANDROID_SDK_HOME, uses Mozilla's default SDK root $HOME/.mozbuild/android-sdk-linux, exports JDK at $HOME/.mozbuild/jdk/jdk-25.0.5.1+2, keeps NDK at $HOME/.mozbuild/mozboot/android-ndk-r30, and expands cache paths.
+- DOM run #9 (48798519684) FAILED at Android test-source compilation because the selected parser source set included optional Driver/HtmlInputStreamReader classes that reference excluded ICU/Chardet classes.
+- DOM run #14 (48798949082) FAILED during corpus preparation because the pinned html5lib tree contains three encoding .dat files, not four.
+- DOM run #15 (48800540373, SHA d63d3c25951762b4a4c0dd7666a2448cc08070b9) FAILED because it was triggered between sequential commits and used a source list of 50 files while the script still expected 56. This was an intermediate commit, not the final corrected source snapshot.
+- Parser corrections now reduce the compile set to 50 core Java files (46 MIT, 2 WHATWG, 2 BSD notices), remove optional I/O dependencies, feed UTF-8 text directly through the upstream Tokenizer/UTF16Buffer API, and correct the pinned encoding corpus count to three. Commits: d63d3c25951762b4a4c0dd7666a2448cc08070b9, b1e248e3948200dd758f7f3036e22876804f78da, b15d3bbe5bebc7e6b06db939664ccfbde101da7e, 63f50f6f1a67e98548e72a2514983ff31f27b6a1.
+- Source reuse audit commit: 43c9eb0e1a80f330a05906c342fb755b2958ee52.
+- BROWSER_PLAN §§84–85 record parser and native bootstrap corrections. Latest documentation commit: 866df9c91cc2b2689cd40bfd95dddde89650f0d1.
+- Native build still has no successful bootstrap, SpiderMonkey library, JSAPI embedder or Android ARM64 runtime evidence. N3 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+- N7 remains DOING. The new direct Tokenizer adapter and corrected source/corpus manifests have not yet passed the complete validation suite.
+
+**Next action:** inspect the next native run after commit 3c839084a494370e7ac6ea61d7efd4df913c13fe and the DOM run after the final parser source/adapter fixes. Do not mark any gate DONE without its required evidence.
