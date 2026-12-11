@@ -830,3 +830,12 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - Corrective action: add the missing JUnit static import only. No assertion, test, production code, or workflow gate is weakened or removed. Run the complete exact-HEAD CI after this correction.
 - Host presentation work added in this batch: bounded asynchronous `RendererFramePresenter`, exact generation/viewport/dimension validation, monotonic frame sequence rejection, one-frame-at-a-time backpressure, descriptor cleanup, Compose `RendererFrameView`, unit coverage and a real isolated-process instrumentation case. The run did not reach tests, so none of these are yet verified by CI.
 - A deterministic solid-background pixel golden assertion and a PFD frame-cancellation test were also added; they remain unverified until the next successful run.
+
+
+## 64. Host frame presenter timeout diagnosis — CI #1774 — 2026-12-11
+
+- CI Run #1774, ID `48678051177`, exact tested commit `c3b82703ed06402307428c06db95c1ddd778c4b0`: Lint and Debug APK Build passed; 150 unit tests ran, with one failure. KVM and Android 16 instrumentation were correctly gated off because the unit suite failed.
+- Failure: `RendererFramePresenterTest.receivesAndPresentsOnlyValidatedHostOwnedPixels` timed out after five seconds waiting for a non-null `presenter.frame`. The other two Presenter tests passed. The exact XML shows the timeout at `RendererFramePresenterTest.kt:53`; it does not expose the presenter's internal `frameError` value.
+- Current hypothesis is limited to the new Host callback path: either the callback is rejected before queueing or asynchronous PFD decoding fails before publishing. This is not yet proven. The direct transport round-trip test passes, so do not modify the underlying RGBA/PFD format based on this symptom alone.
+- Diagnostic correction before the next attempt: make the Presenter test report the frameError value, assert the local callback binding contract, and distinguish callback rejection from decode failure. Then correct the Presenter implementation only after the evidence identifies the failing stage. Preserve pixel assertions and timeout bounds; do not skip the test.
+- Attempt count for this new Presenter failure: attempt 1. No retries of the same source snapshot are useful. The next CI must test the corrected exact branch HEAD.
