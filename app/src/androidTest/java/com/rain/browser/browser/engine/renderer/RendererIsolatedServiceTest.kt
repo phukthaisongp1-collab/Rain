@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.rain.browser.browser.engine.ipc.IRainRendererService
 import com.rain.browser.browser.engine.ipc.IRendererFrameCallback
 import com.rain.browser.browser.engine.ipc.RendererFrameHeader
+import com.rain.browser.browser.engine.ipc.RendererPixelFormat
 import com.rain.browser.browser.engine.ipc.IRendererStreamCallback
 import com.rain.browser.browser.engine.ipc.RendererMessageType
 import com.rain.browser.browser.engine.ipc.RendererProtocolEnvelope
