@@ -1,0 +1,158 @@
+# RAIN Browser — Mozilla Source Reuse Manifest
+
+- Status: research and architecture evidence only; **no source import or new dependency is approved by this document**.
+- Official source repository: https://github.com/mozilla-firefox/firefox
+- Pinned source snapshot: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
+- Audit date: 2026-12-11
+- Owner direction: selectively reuse/adapt reviewed source from the official Mozilla repository; do not embed GeckoView, complete Gecko/libxul, Fenix, Android WebView, decompiled APK code or Firefox product assets.
+- Blob SHAs below identify the exact files inspected at the pinned commit. They are not a statement that every file in a subsystem has been audited.
+
+## 1. Executive disposition
+
+| RAIN subsystem | Mozilla source family | Current disposition | Reason |
+|---|---|---|---|
+| INSEE — JavaScript Engine | SpiderMonkey public JSAPI and runtime | **Preferred candidate; feasibility gate open** | Public embedder API and Android aarch64 build path exist, but complete Mozilla build closure, telemetry-free configuration, Android build, JNI boundary and resource budgets are not yet proven. |
+| SINGTO — Rendering Engine | WebRender + SWGL | **Preferred backend candidate; feasibility gate open** | WebRender can read pixels from its default target and has a software compositor feature, but Android SWGL initialization/readback, exact pixel semantics, complete Cargo/build closure and PFD adapter are not proven. WebRender is not a layout engine. |
+| HTML parser / B3 | Gecko HTML5 parser family / validator htmlparser Java source | **Defer direct reuse; retain RAIN E0 prototype** | Generated Java/C++ sources, unpinned upstream generator/source fetch and Gecko DOM coupling make the current source snapshot non-reproducible as a small drop-in component. |
+| CSS / B4 | Stylo / Servo style | **Defer direct integration; retain RAIN CSS prototype** | Full Stylo crate has a substantial Rust dependency graph, generated property tables and DOM/style adapter requirements. |
+| Layout / B5 | Gecko layout | **Do not cherry-pick individual files** | Frame construction/reflow code is coupled to Gecko DOM, style, frame, IPC and XUL build infrastructure. |
+| Thai line breaking | Gecko intl/lwbrk + ICU4X | **Algorithm reference only** | Mozilla wrapper uses ICU4X generated C bindings and Gecko-specific types/lifecycle; not a one-file portable implementation. |
+| DOM / WebIDL | dom/base + dom/bindings | **Do not reuse as isolated files** | Generated bindings and implementation are integrated into Gecko's XUL target and depend on Gecko object/lifecycle infrastructure. |
+| Networking | Necko / netwerk | **Do not cherry-pick individual files** | HTTP channel and networking services depend on Gecko principals, cache, cookie, proxy, IPC, TLS and platform services. RAIN's Host broker remains the planned boundary. |
+
+## 2. INSEE — SpiderMonkey
+
+### Files inspected
+
+| Source path | Blob SHA | Observed license / evidence |
+|---|---|---|
+| `js/src/moz.build` | `d03a55327d189fbe8d54db33ab92fbc6f7ac9cdf` | MPL-2.0. Defines the JS subsystem sources, subdirectories and generated preferences. |
+| `js/public/Initialization.h` | `26578b6efd93302376c40430d01646e694880e5e` | MPL-2.0. `JS_Init` must precede other JSAPI use; initialization is process-global and cannot currently be repeated after shutdown. |
+| `js/public/Context.h` | `2f2f0f202bea2ea0475ac0c8550fd89c4d95dda6` | MPL-2.0. Exactly one JSContext represents each JS/Wasm thread; first context creation must be single-threaded; context destruction must occur on its creating thread. |
+| `js/src/vm/JSContext.cpp` | `3da05465510b6e0ab8cfeaa11a7827dd958b1f7f` | MPL-2.0. Implementation is deeply coupled to Mozilla runtime, GC, JIT, frontend and memory infrastructure. |
+| `js/src/js-standalone.mozbuild` | `bc4d805923c4e4fbfac258fbbd664137edd93543` | MPL-2.0. Standalone build links `jsrust` and `zlib`; it is not a single C++ source file. |
+| `js/src/jsglean.cpp` | `df81e3af6c204bc8786d4206ba34d28bbff0c052` | MPL-2.0. Standalone metric methods shown in this file are no-op implementations. |
+| `js/src/metrics.yaml` | `003d0ad92eca7cfdc220f4eb1aade30786dfb340` | MPL-2.0. Contains JavaScript engine metric definitions. |
+| `js/src/js-config.mozbuild` | `80bdd69cf78ce8c429e46bad104729c4ee2b3e85` | MPL-2.0. Configuration gates affect WASM/CTypes and platform build behavior. |
+
+### Architecture constraints
+
+- One isolated Renderer process per top-level tab remains the RAIN process boundary. The current RAIN implementation uses `bindIsolatedService` with a unique instance name and a single negotiated session per service instance.
+- A candidate SpiderMonkey embedder should initialize SpiderMonkey once per Renderer process, create its JSContext on a dedicated JS thread, and destroy that context on the same thread. Do not move JSContext or JS objects across Binder callbacks or arbitrary worker threads.
+- RAIN must own the browser event loop, task/microtask checkpoints, DOM/WebIDL bindings, Web APIs, origin/security hooks, page lifecycle and cancellation.
+- `js/src/moz.build` includes `jsglean.cpp`; when `JS_STANDALONE` is set it also includes Glean build metadata and generates `JsSrcMetrics.h`. The no-op methods in `jsglean.cpp` are useful evidence but do not by themselves prove that every possible build configuration is telemetry-free. A RAIN build must explicitly exclude reporting integrations and verify the final linked symbols/runtime behavior.
+- The standalone build path also brings Mozilla build-system generated headers, Rust support (`jsrust`), zlib, ICU/intl and other transitive components. The exact minimal Android aarch64 closure and license inventory are not yet complete.
+
+**Disposition:** SpiderMonkey remains the preferred INSEE candidate, not an imported dependency. B1 still needs a reproducible minimal build graph, complete license/notice closure, telemetry-free configuration proof, security review and pinned Android toolchain. B2 still needs a JNI/FFI adapter design, thread lifecycle, GC/memory ceilings and acceptance.
+
+## 3. SINGTO — WebRender + SWGL
+
+### Files inspected
+
+| Source path | Blob SHA | Observed license / evidence |
+|---|---|---|
+| `gfx/wr/Cargo.toml` | `9524b5f6c43ca20b565de77b22bca9eff077862a` | Cargo workspace includes examples, WebRender API, Wrench and shell members; workspace patches include a pinned `gl_generator` git revision. |
+| `gfx/wr/webrender/Cargo.toml` | `00ad616c59814b254ee7e1014d7ab2bac1f1964c` | MPL-2.0, WebRender 0.62.0. Default feature is `static_freetype`; `sw_compositor` enables SWGL; `gecko` enables Glean-related features. |
+| `gfx/wr/swgl/Cargo.toml` | `0455372e1fb136478e7c49d34fa0b3e8a16fac0c` | MPL-2.0. SWGL uses `cc`, `glsl-to-cxx`, `webrender_build` and `gleam`. |
+| `gfx/wr/swgl/build.rs` | `650b09efb56261e92ecf058a98ce8be6474204da` | MPL-2.0. Generates shader C/C++ sources and headers from WebRender GLSL resources using a build-time C compiler and translator. |
+| `gfx/wr/glsl-to-cxx/Cargo.toml` | `8161060c91dfd016badbf0ab532858cdadf1d637` | MPL-2.0; build-time dependency on the GLSL parser crate. |
+| `gfx/wr/webrender_build/Cargo.toml` | `623291a47612e129448dca5c3c7f7d9b2373733e` | MPL-2.0; shared build/runtime shader helpers. |
+| `gfx/wr/wr_glyph_rasterizer/Cargo.toml` | `de3ffa110ea619b62711308c3e3b2a3118d0a3f8` | MPL-2.0; default static FreeType feature and Android-target FreeType/libc dependencies. |
+| `gfx/wr/webrender/src/renderer/mod.rs` | `88cecb36ee9a8ae89d6dca485c8b429255c9a310` | MPL-2.0. Renderer owns a render thread; source exposes `read_pixels_into` and `read_pixels_rgba8` for the default framebuffer. |
+| `gfx/wr/swgl/src/lib.rs` | `e8fc030e0c91c74e82564352121e06501b4ab582` | MPL-2.0; SWGL crate entry point. |
+| `gfx/wr/swgl/src/swgl_fns.rs` | `01936af886f2054209d4d5423346821e40487d7c` | MPL-2.0; SWGL exports GL-compatible functions backed by the software implementation. |
+| `gfx/wr/webrender/src/telemetry.rs` | `26013e138e8fd8a654703126b07b01d6b0866653` | MPL-2.0. Non-`gecko` feature implementation is no-op; `gecko` feature records through Glean. |
+
+### Architecture and build constraints
+
+- SWGL is a software OpenGL implementation used by WebRender; its documented rasterizer is single-threaded. WebRender itself separates render-thread work from RenderBackend/scene-building/worker work.
+- The `read_pixels_into` implementation reads from `ReadTarget::Default`; `read_pixels_rgba8` requests `ImageFormat::RGBA8`. The source comments describe framebuffer coordinates as Y-flipped on OpenGL. This is a possible technical bridge to RAIN's existing PFD raw-pixel frame contract, not proof that Android SWGL can currently produce the required frame.
+- RAIN must validate row orientation, channel order, alpha premultiplication, stride, viewport dimensions and frame sequencing before using the existing PFD transport. The IPC/PFD contract is not changed by this proposal.
+- The root Cargo workspace includes a broad set of members and patches. SWGL's shader build requires `cc`, `glsl-to-cxx`, `webrender_build` and shader resources. WebRender's default FreeType path and all transitive Cargo licenses must be included in the closure.
+- The `gecko` feature must not be enabled for RAIN because it activates Glean integration. The `gleam` crate is a GL API abstraction and is distinct from Glean telemetry.
+- No claim is made that the existing B5 Kotlin software rasterizer is equivalent to WebRender or that WebRender provides CSS layout.
+
+**Disposition:** WebRender + SWGL is the preferred SINGTO backend candidate for a bounded feasibility study. It is not imported or build-approved. B1 still needs the minimal Cargo workspace/dependency/license closure and exact feature set; B2 still needs a reproducible Android arm64 build and PFD readback proof.
+
+## 4. HTML parser — generated source and licensing
+
+| Source path | Blob SHA | Observed license / evidence |
+|---|---|---|
+| `parser/html/moz.build` | `3d55641b339d63ff5b7e162e6cd433d81239ac0f` | MPL-2.0 build file; lists tokenizer, tree builder, stream parser, generated tables and Gecko support sources; final target is `xul`. |
+| `parser/html/nsHtml5Tokenizer.cpp` | `572aadd7c5bd0aad97a25fcb7364344fa3320c25` | MIT; explicitly generated from `Tokenizer.java`; do not edit generated output directly. |
+| `parser/html/nsHtml5TreeBuilder.cpp` | `184a4c0b1e5e0499056335163ca603700568c6d6` | MIT; explicitly generated from `TreeBuilder.java`. |
+| `parser/html/javasrc/Tokenizer.java` | `2132d38a1a1581fd0f1b1c6f1b7520659e44321d` | MIT; Java source snapshot. |
+| `parser/html/javasrc/TreeBuilder.java` | `b591a8c3eede02afbd33d951a48bc43202f75919` | MIT; Java source snapshot. |
+| `parser/html/javasrc/Portability.java` | `0117e65cb69cc7a5288f1c0bbc194c56513e0876` | MIT; portability abstraction used by the parser source. |
+| `parser/html/javasrc/README.txt` | `4555969cadfc66f100d3b1b0ae8e2e37a92521f7` | States these Java files are snapshots consumed by Mozilla's Java-to-C++ translator. |
+| `parser/html/java/Makefile` | `d639e6d34acbf934ec15dadb359e64479b83522e` | MPL-2.0; fetches `validator/htmlparser` master and JavaParser 1.0.6 to generate the snapshot. |
+| `parser/html/java/README.txt` | `b747eaa45f44916681498fc4befdfa4177667376` | Documents the external fetch/translation/generation steps. |
+
+The Mozilla build recipe fetches the upstream `validator/htmlparser` repository from the mutable `master` branch rather than pinning a source commit in this recipe. The upstream repository head observed during this audit is `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`; it has **not** been proven to be the exact snapshot used to generate the pinned Mozilla files. The Java parser also references `nu.validator.htmlparser.annotation` and `common` packages that are not contained in the small `javasrc` snapshot.
+
+The generated C++ parser is integrated with Gecko's DOM atoms, parser stream, tree operations and XUL build. Copying only `nsHtml5Tokenizer.cpp` or `TreeBuilder.java` would be incomplete and would risk losing the generator/license chain.
+
+**Disposition:** Do not import this parser in the current B3 closeout. Keep the RAIN E0 parser as a bounded prototype. A later parser-reuse task must pin the exact upstream source and generator, include the complete Java support packages, implement a RAIN-owned tree-builder adapter and preserve MIT notices.
+
+## 5. Stylo / CSS
+
+| Source path | Blob SHA | Observed license / evidence |
+|---|---|---|
+| `servo/components/style/Cargo.toml` | `92c4d2e14830931fbcb29d8fd440b3ccd17b8e42` | MPL-2.0; Rust 2024 crate; exposes `gecko` and `servo` feature sets and a broad path/crates.io dependency graph. |
+| `servo/components/style/lib.rs` | `ed444d0f504bb7de0c6c0a4bedc03e2b803fd2ef` | MPL-2.0; style-system crate entry point. |
+| `servo/components/style/build.rs` | `f119e9f1bc8ecb08fa38b4dc794085da0e938511` | MPL-2.0; build script invokes Python property generation. |
+| `servo/components/style/properties/build.py` | `36e151848cf748fecb07af3efa2782ada8980589` | MPL-2.0; generates property Rust source and metadata from templates/data. |
+
+The `servo` feature still depends on the Gecko source tree's DOM Rust crate, selectors, style_traits, style_derive, to_shmem, static_prefs and related crates; the build script requires Python and Mako templates. The `gecko` feature adds Gecko-specific bindings and build generation. A minimal RAIN style engine cannot be assumed to be one independent crate.
+
+**Disposition:** Defer direct Stylo integration for now. Preserve B4 as the initial scoped RAIN CSS prototype and map its supported properties/selectors to future standards/differential tests. Reopen only after a complete minimal crate graph, build generator, license closure and DOM adapter have been reviewed.
+
+## 6. Gecko layout, DOM/WebIDL, networking and line breaking
+
+| Source path | Blob SHA | Observed license / evidence |
+|---|---|---|
+| `layout/generic/moz.build` | `97b95d764cfdcbc79137de1823eee7acf5e85713` | MPL-2.0; exports frame, reflow, text and layout types as part of Gecko's layout subsystem. |
+| `dom/base/moz.build` | `c9200309e7841adfbf1211c0ee9cb753151a4e36` | MPL-2.0; broad DOM implementation/build graph. |
+| `dom/base/Document.cpp` | `1ebf520f55907afc5191cda93264671fe083a35d` | MPL-2.0; includes principal, security, style, viewport, DOM and platform infrastructure. |
+| `dom/bindings/moz.build` | `fdaa9a8753edbd2d0fa538d0b5dc5cc615faedd3` | MPL-2.0; generates WebIDL bindings and sets `FINAL_LIBRARY = "xul"`. |
+| `dom/webidl/Document.webidl` | `b976b26687a5e4f21e00b93cc6cfc10eb91899b8` | MPL-2.0; imports interfaces and Web APIs tied to Gecko's implementation model. |
+| `netwerk/base/moz.build` | `4ad95d800e0608ae905e8edd548ab2ef37792a6e` | MPL-2.0; builds URL, stream, DNS, socket, proxy, request and network services. |
+| `netwerk/protocol/http/moz.build` | `4dddbbd7b7233c1248a0fb35557b651738eba1fd` | MPL-2.0; HTTP channels, HTTP/2, HTTP/3, auth, cache and IPC are built into `xul`. |
+| `netwerk/protocol/http/nsHttpChannel.cpp` | `e93771af6e29847638be2d4a7b8e7df0f6f0678e` | MPL-2.0; directly includes cache, cookies, anti-tracking, principals, parent channels and other Gecko services. |
+| `intl/lwbrk/moz.build` | `ce6c2417cf734b10396c7e2a595778b8c4e63e8e` | MPL-2.0; line-breaking code is built into `xul`. |
+| `intl/lwbrk/LineBreaker.cpp` | `36dbf2b63f2fd5a15003ca487d417976ee73b740` | MPL-2.0; uses ICU4X Diplomat-generated C++ headers plus `nsTArray`, `ClearOnShutdown` and Gecko line-break types. |
+
+**Disposition:** Do not cherry-pick individual Gecko layout, DOM, WebIDL, Necko or line-breaking files into RAIN. Their source is valuable for architecture and behavior study, but the current implementations depend on Gecko's object model, generated bindings, build system and XUL linkage. RAIN retains its Host-brokered network design and the B3–B5 prototypes until separate subsystem decisions are accepted.
+
+## 7. Current prototype disposition
+
+| RAIN phase | Keep now | Not yet proven / future decision |
+|---|---|---|
+| B3 HTML/DOM | Keep isolated-service bootstrap, IPC and E0 parser/DOM test harness as verified prototype. | E0 is not WHATWG parser parity. Do not import generated Gecko parser files without the full generator/support/license chain. |
+| B4 CSS | Keep current tokenizer/parser/cascade/invalidation prototype and its passing tests. | Not Stylo or full CSS conformance. Stylo remains deferred pending build/dependency review. |
+| B5 Layout/Renderer | Keep block/inline static renderer, software raster, PFD frame transport and Host presenter prototype. | Not Gecko Layout or WebRender. WebRender/SWGL is a backend candidate only; it still needs a layout/display-list producer and proven PFD readback. |
+
+No B3–B5 code or historical CI evidence is deleted or rewritten by this manifest.
+
+## 8. Gates still required
+
+### B1 source-reuse gate
+
+- [ ] Complete source manifest for every selected component, including all source and generated files.
+- [ ] Pin every external source, generator, tool and build script to immutable revisions.
+- [ ] Produce full direct and transitive dependency closure, including Rust crates, C/C++ libraries, generated bindings, shader tools and Python packages.
+- [ ] Record per-file SPDX/license, copyright headers, NOTICE obligations and source-distribution requirements.
+- [ ] Prove telemetry-free feature configuration; do not include Glean/Nimbus/Adjust/Sentry or browsing-data telemetry.
+- [ ] Review unsafe/native code, process/thread ownership, untrusted input and memory/resource behavior.
+- [ ] Reproducibly build selected components for Android arm64 and report native/APK size, build time, CPU and memory.
+
+### B2 architecture acceptance gate
+
+- [ ] Finalize the Host/isolated Renderer/native runtime boundary and the one-session-per-renderer process lifecycle.
+- [ ] Finalize the SpiderMonkey JSContext/JS thread, event-loop, GC, cancellation and JNI/FFI contract.
+- [ ] Finalize WebRender/SWGL render-thread/readback/row-orientation/pixel-format adaptation to the existing PFD frame protocol.
+- [ ] Set measured memory, CPU, frame-time and APK/native-size budgets.
+- [ ] Preserve arm64-v8a, host-brokered privileges, no-Surface PFD frames, no telemetry and current IPC contract.
+- [ ] Obtain owner acceptance before adding NDK/Rust/Cargo/JNI/FFI build configuration, dependencies or source imports.
+
+**Current status:** B1 DOING; B2 DOING; B6 BLOCKED. This manifest is evidence for the next owner review, not an authorization to change build configuration or import source.
