@@ -1084,8 +1084,8 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 
 | ID | Work item | Status | Required evidence / acceptance |
 |---|---|---|---|
-| N1 | Inspect current Android Build workflow and define a non-release native CI path | TODO | Preserve existing lint, JVM, KVM, Android 16 instrumentation and install/launch smoke coverage. No signed APK, release/tag/upload-to-release, Keystore or signing operations. |
-| N2 | Pin and document Android ARM64 native toolchain inputs | TODO | Exact NDK, Rust toolchain/target, Cargo configuration, C/C++ compiler/linker, SDK/API level and reproducible cache policy; verify official versions and licenses. No ABI expansion beyond arm64-v8a. |
+| N1 | Inspect current Android Build workflow and define a non-release native CI path | DONE — design | Existing Android Build remains the app regression workflow. Native feasibility will run in a separate, read-only-permission workflow so it cannot change the existing app build/release behavior. See §75. |
+| N2 | Pin and document Android ARM64 native toolchain inputs | DOING | Preliminary official-source candidates are recorded in §75. Final pins remain open until the pinned Mozilla revision's own build configuration and minimum toolchain requirements are reconciled. |
 | N3 | INSEE SpiderMonkey source/build closure | TODO | Configure pinned Mozilla source for Android aarch64; produce target-filtered source/generated-input/dependency/license manifests, telemetry-free configuration and symbol proof, and a minimal real JSAPI embedder build. Preserve intended JIT/WASM capability profile; do not disable capabilities merely to simplify a feasibility build. |
 | N4 | INSEE Android runtime and safety harness | TODO | Run JSAPI harness on Android ARM64; prove JSContext single-thread ownership, task/microtask checkpoints, exception/shutdown behavior, memory/GC bounds and selected Test262/JIT coverage. No production DOM/Web APIs integration yet. |
 | N5 | SINGTO WebRender/SWGL source/build closure | TODO | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
@@ -1113,3 +1113,58 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 - Current gate: B1 DOING, B2 DOING, B6 BLOCKED. Approval authorizes the listed feasibility work; it does not itself satisfy any gate.
 
 **Next action:** execute N1 first, then proceed through the dependency-ordered work packages. Keep this table current with commit IDs, exact CI runs, artifacts, test counts and failures; do not mark any item DONE without its acceptance evidence.
+
+
+## 75. Native feasibility CI design and toolchain reconnaissance — 2026-12-11
+
+### 75.1 N1 — existing Android Build inspection (DONE)
+
+Inspected `.github/workflows/android-build.yml` at the Browser branch baseline `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`.
+
+Verified existing workflow behavior:
+- Triggered on the existing allowlisted app branches, pull requests targeting its configured branches, and manual dispatch.
+- Uses Ubuntu 24.04 and Temurin JDK 17.
+- Installs Android platform 36 / Build Tools 36.0.0 and an Android 16 x86_64 emulator image.
+- Runs Gradle wrapper validation, lint + Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation and install/launch smoke tests.
+- Uploads app build/test/emulator diagnostics only.
+- It contains no NDK installation, Rust/Cargo toolchain, Mozilla source checkout, SpiderMonkey build, WebRender/SWGL build, parser-source compile or native runtime test.
+
+**N1 decision:** preserve this workflow's existing app regression contract. Do not overload it with Mozilla's long native builds. Add a separate `native-engine-feasibility.yml` workflow after N2 pins and the N3/N5/N7 build recipes are verified. That workflow must:
+1. Run only on the Browser native-feasibility branch, matching pull requests, and manual dispatch.
+2. Use `contents: read` and no signing, package publishing, release, tag, deployment or write permissions.
+3. Separate INSEE, SINGTO and HTML parser feasibility jobs so failures are attributable.
+4. Pin every source revision, toolchain, build input and generated source; emit source/license/dependency manifests and build logs as artifacts.
+5. Keep all outputs as unsigned native feasibility artifacts; do not package or publish an APK.
+6. Preserve the existing Android Build workflow unchanged and require its app regression checks separately when application code is touched.
+
+N1 is complete as a workflow inspection/design task. It does not claim any native build has passed.
+
+### 75.2 N2 — preliminary official toolchain evidence (DOING)
+
+- Android NDK official release information identifies NDK r30 / `30.0.16248370` as the 2026 LTS release. Its Linux x86_64 archive SHA-1 is `87e2bb7e9be5d6a1c6df5ec40dd4e0c6d07c30b`; upstream reports LLVM clang revision `r574158c`. NDK r31 was Beta 1 on the audit date and is not selected as a stable build pin.
+- Rust official release announcements identify Rust `1.100.1` as the latest stable point release found on 2026-12-11.
+- Rust's official target availability history lists `aarch64-linux-android` as Tier 2.5, with `rust-std` available on 2026-12-10. This is an availability fact, not a guarantee that every Mozilla crate/build script supports this target.
+- The pinned Mozilla SpiderMonkey Android instructions require `mach bootstrap`, select the GeckoView/Firefox for Android toolchain setup, and set `--target=aarch64-linux-android`. Therefore the RAIN workflow must inspect the exact NDK/toolchain version expected by the pinned Mozilla source before overriding Mozilla's bootstrap-managed toolchain.
+- The current app workflow's Android platform/build-tools versions (API 36 / 36.0.0) are separate from the native Engine toolchain and must not be conflated.
+
+Official references reviewed:
+- Android NDK releases: https://github.com/android/ndk/releases
+- Android NDK revision history: https://developer.android.com/ndk/downloads/revision_history
+- Rust release announcements: https://blog.rust-lang.org/releases/
+- Rust Android target availability: https://rust-lang.github.io/rustup-components-history/aarch64-linux-android.html
+- Mozilla SpiderMonkey Android build instructions: https://github.com/mozilla-firefox/firefox/blob/931381b1133c7a436c9a9c63fb8d6fd100f65b51/js/src/doc/build.md
+
+**N2 remains DOING:** final NDK/Rust/Clang/CMake/Ninja/Python/SDK pins, Mozilla bootstrap compatibility, Cargo feature graph and reproducibility/cache policy are not yet proven. Do not create a native workflow with guessed pins.
+
+### 75.3 Current verified gate
+
+- Work branch created from Browser baseline: `feature/browser-native-feasibility`.
+- Parent baseline: `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`.
+- Baseline Android Build run #1832 (`48768964740`) completed SUCCESS on that exact baseline commit. It is app-level CI only.
+- N1: DONE — workflow design.
+- N2: DOING — toolchain reconnaissance.
+- N3–N8: TODO.
+- N9: BLOCKED until N3–N8 evidence is complete.
+- B1/B2: DOING. B6: BLOCKED.
+
+**Next action:** inspect the exact Android toolchain/bootstrap configuration and native build requirements at the pinned Mozilla commit, then finalize N2 before authoring the native workflow or attempting a build.
