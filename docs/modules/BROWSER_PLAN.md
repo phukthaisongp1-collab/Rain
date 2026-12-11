@@ -916,11 +916,11 @@ The owner authorized selective copying/adaptation from the official Mozilla Fire
 
 B6 remains BLOCKED. Physical-device QA remains separate and is scheduled after the app update; it does not replace source review or CI evidence.
 
-## 68. B0–B5 source-level impact audit — evidence pass 2 (2026-12-11)
+## 68. B0–B5 source-level impact audit — evidence pass 2 (initial snapshot, 2026-12-11)
 
 ### 68.1 Branch and code-change boundary
 
-- Audited Browser branch HEAD: `151f9d8e7ab0f1dc51a835e82cb02e07144e673d`.
+- Initial evidence-pass snapshot HEAD: `151f9d8e7ab0f1dc51a835e82cb02e07144e673d`; the later full branch snapshot is recorded in §69.
 - Compared against B5's exact accepted code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`: exactly 8 commits ahead, 0 behind. The comparison reports changes only in the three project documents: `BROWSER_PLAN.md`, `ARCHITECTURE.md`, and `ENGINE_RESEARCH.md`. No application source, test, AIDL, Gradle, ABI, or workflow file changed after B5 acceptance.
 - Browser branch merge-base remains `integration/core-s1-s9` at `1c8115651981df68c10b7d2bb68b36bea884c8cd`; it is 278 commits ahead and 0 behind that base at audit time.
 - PR #106 remains Draft/Open/Unmerged (integration branch to main); PR #105 remains Draft/Open/Unmerged (Core feature branch to main). The Core integration branch is not merged into `main`.
@@ -944,7 +944,7 @@ B1/B2 remain DOING. B6 remains BLOCKED until the source/dependency/build gates a
 
 
 
-## 68. Full branch scope and out-of-phase change audit — 2026-12-11
+## 69. Full branch scope and out-of-phase change audit — 2026-12-11
 
 The branch comparison against `integration/core-s1-s9` reports 292 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 45 changed paths. The 44-path comparison is not a claim that every changed path belongs to B0–B5.
 
