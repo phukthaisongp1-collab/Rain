@@ -1,75 +1,104 @@
 # RAIN Work Status
 
-**Consolidation snapshot:** 2026-12-12  
-**Important:** This is a handoff snapshot, not a fresh CI audit. Repository facts below were checked during consolidation; detailed native test results marked owner-reported must be revalidated against exact runs/commits before being treated as verified.
+**Last verified:** 2026-12-12 (GitHub branch, pull request and Actions API audit)  
+**Status type:** Repository/CI facts are verified below for the exact refs and commits shown. Product acceptance and owner gates remain separate from CI success.
 
-## Repository snapshot checked during consolidation
+## Current overall position
 
-| Item | State |
+**RAIN is in Browser Engine research and native feasibility validation. It is not yet at a production-ready browser stage.** B3–B5 are retained as bounded prototypes. B1/B2 are still open, B6 is blocked, and Downloader/Player/Offline production implementation has not started.
+
+## Repository snapshot
+
+| Item | Verified state |
 |---|---|
 | Default branch | `main` |
-| Main HEAD | `9acdc8dbaf63acb636a7495635e3da1fa780e361` |
-| Active Browser implementation branch | `feature/browser-layout-renderer` |
+| `main` HEAD | `9acdc8dbaf63acb636a7495635e3da1fa780e361` |
+| Browser prototype branch | `feature/browser-layout-renderer` |
 | Browser branch HEAD | `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc` |
 | Native feasibility branch | `feature/browser-native-feasibility` |
-| Native feasibility HEAD | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` |
-| Documentation continuity branch | `docs/project-continuity-system-20261211` |
-| Documentation consolidation PR | #109 — open Draft, unmerged |
-| Other open PRs observed | #106, #105, #104, #103, #102, #99, #96 (re-fetch before acting) |
+| Native branch HEAD | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` |
+| Documentation hub branch | `docs/rain-project-hub-20261212` |
+| Documentation hub HEAD | `055d448fc4d6b92140d9b1397ce6738cbe5326ba` |
+| Documentation PR | [#109](https://github.com/phukthaisongp1-collab/Rain/pull/109) — open, Draft, unmerged |
+| Documentation PR CI | [Run 48883700054](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48883700054) — in progress at audit time |
+
+The documentation branch is separate from `main`. This status refresh changes only this documentation branch; it does not merge or update `main`.
 
 ## Core
 
-- Core S1–S9 are recorded as completed in Core planning/evidence documents.
-- PR #105 and PR #106 were observed open and Draft during the repository snapshot.
-- Do not describe Core as merged into `main` unless GitHub confirms a later merge.
-- Debug modules A–D are test scaffolding only.
+- Core S1–S9 are recorded as implemented/completed in the Core work documents.
+- PR [#105](https://github.com/phukthaisongp1-collab/Rain/pull/105) and PR [#106](https://github.com/phukthaisongp1-collab/Rain/pull/106) remain open Draft PRs; neither is merged.
+- Therefore, do not describe Core S1–S9 as integrated into `main`.
+- Debug modules A–D remain test scaffolding, not production feature modules.
 
-## Browser
+## Browser work tracker
 
-| Work | Status at handoff | Qualification |
+| Work | Current status | Verified scope / blocker |
 |---|---|---|
-| B0 | DONE | Direction and boundaries recorded. |
-| B1 | DOING / gate not passed | Firefox research and full source/license/dependency closure still require final review. |
-| B2 | DOING / gate not passed | RAIN Engine architecture and native feasibility evidence require final owner gate. |
-| B3 | DONE — prototype | Isolated service / IPC / parser proof only; not production browser. |
-| B4 | DONE — prototype | Initial scoped CSS prototype; not Stylo or full CSS conformance. |
-| B5 | DONE — prototype | First static renderer and PFD frame transport; not general web rendering or Firefox parity. |
-| B6 | BLOCKED | Do not begin production JS/DOM/event-loop integration until B1/B2 gates are accepted. |
-| B7–B10 | TODO | Networking/resources, storage/security, process/media/accessibility and acceptance. |
+| B0 | DONE | Direction, constraints and working branch recorded. |
+| B1 | DOING — gate open | Firefox archive/container audit is recorded, but semantic subsystem research and complete candidate source, generator, notice, dependency and target-build closure are not complete. |
+| B2 | DOING — gate open | Architecture proposal exists; native feasibility and integration/runtime details are not fully proven or owner-accepted. |
+| B3 | DONE — prototype only | Isolated service/IPC bootstrap and parser proof of concept. Not a production web engine. |
+| B4 | DONE — prototype only | Initial scoped RAIN CSS implementation and test baseline. Not Stylo or full CSS conformance. |
+| B5 | DONE — prototype only | First static HTML/CSS renderer and PFD frame transport. Not arbitrary-web rendering, WebRender integration or Firefox parity. |
+| B6 | BLOCKED | Do not start production JavaScript/DOM/event-loop integration until B1 and B2 gates are complete and explicitly accepted. |
+| B7–B10 | TODO | Networking/resources; storage/security; process/media/accessibility; standards/security/performance/product acceptance. |
 
-### Native feasibility progress — owner-reported, not independently verified here
+### Native feasibility gates
 
-The latest owner-provided status in the active conversation reported:
-- N1 architecture design: passed.
-- N2 toolchain preparation: passed.
-- N3 SpiderMonkey / INSEE ARM64 and JSAPI build: in progress.
-- N4 Android runtime: not yet tested.
-- N5 WebRender / SWGL ARM64 build and dependency audit: passed.
-- N6 render/readback/PFD smoke test: in progress.
-- N7 HTML parser: an earlier 1/163 failure was later superseded by a reported HTML5lib run of 8,896/8,896 passing (tree construction 1,778; tokenizer 7,036; encoding 82; no skips).
-- N8 B3–B5 disposition: passed at documentation/planning level.
-- N9 B1/B2 final gate: not passed.
+| Gate | Current status | Evidence and qualification |
+|---|---|---|
+| N1 — Architecture | OWNER-REPORTED PASS | Recorded in the active planning context; no independent acceptance artifact was established in this audit. |
+| N2 — Toolchain preparation | OWNER-REPORTED PASS | Preparation is recorded, but this alone does not prove the full native runtime. |
+| N3 — INSEE / SpiderMonkey ARM64 build + JSAPI embedder | BUILD PASS on tested commit | [Run 48873988533](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48873988533), commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`. The SpiderMonkey Android ARM64 build and RAIN JSAPI embedder compile passed. This is not Android app runtime/GC/thread-lifecycle acceptance, and the tested commit is behind the current native branch HEAD. |
+| N4 — INSEE Android runtime | NOT VERIFIED | No successful Android runtime/GC/thread lifecycle evidence was established in this audit. |
+| N5 — SINGTO WebRender/SWGL ARM64 + smoke executable | PARTIAL; overall run FAILED | [Run 48877274815](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877274815), current native branch HEAD `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65`. WebRender/SWGL Android ARM64 build and feature-graph audit passed, but the RAIN-owned render/readback smoke executable step failed. Do not mark N5 complete. |
+| N6 — Render/readback/PFD round trip | BLOCKED / NOT PASSED | The SINGTO smoke executable did not pass; no successful end-to-end render/readback/PFD evidence was established. |
+| N7 — HTML parser / DOM validation | CI PASS on tested commit; count details require artifact/log confirmation | [Run 48874151382](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48874151382), commit `4789023268d0f9ad891d6afdf8957772df745341`. The workflow completed successfully; parser/DOM unit-test, Android test-source compilation and differential-counter summary steps all succeeded. This result applies only to that tested commit. The exact 8,896 pass-count breakdown is not independently confirmed from the API metadata inspected here. |
+| N8 — B3–B5 disposition | DONE at documentation/planning level | Prototype disposition is recorded; it does not approve replacing prototypes with Mozilla source. |
+| N9 — B1/B2 Final Gate | NOT PASSED | B1 and B2 remain DOING; B6 remains blocked. |
 
-These are conversation-reported results. Before changing B6 status, verify the relevant workflow artifacts, exact commit, test scope, and owner acceptance in GitHub.
+**Important:** Build success is not runtime success. A successful workflow on an older commit does not certify the current branch HEAD. CI evidence does not replace explicit owner acceptance.
 
 ## Downloader
 
-- Downloader is the next major feature area after Browser according to the current project direction.
-- PR #99 is a documentation/research roadmap branch and PR #96 is a downloader research/reference branch; they were observed open and unmerged during the repository snapshot.
-- Treat these as research/spec references, not proof of completed production implementation or automatic approval to integrate legacy downloader code.
-- Reconcile downloader plans against the Greenfield Core/module boundaries before implementation.
+- Downloader remains the next major feature area after Browser in the project sequence.
+- PR [#99](https://github.com/phukthaisongp1-collab/Rain/pull/99) is a roadmap/spec reference; PR [#96](https://github.com/phukthaisongp1-collab/Rain/pull/96) is research/reference material.
+- Both remain open and unmerged. Neither proves a production Downloader implementation.
+- Production Downloader work has not started. Reconcile its plans with current Greenfield Core/module boundaries before implementation.
 
 ## Player / Offline / UI
 
-- Historical Player, Offline Video, homepage, neon UI and Chrome-like menu plans exist in older docs branches.
-- Keep these as reference until mapped to current Greenfield module boundaries and explicitly accepted for the current product plan.
-- Do not assume old feature branches are merged or current.
+- Existing Player, Offline, homepage and neon UI documents are retained as planning/reference material.
+- No production completion is established for these feature modules in this audit.
+- Do not treat historical feature branches as merged, current or approved implementation.
 
-## Immediate blockers / safe next actions
+## Open pull requests observed
 
-1. Re-fetch GitHub branch heads, open PRs and latest CI runs before starting new implementation.
-2. Reconcile B1/B2 final gate evidence and confirm exact N3/N4/N6/N7 artifacts.
-3. Keep B6 blocked until B1/B2 acceptance is explicit.
-4. Keep Core PRs and all other open PRs unchanged.
-5. Review PR #109; do not merge it without owner approval.
-6. Continue the approved Browser work order; Downloader follows Browser once its gate/order is approved.
+| PR | Subject | State at audit |
+|---|---|---|
+| #109 | Documentation hub | Open, Draft, unmerged |
+| #106 | Core integration S1–S9 | Open, Draft, unmerged |
+| #105 | Core build S1–S9 | Open, Draft, unmerged |
+| #104 | Legacy teardown | Open, Draft, unmerged |
+| #103 | Hub/module contracts | Open, Draft, unmerged |
+| #102 | Phase 0 initialization/audit | Open, not Draft, unmerged |
+| #99 | Downloader roadmap | Open, unmerged |
+| #96 | Downloader research | Open, unmerged |
+
+Do not merge, close, rewrite or otherwise change these PRs as part of a status update.
+
+## Immediate next work
+
+1. Diagnose the failed RAIN-owned SINGTO smoke-executable step in run 48877274815; preserve the passing WebRender/SWGL build evidence and do not weaken its acceptance criteria.
+2. Complete and attach reproducible INSEE Android runtime evidence for N4.
+3. Complete SINGTO render/readback/PFD proof for N6.
+4. Confirm N7 test counts and artifacts against run 48874151382; keep the result tied to its exact commit.
+5. Finish B1 source/license/dependency closure and B2 architecture/native integration evidence; obtain explicit owner acceptance for N9.
+6. Keep B6 blocked until N9 passes.
+7. Continue B7–B10 in the approved Browser sequence; Downloader follows Browser.
+8. Review PR #109 and its still-running Android Build CI. Do not merge it without explicit owner approval.
+
+## Scope and safety
+
+This update is documentation-only. It does not change application source, Core contracts, build configuration, dependencies, CI workflows, scripts, updater, signing, keystore, release configuration or any existing PR state. No merge, tag, release or APK publication was performed.
