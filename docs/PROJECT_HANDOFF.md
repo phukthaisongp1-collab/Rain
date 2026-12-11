@@ -96,7 +96,7 @@ Do not redo B3–B5 without evidence of a defect or owner-approved change. Their
 | N4 | INSEE Android runtime harness: thread/GC/shutdown/memory/Test262/JIT | TODO |
 | N5 | SINGTO WebRender/SWGL Cargo/native/license closure | TODO — preliminary source survey only |
 | N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO |
-| N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | TODO |
+| N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | DOING — 56-file source set and corpus frozen; compile/adapter/tests pending |
 | N8 | Revised B2 implementation specification and test matrix | TODO |
 | N9 | Evidence review and B1/B2 gate recommendation | BLOCKED until N2–N8 complete |
 
@@ -142,6 +142,10 @@ Official references:
 | JSAPI harness cleanup | `265f1d5ab69008aa67187d828b3869601963c8c2` | Added explicit JS::RealmOptions and Class header |
 | Temporary CI validation PR | `8c70ea831460a1237183d0148b5109bef70a010e` | Draft PR #107 opened solely to trigger corrected pull-request workflow; do not merge |
 | Bootstrap retry tracker | `e0d932568ef29e2cdb25f642b9b9fb59f4fdb446` | BROWSER_PLAN §79 records failed runs #4–#6 and corrected run #9 pending |
+| HTML parser runtime source list | `d98e85be35198cf938c2b9343966dd923241a075` | Frozen 56-file runtime subset at validator/htmlparser SHA `67d4c9b2e1e149a24d7fdd561a9072cb418c6377` |
+| HTML parser per-file notices | `e799b4dcb0cc220819a2c2fdd57832d1300e78a` | Recorded 52 MIT, 2 WHATWG notice, 2 BSD 3-Clause files |
+| HTML parser source/corpus audit | `2277e089621373602bf1540a066a9b3fa95587e5` | Added SOURCE_REUSE_MANIFEST §14 with pinned html5lib corpus `e4463205ac3c4500e1379103daadfdcfe5e33af5` |
+| N7 gate tracker | `f58247de44951efca0ae51f063952a07bd430fa8` | BROWSER_PLAN §80 records source freeze and adapter blockers |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
