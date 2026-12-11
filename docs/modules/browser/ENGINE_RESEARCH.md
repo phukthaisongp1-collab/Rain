@@ -1506,3 +1506,29 @@ Total: 56 file headers checked; 52 MIT-style, 2 WHATWG/spec-derived notice and 2
 The scan does not include translator/generator files, optional DOM/SAX/XOM/GWT adapters, tests, the `super/translatable` source set, generated C++ or the html5lib corpus. It also does not yet prove which annotations/support classes are needed by a RAIN-specific direct-Java subset. That exact subset must be established by compiler/import closure and then re-audited before any source import.
 
 **Status:** parser core header inventory advanced; complete parser license/build/test gate remains open.
+
+
+## 47. Firefox platform subsystem integration survey — 2026-12-11
+
+Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. This pass inspected top-level build manifests for media, image, accessibility, graphics, canvas/WebGL, WebGPU, workers, service workers, storage, IndexedDB, Cache API and DOM security. It is a build-ownership survey, not a complete per-file implementation audit.
+
+| Source family | Build evidence | Integration conclusion | RAIN disposition |
+|---|---|---|---|
+| Media / audio-video / WebRTC | `dom/media/moz.build` includes media subdirectories, HLS, WebRTC and platform sources; `FINAL_LIBRARY = "xul"`. | Media playback/capture is tied to Gecko DOM, platform codecs, WebRTC, permissions and IPC. | Keep Player/Downloader as separate RAIN modules through Browser events/contracts; do not import Gecko media subsystem as a bundle. |
+| Image decode/encode | `image/moz.build` builds decoders, encoders and remote image paths into `xul`, with optional JPEG XL Rust target. | Decoder selection, remote decode and platform image surfaces are Gecko-integrated. | Study formats/security; choose individual maintained decoders only after independent license/build/security review. |
+| Accessibility | `accessible/moz.build` selects platform-specific implementations (including Android) and builds shared accessibility directories. | Accessibility tree semantics and platform bridges depend on DOM/layout and OS accessibility APIs. | Keep as required future Web Platform capability; no isolated source import selected in this pass. |
+| Font/text and 2D graphics | `gfx/thebes/moz.build` and `gfx/2d/moz.build` build into `xul`; platform selection includes FreeType, Skia and architecture-specific SIMD/NEON paths. | Font fallback, shaping, glyph rasterization and 2D surfaces are part of a broad graphics/font stack. | Keep HarfBuzz/ICU4X as separate feasibility candidates; do not cherry-pick Gecko text-run/graphics files. |
+| Canvas/WebGL | `dom/canvas/moz.build` includes an ANGLE shader translator and IPDL sources and links into `xul`. | WebGL implementation is coupled to GPU process, graphics abstractions, DOM canvas and shader translation. | Do not import Gecko Canvas/WebGL as isolated files; define RAIN Canvas only in a separately scoped standards phase. |
+| WebGPU | `dom/webgpu/moz.build` compiles WebGPU implementation and IPC sources into `xul`. | WebGPU has a separate API/security/GPU-process boundary and native backend requirements. | Future capability; no current B1/B2 source reuse candidate. |
+| Workers / service workers | `dom/workers/moz.build` and `dom/serviceworkers/moz.build` include worker loader, shared/remote worker directories and IPDL actors; both link into `xul`. | Worker lifecycle is tied to JS runtime, event loops, origin, fetch, storage and process actors. | RAIN must design worker scheduling and process ownership around INSEE/DOM; do not cherry-pick Gecko worker files. |
+| Storage / IndexedDB / Cache API | `dom/storage/moz.build`, `dom/indexedDB/moz.build` and `dom/cache/moz.build` define XPIDL/IPDL services and link into `xul`. | Persistence is coupled to principals, quota, origin partitioning, background actors and profile lifecycle. | Preserve RAIN Host storage broker boundary; define storage API separately before implementation. |
+| DOM security | `dom/security/moz.build` contains CSP, Permissions Policy, Sanitizer and Trusted Types subdirectories, with implementation linked into `xul`. | Security policy is integrated with document, parser, fetch and JS execution lifecycle. | RAIN must implement standards-based policy enforcement at explicit Host/Renderer boundaries; no individual Gecko security file is portable by itself. |
+
+### Cross-system implications
+
+- Firefox's major platform subsystems are organized and linked through the Gecko `xul` build, with generated XPIDL/IPDL/WebIDL bindings and platform service dependencies. The existence of a source directory or MPL header does not establish a reusable standalone library.
+- Media, workers, storage, DOM security, accessibility and canvas/WebGPU depend on the same document/origin/process lifecycle. They cannot safely be bolted on as unrelated helpers after B6.
+- This supports the RAIN architecture's separation of Host-owned privileged services from untrusted Renderer execution, but the actual Web APIs and security policy remain RAIN implementation responsibilities.
+- This survey did not inspect every source file, license, test or platform backend in these large subsystems. These areas are reference-only/deferred and are not represented as fully audited or approved for source reuse.
+
+**B1 scope result:** The source-family survey now covers the selected Engine candidates and adjacent Firefox platform families that materially affect browser capability. B1 remains DOING because source survey coverage does not replace complete candidate-specific dependency/license closure, build reproduction and runtime proof.
