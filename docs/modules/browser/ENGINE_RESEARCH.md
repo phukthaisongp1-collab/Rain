@@ -883,7 +883,7 @@ Residual limitations are intentionally retained rather than hidden:
 - No RAIN implementation or device performance measurements exist yet.
 - The complete native source tree has not been read line-by-line; that is neither possible from this APK artifact nor required to establish the research map. Targeted native source/test inspection will continue as B2 risk resolution and later subsystem implementation preparation.
 
-B1 may therefore be marked DONE as a research phase with the above limits explicit. B2 remains TODO and is the mandatory next gate. No production Engine code is authorized until B2 architecture is complete and owner-reviewed.
+At the 2026-12-09 checkpoint, the initial Firefox research inventory was considered sufficient for the then-current B1 research gate and B2 was the next gate. The 2026-12-10 owner decision authorizing selective official-source reuse expanded the gate and reopened B1/B2. Current status is DOING for both phases; see §§33–36.
 
 ## 32. Consolidated official source and test index
 
