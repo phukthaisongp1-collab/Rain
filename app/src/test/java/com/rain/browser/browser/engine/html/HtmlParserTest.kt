@@ -261,6 +261,15 @@ class HtmlParserTest {
         }
     }
 
+    @Test
+    fun htmlAttributeLookupRemainsCaseInsensitive() {
+        val element = HtmlElement("div")
+        element.setAttribute("DATA-X", "one")
+
+        assertEquals("one", element.getAttribute("data-x"))
+        assertEquals("one", element.getAttribute("DATA-X"))
+    }
+
     private fun parse(source: String): HtmlDocument =
         parser.parse(source.toByteArray(StandardCharsets.UTF_8))
 
