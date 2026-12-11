@@ -724,9 +724,9 @@ This pass moved from storage to the document-to-screen pipeline, using Mozilla's
 - Frontend performance guidance for style flushes and synchronous reflow: https://firefox-source-docs.mozilla.org/performance/bestpractices.html
 
 
-## 31. Cross-subsystem closure review — B1 consolidated pass (2026-12-09)
+## 31. Cross-subsystem research baseline — 2026-12-09
 
-This section consolidates the nine subsystem passes and closes the B1 research phase at the documented research/architecture-input level. “B1 DONE” means the required Firefox research inventory, product/engine separation, subsystem map, representative evidence, test strategy references, RAIN ownership classification and explicit unknowns are recorded. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
+This section consolidates the nine subsystem passes and records the initial Firefox research inventory at the documented research/architecture-input level. It was previously treated as a B1 closeout, but the owner's later 2026-12-10 approval to copy/adapt selected official Mozilla source reopened B1 for source-family, generator, file-level license and transitive dependency review. Section 31 is therefore a research baseline, not final B1 completion. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
 
 ### 31.1 HTML parsing and encoding
 
@@ -1086,3 +1086,47 @@ This is a **candidate design only**, not a proven Android implementation. The so
 - Implement no Gecko-specific `gfx/webrender_bindings` layer; create a minimal RAIN-owned FFI boundary only after B2 acceptance.
 
 No RAIN application source, Gradle configuration, native build configuration or IPC contract changed during this audit.
+
+
+## 36. B0–B5 impact audit after the selective-source instruction — 2026-12-11
+
+### Owner instruction and precedence
+
+The owner explicitly changed the source strategy on 2026-12-10: RAIN may copy and adapt selected source code from the official Mozilla Firefox source repository. This supersedes the earlier independent-reimplementation-only rule. The permission is selective and conditional; it does not authorize decompiled APK source, Firefox product assets, GeckoView, complete Gecko/libxul, Fenix, unreviewed dependencies or automatic import of an entire source family.
+
+Pinned official source baseline: mozilla-firefox/firefox commit 931381b1133c7a436c9a9c63fb8d6fd100f65b51. No Mozilla source file has been imported into the RAIN Browser branch at this audit.
+
+### B1 source-family completion status
+
+| Source family | Evidence currently recorded | Missing gate evidence | Status |
+|---|---|---|---|
+| SpiderMonkey / INSEE | js/src/moz.build, public Initialization/Context/Promise headers and JSContext implementation inspected; Android aarch64 upstream build path and lifecycle constraints recorded. | Minimal build closure, exact library output/linking, all transitive licenses, Android reproducibility, JSAPI examples/security hooks, memory/GC budgets, JNI boundary and telemetry-free configuration. | PARTIAL |
+| WebRender + SWGL / SINGTO | WebRender Cargo manifests, SWGL manifest, renderer/readback APIs and Gecko binding readback call inspected. | Minimal Cargo workspace closure, generated shader/build tools, Android arm64 software output proof, final target readback/stride/orientation/alpha, no-Surface proof, full licenses, binary size/performance/memory. | PARTIAL |
+| HTML parser | Generated parser/html/nsHtml5Tokenizer.cpp, parser build metadata and MIT/Mozilla notices inspected. | Generator source, generated tables, tree builder, stream parser, parser support files, exact Gecko DOM coupling, generator reproducibility and full license/dependency closure. | PARTIAL |
+| CSS / Stylo | Source-family identified in layout/style/**; archive does not contain readable Stylo source. | Servo/Stylo source review, build graph, bindings, dependencies, license closure, Android compatibility and compatibility mapping to B4. | NOT STARTED |
+| Gecko layout / text | Source areas and high coupling to xul identified; WebRender is confirmed not to provide layout. | Frame construction, reflow, formatting contexts, text shaping, fonts, bidi, line breaking, dependency/build closure and mapping to B5. | NOT STARTED |
+| Networking / Necko | High-level ownership and security requirements documented from archive/docs. | Native source paths, security actors, protocol support, TLS/NSS dependencies, process boundaries, licenses and integration feasibility. | NOT STARTED |
+| Other platform subsystems | 14-area archive/Firefox feature research baseline exists. | Source-by-source selection, ownership and dependency/license audit only for components actually proposed for reuse. | PARTIAL |
+
+B1 remains DOING. The 14-area capability inventory and archive hash scan are useful research evidence, but they do not satisfy the newly expanded official-source reuse gate.
+
+### B2 and current prototype impact
+
+- Architecture revision 1.0 remains historical evidence for the RAIN-owned Host, isolated Renderer, security and IPC baseline. It is not the final native/source integration architecture.
+- B3 E0, B4 CSS and B5 static renderer are RAIN-authored prototypes with their own passing scoped CI evidence. They are not Gecko HTML parser, Stylo, Gecko layout or WebRender/SWGL implementations.
+- Preserve the code and test history. B2 must decide per subsystem whether the prototype is retained, adapted around an imported component, replaced after equivalence tests, or deferred.
+- The existing PFD raw-pixel frame path remains the integration boundary. WebRender/SWGL must prove deterministic Android arm64 software readback into this contract before any adoption. Do not copy Gecko Surface bindings wholesale.
+- INSEE remains RAIN's named JavaScript Engine component; SpiderMonkey is its first source candidate. RAIN still owns DOM/WebIDL bindings, HTML event loop, web APIs, origin/security hooks and Browser integration.
+- SINGTO remains RAIN's named Rendering Engine component; WebRender/SWGL is only a candidate backend. RAIN still needs a layout/display-list producer and a compatible host-validated frame path.
+
+### Required B1/B2 completion evidence
+
+1. A source manifest listing every candidate file/path and pinned blob SHA.
+2. Per-file SPDX/license determination, copyright headers, NOTICE obligations and source-distribution obligations.
+3. Complete dependency closure, including Cargo/build scripts, code generators, generated sources and native toolchain requirements.
+4. Security review covering unsafe code, process/thread ownership, untrusted input, telemetry and excluded features.
+5. Reproducible Android arm64 build/readback evidence and measured APK/native size, memory, CPU, build time and CI resource use.
+6. Compatibility disposition for current B3/B4/B5 prototypes with regression and differential tests.
+7. Revised B2 architecture accepted by the owner before production B6 integration.
+
+No source import, dependency/toolchain/JNI/FFI change, ABI expansion, IPC/PFD contract change, workflow/script edit, Core change, PR merge or release is authorized by this audit. B6 remains blocked.
