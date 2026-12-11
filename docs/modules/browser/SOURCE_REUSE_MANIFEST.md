@@ -298,3 +298,42 @@ The source/build survey in `ENGINE_RESEARCH.md` §47 reviewed top-level build ma
 These source directories are not standalone libraries merely because their build manifests are visible. This pass reviewed build ownership, not every implementation, test, license or platform backend. They remain reference-only/deferred and are not approved for source reuse.
 
 B1 remains DOING; candidate-specific build/license closure and Android runtime evidence are still open.
+
+
+## 14. HTML parser runtime source freeze and differential corpus — 2026-12-11
+
+### 14.1 Frozen runtime source subset
+
+- Upstream: `validator/htmlparser`
+- Immutable source commit: `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`
+- Runtime Java source set: exactly 56 files under `src/nu/validator/htmlparser/{annotation,common,impl,io,rewindable}`.
+- Exact path list: `tools/native/htmlparser/source-files.txt`.
+- The source set contains tokenizer/tree-construction logic, encoding/stream input, common contracts and rewindable input support.
+- Optional SAX, DOM, XOM, JAXP adapters, GWT UI, translator/generator sources and upstream test harness implementation are excluded from the runtime subset. The RAIN adapter will use the parser's `CoalescingTreeBuilder`/ `TreeBuilder` contract directly.
+- Static dependency closure: Java/Android platform APIs only (`java.io`, `java.net`, `java.nio.charset`, `java.util`, `org.xml.sax` and `org.xml.sax.ext`). No Maven runtime library is selected. The upstream POM's optional ICU4J, XOM, jchardet and test-only jsontools dependencies are not part of the frozen 56-file runtime subset.
+- Android platform compile and adapter tests are still required; this static dependency inventory is not a compile result.
+
+### 14.2 Per-file notice disposition
+
+The 56 individual Java headers were inspected:
+- 52 files: MIT license. Retain the upstream `LICENSE.txt` and each complete source header.
+- `impl/NamedCharacters.java` and `impl/NamedCharactersAccel.java`: WHATWG entity-table permission notice. Retain both complete notices verbatim; do not relabel as MIT.
+- `rewindable/Rewindable.java` and `rewindable/RewindableInputStream.java`: Thai Open Source Software Center Ltd BSD 3-Clause notice. Retain both complete headers and disclaimers.
+
+The exact notice inventory is `tools/native/htmlparser/NOTICE.md`. No parser source has yet been copied into production source sets.
+
+### 14.3 Pinned html5lib differential corpus
+
+- Upstream: `html5lib/html5lib-tests`
+- Immutable test corpus commit: `e4463205ac3c4500e1379103daadfdcfe5e33af5`
+- Corpus license: MIT; preserve its root `LICENSE`.
+- Pinned tree contains 59 tree-construction `.dat` files (3 are under `scripted/`), 14 tokenizer `.test` files and 4 encoding `.dat` files.
+- Initial differential scope follows the upstream parser harness's non-scripted policy: 56 non-scripted tree-construction files, 14 tokenizer files and 4 encoding files. Scripted tree tests remain separately gated until a deterministic script-pause/resume harness is implemented.
+- RAIN will author a tree adapter and differential harness; do not use the upstream SAX tree adapter as evidence of RAIN DOM correctness.
+
+### 14.4 Remaining acceptance work
+
+- Compile the frozen 56-file subset against the pinned Android SDK API.
+- Implement and test a RAIN tree-builder adapter, including namespace-aware elements/attributes, foster parenting, document/fragment contexts and template handling.
+- Run the pinned tokenizer, encoding and tree-construction differential suites; report pass/fail/skip counts and every excluded test.
+- Keep the existing Kotlin tokenizer/parser and B3 tests as regression baselines until the new parser passes and a separate integration decision is recorded.
