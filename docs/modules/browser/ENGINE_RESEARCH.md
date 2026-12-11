@@ -1489,3 +1489,20 @@ This pass strengthens source/build understanding but does not create missing bui
 5. Cross-cutting: a reproducible source manifest and B3/B4/B5 disposition matrix tied to actual RAIN code/test paths.
 
 B2 has a coherent proposal in `ARCHITECTURE.md` §56, but it is still a proposal: exact toolchain, integration harness, resource budgets and readback evidence are open. B6 remains BLOCKED.
+
+
+## 46. HTML parser candidate core-source per-file license-header scan — 2026-12-11
+
+At upstream `validator/htmlparser` commit `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`, individual file headers were fetched and inspected for the 56 Java files in the candidate parser core/support directories:
+
+- 19 annotation files: MIT-style headers.
+- 10 common files: MIT-style headers.
+- 19 implementation files: 17 MIT-style and 2 named-character data files with separate WHATWG specification-derived notices.
+- 6 input/encoding files: MIT-style headers.
+- 2 rewindable stream files: 3-clause BSD-style headers.
+
+Total: 56 file headers checked; 52 MIT-style, 2 WHATWG/spec-derived notice and 2 BSD-style. This confirms that the direct Java candidate is not uniformly MIT-only. Each notice must be retained if its file is selected.
+
+The scan does not include translator/generator files, optional DOM/SAX/XOM/GWT adapters, tests, the `super/translatable` source set, generated C++ or the html5lib corpus. It also does not yet prove which annotations/support classes are needed by a RAIN-specific direct-Java subset. That exact subset must be established by compiler/import closure and then re-audited before any source import.
+
+**Status:** parser core header inventory advanced; complete parser license/build/test gate remains open.
