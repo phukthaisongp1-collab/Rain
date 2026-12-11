@@ -1153,7 +1153,7 @@ Representative source facts:
 - `gfx/wr/swgl/Cargo.toml` declares MPL-2.0 and a build script using `cc`, `glsl-to-cxx` and `webrender_build`; the build script generates C/C++ shader inputs.
 - `gfx/webrender_bindings/RenderThread.cpp` and `WebRenderAPI.cpp` depend on Gecko thread, compositor/layers, GL, SharedSurfaces, profiler/crash reporter and Android surface integrations.
 
-The Rust renderer and software backend are not the same thing as a browser layout engine. The Gecko C++ bindings are not reusable as a standalone RAIN adapter. No evidence yet proves a standalone SWGL RGBA readback compatible with the RAIN PFD frame contract. Status: **backend candidate retained; minimum build closure/readback proof incomplete**.
+The Rust renderer and software backend are not the same thing as a browser layout engine. The Gecko C++ bindings are not reusable as a standalone RAIN adapter. The pinned WebRender Renderer exposes `read_pixels_into` and `read_pixels_rgba8` against the default render target; the source documents OpenGL Y-flipped coordinates. However, Android SWGL initialization, final composed target readback, exact pixel semantics and compatibility with RAIN's PFD frame contract are not yet proven. Status: **backend candidate retained; minimum build closure/Android readback proof incomplete**.
 
 ### 37.3 HTML parser
 
