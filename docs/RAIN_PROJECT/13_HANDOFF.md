@@ -57,3 +57,14 @@ For every future repository change, record:
 - Blockers, risks and next authorized action.
 
 Do not claim the handoff is current after later code/plan/CI changes until this file and the affected module tracker are refreshed.
+
+## B1 provenance audit execution handoff — 2026-12-12
+
+- Native feasibility branch head under audit: `cdb85bda96ee11dfb48f3bad3992939d41e86020`.
+- N3 audit rerun: [Run 48890000698](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48890000698), currently IN PROGRESS.
+- New manifest generator expands each generated Unity translation unit to the exact source include paths, records SHA-256 for each source, and refuses ambiguous basename guesses. The workflow artifact is the acceptance evidence; the code change alone does not close B1.
+- Preliminary license disposition: Zlib v1.4 → Zlib; V8 irregexp → BSD-3-Clause; test code → MPL-2.0 per Mozilla policy; Unicode.cpp output → Public Domain; WebRTC ThreadSafety → BSD-style plus PATENTS; CLDR 48.2 and ICU/tzdata → Unicode License V3; MeasureUnit/NumberingSystems generated data → MPL-2.0 from their source YAML.
+- CurrencyDataGenerated.h comes from SIX ISO 4217 List One XML. SIX makes the list available online, but a clear redistribution license for the XML was not established in the source record; keep it excluded from RAIN source reuse unless rights are confirmed.
+- Next action: inspect run 48890000698, download its artifact, verify Unity count/source include count/unresolved paths/license distribution, and reconcile any residuals. Do not mark B1 DONE until this evidence is complete.
+- B1/B2 final gate N9 remains blocked; N4 runtime and N6 render/readback/PFD are separate outstanding gates. B6 remains BLOCKED.
+
