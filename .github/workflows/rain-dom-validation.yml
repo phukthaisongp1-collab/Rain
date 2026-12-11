@@ -51,6 +51,14 @@ jobs:
           path: .native/htmlparser
           persist-credentials: false
 
+      - name: Check out pinned html5lib test corpus
+        uses: actions/checkout@v4
+        with:
+          repository: html5lib/html5lib-tests
+          ref: e4463205ac3c4500e1379103daadfdcfe5e33af5
+          path: .native/html5lib-tests
+          persist-credentials: false
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -81,6 +89,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/native/htmlparser/prepare_sources.py .native/htmlparser
+
+      - name: Prepare pinned html5lib differential corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/native/htmlparser/prepare_html5lib.py .native/html5lib-tests
 
       - name: Run DOM and parser unit tests and compile Android test sources
         shell: bash
