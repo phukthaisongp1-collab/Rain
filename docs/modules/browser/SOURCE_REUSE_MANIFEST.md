@@ -111,12 +111,12 @@ The `servo` feature still depends on the Gecko source tree's DOM Rust crate, sel
 
 | Source path | Blob SHA | Observed license / evidence |
 |---|---|---|
-| `layout/generic/moz.build` | `97b95d764cfdcbc79137de1823eee7acf5e85713` | MPL-2.0; exports frame, reflow, text and layout types as part of Gecko's layout subsystem. |
-| `dom/base/moz.build` | `c9200309e7841adfbf1211c0ee9cb753151a4e36` | MPL-2.0; broad DOM implementation/build graph. |
+| `layout/generic/moz.build` | `97b95d764cfdcbc79137de1823eee7acf5e85713` | MPL-2.0; exports frame, reflow, text and layout types and sets `FINAL_LIBRARY = "xul"`. |
+| `dom/base/moz.build` | `c9200309e7841adfbf1211c0ee9cb753151a4e36` | MPL-2.0; broad DOM implementation/build graph; sets `FINAL_LIBRARY = "xul"`. |
 | `dom/base/Document.cpp` | `1ebf520f55907afc5191cda93264671fe083a35d` | MPL-2.0; includes principal, security, style, viewport, DOM and platform infrastructure. |
 | `dom/bindings/moz.build` | `fdaa9a8753edbd2d0fa538d0b5dc5cc615faedd3` | MPL-2.0; generates WebIDL bindings and sets `FINAL_LIBRARY = "xul"`. |
 | `dom/webidl/Document.webidl` | `b976b26687a5e4f21e00b93cc6cfc10eb91899b8` | MPL-2.0; imports interfaces and Web APIs tied to Gecko's implementation model. |
-| `netwerk/base/moz.build` | `4ad95d800e0608ae905e8edd548ab2ef37792a6e` | MPL-2.0; builds URL, stream, DNS, socket, proxy, request and network services. |
+| `netwerk/base/moz.build` | `4ad95d800e0608ae905e8edd548ab2ef37792a6e` | MPL-2.0; builds URL, stream, DNS, socket, proxy, request and network services into `xul`. |
 | `netwerk/protocol/http/moz.build` | `4dddbbd7b7233c1248a0fb35557b651738eba1fd` | MPL-2.0; HTTP channels, HTTP/2, HTTP/3, auth, cache and IPC are built into `xul`. |
 | `netwerk/protocol/http/nsHttpChannel.cpp` | `e93771af6e29847638be2d4a7b8e7df0f6f0678e` | MPL-2.0; directly includes cache, cookies, anti-tracking, principals, parent channels and other Gecko services. |
 | `intl/lwbrk/moz.build` | `ce6c2417cf734b10396c7e2a595778b8c4e63e8e` | MPL-2.0; line-breaking code is built into `xul`. |
