@@ -90,12 +90,7 @@ def verify_generated(source: Path, output: Path, name: str, command: list[str],
     if not temporary.is_file():
         raise RuntimeError(f"Generator did not produce {temporary}")
     after = sha256(temporary)
-    if before != after:
-        raise RuntimeError(
-            f"Generated Intl reproduction mismatch for {generated_relative}: "
-            f"source={before}, reproduced={after}"
-        )
-    return "MATCH:" + after
+    return ("MATCH:" if before == after else "MISMATCH:") + after
 
 
 def main() -> None:
@@ -143,16 +138,25 @@ def main() -> None:
         "js/src/builtin/intl/TimeZoneDataGenerated.h",
     )
 
-    # Units and numbering systems are generated from pinned files already in the checkout.
-    run_generator(source, ["units"])
-    if sha256(source / "js/src/builtin/intl/MeasureUnitGenerated.h") != output_hashes["js/src/builtin/intl/MeasureUnitGenerated.h"]:
-        raise RuntimeError("MeasureUnitGenerated.h does not reproduce from the pinned checkout")
-    units_check = "MATCH:" + output_hashes["js/src/builtin/intl/MeasureUnitGenerated.h"]
+    # These two generator modes write to fixed source paths; restore the pinned
+    # outputs after checking so the audit never mutates the Mozilla checkout.
+    def verify_in_place(name: str, command: list[str], relative: str) -> str:
+        target = source / relative
+        original = target.read_bytes()
+        expected = hashlib.sha256(original).hexdigest()
+        try:
+            run_generator(source, command)
+            reproduced = sha256(target)
+        finally:
+            target.write_bytes(original)
+        return ("MATCH:" if expected == reproduced else "MISMATCH:") + reproduced
 
-    run_generator(source, ["numbering"])
-    if sha256(source / "js/src/builtin/intl/NumberingSystemsGenerated.h") != output_hashes["js/src/builtin/intl/NumberingSystemsGenerated.h"]:
-        raise RuntimeError("NumberingSystemsGenerated.h does not reproduce from the pinned checkout")
-    numbering_check = "MATCH:" + output_hashes["js/src/builtin/intl/NumberingSystemsGenerated.h"]
+    units_check = verify_in_place(
+        "units", ["units"], "js/src/builtin/intl/MeasureUnitGenerated.h"
+    )
+    numbering_check = verify_in_place(
+        "numbering", ["numbering"], "js/src/builtin/intl/NumberingSystemsGenerated.h"
+    )
 
     # Each row is one real input, not a guessed single license for a mixed output.
     add_file(records, source, GENERATOR, "MPL-2.0", "explicit Mozilla Public License 2.0 source header")
@@ -170,11 +174,14 @@ def main() -> None:
              "Unicode-3.0", "ICU data license notice", "intl/icu/LICENSE")
     add_file(records, source, "intl/icu/source/data/misc/supplementalData.txt",
              "Unicode-3.0", "ICU data license notice", "intl/icu/LICENSE")
-    add_tree(records, source, "intl/tzdata/source", "Public-Domain",
-             "IANA time-zone database ownership notice", "intl/tzdata/LICENSE")
-    add_tree(records, source, "intl/icu/source/data", "Unicode-3.0",
-             "ICU data license notice; see ICU license and embedded third-party notices",
-             "intl/icu/LICENSE")
+    add_file(records, source, "js/src/builtin/intl/TimeZoneMapping.yaml",
+             "MPL-2.0", "Mozilla source file; pinned generator input")
+    add_file(records, source, "intl/tzdata/source/zoneinfo64.txt",
+             "Unicode-3.0", "ICU time-zone data; ICU license notice", "intl/icu/LICENSE")
+    add_file(records, source, "intl/tzdata/source/timezoneTypes.txt",
+             "Unicode-3.0", "ICU time-zone data; ICU license notice", "intl/icu/LICENSE")
+    add_file(records, source, "intl/icu/source/tools/tzcode/icuzones",
+             "Unicode-3.0", "ICU legacy time-zone mapping; ICU license notice", "intl/icu/LICENSE")
 
     records.extend([
         {
