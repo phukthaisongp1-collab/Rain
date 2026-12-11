@@ -17,11 +17,12 @@ import java.nio.charset.CodingErrorAction
 internal object RainHtmlParser {
     private const val ENCODING_SNIFFING_LIMIT = 16 * 1024
 
-    fun parse(input: ByteArray): HtmlDocument = parse(decodeHtmlBytes(input))
+    fun parse(input: ByteArray, scriptingEnabled: Boolean = false): HtmlDocument =
+        parse(decodeHtmlBytes(input), scriptingEnabled)
 
-    fun parse(input: String): HtmlDocument {
+    fun parse(input: String, scriptingEnabled: Boolean = false): HtmlDocument {
         val treeBuilder = RainHtmlTreeBuilder()
-        treeBuilder.setScriptingEnabled(false)
+        treeBuilder.setScriptingEnabled(scriptingEnabled)
         treeBuilder.setNamePolicy(XmlViolationPolicy.ALLOW)
         tokenize(input, treeBuilder)
         return treeBuilder.document
@@ -32,11 +33,13 @@ internal object RainHtmlParser {
         contextTag: String,
         contextNamespace: String = HTML_NAMESPACE,
         quirks: Boolean = false,
+        scriptingEnabled: Boolean = false,
     ): HtmlDocumentFragment = parseFragment(
         decodeHtmlBytes(input),
         contextTag,
         contextNamespace,
         quirks,
+        scriptingEnabled,
     )
 
     fun parseFragment(
@@ -44,9 +47,10 @@ internal object RainHtmlParser {
         contextTag: String,
         contextNamespace: String = HTML_NAMESPACE,
         quirks: Boolean = false,
+        scriptingEnabled: Boolean = false,
     ): HtmlDocumentFragment {
         val treeBuilder = RainHtmlTreeBuilder()
-        treeBuilder.setScriptingEnabled(false)
+        treeBuilder.setScriptingEnabled(scriptingEnabled)
         treeBuilder.setNamePolicy(XmlViolationPolicy.ALLOW)
         val contextName = contextTag.intern()
         val namespace = contextNamespace.intern()
