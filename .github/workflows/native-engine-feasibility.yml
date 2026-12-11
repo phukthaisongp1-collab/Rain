@@ -137,12 +137,12 @@ jobs:
           set -euo pipefail
           LLVM_PACKAGE_VERSION="1:19.1.1-1ubuntu1~24.04.2"
           sudo apt-get update
-          for package in clang-19 clang-19-tools lld-19 llvm-19 llvm-19-tools; do
+          for package in clang-19 clang-tools-19 lld-19 llvm-19 llvm-19-tools; do
             apt-cache madison "$package" | awk '{print $3}' | grep -Fx "$LLVM_PACKAGE_VERSION"
           done
           sudo apt-get install --yes \
             "clang-19=$LLVM_PACKAGE_VERSION" \
-            "clang-19-tools=$LLVM_PACKAGE_VERSION" \
+            "clang-tools-19=$LLVM_PACKAGE_VERSION" \
             "lld-19=$LLVM_PACKAGE_VERSION" \
             "llvm-19=$LLVM_PACKAGE_VERSION" \
             "llvm-19-tools=$LLVM_PACKAGE_VERSION"
