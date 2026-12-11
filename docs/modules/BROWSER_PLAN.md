@@ -1725,3 +1725,28 @@ N5 is still DOING. The feature graph and native build must complete successfully
 This workflow does not yet prove a SINGTO frame rendered or pixels read back. That is N6, which must use the existing RAIN PFD transport and prove pixel correctness on ARM64.
 
 **Next action:** inspect the SINGTO workflow run and fix any target-specific compiler/dependency failures from its logs. N5 cannot close from metadata alone.
+
+
+## 91. Native build execution status update — 2026-12-11
+
+### 91.1 INSEE run #30
+
+Native Engine Feasibility run #30 (48804361308, tested SHA b2415d3aafb9c75f5ee6b59a02392534ce7f8301) has now passed:
+- pinned Mozilla source checkout;
+- exact Android NDK r30 archive checksum and revision checks;
+- sdkmanager compatibility patch and Mozilla Android bootstrap;
+- host Ubuntu Clang 19 installation;
+- exported SDK/JDK/NDK path checks;
+- Rust/Cargo 1.100.1 and aarch64-linux-android rust-std target installation.
+
+At the latest query, the job was actively executing “Configure and build SpiderMonkey only for Android ARM64”. No completion result or build artifact has been observed yet. N3 remains DOING.
+
+### 91.2 SINGTO run #2
+
+SINGTO WebRender ARM64 feasibility run #2 (48805726424, tested SHA 67b64a3e9ca02dca778786115acdd14f360ddd41) is IN_PROGRESS at the pinned Mozilla source checkout. It has not reached NDK installation, Cargo feature audit or WebRender/SWGL compilation yet. N5 remains DOING.
+
+### 91.3 HTML parser run #31
+
+DOM validation run #31 (48805039150, tested SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) is IN_PROGRESS at JVM test execution after all source/corpus preparation steps completed. This commit includes the tokenizer token-collector correction, but predates the latest follow-up commit that corrected the token collector expressions? Check the exact tested SHA and compare before attributing any tokenizer result. No final test report has been observed yet.
+
+**Next action:** inspect run #30, SINGTO run #2 and DOM run #31 by exact tested SHA and artifacts. N3/N5/N7 remain open until their required outputs and tests pass.
