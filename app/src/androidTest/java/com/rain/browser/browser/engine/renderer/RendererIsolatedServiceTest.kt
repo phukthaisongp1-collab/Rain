@@ -212,6 +212,43 @@ class RendererIsolatedServiceTest {
     }
 
     @Test
+    fun hostPresenterClosesAStalledFrameReadAtTheDeadline() = runBlocking {
+        val presenter = RendererFramePresenter(
+            initialGeneration = 3L,
+            initialViewportRevision = 1L,
+            initialWidthPx = 1,
+            initialHeightPx = 1,
+        )
+        val pipe = ParcelFileDescriptor.createPipe()
+        try {
+            // Keep the writer descriptor open without sending bytes. On Android this
+            // leaves the host-side PFD read blocked until the presenter's deadline closes it.
+            presenter.callback.onFrameReady(
+                RendererFrameHeader(
+                    documentGeneration = 3L,
+                    frameSequence = 1L,
+                    viewportRevision = 1L,
+                    width = 1,
+                    height = 1,
+                    strideBytes = 4,
+                    pixelFormat = RendererPixelFormat.RGBA_8888,
+                    byteCount = 4L,
+                ),
+                pipe[0],
+            )
+
+            val timeoutError = withTimeout(7_000L) {
+                presenter.frameError.first { it == "FrameReadTimeout" }
+            }
+            assertEquals("FrameReadTimeout", timeoutError)
+        } finally {
+            presenter.close()
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedResourceResponseInsteadOfReportingSuccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = RendererProcessManager(context)
