@@ -1197,3 +1197,35 @@ Necko is part of Gecko's native platform/network architecture and is coupled to 
 
 B1 remains DOING because no candidate yet has a complete source/license/generator/transitive-dependency closure and no native Android build/readback evidence has been produced. B2 remains DOING because the architecture decisions and acceptance gates in ARCHITECTURE.md §56 are not yet owner-accepted. B6 remains BLOCKED.
 
+
+
+## 38. Cross-check against the source manifest — 2026-12-11
+
+This reconciliation records implementation details verified after the second source-family pass. The full file/blob/license table is in `SOURCE_REUSE_MANIFEST.md`.
+
+### SpiderMonkey lifecycle and telemetry
+
+- `JS_Init` is process-global. The pinned API documentation states that SpiderMonkey cannot currently be initialized, shut down and initialized again in the same process.
+- Exactly one `JSContext` represents each thread running JS/Wasm. The first context must be created single-threaded, and `JS_DestroyContext` must run on the creating thread.
+- The standalone build path links `jsrust` and zlib. `JS_STANDALONE` also activates Glean metadata generation in `js/src/moz.build`; `jsglean.cpp` provides no-op standalone metric methods, but the full linked runtime still needs an explicit no-telemetry verification.
+- Architecture consequence: one JS-owning thread and one context per Renderer process is the simplest initial RAIN mapping. Binder and render callbacks must marshal work to that thread; JS objects/contexts must never cross process or thread boundaries.
+
+### WebRender/SWGL readback
+
+- Pinned `Renderer::read_pixels_into` calls `device.read_pixels_into(ReadTarget::Default, ...)`; `read_pixels_rgba8` requests RGBA8. The API comment identifies the path as used by Gecko's WebRender bindings, so RAIN still needs a supported adapter.
+- WebRender's own coordinate documentation states that the OpenGL framebuffer is Y-flipped. A PFD adapter must explicitly normalize row orientation and validate channel order, alpha semantics and stride.
+- SWGL's build script generates C/C++ shader sources and headers from GLSL using `cc`, `glsl-to-cxx` and `webrender_build`. This generated-code chain belongs in the source/dependency/license manifest.
+- The `gecko` Cargo feature enables Glean integration; it must remain disabled. The non-`gecko` WebRender telemetry implementation is no-op, but the final RAIN dependency graph still needs inspection.
+
+### HTML parser reproducibility
+
+- The Mozilla `javasrc` directory is a generated snapshot, not the canonical upstream source location. Its README says it is emitted by the Java-to-C++ translator.
+- The Mozilla Makefile fetches `validator/htmlparser` from the mutable `master` branch and JavaParser 1.0.6. The upstream branch head observed during this pass is `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`, but it has not been proven to match the exact source snapshot used by the pinned Mozilla commit.
+- The snapshot references support packages not included in that small directory. It is not import-ready as a standalone Java parser.
+
+### Stylo, layout and platform coupling
+
+- Stylo's style crate uses Rust edition 2024, a Python/Mako property generator, and path dependencies including Gecko DOM Rust, selectors, style_traits, static preferences and shared-memory crates. The `servo` feature is not a minimal standalone CSS parser.
+- Gecko's layout, DOM/WebIDL, Necko HTTP and line-breaking build units remain integrated into XUL and Gecko-specific object/lifecycle infrastructure. They are not candidates for individual-file cherry-picking in the current RAIN architecture.
+
+**Updated disposition:** SpiderMonkey remains the preferred INSEE candidate and WebRender/SWGL the preferred SINGTO backend candidate, both pending full closure and Android feasibility proof. HTML parser reuse remains deferred pending a reproducible source/generator pin. Stylo, Gecko layout, DOM/WebIDL, Necko and Gecko line breaking remain reference-only/deferred. B1/B2 remain DOING; B6 remains BLOCKED.
