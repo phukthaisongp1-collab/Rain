@@ -14,7 +14,8 @@
 | Native feasibility branch | `feature/browser-native-feasibility` |
 | Native feasibility HEAD | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` |
 | Documentation continuity branch | `docs/project-continuity-system-20261211` |
-| Open PRs | #106, #105, #104, #103, #102, #99, #96 (see current GitHub state before acting) |
+| Documentation consolidation PR | #109 — open Draft, unmerged |
+| Other open PRs observed | #106, #105, #104, #103, #102, #99, #96 (re-fetch before acting) |
 
 ## Core
 
@@ -70,5 +71,5 @@ These are conversation-reported results. Before changing B6 status, verify the r
 2. Reconcile B1/B2 final gate evidence and confirm exact N3/N4/N6/N7 artifacts.
 3. Keep B6 blocked until B1/B2 acceptance is explicit.
 4. Keep Core PRs and all other open PRs unchanged.
-5. Continue the approved Browser work order; Downloader follows Browser once its gate/order is approved.
-
+5. Review PR #109; do not merge it without owner approval.
+6. Continue the approved Browser work order; Downloader follows Browser once its gate/order is approved.
