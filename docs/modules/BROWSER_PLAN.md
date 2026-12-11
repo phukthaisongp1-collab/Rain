@@ -1016,3 +1016,18 @@ The owner previously required Browser work to stop and report when Core code/con
 - The five out-of-phase change groups listed in §69 remain untouched and excluded from Browser acceptance pending owner disposition.
 
 **Conclusion:** B1/B2 are not closed. Source understanding is materially more complete, but build and runtime evidence cannot be replaced by documentation. B6 remains BLOCKED until the remaining hard gates are proven; do not mark a phase DONE based only on source inspection.
+
+
+## 71. B3–B5 prototype disposition and parser license evidence — 2026-12-11
+
+- Added `SOURCE_REUSE_MANIFEST.md` §11 with a code-path-level disposition matrix:
+  - B3 RAIN DOM: RETAIN as RAIN-owned bootstrap; Gecko DOM/WebIDL is not an isolated reuse candidate.
+  - B3 parser: RETAIN temporarily; direct Java parser is the first source feasibility candidate, subject to compile, adapter and differential gates.
+  - B4 CSS: RETAIN as a scoped prototype; Stylo remains deferred pending full Rust/build/DOM/threading closure.
+  - B5 layout: RETAIN as first static-layout baseline; Gecko frame/reflow files are not portable cherry-picks.
+  - B5 raster: RETAIN until Android SWGL readback proof; WebRender/SWGL may replace the backend only, not layout.
+  - B5 PFD transport and Host/isolated process lifecycle: RETAIN unchanged.
+- Added `SOURCE_REUSE_MANIFEST.md` §12 and `ENGINE_RESEARCH.md` §46: individually inspected the leading license headers of 56 Java files in the pinned HTML parser core/support families. Result: 52 MIT-style, 2 WHATWG/spec-derived notice files and 2 BSD-style rewindable-stream files. This is not a complete inventory of all 151 Java files or the test/generator tree.
+- No source file was imported and no existing RAIN prototype was changed.
+
+**Gate effect:** the prototype disposition decision is now documented. The HTML parser license evidence is improved but remains incomplete outside the 56-file candidate set. B1 and B2 remain DOING; B6 remains BLOCKED pending Android build/runtime evidence and full dependency/license closure.
