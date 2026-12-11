@@ -1,45 +1,59 @@
 # Test and CI Evidence Register
 
-**Snapshot date:** 2026-12-12
+**Last verified:** 2026-12-12 (GitHub Actions API audit)
 
 ## Evidence rules
 
-- Record the workflow/run ID, tested commit SHA, test counts, skips, artifacts and result.
+- Record workflow/run ID, tested commit SHA, test scope, steps and result.
 - Never transfer a passing result to a different commit.
-- Distinguish build success from runtime success and prototype acceptance from production capability.
+- Distinguish compile/build success from runtime success.
 - Distinguish emulator/instrumentation evidence from physical-device acceptance.
+- A successful CI run does not establish product parity or owner acceptance.
 - Do not mark B1/B2 or B6 complete from a generic Android app build.
 
-## Browser prototype evidence recorded in project documents
+## Browser prototype evidence
 
-| Phase | Run | Recorded result | Scope boundary |
-|---|---:|---|---|
-| B3 | 48418280171 | 68/68 JVM; 26/26 Android 16 instrumentation | Isolated-service/IPC bootstrap and E0 proof-of-concept only |
-| B4 | 48501216073 | 56 authored CSS tests | Initial scoped RAIN CSS prototype only |
-| B5 | 48702682748 | 151/151 JVM; 32/32 Android 16 instrumentation | First static renderer / PFD frame transport prototype only |
-| App build | 48768964740 | SUCCESS on `840faa7...` | App-level Android Build only; does not prove native Engine readiness |
+| Phase | Run | Tested commit | Result | Exact scope |
+|---|---:|---|---|---|
+| B3 | [48418280171](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48418280171) | `6fe5bbd8afb402073fc04bff705dd6205eb4e877` | SUCCESS; 68/68 JVM and 26/26 Android 16 instrumentation as recorded in module plan | Isolated-service/IPC bootstrap and E0 proof of concept only |
+| B4 | [48501216073](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48501216073) | Source `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`; tests `4c6281388a3d18db9b7129889adb8e5bde430c46` | SUCCESS; 56 authored CSS tests as recorded in module plan | Initial scoped RAIN CSS prototype only |
+| B5 | [48702682748](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48702682748) | `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517` | SUCCESS; 151/151 JVM and 32/32 Android 16 instrumentation as recorded in module plan | First static renderer and PFD frame-transport prototype only |
+| Browser app build | [48768964740](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48768964740) | `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc` | SUCCESS | App lint/build/unit/instrumentation/install-launch workflow; not native Engine readiness |
 
-The values above are transcribed from the project handoff snapshot and must be rechecked before use as current release or gate evidence.
+The B3–B5 test counts above are transcribed from the Browser work plan and retained as historical, exact-commit prototype evidence. They do not certify the current branch HEAD or a production browser.
 
-## Native feasibility evidence
+## Native feasibility evidence verified from Actions
 
-The current conversation reports a later HTML5lib differential run of 8,896/8,896 passing, with:
-- Tree construction: 1,778
-- Tokenizer: 7,036
-- Encoding: 82
-- Skips: 0
+| Gate | Run | Tested commit | Result | Verified workflow scope |
+|---|---:|---|---|---|
+| N3 — INSEE | [48873988533](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48873988533) | `102cc320f93f59b42b6c0884cb6f33dc767015a7` | SUCCESS | SpiderMonkey Android ARM64 build and RAIN-owned JSAPI embedder compile both passed. No Android app runtime/GC/thread lifecycle test is established by this run. |
+| N5/N6 — SINGTO | [48877274815](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877274815) | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` | FAILURE | WebRender/SWGL Android ARM64 build and feature-graph audit passed; RAIN-owned render/readback smoke executable step failed. N5 is partial; N6 is not passed. |
+| N7 — HTML parser/DOM | [48874151382](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48874151382) | `4789023268d0f9ad891d6afdf8957772df745341` | SUCCESS | DOM/parser unit-test step, Android test-source compilation and html5lib differential-counter summary steps succeeded. Exact per-suite pass counts are not visible in the Actions API metadata inspected for this refresh; confirm them from run logs/artifacts before publishing a numeric breakdown. |
 
-This is owner-reported in the consolidation context. The exact workflow/run ID, tested commit, artifact and detailed test command still need to be linked here after repository verification.
+### Native evidence interpretation
 
-## Evidence not established by this document
+- N3 is a native Android ARM64 build + JSAPI embedder compile, not proof that INSEE is running correctly inside the Android app.
+- N5 proves the WebRender/SWGL ARM64 build stage passed in that run, but the complete workflow failed at the RAIN-owned smoke executable.
+- N6 requires a passing end-to-end render/readback/PFD proof; no such pass is established here.
+- N7 is tied to commit `4789023268d0f9ad891d6afdf8957772df745341`; do not transfer its result to later commits.
+- N4 Android runtime validation remains unestablished in this audit.
 
-- INSEE Android runtime/GC/thread lifecycle validation.
-- SINGTO on-device render/readback/PFD smoke test.
-- Physical-device update-over from the actual 0.1.9 installation to 1.0.0.
-- Actual signing-certificate continuity through controlled release verification.
+## Current documentation hub CI
+
+| Run | Commit | Status at audit | Scope |
+|---|---|---|---|
+| [48883700054](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48883700054) | `055d448fc4d6b92140d9b1397ce6738cbe5326ba` | IN PROGRESS | Android Build workflow on documentation consolidation branch; not yet a final result |
+
+## Evidence not established
+
+- INSEE Android app runtime, GC/thread lifecycle and stability.
+- SINGTO successful render/readback and PFD round trip.
+- Physical-device update-over from an installed 0.1.9 build to 1.0.0.
+- Controlled proof of signing-certificate continuity.
 - Full standards compatibility or Firefox parity.
+- N7 exact numeric suite breakdown, pending log/artifact inspection.
 
-## Update format
+## Future update format
 
 | Date | Work ID | Workflow/run | Tested commit | Passed / Failed / Skipped | Artifact | Result / scope |
 |---|---|---|---|---|---|---|
