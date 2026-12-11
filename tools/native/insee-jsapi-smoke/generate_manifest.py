@@ -41,9 +41,9 @@ GENERATED_INTL_SOURCES = {
         ],
     },
     "js/src/builtin/intl/NumberingSystemsGenerated.h": {
-        "license": "MPL-2.0",
-        "license_evidence": "generated-from-MPL-licensed-NumberingSystems.yaml",
-        "license_file": "",
+        "license": "Unicode-3.0",
+        "license_evidence": "generated-from-ICU-numberingSystems-resource-and-CLDR-data",
+        "license_file": "intl/icu/LICENSE",
         "inputs": [
             "js/src/builtin/intl/NumberingSystems.yaml",
             "intl/icu/source/data/misc/numberingSystems.txt",
