@@ -308,15 +308,15 @@ B1 remains DOING; candidate-specific build/license closure and Android runtime e
 - Immutable source commit: `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`
 - Runtime Java source set: exactly 56 files under `src/nu/validator/htmlparser/{annotation,common,impl,io,rewindable}`.
 - Exact path list: `tools/native/htmlparser/source-files.txt`.
-- The source set contains tokenizer/tree-construction logic, common contracts and the rewindable utility classes required by the selected core sources. Byte-stream encoding detection is not part of this core adapter.
+- The source set contains tokenizer/tree-construction logic, common contracts, rewindable utilities, the upstream encoding-label table and the upstream meta-charset prescanner. RAIN's test-only byte adapter applies the upstream encoding metadata and BOM rules before feeding decoded UTF-16 text to the upstream Tokenizer.
 - Optional SAX, DOM, XOM, JAXP adapters, GWT UI, translator/generator sources and upstream test harness implementation are excluded from the runtime subset. The RAIN adapter will use the parser's `CoalescingTreeBuilder`/ `TreeBuilder` contract directly.
 - Static dependency closure: Java/Android platform APIs only (`java.io`, `java.net`, `java.nio.charset`, `java.util`, `org.xml.sax` and `org.xml.sax.ext`). No Maven runtime library is selected. The upstream POM's optional ICU4J, XOM, jchardet and test-only jsontools dependencies are not part of the frozen 56-file runtime subset.
 - Android platform compile and adapter tests are still required; this static dependency inventory is not a compile result.
 
 ### 14.2 Per-file notice disposition
 
-The 50 selected Java headers were inspected:
-- 46 files: MIT license. Retain the upstream `LICENSE.txt` and each complete source header.
+The 52 selected Java headers were inspected:
+- 48 files: MIT license. Retain the upstream `LICENSE.txt` and each complete source header.
 - `impl/NamedCharacters.java` and `impl/NamedCharactersAccel.java`: WHATWG entity-table permission notice. Retain both complete notices verbatim; do not relabel as MIT.
 - `rewindable/Rewindable.java` and `rewindable/RewindableInputStream.java`: Thai Open Source Software Center Ltd BSD 3-Clause notice. Retain both complete headers and disclaimers.
 
@@ -333,7 +333,7 @@ The exact notice inventory is `tools/native/htmlparser/NOTICE.md`. No parser sou
 
 ### 14.4 Remaining acceptance work
 
-- Compile the frozen 50-file core subset against the pinned Android SDK API.
+- Compile the frozen 52-file parser/encoding subset against the pinned Android SDK API.
 - Implement and test a RAIN tree-builder adapter, including namespace-aware elements/attributes, foster parenting, document/fragment contexts and template handling.
-- Run the pinned tokenizer, encoding and tree-construction differential suites; report pass/fail/skip counts and every excluded test. Encoding tests remain a separate gate because optional ICU/Chardet stream adapters are not in the core source subset.
+- Run the pinned tokenizer, encoding and tree-construction differential suites; report pass/fail/skip counts and every excluded test. Encoding tests use the upstream Encoding/MetaSniffer source and RAIN byte adapter; optional ICU/Chardet auto-detection remains excluded and must be explicitly recorded as unsupported or separately reviewed.
 - Keep the existing Kotlin tokenizer/parser and B3 tests as regression baselines until the new parser passes and a separate integration decision is recorded.
