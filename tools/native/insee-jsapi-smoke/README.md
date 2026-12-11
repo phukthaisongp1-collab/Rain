@@ -26,7 +26,7 @@ From the RAIN repository root, set:
 
 - `MOZ_SRC`: absolute path to the pinned Mozilla source checkout.
 - `MOZ_OBJDIR`: the SpiderMonkey object directory (defaults to `$MOZ_SRC/obj-rain-insee`).
-- `ANDROID_NDK_HOME`: exact NDK r30 directory (defaults to `$HOME/.mozbuild/android-ndk-r30`).
+- `ANDROID_NDK_HOME`: exact NDK r30 directory (defaults to `$HOME/.mozbuild/mozboot/android-ndk-r30`).
 - `ARTIFACT_DIR`: output directory (defaults to `./artifacts/insee-jsapi-smoke`).
 
 Then run:
