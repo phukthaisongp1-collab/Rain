@@ -1113,3 +1113,19 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 - Current gate: B1 DOING, B2 DOING, B6 BLOCKED. Approval authorizes the listed feasibility work; it does not itself satisfy any gate.
 
 **Next action:** execute N1 first, then proceed through the dependency-ordered work packages. Keep this table current with commit IDs, exact CI runs, artifacts, test counts and failures; do not mark any item DONE without its acceptance evidence.
+
+## 75. Mandatory cross-session continuity and per-change synchronization
+
+The cross-project continuation source is [PROJECT_HANDOFF.md](../PROJECT_HANDOFF.md). This does not replace this file as the detailed Browser tracker.
+
+**Mandatory rule: update records after every change, not only at phase/session closeout.** After each source, test, build, workflow, dependency, architecture, plan, decision, status, branch, commit or CI change:
+1. Update the relevant Browser section in this plan immediately.
+2. Update the corresponding architecture/research/source manifest when its content changes.
+3. Update `docs/PROJECT_HANDOFF.md` whenever current HEAD, status, blocker, owner decision, CI evidence, next action or cross-project dependency changes.
+4. Verify all updated documents against the actual branch/commit and CI evidence before starting the next independent task.
+
+If any required record cannot be updated or verified, stop and report the inconsistency; do not continue silently with stale status.
+
+At the start of every resumed session, read `PROJECT_HANDOFF.md`, this plan, and the relevant architecture/research records, then re-fetch GitHub branch HEAD, commits, open PRs and relevant CI runs. Reconcile newer repository evidence before editing. Chat history is context only; GitHub and the latest verified project records are authoritative.
+
+Every closeout, including a failed or interrupted attempt, must record the exact stopping point, tested commit, CI run/result, failures/skips, blocker and next authorized action. Never mark a task DONE from a chat statement or from CI that tested a different commit.
