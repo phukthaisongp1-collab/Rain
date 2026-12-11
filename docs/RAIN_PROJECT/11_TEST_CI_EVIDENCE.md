@@ -83,3 +83,17 @@ N4 and N6 remain separate runtime gates. Build results above must not be represe
 
 The workflow must finish successfully and its artifact must be inspected before this rerun is accepted. Do not count the prior 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW counts as resolved merely because the generator changed. The explicit ISO 4217 source-license uncertainty remains excluded from RAIN source reuse pending rights confirmation.
 
+### INSEE configuration and generator provenance details
+
+The inspected N3 artifact's `mozinfo.json` records `appname=js`, `buildapp=js`, `telemetry=false`, `datareporting=false`, `healthreport=false`, `crashreporter=false` and `updater=false`. The 67-crate JS Rust closure also contains no Glean or Gecko crates. This proves the telemetry-free SpiderMonkey-only candidate build configuration at the tested source/toolchain pin; it does not prove that a future RAIN app integration is telemetry-free.
+
+Pinned upstream metadata reviewed at Mozilla commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`:
+- V8 irregexp: `f8e74b163471aba777cfe6b5e570465c8f8c238f`, BSD-3-Clause, `LICENSE.v8`.
+- zlib: v1.4, Zlib license.
+- ICU: 78.3 / `21d1eb0f306e1141c10931e914dfc038c06121da`, Unicode License V3.
+- tzdata: 2026f / `6eac2f4d349d9f4a0825103bb41845d8e5ab7add`, Unicode License V3 package notice; TZ Database data is public domain.
+- `make_unicode.py` is GPL-3.0-or-later build-time tooling; the generated Unicode 17.0.0 `Unicode.cpp` carries an explicit Public Domain dedication. The generator is not part of the RAIN runtime reuse scope.
+- Currency data generated from SIX ISO 4217 List One remains excluded from source reuse until redistribution rights are established.
+
+These are source/configuration findings, not N4 runtime, GC/thread/shutdown, or N9 acceptance evidence.
+
