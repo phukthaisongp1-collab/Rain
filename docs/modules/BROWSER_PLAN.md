@@ -1346,7 +1346,7 @@ N3 remains DOING. NDK download/checksum and source checkout are proven; Mozilla 
 - Frozen source repository: `validator/htmlparser`.
 - Exact source SHA: `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`.
 - Frozen runtime subset: 56 Java files, exactly listed in `tools/native/htmlparser/source-files.txt`.
-- Per-file license header review: 52 MIT, 2 WHATWG entity-table permission notices, 2 BSD 3-Clause (Thai Open Source Software Center Ltd). Full notice handling is recorded in `tools/native/htmlparser/NOTICE.md`; the 56 upstream headers remain intact when fetched for compilation.
+- Per-file license header review: 46 MIT, 2 WHATWG entity-table permission notices, 2 BSD 3-Clause (Thai Open Source Software Center Ltd). Full notice handling is recorded in `tools/native/htmlparser/NOTICE.md`; the 56 upstream headers remain intact when fetched for compilation.
 - Static runtime dependency inventory is limited to Java/Android platform APIs, including `org.xml.sax`; optional POM dependencies ICU4J, XOM, jchardet and test-only jsontools are excluded.
 - No parser code has been added to production source sets.
 
@@ -1355,7 +1355,7 @@ N3 remains DOING. NDK download/checksum and source checkout are proven; Mozilla 
 - Exact `html5lib/html5lib-tests` SHA: `e4463205ac3c4500e1379103daadfdcfe5e33af5`.
 - Corpus license: MIT; preserve root `LICENSE`.
 - Corpus inventory: 59 tree-construction `.dat` files (3 scripted), 14 tokenizer `.test` files, 4 encoding `.dat` files.
-- Initial acceptance scope: 56 non-scripted tree-construction files, 14 tokenizer files and 4 encoding files. Scripted tests remain separately gated until script pause/resume can be tested deterministically.
+- Initial acceptance scope: 56 non-scripted tree-construction files, 14 tokenizer files and 3 encoding files. Scripted tests remain separately gated until script pause/resume can be tested deterministically.
 
 ### 80.3 Adapter and test implementation (DOING)
 
@@ -1478,3 +1478,43 @@ This is a CI bootstrap compatibility patch only. It does not modify or vendor Mo
 - B1/B2: DOING; B6: BLOCKED.
 
 **Next action:** inspect the new native workflow run and the latest parser validation run. Fix only evidence-backed failures, update this record immediately, and continue through N3–N8. No B6 work is authorized until N9 passes.
+
+
+## 84. N7 compile and corpus inventory corrections — 2026-12-11
+
+### 84.1 Run #9 compile failure
+
+DOM validation run #9 (48798519684, SHA 845c8a9b42ddcaf9bc8428af388d2091a48f288f) completed with FAILURE during Android test-source compilation. The 56-file source set included optional I/O entry points:
+- io/Driver.java references extra/NormalizationChecker, which requires ICU4J.
+- io/HtmlInputStreamReader.java references extra/ChardetSniffer and extra/IcuDetectorSniffer, which require optional Chardet/ICU integrations.
+
+Those optional libraries were intentionally excluded from the dependency closure, so including their consumers was inconsistent. This was a source-set closure defect, not a failure of the upstream tokenizer/tree-construction implementation.
+
+### 84.2 Core source-set correction
+
+- Narrowed the frozen compile subset from 56 to 50 files by excluding the six optional io/ classes.
+- Updated the audited per-file license counts from 52 MIT + 2 WHATWG + 2 BSD-3-Clause to 46 MIT + 2 WHATWG + 2 BSD-3-Clause.
+- Replaced the test adapter's Driver/InputSource byte-stream path with the upstream Tokenizer + UTF16Buffer API. The adapter feeds decoded UTF-8 text and retains the upstream tokenizer/tree-builder implementation.
+- Byte-stream encoding sniffing is explicitly separate and remains unproven; it is not silently replaced with a stub or a false claim of full encoding support.
+
+### 84.3 Corpus inventory correction
+
+DOM validation run #14 (48798949082, SHA 535f3d2423274b065c605324594cca8be07d59a6) successfully checked out both pinned upstream repositories and prepared all 50/56? The parser source staging completed; corpus staging then failed because the script expected four encoding .dat files while the pinned html5lib tree contains three. Corrected the expected count to three, matching the immutable corpus SHA e4463205ac3c4500e1379103daadfdcfe5e33af5.
+
+### 84.4 Current N7 gate
+
+The source-set and corpus preparation defects are corrected in code, but no rerun has yet proven:
+- Java/Kotlin test-source compilation with the 50-file core subset;
+- RAIN tree adapter correctness;
+- tokenizer differential tests (14 files);
+- tree-construction differential tests (56 non-scripted files);
+- encoding differential tests (3 files) and byte-stream behavior.
+
+N7 remains DOING. The latest correction commits are:
+- Core source list: d63d3c25951762b4a4c0dd7666a2448cc08070b9.
+- Source/license count correction: b1e248e3948200dd758f7f3036e22876804f78da.
+- html5lib inventory correction: b15d3bbe5bebc7e6b06db939664ccfbde101da7e.
+- Direct Tokenizer adapter: 63f50f6f1a67e98548e72a2514983ff31f27b6a1.
+- Source reuse audit: 43c9eb0e1a80f330a05906c342fb755b2958ee52.
+
+**Next action:** inspect the validation run triggered by these source changes. Fix compile or differential failures from the exact logs and artifacts. Keep B6 blocked until N7 and the other gates are actually accepted.
