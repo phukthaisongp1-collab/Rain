@@ -52,27 +52,29 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ~/.mozbuild
+            ~/.mozbuild/mozboot
             ~/.cargo/registry
             ~/.cargo/git
             ~/.rustup/toolchains
-          key: rain-native-${{ env.MOZILLA_REVISION }}-ndk-r30-rust-${{ env.RAIN_RUST_VERSION }}-arm64-${{ hashFiles('.native/firefox/Cargo.lock', '.native/firefox/gfx/wr/Cargo.lock') }}
+          key: rain-native-mozboot-root-v2-${{ env.MOZILLA_REVISION }}-ndk-r30-rust-${{ env.RAIN_RUST_VERSION }}-arm64-${{ hashFiles('.native/firefox/Cargo.lock', '.native/firefox/gfx/wr/Cargo.lock') }}
 
       - name: Verify and install the exact upstream NDK archive
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.mozbuild"
-          ndk_properties="$HOME/.mozbuild/android-ndk-r30/source.properties"
+          MOZBUILD_PATH="$HOME/.mozbuild/mozboot"
+          mkdir -p "$MOZBUILD_PATH"
+          ndk_properties="$MOZBUILD_PATH/android-ndk-r30/source.properties"
           if [[ -f "$ndk_properties" ]] && grep -Fq "Pkg.Revision = 30.0.16248370" "$ndk_properties"; then
-            echo "Exact NDK r30 already present in the restored toolchain cache."
+            echo "Exact NDK r30 already present in the restored Mozilla bootstrap cache."
           else
             archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
             curl --fail --location --retry 3 --retry-all-errors \
               "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
               --output "$archive"
             echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
-            unzip -q "$archive" -d "$HOME/.mozbuild"
+            unzip -q "$archive" -d "$MOZBUILD_PATH"
           fi
           grep -F "Pkg.Revision = 30.0.16248370" "$ndk_properties"
 
@@ -88,16 +90,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          JDK="$HOME/.mozbuild/jdk/jdk-25.0.5.1+2"
-          NDK="$HOME/.mozbuild/android-ndk-r30"
-          SDK="$HOME/.mozbuild/android-sdk-linux"
+          MOZBUILD_PATH="$HOME/.mozbuild/mozboot"
+          JDK="$MOZBUILD_PATH/jdk/jdk-25.0.5.1+2"
+          NDK="$MOZBUILD_PATH/android-ndk-r30"
+          SDK="$MOZBUILD_PATH/android-sdk-linux"
           test -x "$JDK/bin/java"
           test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
           test -x "$SDK/platform-tools/adb"
           {
             echo "JAVA_HOME=$JDK"
             echo "ANDROID_NDK_HOME=$NDK"
-            echo "ANDROID_SDK_HOME=$HOME/.mozbuild"
+            echo "ANDROID_SDK_HOME=$SDK"
           } >> "$GITHUB_ENV"
           echo "$JDK/bin" >> "$GITHUB_PATH"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
@@ -139,9 +142,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$ARTIFACT_DIR"
-          NDK="$HOME/.mozbuild/android-ndk-r30"
+          MOZBUILD_PATH="$HOME/.mozbuild/mozboot"
+          NDK="$MOZBUILD_PATH/android-ndk-r30"
           NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          SDK="$HOME/.mozbuild/android-sdk-linux"
+          SDK="$MOZBUILD_PATH/android-sdk-linux"
           {
             echo "RAIN_COMMIT=$GITHUB_SHA"
             echo "MOZILLA_COMMIT=$MOZILLA_REVISION"
