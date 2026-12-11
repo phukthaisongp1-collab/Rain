@@ -72,8 +72,14 @@ jobs:
             --output "$archive"
           echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
           mkdir -p "$HOME/.mozbuild"
-          unzip -q "$archive" -d "$HOME/.mozbuild"
           NDK="$HOME/.mozbuild/android-ndk-r30"
+          if [[ -f "$NDK/source.properties" ]] && \
+             grep -Fq "Pkg.Revision = $ANDROID_NDK_VERSION" "$NDK/source.properties"; then
+            echo "Reusing the exact NDK r30 revision from the restored cache."
+          else
+            rm -rf "$NDK"
+            unzip -q -o "$archive" -d "$HOME/.mozbuild"
+          fi
           grep -F "Pkg.Revision = $ANDROID_NDK_VERSION" "$NDK/source.properties"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
 
