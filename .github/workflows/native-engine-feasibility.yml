@@ -91,6 +91,9 @@ jobs:
         with:
           path: |
             ~/.mozbuild/mozboot
+            ~/.mozbuild/android-sdk-linux
+            ~/.mozbuild/jdk
+            ~/.mozbuild/bundletool.jar
             ~/.cargo/registry
             ~/.cargo/git
             ~/.rustup/toolchains
@@ -124,7 +127,7 @@ jobs:
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$HOME/.mozbuild/mozboot/android-ndk-r30"
-          export ANDROID_SDK_HOME="$HOME/.mozbuild/mozboot/android-sdk-linux"
+          unset ANDROID_SDK_HOME
           MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap \
             --application-choice="GeckoView/Firefox for Android"
 
@@ -184,10 +187,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$ARTIFACT_DIR"
-          MOZBUILD_PATH="$HOME/.mozbuild/mozboot"
-          NDK="$MOZBUILD_PATH/android-ndk-r30"
+          NDK="$HOME/.mozbuild/mozboot/android-ndk-r30"
           NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          SDK="$MOZBUILD_PATH/android-sdk-linux"
+          SDK="$HOME/.mozbuild/android-sdk-linux"
           {
             echo "RAIN_COMMIT=$GITHUB_SHA"
             echo "MOZILLA_COMMIT=$MOZILLA_REVISION"
