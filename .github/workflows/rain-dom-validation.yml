@@ -20,6 +20,7 @@ on:
       - app/src/main/java/com/rain/browser/browser/engine/html/**
       - app/src/test/java/com/rain/browser/browser/engine/html/**
       - app/src/androidTest/**
+      - tools/native/htmlparser/**
       - app/build.gradle.kts
       - gradle/libs.versions.toml
   workflow_dispatch:
