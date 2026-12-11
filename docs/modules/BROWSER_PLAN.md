@@ -2076,3 +2076,44 @@ The 76 unknown/review source paths group as follows:
 - N4 (INSEE Android runtime) and N6 (SINGTO render/readback/PFD) remain later runtime feasibility gates. They must not be falsely recorded as B1 source-research failures or as passing because the build succeeded.
 
 **Next B1 action:** produce an underlying-source license manifest for the 131 unity translation units, resolve the five generated Intl data inputs/generators, and re-run the N3 source/license audit so no unexplained source remains. Only then update B1 to DONE and submit the combined B1/B2 package for N9 review.
+
+
+## 102. INSEE source provenance audit correction — 2026-12-12
+
+### 102.1 Unity amalgamation source mapping
+
+- RAIN audit-generator repair and Unity include resolver changes are on `feature/browser-native-feasibility`, commit `84cd48f3e896f9758e8f01f8f6350dbc74bc8c4d`.
+- Native Engine Feasibility Run #53 succeeded; artifact 16579208450 was downloaded and inspected.
+- The artifact maps 131 Unity translation units to 713 included Mozilla source files (713 unique source paths), with zero unresolved includes. Both Unity and source SHA-256 values are recorded in `insee-unity-source-provenance.tsv`.
+- This closes the mechanical Unity-to-source mapping for the pinned Mozilla revision. License classification is still subject to the per-file evidence and generated-data residuals below.
+
+### 102.2 NSPR build headers — corrected classification
+
+`config/external/nspr/_pl_bld.h` and `_pr_bld.h` are checked-in Mozilla source stubs, not generated files in this build. Their comments explain that they replace headers formerly generated at build time. They are listed by `config/external/nspr/moz.build` as source headers and are classified as MPL-2.0 under Mozilla's source licensing policy. Remove the former assumption that two generated NSPR headers require generator provenance.
+
+### 102.3 Generated Intl source provenance
+
+Five generated Intl files are mapped to `make_intl_data.py`, their input sources and the applicable license evidence:
+- `LocaleGenerated.cpp`: CLDR 48.2 / Unicode-3.0.
+- `MeasureUnitGenerated.h`: Mozilla-sanctioned unit YAML / MPL-2.0.
+- `NumberingSystemsGenerated.h`: ICU numbering-system resource and CLDR data / Unicode-3.0.
+- `TimeZoneDataGenerated.h`: IANA tzdata 2026f and ICU / Unicode-3.0, with the TZ database public-domain notice also preserved.
+- `CurrencyDataGenerated.h`: SIX Group ISO 4217 List One; redistribution license remains unresolved and is explicitly marked `ISO-4217-DATA/REVIEW`.
+
+The manifest generator now writes `insee-generated-intl-provenance.tsv`, including generated-file hashes, generator path/hash, input references and license-file hashes. The latest audit build for commit `74b1889b47cfcaabdd273818f3c263f496e02afe` is Native Engine Feasibility Run #57 and remains in progress at the time of this entry.
+
+### 102.4 Test and imported-source classification
+
+- Test source classification now checks explicit source headers and ancestor license files first. Mozilla's conservative MPL-2.0 test-code default is applied only where no explicit license evidence exists and public-domain test provenance has not been demonstrated.
+- The license parser recognizes the public-domain dedication used by `js/src/util/Unicode.cpp`.
+- The inspected zlib family is covered by `modules/zlib/LICENSE`; imported V8 regexp sources by `js/src/irregexp/LICENSE.v8`; and WebRTC `mfbt/ThreadSafety.h` by the upstream BSD-style `LICENSE` plus `PATENTS` notice.
+
+### 102.5 Current decision
+
+- Unity include provenance: mechanically complete; Run #53 SUCCESS.
+- NSPR source classification: corrected; no generator is required.
+- Generated Intl: four source/license paths are identified; ISO 4217 currency data remains unresolved.
+- Test/imported-source classification: corrected in the audit generator; Run #57 must produce and verify the final artifact.
+- B1 remains DOING. Do not mark B1 DONE while ISO 4217 redistribution rights remain unconfirmed or the latest audit artifact has not passed.
+- N4 Android runtime, N6 render/readback/PFD and N9 final B1/B2 review remain separate gates.
+- No Mozilla source was imported into production RAIN code. No changes were made to `main`, signing, updater or release workflows.
