@@ -28,21 +28,21 @@ The B3–B5 test counts above are transcribed from the Browser work plan and ret
 |---|---:|---|---|---|
 | N3 — INSEE | [48873988533](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48873988533) | `102cc320f93f59b42b6c0884cb6f33dc767015a7` | SUCCESS | SpiderMonkey Android ARM64 build and RAIN-owned JSAPI embedder compile both passed. No Android app runtime/GC/thread lifecycle test is established by this run. |
 | N5/N6 — SINGTO | [48877274815](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877274815) | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` | FAILURE | WebRender/SWGL Android ARM64 build and feature-graph audit passed; RAIN-owned render/readback smoke executable step failed. N5 is partial; N6 is not passed. |
-| N7 — HTML parser/DOM | [48874151382](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48874151382) | `4789023268d0f9ad891d6afdf8957772df745341` | SUCCESS | DOM/parser unit-test step, Android test-source compilation and html5lib differential-counter summary steps succeeded. Exact per-suite pass counts are not visible in the Actions API metadata inspected for this refresh; confirm them from run logs/artifacts before publishing a numeric breakdown. |
+| N7 — HTML parser/DOM | [48877253909](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877253909) | `605b310e16677219dd17cfa2862df4fbbb3cc959` | SUCCESS | DOM/parser unit-test step, Android test-source compilation and html5lib differential-counter summary steps succeeded. Exact per-suite pass counts are not visible in the Actions API metadata inspected for this refresh; confirm them from run logs/artifacts before publishing a numeric breakdown. |
 
 ### Native evidence interpretation
 
 - N3 is a native Android ARM64 build + JSAPI embedder compile, not proof that INSEE is running correctly inside the Android app.
 - N5 proves the WebRender/SWGL ARM64 build stage passed in that run, but the complete workflow failed at the RAIN-owned smoke executable.
 - N6 requires a passing end-to-end render/readback/PFD proof; no such pass is established here.
-- N7 is tied to commit `4789023268d0f9ad891d6afdf8957772df745341`; do not transfer its result to later commits.
+- N7 is tied to commit `605b310e16677219dd17cfa2862df4fbbb3cc959`; do not transfer its result to later commits.
 - N4 Android runtime validation remains unestablished in this audit.
 
 ## Current documentation hub CI
 
 | Run | Commit | Status at audit | Scope |
 |---|---|---|---|
-| [48883700054](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48883700054) | `055d448fc4d6b92140d9b1397ce6738cbe5326ba` | IN PROGRESS | Android Build workflow on documentation consolidation branch; not yet a final result |
+| [48884468828](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884468828) | `134e61364f2f3cbab9708c46aa8b29f194574775` | PENDING | Android Build workflow on documentation consolidation branch. This run is for an intermediate documentation commit, not the final PR head after subsequent doc commits. |
 
 ## Evidence not established
 
