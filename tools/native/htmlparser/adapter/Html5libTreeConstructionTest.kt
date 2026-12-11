@@ -141,7 +141,7 @@ class Html5libTreeConstructionTest {
             }
 
             result += TreeCase(
-                input = normalizeSection(dataLines),
+                input = normalizeInputSection(dataLines),
                 expectedTree = normalizeSection(expectedLines),
                 fragmentContext = fragmentContext,
                 scriptEnabled = scriptEnabled,
@@ -150,7 +150,7 @@ class Html5libTreeConstructionTest {
         return result
     }
 
-    private fun normalizeSection(lines: List<String>): String {
+    private fun normalizeInputSection(lines: List<String>): String {\n        val hasExplicitTrailingNewline = lines.lastOrNull() == ""\n        val normalized = lines.toMutableList()\n        if (hasExplicitTrailingNewline) normalized.removeAt(normalized.lastIndex)\n        val content = normalized.joinToString(separator = "\\n")\n        return if (hasExplicitTrailingNewline) "$content\\n" else content\n    }\n\n    private fun normalizeSection(lines: List<String>): String {
         val normalized = lines.toMutableList()
         if (normalized.lastOrNull() == "") normalized.removeAt(normalized.lastIndex)
         if (normalized.isEmpty()) return ""
