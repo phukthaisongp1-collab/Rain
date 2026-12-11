@@ -1802,3 +1802,22 @@ Commit 39ea250d7b3ab700bc93a87352956cc90ad78117 removes the unintended backslash
 SINGTO run #3 (48806651724, tested SHA 39ea250d7b3ab700bc93a87352956cc90ad78117) is IN_PROGRESS at Mozilla source checkout. It has not yet reached the feature audit.
 
 N5 remains DOING; no WebRender/SWGL feature closure or build result is accepted yet.
+
+
+## 94. Native workflow queue and current run synchronization — 2026-12-11
+
+### 94.1 INSEE run scheduling
+
+INSEE run #31 (48805263862) uses the pre-correction compiler selection and is expected to reproduce the already documented libgcc linker failure. Run #32 (48806169114) was queued behind it with the NDK target compiler selection. The workflow concurrency policy is now cancel-in-progress=true so an obsolete in-progress native build cannot block the latest compiler correction indefinitely.
+
+Commit 84b3b1add80956a884d3ce55de1e1d8185608639 updates this policy and preserves the NDK ARM64 link-smoke executable as an artifact. The next native run must prove the NDK compiler link smoke, then configure/build SpiderMonkey.
+
+### 94.2 SINGTO run scheduling
+
+SINGTO run #2 failed only at the Cargo manifest path because of the workflow expression escaping issue recorded in §93. Run #3 (48806651724, SHA 39ea250d7b3ab700bc93a87352956cc90ad78117) is now checking out the pinned source with the corrected path expressions. It must still complete Cargo feature audit and the Android ARM64 build.
+
+### 94.3 DOM run
+
+DOM run #31 (48805039150, SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) has completed parser/corpus preparation and remains in the JVM test step. It includes the tokenizer test syntax correction and comment/PI callback correction. No final test report has been observed at the latest query.
+
+N3/N5/N7 remain DOING; no gate is accepted from an in-progress run.
