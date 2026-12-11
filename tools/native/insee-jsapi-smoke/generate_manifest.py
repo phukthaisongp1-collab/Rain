@@ -468,43 +468,8 @@ def write_unity_source_manifest(source_root: Path, object_root: Path, output: Pa
             unity_paths.add((relative, source))
 
     include_pattern = re.compile(
-        r'^\s*#\s*include\s+"([^"]+\.(?:c|cc|cpp|cxx))"\s*    parser = argparse.ArgumentParser()
-    parser.add_argument("--mozilla-src", required=True, type=Path)
-    parser.add_argument("--object-dir", required=True, type=Path)
-    parser.add_argument("--output-dir", required=True, type=Path)
-    args = parser.parse_args()
-
-    source_root = args.mozilla_src.resolve()
-    object_root = args.object_dir.resolve()
-    output = args.output_dir.resolve()
-    output.mkdir(parents=True, exist_ok=True)
-
-    compile_summary = write_compile_manifest(source_root, object_root, output)
-    cargo_summary = write_cargo_manifest(source_root, output)
-    unity_summary = write_unity_source_manifest(source_root, object_root, output)
-    summary = {
-        "mozilla_source": str(source_root),
-        "object_dir": str(object_root),
-        "target": "aarch64-linux-android",
-        "compile": compile_summary,
-        "cargo": cargo_summary,
-        "unity_source_provenance": unity_summary,
-        "note": (
-            "License classification uses source headers and nearby license files; "
-            "generated and unresolved files remain review items. This is technical "
-            "evidence for review, not a legal conclusion."
-        ),
-    }
-    (output / "insee-source-dependency-summary.json").write_text(
-        json.dumps(summary, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(json.dumps(summary, indent=2))
-
-
-if __name__ == "__main__":
-    main()
-, re.MULTILINE
+        r'^\s*#\s*include\s+"([^"]+\.(?:c|cc|cpp|cxx))"\s*$',
+        re.MULTILINE,
     )
     records = []
     unresolved = []
@@ -594,12 +559,14 @@ def main() -> None:
 
     compile_summary = write_compile_manifest(source_root, object_root, output)
     cargo_summary = write_cargo_manifest(source_root, output)
+    unity_summary = write_unity_source_manifest(source_root, object_root, output)
     summary = {
         "mozilla_source": str(source_root),
         "object_dir": str(object_root),
         "target": "aarch64-linux-android",
         "compile": compile_summary,
         "cargo": cargo_summary,
+        "unity_source_provenance": unity_summary,
         "note": (
             "License classification uses source headers and nearby license files; "
             "generated and unresolved files remain review items. This is technical "
