@@ -1,7 +1,12 @@
 package com.rain.browser.browser.engine.html
 
+import nu.validator.htmlparser.common.ByteReadable
 import nu.validator.htmlparser.impl.Tokenizer
 import nu.validator.htmlparser.impl.UTF16Buffer
+import nu.validator.htmlparser.io.Encoding
+import nu.validator.htmlparser.io.MetaSniffer
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import org.xml.sax.SAXException
 
 /**
