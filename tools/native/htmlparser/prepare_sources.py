@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,18 @@ KOTLIN_DESTINATIONS = [
 ]
 
 
+PACKAGE_PATTERN = re.compile(r"^\s*package\s+([A-Za-z_$][\w.$]*)\s*;", re.MULTILINE)
+IMPORT_PATTERN = re.compile(
+    r"^\s*import\s+(?:static\s+)?([A-Za-z_$][\w.$]*)(?:\.\*)?\s*;",
+    re.MULTILINE,
+)
+JDK_IMPORT_PREFIXES = (
+    "java.",
+    "javax.xml.",
+    "org.xml.sax.",
+    "org.w3c.dom.",
+)
+
 def fail(message: str) -> None:
     raise SystemExit(message)
 
@@ -46,6 +59,62 @@ def classify_license(relative_path: str, source: str) -> str:
     if "permission is hereby granted, free of charge" not in header:
         fail(f"Missing MIT notice in {relative_path}")
     return "MIT"
+
+
+
+def audit_dependencies(relative_paths: list[str]) -> tuple[list[str], dict[str, int]]:
+    package_names: set[str] = set()
+    class_names: set[str] = set()
+    sources: dict[str, str] = {}
+
+    for relative_path in relative_paths:
+        source = (SOURCE_ROOT / relative_path).read_text(encoding="utf-8")
+        package_match = PACKAGE_PATTERN.search(source)
+        if package_match is None:
+            fail(f"Missing Java package declaration in {relative_path}")
+        package_name = package_match.group(1)
+        package_names.add(package_name)
+        class_names.add(f"{package_name}.{Path(relative_path).stem}")
+        sources[relative_path] = source
+
+    rows: list[str] = []
+    imported_names: set[str] = set()
+    counts = {"internal": 0, "jdk": 0, "external": 0}
+    for relative_path, source in sources.items():
+        for imported in sorted(set(IMPORT_PATTERN.findall(source))):
+            imported_names.add(imported)
+            if imported.startswith("nu.validator.htmlparser."):
+                parts = imported.split(".")
+                resolved = None
+                for end in range(len(parts), 2, -1):
+                    candidate = ".".join(parts[:end])
+                    if candidate in class_names or candidate in package_names:
+                        resolved = candidate
+                        break
+                if resolved is None:
+                    fail(f"Unresolved parser-internal import {imported} in {relative_path}")
+                category = "internal"
+            elif imported.startswith(JDK_IMPORT_PREFIXES):
+                resolved = next(prefix for prefix in JDK_IMPORT_PREFIXES if imported.startswith(prefix))
+                category = "jdk"
+            else:
+                counts["external"] += 1
+                rows.append(f"{relative_path}\t{imported}\texternal\tUNREVIEWED")
+                continue
+            counts[category] += 1
+            rows.append(f"{relative_path}\t{imported}\t{category}\t{resolved}")
+
+    if counts["external"]:
+        fail(f"HTML parser source subset contains {counts['external']} unreviewed external imports")
+
+    gradle_text = (ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+    if re.search(r"validator\s*:\s*htmlparser|validator-htmlparser", gradle_text, re.IGNORECASE):
+        fail("A separate validator/htmlparser Gradle runtime artifact was added.")
+
+    counts["source_files"] = len(relative_paths)
+    counts["import_edges"] = len(rows)
+    counts["unique_imports"] = len(imported_names)
+    return rows, counts
 
 
 def main() -> None:
@@ -122,6 +191,25 @@ def main() -> None:
 
     output = ROOT / "app" / "build" / "outputs" / "htmlparser"
     output.mkdir(parents=True, exist_ok=True)
+    dependency_rows, dependency_counts = audit_dependencies(relative_paths)
+    license_hash = hashlib.sha256((SOURCE_ROOT / "LICENSE.txt").read_bytes()).hexdigest()
+    notice_hash = hashlib.sha256(NOTICE_FILE.read_bytes()).hexdigest()
+    (output / "dependency-manifest.tsv").write_text(
+        "source\timport\tcategory\tresolved_to\n" + "\n".join(dependency_rows) + "\n",
+        encoding="utf-8",
+    )
+    (output / "dependency-summary.txt").write_text(
+        f"source_files={dependency_counts['source_files']}\n"
+        f"import_edges={dependency_counts['import_edges']}\n"
+        f"unique_imports={dependency_counts['unique_imports']}\n"
+        f"internal_parser_imports={dependency_counts['internal']}\n"
+        f"jdk_platform_imports={dependency_counts['jdk']}\n"
+        f"unreviewed_external_imports={dependency_counts['external']}\n"
+        "external_gradle_htmlparser_artifact=none\n"
+        f"upstream_license_sha256={license_hash}\n"
+        f"notice_sha256={notice_hash}\n",
+        encoding="utf-8",
+    )
     (output / "source-manifest.tsv").write_text(
         "path\tsha256\tlicense\n" + "\n".join(manifest_rows) + "\n",
         encoding="utf-8",
@@ -129,7 +217,8 @@ def main() -> None:
     (output / "summary.txt").write_text(
         f"repository=validator/htmlparser\nrevision={revision}\n"
         f"java_files={len(relative_paths)}\nlicense_counts={counts}\n"
-        "destination=app test and androidTest source sets only\n",
+        "destination=app test and androidTest source sets only\n"
+        "runtime_source_imports=JDK/SAX plus reviewed parser-internal packages only\n",
         encoding="utf-8",
     )
 

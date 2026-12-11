@@ -39,8 +39,10 @@ class Html5libEncodingTest {
             }
         }
 
+        val summary = "html5lib encoding: passed=$passed failed=${failures.size} skipped=0 files=${files.size}"
+        println(summary)
         assertTrue(
-            "html5lib encoding: passed=$passed failed=${failures.size} files=${files.size}\n${failures.joinToString("\n")}",
+            "$summary\n${failures.joinToString("\n")}",
             failures.isEmpty() && passed > 0,
         )
     }

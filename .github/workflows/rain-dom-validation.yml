@@ -106,6 +106,13 @@ jobs:
             :app:compileDebugAndroidTestKotlin \
             --no-daemon
 
+      - name: Summarize html5lib differential counters
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/native/htmlparser/summarize_results.py
+
       - name: Preserve DOM test reports
         if: always()
         uses: actions/upload-artifact@v4

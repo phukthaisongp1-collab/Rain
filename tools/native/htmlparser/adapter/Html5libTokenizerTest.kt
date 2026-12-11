@@ -72,6 +72,7 @@ class Html5libTokenizerTest {
 
         val summary = "html5lib tokenizer: passed=" + passed +
             " failed=" + failures.size + " skipped=" + skipped + " files=" + paths.size
+        println(summary)
         assertTrue(summary + "\n" + failures.joinToString("\n"), failures.isEmpty() && passed > 0)
     }
 
