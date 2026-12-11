@@ -360,3 +360,17 @@ Handoff verification:
 3. After N3 JSAPI link passes, implement the Android ARM64 runtime harness for N4. Verify exact SpiderMonkey JSAPI thread/GC/JIT APIs against the pinned source before coding.
 4. After N5 feature/license closure and ARM64 build pass, implement a minimal SINGTO render/readback harness for N6 using the exact pinned WebRender/SWGL APIs and unchanged PFD contract.
 5. Update BROWSER_PLAN and this handoff with exact tested commit IDs, run IDs, artifact IDs and test counts. Keep B1/B2 and B6 blocked until N9 has all required evidence.
+
+
+## Latest verified continuation — 2026-12-12
+
+- Current work branch: `feature/browser-native-feasibility`; no PR opened and no merge/main/release operation performed.
+- Latest Browser Plan evidence is in §97; B3/B4/B5 retain/adapt/replace matrix is in §96.
+- INSEE: run #35 built Android ARM64 SpiderMonkey shared library and JS shell; external JSAPI embedder failed on missing `XP_UNIX`. The compile flag is corrected; run #41 (`48867342576`) is in progress. Runtime Thread/GC/JIT/Shutdown testing has not started.
+- SINGTO: run #3 (`48806651724`) passed Cargo feature/dependency audit and completed the Android ARM64 WebRender/SWGL build; its artifact-verification step used incorrect paths. The paths are corrected; run #4 (`48867354212`) is in progress.
+- HTML parser: pinned 52-file source preparation and license inventory succeeded; html5lib tokenizer and encoding tests passed, while tree construction had 1,700 pass / 20 fail / 40 skipped. The parser adapter now sets WHATWG-preserving tokenizer policies; DOM run #34 (`48867537001`) is queued to validate the fix.
+- N6 remains open: existing PFD transport tests pass only on Robolectric/JVM fixtures; no actual SINGTO readback frame has crossed the unchanged PFD transport on Android ARM64.
+- N8 documentation disposition is recorded, but actual source migration remains gated. N9 and B6 remain blocked.
+- Fixed constraints remain unchanged: no force-push/reset, no main update, no PR merge, no Keystore/signing/App ID/version/release changes, no Core contract or AIDL/PFD protocol changes.
+
+**Resume protocol:** first query this branch HEAD and the exact latest Native Engine, SINGTO and DOM workflow runs; inspect logs/artifacts before changing any source. Continue from Browser Plan §97 and update both the plan and this handoff after each evidence-bearing change.
