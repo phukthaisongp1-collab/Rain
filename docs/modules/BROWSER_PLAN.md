@@ -1750,3 +1750,33 @@ SINGTO WebRender ARM64 feasibility run #2 (48805726424, tested SHA 67b64a3e9ca02
 DOM validation run #31 (48805039150, tested SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) is IN_PROGRESS at JVM test execution after all source/corpus preparation steps completed. This tested SHA includes the tokenizer token-collector syntax correction and the comment/PI preservation fix. No final test report has been observed yet.
 
 **Next action:** inspect run #30, SINGTO run #2 and DOM run #31 by exact tested SHA and artifacts. N3/N5/N7 remain open until their required outputs and tests pass.
+
+
+## 92. INSEE Android linker runtime correction — 2026-12-11
+
+### 92.1 Native run #30 failure evidence
+
+INSEE run #30 (48804361308, tested SHA b2415d3aafb9c75f5ee6b59a02392534ce7f8301) passed bootstrap, NDK r30 checksum, SDK/JDK/NDK paths, host Clang 19 and Rust/Cargo 1.100.1 target installation. It then failed during configure's compiler/linker capability checks, before SpiderMonkey source compilation.
+
+The exact linker command used the host bootstrap compiler at $HOME/.mozbuild/clang/bin/clang with --target=aarch64-linux-android26 and the NDK sysroot/toolchain. LLD failed twice with "unable to find library -lgcc". The NDK does not provide GCC's libgcc runtime; Android target builds must use the NDK's target-specific Clang wrapper/compiler-rt rather than the host Clang binary forced into cross-target mode.
+
+### 92.2 Corrective compiler selection
+
+The workflow now explicitly separates compilers:
+- Target CC: NDK r30 aarch64-linux-android26-clang.
+- Target CXX: NDK r30 aarch64-linux-android26-clang++.
+- Target AR: NDK r30 llvm-ar.
+- Host CC/CXX: pinned Ubuntu Clang 19 at $HOME/.mozbuild/clang/bin.
+- The mozconfig exports those explicit compiler paths, preserving host tools on host Clang and Android target compilation on NDK Clang.
+- Before Mozilla configure/build, the workflow links a minimal Android ARM64 C executable with NDK Clang/LLD and checks its ELF machine is AArch64.
+
+Correction commit: 7b2bf614e2541539d23ad6cd0448af12797bc2a2. The new native run triggered by this commit has not yet reached the build step.
+
+### 92.3 Current run snapshot
+
+- INSEE run #31 (48805263862, SHA c544e51c3242e9cea6514ae9749f8f18e8139ad2): IN_PROGRESS at Mozilla source checkout at last query; it predates the explicit NDK CC/CXX selection.
+- INSEE run triggered by commit 7b2bf614e2541539d23ad6cd0448af12797bc2a2: pending/queued at last query.
+- SINGTO run #2 (48805726424): IN_PROGRESS; source checkout complete, NDK r30 installation in progress.
+- DOM run #31 (48805039150): IN_PROGRESS; source/corpus preparation complete, JVM tests in progress.
+
+N3 remains DOING. The minimal NDK compiler link smoke and SpiderMonkey ARM64 build must pass before JSAPI linking and runtime tests can start.
