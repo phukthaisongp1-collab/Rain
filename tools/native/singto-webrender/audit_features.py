@@ -15,9 +15,9 @@ EXPECTED_FEATURES = {"sw_compositor", "static_freetype"}
 FORBIDDEN_PACKAGES = {"glean", "firefox-on-glean"}
 FORBIDDEN_FEATURES = {"gecko", "gecko_nightly"}
 PACKAGE_PATTERN = re.compile(
-    r"([A-Za-z0-9_-]+)\\s+v([0-9][A-Za-z0-9.+-]*)(?:\\s+\\((.*)\\))?"
+    r'([A-Za-z0-9_-]+)\s+v([0-9][A-Za-z0-9.+-]*)(?:\s+\((.*)\))?'
 )
-FEATURE_PATTERN = re.compile(r"([A-Za-z0-9_-]+)\\s+feature\\s+\\"([^\\"]+)\\"")
+FEATURE_PATTERN = re.compile(r'([A-Za-z0-9_-]+)\s+feature\s+"([^"]+)"')
 
 
 def run(command: list[str], cwd: Path) -> str:
@@ -80,7 +80,7 @@ def main() -> None:
             + ", ".join(sorted(unexpected_root_features))
         )
     missing_root_features = EXPECTED_FEATURES - observed_root_features
-    # Some Cargo versions omit root feature edges from the tree output. The
+    # Some Cargo versions omit root feature edges from tree output. The
     # identical --features arguments are used by both this tree and cargo build.
     root_features = EXPECTED_FEATURES
 
@@ -118,7 +118,10 @@ def main() -> None:
         })
 
     if unresolved:
-        raise SystemExit("Could not resolve cargo tree packages to license metadata: " + "; ".join(unresolved))
+        raise SystemExit(
+            "Could not resolve cargo tree packages to license metadata: "
+            + "; ".join(unresolved)
+        )
 
     forbidden = sorted(
         name for name in active_names
@@ -138,7 +141,9 @@ def main() -> None:
     if "swgl" not in active_names:
         raise SystemExit("SWGL is not in the active target dependency graph")
     if undeclared:
-        raise SystemExit("Undeclared license metadata in active graph: " + ", ".join(sorted(undeclared)))
+        raise SystemExit(
+            "Undeclared license metadata in active graph: " + ", ".join(sorted(undeclared))
+        )
 
     records.sort(key=lambda item: (item["name"], item["version"]))
     output = Path.cwd() / "artifacts" / "singto-webrender"
@@ -158,15 +163,15 @@ def main() -> None:
             "cargo_lock_sha256": hashlib.sha256(lockfile.read_bytes()).hexdigest(),
             "cargo_tree_sha256": hashlib.sha256(tree_file.read_bytes()).hexdigest(),
             "packages": records,
-        }, indent=2) + "\\n",
+        }, indent=2) + "\n",
         encoding="utf-8",
     )
     with (output / "cargo-dependencies.tsv").open("w", encoding="utf-8") as stream:
-        stream.write("name\\tversion\\tlicense\\tsource\\tfeatures\\n")
+        stream.write("name\tversion\tlicense\tsource\tfeatures\n")
         for item in records:
             stream.write(
-                f'{item["name"]}\\t{item["version"]}\\t{item["license"]}\\t'
-                f'{item["source"]}\\t{",".join(item["features"])}\\n'
+                f'{item["name"]}\t{item["version"]}\t{item["license"]}\t'
+                f'{item["source"]}\t{",".join(item["features"])}\n'
             )
     print(
         f"WebRender {root_id[1]} target={TARGET} "
