@@ -821,3 +821,12 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - CI #1764 (run `48674611453`) failed at `lintDebug` before unit tests because the debug English locale is explicitly stored in `app/src/debug/res/values-en/strings.xml`; adding the new queue-full message only to the unqualified `values/strings.xml` did not satisfy the explicit `en` locale. This is a localization resource omission, not a Kotlin or queue implementation failure.
 - Corrective action: add the same English message to `values-en/strings.xml`, retain the Thai translation in `values-th/strings.xml`, and keep the default fallback string. Do not suppress MissingTranslation or change lint policy.
 - Re-run the full Android Build workflow on the corrected branch head; no tests are skipped.
+
+
+## 63. Host frame presenter CI compile correction — 2026-12-11
+
+- CI Run #1772, ID `48677319896`, exact tested commit `bd1d6d16917e41f92f9d06f720fbcba765a371e8`: Lint and Debug APK Build passed. Unit tests stopped at Kotlin test-source compilation and were retried twice by the configured workflow; all three attempts reported the same missing import, so KVM and Android 16 gates were correctly skipped.
+- Exact compiler error: `RendererFrameTransportTest.kt:96:13 Unresolved reference: assertTrue`. The new frame-cancellation regression test uses `assertTrue` but the test file imports only `assertEquals` and `assertThrows`.
+- Corrective action: add the missing JUnit static import only. No assertion, test, production code, or workflow gate is weakened or removed. Run the complete exact-HEAD CI after this correction.
+- Host presentation work added in this batch: bounded asynchronous `RendererFramePresenter`, exact generation/viewport/dimension validation, monotonic frame sequence rejection, one-frame-at-a-time backpressure, descriptor cleanup, Compose `RendererFrameView`, unit coverage and a real isolated-process instrumentation case. The run did not reach tests, so none of these are yet verified by CI.
+- A deterministic solid-background pixel golden assertion and a PFD frame-cancellation test were also added; they remain unverified until the next successful run.
