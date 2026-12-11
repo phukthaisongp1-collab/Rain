@@ -60,8 +60,8 @@ On 2026-12-09, the owner approved this direction:
 | Phase | Work | Status | Evidence / notes |
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
-| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING | The 14-area/ZIP inventory is a research baseline, not full B1 closure. Official source reuse remains only partially audited: SpiderMonkey/WebRender initial passes exist, while parser generator/dependency closure, Stylo, Gecko layout, line breaking, networking and full license/dependency closure remain open. See ENGINE_RESEARCH.md §§31–36. |
-| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture revision 1.0 is a historical baseline, not the final architecture for the later selective-source decision. Legacy clauses in §§2, 4.8, 6, 9, 12 and 16 are reconciled by the current decision record in §§51–55. Native toolchain, source pins, JNI/FFI, event-loop ownership, SINGTO readback and compatibility strategy remain unaccepted. |
+| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING | The 14-area/ZIP inventory is a research baseline, not full B1 closure. The pinned-source review and file-level dispositions are recorded in `browser/SOURCE_REUSE_MANIFEST.md` and ENGINE_RESEARCH.md §§31–37. SpiderMonkey/WebRender remain preferred candidates with build/dependency/license and Android feasibility gates open; HTML parser, Stylo, Gecko layout, DOM/WebIDL, Necko and line breaking are deferred or reference-only. |
+| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture revision 1.0 is a historical baseline. The current source-reuse architecture proposal and remaining acceptance gates are recorded in ARCHITECTURE.md §§51–56. Host/Renderer isolation is implemented and CI-tested, but native toolchain, JNI/FFI, JSContext/event-loop ownership, SINGTO readback, resource budgets and prototype compatibility disposition still require completion and owner acceptance. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
 | B5 | Layout, text shaping, display list and first renderer | DONE (first static-renderer prototype only) | Exact tested code HEAD 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517; CI Run #1791 (48702682748) passed: 151/151 JVM, 32/32 Android 16 instrumentation, KVM, Lint/Debug build and install/launch smoke; artifact 16480714740. This proves the bounded local static HTML/CSS prototype, PFD RGBA frame transport and Host Compose presentation tests. It is not Gecko layout, WebRender/SWGL, arbitrary-web rendering or Firefox parity. Preserve as a verified prototype; B1/B2 must decide how Mozilla source families replace or augment it before it is treated as the final SINGTO implementation. Target-device QA remains separate after app update. See session report #66 and ARCHITECTURE.md §54. |
@@ -686,7 +686,7 @@ Historical session reports and attempt entries below preserve the status and evi
 
 ## 11. Owner decision — selective Mozilla source reuse (2026-12-10)
 
-The owner explicitly approved changing the prior source policy: RAIN may now **copy and adapt selected source code from the official Mozilla Firefox source repository** to build RAIN Engine components. This supersedes the earlier blanket prohibition on copying, porting or adapting Mozilla source code in §1 and the earlier independent-reimplementation-only direction.
+The owner explicitly approved changing the prior source policy: RAIN may now **copy and adapt selected source code from the official Mozilla Firefox source repository** to build RAIN Engine components. This supersedes the earlier blanket prohibition on copying, porting or adapting Mozilla source code in §1 and the earlier independent-reimplementation-only direction. The pinned per-file source evidence and current dispositions are maintained in `browser/SOURCE_REUSE_MANIFEST.md`.
 
 The approved scope is selective source reuse, not embedding GeckoView, Gecko as a complete engine, or importing the complete Firefox application:
 - INSEE remains the RAIN JavaScript Engine component name. SpiderMonkey is an initial source candidate for review and possible integration; this is not yet a dependency or implementation approval.
@@ -708,8 +708,8 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 
 - B1 and B2 are reopened as DOING for a focused source-reuse, per-file license, dependency, Android build and architecture compatibility review.
 - B3 and B4 retain their recorded acceptance evidence; do not silently rewrite or erase their history. Any later source substitution requires a separately documented impact/acceptance decision.
-- B5 remains DOING. Its Thai wrapping issue remains at corrective attempt 2; attempt 3 is not reset or waived. Do not weaken tests or bypass the attempt limit. Reassess B5's implementation against the source study before making another source change.
-- B6 must not begin until B5 is accepted as DONE.
+- At the time of this 2026-12-10 decision B5 was DOING; it was later accepted as DONE for the first static-renderer prototype only (see §66 and the current tracker §4). This historical status does not imply Gecko/WebRender parity.
+- B6 is currently blocked by the reopened B1/B2 source-reuse and architecture gates, even though the scoped B5 prototype is accepted.
 - No PR is opened or merged. No main-branch, workflow, script, dependency, updater, signing, version, release, tag or APK distribution changes are authorized by this decision alone.
 
 
@@ -878,8 +878,8 @@ This audit reconciles the work completed before and after the owner's 2026-12-10
 
 ### 67.1 B0 — project gate and branch lineage
 
-- Browser branch: feature/browser-layout-renderer, HEAD 876d5b5e28157fef0b2b1f6d91bf6b58b5d84883.
-- Its merge base with integration/core-s1-s9 is exactly 1c8115651981df68c10b7d2bb68b36bea884c8cd; the Browser branch is 278 commits ahead and zero behind that base at audit time.
+- Browser branch: feature/browser-layout-renderer; the latest branch HEAD is recorded in the current audit commit.
+- Its merge base with integration/core-s1-s9 is exactly 1c8115651981df68c10b7d2bb68b36bea884c8cd; at this audit the branch is 284 commits ahead and zero behind that base. The comparison contains 44 changed paths.
 - PR #106 remains OPEN/DRAFT/UNMERGED; it has head integration/core-s1-s9 and base main. PR #105 remains OPEN/DRAFT/UNMERGED; its head is feature/core-build and base is main. Neither PR was modified or merged.
 - Therefore B0's Browser branch-base selection is verified, but the Core integration branch itself is still a draft PR and must not be described as merged into main.
 
@@ -942,3 +942,35 @@ No Mozilla source has been copied into the RAIN branch. No new Gradle/NDK/Rust/C
 
 B1/B2 remain DOING. B6 remains BLOCKED until the source/dependency/build gates and revised architecture are completed and accepted.
 
+
+
+## 68. Full branch scope and out-of-phase change audit — 2026-12-11
+
+The branch comparison against `integration/core-s1-s9` reports 284 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 44 changed paths. The 44-path comparison is not a claim that every changed path belongs to B0–B5.
+
+### In-scope Browser implementation
+
+- The AIDL build feature in `app/build.gradle.kts`, the isolated Renderer declaration in `AndroidManifest.xml`, AIDL contracts, Engine prototypes and their scoped tests are the implementation set for B3–B5.
+- The current Renderer binding uses `bindIsolatedService` with a unique instance name, negotiates one session per isolated service, and validates `Process.isIsolated()`. This supports the documented one-renderer-instance-per-tab model.
+- Current B3/B4/B5 code remains prototype-level and must not be described as Firefox parity. The source-reuse disposition is recorded in `browser/SOURCE_REUSE_MANIFEST.md`.
+
+### Changes detected outside the Browser phase boundary
+
+These paths differ from the selected Core integration base. They are not accepted as B0–B5 deliverables and must not be merged as Browser work without explicit owner disposition:
+
+1. `.github/workflows/android-build.yml` — the push branch allow-list was expanded to include Browser branches. This is the Android Build workflow, not the Release workflow, but it is still a workflow modification.
+2. `app/src/main/java/com/rain/browser/core/message/ModuleMessageBus.kt` and `app/src/test/java/com/rain/browser/core/message/ModuleMessageBusTest.kt` — Core message bus behavior and its tests were changed to add a 512-item pending queue limit, a `QueueFull` result and delivered-ID pruning.
+3. `app/src/debug/java/com/rain/browser/modules/demo/DemoModules.kt` and three debug string resources — debug demo modules were updated to display the Core queue-full result.
+4. `docs/CORE_PLAN.md` — Core architecture documentation was modified.
+5. `app/src/androidTest/java/com/rain/browser/browser/Html5VideoDetectionProbeTest.kt` — an existing Android instrumentation test outside B3–B5 was modified (14 additions, 1 deletion).
+
+The owner previously required Browser work to stop and report when Core code/contracts, workflow/scripts, CORE_PLAN.md or existing tests outside the approved phase scope would need changes. Therefore this audit **does not alter or revert these paths**. They are explicitly excluded from Browser acceptance pending the owner's instruction. Do not treat the presence of a successful CI run as approval of these scope changes.
+
+### Other boundaries checked
+
+- `app/build.gradle.kts` adds the AIDL build feature needed by the approved B3 IPC work; no new production dependency was added by this change.
+- The current ABI remains arm64-v8a.
+- PR #105 and PR #106 remain Draft/Open/Unmerged; no merge, tag, Release, Official APK, updater, Keystore or signing change is part of this audit.
+- Physical-device QA remains scheduled after the app update and is separate from GitHub/CI acceptance.
+
+**Required owner disposition:** decide whether the five out-of-phase change groups above should be restored to the Core integration base or retained under a separately approved scope. Until then, B0–B5 Browser acceptance excludes them.
