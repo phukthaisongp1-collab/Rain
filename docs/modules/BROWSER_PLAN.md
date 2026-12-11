@@ -1747,6 +1747,6 @@ SINGTO WebRender ARM64 feasibility run #2 (48805726424, tested SHA 67b64a3e9ca02
 
 ### 91.3 HTML parser run #31
 
-DOM validation run #31 (48805039150, tested SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) is IN_PROGRESS at JVM test execution after all source/corpus preparation steps completed. This commit includes the tokenizer token-collector correction, but predates the latest follow-up commit that corrected the token collector expressions? Check the exact tested SHA and compare before attributing any tokenizer result. No final test report has been observed yet.
+DOM validation run #31 (48805039150, tested SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) is IN_PROGRESS at JVM test execution after all source/corpus preparation steps completed. This tested SHA includes the tokenizer token-collector syntax correction and the comment/PI preservation fix. No final test report has been observed yet.
 
 **Next action:** inspect run #30, SINGTO run #2 and DOM run #31 by exact tested SHA and artifacts. N3/N5/N7 remain open until their required outputs and tests pass.
