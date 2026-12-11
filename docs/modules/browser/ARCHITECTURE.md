@@ -1182,7 +1182,7 @@ The owner's 2026-12-10 approval to copy/adapt selected source code from the offi
 
 | Phase | Verified result | Current interpretation |
 |---|---|---|
-| B0 | Browser branch merge-base is integration/core-s1-s9 at 1c8115651981df68c10b7d2bb68b36bea884c8cd; Browser branch is 284 commits ahead, 0 behind at audit time. PR #106 is still Draft/Open/Unmerged with integration/core-s1-s9 as head and main as base. PR #105 is also Draft/Open/Unmerged. | B0 DONE for branch/gate setup only. Core is not merged into main. |
+| B0 | Browser branch merge-base is integration/core-s1-s9 at 1c8115651981df68c10b7d2bb68b36bea884c8cd; Browser branch is 292 commits ahead, 0 behind at the 2026-12-11 comparison snapshot. PR #106 is still Draft/Open/Unmerged with integration/core-s1-s9 as head and main as base. PR #105 is also Draft/Open/Unmerged. | B0 DONE for branch/gate setup only. Core is not merged into main. |
 | B1 | Full archive/14-area research baseline exists; source audit currently covers initial SpiderMonkey, WebRender/SWGL and selected HTML parser files. | DOING. Per-file source/license/generator/transitive dependency closure and source-family review are incomplete. |
 | B2 | Architecture revision 1.0 established the RAIN Host/isolated Renderer/IPC/PFD baseline. | DOING. Reconcile all legacy Kotlin-only and independent-engine assumptions; finalize source/toolchain/JNI/event-loop/SWGL/PFD/resource architecture. |
 | B3 | Isolated Renderer bootstrap, IPC v1 skeleton and custom E0 parser/DOM proof-of-concept passed CI. | DONE as bootstrap prototype only; not final Firefox-aligned HTML parser. |
