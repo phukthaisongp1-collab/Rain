@@ -2,7 +2,7 @@
 set -euo pipefail
 
 : "${MOZ_SRC:?Set MOZ_SRC to the pinned Mozilla source checkout}"
-: "${ANDROID_NDK_HOME:=${HOME}/.mozbuild/android-ndk-r30}"
+: "${ANDROID_NDK_HOME:=${HOME}/.mozbuild/mozboot/android-ndk-r30}"
 
 OBJDIR="${MOZ_OBJDIR:-${MOZ_SRC}/obj-rain-insee}"
 DIST_DIR="${OBJDIR}/dist"
