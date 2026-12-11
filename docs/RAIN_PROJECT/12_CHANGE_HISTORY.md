@@ -6,3 +6,6 @@ This log records changes to the consolidated documentation hub. It does not repl
 |---|---|---|---|
 | 2026-12-12 | Approved Option A: central `docs/RAIN_PROJECT/` folder with separate responsibility-based documents and a Master Index | Owner approval in ChatGPT conversation | Approved scope |
 | 2026-12-12 | Created documentation consolidation branch from `main` | `docs/rain-project-hub-20261212` | Branch created; no main changes |
+| 2026-12-12 | Added 80 documentation files, including Master Index, area READMEs, project overview, decisions, work status, CI register, handoff and source register | Commit `15d2d0c6741ed6cec117f85b664f3bbdb8ed128b` | Initial consolidation committed |
+| 2026-12-12 | Added README link to the documentation hub | Commit `b4d6854a76caadc256c3b9fc6dfee489353b519a` | Repository entry point updated on feature branch |
+| 2026-12-12 | Opened Draft PR #109 to `main` | https://github.com/phukthaisongp1-collab/Rain/pull/109 | Open, unmerged; owner review required |
