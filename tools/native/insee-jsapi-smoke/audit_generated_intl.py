@@ -59,6 +59,7 @@ def add_file(records: list[dict], source: Path, relative: str, license_name: str
     notice_path = source / notice if notice else None
     records.append({
         "input_path": relative,
+        "input_url": "",
         "input_sha256": sha256(path),
         "input_license": license_name,
         "license_evidence": evidence,
@@ -167,7 +168,7 @@ def main() -> None:
     add_file(records, source, "intl/icu/source/data/unit/root.txt",
              "Unicode-3.0", "ICU data license notice", "intl/icu/LICENSE")
     add_file(records, source, "intl/icu/data_filter.json",
-             "Unicode-3.0", "ICU data license notice", "intl/icu/LICENSE")
+             "MPL-2.0", "Mozilla repository build configuration; root MPL-2.0 license")
     add_file(records, source, "js/src/builtin/intl/NumberingSystems.yaml",
              "MPL-2.0", "explicit Mozilla Public License 2.0 source header")
     add_file(records, source, "intl/icu/source/data/misc/numberingSystems.txt",
@@ -177,36 +178,42 @@ def main() -> None:
     add_file(records, source, "js/src/builtin/intl/TimeZoneMapping.yaml",
              "MPL-2.0", "Mozilla source file; pinned generator input")
     add_file(records, source, "intl/tzdata/source/zoneinfo64.txt",
-             "Unicode-3.0", "ICU time-zone data; ICU license notice", "intl/icu/LICENSE")
+             "Unicode-3.0+Public-Domain", "ICU timezone resource plus IANA-derived TZ database; ICU notice",
+             "intl/tzdata/LICENSE")
     add_file(records, source, "intl/tzdata/source/timezoneTypes.txt",
-             "Unicode-3.0", "ICU time-zone data; ICU license notice", "intl/icu/LICENSE")
+             "Unicode-3.0", "ICU timezone canonicalization data; Unicode/ICU notice",
+             "intl/tzdata/LICENSE")
     add_file(records, source, "intl/icu/source/tools/tzcode/icuzones",
-             "Unicode-3.0", "ICU legacy time-zone mapping; ICU license notice", "intl/icu/LICENSE")
+             "Unicode-3.0+Public-Domain", "ICU legacy timezone data; ICU/TZ database notices",
+             "intl/icu/LICENSE")
 
     records.extend([
         {
-            "input_path": str(cldr_archive),
+            "input_path": "external/cldr-common-48.2.zip",
+            "input_url": CLDR_URL,
             "input_sha256": sha256(cldr_archive),
             "input_license": "Unicode-3.0",
-            "license_evidence": "Unicode CLDR 48.2 data release and Unicode license",
+            "license_evidence": "Unicode CLDR 48.2 data release and Unicode license; https://cldr.unicode.org/index/downloads",
             "license_notice_path": "intl/icu/LICENSE",
             "license_notice_sha256": sha256(source / "intl/icu/LICENSE"),
             "reproduction_check": locale_check,
         },
         {
-            "input_path": str(tzdata_archive),
+            "input_path": "external/tzdata2026f.tar.gz",
+            "input_url": TZDATA_URL,
             "input_sha256": sha256(tzdata_archive),
             "input_license": "Public-Domain",
-            "license_evidence": "IANA tzdata 2026f; database is public domain",
+            "license_evidence": "IANA tzdata 2026f; public-domain TZ database; https://data.iana.org/time-zones/tz-link.html",
             "license_notice_path": "intl/tzdata/LICENSE",
             "license_notice_sha256": sha256(source / "intl/tzdata/LICENSE"),
             "reproduction_check": timezone_check,
         },
         {
-            "input_path": str(six_xml),
+            "input_path": "external/six-iso4217-list-one.xml",
+            "input_url": SIX_URL,
             "input_sha256": sha256(six_xml),
             "input_license": "UNRESOLVED/REVIEW",
-            "license_evidence": "SIX terms do not grant a clear data redistribution license; excluded from RAIN source reuse pending written permission",
+            "license_evidence": "SIX terms reserve rights in website content; no explicit data redistribution grant confirmed; excluded from RAIN reuse pending written permission; https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html",
             "license_notice_path": "",
             "license_notice_sha256": "",
             "reproduction_check": currency_check,
@@ -222,7 +229,7 @@ def main() -> None:
     }
     manifest = output / "insee-generated-intl-input-provenance.tsv"
     columns = [
-        "input_path", "input_sha256", "input_license", "license_evidence",
+        "input_path", "input_url", "input_sha256", "input_license", "license_evidence",
         "license_notice_path", "license_notice_sha256", "reproduction_check",
     ]
     with manifest.open("w", encoding="utf-8") as stream:
