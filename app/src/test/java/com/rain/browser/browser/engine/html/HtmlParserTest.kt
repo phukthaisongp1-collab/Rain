@@ -157,6 +157,47 @@ class HtmlParserTest {
     }
 
     @Test
+    fun preservesForeignElementAndNamespacedAttributeNames() {
+        val svg = HtmlElement("svg", namespaceUri = SVG_NAMESPACE)
+        svg.setAttribute("viewBox", "0 0 10 10")
+        svg.setAttributeNS(XLINK_NAMESPACE, "xlink:href", "href", "#icon")
+
+        assertEquals("viewBox", svg.attributesWithNamespaceSnapshot().first().qualifiedName)
+        assertEquals("0 0 10 10", svg.getAttribute("viewBox"))
+        assertEquals("#icon", svg.getAttribute("xlink:href"))
+        assertEquals("#icon", svg.getAttributeNS(XLINK_NAMESPACE, "href"))
+        assertNull(svg.getAttribute("viewbox"))
+    }
+
+    @Test
+    fun keepsTemplateContentInItsOwnDocumentFragment() {
+        val template = HtmlElement("template")
+        val paragraph = HtmlElement("p")
+        paragraph.appendChild(HtmlText("template text"))
+
+        val content = template.templateContent
+        assertNotNull(content)
+        content?.appendChild(paragraph)
+
+        assertTrue(template.children.isEmpty())
+        assertEquals(content, paragraph.parent)
+        assertEquals("template text", content?.textContent)
+    }
+
+    @Test
+    fun storesDocumentModeAndDoctypeIdentifiers() {
+        val document = HtmlDocument()
+        document.documentMode = HtmlDocumentMode.LIMITED_QUIRKS
+        val doctype = HtmlDoctype("html", "public-id", "system-id")
+
+        document.appendChild(doctype)
+
+        assertEquals(HtmlDocumentMode.LIMITED_QUIRKS, document.documentMode)
+        assertEquals("public-id", (document.children.single() as HtmlDoctype).publicIdentifier)
+        assertEquals("system-id", (document.children.single() as HtmlDoctype).systemIdentifier)
+    }
+
+    @Test
     fun rejectsOversizedInputAndExcessiveNesting() {
         val inputLimited = HtmlParser(HtmlParserLimits(maxInputBytes = 4))
         assertThrows(HtmlParseException::class.java) {
