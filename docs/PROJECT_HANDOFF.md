@@ -3,6 +3,7 @@
 - Snapshot date: 2026-12-11
 - Repository: `phukthaisongp1-collab/Rain`
 - Active work branch: `feature/browser-native-feasibility`
+- Latest verified documentation commit before this handoff update: `2bb36e140893516e2f5f4cadd2a89c93b7a9a233`
 - Base Browser implementation snapshot: `feature/browser-layout-renderer` at `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`
 - Purpose: preserve a GitHub-verifiable continuation point across chat interruptions.
 - Authority: current repository state and explicit owner-approved decisions; this file is a status snapshot, not a substitute for test evidence.
@@ -90,8 +91,8 @@ Do not redo B3–B5 without evidence of a defect or owner-approved change. Their
 | ID | Work | Current status |
 |---|---|---|
 | N1 | Inspect Android Build workflow and design separate non-release native CI | DONE — design recorded in BROWSER_PLAN.md §75 |
-| N2 | Pin Android ARM64 NDK/Rust/Cargo/C++ toolchain | DOING — preliminary official-source candidates only |
-| N3 | INSEE SpiderMonkey source/build/dependency/license closure and minimal JSAPI build | TODO |
+| N2 | Pin Android ARM64 NDK/Rust/Cargo/C++ toolchain | DONE — exact Mozilla pins verified; RAIN Rust/Cargo pin selected |
+| N3 | INSEE SpiderMonkey source/build/dependency/license closure and minimal JSAPI build | DOING |
 | N4 | INSEE Android runtime harness: thread/GC/shutdown/memory/Test262/JIT | TODO |
 | N5 | SINGTO WebRender/SWGL Cargo/native/license closure | TODO |
 | N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO |
@@ -129,12 +130,13 @@ Official references:
 | Correct NDK r30 Linux archive SHA-1 | `07aadf709fc5387722aeed118f14d65d7fe236d5` | Corrected checksum in BROWSER_PLAN §75 |
 | README handoff link | `0d7ee7cdbf1f0ae527c8e2045eb60567c00b9532` | README points to this handoff |
 | Initial handoff snapshot | `99b4055be000a4fd6e129de28869d282e053de30` | Created and verified `docs/PROJECT_HANDOFF.md` |
+| N2 exact toolchain pin evidence | `2bb36e140893516e2f5f4cadd2a89c93b7a9a233` | Updated BROWSER_PLAN §76 with values inspected at pinned Mozilla revision |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
 ## 7. Next authorized action
 
-Inspect the exact Android bootstrap/toolchain requirements at the pinned Mozilla source revision `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. Finalize and verify N2 before adding the native CI workflow. Then complete N3–N8 in dependency order and N9 review. B6 must remain BLOCKED until the B1/B2 evidence and acceptance gate are complete.
+N2 pins are now recorded. Start N3 by adding a non-release native feasibility workflow and a RAIN-owned, isolated JSAPI smoke harness; build SpiderMonkey at the pinned Mozilla SHA for `aarch64-linux-android`. Generate source/dependency/license evidence from the actual build graph. Then complete N4–N8 in dependency order and N9 review. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
 
 ## 8. Closeout template
 
