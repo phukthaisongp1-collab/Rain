@@ -39,10 +39,10 @@ class SingtoPfdIntegrationTest {
         val source = Bitmap.createBitmap(decodeRgba(rgba), WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val writerExecutor = Executors.newSingleThreadExecutor()
         val presenter = RendererFramePresenter(
-            expectedDocumentGeneration = DOCUMENT_GENERATION,
-            expectedViewportRevision = VIEWPORT_REVISION,
-            expectedWidth = WIDTH,
-            expectedHeight = HEIGHT,
+            initialGeneration = DOCUMENT_GENERATION,
+            initialViewportRevision = VIEWPORT_REVISION,
+            initialWidthPx = WIDTH,
+            initialHeightPx = HEIGHT,
         )
         var receivedFrame: Bitmap? = null
 
