@@ -128,6 +128,7 @@ Official references:
 | N1 design and preliminary N2 research recorded | `2026741ee891ecd588924b49d813beee186ebe76` | BROWSER_PLAN §75 updated |
 | Correct NDK r30 Linux archive SHA-1 | `07aadf709fc5387722aeed118f14d65d7fe236d5` | Corrected checksum in BROWSER_PLAN §75 |
 | README handoff link | `0d7ee7cdbf1f0ae527c8e2045eb60567c00b9532` | README points to this handoff |
+| Initial handoff snapshot | `99b4055be000a4fd6e129de28869d282e053de30` | Created and verified `docs/PROJECT_HANDOFF.md` |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
