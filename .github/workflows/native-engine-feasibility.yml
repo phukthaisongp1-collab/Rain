@@ -69,12 +69,14 @@ jobs:
           if [[ -f "$ndk_properties" ]] && grep -Fq "Pkg.Revision = 30.0.16248370" "$ndk_properties"; then
             echo "Exact NDK r30 already present in the restored Mozilla bootstrap cache."
           else
+            rm -rf "$MOZBUILD_PATH/android-ndk-r30"
             archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
             curl --fail --location --retry 3 --retry-all-errors \
               "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
               --output "$archive"
             echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
             unzip -q "$archive" -d "$MOZBUILD_PATH"
+            rm -f "$archive"
           fi
           grep -F "Pkg.Revision = 30.0.16248370" "$ndk_properties"
 
@@ -83,6 +85,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export ANDROID_NDK_HOME="$HOME/.mozbuild/mozboot/android-ndk-r30"
+          export ANDROID_SDK_HOME="$HOME/.mozbuild/mozboot/android-sdk-linux"
           MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap \
             --application-choice="GeckoView/Firefox for Android"
 
