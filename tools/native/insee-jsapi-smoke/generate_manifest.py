@@ -10,7 +10,7 @@ import re
 import subprocess
 from pathlib import Path
 
-LICENSE_FILES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "LICENSE_1_0.txt")
+LICENSE_FILES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "LICENSE.v8", "COPYING", "LICENSE_1_0.txt")
 FORBIDDEN_PACKAGES = {"glean", "firefox-on-glean", "gecko", "libxul"}
 
 
@@ -40,6 +40,8 @@ def classify_license_text(value: str) -> str:
         return "ISC"
     if "unlicense" in normalized and "public domain" in normalized:
         return "Unlicense"
+    if "this software is provided 'as-is'" in normalized and "jean-loup gailly" in normalized:
+        return "Zlib"
     return ""
 
 
@@ -327,6 +329,261 @@ def write_cargo_manifest(source_root: Path, output: Path) -> dict:
         "telemetry_or_gecko_crates_in_jsrust_closure": forbidden,
     }
 
+
+
+def _source_path_for_unity_include(
+    include_name: str, unity_file: Path, source_root: Path, object_root: Path
+) -> Path | None:
+    include = Path(include_name)
+    candidates = []
+    if include.is_absolute():
+        candidates.append(include)
+    else:
+        candidates.extend(
+            [
+                source_root / include,
+                unity_file.parent / include,
+                object_root / include,
+            ]
+        )
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved.is_file():
+            return resolved
+
+    # Some generated unity files contain source-relative paths whose spelling
+    # differs from the build-system include root. Resolve only an unambiguous
+    # basename match; never guess between duplicate filenames.
+    matches = list(source_root.rglob(include.name))
+    if len(matches) == 1 and matches[0].is_file():
+        return matches[0].resolve()
+    return None
+
+
+def _classify_provenance_source(path: Path, source_root: Path, object_root: Path) -> dict:
+    relative = path.relative_to(source_root).as_posix()
+
+    # Mozilla's own policy supplies the default for test code unless it has
+    # been demonstrated to be public-domain test code.
+    if relative.startswith("js/src/gdb/tests/") or relative.startswith("js/src/jsapi-tests/"):
+        return {
+            "license": "MPL-2.0",
+            "evidence": "mozilla-source-license-policy-test-code-default",
+            "license_file": "",
+            "license_file_sha256": "",
+        }
+
+    if relative in {"config/external/nspr/_pl_bld.h", "config/external/nspr/_pr_bld.h"}:
+        return {
+            "license": "MPL-2.0",
+            "evidence": "mozilla-owned-nspr-build-stub-source-policy",
+            "license_file": "",
+            "license_file_sha256": "",
+        }
+
+    if relative == "js/src/util/Unicode.cpp":
+        return {
+            "license": "Public-Domain",
+            "evidence": "explicit-public-domain-dedication-in-source",
+            "license_file": "",
+            "license_file_sha256": "",
+        }
+
+    generated_sources = {
+        "intl/components/src/LocaleGenerated.cpp": (
+            "Unicode-3.0",
+            "generated-from-CLDR-48.2",
+            "intl/icu/LICENSE",
+        ),
+        "js/src/builtin/intl/MeasureUnitGenerated.h": (
+            "MPL-2.0",
+            "generated-from-SanctionedSimpleUnitIdentifiers.yaml",
+            "js/src/builtin/intl/SanctionedSimpleUnitIdentifiers.yaml",
+        ),
+        "js/src/builtin/intl/NumberingSystemsGenerated.h": (
+            "MPL-2.0",
+            "generated-from-NumberingSystems.yaml",
+            "js/src/builtin/intl/NumberingSystems.yaml",
+        ),
+        "js/src/builtin/intl/TimeZoneDataGenerated.h": (
+            "Unicode-3.0",
+            "generated-from-tzdata-and-ICU-time-zone-data",
+            "intl/tzdata/LICENSE",
+        ),
+    }
+    generated = generated_sources.get(relative)
+    if generated:
+        license_value, evidence, license_relative = generated
+        license_path = source_root / license_relative
+        if not license_path.is_file():
+            return {
+                "license": "UNRESOLVED/REVIEW",
+                "evidence": evidence + "-license-file-missing",
+                "license_file": license_relative,
+                "license_file_sha256": "",
+            }
+        return {
+            "license": license_value,
+            "evidence": evidence,
+            "license_file": license_relative,
+            "license_file_sha256": sha256_file(license_path),
+        }
+
+    if relative == "js/src/builtin/intl/CurrencyDataGenerated.h":
+        return {
+            "license": "ISO-4217-DATA/REVIEW",
+            "evidence": "generated-from-external-ISO-4217-currency-list-no-redistribution-license-recorded",
+            "license_file": "",
+            "license_file_sha256": "",
+        }
+
+    if relative == "mfbt/ThreadSafety.h":
+        license_path = source_root / "third_party/libwebrtc/LICENSE"
+        patents_path = source_root / "third_party/libwebrtc/PATENTS"
+        if license_path.is_file() and patents_path.is_file():
+            return {
+                "license": "BSD-style+PATENTS",
+                "evidence": "explicit-WebRTC-origin-header-and-upstream-license-and-patents-files",
+                "license_file": "third_party/libwebrtc/LICENSE;third_party/libwebrtc/PATENTS",
+                "license_file_sha256": sha256_file(license_path) + ";" + sha256_file(patents_path),
+            }
+
+    return classify_source_license(path, source_root, object_root)
+
+
+def write_unity_source_manifest(source_root: Path, object_root: Path, output: Path) -> dict:
+    compile_db = object_root / "compile_commands.json"
+    if not compile_db.is_file():
+        compile_db = source_root / "compile_commands.json"
+    if not compile_db.is_file():
+        raise RuntimeError("compile_commands.json is required for unity source provenance")
+
+    entries = json.loads(compile_db.read_text(encoding="utf-8"))
+    unity_paths = set()
+    for entry in entries:
+        source = Path(entry["file"])
+        if not source.is_absolute():
+            source = Path(entry.get("directory", source_root)) / source
+        source = source.resolve()
+        try:
+            relative = source.relative_to(object_root).as_posix()
+        except ValueError:
+            continue
+        if source.name.startswith("Unified_") and source.suffix.lower() in {".cpp", ".cc", ".c"}:
+            unity_paths.add((relative, source))
+
+    include_pattern = re.compile(
+        r'^\s*#\s*include\s+"([^"]+\.(?:c|cc|cpp|cxx))"\s*    parser = argparse.ArgumentParser()
+    parser.add_argument("--mozilla-src", required=True, type=Path)
+    parser.add_argument("--object-dir", required=True, type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    args = parser.parse_args()
+
+    source_root = args.mozilla_src.resolve()
+    object_root = args.object_dir.resolve()
+    output = args.output_dir.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+
+    compile_summary = write_compile_manifest(source_root, object_root, output)
+    cargo_summary = write_cargo_manifest(source_root, output)
+    unity_summary = write_unity_source_manifest(source_root, object_root, output)
+    summary = {
+        "mozilla_source": str(source_root),
+        "object_dir": str(object_root),
+        "target": "aarch64-linux-android",
+        "compile": compile_summary,
+        "cargo": cargo_summary,
+        "unity_source_provenance": unity_summary,
+        "note": (
+            "License classification uses source headers and nearby license files; "
+            "generated and unresolved files remain review items. This is technical "
+            "evidence for review, not a legal conclusion."
+        ),
+    }
+    (output / "insee-source-dependency-summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
+, re.MULTILINE
+    )
+    records = []
+    unresolved = []
+    unique_sources = {}
+    for unity_relative, unity_file in sorted(unity_paths):
+        if not unity_file.is_file():
+            unresolved.append((unity_relative, "unity-file-missing"))
+            continue
+        unity_hash = sha256_file(unity_file)
+        unity_text = unity_file.read_text(encoding="utf-8", errors="replace")
+        includes = include_pattern.findall(unity_text)
+        if not includes:
+            unresolved.append((unity_relative, "no-source-include-directives-found"))
+            continue
+        for include_name in includes:
+            source_file = _source_path_for_unity_include(
+                include_name, unity_file, source_root, object_root
+            )
+            if source_file is None:
+                unresolved.append((unity_relative, "include-not-resolved:" + include_name))
+                records.append({
+                    "unity_path": "generated/" + unity_relative,
+                    "unity_sha256": unity_hash,
+                    "source_path": include_name,
+                    "source_sha256": "",
+                    "license": "UNRESOLVED/REVIEW",
+                    "license_evidence": "unity-include-source-path-not-resolved",
+                    "license_file": "",
+                    "license_file_sha256": "",
+                })
+                continue
+
+            source_relative = source_file.relative_to(source_root).as_posix()
+            license_info = _classify_provenance_source(source_file, source_root, object_root)
+            record = {
+                "unity_path": "generated/" + unity_relative,
+                "unity_sha256": unity_hash,
+                "source_path": "source/" + source_relative,
+                "source_sha256": sha256_file(source_file),
+                "license": license_info["license"],
+                "license_evidence": license_info["evidence"],
+                "license_file": license_info["license_file"],
+                "license_file_sha256": license_info["license_file_sha256"],
+            }
+            records.append(record)
+            unique_sources[source_relative] = record
+
+    manifest = output / "insee-unity-source-provenance.tsv"
+    with manifest.open("w", encoding="utf-8") as stream:
+        stream.write(
+            "unity_path\tunity_sha256\tsource_path\tsource_sha256\tlicense\t"
+            "license_evidence\tlicense_file\tlicense_file_sha256\n"
+        )
+        for record in sorted(records, key=lambda item: (item["unity_path"], item["source_path"])):
+            stream.write(
+                f'{record["unity_path"]}\t{record["unity_sha256"]}\t'
+                f'{record["source_path"]}\t{record["source_sha256"]}\t'
+                f'{record["license"]}\t{record["license_evidence"]}\t'
+                f'{record["license_file"]}\t{record["license_file_sha256"]}\n'
+            )
+
+    distribution = {}
+    for record in unique_sources.values():
+        key = record["license"]
+        distribution[key] = distribution.get(key, 0) + 1
+    return {
+        "unity_translation_unit_count": len(unity_paths),
+        "unity_source_include_count": len(records),
+        "unique_source_file_count": len(unique_sources),
+        "unresolved_include_count": len(unresolved),
+        "license_distribution": dict(sorted(distribution.items())),
+        "unresolved_examples": unresolved[:50],
+        "manifest": manifest.name,
+    }
 
 def main() -> None:
     parser = argparse.ArgumentParser()
