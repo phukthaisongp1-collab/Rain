@@ -1233,3 +1233,53 @@ This closes the documentation/disposition requirement only. It does not authoriz
 - B1/B2: DOING; B6: BLOCKED.
 
 **Next action:** create the non-release native feasibility workflow and the isolated INSEE JSAPI smoke harness, then run the pinned Android ARM64 build. Do not connect the harness to production DOM/Event Loop or modify existing IPC/PFD contracts.
+
+
+## 77. Native feasibility execution — INSEE harness and SINGTO source survey — 2026-12-11
+
+### 77.1 N3 implementation started (not yet passed)
+
+Added a RAIN-owned, isolated JSAPI smoke harness and a reproducible build script:
+- `tools/native/insee-jsapi-smoke/main.cpp`: calls `JS_Init`, creates a context and global realm on the same thread, initializes standard classes, evaluates a small JavaScript expression through `JS::Evaluate`, destroys the context on its owning thread, and calls `JS_ShutDown`.
+- `tools/native/insee-jsapi-smoke/build.sh`: links the harness against the Android ARM64 `libmozjs-*.so` from the pinned SpiderMonkey build, using only NDK r30 Clang/LLD; verifies the produced executable is AArch64.
+- `tools/native/insee-jsapi-smoke/generate_manifest.py`: records source files from Mozilla's CompileDB backend and the reachable `jsrust` Cargo dependency closure, including hashes and license metadata. Unknown/generated license headers remain explicit review items; the script does not claim legal clearance.
+
+No production Browser code, Core contract, AIDL, Binder, PFD transport, Gradle, App ID, signing or Release configuration was changed.
+
+### 77.2 Non-release native CI added
+
+Added `.github/workflows/native-engine-feasibility.yml`:
+- read-only repository permissions;
+- only the isolated native feasibility branch, matching pull requests and manual dispatch;
+- immutable Mozilla source SHA `931381b1133c7a436c9a9c63fb8d6fd100f65b51`;
+- verifies the exact NDK r30 archive SHA-1 before extraction;
+- pins Rust/Cargo `1.100.1` and Android target `aarch64-linux-android`;
+- builds only `--enable-project=js` for Android ARM64; no GeckoView, Fenix, `libxul`, APK signing, release, tag or deployment;
+- uploads native binaries, configure/build logs, toolchain manifest, compile-source manifest and Rust dependency/license manifest.
+
+Initial workflow run #2, ID `48794586736`, was observed **IN_PROGRESS** at the Mozilla source checkout step. No build or test result is available yet. Do not call N3 DONE until the job finishes and the artifact is inspected.
+
+### 77.3 Preliminary N5 source findings (research only; N5 remains TODO)
+
+At the same pinned Mozilla revision:
+- WebRender crate is `0.62.0`, MPL-2.0.
+- SWGL crate is MPL-2.0; its Cargo build script generates shader C/C++ headers and compiles `swgl/src/gl.cc` as C++20 through the `cc` crate. The NDK r30 Clang toolchain therefore supplies the Android C++20 compiler/linker for this path.
+- WebRender feature declarations: `sw_compositor` enables `swgl`; default feature is `static_freetype`; `gecko` explicitly enables `firefox-on-glean`, `glean` and glyph-rasterizer Gecko integration.
+- Candidate standalone SINGTO feature set is `--no-default-features --features sw_compositor,static_freetype`. This is a candidate only; N5 must prove the resolved target-specific Cargo feature graph contains neither `glean` nor `firefox-on-glean`, then compile it with `--locked`.
+- `gleam` is the OpenGL API abstraction used by WebRender/SWGL; it is not the Glean telemetry crate.
+- `swgl::Context` exposes `create`, `make_current`, `init_default_framebuffer`, `get_color_buffer` and implements `gleam::gl::Gl`. WebRender's `GlBackendConfig` accepts that GL trait object and `Renderer::read_pixels_rgba8` provides a readback API. This establishes an inspectable integration path, not a working Android render/readback proof.
+
+### 77.4 Current gate snapshot
+
+- N1: DONE — workflow separation design.
+- N2: DONE — exact upstream Android toolchain values and RAIN Rust/Cargo pin documented in §76.
+- N3: DOING — isolated harness/workflow added; run #2 pending.
+- N4: TODO — requires a passing N3 Android ARM64 build and runtime execution on ARM64.
+- N5: TODO — feature graph/source closure research only; no SINGTO build.
+- N6: TODO — no display-list render, RGBA validation or PFD readback evidence yet.
+- N7: TODO — parser build/differential evidence remains open.
+- N8: TODO — final B2 spec depends on N3–N7 evidence.
+- N9: BLOCKED — cannot review B1/B2 gate until N3–N8 evidence is complete.
+- B1/B2: DOING; B6: BLOCKED.
+
+**Next action:** finish the INSEE workflow run, inspect every artifact and fix any build/harness failures before starting N4. Then continue N5/N6 and N7 in the documented dependency order.
