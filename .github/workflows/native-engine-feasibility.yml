@@ -5,15 +5,12 @@ on:
     branches:
       - feature/browser-native-feasibility
     paths:
-      - tools/native/**
+      - tools/native/insee-jsapi-smoke/**
   pull_request:
     branches:
       - feature/browser-native-feasibility
     paths:
-      - tools/native/**
-      - app/src/main/java/com/rain/browser/browser/engine/html/**
-      - app/src/test/java/com/rain/browser/browser/engine/html/**
-      - app/src/androidTest/**
+      - tools/native/insee-jsapi-smoke/**
   workflow_dispatch:
 
 permissions:
