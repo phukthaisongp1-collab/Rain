@@ -16,7 +16,7 @@
 
 - Default branch: `main`, HEAD `9acdc8dbaf63acb636a7495635e3da1fa780e361`.
 - Browser prototype branch: `feature/browser-layout-renderer`, HEAD `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`.
-- Native feasibility branch: `feature/browser-native-feasibility`, HEAD `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65`.
+- Native feasibility branch: `feature/browser-native-feasibility`, HEAD `da812991938e6e1073607571ae4a8a4affab971a` (documentation-only B1 evidence reconciliation).
 - Documentation branch: `docs/rain-project-hub-20261212`, HEAD before this refresh `055d448fc4d6b92140d9b1397ce6738cbe5326ba`.
 - Draft PR #109: https://github.com/phukthaisongp1-collab/Rain/pull/109
 - PR #109 is open and unmerged; `main` has not been updated by the documentation work.
@@ -36,7 +36,7 @@
 
 ## Next safe actions
 
-1. Finish B1 by mapping the 131 INSEE unity compilation units to their underlying source files, resolving generated NSPR/Intl provenance and closing the remaining source/license manifest.
+1. Finish B1 by mapping the 131 INSEE unity compilation units to their underlying source files, resolving generated NSPR/Intl provenance and closing the remaining source/license manifest. Current audit is recorded in `docs/modules/BROWSER_PLAN.md` §101, `docs/modules/browser/ENGINE_RESEARCH.md` §48 and `docs/modules/browser/SOURCE_REUSE_MANIFEST.md` §15 on the native feasibility branch.
 2. Complete B2 architecture/native integration evidence and obtain explicit N9 owner acceptance.
 3. Produce and verify INSEE Android runtime evidence (N4).
 4. Complete SINGTO render/readback/PFD evidence (N6).
