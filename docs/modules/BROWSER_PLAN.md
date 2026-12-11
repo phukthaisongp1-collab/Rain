@@ -2117,3 +2117,12 @@ The manifest generator now writes `insee-generated-intl-provenance.tsv`, includi
 - B1 remains DOING. Do not mark B1 DONE while ISO 4217 redistribution rights remain unconfirmed or the latest audit artifact has not passed.
 - N4 Android runtime, N6 render/readback/PFD and N9 final B1/B2 review remain separate gates.
 - No Mozilla source was imported into production RAIN code. No changes were made to `main`, signing, updater or release workflows.
+
+
+## 103. INSEE provenance CI result and B1 residual — 2026-12-12
+
+- Native Engine Feasibility Run #57 (48895895629) completed SUCCESS on commit 74b1889b47cfcaabdd273818f3c263f496e02afe; artifact 16581141709 was inspected.
+- Unity provenance: 131 translation units, 713 unique included sources, zero unresolved includes. The 131 generated wrappers remain marked GENERATED/REVIEW in the aggregate compile inventory, while their constituent sources are individually classified in the separate manifest.
+- Generated Intl: five output rows are present; one SIX Group ISO 4217 currency-data row remains ISO-4217-DATA/REVIEW. The other four rows still need stronger per-input hash/license evidence because the generator consumes multiple inputs and some downloaded data inputs are not hashed in the artifact.
+- NSPR headers are checked-in source stubs, not generated outputs. No NSPR generator task remains.
+- B1 is still DOING. Run #57 success proves the audit pipeline ran successfully; it does not resolve the SIX redistribution question or establish complete license closure for every generated Intl input. The broader B1 full-system research acceptance also remains limited to the documented representative-source scope. Do not mark B1 DONE or start B6 based only on this CI result.
