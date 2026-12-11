@@ -1887,7 +1887,7 @@ This section records the required keep / adjust / replace decisions before B6. I
 
 - §96 now records explicit keep/adapt/replace decisions for B3 isolated Renderer/IPC/E0 parser, B4 CSS prototype and B5 layout/software raster/PFD presenter. It explicitly forbids deleting prototypes or their tests during migration. N8's documentation/disposition deliverable is complete; it does not complete the actual renderer migration.
 - §95 remains the current N6 PFD audit. It confirms the existing transport's RGBA_8888, stride, sequence, generation, viewport, descriptor and truncation checks, but there is still no actual SINGTO render/readback buffer passed through that transport on Android ARM64.
-- Current gate status: N1 DONE (design); N2 DONE (pinned toolchain baseline); N3 DOING; N4 TODO; N5 DOING; N6 TODO; N7 DOING; N8 DONE (prototype disposition documentation); N9 BLOCKED; B1/B2 DOING; B6 BLOCKED.
+- Current gate status: N1 DONE (design); N2 DONE (pinned toolchain baseline); N3 DOING; N4 TODO; N5 DOING; N6 TODO; N7 DONE (full source/dependency audit and 8,896 differential cases); N8 DONE (prototype disposition documentation); N9 BLOCKED; B1/B2 DOING; B6 BLOCKED.
 - No main update, PR merge, signing, Keystore, Release workflow, App ID/versioning, Core contract, AIDL protocol or PFD contract change was made.
 
 **Next actions:** finish and inspect INSEE run #41, SINGTO run #4 and DOM run #34; then continue Android ARM64 runtime tests, SINGTO render/readback and PFD end-to-end tests, parser dependency audit, architecture closure and N9 review.
