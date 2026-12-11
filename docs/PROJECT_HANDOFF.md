@@ -3,7 +3,7 @@
 - Snapshot date: 2026-12-11
 - Repository: `phukthaisongp1-collab/Rain`
 - Active work branch: `feature/browser-native-feasibility`
-- Latest verified documentation commit before this handoff update: `2bb36e140893516e2f5f4cadd2a89c93b7a9a233`
+- Latest verified plan commit before this handoff update: `24a4ac6fe1302eef3264d5991d1b62360d66417a`
 - Base Browser implementation snapshot: `feature/browser-layout-renderer` at `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`
 - Purpose: preserve a GitHub-verifiable continuation point across chat interruptions.
 - Authority: current repository state and explicit owner-approved decisions; this file is a status snapshot, not a substitute for test evidence.
@@ -94,7 +94,7 @@ Do not redo B3–B5 without evidence of a defect or owner-approved change. Their
 | N2 | Pin Android ARM64 NDK/Rust/Cargo/C++ toolchain | DONE — exact Mozilla pins verified; RAIN Rust/Cargo pin selected |
 | N3 | INSEE SpiderMonkey source/build/dependency/license closure and minimal JSAPI build | DOING |
 | N4 | INSEE Android runtime harness: thread/GC/shutdown/memory/Test262/JIT | TODO |
-| N5 | SINGTO WebRender/SWGL Cargo/native/license closure | TODO |
+| N5 | SINGTO WebRender/SWGL Cargo/native/license closure | TODO — preliminary source survey only |
 | N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO |
 | N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | TODO |
 | N8 | Revised B2 implementation specification and test matrix | TODO |
@@ -131,12 +131,17 @@ Official references:
 | README handoff link | `0d7ee7cdbf1f0ae527c8e2045eb60567c00b9532` | README points to this handoff |
 | Initial handoff snapshot | `99b4055be000a4fd6e129de28869d282e053de30` | Created and verified `docs/PROJECT_HANDOFF.md` |
 | N2 exact toolchain pin evidence | `2bb36e140893516e2f5f4cadd2a89c93b7a9a233` | Updated BROWSER_PLAN §76 with values inspected at pinned Mozilla revision |
+| INSEE JSAPI harness source | `cff0d31d1a882a9557be30902cd7f11732702848` | Added isolated RAIN-owned JSAPI smoke source |
+| INSEE ARM64 build script | `ea7ad20fe6f6935d9c0a24c022615e1ebd72440d` | Added NDK Clang/LLD link script |
+| INSEE source/license manifest generator | `907e25eaf823ea134fa333a56a82f4ff97138c50` | Added CompileDB + jsrust dependency evidence generator |
+| Native feasibility workflow | `ae4b75ffc4bb1e03fc1643b884728db3509c4d1e` | Added read-only Native Engine Feasibility workflow; run #2 is pending |
+| N3/N5 execution tracker | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | Updated BROWSER_PLAN §77 with harness, CI and preliminary SINGTO findings |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
 ## 7. Next authorized action
 
-N2 pins are now recorded. Start N3 by adding a non-release native feasibility workflow and a RAIN-owned, isolated JSAPI smoke harness; build SpiderMonkey at the pinned Mozilla SHA for `aarch64-linux-android`. Generate source/dependency/license evidence from the actual build graph. Then complete N4–N8 in dependency order and N9 review. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
+N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow run #2 (`48794586736`) is currently recorded as IN_PROGRESS at Mozilla source checkout; query the run and inspect its artifacts before claiming a build result. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
 
 ## 8. Closeout template
 
