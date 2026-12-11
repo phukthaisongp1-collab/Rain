@@ -1041,3 +1041,37 @@ The owner previously required Browser work to stop and report when Core code/con
 - This pass broadens the Firefox system survey but is not a complete per-file audit of these large subsystems. It does not close the selected candidates' build/license/runtime gates.
 
 B1/B2 remain DOING; B6 remains BLOCKED. No application or build configuration changed.
+
+
+## 73. Current branch and CI verification — 2026-12-11
+
+This is a factual status refresh after the source-research entries in §§70–72. It does not close any research or implementation gate.
+
+### Verified repository state
+
+- Active branch: `feature/browser-layout-renderer`.
+- Verified HEAD: `b98a4efa79db48788478818082d5626227577abe`.
+- Compared with `integration/core-s1-s9`: 315 commits ahead, 0 behind; merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`; 45 changed paths.
+- Latest workflow run for this exact HEAD: Android Build run #1830, ID `48763576942`, conclusion **SUCCESS**. Its single job passed lint, Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation, and install/launch smoke tests.
+- This workflow is the existing Android app build/test workflow. It does **not** establish an Android ARM64 SpiderMonkey build, a WebRender/SWGL native build or PFD readback proof, HTML parser source-subset compilation, or html5lib differential-test results.
+- PR #105 and #106 remain open Draft PRs and unmerged. No PR state was changed.
+
+### Gate status remains unchanged
+
+| Phase | Status | Reason |
+|---|---|---|
+| B1 | DOING | Official source review is broader, but selected candidates still lack reproducible Android ARM64 build/runtime evidence and complete source/dependency/license closure. |
+| B2 | DOING | The architecture proposal exists, but native toolchain/FFI lifecycle, resource budgets and SINGTO-to-PFD proof are not yet accepted and demonstrated. |
+| B3 | DONE — prototype | Existing isolated-service/parser bootstrap retained. |
+| B4 | DONE — prototype | Existing scoped CSS prototype retained. |
+| B5 | DONE — first static renderer | Existing static-renderer/PFD baseline retained. |
+| B6 | BLOCKED | Production INSEE integration remains behind the B1/B2 gates. |
+
+### Scope and safety
+
+- This refresh changed documentation only.
+- It did not modify application source, tests, AIDL, Gradle, NDK/Rust/Cargo/JNI configuration, ABI, workflows, Core contracts, signing, Keystore, updater or Release Workflow.
+- The five out-of-phase change groups recorded in §69 remain excluded from Browser acceptance pending owner disposition.
+- No source was imported; no prototype was removed or replaced.
+
+**Conclusion:** The current branch has a passing app CI run, but that result is not evidence that the native Engine candidates are buildable or that B1/B2 are complete. B6 must remain BLOCKED until those specific gates have real build, runtime and acceptance evidence.
