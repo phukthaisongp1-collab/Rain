@@ -915,3 +915,30 @@ The owner authorized selective copying/adaptation from the official Mozilla Fire
 5. Obtain owner acceptance of revised B1/B2 gates before starting B6 production JavaScript/runtime integration.
 
 B6 remains BLOCKED. Physical-device QA remains separate and is scheduled after the app update; it does not replace source review or CI evidence.
+
+## 68. B0–B5 source-level impact audit — evidence pass 2 (2026-12-11)
+
+### 68.1 Branch and code-change boundary
+
+- Audited Browser branch HEAD: `151f9d8e7ab0f1dc51a835e82cb02e07144e673d`.
+- Compared against B5's exact accepted code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`: exactly 8 commits ahead, 0 behind. The comparison reports changes only in the three project documents: `BROWSER_PLAN.md`, `ARCHITECTURE.md`, and `ENGINE_RESEARCH.md`. No application source, test, AIDL, Gradle, ABI, or workflow file changed after B5 acceptance.
+- Browser branch merge-base remains `integration/core-s1-s9` at `1c8115651981df68c10b7d2bb68b36bea884c8cd`; it is 278 commits ahead and 0 behind that base at audit time.
+- PR #106 remains Draft/Open/Unmerged (integration branch to main); PR #105 remains Draft/Open/Unmerged (Core feature branch to main). The Core integration branch is not merged into `main`.
+
+### 68.2 Code impact findings
+
+| Existing phase | Source-level observation | Disposition |
+|---|---|---|
+| B0 | Branch lineage and protected PR/release state are consistent with the approved integration path. | No code change required. Keep the unmerged Core integration boundary explicit. |
+| B3 HTML | `HtmlParser`/`HtmlTokenizer` are bounded RAIN Kotlin implementations with a simplified insertion-mode/tree-construction profile. They are not the full WHATWG tokenizer/tree builder and are not Mozilla's generated parser. | Preserve as bootstrap/test prototype. No claim of standards parity. Evaluate the Java source snapshot under `parser/html/javasrc` as a possible parser source, but do not import until its full Java support-class and generation closure is established. |
+| B4 CSS | `CssEngine` is a custom supported-property/selector/cascade profile. Pseudo-classes/elements, namespaces, conditional rules, custom properties/layers and full CSS value resolution remain outside its profile. | Preserve as prototype. Do not call it Stylo or Firefox CSS. Gecko Stylo is not a drop-in replacement; see ENGINE_RESEARCH.md §37. |
+| B5 Layout | `LayoutEngine` currently implements only bounded block/inline flow, uses Android `Paint` measurement/drawing and grapheme fallback for Thai. It does not implement full CSS formatting contexts, font shaping, bidi, dictionary line breaking or a standards-complete display list. | Preserve as a verified first-renderer prototype. These are explicit compatibility limits, not CI regressions. Do not expand into flex/grid/positioning as part of this audit. |
+| B5 Raster/transport | `SoftwareRasterizer` generates bounded software RGBA pixels; PFD transport validates frame dimensions, byte budget, generation, viewport revision, sequence, truncation and trailing bytes. | Preserve this Host/Renderer transport contract. No direct Surface/GPU handle path is introduced. |
+| B5 Host presenter | Host presenter owns descriptor read/cleanup, timeout and bounded backpressure; Compose view presents the latest bitmap. | Preserve as tested Host integration prototype. Full Browser navigation/resource loading is not part of this phase. |
+
+### 68.3 No unapproved source or runtime changes
+
+No Mozilla source has been copied into the RAIN branch. No new Gradle/NDK/Rust/Cargo/JNI/FFI dependency or build configuration has been added. No code change is made by this audit because the source review has identified compatibility boundaries and integration gates, not a proven regression that can safely be patched without changing the approved subsystem contract. Historical passing CI evidence remains attached to the exact tested commits, not retroactively attributed to the current documentation HEAD.
+
+B1/B2 remain DOING. B6 remains BLOCKED until the source/dependency/build gates and revised architecture are completed and accepted.
+
