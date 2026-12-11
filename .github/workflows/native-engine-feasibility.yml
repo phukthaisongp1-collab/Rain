@@ -1,0 +1,170 @@
+name: Native Engine Feasibility
+
+on:
+  push:
+    branches:
+      - feature/browser-native-feasibility
+  pull_request:
+    branches:
+      - feature/browser-native-feasibility
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-engine-feasibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  insee-arm64-build:
+    name: INSEE SpiderMonkey ARM64 build and JSAPI embedder
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      MOZILLA_REVISION: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+      RAIN_RUST_VERSION: 1.100.1
+      ANDROID_NDK_VERSION: 30.0.16248370
+      ANDROID_NDK_SHA1: 5107f898313790e449e87eee2183d9a20602dee9
+      MOZ_SRC: ${{ github.workspace }}/.native/firefox
+      MOZ_OBJDIR: ${{ github.workspace }}/.native/firefox/obj-rain-insee
+      ARTIFACT_DIR: ${{ github.workspace }}/artifacts/insee-jsapi-smoke
+    steps:
+      - name: Check out RAIN
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned Mozilla source
+        uses: actions/checkout@v4
+        with:
+          repository: mozilla-firefox/firefox
+          ref: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+          path: .native/firefox
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Restore pinned toolchain download caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.mozbuild/mozboot
+            ~/.mozbuild/android-ndk-r30
+            ~/.mozbuild/android-sdk-linux
+            ~/.mozbuild/jdk
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+          key: rain-native-${{ env.MOZILLA_REVISION }}-ndk-r30-rust-${{ env.RAIN_RUST_VERSION }}-arm64-${{ hashFiles('.native/firefox/Cargo.lock', '.native/firefox/gfx/wr/Cargo.lock') }}
+
+      - name: Verify and install the exact upstream NDK archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
+            --output "$archive"
+          echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
+          mkdir -p "$HOME/.mozbuild"
+          unzip -q "$archive" -d "$HOME/.mozbuild"
+          grep -F "Pkg.Revision = 30.0.16248370" \
+            "$HOME/.mozbuild/android-ndk-r30/source.properties"
+
+      - name: Bootstrap Mozilla Android build prerequisites
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./mach bootstrap \
+            --application-choice="GeckoView/Firefox for Android" \
+            --no-interactive
+
+      - name: Pin Rust and Cargo for the native build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v rustup
+          rustup toolchain install "$RAIN_RUST_VERSION" \
+            --profile minimal \
+            --target aarch64-linux-android
+          rustup default "$RAIN_RUST_VERSION"
+          test "$(rustc --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          test "$(cargo --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          rustup target list --installed | grep -Fx aarch64-linux-android
+
+      - name: Configure and build SpiderMonkey only for Android ARM64
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > mozconfig <<'EOF'
+          ac_add_options --enable-project=js
+          ac_add_options --target=aarch64-linux-android
+          ac_add_options --with-android-version=26
+          ac_add_options --enable-optimize
+          mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rain-insee
+          EOF
+          export MOZCONFIG="$MOZ_SRC/mozconfig"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ./mach build 2>&1 | tee "$RUNNER_TEMP/insee-spidermonkey-build.log"
+          ./mach build-backend -b CompileDB
+
+      - name: Generate toolchain and dependency evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ARTIFACT_DIR"
+          NDK="$HOME/.mozbuild/android-ndk-r30"
+          NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          SDK="$HOME/.mozbuild/android-sdk-linux"
+          {
+            echo "RAIN_COMMIT=$GITHUB_SHA"
+            echo "MOZILLA_COMMIT=$MOZILLA_REVISION"
+            echo "HOST=$(uname -a)"
+            echo "NDK_REVISION=$(grep 'Pkg.Revision' "$NDK/source.properties" | cut -d= -f2 | xargs)"
+            echo "NDK_SHA1=$ANDROID_NDK_SHA1"
+            echo "CLANG=$("$NDK_BIN/aarch64-linux-android26-clang++" --version | head -n 1)"
+            echo "LLD=$("$NDK_BIN/ld.lld" --version | head -n 1)"
+            echo "RUST=$(rustc --version)"
+            echo "CARGO=$(cargo --version)"
+            echo "RUST_TARGETS=$(rustup target list --installed | tr '\n' ' ')"
+            echo "JAVA=$(java -version 2>&1 | head -n 1)"
+            echo "SDK_CMDLINE_TOOLS=$(find "$SDK/cmdline-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
+            echo "SDK_BUILD_TOOLS=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
+            echo "SDK_PLATFORMS=$(find "$SDK/platforms" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
+          } > "$ARTIFACT_DIR/toolchain-manifest.txt"
+
+          "$MOZ_SRC/obj-rain-insee/dist/bin/js" --version || true
+          find "$MOZ_SRC/obj-rain-insee/dist/bin" -maxdepth 1 \
+            -type f \( -name 'libmozjs-*.so' -o -name 'js' \) \
+            -exec file {} \; > "$ARTIFACT_DIR/spidermonkey-binaries.txt"
+
+      - name: Compile RAIN-owned JSAPI embedder against libmozjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash tools/native/insee-jsapi-smoke/build.sh
+          bash "$MOZ_SRC/../tools/native/insee-jsapi-smoke/generate_manifest.py" \
+            --mozilla-src "$MOZ_SRC" \
+            --object-dir "$MOZ_OBJDIR" \
+            --output-dir "$ARTIFACT_DIR"
+
+      - name: Preserve native build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rain-insee-arm64-feasibility
+          path: |
+            artifacts/insee-jsapi-smoke/**
+            .native/firefox/obj-rain-insee/config.log
+            .native/firefox/obj-rain-insee/config.status
+            .native/firefox/obj-rain-insee/mozinfo.json
+            .native/firefox/obj-rain-insee/dist/bin/libmozjs-*.so
+            .native/firefox/obj-rain-insee/dist/bin/js
+            ${{ runner.temp }}/insee-spidermonkey-build.log
+          if-no-files-found: warn
+          retention-days: 14
