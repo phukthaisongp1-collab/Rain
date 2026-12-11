@@ -1,6 +1,7 @@
 package com.rain.browser.browser.engine.html
 
 import nu.validator.htmlparser.common.ByteReadable
+import nu.validator.htmlparser.common.XmlViolationPolicy
 import nu.validator.htmlparser.impl.Tokenizer
 import nu.validator.htmlparser.impl.UTF16Buffer
 import nu.validator.htmlparser.io.Encoding
@@ -21,6 +22,7 @@ internal object RainHtmlParser {
     fun parse(input: String): HtmlDocument {
         val treeBuilder = RainHtmlTreeBuilder()
         treeBuilder.setScriptingEnabled(false)
+        treeBuilder.setNamePolicy(XmlViolationPolicy.ALLOW)
         tokenize(input, treeBuilder)
         return treeBuilder.document
     }
@@ -45,6 +47,7 @@ internal object RainHtmlParser {
     ): HtmlDocumentFragment {
         val treeBuilder = RainHtmlTreeBuilder()
         treeBuilder.setScriptingEnabled(false)
+        treeBuilder.setNamePolicy(XmlViolationPolicy.ALLOW)
         val contextName = contextTag.intern()
         val namespace = contextNamespace.intern()
         val contextElement = HtmlElement(contextName, namespaceUri = namespace)
