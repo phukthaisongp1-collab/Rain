@@ -416,15 +416,19 @@ def _classify_provenance_source(path: Path, source_root: Path, object_root: Path
         # Object-directory translation units are generated build products.
         return classify_source_license(path, source_root, object_root)
 
-    # Mozilla's own policy supplies the default for test code unless it has
-    # been demonstrated to be public-domain test code.
+    # Prefer an explicit source header or nearby third-party license first.
+    # Mozilla's test-code policy supplies MPL-2.0 only when no such evidence
+    # exists and the file has not been demonstrated to be public-domain test code.
     if relative.startswith("js/src/gdb/tests/") or relative.startswith("js/src/jsapi-tests/"):
-        return {
-            "license": "MPL-2.0",
-            "evidence": "mozilla-source-license-policy-test-code-default",
-            "license_file": "",
-            "license_file_sha256": "",
-        }
+        source_license = classify_source_license(path, source_root, object_root)
+        if source_license["license"] == "UNKNOWN/REVIEW":
+            return {
+                "license": "MPL-2.0",
+                "evidence": "mozilla-source-license-policy-test-code-default",
+                "license_file": "",
+                "license_file_sha256": "",
+            }
+        return source_license
 
     if relative in {"config/external/nspr/_pl_bld.h", "config/external/nspr/_pr_bld.h"}:
         return {
