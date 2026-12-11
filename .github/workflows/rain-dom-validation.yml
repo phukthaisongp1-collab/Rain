@@ -1,0 +1,79 @@
+name: RAIN DOM Validation
+
+on:
+  push:
+    branches:
+      - feature/browser-native-feasibility
+    paths:
+      - .github/workflows/rain-dom-validation.yml
+      - app/src/main/java/com/rain/browser/browser/engine/html/**
+      - app/src/test/java/com/rain/browser/browser/engine/html/**
+      - app/src/androidTest/**
+      - app/build.gradle.kts
+      - gradle/libs.versions.toml
+  pull_request:
+    branches:
+      - feature/browser-native-feasibility
+    paths:
+      - .github/workflows/rain-dom-validation.yml
+      - app/src/main/java/com/rain/browser/browser/engine/html/**
+      - app/src/test/java/com/rain/browser/browser/engine/html/**
+      - app/src/androidTest/**
+      - app/build.gradle.kts
+      - gradle/libs.versions.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rain-dom-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dom-unit-tests:
+    name: RAIN DOM JVM and Android test-source compilation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out RAIN
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android compile SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Run DOM unit tests and compile Android test sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew \
+            :app:testDebugUnitTest \
+            :app:compileDebugAndroidTestJavaWithJavac \
+            :app:compileDebugAndroidTestKotlin \
+            --no-daemon
+
+      - name: Preserve DOM test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rain-dom-validation-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/**
+            app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 14
