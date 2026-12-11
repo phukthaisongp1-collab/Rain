@@ -1836,3 +1836,23 @@ The existing RAIN frame transport was inspected without modifying its contracts 
 This is strong existing PFD transport evidence, but the tests currently use Robolectric/JVM fixtures. They do not yet prove that SINGTO's actual WebRender/SWGL Android ARM64 readback buffer traverses the existing Binder/PFD path correctly on an Android ARM64 runtime.
 
 N6 remains TODO until an actual SINGTO-rendered frame is read back, converted to the existing RGBA_8888 frame contract, sent through the unchanged PFD transport, and verified on the receiving side on Android ARM64. No PFD/AIDL/Core contract changes are authorized or needed by this audit.
+
+
+
+## 96. B3–B5 prototype disposition — 2026-12-12
+
+This section records the required keep / adjust / replace decisions before B6. It is a preservation plan, not authorization to delete or rewrite the tested prototypes. All listed source files and tests remain in the repository.
+
+| Phase | Keep unchanged as verified baseline | Adjust / augment in the RAIN Engine path | Replace only after the new implementation passes its gate |
+|---|---|---|---|
+| B3 — isolated renderer and IPC | Keep `RendererService.kt`, `RendererProcessManager.kt`, the AIDL v1 contracts under `app/src/main/aidl/com/rain/browser/browser/engine/ipc/`, protocol/header models under `app/src/main/java/com/rain/browser/browser/engine/ipc/`, and the existing lifecycle/transport tests. CI Run `48418280171` remains the evidence for the isolated-process bootstrap and adversarial IPC/PFD fixture. | Keep the existing E0 parser/DOM files `HtmlTokenizer.kt`, `HtmlParser.kt`, and `HtmlNode.kt` as the baseline/reference. Validate the selected WHATWG parser source subset and RAIN DOM adapter through N7 differential tests; document any semantic gaps before changing the production parser entry point. | Replace the E0 tokenizer/tree-builder implementation as the authoritative production HTML parser only after N7 source/license/dependency review and tokenizer/tree/encoding differential tests pass, and after B2 specifies the adapter boundary. Do not remove the E0 implementation or its tests during this transition. |
+| B4 — CSS prototype | Keep `CssEngine.kt` and `CssEngineTest.kt` as the tested initial CSS profile. CI Run `48501216073` is evidence for that bounded profile only. | Retain the supported tokenizer/parser/selector/cascade/inheritance/invalidation behavior and its authored tests. Compare the implementation against the selected Mozilla CSS source family and record unsupported CSS features as explicit compatibility gaps; preserve the current profile as a fallback/reference while integrating the chosen path. | Replace or augment the CSS parser/style implementation with a selected Mozilla source family only after B1/B2 source, license, dependency, Android ARM64 build and compatibility decisions are complete. No Stylo/Servo parity is claimed by the current prototype. |
+| B5 — static layout and frame presentation | Keep `LayoutEngine.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, `RendererFrameHeader.kt`, and the associated layout/frame transport/presenter tests. CI Run `48702682748` is evidence for the bounded static renderer, PFD RGBA contract and Compose presentation tests. | Keep the existing RGBA_8888 frame header, byte/stride validation, generation/sequence/viewport checks, descriptor lifecycle and Host Compose presentation as the compatibility baseline. N6 must connect actual SINGTO readback to this unchanged transport and prove it on Android ARM64. | Replace the prototype's layout, text shaping, display-list and software-rasterization backend with SINGTO/WebRender/SWGL only after N5 proves the selected ARM64 dependency closure/build and N6 proves correct render/readback plus end-to-end PFD pixel transport. Keep the current renderer and transport tests as regression coverage; do not change AIDL/PFD contracts without a separate approved spec. |
+
+### 96.1 Preservation and acceptance rules
+
+- No B3, B4 or B5 prototype source, AIDL contract, test or historical CI evidence is deleted as part of N8.
+- The current prototypes are not production Firefox-equivalent components. Their DONE labels remain scoped to their recorded acceptance profiles.
+- Any future replacement must be introduced alongside the prototype until the replacement has its own passing tests and a reviewed migration record.
+- N8 is complete as a documentation/disposition gate. Actual replacement work remains blocked by N3–N7 evidence and the B1/B2 acceptance gates.
+- B6 remains BLOCKED. This disposition does not authorize production JavaScript/DOM/event-loop integration.
