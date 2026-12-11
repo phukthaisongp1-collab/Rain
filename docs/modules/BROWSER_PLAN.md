@@ -1141,7 +1141,7 @@ N1 is complete as a workflow inspection/design task. It does not claim any nativ
 
 ### 75.2 N2 — preliminary official toolchain evidence (DOING)
 
-- Android NDK official release information identifies NDK r30 / `30.0.16248370` as the 2026 LTS release. Its Linux x86_64 archive SHA-1 is `87e2bb7e9be5d6a1c6df5ec40dd4e0c6d07c30b`; upstream reports LLVM clang revision `r574158c`. NDK r31 was Beta 1 on the audit date and is not selected as a stable build pin.
+- Android NDK official release information identifies NDK r30 / `30.0.16248370` as the 2026 LTS release. Its Linux x86_64 archive SHA-1 is `5107f898313790e449e87eee2183d9a20602dee9`; upstream reports LLVM clang revision `r574158c`. NDK r31 was Beta 1 on the audit date and is not selected as a stable build pin.
 - Rust official release announcements identify Rust `1.100.1` as the latest stable point release found on 2026-12-11.
 - Rust's official target availability history lists `aarch64-linux-android` as Tier 2.5, with `rust-std` available on 2026-12-10. This is an availability fact, not a guarantee that every Mozilla crate/build script supports this target.
 - The pinned Mozilla SpiderMonkey Android instructions require `mach bootstrap`, select the GeckoView/Firefox for Android toolchain setup, and set `--target=aarch64-linux-android`. Therefore the RAIN workflow must inspect the exact NDK/toolchain version expected by the pinned Mozilla source before overriding Mozilla's bootstrap-managed toolchain.
