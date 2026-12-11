@@ -185,22 +185,19 @@ browser/
 
 Kotlin/JVM 17 + Android SDK remains the established Host/Product/Core baseline. It is no longer a universal Engine implementation-language decision: SpiderMonkey (C/C++) and WebRender/SWGL (Rust/C/C++) are source candidates under §51. Their NDK/Rust/Cargo/JNI/FFI toolchains and dependencies are not yet approved; B1/B2 must complete the source audit and revised architecture, followed by explicit owner acceptance before any build/configuration or source import.
 
-## 7. Proposed development sequence
+## 7. Current development sequence after the selective-source decision
 
-No production engine code starts until full-system research (B1) and architecture review (B2) are accepted.
+The original B3–B5 Kotlin implementations are accepted as scoped prototypes. The current critical path is:
 
-1. Engine shell and test harness: deterministic runtime lifecycle and fake platform.
-2. HTML tokenizer/tree builder and minimal DOM for static fixtures.
-3. CSS tokenizer/parser, selector matching and computed style.
-4. Basic layout and text rendering for a constrained subset.
-5. Display list, raster and Android presentation surface.
-6. JavaScript interpreter and the first DOM/event-loop integration.
-7. Networking, HTTP(S), resource loader and web security boundaries.
-8. Storage, cookies, permissions and private-mode separation.
-9. Compatibility expansion, performance, accessibility, media and module events.
-10. Standards tests, fuzzing, security tests, real-site compatibility and acceptance.
+1. Complete the pinned Mozilla source-family, generator, license and dependency audit in `SOURCE_REUSE_MANIFEST.md`.
+2. Finalize the B2 Host/Renderer/native architecture proposal, including SpiderMonkey lifecycle, WebRender/SWGL render/readback and the unchanged PFD boundary.
+3. Obtain owner acceptance for any NDK, Rust/Cargo, JNI/FFI, native dependencies or source imports before changing build configuration.
+4. Run a reproducible Android arm64 feasibility build for the selected candidate(s), then prove pixel readback and PFD compatibility.
+5. Record B3/B4/B5 prototype dispositions with differential/regression evidence: retain, adapt, replace or defer. Do not delete accepted prototypes.
+6. Only after B1/B2 are closed and accepted may B6 production INSEE/DOM/event-loop integration begin.
 
-The final order may change only after B2 documents dependencies and critical-path evidence. Each phase must define its own measurable acceptance criteria.
+No source import, native dependency, build workflow or IPC/PFD contract change is implied by this sequence.
+
 
 ## 8. Test strategy
 
@@ -234,33 +231,22 @@ The following are repository facts, not new approvals:
 - Gradle includes only `:app`; the current project is a single Gradle application module.
 - The current Android build uses Kotlin 2.2.10, JVM toolchain 17, AGP 9.5.2, compileSdk/targetSdk/minSdk 36.
 - The fixed Core technology baseline is Kotlin, Jetpack Compose, Gradle, Hilt, Coroutines/Flow, Room, DataStore, JUnit, AndroidX Test and GitHub Actions.
-- The current manifest declares the existing launcher/update activities and INTERNET permission. It does not declare a renderer service.
+- The current manifest declares `.browser.engine.renderer.RendererService` with `android:process=":renderer"`, `android:isolatedProcess="true"` and `android:exported="false"`. The service is bound through `Context.bindIsolatedService` using a unique instance name for each Renderer session.
 - The current project already contains dependencies such as AndroidX WebKit, OkHttp and Media3. Their presence in the app does not approve using them as the RAIN Engine, nor does it approve new versions or new dependencies.
 - Existing ABI constraint remains arm64-v8a. Do not change it in Browser work.
 
 No Gradle, manifest, dependency, source-code or workflow changes are made by this architecture document.
 
-## 12. Language and toolchain decision proposal
+## 12. Historical language/toolchain proposal — superseded by the selective-source decision
 
-### 12.1 Options considered
+The 2026-12-09 Kotlin-only Engine proposal is retained as historical decision evidence. It remains valid for the Browser Host, Product, Core integration and current B3–B5 Kotlin prototypes, but it is not the final Engine implementation-language decision after the owner's 2026-12-10 selective Mozilla source-reuse approval.
 
-| Option | Benefits | Costs / risks | B2 disposition |
-|---|---|---|---|
-| Kotlin/JVM + Android SDK | Matches the fixed Core stack; memory-safe managed runtime; easiest integration and test reuse; no native ABI packaging | GC pauses and allocation pressure need measurement; lower control over low-level memory and SIMD; a complete browser engine remains a very large implementation | Recommended baseline for the first Engine milestones |
-| C/C++ through Android NDK/JNI | Mature native graphics/parser ecosystem; low-level performance and memory control | Adds NDK/CMake/native build and JNI boundary; memory-corruption risk; extra ABI/native packaging and CI complexity; outside the currently fixed Core stack | Not approved; requires a separate owner decision |
-| Rust through Android native integration | Strong memory-safety properties for many classes of native bugs; suitable for systems components | Adds Rust toolchain, Cargo/Gradle integration, JNI/FFI, cross-compilation and license/dependency review; outside the fixed Core stack | Not approved; requires a separate owner decision |
-| Mixed Kotlin + native | Can isolate platform/product code from performance-critical engine code | Highest interface, debugging, build, packaging and security-review complexity | Not for the initial implementation |
+Current candidate architecture is recorded in §56:
+- SpiderMonkey is the preferred INSEE source candidate and requires a reviewed C/C++ + Mozilla build-system/Rust support closure.
+- WebRender + SWGL is the preferred SINGTO backend candidate and requires a reviewed Rust/Cargo + C/C++ shader-build closure.
+- The current app remains a single Gradle `:app` module with Kotlin/JVM 17 for Host/Product/Core. No NDK, Rust/Cargo, JNI/FFI, native dependency or source import has been added.
+- This supersession is not permission to modify Gradle, native build files, CI workflows or ABI. The owner must accept the completed B1/B2 specification before those changes.
 
-### 12.2 Proposed baseline
-
-- Use Kotlin 2.2.x/JVM 17 and Android SDK APIs for the first RAIN-owned Engine implementation.
-- Keep engine logic independent of Compose and Android UI classes. Android APIs are accessed only through a narrow platform adapter.
-- Use the existing Gradle/AGP toolchain; do not add NDK, Rust, CMake, code generators or new third-party runtime dependencies in B2.
-- Use Coroutines/Flow only at product/platform boundaries. The web event loop and each document's ordered task/microtask queues must be explicit Engine-owned schedulers; they must not be delegated to unconstrained coroutine scheduling.
-- Keep one authoritative state owner per page/document. Cross-thread messages are immutable, typed commands/results with sequence IDs and cancellation.
-- Profile parsing, style, layout, raster, GC and memory before considering native acceleration. Any native transition is a separate proposal with benchmarks and security/license review.
-
-Recommended baseline for owner acceptance: Kotlin 2.2.10/JVM 17 + Android SDK 36, matching the current repository toolchain and fixed Core stack. This is a proposal, not a separately recorded owner approval. It does not authorize new dependencies or native toolchains.
 
 ## 13. Process, thread and content-isolation model
 
@@ -382,16 +368,19 @@ E0 implementation boundary for B3 (first proof-of-concept slice):
 
 ## 17. Performance, memory and size budgets
 
-No numeric budget is invented in this draft because target-device measurements and an agreed tab workload have not yet been recorded.
+Numeric budgets are not invented before a reproducible native feasibility build and target-device baseline exist.
 
-B2 establishes the measurement contract:
-- Record baseline app idle memory, Engine idle memory, one static page, multiple tabs, image-heavy page, script-heavy fixture, navigation churn and background/foreground transitions.
-- Record P50/P95 navigation milestones, parse/style/layout/raster durations, frame time, GC pause, CPU time, peak/steady memory, crash rate, APK delta, native-library delta (expected zero for Kotlin-only baseline) and clean build duration.
-- Measure on the owner's target arm64 Android device and a reproducible emulator/CI environment where possible.
+B2 measurement contract:
+- Measure the current Kotlin prototype separately from each native candidate.
+- Record baseline app idle memory, isolated Renderer idle memory, one static page, multiple tabs, image-heavy page, script-heavy fixture, navigation churn and background/foreground transitions.
+- Record P50/P95 parse/style/layout/raster durations, frame time, JS execution and GC pause, CPU time, peak/steady memory, crash rate, APK delta, native-library delta and clean build duration.
+- For WebRender/SWGL, separately measure scene-build, render-thread, software raster and framebuffer readback cost.
 - Every budget must identify device model, Android build/API, page fixture, warm/cold state, sample count and measurement method.
-- Set numeric limits only after baseline runs; do not optimize by dropping correctness/security tests.
+- Measure on the owner's target arm64 Android device and a reproducible emulator/CI environment where possible.
+- The earlier Kotlin-only expectation of zero native-library delta is historical and is no longer an applicable assumption for the selective-source proposal. No native size or performance claim exists until measured.
 
-## 18. Test strategy, dependencies and B2 acceptance
+
+## 18. Test strategy, dependencies and current B2 acceptance
 
 ### Test layers
 - Unit/property tests: URL normalization, encoding, tokenizer, tree builder, DOM mutation, selector matching, cascade, event ordering, cancellation and state transitions.
@@ -399,27 +388,30 @@ B2 establishes the measurement contract:
 - Golden tests: DOM snapshots, computed styles, layout geometry, Thai text wrapping, display lists and rendered pixels.
 - Standards tests: selected public Web Platform Tests and ECMAScript conformance cases after reviewing harness/license compatibility. Report pass/fail/skip separately.
 - Security tests: origin separation, redirect downgrade, CORS/CSP, credential non-disclosure, IPC validation, private profile separation, renderer death and stale-message rejection.
-- Android integration tests: service lifecycle (after approval), surface lifecycle, rotation/background/foreground, memory pressure, process death and recovery.
+- Android integration tests: service lifecycle, rotation/background/foreground, memory pressure, process death and recovery.
+- Native feasibility tests: SpiderMonkey init/context/thread lifecycle; JS cancellation/microtasks; WebRender/SWGL software frame readback; pixel orientation/channel/alpha/stride; PFD generation/sequence/viewport validation.
 - Performance tests: repeatable target-device benchmarks with the measurements in §17.
 
 ### Dependency and license policy
-- Initial recommendation: Kotlin standard library + Android SDK APIs + already-approved Core stack only.
-- Existing libraries in the repository are not automatically approved for Engine use. In particular, do not use Android WebView as the renderer, OkHttp as the network stack or Media3 as an Engine runtime without a separate scoped review and owner approval.
-- No new production dependency, native library, generated code tool or runtime is added during B2.
-- Every future dependency proposal must include official source, exact version, license, transitive dependency tree, security posture, maintenance status, ABI/APK size, build impact and an explicit owner decision.
+- Kotlin/JVM 17 + Android SDK remains the Host/Product/Core baseline.
+- Native Engine candidates are not automatically approved dependencies. SpiderMonkey and WebRender/SWGL remain source candidates only until their full source/build/license/security closure is accepted.
+- WebRender's `gecko` feature and Glean integrations are excluded from the RAIN candidate configuration. SpiderMonkey's standalone Glean build path requires explicit telemetry-free verification; no browsing-data telemetry is allowed.
+- Every future dependency proposal must include official source pin, exact version, license, full transitive dependency tree, generator/build requirements, security posture, maintenance status, ABI/APK size, build impact and an explicit owner decision.
+- No new production dependency, native library, generated-code tool or runtime is added by this document.
 
-### B2 acceptance checklist
-- [x] Product / Engine / Core / module boundaries and public Engine API are specified in §§20–23.
-- [x] Language/toolchain options compared; Kotlin 2.2.10/JVM 17 + Android SDK 36 recommended as baseline, pending owner acceptance.
-- [x] Owner resolved the conflict on 2026-12-09: isolated Android Renderer Process, with a Browser-only exception; recorded in CORE_PLAN.md.
-- [x] Process, IPC, thread, lifecycle, crash and content-isolation contracts specified in §§20–25.
-- [x] Initial compatibility profiles and excluded capabilities specified in §§15 and 28; owner acceptance remains in §30.
-- [x] Network, storage, rendering and JavaScript security boundaries specified in §§22–25.
-- [x] Performance/memory/APK/build measurement protocol specified in §§17 and 26; numeric budgets await target-device baseline.
-- [x] Test strategy, dependency/license policy and risk register specified in §§18 and 27–29; owner acceptance remains in §30.
-- [x] Cross-document review found no remaining critical contradiction; Browser-only isolated-process exception is recorded in CORE_PLAN.md.
+### Current B2 acceptance checklist
 
-B2 architecture work is complete and was accepted by the owner on 2026-12-09. The scoped B3 implementation and its acceptance evidence are complete as recorded in §32 and BROWSER_PLAN.md session report #29. The E0 parser subset remains a proof of concept only; passing B3 does not claim full WHATWG HTML5 conformance or production web-rendering capability.
+- [x] Browser Host / isolated Renderer separation and the existing one-session-per-renderer process model are implemented and covered by scoped CI.
+- [x] AIDL IPC and bounded PFD RGBA frame transport are implemented and covered by scoped CI.
+- [x] B3/B4/B5 Kotlin prototypes and their explicit limitations are documented.
+- [x] Selective-source candidate manifest is pinned in `SOURCE_REUSE_MANIFEST.md`.
+- [ ] Complete SpiderMonkey source/build/dependency/license closure and telemetry-free Android build configuration.
+- [ ] Complete WebRender/SWGL Cargo/build/license closure and Android arm64 readback proof.
+- [ ] Complete native toolchain and JNI/FFI contract, JSContext/event-loop lifecycle and resource budgets.
+- [ ] Complete B3/B4/B5 retain/adapt/replace/defer decisions with compatibility evidence.
+- [ ] Owner acceptance of the revised B1/B2 architecture before production B6 integration.
+
+**Current status:** Architecture revision 1.0 was accepted on 2026-12-09 as the historical Kotlin/Host and isolated-process baseline. The 2026-12-10 selective-source decision reopened B1/B2. B2 is therefore DOING, not DONE. B6 remains blocked until the unchecked gates above are complete and accepted.
 
 
 ## 19. Owner decision record — 2026-12-09
@@ -763,7 +755,7 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 - [x] Owner accepted Architecture Specification revision 1.0 as the implementation baseline on 2026-12-09.
 - [x] Owner separately authorized B3 implementation: AndroidManifest isolated Renderer declaration, AIDL build-feature/protocol skeleton and isolated-service test fixture.
 
-Architecture Specification revision 1.0 was accepted on 2026-12-09 as the initial RAIN-owned Engine baseline. The owner later authorized selective Mozilla source reuse on 2026-12-10, reopening B1/B2. Therefore the current B2 source-integration revision is DOING, not DONE. B3's E0 bootstrap remains a verified prototype only; see §32 and BROWSER_PLAN.md session report #29. No claim is made that the full Browser Engine or web compatibility target is complete.
+Architecture Specification revision 1.0 was accepted on 2026-12-09 as the historical initial Host/Engine baseline. The owner later authorized selective Mozilla source reuse on 2026-12-10, reopening B1/B2. The current B2 source-integration revision is DOING, not DONE. B3's E0 bootstrap remains a verified prototype only; see §32 and BROWSER_PLAN.md session report #29. No claim is made that the full Browser Engine or web compatibility target is complete.
 
 
 ## 31. Repository and Android platform evidence
@@ -787,8 +779,7 @@ Architecture Specification revision 1.0 was accepted on 2026-12-09 as the initia
 
 ### Evidence limitations
 
-- No isolated service has been declared, built, launched or inspected yet.
-- No AIDL contract has been compiled or exercised yet.
+- Historical evidence snapshot as of 2026-12-09: no isolated service had yet been declared, built, launched or inspected and no AIDL contract had yet been compiled or exercised. These statements were superseded by B3 implementation and CI evidence in §32 and current repository evidence in §11.
 - No target-device process count, PSS/RSS, frame throughput, IPC latency or memory budget has been measured.
 - No WPT, fuzz, security, rendering or real-device Engine test has been run; this is an architecture specification, not implementation/test evidence.
 
@@ -1181,7 +1172,7 @@ The owner's 2026-12-10 approval to copy/adapt selected source code from the offi
 
 | Phase | Verified result | Current interpretation |
 |---|---|---|
-| B0 | Browser branch merge-base is integration/core-s1-s9 at 1c8115651981df68c10b7d2bb68b36bea884c8cd; Browser branch is 278 commits ahead, 0 behind at audit time. PR #106 is still Draft/Open/Unmerged with integration/core-s1-s9 as head and main as base. PR #105 is also Draft/Open/Unmerged. | B0 DONE for branch/gate setup only. Core is not merged into main. |
+| B0 | Browser branch merge-base is integration/core-s1-s9 at 1c8115651981df68c10b7d2bb68b36bea884c8cd; Browser branch is 284 commits ahead, 0 behind at audit time. PR #106 is still Draft/Open/Unmerged with integration/core-s1-s9 as head and main as base. PR #105 is also Draft/Open/Unmerged. | B0 DONE for branch/gate setup only. Core is not merged into main. |
 | B1 | Full archive/14-area research baseline exists; source audit currently covers initial SpiderMonkey, WebRender/SWGL and selected HTML parser files. | DOING. Per-file source/license/generator/transitive dependency closure and source-family review are incomplete. |
 | B2 | Architecture revision 1.0 established the RAIN Host/isolated Renderer/IPC/PFD baseline. | DOING. Reconcile all legacy Kotlin-only and independent-engine assumptions; finalize source/toolchain/JNI/event-loop/SWGL/PFD/resource architecture. |
 | B3 | Isolated Renderer bootstrap, IPC v1 skeleton and custom E0 parser/DOM proof-of-concept passed CI. | DONE as bootstrap prototype only; not final Firefox-aligned HTML parser. |
@@ -1252,3 +1243,50 @@ B2 cannot close until all of the following are evidenced and owner-reviewed:
 
 B6 remains BLOCKED. The current B3–B5 prototypes remain preserved and accepted only within their documented scopes.
 
+
+
+## 56. Revised B2 source-reuse architecture proposal — 2026-12-11
+
+This is the current architecture proposal derived from the pinned source audit. It supersedes the Kotlin-only Engine assumption in §12 but does not authorize source import or native build changes.
+
+### 56.1 Host and Renderer ownership
+
+- Browser UI, tab/navigation state, Core contracts, network/credential broker, profile/storage broker and permission prompts remain in the primary app process and Kotlin/JVM 17.
+- Each live top-level tab receives one Android isolated Renderer service instance. The current implementation declares the service as isolated and uses `bindIsolatedService` with a unique instance name; the Renderer accepts one negotiated session.
+- Renderer receives bounded document/resource data and capability-scoped inputs only. It does not receive credentials, filesystem paths, app secrets or unrestricted network access.
+- Keep arm64-v8a, no telemetry, no GeckoView/whole Gecko, no Firefox UI assets and no changes to the existing IPC/PFD contract.
+
+### 56.2 INSEE — provisional SpiderMonkey embedding model
+
+- Preferred source candidate: SpiderMonkey public JSAPI at the pinned Mozilla revision.
+- Initialize SpiderMonkey once in each isolated Renderer process. Create the page's JSContext on one dedicated JS thread after process initialization; destroy it on that same thread. Do not attempt to initialize/shut down/reinitialize SpiderMonkey multiple times inside one process.
+- RAIN owns the document event loop, task sources, microtask checkpoints, DOM/WebIDL bindings, Web APIs, origin/security hooks, page lifecycle, cancellation and error reporting.
+- Do not pass JSContext, JSObject or rooted JS values through Binder or across arbitrary worker threads. Native callbacks must be marshalled onto the owning JS thread.
+- Candidate build requires C/C++ and Mozilla's generated build system, Rust support for `jsrust`, zlib and other dependencies. Exact Android NDK/Rust versions, minimal build closure, Glean exclusion and JNI adapter are still open B1/B2 gates.
+
+### 56.3 SINGTO — provisional WebRender + SWGL backend
+
+- Preferred rendering-backend candidate: WebRender with the `sw_compositor` feature and SWGL, without the `gecko` feature or Gecko bindings.
+- RAIN still owns HTML/DOM/CSS/layout and must produce a compatible WebRender display list. WebRender does not replace the layout engine.
+- WebRender's source exposes default-framebuffer readback as RGBA8. Its coordinate documentation notes the OpenGL framebuffer Y flip. The RAIN adapter must explicitly normalize row orientation, channel order, alpha semantics, stride and viewport before writing the existing PFD frame stream.
+- Run WebRender render/backend/worker threads only inside the isolated Renderer process. Keep SWGL's single-threaded raster execution on the render thread; all GL/SWGL calls must obey its context/thread ownership.
+- Exclude WebRender's `gecko` feature, Glean and Firefox-specific bindings. The `gleam` GL abstraction is not Glean telemetry.
+- The Android arm64 SWGL initialization and actual PFD readback are unproven. No native dependency or source import is authorized until the feasibility test passes and the owner accepts the toolchain.
+
+### 56.4 B3/B4/B5 compatibility disposition
+
+| Existing prototype | Current disposition | Later integration rule |
+|---|---|---|
+| B3 E0 parser/DOM | Retain as verified bootstrap/test fixture. | Do not claim HTML5 parity. Replace/adapt only after a reproducible parser source/generator/license chain and RAIN DOM adapter are accepted. |
+| B4 CSS | Retain as initial scoped CSS prototype. | Stylo remains deferred; no full crate import until the Servo/Gecko dependency and generated-property closure is reviewed. |
+| B5 layout/software raster | Retain as first static-renderer prototype and regression baseline. | WebRender may replace only the raster/backend portion after display-list and PFD proof; it does not supply layout. Gecko layout files are not portable as isolated cherry-picks. |
+
+### 56.5 Approval and implementation gates
+
+1. Complete B1 dependency/license/source closure for the preferred candidates and publish the exact source manifest.
+2. Complete B2 toolchain versions, JNI/FFI boundary, runtime/thread lifecycle, build configuration, telemetry exclusions and resource budgets.
+3. Build and test the candidate libraries for Android arm64 with reproducible artifacts and no change to the existing app ABI or release workflow.
+4. Prove WebRender/SWGL output can be read into the existing PFD contract with correct pixels and bounded memory.
+5. Obtain owner acceptance before adding NDK/Rust/Cargo/JNI/FFI configuration, new native dependencies or Mozilla source files.
+
+B1 and B2 remain DOING. B6 remains BLOCKED until these gates are completed and accepted.
