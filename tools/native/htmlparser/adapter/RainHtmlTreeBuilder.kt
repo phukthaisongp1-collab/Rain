@@ -11,6 +11,8 @@ import nu.validator.htmlparser.impl.HtmlAttributes
 internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
     val document = HtmlDocument()
 
+    override fun wantsComments(): Boolean = true
+
     override fun createElement(
         ns: String,
         name: String,
@@ -96,11 +98,11 @@ internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
     }
 
     override fun appendProcessingInstruction(parent: HtmlNode, target: String, data: String) {
-        // The HTML5 tree dump ignores processing-instruction callbacks.
+        childContainer(parent).appendChild(HtmlComment(target + data))
     }
 
     override fun appendProcessingInstructionToDocument(target: String, data: String) {
-        // The HTML5 tree dump ignores processing-instruction callbacks.
+        document.appendChild(HtmlComment(target + data))
     }
 
     override fun insertFosterParentedCharacters(text: String, table: HtmlNode, stackParent: HtmlNode) {
