@@ -313,3 +313,15 @@ Handoff verification:
 - N3, N5, N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect the new INSEE run after 7b2bf, SINGTO run #2, and DOM run #31. Do not promote any gate until the relevant build/test artifacts pass.
+
+
+## 18. Latest continuation snapshot — 2026-12-11
+
+- SINGTO run #2 (48805726424, SHA 67b64a3e9ca02dca778786115acdd14f360ddd41) failed at Cargo feature audit because the raw-string-authored workflow retained a backslash before GitHub expression markers, making MOZ_SRC resolve to a non-existent path. NDK r30, host Clang 19, Rust/Cargo 1.100.1 and Android target setup all passed; Cargo metadata/build did not run.
+- SINGTO workflow path correction commit 39ea250d7b3ab700bc93a87352956cc90ad78117 removes the unintended backslashes. Run #3 (48806651724) is IN_PROGRESS at Mozilla source checkout; feature audit and WebRender/SWGL build are not yet reached.
+- INSEE run #31 (48805263862) is still IN_PROGRESS on the pre-NDK-compiler selection workflow; it is expected to reproduce the known libgcc linker failure. Run #32 (48806169114) is PENDING with explicit NDK target CC/CXX and host CC/CXX separation.
+- DOM run #31 (48805039150) remains IN_PROGRESS at JVM test execution after source/corpus preparation. No final tokenizer/tree/encoding report yet.
+- BROWSER_PLAN §93 records the SINGTO failure and correction. Latest plan commit 8878405aae15653d8c888d19f2592e944e8ea617.
+- N3/N5/N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect SINGTO run #3, INSEE run #32 and DOM run #31. Do not mark N5, N3 or N7 complete without the build/test artifacts.
