@@ -2113,8 +2113,8 @@ The manifest generator now writes `insee-generated-intl-provenance.tsv`, includi
 - Unity include provenance: mechanically complete; Run #53 SUCCESS.
 - NSPR source classification: corrected; no generator is required.
 - Generated Intl: four source/license paths are identified; ISO 4217 currency data remains unresolved.
-- Test/imported-source classification: corrected in the audit generator; Run #57 must produce and verify the final artifact.
-- B1 remains DOING. Do not mark B1 DONE while ISO 4217 redistribution rights remain unconfirmed or the latest audit artifact has not passed.
+- Test/imported-source classification: corrected in the audit generator; Run #57 completed SUCCESS and its artifact was inspected (see §103).
+- B1 remains DOING. Run #57 passed, but do not mark B1 DONE while ISO 4217 redistribution rights and complete per-input Intl provenance remain unresolved.
 - N4 Android runtime, N6 render/readback/PFD and N9 final B1/B2 review remain separate gates.
 - No Mozilla source was imported into production RAIN code. No changes were made to `main`, signing, updater or release workflows.
 
