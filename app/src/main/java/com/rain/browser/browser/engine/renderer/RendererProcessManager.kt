@@ -164,9 +164,11 @@ class RendererProcessManager(
         widthPx: Int,
         heightPx: Int,
         deviceScale: Float,
-    ) {
+    ): Long {
         check(!session.closed.get()) { "Renderer session is already closed." }
-        session.service.updateViewport(message, widthPx, heightPx, deviceScale)
+        return session.applyViewportUpdate {
+            session.service.updateViewport(message, widthPx, heightPx, deviceScale)
+        }
     }
 
     fun setFrameCallback(session: RendererSession, callback: IRendererFrameCallback) {
@@ -218,5 +220,19 @@ class RendererSession internal constructor(
     internal val bound: AtomicBoolean,
     internal val appContext: Context,
 ) {
+    private val viewportLock = Any()
+    private var currentViewportRevision = 0L
+
+    val viewportRevision: Long
+        get() = synchronized(viewportLock) { currentViewportRevision }
+
+    internal fun applyViewportUpdate(update: () -> Unit): Long = synchronized(viewportLock) {
+        check(!closed.get()) { "Renderer session is already closed." }
+        val nextRevision = Math.addExact(currentViewportRevision, 1L)
+        update()
+        currentViewportRevision = nextRevision
+        nextRevision
+    }
+
     internal val closed = AtomicBoolean(false)
 }
