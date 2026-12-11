@@ -18,6 +18,12 @@ if [[ ! -x "${CLANG}" ]]; then
     exit 2
 fi
 
+if [[ ! -f "${ANDROID_NDK_HOME}/source.properties" ]] || \
+   ! grep -Fq "Pkg.Revision = 30.0.16248370" "${ANDROID_NDK_HOME}/source.properties"; then
+    echo "Expected pinned Android NDK r30 (30.0.16248370) at ${ANDROID_NDK_HOME}." >&2
+    exit 2
+fi
+
 if [[ ! -f "${SOURCE_FILE}" ]]; then
     echo "JSAPI smoke source was not found: ${SOURCE_FILE}" >&2
     exit 2
