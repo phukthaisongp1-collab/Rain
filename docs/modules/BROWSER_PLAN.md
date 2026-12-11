@@ -2033,6 +2033,6 @@ Run 48874151382 completed successfully and uploaded artifact 16569467984.
 
 Android test-source compilation and the application JVM unit-test task also passed. The summary script was corrected to parse all five report fields and produced html5lib-results.txt in the uploaded artifact.
 
-<badge color="success">N7 DONE</badge>
+**N7: DONE**
 
 N7 completion is limited to the audited test-only parser source subset and RAIN adapter differential behavior. It does not claim production Browser integration, script execution, JavaScript/DOM integration or B6 readiness. B6 remains BLOCKED until N3/N4/N5/N6/N9 are accepted.
