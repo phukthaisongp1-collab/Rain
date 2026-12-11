@@ -135,10 +135,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          MOZBUILD_PATH="$HOME/.mozbuild/mozboot"
-          JDK="$MOZBUILD_PATH/jdk/jdk-25.0.5.1+2"
-          NDK="$MOZBUILD_PATH/android-ndk-r30"
-          SDK="$MOZBUILD_PATH/android-sdk-linux"
+          JDK="$HOME/.mozbuild/jdk/jdk-25.0.5.1+2"
+          NDK="$HOME/.mozbuild/mozboot/android-ndk-r30"
+          SDK="$HOME/.mozbuild/android-sdk-linux"
           test -x "$JDK/bin/java"
           test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
           test -x "$SDK/platform-tools/adb"
