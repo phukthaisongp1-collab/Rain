@@ -46,6 +46,7 @@ MOZJS_LIBRARY="${MOZJS_LIBRARIES[0]}"
 "${CLANG}" \
     --target=aarch64-linux-android26 \
     -std=c++20 \
+    -DXP_UNIX=1 \
     -O2 \
     -fno-exceptions \
     -fno-rtti \
