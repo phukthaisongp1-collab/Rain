@@ -9,6 +9,7 @@ on:
       - app/src/main/java/com/rain/browser/browser/engine/html/**
       - app/src/test/java/com/rain/browser/browser/engine/html/**
       - app/src/androidTest/**
+      - tools/native/htmlparser/**
       - app/build.gradle.kts
       - gradle/libs.versions.toml
   pull_request:
@@ -41,6 +42,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check out pinned HTML parser source
+        uses: actions/checkout@v4
+        with:
+          repository: validator/htmlparser
+          ref: 67d4c9b2e1e149a24d7fdd561a9072cb418c6377
+          path: .native/htmlparser
+          persist-credentials: false
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -66,7 +75,13 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Run DOM unit tests and compile Android test sources
+      - name: Prepare pinned parser sources in test-only source sets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/native/htmlparser/prepare_sources.py .native/htmlparser
+
+      - name: Run DOM and parser unit tests and compile Android test sources
         shell: bash
         run: |
           set -euo pipefail
@@ -84,5 +99,6 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest/**
             app/build/test-results/testDebugUnitTest/**
+            app/build/outputs/htmlparser/**
           if-no-files-found: warn
           retention-days: 14
