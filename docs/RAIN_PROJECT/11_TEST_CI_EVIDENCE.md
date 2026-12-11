@@ -42,7 +42,9 @@ The B3–B5 test counts above are transcribed from the Browser work plan and ret
 
 | Run | Commit | Status at audit | Scope |
 |---|---|---|---|
-| [48884468828](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884468828) | `134e61364f2f3cbab9708c46aa8b29f194574775` | PENDING | Android Build workflow on documentation consolidation branch. This run is for an intermediate documentation commit, not the final PR head after subsequent doc commits. |
+| [48884581278](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884581278) | `0bb191f0df7137d4af12b5247b079c167d21ba9e` | QUEUED | Android Build workflow on current documentation branch HEAD. No result yet. |
+| [48884484565](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884484565) | `d8db23c7c2e6ce35db695eee509a8ef4e31d7c3d` | IN PROGRESS | Android Build workflow on the immediately preceding documentation commit. No result yet. |
+| [48884468828](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884468828) | `134e61364f2f3cbab9708c46aa8b29f194574775` | CANCELLED | Superseded by later pushes to the documentation branch. |
 
 ## Evidence not established
 
