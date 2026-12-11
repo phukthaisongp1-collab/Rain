@@ -1968,3 +1968,42 @@ This is a live CI snapshot. A step marked running is not a pass, and an earlier 
 - N3: run 48869430898 remains active. No N4 runtime claim is permitted until the JSAPI harness executes on Android ARM64.
 
 Do not mark N5 complete until the RAIN-owned render/readback smoke executable builds and runs on Android ARM64. Do not mark N7 complete until the full corpus has zero unexplained failures and all exclusions are explicit. N6 and N9 remain outstanding; B6 remains BLOCKED.
+
+
+
+## 99. Differential corpus and license-evidence corrections — 2026-12-12
+
+### 99.1 HTML Parser full corpus result
+
+Run 48872270063 completed all Gradle test tasks successfully; the only workflow failure was the post-test summary script unpacking five regex groups into four variables. The JUnit XML artifact 16568266820 records the exact full-corpus results:
+
+| Suite | Cases passed | Failed | Skipped | Files |
+|---|---:|---:|---:|---:|
+| Tree construction, scripting on/off | 1,778 | 0 | 0 | 56 |
+| Tokenizer | 7,036 | 0 | 0 | 14 |
+| Encoding | 82 | 0 | 0 | 3 |
+| **Total** | **8,896** | **0** | **0** | **73** |
+
+The failure was in tools/native/htmlparser/summarize_results.py, not in the parser or tests. Commit 47890232 fixes the five-group unpacking; run 48874151382 is the verification rerun. N7 remains RETESTING until the workflow summary and source/license/dependency audit steps complete successfully.
+
+### 99.2 SINGTO bindgen correction
+
+Run 48871891928 showed that installing host libc development headers alone did not fix mozangle's bindgen invocation: it still selected the host /usr/include/stdint.h while targeting Android, then failed to resolve glibc's bits/libc-header-start.h. Commit fa075554 sets target-specific BINDGEN_EXTRA_CLANG_ARGS to the Android NDK sysroot and ARM64 Android include directories. Run 48874276030 is testing this correction. The WebRender/SWGL library build and 96-package dependency/license audit from run 48870115386 remain valid; the RAIN smoke executable is still unproven.
+
+### 99.3 INSEE artifact and license-manifest corrections
+
+The N3 JSAPI build from run 48869430898 compiled and linked successfully, but its artifact's dynamic section showed that the executable requires libmozjs, libmozglue and libc++_shared.so. The earlier artifact only carried libmozjs. The build script now copies libmozglue.so and the NDK's ARM64 libc++_shared.so into the runtime artifact and records both dynamic sections; run 48873988533 is testing the updated artifact.
+
+The same artifact's source/dependency report exposed two classifier limitations:
+- zerofrom-derive 0.1.3 declares license-file = LICENSE rather than a Cargo SPDX license expression. Its pinned upstream Cargo.toml and LICENSE identify Unicode License V3 (Unicode-3.0); this is not an unlicensed crate. The manifest generator now reads and hashes Cargo license_file metadata.
+- Mozilla MPL headers split “Mozilla Public” and “License, v. 2.0” across lines, which the old classifier failed to normalize. The source classifier now normalizes whitespace, recognizes MPL-2.0 and other explicit license text, records nearby third-party LICENSE files, and labels generated object files separately. The new N3 run must confirm the remaining unknown source count and license distribution before N9 can accept the audit.
+
+### 99.4 Gate status
+
+- N3: JSAPI compile/link has passed once; runtime dependency packaging and corrected source/license manifest are being verified in run 48873988533.
+- N4: not started; still requires Android ARM64 Thread/GC/JIT/Shutdown runtime evidence.
+- N5: WebRender/SWGL build and 96-package audit passed; RAIN smoke executable still requires successful bindgen/build and Android execution.
+- N6: not started; requires Android render/readback and PFD transport integration.
+- N7: all 8,896 html5lib cases passed with zero skipped in JUnit evidence; post-test summary script verification is running in 48874151382.
+- N8: DONE in §96.
+- N9 and B1/B2 closure: blocked until the remaining evidence and audits are verified. B6 remains BLOCKED.
