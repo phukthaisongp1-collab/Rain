@@ -227,3 +227,29 @@ This section extends §9 with the additional source/build files inspected in ENG
 ### Current gate state
 
 B1 remains DOING. The source/build graph is better mapped, but the hard closure is not complete because the configured native build, target-filtered dependency graph, exhaustive notices and Android runtime tests have not been produced. B2 remains DOING: `ARCHITECTURE.md` §56 is a coherent proposal, not a closed/accepted implementation plan. B6 remains BLOCKED.
+
+
+## 11. RAIN B3/B4/B5 prototype disposition matrix — 2026-12-11
+
+This matrix is grounded in the current branch source paths and the pinned Mozilla source audit. It preserves all accepted prototype code and does not authorize source import.
+
+| RAIN area | Current source path | What the code currently proves | Mozilla source relationship | Disposition now | Required evidence before change |
+|---|---|---|---|---|---|
+| B3 DOM model | `app/src/main/java/com/rain/browser/browser/engine/html/HtmlNode.kt` | Small mutable DOM model with parent/child invariants; source explicitly says it is not a complete WHATWG DOM. | Gecko DOM/WebIDL is integrated with XUL and generated bindings; not an isolated source candidate. | **RETAIN** as RAIN-owned DOM bootstrap; evolve only under a separately scoped DOM/WebIDL spec. | DOM invariants, mutation/fragment/adoption semantics, parser adapter and WebIDL compatibility tests. |
+| B3 tokenizer/parser | `.../html/HtmlTokenizer.kt`, `.../html/HtmlParser.kt` | Bounded Kotlin parser with explicit byte/token/node/depth/attribute limits and a simplified tree builder. | Pinned validator HTML parser Java source is the leading direct reuse candidate; Mozilla generated C++ parser depends on Gecko integration. | **RETAIN temporarily; PREPARE ADAPT/REPLACE evaluation** with direct Java parser. | Runtime source subset, per-file notices, Android compile, RAIN TreeBuilder adapter, encoding/stream/script-pause behavior and html5lib differential tests. |
+| B4 CSS tokenizer/parser/cascade | `app/src/main/java/com/rain/browser/browser/engine/css/CssEngine.kt` | A large bounded CSS syntax/selector/parser/style implementation with scoped support, not complete CSS. | Stylo is a substantial Servo Rust crate with generated properties, DOM contracts and threading/shared-memory dependencies. | **RETAIN** as current prototype and regression baseline; Stylo remains DEFERRED. | Complete Stylo dependency/generator/license closure, RAIN DOM adapter, feature mapping and CSS/WPT differential results before considering integration. |
+| B5 layout | `app/src/main/java/com/rain/browser/browser/engine/layout/LayoutEngine.kt` | Bounded block/inline layout, Android Paint metrics/drawing and grapheme fallback; no full CSS formatting contexts or Gecko text pipeline. | Gecko frame construction/reflow is coupled to Gecko DOM/style/frame infrastructure; individual files are not portable. WebRender does not provide layout. | **RETAIN** as first static-layout prototype and fallback/regression baseline; do not cherry-pick Gecko layout. | A separately approved layout architecture and standards/golden coverage; complete font/shaping/line-break integration plan. |
+| B5 software raster | `SoftwareRasterizer` nested in `LayoutEngine.kt` | Software Bitmap output for the accepted bounded display commands. | WebRender + SWGL is the preferred SINGTO backend candidate; it requires a RAIN display-list adapter and native build. | **RETAIN until SINGTO PFD proof; candidate REPLACE backend only** after proof. | Android arm64 build, real display-list rendering, thread ownership, RGBA/alpha/stride/orientation tests, bounded readback and PFD round-trip. |
+| B5 frame transport | `app/src/main/java/com/rain/browser/browser/engine/renderer/RendererFrameTransport.kt` | Bounded RGBA_8888 frame transfer through PFD with generation/sequence/viewport validation and cancellation. | WebRender readback must adapt to this existing transport; no direct Surface path is approved. | **RETAIN unchanged**. | Regression tests must remain green after any future renderer backend integration. |
+| B5 process/Host presenter | `RendererProcessManager.kt`, `RendererService.kt`, `RendererFramePresenter.kt` | Isolated Renderer service lifecycle, Host-owned descriptor handling and frame presentation. | Gecko process manager is architectural reference only; no Gecko process source is to be copied. | **RETAIN unchanged** as RAIN-owned process and Host boundary. | Any future native runtime must run inside this boundary and pass process-death, cancellation and resource-limit tests. |
+
+### Matrix rules
+
+1. A prototype marked RETAIN is not promoted to a final standards-complete subsystem; it remains a working baseline.
+2. ADAPT/REPLACE is a future decision only after the exact source subset, immutable source pin, per-file license notices, transitive dependencies and generated inputs are accepted.
+3. Do not remove a prototype until its replacement passes the same regression tests plus the relevant standards/differential tests.
+4. WebRender/SWGL may replace the raster/backend role only. It does not replace HTML parsing, DOM, CSS cascade or layout.
+5. The HTML parser Java source may replace/adapt the parser algorithm, but RAIN retains ownership of DOM nodes, document lifecycle and the DOM adapter.
+6. No current matrix row authorizes NDK/Rust/Cargo/JNI/FFI configuration, source import, IPC/AIDL/PFD change, Core contract change or workflow change.
+
+**Disposition result:** all B3–B5 prototypes are preserved. B3 parser is the first direct-source feasibility target; B4 Stylo and Gecko layout remain deferred; B5 raster may later be replaced by SINGTO only after Android PFD proof; existing PFD transport and Host/isolated process boundaries remain unchanged.
