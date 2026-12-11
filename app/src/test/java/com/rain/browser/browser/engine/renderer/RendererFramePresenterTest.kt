@@ -2,14 +2,16 @@ package com.rain.browser.browser.engine.renderer
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import com.rain.browser.browser.engine.layout.LayoutViewport
-import java.util.concurrent.Executors
+import android.os.ParcelFileDescriptor
+import com.rain.browser.browser.engine.ipc.RendererFrameHeader
+import com.rain.browser.browser.engine.ipc.RendererPixelFormat
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -28,34 +30,43 @@ class RendererFramePresenterTest {
             initialWidthPx = 2,
             initialHeightPx = 2,
         )
-        val source = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply {
-            setPixels(
-                intArrayOf(Color.RED, Color.GREEN, Color.BLUE, Color.WHITE),
-                0,
-                2,
-                0,
-                0,
-                2,
-                2,
-            )
+        val pipe = ParcelFileDescriptor.createPipe()
+        val writerFailure = AtomicReference<Throwable?>()
+        val writer = Thread {
+            try {
+                ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { output ->
+                    output.write(
+                        byteArrayOf(
+                            0xFF.toByte(), 0x00, 0x00, 0xFF.toByte(),
+                            0x00, 0xFF.toByte(), 0x00, 0xFF.toByte(),
+                            0x00, 0x00, 0xFF.toByte(), 0xFF.toByte(),
+                            0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+                        ),
+                    )
+                }
+            } catch (failure: Throwable) {
+                writerFailure.set(failure)
+            }
         }
-        val writer = Executors.newSingleThreadExecutor()
+
         try {
-            assertNotNull(
-                "Presenter callback must remain a local Binder Stub for the in-process test.",
-                presenter.callback.asBinder().queryLocalInterface(
-                    "com.rain.browser.browser.engine.ipc.IRendererFrameCallback"
+            writer.start()
+            presenter.callback.onFrameReady(
+                RendererFrameHeader(
+                    documentGeneration = 4L,
+                    frameSequence = 1L,
+                    viewportRevision = 2L,
+                    width = 2,
+                    height = 2,
+                    strideBytes = 8,
+                    pixelFormat = RendererPixelFormat.RGBA_8888,
+                    byteCount = 16L,
                 ),
+                pipe[0],
             )
-            val transfer = RendererFrameTransport.dispatchFrame(
-                bitmap = source,
-                documentGeneration = 4L,
-                frameSequence = 1L,
-                viewportRevision = 2L,
-                callback = presenter.callback,
-                writerExecutor = writer,
-            )
-            transfer.completion.get(5, TimeUnit.SECONDS)
+            writer.join(TimeUnit.SECONDS.toMillis(5))
+            assertFalse("Frame writer did not finish.", writer.isAlive)
+            assertNull(writerFailure.get())
 
             val received = withTimeoutOrNull(5_000L) {
                 presenter.frame.first { it != null }
@@ -74,8 +85,12 @@ class RendererFramePresenterTest {
             assertTrue(presentedBitmap.isRecycled)
         } finally {
             presenter.close()
-            source.recycle()
-            writer.shutdownNow()
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+            if (writer.isAlive) {
+                writer.interrupt()
+                writer.join(TimeUnit.SECONDS.toMillis(1))
+            }
         }
     }
 
@@ -87,26 +102,26 @@ class RendererFramePresenterTest {
             initialWidthPx = 1,
             initialHeightPx = 1,
         )
-        val source = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-        val writer = Executors.newSingleThreadExecutor()
+        val pipe = ParcelFileDescriptor.createPipe()
         try {
-            val transfer = RendererFrameTransport.dispatchFrame(
-                bitmap = source,
-                documentGeneration = 2L,
-                frameSequence = 1L,
-                viewportRevision = 4L,
-                callback = presenter.callback,
-                writerExecutor = writer,
+            presenter.callback.onFrameReady(
+                RendererFrameHeader(
+                    documentGeneration = 2L,
+                    frameSequence = 1L,
+                    viewportRevision = 4L,
+                    width = 1,
+                    height = 1,
+                    strideBytes = 4,
+                    pixelFormat = RendererPixelFormat.RGBA_8888,
+                    byteCount = 4L,
+                ),
+                pipe[0],
             )
-            assertNull(presenter.frame.value)
-            assertTrue(transfer.completion.get(5, TimeUnit.SECONDS).let { true })
-        } catch (_: java.util.concurrent.ExecutionException) {
-            // The receiver closes a stale frame descriptor; the writer observes EPIPE.
             assertNull(presenter.frame.value)
         } finally {
             presenter.close()
-            source.recycle()
-            writer.shutdownNow()
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
         }
     }
 
