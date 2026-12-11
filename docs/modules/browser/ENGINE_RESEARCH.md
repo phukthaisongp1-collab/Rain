@@ -1229,3 +1229,36 @@ This reconciliation records implementation details verified after the second sou
 - Gecko's layout, DOM/WebIDL, Necko HTTP and line-breaking build units remain integrated into XUL and Gecko-specific object/lifecycle infrastructure. They are not candidates for individual-file cherry-picking in the current RAIN architecture.
 
 **Updated disposition:** SpiderMonkey remains the preferred INSEE candidate and WebRender/SWGL the preferred SINGTO backend candidate, both pending full closure and Android feasibility proof. HTML parser reuse remains deferred pending a reproducible source/generator pin. Stylo, Gecko layout, DOM/WebIDL, Necko and Gecko line breaking remain reference-only/deferred. B1/B2 remain DOING; B6 remains BLOCKED.
+
+
+## 39. Stylo / Servo adapter and build-closure audit — 2026-12-11
+
+Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. This pass inspected the exact source paths listed below. It is a source/build-architecture review only; no Stylo build was run and no source was imported.
+
+### Files inspected and verified facts
+
+| Source path | Evidence from pinned source | Implication |
+|---|---|---|
+| `servo/components/style/Cargo.toml` | Declares package `style`, description “The Stylo CSS engine”, MPL-2.0, Rust edition 2024 and `build = "build.rs"`. Its `servo` and `gecko` feature sets select distinct support layers. | The CSS engine is a Rust crate with generated build inputs, not a standalone parser library or Android artifact. |
+| `servo/components/style/build.rs` | Requires exactly one of the `servo` or `gecko` feature flags. It invokes Python to run `properties/build.py` and calls the Gecko binding generator only in Gecko mode. | A RAIN build must choose and pin one feature profile and reproduce the property-generation step. |
+| `servo/components/style/properties/build.py` | Has an MPL-2.0 header; imports Mako `TemplateLookup` / `Template` and local `data.py`; generates Rust property definitions and, for Servo mode, CSS property metadata in HTML/JSON. | Mako, Python, templates, property data and generated outputs belong in the build and license closure. |
+| `servo/components/style/lib.rs` | Has an MPL-2.0 header. The crate exposes parsing, selectors, style matching, invalidation, traversal, properties, computed values, media queries, font-face and style resolution modules. | Stylo is a complete style calculation system, not only CSS syntax parsing. |
+| `servo/components/style/dom.rs` | Has an MPL-2.0 header and defines generic `TDocument`, `TNode` and `TElement` interfaces over a concrete DOM. `TElement` also implements the selectors crate's `Element` contract and `ElementContext`. | A RAIN DOM adapter is conceptually possible, but must implement a broad, stable tree/style/selector contract; this is not a drop-in integration. |
+| `servo/components/style/traversal.rs` | Defines generic DOM traversal and style invalidation over `TElement`; traversal can run sequentially or through a worker pool. | Integration must align DOM mutation, invalidation, restyle scheduling and document lifecycle. |
+| `servo/components/style/driver.rs` and `parallel.rs` | Use Rayon traversal, thread-local style contexts and explicit work distribution. DOM node wrappers are deliberately not `Send`; a dedicated `SendNode` wrapper uses an explicit unsafe `Send` implementation for narrowly controlled parallel traversal. | Thread-safety assumptions and unsafe DOM handoff are critical integration risks. RAIN cannot simply pass its DOM nodes to the style worker pool without proving equivalent synchronization and lifetime rules. |
+| `servo/ports/geckolib/Cargo.toml` | Declares the Gecko adapter crate `geckoservo` (MPL-2.0) and depends on Gecko DOM Rust, IPDL utilities, profiler, XPCOM `nsstring`, static preferences, and Stylo with the `gecko` feature. | The Gecko adapter is not a portable RAIN adapter and must not be copied wholesale. |
+| `servo/components/style_traits/Cargo.toml`, `selectors/Cargo.toml`, `style_derive/Cargo.toml`, `to_shmem/Cargo.toml` | These are separate MPL-2.0 workspace crates with their own direct dependencies and feature gates. | The source closure extends beyond the `style` crate and includes selector, derive/proc-macro, shared-memory and trait crates. |
+| `dom/base/rust/Cargo.toml` | Declares a separate MPL-2.0 `dom` crate; Stylo's manifest references it by a relative path even in the general dependency list. | The Servo feature does not by itself prove a self-contained CSS crate; the DOM support crate remains part of the source tree/dependency graph. |
+
+### Feature and dependency findings
+
+- The `servo` feature enables Servo-oriented atoms, URL/encoding support, Servo configuration, style traits and shared-memory features. The manifest also declares `static_prefs`, `malloc_size_of`, `malloc_size_of_derive`, `style_derive`, `style_traits`, `selectors`, `servo_arc`, `to_shmem`, `to_shmem_derive`, `rayon`, `rayon-core` and `icu_segmenter` dependencies.
+- The `gecko` feature additionally enables `bindgen`, `mozbuild`, `nsstring`, regex, TOML and Gecko-specific support. The inspected `build_gecko.rs` reads `layout/style/ServoBindings.toml`, resolves generated headers under the Mozilla object `dist/include` directories, imports NSPR/ICU compiler flags and invokes bindgen. This is direct evidence of Gecko build-tree coupling.
+- The inspected manifests identify MPL-2.0 for the Stylo/Servo crates and the inspected Rust/Python source files carry MPL-2.0 headers. This is not a complete third-party dependency license audit; every transitive crate, Python package, generated file and notice obligation remains to be enumerated.
+- No evidence in this pass establishes a reproducible standalone Android arm64 build, APK/native size, memory cost, or RAIN DOM adapter correctness.
+
+### RAIN disposition
+
+**Keep Stylo/Servo deferred as a direct integration candidate; retain the B4 RAIN CSS prototype.** The generic DOM traits make a RAIN adapter a technically plausible research path, but the build generators, workspace crates, DOM contracts, shared-memory types, ICU segmentation, Rayon threading and unsafe node handoff must be audited and proven first. Do not import Stylo, add Cargo/Rust/NDK configuration, or alter B4 code under this research result.
+
+B1 remains DOING. B2 remains DOING. B6 remains BLOCKED. The next B1 pass must continue with Gecko layout/text and Necko source-level ownership/build/security review, then close remaining source-family and license/dependency evidence across the selected candidate set.
