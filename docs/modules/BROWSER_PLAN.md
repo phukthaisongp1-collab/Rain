@@ -1085,8 +1085,8 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 | ID | Work item | Status | Required evidence / acceptance |
 |---|---|---|---|
 | N1 | Inspect current Android Build workflow and define a non-release native CI path | DONE — design | Existing Android Build remains the app regression workflow. Native feasibility will run in a separate, read-only-permission workflow so it cannot change the existing app build/release behavior. See §75. |
-| N2 | Pin and document Android ARM64 native toolchain inputs | DOING | Preliminary official-source candidates are recorded in §75. Final pins remain open until the pinned Mozilla revision's own build configuration and minimum toolchain requirements are reconciled. |
-| N3 | INSEE SpiderMonkey source/build closure | TODO | Configure pinned Mozilla source for Android aarch64; produce target-filtered source/generated-input/dependency/license manifests, telemetry-free configuration and symbol proof, and a minimal real JSAPI embedder build. Preserve intended JIT/WASM capability profile; do not disable capabilities merely to simplify a feasibility build. |
+| N2 | Pin and document Android ARM64 native toolchain inputs | DONE — pins verified against upstream | Exact Mozilla-pinned NDK/SDK/JDK and RAIN Rust/Cargo pin, target, compiler/linker and cache policy are recorded in §76. Native build success remains N3–N6 evidence, not an N2 claim. |
+| N3 | INSEE SpiderMonkey source/build closure | DOING | Build pinned SpiderMonkey for Android ARM64, derive exact source/dependency/license closure, and create a RAIN-owned minimal JSAPI embedder smoke harness. No production integration. |
 | N4 | INSEE Android runtime and safety harness | TODO | Run JSAPI harness on Android ARM64; prove JSContext single-thread ownership, task/microtask checkpoints, exception/shutdown behavior, memory/GC bounds and selected Test262/JIT coverage. No production DOM/Web APIs integration yet. |
 | N5 | SINGTO WebRender/SWGL source/build closure | TODO | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
 | N6 | SINGTO Android render/readback feasibility | TODO | Build and run on Android ARM64; render a real display list; prove RGBA channel/alpha, stride, orientation, synchronization, viewport bounds and memory limits. Transfer through the existing PFD contract without changing AIDL/IPC/PFD protocol. |
@@ -1168,3 +1168,68 @@ Official references reviewed:
 - B1/B2: DOING. B6: BLOCKED.
 
 **Next action:** inspect the exact Android toolchain/bootstrap configuration and native build requirements at the pinned Mozilla commit, then finalize N2 before authoring the native workflow or attempting a build.
+
+
+## 76. N2 — upstream-pinned Android toolchain and reproducibility policy — 2026-12-11
+
+### 76.1 Exact upstream requirements verified at Mozilla commit
+
+Mozilla source was inspected at the pinned audit commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. The Android bootstrap values are not guesses; they are defined in the pinned source:
+
+| Component | Exact value | Source evidence |
+|---|---|---|
+| Android NDK | r30 / `30.0.16248370` | `python/mozboot/mozboot/android.py` and `build/moz.configure/android-ndk.configure` |
+| NDK Linux x86_64 archive SHA-1 | `5107f898313790e449e87eee2183d9a20602dee9` | Official Android NDK release record |
+| NDK Clang/LLVM revision | `clang-r574158c` | Official NDK r30 release notes |
+| C/C++ linker | NDK r30 LLVM toolchain linker (LLD) | Android NDK toolchain; compiler must pass Mozilla's Clang >= 19.0 configure check |
+| Android command-line tools | Version `24.0`, build `17093898` | `android.py` |
+| Android SDK packages | `platform-tools`, `emulator`, `build-tools;37.0.0`, `platforms;android-37.2` | `android-packages.txt` |
+| Android native minimum API | API 26 | `build/moz.configure/android-ndk.configure` |
+| Native target | `aarch64-linux-android` / Android ABI `arm64-v8a` | SpiderMonkey Android build guide and Mozilla target configuration |
+| Java | Eclipse Temurin `25.0.5.1+2` | `android.py` |
+| Bundletool | `1.18.3` | `android.py` |
+| Mozilla minimum Rust | `1.95.0` | root `Cargo.toml` and `python/mozboot/mozboot/util.py` |
+| RAIN pinned Rust/Cargo | `1.100.1` stable | Official Rust release; selected as a deterministic version above Mozilla's minimum |
+| Rust target component | `aarch64-linux-android` `rust-std` | Official rustup target availability, present on 2026-12-10 |
+| WebRender workspace lock | `gfx/wr/Cargo.lock`, lock format v4 | Pinned Mozilla source |
+
+The pinned Android bootstrap also specifies Android emulator package `system-images;android-34;google_apis;arm64-v8a` in its ARM64 AVD manifest. The standard Linux bootstrap selects the x86_64 AVD; native ARM64 runtime jobs must explicitly install/use the ARM64 image rather than silently testing the x86_64 emulator.
+
+### 76.2 Build configuration decisions
+
+- Use the pinned Mozilla revision above; do not build from `main` or a moving branch.
+- Bootstrap the full Android native toolchain from that source revision, then use a SpiderMonkey-only `mozconfig` with `--enable-project=js`, `--target=aarch64-linux-android`, and Android API 26. Do not build or embed GeckoView, Fenix or `libxul`.
+- Pin Rust and Cargo to `1.100.1`; install `rust-std` for `aarch64-linux-android`. Mozilla's source minimum is `1.95.0`; the newer pin is a RAIN reproducibility choice and must be validated by N3.
+- Use the NDK-bundled Clang/LLD only. Do not mix host Clang, system linker or another NDK into the Android target build.
+- Use the pinned WebRender `gfx/wr/Cargo.lock` with `--locked`. The eventual SINGTO feature invocation must explicitly enable `sw_compositor` and the selected font backend while excluding `gecko`, `glean` and `firefox-on-glean`; N5 must prove the resolved active feature graph rather than infer it from Cargo.toml declarations.
+- Preserve the existing RAIN app workflow's JDK 17 and Android API 36 setup. JDK 25 / SDK 37.2 are isolated to the Mozilla native feasibility workflow and must not modify the app or Release workflow.
+
+### 76.3 Reproducibility and cache policy
+
+- Native CI host: `ubuntu-24.04`.
+- Cache identity must include the exact Mozilla source SHA, NDK r30 archive SHA-1, Rust/Cargo `1.100.1`, Rust target, SDK command-line tools revision, SDK package versions and the SHA-256 of the relevant Cargo.lock.
+- Keep downloaded source/toolchain caches separate from generated object directories. Never reuse an object cache across source SHAs, targets, NDK versions or feature sets.
+- Emit a machine-readable toolchain manifest from every native job containing `uname`, Java, Python, Rust, Cargo, NDK source.properties, Clang, LLD, SDK package list, Mozilla SHA, Cargo.lock SHA-256 and configure summary.
+- Pin all Git checkouts by immutable commit SHA. Keep `mach bootstrap` and `mach build` as the authoritative Mozilla build entry points; do not replace upstream dependency selection with unverified system packages.
+- Retain source/license/dependency manifests and complete build logs as workflow artifacts. A cache hit is never accepted as build evidence; every job must verify the toolchain manifest and output binaries.
+
+### 76.4 B3/B4/B5 documented disposition
+
+The required keep/adapt/replace decision is already recorded in `browser/ARCHITECTURE.md` §56.4 and `SOURCE_REUSE_MANIFEST.md` §11:
+- B3 parser/DOM bootstrap: KEEP as verified prototype and regression fixture; replace/adapt only after N7 parser closure and differential acceptance.
+- B4 CSS: KEEP as scoped prototype; do not claim full CSS conformance or import Stylo before its own dependency/build review.
+- B5 layout/software raster: KEEP as static-renderer baseline; SINGTO may replace only the raster/backend after N5/N6 proof. Layout remains RAIN-owned.
+- Existing AIDL/Binder/PFD transport and B3–B5 acceptance tests remain unchanged.
+
+This closes the documentation/disposition requirement only. It does not authorize deletion or replacement of any prototype and does not claim production rendering.
+
+### 76.5 N2 gate result and next work
+
+- N1: DONE — workflow separation/design.
+- N2: DONE — upstream Android toolchain values and RAIN Rust/Cargo pin selected and recorded. Runtime compatibility is validated in N3–N6.
+- N3: DOING — INSEE SpiderMonkey source/build closure and JSAPI embedder.
+- N4–N8: TODO pending their dependency gates.
+- N9: BLOCKED pending N3–N8 evidence.
+- B1/B2: DOING; B6: BLOCKED.
+
+**Next action:** create the non-release native feasibility workflow and the isolated INSEE JSAPI smoke harness, then run the pinned Android ARM64 build. Do not connect the harness to production DOM/Event Loop or modify existing IPC/PFD contracts.
