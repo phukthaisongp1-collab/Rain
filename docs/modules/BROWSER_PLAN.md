@@ -1086,12 +1086,12 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 |---|---|---|---|
 | N1 | Inspect current Android Build workflow and define a non-release native CI path | DONE — design | Existing Android Build remains the app regression workflow. Native feasibility will run in a separate, read-only-permission workflow so it cannot change the existing app build/release behavior. See §75. |
 | N2 | Pin and document Android ARM64 native toolchain inputs | DONE — pins verified against upstream | Exact Mozilla-pinned NDK/SDK/JDK and RAIN Rust/Cargo pin, target, compiler/linker and cache policy are recorded in §76. Native build success remains N3–N6 evidence, not an N2 claim. |
-| N3 | INSEE SpiderMonkey source/build closure | DOING | Build pinned SpiderMonkey for Android ARM64, derive exact source/dependency/license closure, and create a RAIN-owned minimal JSAPI embedder smoke harness. No production integration. |
+| N3 | INSEE SpiderMonkey source/build closure | DOING — SpiderMonkey ARM64 build passed; JSAPI embedder compile is under correction/verification | Build pinned SpiderMonkey for Android ARM64, derive exact source/dependency/license closure, and create a RAIN-owned minimal JSAPI embedder smoke harness. No production integration. |
 | N4 | INSEE Android runtime and safety harness | TODO | Run JSAPI harness on Android ARM64; prove JSContext single-thread ownership, task/microtask checkpoints, exception/shutdown behavior, memory/GC bounds and selected Test262/JIT coverage. No production DOM/Web APIs integration yet. |
-| N5 | SINGTO WebRender/SWGL source/build closure | TODO | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
+| N5 | SINGTO WebRender/SWGL source/build closure | DOING — isolated ARM64 feature-audit/build workflow running | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
 | N6 | SINGTO Android render/readback feasibility | TODO | Build and run on Android ARM64; render a real display list; prove RGBA channel/alpha, stride, orientation, synchronization, viewport bounds and memory limits. Transfer through the existing PFD contract without changing AIDL/IPC/PFD protocol. |
-| N7 | HTML parser direct-source feasibility | DOING — 56-file source set and notices frozen | Android compile, RAIN DOM adapter and pinned html5lib differential results remain open. See SOURCE_REUSE_MANIFEST.md §14. |
-| N8 | Revised B2 implementation specification | TODO | Reconcile toolchain, native library boundaries, JNI/FFI, JS/render thread ownership, process death/shutdown, resource budgets, PFD adapter and test matrix with browser/ARCHITECTURE.md; record exact decisions and unresolved risks. |
+| N7 | HTML parser direct-source feasibility | DOING — 52-file reviewed source set and corrected notices; differential/Android validation running | Android compile, RAIN DOM adapter and pinned html5lib differential results remain open. See SOURCE_REUSE_MANIFEST.md §14. |
+| N8 | B3–B5 prototype disposition and preservation map | DONE — documentation gate | Exact KEEP / ADJUST / REPLACE decisions, source paths, CI evidence and preservation rules are recorded in §96. No prototype, AIDL contract or test is deleted. Revised B2 implementation-spec details remain part of the N9 evidence review. |
 | N9 | B1/B2 evidence review and gate recommendation | BLOCKED | Review all N3–N8 evidence, prototype disposition and complete license/dependency manifests. Only after every acceptance criterion passes may B1/B2 be submitted for owner acceptance and B6 be considered unblocked. |
 
 ### Explicit exclusions
@@ -1112,7 +1112,7 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 - Previous CI Run #1830 (48763576942) passed on the previous source HEAD b98a4efa79db48788478818082d5626227577abe; it does not prove any N1–N8 native acceptance criterion.
 - Current gate: B1 DOING, B2 DOING, B6 BLOCKED. Approval authorizes the listed feasibility work; it does not itself satisfy any gate.
 
-**Next action:** execute N1 first, then proceed through the dependency-ordered work packages. Keep this table current with commit IDs, exact CI runs, artifacts, test counts and failures; do not mark any item DONE without its acceptance evidence.
+**Next action:** finish the active N3, N5 and N7 runs; then execute N4 runtime and N6 render/readback validation. Keep this table current with exact commits, CI runs, artifacts, test counts and failures; do not mark any item DONE without its acceptance evidence.
 
 
 ## 75. Native feasibility CI design and toolchain reconnaissance — 2026-12-11
