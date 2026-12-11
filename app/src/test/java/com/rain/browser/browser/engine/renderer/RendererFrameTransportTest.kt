@@ -8,6 +8,7 @@ import com.rain.browser.browser.engine.ipc.RendererFrameHeader
 import com.rain.browser.browser.engine.ipc.RendererPixelFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
