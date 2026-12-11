@@ -406,3 +406,22 @@ Handoff verification:
 3. If N5 smoke executable compilation passes, add an Android ARM64 emulator execution step, verify the output RGBA quadrant pattern, then pass those actual bytes through RendererFrameTransport and RendererFramePresenter in an Android instrumentation test. Do not mark N6 complete from a host-only or compile-only result.
 4. After N3 JSAPI link passes, extend the INSEE harness with Thread/GC/JIT/Shutdown runtime checks and execute it on Android ARM64. Collect its shared-library dependency closure for the emulator runtime.
 5. Update BROWSER_PLAN.md and this handoff with exact commit, run, job, artifact and test-count evidence. Keep B6 BLOCKED until N9.
+
+
+
+## 22. Latest evidence after first SINGTO smoke and parser corpus runs — 2026-12-12
+
+- **N3:** Run 48869430898, job 150284763611, remains in the SpiderMonkey Android ARM64 build. The sdkmanager compatibility patch, NDK r30 verification, Mozilla bootstrap, host Clang and Rust target setup passed. No runtime evidence yet.
+- **N5 base build/audit:** Run 48870115386 completed with failure only at the RAIN smoke executable build. Its artifact 16567397006 proves WebRender 0.62.0 and SWGL compiled for aarch64-linux-android. The corrected active graph contains 96 package/version entries; SWGL is present; no Gecko/Glean packages/features; every active package has declared SPDX license metadata. The previous 226-package count was workspace metadata over-inclusion and is no longer the audit source.
+- **N5 smoke failure:** The RAIN executable build reached the mozangle bindgen host build and failed because the host glibc development header bits/libc-header-start.h was missing. Commit c434a0bb adds libc6-dev and libstdc++-12-dev. Run 48871891928 is retesting. N5 is not complete until the RAIN executable builds and runs on Android ARM64.
+- **N7 baseline:** Run 48870296791 succeeded for the executed non-scripted tree corpus, tokenizer, encoding, app unit tests and Android test-source compilation. Forty tree cases were skipped by the previous harness for script-enabled/noscript/keygen modes.
+- **N7 expansion:** RainHtmlParser now exposes scriptingEnabled for document and fragment parsing. Html5libTreeConstructionTest now passes each case's script mode and no longer skips those cases; it reports an explicit total failure count and summary. Run 48871724574 is the latest queued full-corpus run. Run 48871665265 was superseded/cancelled by the newer formatting commit.
+- **N8:** DONE as documentation gate in BROWSER_PLAN.md §96.
+- **N4/N6/N9:** Still not passed. Need INSEE ARM64 runtime Thread/GC/JIT/Shutdown, SINGTO ARM64 render/readback plus existing PFD transport, then N9 evidence review and B1/B2 closure. B6 remains BLOCKED.
+
+### Immediate continuation
+1. Poll runs 48869430898 (N3), 48871891928 (N5) and 48871724574 (N7). Inspect logs/artifacts, not just job conclusion.
+2. If N7 reports failures in script-enabled/noscript/keygen cases, fix the parser or adapter; do not reintroduce blanket skips.
+3. If N5 smoke executable builds, add Android ARM64 emulator execution, verify the RGBA quadrant output, then feed that exact frame into an Android instrumentation test using RendererFrameTransport and RendererFramePresenter.
+4. After N3 JSAPI link succeeds, add Thread/GC/JIT/Shutdown checks and run the executable on Android ARM64, including its required shared-library dependencies.
+5. Update this handoff and BROWSER_PLAN with exact run/job/artifact evidence. No PR merge, main changes, signing/release changes, force push or reset.
