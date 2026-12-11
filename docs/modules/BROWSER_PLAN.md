@@ -1664,3 +1664,28 @@ The test source is staged by prepare_sources.py. A follow-up corrected the way d
 - Native run #29 (48804339804) was IN_PROGRESS; run #30 (48804361308) was PENDING with the corrected Ubuntu package name. Neither has yet provided a successful SpiderMonkey build.
 
 N7 remains DOING until tokenizer, tree and encoding suites pass with all exclusions explained. N3 remains DOING until the native library and JSAPI embedder build and runtime evidence exist. N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+
+## 89. Tokenizer harness compile correction — 2026-12-11
+
+### 89.1 Run #27 failure
+
+DOM run #27 (48803652299, tested SHA 681e80467278d9d17fea21caec914b4a5a9cbf3b) failed during Kotlin test compilation before any tokenizer or tree differential tests ran. The compiler rejected several expressions of the form tokens += listOf(...): Kotlin resolved the expression as a list reassignment, which was incompatible with the val mutable token collection. The same expression shape was used for DOCTYPE, EndTag, Comment, ProcessingInstruction and Character tokens.
+
+### 89.2 Correction
+
+Replaced list additions with explicit tokens.add(listOf(...)) / tokens.add(token) calls and corrected the closing delimiters. Commits:
+- 0cfad172249ac5971073aabdf15b67cc9ca8462b
+- 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036
+
+This is a test harness compile fix only. It does not change the upstream parser or production DOM.
+
+### 89.3 Next validation
+
+A new DOM validation run is triggered by the corrected harness. It must prove:
+- tokenizer test source compiles and all 14 files execute;
+- tree tests execute with the comment/PI preservation fix;
+- encoding tests remain passing;
+- Android test sources compile.
+
+No tokenizer result is available yet. N7 remains DOING. N3 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
