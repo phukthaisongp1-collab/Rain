@@ -126,6 +126,41 @@ class RendererFramePresenterTest {
     }
 
     @Test
+    fun stalledFrameReadIsClosedAtTheDeadline() = runBlocking {
+        val presenter = RendererFramePresenter(
+            initialGeneration = 3L,
+            initialViewportRevision = 1L,
+            initialWidthPx = 1,
+            initialHeightPx = 1,
+        )
+        val pipe = ParcelFileDescriptor.createPipe()
+        try {
+            presenter.callback.onFrameReady(
+                RendererFrameHeader(
+                    documentGeneration = 3L,
+                    frameSequence = 1L,
+                    viewportRevision = 1L,
+                    width = 1,
+                    height = 1,
+                    strideBytes = 4,
+                    pixelFormat = RendererPixelFormat.RGBA_8888,
+                    byteCount = 4L,
+                ),
+                pipe[0],
+            )
+
+            val timeoutError = withTimeoutOrNull(7_000L) {
+                presenter.frameError.first { it == "FrameReadTimeout" }
+            }
+            assertEquals("FrameReadTimeout", timeoutError)
+        } finally {
+            presenter.close()
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
+        }
+    }
+
+    @Test
     fun viewportChangeDropsThePreviousFrameAndRequiresNewRevision() {
         val presenter = RendererFramePresenter(
             initialGeneration = 1L,
