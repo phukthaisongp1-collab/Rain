@@ -119,3 +119,22 @@ This update is documentation-only. It does not change application source, Core c
 - Native Engine Feasibility Run [48890000698](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48890000698) is running against the audit-tooling commit. B1 remains DOING until its artifact proves every unity include is mapped and no unexplained source remains. No production source import is approved.
 - Official references: [Mozilla source license policy](https://www.mozilla.org/en-US/MPL/license-policy/), [SIX terms of use](https://developer.six-group.com/en/services/legal/terms-of-use.html), [SIX ISO 4217 data standards](https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html), and [ISO 4217 data license review](https://datahub.io/core/currency-codes).
 
+### Generated source and build-time generator provenance
+
+The pinned Firefox source metadata establishes these exact origins:
+
+| Output / source family | Generator or upstream pin | License / disposition |
+|---|---|---|
+| V8 irregexp | `js/src/irregexp/moz.yaml`, V8 revision `f8e74b163471aba777cfe6b5e570465c8f8c238f` | BSD-3-Clause; retain `LICENSE.v8`. |
+| zlib | `modules/zlib/moz.yaml`, release `v1.4` | Zlib license; retain `modules/zlib/LICENSE`. |
+| ICU | `intl/icu/moz.yaml`, release `78.3`, revision `21d1eb0f306e1141c10931e914dfc038c06121da` | Unicode License V3. |
+| timezone data | `intl/tzdata/moz.yaml`, release `2026f`, revision `6eac2f4d349d9f4a0825103bb41845d8e5ab7add` | Unicode License V3 package notice; the bundled TZ Database itself is identified in that notice as public-domain data. |
+| `LocaleGenerated.cpp` | `make_intl_data.py langtags`, CLDR 48.2 archive URL embedded in output | Unicode License V3 data provenance; generator is MPL-2.0. |
+| `MeasureUnitGenerated.h` | `make_intl_data.py units` from `SanctionedSimpleUnitIdentifiers.yaml` | MPL-2.0 source YAML and generator. |
+| `NumberingSystemsGenerated.h` | `make_intl_data.py numbering` from `NumberingSystems.yaml` | MPL-2.0 source YAML and generator. |
+| `TimeZoneDataGenerated.h` | `make_intl_data.py tzdata`, tzdata 2026f / ICU data | Unicode License V3 package notice; TZ Database data is public domain. |
+| `CurrencyDataGenerated.h` | `make_intl_data.py currency`, default input is SIX ISO 4217 List One XML (output says 2026-01-01) | Source redistribution license not established; explicitly excluded from RAIN source reuse pending permission. |
+| `js/src/util/Unicode.cpp` | `make_unicode.py`, Unicode version 17.0.0 | Generated output explicitly dedicates copyright to the Public Domain. The generator itself is GPL-3.0-or-later and is build-time-only; do not copy it into RAIN. |
+
+The N3 build's `mozinfo.json` also records `appname=js`, `buildapp=js`, `telemetry=false`, `datareporting=false`, `healthreport=false`, `crashreporter=false` and `updater=false`. This supports the telemetry-free SpiderMonkey-only configuration claim for that exact build, not a claim about a future integrated RAIN application.
+
