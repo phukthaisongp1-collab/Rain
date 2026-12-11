@@ -735,27 +735,37 @@ The sequence intentionally brings the isolated-service and IPC test fixture forw
 | APK size and build-time growth | Medium | Kotlin-only initial path, no native runtime, record artifact deltas each milestone |
 | Renderer process termination by Android | Medium/High | Host-owned tab state, generation invalidation, safe GET recovery, user retry for non-idempotent work |
 
-## 30. B2 closure record and owner acceptance
+## 30. B2 closure record — historical revision 1.0 and current status
 
-### Completed architecture decisions
-- [x] Product, Engine, Core and optional-module boundaries.
-- [x] Kotlin/JVM 17 + Android SDK 36 accepted as the initial Host/Product/Core toolchain on 2026-12-09 (historical baseline; not a final universal Engine toolchain after §51).
-- [x] Browser-only isolated-process exception recorded in CORE_PLAN.md.
-- [x] One isolated Renderer process per live top-level tab; cross-origin frames explicitly deferred.
-- [x] AIDL-based versioned IPC contract, message envelope, control limits and PFD stream ownership.
-- [x] Host-only network, credentials, storage, permission and Core Message Bus ownership.
-- [x] Renderer lifecycle, crash recovery, cancellation and thread ownership.
-- [x] Software raster frame path with no renderer Surface/GPU capability in initial architecture.
-- [x] E0–E4 compatibility gates and implementation order.
-- [x] Resource-control and target-device measurement protocol.
-- [x] Parser, protocol, IPC, security, privacy, lifecycle, rendering, compatibility and performance test matrix.
-- [x] Dependency, licensing, privacy and risk policy.
+### Historical owner acceptance — 2026-12-09
+The owner accepted Architecture Specification revision 1.0 as the initial RAIN Host/Engine baseline. That decision established:
+- Product, Engine, Core and optional-module boundaries.
+- Kotlin/JVM 17 + Android SDK 36 as the Host/Product/Core baseline.
+- A Browser-only isolated Renderer process boundary, one isolated Renderer instance per live top-level tab.
+- Versioned AIDL IPC, bounded control messages, PFD stream ownership and Host-side validation.
+- Host-only ownership of network, credentials, storage and permissions.
+- Renderer lifecycle, crash recovery, cancellation, resource-control and test strategy.
 
-### Owner acceptance record
-- [x] Owner accepted Architecture Specification revision 1.0 as the implementation baseline on 2026-12-09.
-- [x] Owner separately authorized B3 implementation: AndroidManifest isolated Renderer declaration, AIDL build-feature/protocol skeleton and isolated-service test fixture.
+The 2026-12-10 selective Mozilla source-reuse decision superseded the Kotlin-only Engine assumption and reopened B1/B2. The 2026-12-09 acceptance is historical baseline evidence, not acceptance of the current native/source integration architecture.
 
-Architecture Specification revision 1.0 was accepted on 2026-12-09 as the historical initial Host/Engine baseline. The owner later authorized selective Mozilla source reuse on 2026-12-10, reopening B1/B2. The current B2 source-integration revision is DOING, not DONE. B3's E0 bootstrap remains a verified prototype only; see §32 and BROWSER_PLAN.md session report #29. No claim is made that the full Browser Engine or web compatibility target is complete.
+### Implemented and verified after the baseline
+- [x] Isolated Renderer service declared with `isolatedProcess=true` and `exported=false`.
+- [x] One unique isolated service instance name per Renderer session using `bindIsolatedService`.
+- [x] One negotiated Renderer session per isolated service instance and process-isolation assertion.
+- [x] AIDL v1 protocol, bounded PFD RGBA frame transport and Host-side frame presentation path.
+- [x] B3/B4/B5 Kotlin prototypes passed their scoped CI gates; see §§32, 45 and 54.
+
+### Current B2 gates — still open
+- [ ] Complete SpiderMonkey source/build/dependency/license closure and prove telemetry-free Android configuration.
+- [ ] Complete WebRender/SWGL Cargo, shader-generator, FreeType and transitive license closure.
+- [ ] Reproducible Android arm64 native feasibility builds.
+- [ ] Finalize JNI/FFI, JSContext/thread ownership, event-loop/microtask lifecycle and cancellation.
+- [ ] Prove SWGL final-target readback, pixel normalization and compatibility with the unchanged PFD frame contract.
+- [ ] Set measured memory, CPU, frame-time, APK/native-size and build-time budgets.
+- [ ] Record retain/adapt/replace/defer decisions for B3/B4/B5 prototypes.
+- [ ] Owner acceptance of the revised B1/B2 source-integration architecture.
+
+**Current status:** B1 DOING; B2 DOING; B6 BLOCKED. No native source import, native toolchain/dependency change, JNI/FFI code, ABI expansion, workflow change or IPC/PFD contract change is authorized by this closure record.
 
 
 ## 31. Repository and Android platform evidence
@@ -1010,9 +1020,9 @@ The Renderer-side static document path is now connected: Host viewport updates a
 Frame delivery uses a bounded writer executor and a cancellable transfer handle. Stream cancellation and Renderer shutdown close the writer descriptor; frame transfer has a bounded deadline. This remains an initial local static-document implementation, not arbitrary web browsing. Host UI presentation, external resource loading, script execution, full CSS layout conformance, complete Thai shaping/line breaking, pixel goldens, adversarial cancellation tests and target-device measurements remain deferred.
 
 
-## 50. B5 implementation and Firefox-reference audit — 2026-12-10
+## 50. Historical B5 implementation and Firefox-reference audit — 2026-12-10 (pre-closeout checkpoint)
 
-Status: B5 remains DOING. This is an audit of the current implementation snapshot, not a B5 acceptance or parity claim.
+At this historical checkpoint B5 remained DOING. This audit snapshot was superseded by the scoped B5 acceptance in §54; its findings and failed CI evidence remain preserved as history, not current status.
 
 ### CI evidence
 
@@ -1038,7 +1048,7 @@ Status: B5 remains DOING. This is an audit of the current implementation snapsho
 - Decompiled Android Java classes show the platform graphics bridge: SurfaceAllocator and RemoteSurfaceAllocator manage per-client surface handles and Binder death cleanup; GeckoSurface parcels Android Surface objects; GeckoSurfaceTexture tracks use counts and GL-context attachment; the GPU process owns compositor surfaces.
 - These classes document Android surface lifecycle and process handoff, not Gecko's internal layout algorithm. RAIN's PFD raw-pixel frame path is intentionally different and matches the RAIN-specific contracts in §§21.5 and 23.3. Do not replace it with Firefox's Surface path without a new owner-approved architecture decision.
 
-No source changes were made during this audit. Keep B5 DOING. The Thai wrapping issue is at corrective attempt 2; the next correction is attempt 3 under the existing maximum-three-attempt rule. If it fails, mark that issue BLOCKED rather than weakening or bypassing tests.
+At this 2026-12-10 checkpoint no source changes were made during the diagnosis and B5 remained DOING. The Thai wrapping issue was subsequently corrected and the scoped B5 gate passed in CI Run #1791, as recorded in §54. The historical attempt limit was not bypassed and no assertion was weakened.
 
 
 ## 51. Owner-approved selective Mozilla source reuse (2026-12-10)
