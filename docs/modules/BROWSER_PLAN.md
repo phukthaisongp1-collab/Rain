@@ -1090,7 +1090,7 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 | N4 | INSEE Android runtime and safety harness | TODO | Run JSAPI harness on Android ARM64; prove JSContext single-thread ownership, task/microtask checkpoints, exception/shutdown behavior, memory/GC bounds and selected Test262/JIT coverage. No production DOM/Web APIs integration yet. |
 | N5 | SINGTO WebRender/SWGL source/build closure | TODO | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
 | N6 | SINGTO Android render/readback feasibility | TODO | Build and run on Android ARM64; render a real display list; prove RGBA channel/alpha, stride, orientation, synchronization, viewport bounds and memory limits. Transfer through the existing PFD contract without changing AIDL/IPC/PFD protocol. |
-| N7 | HTML parser direct-source feasibility | TODO | Freeze exact runtime Java subset, complete per-file notices and dependency closure, compile on Android, implement the required RAIN DOM/tree adapter in the authorized scope, and run pinned html5lib tokenizer/tree-construction differential tests. |
+| N7 | HTML parser direct-source feasibility | DOING — 56-file source set and notices frozen | Android compile, RAIN DOM adapter and pinned html5lib differential results remain open. See SOURCE_REUSE_MANIFEST.md §14. |
 | N8 | Revised B2 implementation specification | TODO | Reconcile toolchain, native library boundaries, JNI/FFI, JS/render thread ownership, process death/shutdown, resource budgets, PFD adapter and test matrix with browser/ARCHITECTURE.md; record exact decisions and unresolved risks. |
 | N9 | B1/B2 evidence review and gate recommendation | BLOCKED | Review all N3–N8 evidence, prototype disposition and complete license/dependency manifests. Only after every acceptance criterion passes may B1/B2 be submitted for owner acceptance and B6 be considered unblocked. |
 
@@ -1337,3 +1337,32 @@ The workflow also now:
 ### 79.3 N3 gate
 
 N3 remains DOING. NDK download/checksum and source checkout are proven; Mozilla bootstrap, SpiderMonkey compilation, JSAPI link, dependency/license manifest and ARM64 runtime are not yet proven. The three failed runs are retained as failure evidence, not counted as passes.
+
+
+## 80. N7 — HTML parser source and corpus freeze — 2026-12-11
+
+### 80.1 Source selection and notices (DONE)
+
+- Frozen source repository: `validator/htmlparser`.
+- Exact source SHA: `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`.
+- Frozen runtime subset: 56 Java files, exactly listed in `tools/native/htmlparser/source-files.txt`.
+- Per-file license header review: 52 MIT, 2 WHATWG entity-table permission notices, 2 BSD 3-Clause (Thai Open Source Software Center Ltd). Full notice handling is recorded in `tools/native/htmlparser/NOTICE.md`; the 56 upstream headers remain intact when fetched for compilation.
+- Static runtime dependency inventory is limited to Java/Android platform APIs, including `org.xml.sax`; optional POM dependencies ICU4J, XOM, jchardet and test-only jsontools are excluded.
+- No parser code has been added to production source sets.
+
+### 80.2 Differential corpus freeze (DONE)
+
+- Exact `html5lib/html5lib-tests` SHA: `e4463205ac3c4500e1379103daadfdcfe5e33af5`.
+- Corpus license: MIT; preserve root `LICENSE`.
+- Corpus inventory: 59 tree-construction `.dat` files (3 scripted), 14 tokenizer `.test` files, 4 encoding `.dat` files.
+- Initial acceptance scope: 56 non-scripted tree-construction files, 14 tokenizer files and 4 encoding files. Scripted tests remain separately gated until script pause/resume can be tested deterministically.
+
+### 80.3 Adapter and test implementation (DOING)
+
+- Use the parser's `CoalescingTreeBuilder` contract to minimize adapter methods while retaining the WHATWG tree construction algorithm.
+- The current RAIN `HtmlNode` model lacks namespace-aware element/attribute storage, doctype public/system identifiers and template content representation. These are concrete adapter blockers; do not silently flatten SVG/MathML or namespaced attributes into ordinary HTML attributes.
+- Implement the adapter in test/feasibility scope first. Any production DOM model changes must be separately documented with regression tests.
+- Compile the exact 56-file subset against Android SDK APIs and run the pinned differential corpus with explicit pass/fail/skip counts.
+- Retain the current Kotlin parser and B3 tests as regression baselines; no replacement decision is made here.
+
+**N7 remains DOING.** Source and corpus are frozen and license notices are inventoried; Android compilation, dependency verification from actual compiler output, RAIN adapter correctness and differential test results are not yet proven.
