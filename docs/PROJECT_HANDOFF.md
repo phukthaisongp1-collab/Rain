@@ -231,3 +231,16 @@ Handoff verification:
 - N3 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect the latest DOM run triggered by the encoding adapter/test changes and native run #27. Fix evidence-backed failures, implement tokenizer differential coverage, and continue the remaining native gates. Do not start B6 before N9 passes.
+
+
+## 12. Latest continuation snapshot — 2026-12-11
+
+- Native run #28 (48802702230, SHA 818c34dc0f5ee467aa4ca01016fe6e9d862ad7be) passed Android NDK checksum, Mozilla Android bootstrap, SDK/JDK/NDK path checks and Rust/Cargo 1.100.1 + aarch64-linux-android target setup. It failed at SpiderMonkey configure/build because Mozilla bootstrap attempted to fetch host artifact toolchain-linux64-clang, which is not indexed for the pinned GitHub mirror SHA. No SpiderMonkey source compilation, libmozjs, JSAPI link or runtime test occurred.
+- Native workflow adds Ubuntu 24.04 host Clang/LLVM 19.1.1 package pin and --enable-bootstrap=no-update, while keeping NDK r30 Clang/LLD for Android target builds. Initial workflow commit fa302589d7b9bb33fc8e385a8a5f388d4d7e9c89 used an incorrect package name; corrected commit b2415d3aafb9c75f5ee6b59a02392534ce7f8301. Run #29 (48804339804) was IN_PROGRESS and #30 (48804361308) PENDING at last query.
+- DOM run #25 (48803407966, SHA 8af9b88c699c9d6db7fc1e55ca1c99f331e175a4) compiled and completed 162 JVM tests. Html5libEncodingTest passed; RainHtmlParserTest passed 5 tests; tree-construction passed 1,633, failed 20 (report capped at 20), skipped 40. Remaining mismatches were mostly comments/processing instructions because CoalescingTreeBuilder defaults wantsComments=false and the adapter ignored PI callbacks.
+- Updated RainHtmlTreeBuilder to enable comments and map processing instructions to comments, commit 2fcdd99c0eb3ec21836850e874bad582a1f03c05. Awaiting new validation.
+- Added Html5libTokenizerTest custom JSON/token handler harness and staged it in prepare_sources.py; commits a74485678e4030e932f4f8e939961b8775fdb832 and 681e80467278d9d17fea21caec914b4a5a9cbf3b. It has not yet passed compilation or tests.
+- Latest BROWSER_PLAN update commit 8d0628da1a1f6fbc07013723f585a9fe5910736e records §§87 and current gates.
+- N3 remains DOING; N7 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect native runs #29/#30 and DOM run #27. Correct host compiler/toolchain acquisition and tokenizer/tree differential failures from exact logs. Do not promote B6 before N9 acceptance.
