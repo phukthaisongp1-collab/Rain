@@ -101,6 +101,7 @@ def main() -> None:
         "RainHtmlParserTest.kt",
         "Html5libTreeConstructionTest.kt",
         "Html5libEncodingTest.kt",
+        "Html5libTokenizerTest.kt",
     ]
     for filename in test_files:
         shutil.copy2(ADAPTER_ROOT / filename, KOTLIN_DESTINATIONS[0] / filename)
