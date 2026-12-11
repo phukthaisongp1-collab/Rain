@@ -8,7 +8,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,6 +41,12 @@ class RendererFramePresenterTest {
         }
         val writer = Executors.newSingleThreadExecutor()
         try {
+            assertNotNull(
+                "Presenter callback must remain a local Binder Stub for the in-process test.",
+                presenter.callback.asBinder().queryLocalInterface(
+                    "com.rain.browser.browser.engine.ipc.IRendererFrameCallback"
+                ),
+            )
             val transfer = RendererFrameTransport.dispatchFrame(
                 bitmap = source,
                 documentGeneration = 4L,
@@ -49,16 +57,21 @@ class RendererFramePresenterTest {
             )
             transfer.completion.get(5, TimeUnit.SECONDS)
 
-            val received = withTimeout(5_000L) {
+            val received = withTimeoutOrNull(5_000L) {
                 presenter.frame.first { it != null }
-            } ?: error("Validated frame was not published.")
-            assertEquals(Color.RED, received.getPixel(0, 0))
-            assertEquals(Color.GREEN, received.getPixel(1, 0))
-            assertEquals(Color.BLUE, received.getPixel(0, 1))
-            assertEquals(Color.WHITE, received.getPixel(1, 1))
+            }
+            assertNotNull(
+                "Validated frame was not published. frameError=${presenter.frameError.value}",
+                received,
+            )
+            val presentedBitmap = checkNotNull(received)
+            assertEquals(Color.RED, presentedBitmap.getPixel(0, 0))
+            assertEquals(Color.GREEN, presentedBitmap.getPixel(1, 0))
+            assertEquals(Color.BLUE, presentedBitmap.getPixel(0, 1))
+            assertEquals(Color.WHITE, presentedBitmap.getPixel(1, 1))
             assertNull(presenter.frameError.value)
-            presenter.releaseFrame(received)
-            assertTrue(received.isRecycled)
+            presenter.releaseFrame(presentedBitmap)
+            assertTrue(presentedBitmap.isRecycled)
         } finally {
             presenter.close()
             source.recycle()
