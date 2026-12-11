@@ -253,3 +253,27 @@ This matrix is grounded in the current branch source paths and the pinned Mozill
 6. No current matrix row authorizes NDK/Rust/Cargo/JNI/FFI configuration, source import, IPC/AIDL/PFD change, Core contract change or workflow change.
 
 **Disposition result:** all B3–B5 prototypes are preserved. B3 parser is the first direct-source feasibility target; B4 Stylo and Gecko layout remain deferred; B5 raster may later be replaced by SINGTO only after Android PFD proof; existing PFD transport and Host/isolated process boundaries remain unchanged.
+
+
+## 12. HTML parser core-source per-file header scan — 2026-12-11
+
+At upstream commit `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`, the following 56 Java files were individually fetched and their leading copyright/license headers inspected. This is a file-header inventory for the likely parser core/support family, not legal clearance for all 151 Java files or the full repository.
+
+| Source family | Files scanned | Header result |
+|---|---:|---|
+| `src/nu/validator/htmlparser/annotation/` | 19 | MIT-style permission/copyright headers |
+| `src/nu/validator/htmlparser/common/` | 10 | MIT-style permission/copyright headers |
+| `src/nu/validator/htmlparser/impl/` | 19 | 17 MIT-style; 2 named-character files carry the separate WHATWG specification-derived notice |
+| `src/nu/validator/htmlparser/io/` | 6 | MIT-style permission/copyright headers |
+| `src/nu/validator/htmlparser/rewindable/` | 2 | 3-clause BSD-style headers |
+| **Total** | **56** | **52 MIT-style, 2 WHATWG/spec-notice, 2 BSD-style** |
+
+Important implementation/license handling:
+
+- Preserve the MIT notice on every copied parser/support source file and the separate WHATWG-derived notice for `NamedCharacters.java` and `NamedCharactersAccel.java`.
+- Preserve the 3-clause BSD notice for `Rewindable.java` and `RewindableInputStream.java`; do not describe the whole 56-file candidate set as MIT-only.
+- The Java annotation package includes translator-oriented annotations. The final runtime subset may omit annotations not referenced by the direct Java build, but removal must be proven by compiler/import closure rather than assumption.
+- This scan does not cover the 20 translator Java files, 3 generator Java files, optional DOM/SAX/XOM/GWT adapters, test Java sources, SAX compatibility sources under `super/`, generated C++ output or html5lib test corpus. Those remain separate inventories.
+- This scan is source-header evidence only. It is not legal advice or a determination that all notice, attribution, distribution and source-offer obligations are satisfied.
+
+**Gate update:** The likely parser core/support family now has a per-file header scan. The overall HTML parser license gate remains open until the exact runtime source subset is compiler-verified, every included/excluded file and generator is recorded, and all optional adapters/build/test data are separately dispositioned.
