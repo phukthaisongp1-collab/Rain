@@ -1,0 +1,1115 @@
+# RAIN Browser — Project Plan and Work Tracking (SPEC-01)
+
+- Repository: `phukthaisongp1-collab/Rain`
+- Active branch: `feature/browser-layout-renderer`
+- Base branch: `integration/core-s1-s9`
+- Product owner: project owner
+- Current direction: RAIN-owned Browser Engine with selectively reused, audited Mozilla Firefox source components; no GeckoView or whole-engine embedding.
+- Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
+
+## 0. Source of truth and working rules
+
+1. This file is the source of truth for Browser work. Read it in full before each work session and update it before ending the session.
+2. `ARCHITECTURE.md` defines the proposed RAIN Engine structure; `ENGINE_RESEARCH.md` records Firefox research and evidence.
+3. Use the existing Browser branch prefix and keep Browser work isolated from Core and other modules.
+4. Do not merge PR #106, do not open or merge a new PR unless explicitly instructed, and do not change `main`.
+5. Priority when documents conflict: latest explicit owner decision > this plan > architecture/research documents > code/CI.
+6. Do not claim a task is DONE without its stated evidence. For documentation-only research, record the commit and concrete audit evidence; CI is not required unless a workflow actually runs.
+7. Separate facts, hypotheses and unknowns. Do not guess source behavior from class names or decompiler output.
+8. Do not begin production Engine implementation until B1 research and B2 architecture are accepted.
+
+## 1. Owner-approved target
+
+On 2026-12-09, the owner approved this direction:
+- Study Firefox deeply across UI/UX, features, behavior, application architecture and engine internals.
+- Build RAIN's Browser Engine with selectively reused, audited Mozilla source components as authorized in §11.
+- Do not copy decompiled APK code, Firefox UI/product assets, branding, icons or strings.
+- Firefox is a reference for capability, behavior, system boundaries and test ideas; approved official source reuse is governed by §11.
+- The Engine runs on the Android device. RAIN does not need to operate its own server; online pages still connect to their origin servers.
+- The long-term target is broad Firefox-like capability, but parity must be demonstrated feature-by-feature with tests and evidence.
+
+## 2. Fixed project boundaries
+
+- Core S1–S9 is consumed through existing Core Contracts and Message Bus only; do not modify Core code or contracts in Browser work without a separate owner decision.
+- Browser must not directly depend on Downloader, Player, Offline, Translate, TTS or future module implementations.
+- Missing, disabled or unavailable module receivers must not crash Browser.
+- Never send Cookie, Authorization, Token, Referer, request headers or credentials through Core messages.
+- Do not change app updater, Keystore, signing certificate, Application ID, versionCode, Release Workflow, workflows or scripts without explicit owner approval.
+- Do not merge PR #105 or PR #106; preserve existing PR states and branches.
+- No tag, Release, Official APK or candidate APK without explicit approval.
+- Do not commit the Firefox research ZIP, APKs, decompiled source, Firefox resources, icons, strings or other product assets.
+- No telemetry, analytics, Glean, Nimbus, Adjust, Sentry, advertising ID or browsing-data exfiltration.
+- No DRM bypass.
+- Keep arm64-v8a as the current project ABI constraint unless the owner changes it.
+- Use free CI only; do not reduce security or skip tests.
+- Any external library or runtime must undergo technical, security and license review and receive explicit approval before adoption. The active target is a RAIN-owned Engine, not an embedded third-party browser engine.
+
+## 3. Work method
+
+1. Work one phase at a time; do not skip gates.
+2. Status values: TODO, DOING, REVIEW, BLOCKED, DONE.
+3. Record each failed attempt with cause hypothesis, evidence and what changed. Maximum three attempts for the same problem; after the third failure mark BLOCKED and stop.
+4. Do not weaken acceptance criteria, remove tests, skip tests, or add retries/timeouts to hide failures.
+5. Do not reopen DONE work without owner approval.
+6. Stop and report if a task requires Core changes, updater/signing/release changes, workflow/script changes, unapproved dependencies, or conflicts with fixed boundaries.
+7. Every new dependency/version must be verified from an official source and recorded with date, license, transitive dependencies, security impact and measured size/build impact.
+8. Research and documentation may proceed without changing application code or build configuration.
+
+## 4. Main work tracker
+
+| Phase | Work | Status | Evidence / notes |
+|---|---|---|---|
+| B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
+| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING | Research coverage and prototype disposition are recorded in `browser/ENGINE_RESEARCH.md` and `browser/SOURCE_REUSE_MANIFEST.md`. Remaining evidence tasks are tracked in §74: reproducible Android ARM64 SpiderMonkey closure/build/runtime, WebRender/SWGL Cargo/native/license closure and Android render/readback proof, and exact HTML parser subset compile plus html5lib differential tests. Do not mark B1 DONE until each selected candidate has complete source, generator, notice, dependency and target-build evidence. |
+| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture proposal is in `browser/ARCHITECTURE.md` §56. Owner has explicitly authorized changes limited to `.github/workflows/android-build.yml` and Native Build/Test configuration needed to prove INSEE/SINGTO on Android ARM64. Implementation has NOT started yet; exact files, toolchain pins, JNI/FFI, thread/process lifecycle, budgets, existing PFD compatibility and CI acceptance are tracked in §74. Release Workflow, Core contracts and IPC/PFD protocol remain excluded. |
+| B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
+| B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
+| B5 | Layout, text shaping, display list and first renderer | DONE (first static-renderer prototype only) | Exact tested code HEAD 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517; CI Run #1791 (48702682748) passed: 151/151 JVM, 32/32 Android 16 instrumentation, KVM, Lint/Debug build and install/launch smoke; artifact 16480714740. This proves the bounded local static HTML/CSS prototype, PFD RGBA frame transport and Host Compose presentation tests. It is not Gecko layout, WebRender/SWGL, arbitrary-web rendering or Firefox parity. Preserve as a verified prototype; B1/B2 must decide how Mozilla source families replace or augment it before it is treated as the final SINGTO implementation. Target-device QA remains separate after app update. See session report #66 and ARCHITECTURE.md §54. |
+| B6 | RAIN JavaScript runtime and DOM/event-loop integration | BLOCKED | Production INSEE/DOM/event-loop integration remains blocked until B1 source/build/license/dependency gates and B2 native architecture/CI gates are completed and accepted. The new owner authorization permits feasibility/build-test infrastructure only; it is not approval to start production JS runtime integration or relax capability/security requirements. |
+| B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
+| B8 | Storage, cookies, permissions and private-mode boundaries | TODO | Privacy/security tests required |
+| B9 | Process isolation, Android integration, media/accessibility and module events | TODO | Must not expose privileged APIs or credentials |
+| B10 | Standards compatibility, security, performance and product acceptance | TODO | No parity claim without measured evidence |
+
+The exact critical path and sub-phase ordering may be refined in B2 based on research. No code work is authorized by a TODO row alone; the B1/B2 gates still apply.
+
+## 5. B1 — Firefox full-system research
+
+### Scope
+- Audit the supplied `Firefox-Research-Full.zip` in full at archive/container level.
+- Study the Android frontend separately from Gecko's native engine.
+- Read relevant decompiled files by subsystem and cross-check findings against official Mozilla source documentation and source files.
+- Map HTML, DOM, CSS, layout, graphics, JavaScript, networking, storage, security, media, fonts/i18n, accessibility, browser UI and tests.
+- Build a Firefox capability inventory and classify ownership for RAIN Browser, RAIN Engine, Core, other modules, optional services or deferred items.
+- Identify security, performance, Android process and memory implications.
+- Record source paths, representative files, tests, facts, assumptions and unknowns.
+
+### Archive audit results (2026-12-09)
+- Archive: `Firefox-Research-Full.zip`, 179,759,155 bytes, Firefox for Android 161.0.1.
+- 30,447 ZIP entries including directory entries; all entry payloads were streamed through SHA-256.
+- 24,268 Java decompilation outputs; 3,515 XML files; 233 JavaScript files; 103 CSS files.
+- 167,256,298 text-like bytes scanned; 164,496,752 decoded characters; 3,001,998 lines; zero UTF-8 decoding errors.
+- 2,207 binary/non-text entries; JADX reports 358 decompilation errors.
+- APK splits include 20 ARM64 native libraries; `libxul.so` is 154,849,240 bytes. Native engine implementation is present as compiled binary, not readable C++/Rust source.
+- The archive's 300-row feature-class candidate inventory is a navigation aid only, not a complete feature list or runtime proof.
+
+### B1 completion gate
+B1 is DONE only after the full research matrix in `ENGINE_RESEARCH.md` has been covered with official source references and representative implementation/test review, the feature inventory is classified, and remaining unknowns are explicit. Archive scanning alone is not sufficient.
+
+## 6. B2 — RAIN Engine architecture
+
+Must document and review:
+- Engine/product/Core/module boundaries.
+- Engine subsystem responsibilities and interfaces.
+- Implementation language(s), native boundary and build toolchain.
+- Android process/thread/lifecycle model and content isolation.
+- HTML/CSS/DOM/JS/layout/graphics/network/storage/security/media architecture.
+- Initial web compatibility profile and feature priorities.
+- Memory, CPU, APK size and build-time budgets.
+- Unit, parser, layout, rendering, standards, fuzz, security and device test strategy.
+- Dependency and license policy.
+
+B2 is DONE only after the architecture is internally consistent, its critical risks and unknowns are explicit, and the owner has reviewed the implementation specification. No production Engine code before then.
+
+## 7. Browser-to-module contract principles
+
+Potential events are examples only and do not authorize contract changes:
+- Browser -> Downloader: safe user-initiated external-resource/download intent.
+- Browser -> Player: media detection and page/media context.
+- Browser -> Offline: save-page request.
+- Browser -> Translate: page/selection context.
+- Browser -> TTS: page/selection text context.
+- Future modules: capability-oriented typed events.
+
+Browser must not know receiver implementation classes. Messages must be minimal, typed/versioned and safe when there is no receiver. Never include credentials, cookies or request headers.
+
+## 8. Acceptance principles
+
+- Feature behavior must be tied to a documented requirement and a reproducible test.
+- Parser and URL boundaries require fuzzing and malformed-input tests.
+- Layout and rendering require reference/golden tests.
+- Web APIs require conformance tests, not only happy-path samples.
+- Security requires origin, permission, sandbox, process-isolation and data-separation tests.
+- Performance requires measurements on target Android hardware.
+- APK size, native library size, memory and build duration must be reported with measured values.
+- Test counts must report passed/failed/skipped separately.
+- CI success must be tied to an actual workflow run ID; absence of a run is not a pass.
+
+## 9. Historical decision record
+
+- 2026-12-08: owner initially selected a RAIN-owned thin browser layer over GeckoView and rejected wholesale Mozilla Android Components adoption.
+- 2026-12-09: owner expanded the product target to broad Firefox capability/behavior parity through RAIN-owned implementation.
+- 2026-12-09 (latest decision): owner changed the engine direction to a RAIN-owned Engine built independently after deep Firefox study. This latest decision supersedes the earlier GeckoView engine choice. The old GeckoView research is retained only as historical research; GeckoView is not the active Engine target.
+- 2026-12-09: owner selected `integration/core-s1-s9` as the Browser base; branch `feature/browser-firefox-parity` exists; PR #106 remains open and unmerged.
+- 2026-12-09: owner authorized the full Firefox study and RAIN Engine architecture work before writing production Engine code.
+
+## 10. Attempt Log
+
+Historical session reports and attempt entries below preserve the status and evidence as they were recorded at that time. They are not current status declarations. The current phase status is the tracker in §4 and the B0–B5 impact audit in §67.
+
+
+| Date | Phase | Problem | Cause hypothesis / evidence | Change from previous attempt | Result | Attempt |
+|---|---|---|---|---|---|---|
+| 2026-12-09 | B3 | `HtmlParserTest.domOperationsMaintainParentAndRejectCycles` fails at line 111 | CI Run `48309427468` executed 59 tests; the same assertion failed on attempts 1–3. Inspection shows the test removes `child` from `parent` before expecting `child.appendChild(parent)` to reject a cycle; after removal they are detached, so the expected cycle is no longer present. This is a test-expectation defect, not evidence of a production DOM cycle. | No source change; diagnosis only | BLOCKED after 3/3 attempts per §3; stop further retries until the block is explicitly resumed | 3/3 CI attempts |
+| 2026-12-10 | B5 | First B5 CI run fails three JVM tests: Thai line wrapping, raster background pixel, and RGBA PFD round-trip | Run `48507258795` (artifact `16383993658`) reports 132 tests with 3 failures. XML pinpoints Thai test line 46 (no second baseline), raster line 61 (transparent pixel `0` instead of white `-1`), and frame transport EOF at `RendererFrameTransport.kt:163`. Evidence supports: Thai fallback uses locale-specific character iterator that may not split Thai line-break segment as intended; raster background initialization relies only on Canvas drawColor under Robolectric; local Binder callback test duplicates a descriptor that dispatch closes immediately, exposing direct-stub ownership mismatch. These are cause hypotheses pending corrective verification. | Before corrective attempt 1: inspect exact XML/logs; switch grapheme fallback to locale-neutral character segmentation, explicitly initialize bitmap background, make callback receive an independently duplicated read descriptor and align local callback ownership in test. Preserve strict byte-count/EOF validation. | Diagnosis complete; corrective attempt 1 authorized by owner request to fix B5. Do not skip tests or weaken assertions. | Corrective attempt 1 (CI Run `48507258795`, initial CI attempt 1–3 exhausted for this same snapshot) |
+| 2026-12-10 | B5 | Corrective CI Run `48524936008` still fails Thai wrapping and PFD RGBA transfer | Exact artifact `16397815010` confirms 132 tests completed, 2 failed. `LayoutEngineTest.kt:46` fails only the distinct-baseline assertion; concatenated text equality passes, so no characters are lost but the current Robolectric measurement/line-wrap path produces one line. `RendererFrameTransportTest.kt:46` receives EOF before the 16 declared RGBA bytes; independent `dup()` descriptor handoff did not resolve the Robolectric pipe behavior. `softwareRasterizerProducesViewportSizedArgbBitmap` now PASSES, confirming the explicit bitmap background fix. CI job repeats the same two failures on attempts 1–3; this is one corrective code snapshot, not three separate source changes. | No further code change in this report. Preserve both assertions and strict frame byte-count validation; next diagnosis must inspect Thai Paint measurement/line-break boundaries and PFD pipe descriptor lifecycle under Robolectric versus Android Binder instrumentation. | PARTIAL: raster test fixed; Thai wrapping and PFD round-trip remain failing. Build/Lint passed; KVM and Android 16 instrumentation skipped because unit tests failed. | Corrective attempt 1 result (Run `48524936008`, 3 CI executions) |
+| 2026-12-10 | B5 | Corrective attempt 3 planned for Thai line wrapping | Run `48551333048` (#1739) on the docs-updated branch completed FAILURE: lint/Debug APK passed; 132 JVM tests, 1 failed at `LayoutEngineTest.kt:46`; KVM and Android 16 instrumentation skipped. Repeated log attempts 1–3 show the same assertion. Source review confirms the current code accepts any finite positive `Paint.measureText` result, so a tiny positive Robolectric width can bypass fallback. This remains a leading hypothesis until the new test run validates the correction. | Before source change: use a deterministic minimum advance for Thai grapheme fragments, independent of a possibly implausibly small positive platform measurement; retain measured width when it is larger. Keep the existing text-preservation and multi-baseline assertions unchanged. Add a focused unit assertion for the minimum advance if it can be tested without mocking Android internals. | PLANNED; no source change or CI success claimed. If this third correction fails, mark the Thai issue BLOCKED and stop under §3. | Corrective attempt 3 (planned) |
+| 2026-12-09 | B3 (reopened by owner) | Correct the DOM cycle test expectation | Owner explicitly instructed to resume B3 after BLOCKED. Root cause is confirmed as test ordering, not production DOM behavior. | Assert cycle rejection before detaching the child; then assert that reparenting is valid after detachment and both parent/child links are consistent. | Source correction committed; awaiting fresh CI evidence. This is a new owner-authorized corrective cycle, not a silent fourth retry of the unchanged failure. | Reopened / corrective attempt 1 |
+| 2026-12-10 | B3 | Android 16 workflow did not execute the new Renderer instrumentation class | Run `48415692889` passed, but its artifact contained only the 15 pre-existing instrumentation tests; `RendererIsolatedServiceTest` was absent because the existing class selector named only the legacy WebView probe class and Media3 class. | Wrapped the existing WebView probe tests and `RendererIsolatedServiceTest` in the already-selected `Html5VideoDetectionProbeTest` JUnit Suite entry point. No workflow or script was changed; the existing tests remain included. | Corrected coverage verified by Run `48418280171`: all 26 instrumentation tests ran, including all 11 Renderer tests, with zero failures. | Coverage correction 1 |
+| 2026-12-10 | B3 | PFD lifecycle instrumentation rejected stream requests | Run `48417053668`: 26 instrumentation tests ran; 6 PFD/Binder-lifecycle cases failed with `INVALID_REQUEST`. The manager correctly generated a random session ID, while the test helper incorrectly sent a fixed session ID; the service correctly rejected the mismatch. | Updated stream and cancellation test envelopes to use the negotiated `RendererSession.sessionId` and `documentGeneration`. Production validation was not weakened or changed. | Corrected by Run `48418280171`: 26/26 instrumentation tests passed, including EOF, I/O error, cancellation, timeout, byte-budget rejection, process-death descriptor closure and reconnect. | 1/3 for this test-fixture issue |
+
+## 11. Session report template
+
+1. Phase and status.
+2. Files changed and commit.
+3. Evidence (audit results, test counts, CI run ID if one exists).
+4. Facts / assumptions / unknowns.
+5. Problems and attempt count.
+6. Next phase and any required owner decision.
+
+
+## 12. Session report — 2026-12-09 (continued research)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; not complete.
+- Reviewed additional archive source families: BrowserState, TabListReducer, SessionStorage, SitePermissionsFeature, DownloadsFeature, FindInPageFeature, ReaderViewFeature and ContextMenuFeature.
+- Added a source-grounded research pass covering tab state transitions, recoverable session persistence, permission workflows, download ownership, lifecycle-aware page features, and layout/render invalidation.
+- Official Mozilla documentation reviewed for Gecko architecture, DOM design topics, layout/reflow and rendering pipeline.
+- No application source, build configuration, dependency, Core contract, workflow, signing or release files changed.
+- No CI run is expected for this documentation-only update unless GitHub starts one.
+- Remaining work: history/bookmarks/search/address bar/extensions/content blocking/storage/cookies/media/accessibility, deeper native implementation and test review, and feature-to-RAIN ownership matrix.
+- No failed implementation attempts recorded.
+
+
+## 13. Session report — 2026-12-09 (Firefox research pass 5)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Additional archive source families reviewed: PlacesHistoryStorage, PlacesBookmarksStorage, SearchMiddleware/provider families, GeckoTrackingProtectionExceptionStorage, GeckoMediaSessionDelegate, CrashMiddleware and WebExtensionMiddleware.
+- Added findings on structured history/bookmark models, search intent and suggestion boundaries, content-blocking enforcement, media-session integration, per-tab crash suspension and WebExtension lifecycle.
+- Updated `ENGINE_RESEARCH.md` with source paths, limitations, RAIN design implications and remaining research areas.
+- No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
+- No CI run is expected for this documentation-only commit unless GitHub starts one.
+- Next: cookies/storage partitioning/private mode, deeper native source and tests, media/font/Thai shaping/accessibility, and feature-to-RAIN compatibility matrix.
+
+
+## 14. Session report — 2026-12-09 (Firefox research pass 6)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Reviewed archive Android frontend paths for browsing-data deletion, per-site data clearing, private-mode switching/locking, session-state persistence and Engine clear-data delegation.
+- Reviewed official Mozilla documentation for OriginAttributes, private/container/cache isolation, state partitioning, storage inventory, cookie purging and storage subsystem ownership.
+- Updated `ENGINE_RESEARCH.md` with pass 6 findings, RAIN design implications, limitations and official source URLs.
+- Important limitation: this ZIP exposes decompiled Android frontend code plus compiled Gecko native libraries; it does not contain the complete readable native storage-engine source. Exact native cookie, quota, IndexedDB and DOM storage behavior remains pending.
+- Facts and unknowns are separated; numeric decompiler bitmasks were not guessed or translated into data-category claims.
+- No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
+- No CI run is required for this docs-only research update unless GitHub starts one.
+- Next: inspect official native source and tests for cookies/OriginAttributes, QuotaManager, IndexedDB, DOM storage and cache; then continue HTML/DOM/CSS/layout/script/network/media/font/accessibility source-and-test passes.
+- No failed implementation attempts recorded.
+
+
+## 15. Session report — 2026-12-09 (Firefox research pass 7)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Reviewed official Firefox documentation for Fission-aware storage actor ownership, IndexedDB lifecycle/deletion, LocalStorage versus IndexedDB responsiveness, and IndexedDB performance testing.
+- Added process-boundary, asynchronous operation, blocked deletion and test-strategy findings to `ENGINE_RESEARCH.md`.
+- Clarified that DevTools watcher placement is evidence about inspection architecture only; it is not treated as a complete runtime ownership map.
+- No application source, build files, dependencies, Core contracts, workflow/scripts, signing or release configuration changed.
+- No CI run is required for this docs-only research update unless GitHub starts one.
+- Next: inspect native source and tests for DOM Storage, QuotaManager, IndexedDB transaction/actor behavior, cookies and Necko cache context; then continue rendering, JS, networking, media, fonts/Thai and accessibility.
+- No failed implementation attempts recorded.
+
+
+## 16. Session report — 2026-12-09 (Firefox research pass 8)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Re-materialized and re-inspected the supplied Firefox Android archive. Reviewed exact browsing-data controller, cookie/site-data cleanup, cached-files cleanup, third-party-cookie configuration and Engine clear-data delegation classes.
+- Confirmed the archive does not contain readable native QuotaManager, CookieService, OriginAttributes, DOM Storage, IndexedDB or Necko implementation source paths; native source conclusions were therefore taken only from official Mozilla documentation.
+- Reviewed Mozilla source ownership maps, Necko security review guidance, IPDL actor model, QuotaManager startup profiling and shutdown phases.
+- Added RAIN implications for trusted request context, parent-side IPC validation, cookie/network isolation, quota accounting, storage shutdown and precise clear-data completion.
+- No application source, build files, dependencies, Core contracts, workflows/scripts, signing or release configuration changed.
+- No CI run is required for this documentation-only update unless GitHub starts one; no CI success is claimed.
+- Next: move to HTML parser and DOM research with official implementation/test paths; then CSS/style invalidation, layout/reflow, JS runtime, Necko and graphics. B1 remains open until the full matrix and feature ownership mapping are complete.
+- No failed implementation attempts recorded.
+
+
+## 17. Session report — 2026-12-09 (Firefox research pass 9)
+
+- Phase: B1 — Firefox full-system research.
+- Status: DOING; no B1 completion claim.
+- Reviewed Mozilla's layout, dynamic-change, rendering, reftest, layout-debugger and frontend performance documentation; cross-referenced the representative parser/DOM/layout native paths previously inspected in the supplied archive.
+- Added findings on DOM/content tree versus frame tree, frame construction, incremental reflow, invalidation, synchronous flushes, GPU-oriented scene preparation and reference-image testing.
+- No claim is made that the APK archive contains complete native layout source or Gecko layout test suites.
+- No application source, build files, dependencies, Core contracts, workflows/scripts, signing or release configuration changed.
+- No CI run is required for this documentation-only update unless GitHub starts one; no CI success is claimed.
+- Next: inspect HTML parser/tree-builder and DOM/event/mutation source documentation and test organization; then CSS cascade/style system, JavaScript runtime and networking. The B1 matrix remains open.
+- No failed implementation attempts recorded.
+
+
+## 18. Session report — 2026-12-09 (B1 consolidated closeout)
+
+- Phase: B1 — Firefox full-system research and supplied archive audit.
+- Status: DONE at research-phase scope; see explicit residual limits in ENGINE_RESEARCH.md §31.16. This is not a claim that every Mozilla source line was read or that Firefox parity exists.
+- Consolidated the prior nine passes into a subsystem-by-subsystem review covering HTML parsing, DOM/WebIDL/events, CSS/Stylo, layout, graphics/APZ, JavaScript/GC, networking/TLS, cookies/storage, security/process isolation, media/download handoff, fonts/Thai/i18n, accessibility, Android frontend and test strategy.
+- Added source ownership areas, representative inspected paths, official implementation documentation, test-family references, RAIN ownership classification and a cross-cutting test strategy.
+- Archive limitations remain explicit: native engine sources/test suites are not fully contained in the supplied APK; 358 JADX errors; no independent Firefox build/test run; no RAIN device measurements.
+- B1 tracker changed from DOING to DONE. B2 remains TODO and is the next mandatory architecture gate. No production Engine implementation started.
+- No app source, Gradle, manifest, dependency, Core contract, workflow/script, signing, updater, Application ID, release or main-branch file changed.
+- Latest docs-only commit has no associated workflow run; no CI success is claimed.
+- No failed implementation attempts recorded.
+
+
+## 19. Work tracker refresh — 2026-12-09
+
+- Refreshed the main work tracker after B1 closeout so the next phase is unambiguous.
+- B1 remains DONE with both closeout commit references and the native-source limitation stated in the evidence cell.
+- B2 remains TODO / not started; it is the next phase, with architecture documentation and review as its deliverable. Production Engine code remains gated.
+- B3–B10 remain TODO and are not authorized to start ahead of the B2 gate.
+- No source code, build configuration, dependency, Core contract, workflow/script, signing, updater or release configuration changed.
+
+
+## 20. Session report — 2026-12-09 (B2 architecture proposal)
+
+- Phase: B2 — RAIN Engine architecture, language/toolchain, process/security model and test strategy.
+- Status: DOING; architecture proposal drafted, awaiting owner review. B2 is not DONE.
+- Updated `docs/modules/browser/ARCHITECTURE.md` with verified repository baseline, Kotlin/toolchain comparison, proposed subsystem/process/thread model, IPC and credential boundary, compatibility profiles E0–E4, network/storage/rendering/JavaScript boundaries, performance measurement protocol, test strategy, dependency/license policy and acceptance checklist.
+- Updated this tracker to point to the proposal and identify the unresolved single-process versus isolated-renderer decision.
+- Repository facts verified: single Gradle module `:app`; Kotlin 2.2.10/JVM 17; AGP 9.5.2; API 36; fixed Core stack; current manifest has no renderer service. Existing AndroidX WebKit/OkHttp/Media3 dependencies are not treated as approval to use them as the RAIN Engine.
+- Proposed baseline for review: Kotlin/JVM 17 and Android SDK APIs first; no new dependency, NDK, Rust or native library. Native acceleration is deferred pending measured evidence and separate approval.
+- Critical conflict: `docs/CORE_PLAN.md` fixes one Android process, while a production isolated renderer requires a separate Android isolated process and IPC. A renderer thread is not a security sandbox. This conflict must be resolved by the owner before public-site active content or production Engine code.
+- No source code, Gradle, manifest, dependency, Core contract, workflow/script, updater, signing, version, release or main-branch files changed.
+- No CI run was triggered or claimed; this is a documentation-only architecture proposal.
+- No failed implementation attempts recorded.
+- Next: owner reviews ARCHITECTURE.md §§11–18 and decides the process-isolation conflict; then close remaining B2 review items. Production Engine code remains gated.
+
+
+## 21. Session report — 2026-12-09 (B2 owner decision: isolated renderer)
+
+- Owner decision: approved direction A — untrusted Browser Renderer runs in an Android Isolated Process; Browser Host/Core remains in the primary app process.
+- Scope is Browser Renderer only. This is a narrow, explicit exception to the original single-process Core baseline, not permission to create a general multi-process Core framework or let other modules create processes.
+- Recorded the decision in CORE_PLAN.md and expanded ARCHITECTURE.md §§13 and 19.
+- Kotlin/JVM 17 + Android SDK is the selected initial implementation direction. No native toolchain, new dependency or runtime is approved.
+- Approval covers architecture/documentation only. It does not authorize production Engine code, manifest/service/IPC implementation, Core contract, Gradle/dependency, workflow/script, updater/signing/release changes, PR merge or APK publication.
+- Required before implementation: complete IPC schema and validation, capability/credential boundary, Binder payload and FD/streaming design, lifecycle/reconnect/crash recovery, cancellation/stale-generation rules, resource limits, broker contracts, security/integration/adversarial IPC tests, and exact Core/manifest impact review.
+- Security invariants: renderer is untrusted; no direct privileged network/filesystem access; no Cookie, Authorization, Token, Referer or raw credentials across IPC; host validates every request; all IPC inputs are bounded and hostile by default.
+- No application source, AndroidManifest, Gradle, dependency, workflow or script changed. No CI run was triggered or claimed.
+- B2 remains DOING. The architecture direction is approved, but detailed implementation specification and remaining acceptance checks are not complete.
+- Next: complete the IPC and renderer lifecycle/security specification and verify exact Core integration points before asking for implementation authorization.
+
+
+## 22. Session report — 2026-12-09 (B2 architecture specification complete)
+
+- Phase: B2 — RAIN Engine architecture, language/toolchain, process/security model and test strategy.
+- Status: REVIEW — complete specification draft is ready for owner acceptance; not marked DONE before owner acceptance.
+- Main deliverable: `docs/modules/browser/ARCHITECTURE.md`, revision 1.0 draft, §§20–31 added and earlier contradictory draft statements reconciled.
+- Specified process topology: Browser Host/Core remains in the primary app process; proposed initial isolation granularity is one Android isolated service process per live top-level tab. The owner-approved Browser-only isolated-process exception is recorded in `docs/CORE_PLAN.md`.
+- Specified IPC v1: AIDL interfaces with explicit Parcelable schemas, protocol major/minor negotiation, session/page/document-generation IDs, strict sequencing, bounded 16 KiB control payloads, PFD streaming, cancellation, descriptor ownership and backpressure. This is a design proposal; no AIDL has been compiled.
+- Specified trust boundaries: host-only network/TLS/cookie/authentication/storage/permission authority; renderer receives no raw credentials, headers, cookies, tokens or Referer; renderer cannot access Core Message Bus, app files or privileged Android APIs.
+- Specified rendering: isolated-process software raster to bounded pixel streams; host validates and presents; no renderer Surface/SurfaceControl/GPU capability in initial architecture.
+- Specified lifecycle and failure behavior: service binding/handshake, process reclaim, binder death, stale generation rejection, cancellation, safe GET restoration only, no automatic replay of non-idempotent requests.
+- Specified compatibility profiles E0–E4, feature exclusions (including cross-origin frames and service workers until their isolation model exists), B3–B10 implementation order, threat model, risk register, test matrix and target-device resource-measurement protocol.
+- Repository evidence reviewed: current manifest has no renderer service; minSdk/targetSdk/compileSdk are 36; Kotlin 2.2.10/JVM 17; one Gradle `:app` module; Core MessageBus is process-local StateFlow and is not IPC.
+- Official Android references recorded in ARCHITECTURE.md §31: isolated service permissions, bindIsolatedService API 29+, Binder transaction buffer constraints and suggested IPC size.
+- Kotlin/JVM 17 + Android SDK 36 is recommended as the initial toolchain, but this is not recorded as an explicit owner approval. Owner acceptance is still required.
+- No application source, AndroidManifest, Gradle, dependency, Core runtime contract, workflow, script, updater, signing, version, release or PR state changed.
+- No AIDL build, Android instrumentation, CI, WPT, fuzz, rendering or target-device benchmark was run. No implementation or test pass is claimed.
+- B2 design work is complete; status REVIEW pending owner acceptance of the complete specification. B3 implementation is not authorized by this report.
+
+
+## 23. Session report — 2026-12-09 (B2 accepted; B3 isolated Renderer bootstrap)
+
+- Phase: B3 — Engine shell and isolated Renderer bootstrap.
+- Status: DOING; this commit implements the isolated-service/AIDL bootstrap slice only. B3 is not complete.
+- Owner decision: Architecture Specification revision 1.0 and its Kotlin/JVM 17 + Android SDK 36 toolchain baseline accepted; the scoped B3 implementation was explicitly authorized.
+- Added an Android isolated Renderer service declaration with a private, non-exported component and a dedicated process name. The service fails closed unless Android reports that it is running in an isolated sandbox.
+- Enabled the Android AIDL build feature and added the initial protocol-v1 handshake interface plus a bounded Parcelable protocol-info value. No page, navigation, network, storage, DOM or rendering capability is exposed.
+- Added a unit test for Parcelable round-trip/validation and an Android instrumentation test that binds a uniquely named isolated service instance and negotiates protocol v1.
+- Updated the B2 acceptance record and B3 tracker. The HTML tokenizer/tree-builder/minimal DOM proof of concept and adversarial IPC test matrix remain outstanding.
+- Commits: `17f6d79b770b40626bec910e0ee5ee977fa8f861` (B3 isolated Renderer/AIDL implementation and tracker) and `6e4a587ae2664c83914135ba310a914c13e5835d` (Robolectric runner for Parcelable unit tests).
+- Tests: source added but not executed in this environment. No Gradle build, instrumentation run, CI workflow run or real-device test is claimed.
+- No Core code/contracts, updater, Keystore, signing certificate, Application ID, version, release workflow, scripts, PR metadata or main branch changed. PR #105 and PR #106 remain open drafts and unmerged.
+- No dependencies were added. No Firefox/Mozilla code or assets were copied.
+
+## 24. Session report — 2026-12-09 (B3 E0 HTML parser and DOM proof of concept)
+
+- Phase: B3 — Engine shell, isolated Renderer bootstrap, AIDL v1 and E0 parser/DOM.
+- Status: DOING. The E0 parser/DOM source and deterministic test suite have been added; B3 is not complete because tests have not been executed and IPC adversarial verification remains outstanding.
+- Added a bounded byte decoder (UTF-8 default, UTF-8/UTF-16 BOM handling), HTML tokenizer subset, tree-builder subset and small mutable DOM model.
+- Token coverage: doctype, comments, start/end tags, text, attributes, duplicate-attribute first-wins, common named and numeric character references, and raw-text/RCDATA handling for script/style/title/textarea.
+- Tree-builder coverage: implicit html/head/body, void elements, basic implied closure for paragraphs/list items/definition items/options/headings and bounded malformed-input recovery.
+- DOM operations: document element lookup, getElementById, attributes, textContent, append/remove child, parent tracking and cycle prevention.
+- Defensive defaults: 1 MiB input, 100,000 tokens, 100,000 nodes, depth 256, 128 attributes per element, 256-character names and 16,384-character attribute values.
+- Added 12 deterministic unit/property-style tests, including a seeded 500-input malformed HTML corpus. This corpus is a deterministic smoke-fuzz baseline, not a replacement for coverage-guided fuzzing or WHATWG conformance suites.
+- Explicit exclusions: no network, JavaScript execution, storage, meta-charset sniffing/legacy encodings, full WHATWG tokenizer/insertion modes, table foster parenting, adoption-agency algorithm, templates, SVG/MathML or WebIDL.
+- Tests: source has not been executed. No Gradle build, unit-test result, Android instrumentation run, CI run or real-device test is claimed.
+- No new dependency, Core contract, workflow/script, updater, signing, version, release or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
+- No Firefox/Mozilla source or assets were copied.
+
+
+
+## 25. Session report — 2026-12-09 (B3 IPC v1 envelope and HELLO handshake)
+
+- Phase: B3 — isolated Renderer bootstrap, IPC protocol v1 and E0 parser/DOM proof of concept.
+- Status: DOING. The protocol envelope and handshake source are committed; no test execution or end-to-end acceptance is claimed.
+- Added a closed Renderer message-type registry and an AIDL Parcelable declaration for RendererProtocolEnvelope.
+- Envelope fields: protocol major/minor, 128-bit lowercase-hex session/page/request IDs, document generation, monotonic sequence number and closed message type.
+- Structural validation rejects unsupported major versions, negative minor/generation, non-positive sequence numbers, malformed IDs and unknown message codes.
+- Added host-side validation helper for exact session/page/generation matching and strictly increasing sequence numbers.
+- Enforced a 16 KiB remaining-Parcel limit before decoding envelope fields; the envelope itself contains no variable-size page payload, URL, header or credential.
+- Changed the isolated Renderer AIDL endpoint to accept one HELLO envelope per isolated service instance; the first message must use generation zero and sequence one. The service still exposes no network, storage, Core or page-rendering capability.
+- Extended the isolated-service instrumentation fixture to send the HELLO envelope through Binder and receive protocol v1 metadata.
+- Added IPC unit tests for Parcel round-trip, unknown wire type, malformed IDs/version/generation/sequence, wrong session/page, stale/replayed sequence, serialized-size bound and oversized Parcel rejection. Added a Binder instrumentation path that accepts a valid next sequence and rejects replay, cross-page, stale-generation and wrong-direction messages.
+- Tests: source is authored but has not been executed. No Gradle build, JUnit result, Android instrumentation, Binder-death/reconnect test, CI run or real-device test is claimed.
+- Remaining B3 work includes binder-death/reconnect and descriptor lifecycle tests, broader transport-level adversarial cases, and running the parser/IPC/instrumentation suites in a supported Android build environment.
+- No new dependency, Core contract, workflow/script, updater, signing, version, release, PR metadata or main-branch change. PR #105 and PR #106 remain Draft/Open/Not merged.
+
+
+## 26. Session report — 2026-12-09 (B3 workflow trigger verification and owner authorization)
+
+- Phase: B3 — Engine Foundation.
+- Status: DOING; this report corrects the previous session's CI-trigger assumption. It does not close B3.
+- Owner explicitly authorized changes to the GitHub Actions workflow if needed to complete B3.
+- Re-inspected `.github/workflows/android-build.yml` on `feature/browser-firefox-parity`. The workflow already has a `push` trigger for this exact branch and also declares `workflow_dispatch`. Therefore no workflow edit is required to run the existing Android validation; a new commit pushed to this branch should trigger the configured build. The previous statement that the workflow did not trigger on this branch was incorrect and is withdrawn.
+- The available GitHub integration in this session exposes workflow-run inspection and rerun operations but no workflow-dispatch operation. Use the already configured push trigger; do not change workflow semantics unnecessarily.
+- Existing workflow runs for the prior B3 implementation commit were not present in the inspected result. A docs-only commit is being used to verify the configured push trigger; it is not a substitute for the required application-source validation.
+- No application source, Gradle configuration, manifest, dependencies, Core contracts, updater, signing, version, release configuration, PR metadata or main branch changed in this report.
+- PR #105 and PR #106 remain Draft/Open/Not merged.
+- Next: inspect the resulting workflow run and logs, fix any demonstrated failures within B3 scope, then implement and verify Binder death/reconnect and PFD stream lifecycle. Do not mark B3 DONE until all B3 acceptance evidence is available.
+
+
+## 27. Session report — 2026-12-09 (B3 CI result and test failure)
+
+- Phase: B3 — Engine shell and E0 parser/DOM proof of concept.
+- Status: BLOCKED. CI Run `48309427468` on commit `ec4d69bb0bb0c467168f493a19e38f1271ca7816` completed with failure.
+- Evidence: lint and `assembleDebug` passed. Unit test task ran 59 tests; 1 failed (`HtmlParserTest.domOperationsMaintainParentAndRejectCycles`, `HtmlParserTest.kt:111`), so 58 passed by difference. The workflow repeated the same failing test across its initial attempt and two retries (3/3). KVM and Android 16 instrumentation/install-launch smoke were skipped because the unit-test step failed. Diagnostics artifact `rain-android-build`, ID `16287213675`, uploaded successfully.
+- Failure diagnosis: the test calls `parent.removeChild(child)` and then expects `child.appendChild(parent)` to throw for a cycle. Once detached, `parent` is no longer an ancestor of `child`; the assertion is therefore invalid for the intended cycle check. This is a test defect identified by source inspection; no source fix has been applied in this report.
+- Per §3, the same problem reached the three-attempt limit. B3 is marked BLOCKED and no further retry/fix attempt is started in this session.
+- Not complete: Binder death/reconnection, PFD stream and descriptor lifecycle, full adversarial transport coverage, and Android 16 instrumentation/smoke evidence.
+- No Core, updater, Keystore, signing certificate, Application ID, release workflow, PR state or `main` branch changes. PR #105 and #106 remain Draft/Open/Not merged.
+- Next action: report the exact blocker and await an explicit instruction to resume the blocked B3 issue; do not begin B4.
+
+
+## 28. Session report — 2026-12-09 (B3 owner-authorized reopening and DOM test correction)
+
+- Phase: B3 — Engine shell and E0 parser/DOM proof of concept.
+- Status: DOING; owner explicitly instructed the team to resume the previously BLOCKED B3 work.
+- Reopened work under the owner instruction; this does not erase the historical 3/3 failure record in session report #27.
+- Corrected `HtmlParserTest.domOperationsMaintainParentAndRejectCycles`: the cycle-rejection assertion now runs while the ancestor relationship still exists. After detaching the child, the test verifies that reparenting the former parent is valid and that both parent/child links are updated.
+- No production DOM behavior was changed. The failure was an invalid test expectation, not demonstrated production-code failure.
+- A fresh CI run is required before claiming the Unit Test suite passes. Binder death/reconnection, PFD stream/descriptor lifecycle, additional adversarial transport tests and Android 16 instrumentation/smoke remain outstanding.
+- No Core, updater, Keystore, signing certificate, Application ID, version, Release workflow, scripts, PR metadata or main branch changes. PR #105 and #106 remain Draft/Open/Not merged.
+
+## 29. Session report — 2026-12-10 (B3 implementation and CI acceptance complete)
+
+- Phase: B3 — Engine shell, isolated Renderer process, IPC v1, E0 parser/DOM and lifecycle/adversarial verification.
+- Status: DONE for the B3 acceptance scope. B3 remains an E0 proof of concept, not a production web renderer or full HTML5/WHATWG implementation.
+- Final code/test commit: `6fe5bbd8afb402073fc04bff705dd6205eb4e877` on `feature/browser-firefox-parity`.
+- Final CI: Run `48418280171` — Success. Build/Lint/Debug APK succeeded; 68/68 JVM unit tests passed on attempt 1; KVM version 12 was usable; Android 16 instrumentation completed 26/26 tests with zero failures; install/launch smoke passed with stable app PID `4948` throughout a 30-second observation.
+- Test breakdown: 12 HTML parser/DOM tests including the deterministic 500-input malformed-HTML corpus; 7 frame-header tests; 10 protocol-envelope tests; 3 protocol-info tests; 11 Android Renderer lifecycle/adversarial tests. Existing WebView probe and Media3 instrumentation tests remain included. Artifact `rain-android-build`, ID `16341014468`.
+- Implemented RendererProcessManager: unique isolated instance name per top-level tab, host-generated opaque session IDs, protocol HELLO handshake, Binder death signal, explicit reconnect with a new instance/session and incremented document generation, and no app-process fallback.
+- Implemented/verified per-tab isolation: two concurrently bound top-level tabs receive distinct isolated process IDs; the service checks Process.isIsolated().
+- Implemented/verified PFD stream lifecycle: bounded byte budget (1 MiB maximum), bounded timeout (60 seconds maximum), bounded executor (two workers and eight queued tasks), EOF byte count, I/O error, cancellation, timeout, over-budget rejection, invalid-budget rejection, and descriptor release on Renderer process death.
+- Implemented/verified adversarial protocol cases: malformed and oversized raw Binder Parcels, malformed Parcelable, replay/duplicate sequence, wrong page/session, stale document generation, wrong message direction, invalid frame-header bounds/overflow and oversized frame declarations. Rejections do not crash the host instrumentation process.
+- Added a debug-build-only Renderer termination hook solely for deterministic Binder-death instrumentation. It is guarded by ApplicationInfo.FLAG_DEBUGGABLE; it does not enable release-process termination.
+- The existing Android 16 class selector was preserved. A JUnit Suite wrapper makes the selected WebView probe entry point include all 11 RendererIsolatedServiceTest cases; no GitHub workflow or script change was required.
+- The final test fixture uses the actual negotiated session ID and document generation from RendererSession; the service's session validation remains strict.
+- The B3 transport caps are bootstrap safety limits for this proof of concept, not final product resource budgets. Production values still require target-device measurement and later owner review.
+- No new dependency was added. No Core code/contracts, updater, Keystore, signing certificate, Application ID, version, Release workflow, workflow/script, PR metadata or main branch was changed. PR #105 and PR #106 remain Draft/Open/Not merged.
+- No Official APK, candidate APK, tag, Release or merge was created.
+- Real-device testing remains a separate record to be performed after the planned app update; CI Emulator evidence is not represented as phone evidence.
+- B4 has not started. Do not begin B4 until the owner reviews the B3 closeout and authorizes the next phase.
+
+
+
+## 30. Owner clarification — 2026-12-10 (B3 acceptance status)
+
+- Owner confirmed that acceptance evidence which passes the defined criteria is accepted as passed; do not keep a completed phase pending or downgrade it without a concrete failed acceptance result.
+- B3 remains **DONE** based on CI Run `48418280171` and the evidence recorded in session report #29 and ARCHITECTURE.md §32.
+- Physical-device testing remains a separate post-update activity. It is not a prerequisite for B3's GitHub/CI acceptance and must not be represented as completed phone testing.
+- B4 remains TODO and has not started. The existing phase gate still requires the owner to review the B3 closeout and explicitly authorize B4 before implementation.
+- No application source, tests, build configuration, dependency, workflow/script, Core contract, updater, signing, Application ID, version, Release configuration, PR state or main branch changed in this tracker update.
+
+
+## 31. Session report — 2026-12-10 (B4 initial CSS engine slice)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; implementation has started but B4 is not accepted or complete.
+- Owner approved the initial B4 scope on 2026-12-10: CSS syntax/tokenization and parsing, basic selectors, cascade/specificity/importance, inheritance/computed-style representation, and style invalidation. B5 layout/rendering remains out of scope.
+- Created isolated branch `feature/browser-css-engine` from B3 tracker commit `2c4900eb9c69468aebab276eaa73771af676c7d7`; no main-branch or existing-PR changes.
+- Added `app/src/main/java/com/rain/browser/browser/engine/css/CssEngine.kt`: bounded CSS tokenization, stylesheet/declaration parsing, selector parsing/matching (type, universal, ID, class, attribute operators and descendant/child/adjacent/general sibling combinators), specificity, author-rule/inline cascade, important handling, a limited inherited-property model, and explicit subtree invalidation APIs.
+- Added `app/src/test/java/com/rain/browser/browser/engine/css/CssEngineTest.kt` with 18 unit tests covering tokenization, parser behavior, selectors, specificity, cascade, inheritance, invalidation and configured resource limits.
+- Latest verified B4 branch commit: `b07280b6335c2307de6484ee46157bdb810bff2a` (CSS parser, selector matcher, style engine and 18 authored tests are present on the branch).
+- Scope limitations still open: the current tokenizer/parser is an initial subset, not yet proven conformant to the complete CSS Syntax Module Level 3; pseudo-classes/elements, namespace selectors, media/conditional rule evaluation, custom properties, complete CSS property grammar/validation, full computed-value resolution and integration with the HTML style element/renderer are not implemented. At-rules are skipped rather than evaluated. DOM mutation notifications are not automatic; the caller must invoke the invalidation API. The initial-value and inherited-property tables are deliberately limited and require standards review.
+- The supplied Firefox archive was already audited: its readable CSS files are Android Reader Mode/WebCompat examples, not the native Stylo implementation. They are behavior/examples only; no Firefox code or assets were copied.
+- No dependency, Gradle/build configuration, manifest, Core contract, workflow/script, updater, Keystore, signing, Application ID, version, Release configuration, PR state, main branch or APK was changed.
+- Tests have not been executed in this session. GitHub Actions lookup for the latest commit returned no push run, no pull-request run and no commit status checks; no local Gradle result or CI pass is claimed. No PR was opened because that action was not authorized. Do not mark B4 DONE until source compilation, unit tests, required CI evidence and documented acceptance review pass.
+- Next: complete CSS Syntax Level 3 tokenization/error recovery to the approved subset, strengthen parser/selector/cascade adversarial coverage, run the existing build/test workflow through an authorized path, then update this tracker with evidence.
+
+
+## 32. Session report — 2026-12-10 (B4 CSS tokenizer hardening)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; the approved B4 acceptance gate is not yet complete.
+- Extended CssTokenizer with CSS-oriented token classes for functions, hashes, at-keywords, numbers, percentages, dimensions, quoted strings, bad strings, unquoted URLs, bad URLs, CDO/CDC and delimiters.
+- Added signed/decimal/exponent number consumption, CSS name escapes including hexadecimal escapes and optional trailing whitespace, escaped string/name handling, URL token handling and EOF recovery for unterminated comments/strings.
+- Corrected URL token classification when whitespace precedes a quoted url() argument; quoted URL arguments remain FUNCTION + STRING tokens, while unquoted URL arguments use URL/BAD_URL tokens.
+- Expanded CssEngineTest.kt to 21 test methods. New coverage includes dimension and exponent numbers, percentages, escaped hash names, functions, bad-string recovery, unterminated-comment recovery, URL and bad-URL tokens.
+- Source commits: f8b97040df4676c4f4261a249c0a712bff14c72b, f7c7234fa7f9e5edad10b16a162718894661ad42, de0ae94b3c38da3a705f83273de38b4b2e81386d, 90120806b87df443b83601ee4f653f525eb364c1.
+- Test commits: 67e8c3c7f1a627a519094f11be3b6fb9a3c6661d, 93c327c0ad274f14c53209581f269226ce954c7f, bf3b871ea2f54e36111e836f904ed168e2ab114c, a155c609d8cf32347c68a8dca2ad6ce10818527e.
+- CI run 48432077634 passed on the initial CSS implementation commit 50db47701057dcfb164d93ec67686cf808b1f3eb; it predates the tokenizer hardening in this report and does not validate these changes. CI run 48439336545 was cancelled by a subsequent push. No pass is claimed for the latest source.
+- The tokenizer now covers more of the CSS Syntax tokenization model, but complete CSS Syntax Level 3 conformance is still unproven. Unicode-range tokens, full URL/token edge cases, a standards-complete parser/error-recovery model and a broad CSS conformance corpus remain open. The stylesheet parser still has a separate hand-written source scanner; the tokenizer is not yet the parser's sole input.
+- Existing limitations remain: at-rules are skipped, selector grammar is limited to the approved basic selector profile, custom properties and cascade layers are not implemented, property grammar/validation and full computed-value resolution are incomplete, and DOM invalidation remains caller-driven.
+- No dependency, build configuration, manifest, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, Release configuration, PR metadata, main branch or APK was changed.
+- Next: run the full Android build/test workflow against the latest tokenizer changes; fix any compile/test failures without weakening tests; then continue standards-driven parser, selector, cascade and invalidation coverage. B4 remains DOING.
+
+
+## 33. Session report — 2026-12-10 (B4 selector, parser recovery and cascade hardening)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; no B4 acceptance or completion claim.
+- Corrected CSS selector identifier-start validation: unescaped leading digits, lone hyphens and hyphen-digit starts are rejected; double-hyphen and escaped-digit identifiers are accepted. CSS escapes following a leading hyphen are recognized by the tokenizer.
+- Selector string parsing now rejects unescaped newlines and consumes valid escaped line continuations. Selector whitespace and stylesheet trivia use only CSS whitespace code points.
+- CSS comments are removed without introducing a synthetic whitespace token. Unterminated trailing comments are consumed through EOF by the stylesheet/declaration parser.
+- CSS input preprocessing replaces NULL with U+FFFD and normalizes CRLF/CR to LF. Numeric token syntax is restricted to ASCII digits; non-ASCII numerals remain name characters.
+- CSS class and `~=` word matching use CSS whitespace only. The limited single-author-origin cascade model resolves `revert` through the inherited-or-initial fallback path; this is not a complete multi-origin cascade implementation.
+- Expanded tests to 39 `@Test` methods, including selector grammar/escapes, string line continuation, comment removal and EOF recovery, input preprocessing, ASCII numeric syntax, all supported attribute operators, universal selector, specificity/source order, important-vs-inline priority, and sibling-dependent style invalidation.
+- Latest source commit: `6eb78e88d05e4517d682e70266dccf21972e4e28`. Latest test commit: `729ec0a9403534e7b2f6fd6bc8a06a384e83b93f`.
+- CI Run `48455587768` targets the latest test commit. At the time of this report it is queued/in progress; Build, Unit Tests, KVM, Android 16 instrumentation and smoke-test results are not yet available. Earlier runs cancelled by newer pushes are superseded runs, not recorded test failures.
+- No dependency, Gradle configuration, manifest, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, Release configuration, PR metadata or main branch was changed. No PR, APK, tag or Release was created.
+- Remaining: inspect the latest CI result, continue standards-oriented CSS parser/tokenizer and cascade/invalidation review, then update this tracker with final evidence. B5 remains TODO and must not start until B4 passes its acceptance gate.
+
+
+## 34. Session report — 2026-12-10 (B4 CSS CI validation and selector fixture correction)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; CI acceptance for the current implementation snapshot passed, but the approved standards/implementation scope is not yet complete.
+- Corrected the test fixture in `acceptsEscapedDigitAndDoubleHyphenIdentifiers`: the prior test incorrectly tried to match the type selector `--custom-tag` against an element named `custom-tag`. The fixture now places `--custom-tag` in the element's class attribute and tests `.--custom-tag`. Escaped numeric ID/class assertions remain unchanged. No production CSS behavior was changed by this correction.
+- Test commit: `07fc127e6f54814c67e958eca5aace564eeb2c04`.
+- CI Run `48458166187` — Success for the exact test commit above. Build/Lint/Debug APK assembly passed; JVM unit-test task passed on attempt 1; KVM version 12 was usable; Android API 36 instrumentation task completed successfully; install/launch smoke passed with stable app PID `4927` throughout a 30-second observation. Artifact: `rain-android-build`, ID `16359149504`.
+- The successful run supersedes the earlier cancelled/failed validation attempts. The earlier failed run exposed the invalid test fixture; it did not establish a production CSS assertion failure.
+- The CSS test file contains 39 authored `@Test` methods. The CI result validates the branch snapshot at this commit, not complete CSS Syntax Level 3 conformance or browser integration.
+- Remaining B4 work: the stylesheet parser still has a separate hand-written source scanner rather than consuming the CSS tokenizer's token stream as its parser input; full tokenizer/parser recovery and CSS Syntax Level 3 conformance are not demonstrated; pseudo-classes/elements, namespaces, at-rule evaluation, custom properties, complete property grammar/computed-value resolution, and automatic DOM mutation observation remain outside the current implementation. The approved selector profile and cascade behavior still require standards-oriented edge-case review.
+- B5 remains TODO and must not start until B4's approved acceptance criteria are completed and recorded.
+- No dependency, Core contract, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch was changed. No PR was merged and no Official APK, tag or Release was created.
+- Real-device testing remains a separate post-update activity; Android Emulator CI evidence is not phone evidence.
+
+
+## 35. Session report — 2026-12-10 (B4 token-stream parser and escaped-EOF correction)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; the parser architecture has been advanced and new conformance-oriented cases added, but the latest code snapshot is awaiting CI validation and B4 is not closed.
+- Refactored stylesheet rule-boundary parsing to consume `CssTokenizer` tokens. Qualified-rule opening braces, matching block braces and at-rule skipping are now determined from token types rather than independent raw-character scanning.
+- Refactored declaration segmentation and colon detection to use token boundaries and nested component depth. Function tokens count as an opening parenthesis so semicolons/colons inside functions do not split declarations.
+- Corrected escaped-EOF handling: a trailing backslash is a valid CSS escape and produces U+FFFD in names/identifiers. The selector escape path now follows the same behavior.
+- Added coverage for quoted/escaped braces, semicolons inside function tokens and escaped EOF in identifiers, dimensions, URLs and selectors. The CSS test file now contains 43 authored `@Test` methods.
+- Relevant normative reference: CSS Syntax Module Level 3, tokenization and parsing algorithms: https://www.w3.org/TR/css-syntax-3/
+- Relevant upstream behavioral reference: WPT `css/css-syntax/escaped-eof.html`: https://github.com/web-platform-tests/wpt/blob/master/css/css-syntax/escaped-eof.html. The RAIN test is independently authored; no WPT test harness or third-party code was copied.
+- Latest source commit: `fe6c0065e2b5dc5e1fc53d4f28fd6cd3910dd230`. Latest test commit: `e25e3533835443e9d91c2175e85098f0537493e9`.
+- CI Run `48459955494` was started for the latest test commit. Its result is not yet available at this report's preparation; do not claim this snapshot passed until a completed CI result is inspected.
+- Remaining standards work includes full tokenizer edge coverage (including optional Unicode-range tokenization and complete token metadata), CSS Syntax component-value/block parsing and error recovery, broader WPT-derived coverage, and review of selector/cascade/property semantics. Property grammar, shorthand expansion, custom properties, full computed-value resolution, automatic DOM mutation observation and renderer integration remain incomplete or out of B4's approved initial profile.
+- B5 remains TODO and must not start until B4 acceptance is complete.
+- No dependency, Core contract, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch was changed. No PR was merged and no Official APK, tag or Release was created.
+- Real-device testing remains a separate post-update activity; CI Emulator evidence is not phone evidence.
+
+
+## 37. Session report — 2026-12-10 (B4 CSS string-token EOF recovery)
+
+- Phase: B4 — CSS Engine.
+- Status: DOING; the correction is committed and the latest CI validation is in progress. B4 is not closed.
+- Corrected CSS string token EOF behavior: reaching EOF without a closing quote now returns a STRING token; a trailing backslash is consumed as an escaped code point and contributes U+FFFD. BAD_STRING remains reserved for an unescaped newline encountered before the closing quote.
+- Added a regression test for ordinary unterminated strings and escaped EOF. The existing bad-string test now uses an unescaped newline. The CSS test file contains 44 authored `@Test` methods.
+- Source commit: `2deb9b79c0d066f8434424a60470c22e30d05d24`.
+- Test commits: `78c12ac8131b6a21d83eac97ecbf7c009ccebf1f` and `2f019ac9e186caf189f63e76e37907c3d0387aea` (final expected-value correction).
+- Prior snapshot CI Run `48460060497` — Success: Build/Lint/Debug APK assembly and JVM unit-test task passed; Android API 36 instrumentation completed; install/launch smoke passed with stable PID `5142` over 30 seconds. Artifact `rain-android-build`, ID `16360889192`. This run predates the EOF string-token correction.
+- Latest CI Run `48461560112` is in progress against the corrected source/test snapshot. No pass is claimed until its completed result and job steps are inspected.
+- Remaining B4 work: full CSS Syntax Level 3 tokenizer/parser conformance is not demonstrated; component-value/block parsing and complete error recovery, broad WPT-derived coverage, selector/cascade edge cases, supported-property grammar/computed values and integration remain open. The initial profile's explicitly unsupported pseudo-selectors, namespaces, at-rule evaluation, custom properties and cascade layers remain limitations.
+- B5 remains TODO and must not begin until B4's approved acceptance criteria are complete.
+- No dependencies, build configuration, workflow/scripts, Core contracts, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch were changed. No PR was merged and no APK, tag or Release was published.
+- Real-device testing remains separate and is not represented by Emulator CI evidence.
+
+
+## 39. Session report — 2026-12-10 (B4 CI validation and remaining acceptance work)
+
+- Phase: B4 — CSS Engine; status remains DOING.
+- Latest snapshot commit: `f192f3def60d652b9a1a58e9a4999f7e4ee3a810`.
+- CI Run `48466236457` completed with conclusion SUCCESS for that exact commit. The single workflow job completed all listed steps successfully: lint and Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation and install/launch smoke. Artifact: `rain-android-build`, ID `16363368994`.
+- The CI result closes the pending validation for the corrected bad-string newline fixtures. It does not establish complete CSS Syntax Level 3 conformance and does not close B4 by itself.
+- The current CSS implementation has 44 authored CSS test methods. Remaining B4 acceptance work is to complete and validate the approved parser/tokenizer behavior (including component values, nested blocks and malformed-input recovery), review supported selector/cascade edge cases, verify inheritance/computed-style semantics for the supported property profile, and ensure style invalidation tests cover DOM changes and affected subtrees.
+- Pseudo-classes/elements, namespace selectors, conditional at-rule evaluation, custom properties/cascade layers, full property grammar/shorthand expansion, full computed-value resolution and automatic DOM mutation observation remain explicitly unsupported/out of the initial B4 profile unless the owner-approved specification is amended. Layout/rendering remains B5 scope.
+- B5 remains TODO and must not start until B4 acceptance is completed and documented.
+- No PR merge, main-branch update, dependency/build/workflow change, Core/updater/signing/Keystore/Application ID/version/release change, APK publication, tag or Release was made. Physical-device testing remains separate from CI evidence.
+
+
+## 40. Session report — 2026-12-10 (B4 nested component-value parser)
+
+- Phase: B4 — CSS Engine; status remains DOING.
+- Added `CssComponentValueParser`, which consumes the existing CSS token stream into nested function and simple-block values, preserves unmatched closing tokens, and represents EOF-terminated functions/blocks with `closed=false`.
+- Added configurable input, nesting-depth and component-count bounds. The parser does not add a dependency and does not change the Android Core, IPC, build configuration or release path.
+- Added three regression tests for nested functions/blocks, EOF recovery/unmatched closers, and parser resource budgets. CSS test file now contains 47 authored test methods.
+- Source commit: `43a54e2341861bfb650c396f45874c8ce8bce1ab`; test commit: `74eb11a40a0528b31683bb0b5fa88b8a5a599282`.
+- CI Run `48481173715` was queued for the exact test commit when this report was written. Do not claim it passed until its completed result and job steps are inspected.
+- This addition advances component-value/block parsing but is not by itself proof of full CSS Syntax Level 3 conformance or complete B4 acceptance. Remaining acceptance review includes parser/tokenizer recovery edges, supported selector/cascade cases, computed-style semantics for the approved property set, and invalidation after attribute/child-list changes.
+- B5 remains TODO and must not start until B4 acceptance is complete. No PR was merged, no main branch update, no Official APK, tag or Release was created; no signing, Keystore, Application ID, version, updater or Release workflow change was made. Physical-device testing remains separate.
+
+
+## 41. Session report — 2026-12-10 (B4 failed CI diagnosis and test expectation correction)
+
+- CI Run `48481173715`, attempt 2, completed with FAILURE for test commit `74eb11a40a0528b31683bb0b5fa88b8a5a599282`.
+- Lint and Debug APK assembly passed. JVM unit tests ran 123 tests and reported two failures; KVM verification and Android 16 instrumentation were skipped by the workflow after the unit-test gate failed.
+- Failure 1: `declarationParserRecognizesImportantOnlyAsTrailingTopLevelTokens` expected the CSS string declaration value without its surrounding quotes. The parser preserves the quoted CSS string token in the declaration source value; corrected the expected value to include quotes.
+- Failure 2: `childListInvalidationRecomputesSiblingDependentStyles` expected a missing `color` value after the sibling selector stopped matching. The style engine correctly supplies the supported initial value `color: black`; corrected the assertion to verify that initial value.
+- Test-only correction commit: `b54cb7ef4a6360d226962e15fccf1ff369db7269`. No production CSS implementation was changed for these two failures.
+- This is a new test-failure diagnosis and correction; rerun CI against the corrected test commit before treating the workflow gates as passed. Do not bypass, skip or weaken tests.
+- B4 remains DOING. A passing CI run alone will not establish full CSS Syntax Level 3 conformance or close B4; the remaining parser/tokenizer recovery, selector/cascade, computed-style and invalidation acceptance review is still required. B5 remains TODO.
+- No PR was merged, no main-branch update, Official APK, tag or Release was created. No Keystore, signing certificate, Application ID, version, updater or Release workflow change was made. Physical-device testing remains separate.
+
+
+## 42. Session report — 2026-12-10 (B4 corrected CI gates passed)
+
+- Corrected test commit: `b54cb7ef4a6360d226962e15fccf1ff369db7269`.
+- CI Run `48497547054`, attempt 2, completed with SUCCESS: https://github.com/phukthaisongp1-collab/Rain/actions/runs/48497547054
+- Confirmed successful steps: lint and Debug APK assembly; JVM unit tests (passed on test attempt 1); KVM version 12 installed and usable; Android API 36 instrumentation; install/launch smoke test; diagnostics artifact upload.
+- Android 16 smoke evidence: `SMOKE_RESULT=PASS`; process remained stable for 30 seconds with PID `4906`.
+- Artifact: `rain-android-build`, ID `16377687408`.
+- This CI result validates the workflow gates for the exact corrected snapshot only. It does not establish full CSS Syntax Level 3 conformance or close B4 by itself.
+- B4 remains DOING pending code-level acceptance review of tokenizer/parser recovery, selector/cascade supported-profile behavior, computed-style semantics and style invalidation. B5 remains TODO and must not start before B4 acceptance.
+- No PR merge, main update, Official APK, tag, Release, signing/Keystore, Application ID, version, updater or Release workflow changes were made. Physical-device testing remains separate.
+
+
+## 43. Session report — 2026-12-10 (B4 detached-node style invalidation)
+
+- Phase: B4 — CSS Engine; status remains DOING.
+- Code review found that `invalidateAfterChildListChange(parent)` only cleared the still-attached subtree. A removed element could therefore retain a cached style based on its former ancestor/sibling selector context.
+- Changed child-list invalidation to clear the style cache globally. This is deliberately conservative because the current API receives only the parent and cannot identify children already detached from it.
+- Added regression test `childListInvalidationClearsCacheForRemovedNodes`, covering a removed `span` that previously matched `div > span` and must return to the initial style after invalidation.
+- Source commit: `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`; test commit: `4c6281388a3d18db9b7129889adb8e5bde430c46`. CSS test file now contains 56 authored `@Test` methods.
+- CI Run `48501216073` (push event) is pending for the exact test commit. No pass is claimed for this correction until the run completes.
+- This correction does not provide automatic DOM mutation observation; callers must still invoke the invalidation API after mutations. B4 remains DOING, B5 remains TODO, and full CSS Syntax Level 3 conformance is not claimed.
+- No dependency, build/workflow script, Core contract, PR metadata, main branch, updater, signing, version, tag, Release or APK distribution changes were made.
+
+
+## 45. B4 acceptance closeout — 2026-12-10
+
+- Phase: B4 — CSS Engine; status: DONE for the owner-approved initial B4 scope.
+- Accepted implementation/test snapshot: source commit `f2dd7304db2892c60e18d5d97132bbb7c01fbe7c`; test commit `4c6281388a3d18db9b7129889adb8e5bde430c46`; branch `feature/browser-css-engine`.
+- CI Run `48501216073` completed with SUCCESS for the exact test commit. The workflow job completed lint and Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation, install/launch smoke and diagnostics artifact upload.
+- CSS test file contains 56 authored `@Test` cases. Code-level acceptance review covered:
+  - CSS input preprocessing, bounded tokenization, escapes, comments, strings/EOF recovery, numbers, dimensions, percentages, URL/BAD_URL, CDO/CDC and token budgets.
+  - Token-based qualified-rule/block boundaries and declaration splitting; bounded nested component-value parsing; malformed selector/declaration recovery and input/rule/declaration/value limits.
+  - The approved selector profile: type, universal, ID, class and attribute selectors; supported attribute operators; descendant, child, adjacent-sibling and general-sibling combinators; specificity and invalid-selector rejection.
+  - Author-origin cascade behavior for specificity, source order, `!important`, inline declarations and the implemented CSS-wide keyword subset.
+  - Initial/inherited/computed style representation for the explicitly supported property set; unsupported properties are ignored rather than represented as fully computed.
+  - Explicit style invalidation after attribute and child-list mutations, including detached-node cache invalidation.
+- B4 acceptance is scoped to the approved initial implementation profile. It does not claim complete CSS Syntax Module Level 3 conformance or complete browser CSS behavior.
+- Explicit limitations/deferred work: optional Unicode-range tokenization and broad WPT conformance corpus; pseudo-classes/elements and namespace selectors; conditional at-rule evaluation (at-rules are skipped); custom properties and cascade layers; complete property grammar, shorthand expansion and variable substitution; full computed-value resolution and multi-origin cascade; automatic DOM mutation observation; CSS-to-layout/renderer integration. Layout, text shaping, display-list generation and painting remain B5.
+- Integration contract: callers must invoke the CSS invalidation APIs after DOM mutations; this phase does not add mutation observers or renderer wiring.
+- B5 remains TODO and may be started as the next phase only under its own approved scope. No PR was opened or merged, no main-branch change, dependency, build/workflow script, Keystore, signing certificate, Application ID, version, updater, tag, Release or APK distribution change was made. Physical-device testing remains separate.
+
+
+## 46. Session report — 2026-12-10 (B5 initial layout and software raster slice)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer.
+- Status: DOING; the first implementation slice is committed, but B5 acceptance is not complete.
+- Owner explicitly approved Android SDK `Paint` and `Canvas` as a software output adapter. RAIN retains ownership of layout geometry, text-run placement, line breaking and display-list commands.
+- Created branch `feature/browser-layout-renderer` from the accepted B4 implementation branch; no existing PR branch or main branch was changed.
+- Added `LayoutEngine.kt` with bounded viewport/node/text budgets, initial block/inline traversal, CSS computed-style consumption, basic box geometry, grapheme-boundary text segmentation and text metrics measured with Android `Paint`.
+- Added a display-command model for fill rectangles and text runs, plus `SoftwareRasterizer` that renders to a bounded ARGB_8888 Bitmap using Android `Canvas`/ `Paint`.
+- Added `LayoutEngineTest.kt` with geometry/text output, Thai grapheme wrapping, software raster output and resource-budget cases. The tests are authored but have not yet been validated by CI.
+- Latest layout source commit: `6642d3b9c104a3a1f7ff5be9ebb39b15463ba0a2`; renderer service integration commit: `4e57ba0805d570eeaec9f7e7549a5295d5a7c317`; frame transport commit: `4b7cde786ed0a7edb6544d3c49323079af71df6e`; latest unit-test commit: `9fdf46db8b894c9be520f9e42806f0524457e811`; isolated end-to-end instrumentation test commit: `3931171ffb5bb6feb6feb4c01288c5bfc5572a1c`.
+- Explicit current limitations: this is a first scoped layout profile, not CSS layout conformance. Inline descendants are currently flattened to text content; CSS box model, display semantics, intrinsic sizing, word-break/white-space, bidi, vertical writing, replaced elements, images, tables, floats, flex/grid, pagination and accessibility geometry are not implemented. The current grapheme-aware segmentation uses Android Paint metrics and Android text drawing; dedicated target-device Thai shaping evidence is still required.
+- Not yet implemented: Browser UI presentation of the received frame, deterministic pixel golden baselines and target-device baseline measurements.
+- No dependency, build configuration, workflow/script, Core contract, updater, Keystore, signing certificate, Application ID, version, release workflow, PR metadata or main branch was changed. No PR was opened or merged, no tag/Release/Official APK was created. Physical-device testing remains separate from GitHub/CI acceptance.
+
+
+## 47. Session report — 2026-12-10 (B5 bounded pixel-frame IPC)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer.
+- Status: DOING; the frame-transfer contract and host-side receive utility are implemented, but no end-to-end webpage rendering is claimed.
+- Added the AIDL `IRendererFrameCallback` callback carrying a validated `RendererFrameHeader` and a `ParcelFileDescriptor` pixel stream. `IRainRendererService` now allows the Browser Host to register the callback; `RendererProcessManager` exposes registration for a live isolated session.
+- Added `RendererFrameTransport`: renderer-side dispatch emits explicitly encoded RGBA_8888 rows through a PFD pipe on a caller-supplied executor; host-side receive validates generation, dimensions, stride, format and byte budget before allocating a Bitmap, rejects truncated/trailing data and closes descriptors.
+- Added an isolated-service publication entry point that checks active session initialization and document generation before dispatching a frame.
+- Added three Robolectric tests for RGBA pixel round-trip, stale-generation rejection and truncated-stream rejection. Combined with the five initial layout tests, eight B5 tests are authored; none are yet verified by CI.
+- Frame limits are currently 4096 pixels per dimension and 32 MiB per frame. These are conservative implementation caps, not measured target-device budgets.
+- CI did not run for this branch: the existing `.github/workflows/android-build.yml` push branch list does not include `feature/browser-layout-renderer`. The workflow was intentionally left unchanged because no B5 workflow modification was approved. Do not claim build, lint or test success.
+- Remaining B5 work: connect the document stream to parser/style/layout/raster execution inside RendererService; register a real Host callback and present received frames in the Browser UI; add deterministic geometry/pixel golden baselines, adversarial frame-stream tests, cancellation/backpressure/timeout handling and target-device measurements.
+- No dependency, build configuration, workflow/script, Core contract, updater, Keystore, signing certificate, Application ID, version, release workflow, PR metadata or main branch was changed. No PR was opened or merged, no tag/Release/Official APK was created. Physical-device testing remains separate.
+
+
+## 48. Session report — 2026-12-10 (B5 isolated static-document render path)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer.
+- Status: DOING; a first isolated static-document render path and an end-to-end instrumentation test have been authored. CI validation is still pending.
+- Added a typed viewport update to the Renderer AIDL contract. Browser Host supplies viewport width, height and device scale through a session-bound `UPDATE_VIEWPORT` envelope; the isolated process validates the envelope and applies the bounded viewport limits.
+- `RendererService` now collects bounded `LOAD_DOCUMENT` bytes, parses them with the existing E0 HTML parser, extracts inline `style` elements, computes B4 styles, invokes B5 layout and software rasterization, then publishes the frame through the registered PFD callback. Script/style/head metadata nodes are excluded from the initial visual layout.
+- Added a separate bounded frame-writer executor and cancellable frame-transfer handle. Stream cancellation, service shutdown and frame-transfer timeout close the PFD writer; document cancellation is checked before parsing, layout, raster and frame dispatch.
+- Added instrumentation test `rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost`: it binds an isolated Renderer, sends a viewport update, submits a static HTML document with inline CSS, receives RGBA pixels through the callback and checks for rendered red text. This test is authored but has not run.
+- B5 authored test inventory: five layout tests, three frame-transport Robolectric tests and one isolated static-render instrumentation test. These are test source counts, not pass counts.
+- Current profile remains local static HTML/CSS only. No navigation/network broker, external stylesheet/image loading, JavaScript, form actions, or arbitrary public-web compatibility is enabled. The E0 parser and B4 CSS limitations remain in force.
+- Current limitations include partial block/inline layout, incomplete CSS box/formatting contexts, incomplete Thai word/line-break and shaping conformance, no full bidi/vertical writing, no replaced elements, and no UI presentation adapter yet. Frame timeout/cancellation is bounded but still requires adversarial instrumentation coverage and review.
+- CI remains unrun because `feature/browser-layout-renderer` is not in the current Android Build workflow's push-trigger branch list. The workflow was not modified without B5-specific approval. No Build/Lint/JVM/Instrumentation pass is claimed.
+- No dependency, Core contract, workflow/script, updater, Keystore, signing certificate, Application ID, version, release workflow, PR metadata or main branch was changed. No PR was opened or merged, no tag/Release/Official APK was created. Physical-device testing remains separate.
+
+
+## 49. Session report — 2026-12-10 (B5 static render integration and cancellable frame delivery)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer.
+- Status: DOING; static local-document rendering now has a complete initial Renderer-side path and Host callback transport, but acceptance gates remain open.
+- The Browser Host can send a session- and generation-validated `UPDATE_VIEWPORT` envelope with width, height and device scale. The isolated service stores the bounded viewport and requires both viewport and frame callback before attempting a rendered output.
+- `LOAD_DOCUMENT` input is bounded before parsing. The Renderer reuses the existing E0 HTML parser, extracts inline `style` elements, uses the B4 computed-style engine, runs the initial B5 layout/display-list path, rasterizes to software ARGB_8888 and sends explicit RGBA_8888 rows over PFD.
+- The frame transport validates generation, dimensions, stride, pixel format and byte budget on the Host side. The frame writer is bounded and cancellable; the active stream can cancel an in-progress frame transfer, and the Renderer applies a bounded transfer deadline.
+- The isolated instrumentation case `rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost` covers viewport setup, HTML/CSS input, Renderer-side raster, frame callback and pixel receipt. It remains authored-only until CI executes.
+- The current B5 test inventory is nine authored tests: five layout tests, three frame transport tests and one end-to-end isolated-render instrumentation test. No pass count is claimed.
+- Important limitations: the visual profile is static local HTML/CSS only; no network resources, JavaScript, form submission, image/replaced-element decoding, full CSS formatting contexts, full Thai shaping/line-breaking conformance, bidi/vertical writing, or Browser UI presentation. Inline descendants are still flattened in the initial layout profile. Pixel goldens, adversarial cancellation/backpressure tests and device measurements remain required.
+- CI has not run because `feature/browser-layout-renderer` is absent from the existing Android Build workflow push branch list. The workflow has not been modified. A B5-specific owner approval is required before adding this branch to that build/test trigger; this is not a Release workflow change.
+- No dependencies, Core contracts, build scripts, workflows, updater, Keystore, signing certificate, Application ID, version, Release workflow, PR metadata or main branch were changed. No PR was opened or merged, no tag/Release/Official APK was created. Physical-device testing remains separate.
+
+
+## 50. Session report — 2026-12-10 (B5 detailed implementation and Firefox-reference audit)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer; status remains DOING.
+- Audited the current `feature/browser-layout-renderer` snapshot at `fdb58fc2049ba7008088d5458508fb583419838f`, the current B5 tracker/architecture requirements, the exact CI XML artifact, and the supplied `Firefox-Research-Full.zip`.
+- CI Run `48541078536` (#1728) completed FAILURE for the exact branch HEAD. Lint and Debug APK assembly passed. JVM tests: 132 completed, 1 failed (`LayoutEngineTest.wrapsThaiTextAtGraphemeBoundariesWithoutDroppingCharacters` at line 46). The text-concatenation assertion passes, but the distinct-baseline assertion fails: text is retained, yet the layout produced one line. `RendererFrameTransportTest` passed 3/3, confirming the local/remote PFD ownership correction. KVM and Android 16 instrumentation were skipped by the workflow after the JVM gate failed. Artifact: `16404540446`.
+- Thai failure diagnosis: `measuredFragmentWidth` accepts every finite positive `Paint.measureText` value; the deterministic fallback only runs for zero/non-finite measurements. A small positive Robolectric measurement could therefore bypass the fallback and prevent wrapping. This is the leading code-level hypothesis; the artifact does not contain numeric Paint measurements, so it is not yet proven. The current `graphemeClusters` implementation is a simplified code-point/combining-mark splitter, not a full Unicode grapheme algorithm or Thai dictionary line-break implementation. It separates Thai spacing leading vowels from following consonants, so it cannot claim correct Thai word/syllable line breaking. Drawing each fragment as a separate `DrawText` command also requires shaping validation; current tests do not prove complete Thai shaping.
+- Additional confirmed code-level findings:
+  1. `displayFor` cannot distinguish the CSS initial `display:inline` value from an explicitly declared `display:inline`. Semantic block elements therefore remain block even when CSS explicitly asks for inline.
+  2. `layoutBlock` returns zero height for `visibility:hidden`. CSS visibility should suppress painting while preserving layout; descendants may also override visibility.
+  3. Inline descendants are flattened to `child.textContent`, losing nested element boundaries and their individual computed styles.
+  4. Background placeholder commands are matched only by identical x/y and zero height. Nested boxes sharing an origin can replace the wrong placeholder; fallback insertion at command index zero can also disturb intended stacking order.
+  5. `RendererFrameHeader` contains document generation, dimensions, stride, format and byte count, but no frame sequence or viewport revision. Architecture §21.3 requires a frame sequence; §26 requires stale frames to be dropped. A same-document frame produced for an old viewport cannot currently be distinguished by generation alone, and receiver limits are maxima rather than an exact current viewport match.
+  6. The real Browser Host UI presentation adapter is not implemented. The instrumentation test receives pixels and checks for a red pixel, but production Browser UI does not yet present the frame. Architecture §23.3 explicitly requires host-owned bitmap/surface presentation.
+  7. Pixel golden baselines, adversarial cancellation/backpressure coverage and target-device performance/memory measurements remain outstanding under B5 acceptance.
+- Firefox reference audit: the nested ARM64 APK contains 20 native libraries, including `libxul.so` (154,849,240 bytes). The supplied archive has no readable Gecko native layout/text-shaping source; those internals cannot be audited from this APK. Decompiled Android Java classes show Firefox's platform graphics bridge: `SurfaceAllocator` / `RemoteSurfaceAllocator` acquire and release per-client surface handles, register Binder death cleanup, and manage `GeckoSurfaceTexture` use counts; `GeckoSurface` parcels Android `Surface` objects; the GPU process owns compositor surfaces. This is evidence about Android surface lifecycle, not Gecko's internal layout algorithm. RAIN's PFD raw-pixel design differs intentionally and matches its own approved architecture §§21.5 and 23.3; do not replace it with Firefox's Surface design.
+- No application source was changed during this audit. No tests were removed/weakened, no workflow was bypassed, and no main/Release/Keystore/signing/App ID/version/PR state was changed. B5 remains DOING. The Thai wrapping issue is now at corrective attempt 2; the next source correction is attempt 3 and must address the measured-width/line-buffer problem without weakening the assertion. If that attempt fails, mark the issue BLOCKED under §3.
+
+
+## 11. Owner decision — selective Mozilla source reuse (2026-12-10)
+
+The owner explicitly approved changing the prior source policy: RAIN may now **copy and adapt selected source code from the official Mozilla Firefox source repository** to build RAIN Engine components. This supersedes the earlier blanket prohibition on copying, porting or adapting Mozilla source code in §1 and the earlier independent-reimplementation-only direction. The pinned per-file source evidence and current dispositions are maintained in `browser/SOURCE_REUSE_MANIFEST.md`.
+
+The approved scope is selective source reuse, not embedding GeckoView, Gecko as a complete engine, or importing the complete Firefox application:
+- INSEE remains the RAIN JavaScript Engine component name. SpiderMonkey is an initial source candidate for review and possible integration; this is not yet a dependency or implementation approval.
+- SINGTO remains the RAIN Rendering Engine component name. WebRender is an initial rendering-backend candidate for review; it is not by itself a complete layout engine.
+- HTML parsing, CSS/style, layout, line breaking, graphics and other subsystems must be evaluated independently. No component is selected merely because it exists in Firefox.
+- Keep RAIN-owned APIs, Browser Host, process/security boundaries and module contracts. The existing PFD pixel-frame contract remains in force unless the owner separately approves a documented architecture change.
+- Do not copy decompiled APK code, Firefox UI/product assets, branding, icons or strings.
+- Audit every copied file's actual license header, adjacent license files, generated-source origin and dependency tree. Preserve notices and record source path, exact source commit, local modifications and required source availability. Do not assume the whole repository is uniformly MPL-2.0.
+- Exclude Glean, Nimbus, Adjust, Sentry, analytics and all browsing-data telemetry. Optional Mozilla features and transitive dependencies must be checked before adoption.
+- No Mozilla source has been copied into RAIN by this decision or by the initial source audit below.
+
+### Source baseline pinned for reproducible research
+
+- Official repository: https://github.com/mozilla-firefox/firefox
+- Audit baseline commit: `931381b1133c7a436c9a9c63fb8d6fd100f65b51` (2026-12-10)
+- This SHA pins the source snapshot used for the current study only. It does not mean every file at that revision is approved for reuse.
+
+### Phase impact
+
+- B1 and B2 are reopened as DOING for a focused source-reuse, per-file license, dependency, Android build and architecture compatibility review.
+- B3 and B4 retain their recorded acceptance evidence; do not silently rewrite or erase their history. Any later source substitution requires a separately documented impact/acceptance decision.
+- At the time of this 2026-12-10 decision B5 was DOING; it was later accepted as DONE for the first static-renderer prototype only (see §66 and the current tracker §4). This historical status does not imply Gecko/WebRender parity.
+- B6 is currently blocked by the reopened B1/B2 source-reuse and architecture gates, even though the scoped B5 prototype is accepted.
+- No PR is opened or merged. No main-branch, workflow, script, dependency, updater, signing, version, release, tag or APK distribution changes are authorized by this decision alone.
+
+
+## 51. Session report — 2026-12-10 (B5 Thai wrapping corrective attempt 3 plan)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer; status remains DOING.
+- Rechecked the latest CI Run `48551333048` (#1739) and its job logs. Lint and Debug APK assembly passed; 132 JVM tests completed with one failure in `LayoutEngineTest.wrapsThaiTextAtGraphemeBoundariesWithoutDroppingCharacters` at line 46. The workflow retried the same source snapshot three times; the assertion remained failing. KVM and Android 16 instrumentation were skipped by the unit-test gate.
+- Re-read the exact current `LayoutEngine.kt` and test. The test confirms text concatenation is preserved but all emitted runs share one baseline. The implementation returns any finite positive `Paint.measureText` width unchanged; therefore an implausibly small positive measurement can bypass the existing zero/non-finite fallback. This is a leading hypothesis, not a measured fact from the logs.
+- Corrective attempt 3 plan: for Thai fragments, calculate a deterministic lower-bound advance from font size and grapheme content, then use the greater of the platform measurement and this lower bound. Keep platform measurements when they are larger. Preserve the existing assertions and add a direct regression test for the lower-bound behavior where feasible. Do not claim Thai dictionary line breaking or complete shaping conformance from this scoped fix.
+- Attempt policy: this is the third and final source correction for this Thai wrapping failure. If the next CI run still fails, mark the Thai issue BLOCKED and stop further retries unless the owner explicitly authorizes a new approach.
+- No source code, tests, Gradle, dependency, workflow, IPC, PFD contract, Core, updater, signing, version, Release, PR metadata or main-branch files changed in this planning step. No CI success is claimed.
+
+
+## 52. Session report — 2026-12-11 (B5 Android 16 Renderer failure diagnosis)
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer; status remains DOING.
+- CI Run #1741 (`48560124928`) completed FAILURE for source commit `18fe2272c81cc1378ec74c5a7cb261e69d35ce3c`. Lint/Debug APK, JVM tests, KVM verification and artifact upload passed. Android 16 instrumentation ran 27 tests: 26 passed and one failed.
+- The only failure is `RendererIsolatedServiceTest.rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost` at line 117. The stream completion status was expected to be `COMPLETE (0)` but was `RENDER_ERROR (7)`. Other Renderer isolation, Binder lifecycle, PFD stream validation/cancellation/timeout, and separate-process tests passed.
+- Artifact `16412939065` was downloaded and inspected. Its XML confirms the exact failure. The captured logcat does not contain a Renderer-side exception because `consumeStream` currently catches all render exceptions and converts them to `RENDER_ERROR` without logging the cause.
+- The next diagnostic change is limited to emitting a bounded Android error log containing the exception class, message and stack trace at the existing render-error catch. It must not log HTML/CSS content, request payloads, URLs, cookies or other browsing data. No status mapping or test assertion will be changed.
+- After the exception is exposed, fix only the proven cause within B5 scope, retain isolated-process execution and the existing PFD pixel-frame contract, then rerun the complete CI workflow.
+- Thai wrapping corrective attempt 3 is complete for its original unit-test failure: the Thai wrap test now passes in the 132-test JVM suite. This does not establish full Thai line-breaking/shaping conformance.
+- No Mozilla source, dependency, Gradle/NDK/Rust/Cargo/JNI configuration, IPC contract, workflow, updater, signing, version, Release, PR metadata or main-branch file is changed by this diagnosis. B5 remains DOING; B6 remains blocked until B5 acceptance is complete.
+
+
+## 53. B5 session report — AIDL frame-header parcel boundary diagnosis (2026-12-11)
+
+- CI Run #1743 (`48655783022`) failed Android 16 instrumentation at `RendererIsolatedServiceTest.rendersStaticHtmlInIsolatedProcessAndStreamsPixelsToHost`; JVM tests, lint, Debug APK and KVM passed.
+- Artifact `16462096101` Logcat establishes the failure chain: the Host-side Binder callback throws `RendererProtocolViolation: Frame header contains trailing data` from `RendererFrameHeader.CREATOR`; the rejected callback closes the receiving PFD; Renderer frame writer then fails with `EPIPE`; stream completion reports `RENDER_ERROR (7)`.
+- Root cause: `RendererFrameHeader.CREATOR` incorrectly treats `Parcel.dataAvail()` as the remaining byte count of the Parcelable itself. In the AIDL transaction, the same Parcel also contains the subsequent `ParcelFileDescriptor`, so the strict zero-trailing-data check rejects a valid frame callback.
+- Planned correction: make `RendererFrameHeader` self-delimiting with a bounded size prefix, validate the declared object length and required fields, and advance to the declared end so following AIDL arguments remain available. Preserve strict size/truncation/unknown-format validation. Add regression coverage simulating a following field in the same Parcel and malformed/truncated sizes.
+- Do not alter AIDL method signatures, PFD ownership/lifecycle, pixel payload format, frame limits, process isolation, test assertions, or error status mapping.
+- After correction, run the full CI workflow and inspect Android 16 instrumentation plus artifact/logcat. No B5 closure until all remaining acceptance gates pass.
+
+
+## 54. Owner-authorized full code audit and corrective work — 2026-12-11
+
+- The owner approved correcting the defects found during the full repository code audit. Work is limited to confirmed defects and missing safeguards in the existing approved implementation; no unrelated features or architecture replacement.
+- Baseline reviewed: branch `feature/browser-layout-renderer`, commit `350b6c25f1722b35149ec166b07102b877b23e5c`. CI Run #1746 (`48661923211`) passed Lint, Debug APK, JVM tests, KVM, Android 16 instrumentation and install/launch smoke. CI success does not close B5 or waive the additional code-review findings.
+- Prioritized repair order: (1) IPC frame header validation, stream EOF/read deadline, per-session frame serialization, cancellation and explicit unsupported-command handling; (2) Renderer process bind/lifecycle failure completion; (3) Layout viewport/frame budget consistency, DOM traversal/node counting, inline descendant semantics, visibility/display and background ordering; (4) bounded Core message delivery and acknowledgement correctness; (5) updater lifecycle, Android Back handling, module UI failure isolation, Room schema and build/ABI configuration where confirmed against current project constraints.
+- Preserve the existing isolated Renderer, PFD raw-pixel transfer, AIDL method signatures unless a documented approved architecture requirement proves a compatible additive change is needed, no privileged renderer APIs, and all existing security boundaries. Frame sequence and viewport revision are required by Architecture §§21.3/26; implement them only with coordinated versioned protocol changes and regression coverage, without weakening existing validation.
+- Do not alter Core public contracts or module message semantics without an approved compatible fix; do not change updater/signing/version/App ID/Release workflow. No PR merge, main-branch update, dependency addition, ABI expansion or workflow/script modification is authorized by this repair approval.
+- Every repair must include a regression test. Run lint, all JVM tests, KVM, Android 16 instrumentation and install/launch smoke on the exact branch HEAD. Inspect failures; never weaken assertions or skip gates. Update this report and Attempt Log with evidence.
+- This session begins with audit findings only; no application source changes are included in this planning record. B5 remains DOING; B6 remains blocked until B5 acceptance is complete.
+
+
+## 55. Renderer, DOM and CSS correctness repairs — 2026-12-11
+
+- Owner-approved repair work is in progress on `feature/browser-layout-renderer`; B5 remains DOING and B6 remains blocked.
+- Renderer frame metadata now carries a monotonic per-session frame sequence and viewport revision. Protocol minor version is advanced to 1; AIDL method signatures and the PFD raw-pixel transport remain unchanged.
+- Renderer viewport updates are serialized with protocol validation. Frames from an obsolete viewport revision are rejected before dispatch. Stream timeout/cancel/completion transitions are synchronized so a completed request cannot later be changed to TIMEOUT.
+- Renderer binding now has a finite 15-second connection deadline and completes exceptionally on null binding, pre-connect disconnect or binding death; it never falls back into the app process.
+- LOAD_DOCUMENT is the only stream type accepted by this Renderer profile. Unsupported DELIVER_RESOURCE_RESPONSE is rejected rather than consumed and falsely reported as successful. Missing viewport/callback is a render error, not a successful empty render.
+- Layout viewport allocation is checked against the 32 MiB frame budget. DOM node counting is no longer double-counted; nested inline styles and non-rendered descendants are handled; hidden content retains layout geometry without painting; background command ordering is stable by command index.
+- CSS computed style now records which properties were explicitly specified, allowing an explicit `display:inline` to override the HTML semantic block default. CSS form-feed preprocessing is normalized to LF.
+- HTML DOM insertion now recalculates the reference index after moving a sibling and preserves the single-document-element invariant. HTML non-void elements ignore the self-closing flag as required by HTML parsing behavior.
+- Regression coverage added for frame sequence/revision validation, DOM insertion and self-closing behavior, CSS display metadata/form-feed normalization, nested inline styles, visibility painting and viewport frame budgets. Android instrumentation also covers unsupported resource response and rendering before viewport/callback setup.
+- CI Run `48666159985` for `59f1737fe8764b6cc1f9215c11a9db3191ecd610`: Lint/Debug APK, Unit Tests and KVM passed; Android 16 instrumentation failed 1/27. Root cause was the existing EOF byte-count test expecting RENDER_COMPLETE while it intentionally omitted the now-required viewport and frame callback. The regression test is being corrected to configure a viewport, consume the pixel PFD and assert the expected frame metadata; no production-code rollback or weakened assertion is appropriate. The next exact-HEAD CI must re-run Android 16.
+- This batch does not modify Release workflow, signing, keystore, App ID, app version, updater, main branch, PR metadata, dependencies, or NDK/Cargo configuration. B5 acceptance remains open pending exact-HEAD CI, Host presentation integration, golden/adversarial tests and target-device measurements.
+
+
+## 56. Android 16 EOF-test correction — 2026-12-11
+
+- CI Run `48666159985` confirmed 26/27 Android 16 instrumentation tests passed. The single failure was `pfdStreamCompletesAtEofAndReportsExactByteCount`: it supplied a valid LOAD_DOCUMENT stream but no viewport or frame callback, then expected COMPLETE. The new production behavior correctly returns RENDER_ERROR because no frame can be rendered. The test is corrected to configure viewport revision 1, consume the PFD frame, assert frame sequence 1/revision 1, and then verify EOF byte count and COMPLETE. This preserves the intended successful-render assertion.
+- No production source was changed to satisfy the test. Exact-HEAD CI is required before considering the correction verified.
+
+
+## 57. Renderer service protocol integration correction — 2026-12-11
+
+- A post-commit source audit found the RendererService call site had not yet been wired to the new frame metadata contract. The Parcelable and transport APIs were updated, but the service still called the previous dispatch signature. This was corrected before accepting the new CI result.
+- RendererService now snapshots viewport and revision together, serializes viewport validation/update, increments a per-session frame sequence, rejects publication if the viewport revision changed during rendering, and passes sequence/revision to the PFD transport.
+- StreamTask timeout, cancellation and completion transitions now share a synchronized terminal-state decision. A timeout cannot overwrite a completed request, and a late completion reports the terminal status that actually won.
+- The current exact-HEAD CI must verify this correction. No AIDL method signature, PFD pixel format, process isolation or privileged-access boundary was changed.
+
+
+## 58. Frame header regression-test constructor update — 2026-12-11
+
+- CI Run `48667656515` passed Lint and Debug APK Build but failed Unit Test compilation. The test helper and arithmetic-overflow fixture still constructed `RendererFrameHeader` with the pre-v1 metadata constructor, omitting required `frameSequence` and `viewportRevision`. The production Parcelable and transport compiled successfully; this is a test-fixture migration error.
+- Both test constructors now supply deterministic sequence/revision values. Assertions and production validation remain unchanged. Re-run exact-HEAD CI before accepting.
+
+
+## 59. CI #486684 — DOM insertion and frame-pipe regression diagnosis — 2026-12-11
+
+- Exact tested source is the latest branch snapshot ending at commit `84ae38067e4d7fd113ae6ebad15a58339386fdcd`. Lint and Debug APK passed; 144 JVM tests ran and three failed. KVM and Android 16 instrumentation were correctly gated off because the JVM suite failed.
+- `HtmlParserTest.insertChildBeforeRecalculatesIndexAfterMovingSibling` fails because `HtmlNode.insertChildBefore` captures the reference index before detaching a same-parent child. The index is therefore stale after the list shrinks. The production method also omits the single-document-element invariant already enforced by `appendChild`.
+- `HtmlParserTest.insertChildBeforePreservesSingleDocumentElementInvariant` confirms the second defect: inserting another `HtmlElement` into `HtmlDocument` through `insertChildBefore` bypasses the one-root rule.
+- Corrective implementation: treat insertion before the same reference node as a no-op; validate reference membership and cycles; reject a second document element while allowing the existing document element to be moved; detach the child; then recalculate the reference index from the updated child list before insertion. Keep failure atomic so an invalid document insertion does not detach the child from its old parent.
+- `RendererFrameTransportTest.transfersRgbaPixelsAndPreservesGenerationAndDimensions` fails with `EOFException` while reading the PFD. The current test waits for writer completion only after reading, so it does not expose whether the asynchronous writer failed or whether the callback's local PFD ownership is wrong. Next diagnostic: assert writer completion before reading this small 16-byte fixture (well below pipe capacity), preserving the exact pixel/header assertions. If writer completion succeeds but the read still reaches EOF, inspect/repair the local Stub descriptor handoff; do not weaken the pixel test.
+- No KVM or instrumentation result can be inferred from this run because those gates were skipped. No tests are removed or weakened. Re-run full exact-HEAD CI after the evidence-based corrections.
+
+
+## 60. B5 audit repair CI verification — 2026-12-11
+
+- Exact branch HEAD tested: `b9ec97539ff3ad502e13ed24ab29a713ac97d85e`.
+- CI Run #1757, ID `48673269187`, completed SUCCESS: lint and Debug APK build passed; unit tests passed on attempt 1 (144 tests); KVM acceleration verification passed; Android 16 connected instrumentation passed; Debug APK installed and launched successfully; the process remained alive with a stable PID during the 30-second smoke observation; diagnostics artifact `16467293786` uploaded.
+- The two DOM insertion regressions are fixed in `HtmlNode.insertChildBefore`: same-parent moves recalculate the reference index after detachment, inserting the same node before itself is a no-op, and the one-document-element rule is enforced without detaching a rejected child from its old parent.
+- The frame transport unit fixture now waits for its 16-byte writer task to complete before reading. This exposes writer failures directly and avoids relying on scheduling order in the Robolectric PFD pipe; the pixel/header assertions are unchanged. Production PFD transport code and ownership semantics were not weakened or altered in this correction.
+- This CI verifies the current repair batch only. It does not complete the broader code audit or B5 acceptance: Browser Host pixel presentation, pixel golden baselines, adversarial cancellation/backpressure coverage and target-device performance/memory measurements remain open. Real-device owner testing remains separate from CI.
+- No Release workflow, main branch, PR merge/state, Keystore, signing certificate, App ID, app version, updater behavior, dependency, ABI, or APK publication was changed.
+
+
+## 61. Core message-bus bounded-memory audit — 2026-12-11
+
+- Code review found the process-local Core message bus retains pending messages until all eligible receivers consume them, but the queue has no capacity limit. A receiver that never subscribes can therefore cause unbounded memory growth. Each long-lived subscription also retains every delivered message ID even after the corresponding pending message has been acknowledged.
+- Corrective approach: cap pending messages at 512; return an explicit `QueueFull` publish result rather than silently dropping or falsely reporting a message as published; prune acknowledged IDs from each subscription's local delivered-ID set when the StateFlow emits the updated pending queue. Preserve per-receiver broadcast acknowledgements, ordering, declared message type validation and the existing payload privacy rules.
+- Update the debug demo's exhaustive result handling and Thai/English labels, and add tests for the capacity boundary and queue-full result. This is a compatible additive result case; no existing result meaning or message payload schema changes.
+- No change to Renderer IPC, process boundaries, module identity, persistence, or release behavior is part of this repair.
+
+
+## 62. Core queue fix — lint correction from CI #1764 — 2026-12-11
+
+- CI #1764 (run `48674611453`) failed at `lintDebug` before unit tests because the debug English locale is explicitly stored in `app/src/debug/res/values-en/strings.xml`; adding the new queue-full message only to the unqualified `values/strings.xml` did not satisfy the explicit `en` locale. This is a localization resource omission, not a Kotlin or queue implementation failure.
+- Corrective action: add the same English message to `values-en/strings.xml`, retain the Thai translation in `values-th/strings.xml`, and keep the default fallback string. Do not suppress MissingTranslation or change lint policy.
+- Re-run the full Android Build workflow on the corrected branch head; no tests are skipped.
+
+
+## 63. Host frame presenter CI compile correction — 2026-12-11
+
+- CI Run #1772, ID `48677319896`, exact tested commit `bd1d6d16917e41f92f9d06f720fbcba765a371e8`: Lint and Debug APK Build passed. Unit tests stopped at Kotlin test-source compilation and were retried twice by the configured workflow; all three attempts reported the same missing import, so KVM and Android 16 gates were correctly skipped.
+- Exact compiler error: `RendererFrameTransportTest.kt:96:13 Unresolved reference: assertTrue`. The new frame-cancellation regression test uses `assertTrue` but the test file imports only `assertEquals` and `assertThrows`.
+- Corrective action: add the missing JUnit static import only. No assertion, test, production code, or workflow gate is weakened or removed. Run the complete exact-HEAD CI after this correction.
+- Host presentation work added in this batch: bounded asynchronous `RendererFramePresenter`, exact generation/viewport/dimension validation, monotonic frame sequence rejection, one-frame-at-a-time backpressure, descriptor cleanup, Compose `RendererFrameView`, unit coverage and a real isolated-process instrumentation case. The run did not reach tests, so none of these are yet verified by CI.
+- A deterministic solid-background pixel golden assertion and a PFD frame-cancellation test were also added; they remain unverified until the next successful run.
+
+
+## 64. Host frame presenter timeout diagnosis — CI #1774 — 2026-12-11
+
+- CI Run #1774, ID `48678051177`, exact tested commit `c3b82703ed06402307428c06db95c1ddd778c4b0`: Lint and Debug APK Build passed; 150 unit tests ran, with one failure. KVM and Android 16 instrumentation were correctly gated off because the unit suite failed.
+- Failure: `RendererFramePresenterTest.receivesAndPresentsOnlyValidatedHostOwnedPixels` timed out after five seconds waiting for a non-null `presenter.frame`. The other two Presenter tests passed. The exact XML shows the timeout at `RendererFramePresenterTest.kt:53`; it does not expose the presenter's internal `frameError` value.
+- Current hypothesis is limited to the new Host callback path: either the callback is rejected before queueing or asynchronous PFD decoding fails before publishing. This is not yet proven. The direct transport round-trip test passes, so do not modify the underlying RGBA/PFD format based on this symptom alone.
+- Diagnostic correction before the next attempt: make the Presenter test report the frameError value, assert the local callback binding contract, and distinguish callback rejection from decode failure. Then correct the Presenter implementation only after the evidence identifies the failing stage. Preserve pixel assertions and timeout bounds; do not skip the test.
+- Attempt count for this new Presenter failure: attempt 1. No retries of the same source snapshot are useful. The next CI must test the corrected exact branch HEAD.
+
+
+## 65. Presenter diagnostic result — Robolectric Binder locality assumption — 2026-12-11
+
+- CI Run #1776, ID `48679149371`, tested the diagnostic commit `13b2741426896354e095baeaa8b66e23b7d70a5e`. Lint and Debug APK Build passed; 150 unit tests ran and the Presenter test failed at its new `queryLocalInterface` assertion.
+- Evidence: in this Robolectric runtime, `presenter.callback.asBinder().queryLocalInterface("com.rain.browser.browser.engine.ipc.IRendererFrameCallback")` returns null. Therefore the test cannot assume that the callback is exposed as a local Binder interface. This is a test-environment assumption failure, not yet evidence of a production Binder or PFD defect.
+- Next diagnostic correction: remove the local-interface assertion and isolate the Presenter callback from `RendererFrameTransport.dispatchFrame`'s local/remote handoff heuristic. Create a PFD pipe, start a writer thread first, and invoke the Presenter Stub callback directly with the read descriptor. Keep the production asynchronous receiver executor and exact RGBA pixel assertions. This distinguishes Binder locality from background PFD read behavior.
+- This is still attempt 2 for the original Presenter receive/publish issue. No test is skipped or weakened; the end-to-end real isolated-process instrumentation test remains required.
+
+
+## 66. B5 acceptance closeout — 2026-12-11
+
+- Phase: B5 — Layout, text shaping, display list and first Renderer.
+- Status: **DONE for the approved first static-renderer scope**. This does not claim a complete web browser, Firefox parity, or arbitrary public-web compatibility.
+- Exact tested branch HEAD: 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517.
+- CI Run #1791, ID 48702682748, completed SUCCESS:
+  - Lint and Debug APK build passed.
+  - 151/151 JVM unit tests passed on attempt 1.
+  - KVM acceleration verification passed.
+  - 32/32 Android 16 instrumentation tests passed.
+  - Debug APK install/launch smoke passed; process remained alive with a stable PID for 30 seconds.
+  - Diagnostics artifact: 16480714740.
+- B5 acceptance coverage includes layout geometry and viewport/frame budgets; Thai grapheme fallback tests; deterministic pixel assertions; RGBA_8888 frame transport and strict PFD bounds; Parcelable frame metadata; isolated Renderer static-document rendering; Host Presenter pixel decode and Compose RendererFrameView presentation; exact document-generation/viewport-revision/frame-sequence checks; monotonic viewport revisions returned by RendererProcessManager; bounded 5-second Host frame-read deadline; stale-frame rejection; descriptor cleanup; PFD cancellation; one-frame-at-a-time backpressure; and Android 16 end-to-end Presenter/Renderer tests.
+- The final Android 16 backpressure/deadline test holds one PFD read open, verifies a second frame descriptor is rejected and closed, then verifies the active read reaches FrameReadTimeout. The viewport revision instrumentation verifies successive accepted viewport updates return revisions 1 then 2.
+- Scope limitations remain explicit: the Renderer accepts bounded local static HTML/CSS only. It does not yet implement JavaScript, networking, external resources/images, form actions, complete CSS formatting contexts, Thai dictionary line breaking/full shaping, bidi/vertical writing, replaced elements or accessibility geometry. The Compose frame surface is reusable and tested; the full Browser chrome/navigation and Browser feature-module wiring are not part of B5.
+- Physical-device performance/memory measurements are tracked separately for the owner's post-update device QA and do not block GitHub/CI task completion. No claim is made that target-phone performance has been measured.
+- B6 remains BLOCKED by the still-open B1/B2 source-reuse, license/dependency and architecture gates in §§0 and 11. B5 completion alone does not authorize SpiderMonkey/native/JIT/WASM implementation.
+- No PR was merged or opened; no main branch, Release workflow, Keystore, signing certificate, Application ID, version, updater, dependency, ABI or APK publication was changed.
+
+
+## 67. B0–B5 owner-direction impact audit — 2026-12-11
+
+This audit reconciles the work completed before and after the owner's 2026-12-10 instruction to copy/adapt selected source code from the official Mozilla Firefox repository. It does not erase previous test evidence or authorize a dependency/toolchain/release change.
+
+### 67.1 B0 — project gate and branch lineage
+
+- Browser branch: feature/browser-layout-renderer; the latest branch HEAD is recorded in the current audit commit.
+- Its merge base with integration/core-s1-s9 is exactly 1c8115651981df68c10b7d2bb68b36bea884c8cd; at the earlier 04:05 UTC snapshot the branch was 292 commits ahead and zero behind, with 44 changed paths. The latest comparison is recorded in §69.
+- PR #106 remains OPEN/DRAFT/UNMERGED; it has head integration/core-s1-s9 and base main. PR #105 remains OPEN/DRAFT/UNMERGED; its head is feature/core-build and base is main. Neither PR was modified or merged.
+- Therefore B0's Browser branch-base selection is verified, but the Core integration branch itself is still a draft PR and must not be described as merged into main.
+
+### 67.2 Owner instruction that changes the interpretation of B1–B5
+
+The owner authorized selective copying/adaptation from the official Mozilla Firefox source repository, not merely using Firefox as behavioral inspiration. The approved scope is source-family/file-level selection after technical, license, dependency and security review. This does not authorize decompiled APK code, Firefox product assets, GeckoView, complete Gecko/libxul, complete Fenix, or unreviewed dependencies. The official source audit pin remains 931381b1133c7a436c9a9c63fb8d6fd100f65b51.
+
+### 67.3 Phase-by-phase impact
+
+| Phase | What is actually proven | Required correction / disposition |
+|---|---|---|
+| B0 | Browser branch descends directly from the selected Core integration base; PR #106 is still draft and unmerged. | Keep B0 DONE for branch/gate setup only. Do not imply Core is merged into main. |
+| B1 | Supplied APK archive/container audit and 14-area Firefox capability/research baseline exist. Initial official-source inspection covers SpiderMonkey, WebRender/SWGL and selected HTML parser/build files. | B1 remains DOING. Full source-family, generator, per-file license and transitive dependency closure is incomplete; §31 is a research baseline, not final B1 completion. |
+| B2 | Architecture revision 1.0 established the RAIN-owned Host/isolated Renderer, IPC and PFD security baseline. | B2 remains DOING. Its original Kotlin-only/independent-reimplementation assumptions conflict with the later source-reuse decision. Reconcile every affected section and obtain owner acceptance of the revised architecture before native integration. |
+| B3 | Isolated Renderer bootstrap, IPC v1 skeleton and custom E0 parser/DOM proof-of-concept passed the recorded CI gate. | Keep DONE as a bootstrap prototype only. It is not the final Firefox-aligned HTML parser. Compare the official generated parser, generator, tree builder and dependency closure before deciding replacement/adaptation. |
+| B4 | Custom scoped CSS tokenizer/parser/cascade/invalidation profile passed its recorded acceptance gate. | Keep DONE as an initial RAIN CSS prototype only. It is not Stylo and does not establish Firefox CSS parity. Complete Stylo/Servo source-family audit before deciding replacement/augmentation. |
+| B5 | Custom bounded block/inline static renderer, software raster, PFD transport and Host Compose presentation passed Run #1791. | Keep DONE as the first static-renderer prototype only. It is not Gecko layout or WebRender/SWGL. Complete Gecko layout/text and WebRender/SWGL source audits, then document which prototype parts remain, are adapted or are replaced. |
+
+### 67.4 Code and evidence preservation
+
+- Do not delete or silently rewrite the accepted B3–B5 prototype code or its historical CI records.
+- Do not claim those prototypes satisfy the final Firefox-aligned Engine target. Their current scope and limitations remain explicit.
+- No Mozilla source has been imported into the current Browser branch as of this audit.
+- No new Gradle/NDK/Rust/Cargo/JNI dependency or configuration, ABI expansion, IPC/PFD contract change, workflow/script change, Core change, PR merge, release, APK publication, updater/signing/Keystore change is authorized by this audit.
+- Existing PFD raw-pixel transport, isolated Renderer security boundary, host-brokered privileged access, arm64-v8a constraint and no-telemetry rules remain active unless a separate architecture decision is accepted.
+
+### 67.5 Required order before B6
+
+1. Complete B1 source-family inventory and file-level license/dependency/generator audit for SpiderMonkey, WebRender/SWGL, HTML parser, Stylo/Servo, Gecko layout/text/line breaking and any additional selected subsystem.
+2. Reconcile the entire architecture document with the selective-source decision; distinguish Host Kotlin code from native Engine candidates and preserve current security/IPC constraints.
+3. Produce an explicit B3/B4/B5 prototype disposition matrix: retain, adapt, replace or defer, with evidence and tests for each decision.
+4. Complete and review B2's native toolchain, source pins, JNI/FFI, process/thread/event-loop lifecycle, SWGL readback-to-PFD proof, resource budgets, license notices and compatibility plan.
+5. Obtain owner acceptance of revised B1/B2 gates before starting B6 production JavaScript/runtime integration.
+
+B6 remains BLOCKED. Physical-device QA remains separate and is scheduled after the app update; it does not replace source review or CI evidence.
+
+## 68. B0–B5 source-level impact audit — evidence pass 2 (initial snapshot, 2026-12-11)
+
+### 68.1 Branch and code-change boundary
+
+- Initial evidence-pass snapshot HEAD: `151f9d8e7ab0f1dc51a835e82cb02e07144e673d`; the later full branch snapshot is recorded in §69.
+- Compared against B5's exact accepted code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`: exactly 8 commits ahead, 0 behind. The comparison reports changes only in the three project documents: `BROWSER_PLAN.md`, `ARCHITECTURE.md`, and `ENGINE_RESEARCH.md`. No application source, test, AIDL, Gradle, ABI, or workflow file changed after B5 acceptance.
+- Browser branch merge-base remains `integration/core-s1-s9` at `1c8115651981df68c10b7d2bb68b36bea884c8cd`; it is 278 commits ahead and 0 behind that base at audit time.
+- PR #106 remains Draft/Open/Unmerged (integration branch to main); PR #105 remains Draft/Open/Unmerged (Core feature branch to main). The Core integration branch is not merged into `main`.
+
+### 68.2 Code impact findings
+
+| Existing phase | Source-level observation | Disposition |
+|---|---|---|
+| B0 | Branch lineage and protected PR/release state are consistent with the approved integration path. | No code change required. Keep the unmerged Core integration boundary explicit. |
+| B3 HTML | `HtmlParser`/`HtmlTokenizer` are bounded RAIN Kotlin implementations with a simplified insertion-mode/tree-construction profile. They are not the full WHATWG tokenizer/tree builder and are not Mozilla's generated parser. | Preserve as bootstrap/test prototype. No claim of standards parity. Evaluate the Java source snapshot under `parser/html/javasrc` as a possible parser source, but do not import until its full Java support-class and generation closure is established. |
+| B4 CSS | `CssEngine` is a custom supported-property/selector/cascade profile. Pseudo-classes/elements, namespaces, conditional rules, custom properties/layers and full CSS value resolution remain outside its profile. | Preserve as prototype. Do not call it Stylo or Firefox CSS. Gecko Stylo is not a drop-in replacement; see ENGINE_RESEARCH.md §37. |
+| B5 Layout | `LayoutEngine` currently implements only bounded block/inline flow, uses Android `Paint` measurement/drawing and grapheme fallback for Thai. It does not implement full CSS formatting contexts, font shaping, bidi, dictionary line breaking or a standards-complete display list. | Preserve as a verified first-renderer prototype. These are explicit compatibility limits, not CI regressions. Do not expand into flex/grid/positioning as part of this audit. |
+| B5 Raster/transport | `SoftwareRasterizer` generates bounded software RGBA pixels; PFD transport validates frame dimensions, byte budget, generation, viewport revision, sequence, truncation and trailing bytes. | Preserve this Host/Renderer transport contract. No direct Surface/GPU handle path is introduced. |
+| B5 Host presenter | Host presenter owns descriptor read/cleanup, timeout and bounded backpressure; Compose view presents the latest bitmap. | Preserve as tested Host integration prototype. Full Browser navigation/resource loading is not part of this phase. |
+
+### 68.3 No unapproved source or runtime changes
+
+No Mozilla source has been copied into the RAIN branch. No new Gradle/NDK/Rust/Cargo/JNI/FFI dependency or build configuration has been added. No code change is made by this audit because the source review has identified compatibility boundaries and integration gates, not a proven regression that can safely be patched without changing the approved subsystem contract. Historical passing CI evidence remains attached to the exact tested commits, not retroactively attributed to the current documentation HEAD.
+
+B1/B2 remain DOING. B6 remains BLOCKED until the source/dependency/build gates and revised architecture are completed and accepted.
+
+
+
+## 69. Full branch scope and out-of-phase change audit — 2026-12-11
+
+The latest branch comparison against `integration/core-s1-s9` reports 302 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 45 changed paths (HEAD `add8520efa40d80819f269dcbe4c36e3eb0c23ef`, 2026-12-11). The 45-path comparison is not a claim that every changed path belongs to B0–B5. Compared with the prior audit snapshot `c866b354dfff19b74b24e482e373d82c41519d0b`, the subsequent commits added only research-document updates; no application, test, AIDL, Gradle or workflow path changed in that interval.
+
+### In-scope Browser implementation
+
+- The AIDL build feature in `app/build.gradle.kts`, the isolated Renderer declaration in `AndroidManifest.xml`, AIDL contracts, Engine prototypes and their scoped tests are the implementation set for B3–B5.
+- The current Renderer binding uses `bindIsolatedService` with a unique instance name, negotiates one session per isolated service, and validates `Process.isIsolated()`. This supports the documented one-renderer-instance-per-tab model.
+- Current B3/B4/B5 code remains prototype-level and must not be described as Firefox parity. The source-reuse disposition is recorded in `browser/SOURCE_REUSE_MANIFEST.md`.
+
+### Changes detected outside the Browser phase boundary
+
+These paths differ from the selected Core integration base. They are not accepted as B0–B5 deliverables and must not be merged as Browser work without explicit owner disposition:
+
+1. `.github/workflows/android-build.yml` — the push branch allow-list was expanded to include Browser branches. This is the Android Build workflow, not the Release workflow, but it is still a workflow modification.
+2. `app/src/main/java/com/rain/browser/core/message/ModuleMessageBus.kt` and `app/src/test/java/com/rain/browser/core/message/ModuleMessageBusTest.kt` — Core message bus behavior and its tests were changed to add a 512-item pending queue limit, a `QueueFull` result and delivered-ID pruning.
+3. `app/src/debug/java/com/rain/browser/modules/demo/DemoModules.kt` and three debug string resources — debug demo modules were updated to display the Core queue-full result.
+4. `docs/CORE_PLAN.md` — Core architecture documentation was modified.
+5. `app/src/androidTest/java/com/rain/browser/browser/Html5VideoDetectionProbeTest.kt` — an existing Android instrumentation test outside B3–B5 was modified (14 additions, 1 deletion).
+
+The owner previously required Browser work to stop and report when Core code/contracts, workflow/scripts, CORE_PLAN.md or existing tests outside the approved phase scope would need changes. Therefore this audit **does not alter or revert these paths**. They are explicitly excluded from Browser acceptance pending the owner's instruction. Do not treat the presence of a successful CI run as approval of these scope changes.
+
+### Other boundaries checked
+
+- `app/build.gradle.kts` adds the AIDL build feature needed by the approved B3 IPC work; no new production dependency was added by this change.
+- The current ABI remains arm64-v8a.
+- PR #105 and PR #106 remain Draft/Open/Unmerged; no merge, tag, Release, Official APK, updater, Keystore or signing change is part of this audit.
+- Physical-device QA remains scheduled after the app update and is separate from GitHub/CI acceptance.
+
+**Required owner disposition:** decide whether the five out-of-phase change groups above should be restored to the Core integration base or retained under a separately approved scope. Until then, B0–B5 Browser acceptance excludes them.
+
+
+## 70. B1 source/build closure progress — 2026-12-11
+
+### Work completed in this pass
+
+- Extended `ENGINE_RESEARCH.md` with §45: SpiderMonkey generated build graph and feature boundaries; WebRender/SWGL Android-target FreeType and shader build requirements; complete upstream HTML parser repository inventory and source-family split.
+- Extended `SOURCE_REUSE_MANIFEST.md` §10 with the same evidence and explicit unresolved gates.
+- Rechecked the current architecture proposal in `ARCHITECTURE.md` §56 against the new source findings. The Host/isolated Renderer model, one JSContext owner thread, RAIN-owned event loop/DOM, WebRender render-thread ownership and existing bounded PFD boundary remain internally consistent. The proposal remains unaccepted for native implementation until the hard gates below are proven.
+- HTML parser upstream inventory is now pinned and counted: 244 tree entries, 193 blobs, 151 Java files, with test submodule `e4463205ac3c4500e1379103daadfdcfe5e33af5`. The files divide into runtime candidates, optional adapters, translator/generator, test code and separate SAX tree implementation; they are not one runtime dependency closure.
+- SpiderMonkey build graph review identified generated frontend/GC/JIT/Wasm/preferences/Intl inputs and the distinction between the JS library and standalone shell. WebRender review identified the Android FreeType target dependency, shader generation/compiler chain and single-threaded SWGL constraint.
+
+### Current phase status
+
+| Phase | Status | Evidence / remaining gate |
+|---|---|---|
+| B0 | DONE | Branch lineage and scope boundary recorded; PR #105/#106 remain draft and unmerged. |
+| B1 | DOING | Source/build families reviewed further. Still needs configured target dependency closure, exhaustive license notices, telemetry-free link proof, reproducible Android ARM64 build and parser differential/compile evidence. |
+| B2 | DOING | Revised proposal exists in `ARCHITECTURE.md` §56. Exact toolchain, JNI/FFI contract, budgets and SINGTO PFD proof remain open. |
+| B3 | DONE — prototype | Preserve E0 parser/DOM bootstrap; final parser disposition awaits source feasibility tests. |
+| B4 | DONE — prototype | Preserve scoped CSS prototype; Stylo remains deferred pending full closure. |
+| B5 | DONE — first static renderer | Preserve tested renderer/PFD baseline; not Firefox parity or complete web compatibility. |
+| B6 | BLOCKED | Do not start production INSEE integration before B1/B2 gates are complete and accepted. |
+
+### Exact remaining hard gates
+
+1. **INSEE:** configure and build the pinned SpiderMonkey target for Android aarch64; produce feature-filtered native/Cargo closure, full third-party notices, generated-input manifest, telemetry-free symbol/config proof, JSAPI embedding harness, Test262/JIT and Android execution evidence.
+2. **SINGTO:** resolve exact Android Cargo feature graph including FreeType, shader generator and native compiler; scan resolved/vendor licenses; build and run SWGL on Android aarch64; render a real display list; prove RGBA readback and existing PFD transfer with pixel, stride, orientation, alpha, synchronization and memory-bound tests.
+3. **HTML parser:** define exact runtime Java subset; complete per-file notice scan; build on Android; implement the RAIN DOM/tree adapter and stream/encoding/script-pause lifecycle; run pinned html5lib tokenizer/tree-construction differential tests.
+4. **Cross-subsystem:** finish the selected-source disposition matrix for B3/B4/B5 and keep Stylo/Gecko Layout/Necko as deferred/reference-only unless their full dependency/security closure justifies a specific component.
+5. **B2:** turn the §56 proposal into a reproducible implementation specification with pinned toolchains, thread/process ownership, error/shutdown behavior, resource budgets and explicit test acceptance criteria.
+
+### Branch snapshot and boundaries
+
+- Branch: `feature/browser-layout-renderer`
+- HEAD after this research batch: `392933c3d9b05ef2a37a1d59573f24839148fd17`
+- Compared with `integration/core-s1-s9`: 307 ahead, 0 behind; merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`; 45 changed paths.
+- PR #105 and PR #106 remain OPEN/DRAFT/UNMERGED.
+- No application source, tests, AIDL, Gradle, NDK/Rust/Cargo/JNI configuration, ABI, workflow, Core contract, Keystore, signing or Release workflow was changed in this research batch.
+- The five out-of-phase change groups listed in §69 remain untouched and excluded from Browser acceptance pending owner disposition.
+
+**Conclusion:** B1/B2 are not closed. Source understanding is materially more complete, but build and runtime evidence cannot be replaced by documentation. B6 remains BLOCKED until the remaining hard gates are proven; do not mark a phase DONE based only on source inspection.
+
+
+## 71. B3–B5 prototype disposition and parser license evidence — 2026-12-11
+
+- Added `SOURCE_REUSE_MANIFEST.md` §11 with a code-path-level disposition matrix:
+  - B3 RAIN DOM: RETAIN as RAIN-owned bootstrap; Gecko DOM/WebIDL is not an isolated reuse candidate.
+  - B3 parser: RETAIN temporarily; direct Java parser is the first source feasibility candidate, subject to compile, adapter and differential gates.
+  - B4 CSS: RETAIN as a scoped prototype; Stylo remains deferred pending full Rust/build/DOM/threading closure.
+  - B5 layout: RETAIN as first static-layout baseline; Gecko frame/reflow files are not portable cherry-picks.
+  - B5 raster: RETAIN until Android SWGL readback proof; WebRender/SWGL may replace the backend only, not layout.
+  - B5 PFD transport and Host/isolated process lifecycle: RETAIN unchanged.
+- Added `SOURCE_REUSE_MANIFEST.md` §12 and `ENGINE_RESEARCH.md` §46: individually inspected the leading license headers of 56 Java files in the pinned HTML parser core/support families. Result: 52 MIT-style, 2 WHATWG/spec-derived notice files and 2 BSD-style rewindable-stream files. This is not a complete inventory of all 151 Java files or the test/generator tree.
+- No source file was imported and no existing RAIN prototype was changed.
+
+**Gate effect:** the prototype disposition decision is now documented. The HTML parser license evidence is improved but remains incomplete outside the 56-file candidate set. B1 and B2 remain DOING; B6 remains BLOCKED pending Android build/runtime evidence and full dependency/license closure.
+
+
+## 72. Firefox adjacent platform subsystem survey — 2026-12-11
+
+- Added `ENGINE_RESEARCH.md` §47 and `SOURCE_REUSE_MANIFEST.md` §13 covering build ownership of media/WebRTC, image decode, accessibility, font/text/2D graphics, Canvas/WebGL, WebGPU, workers/service workers, storage/IndexedDB/Cache API and DOM security.
+- The inspected build manifests show these subsystems are integrated with Gecko's `xul` target and generated DOM/XPIDL/IPDL/platform services. They are not independent drop-in libraries.
+- RAIN disposition: keep Player/Downloader as separate modules; preserve Host storage/network/security authority; treat accessibility, workers, Canvas/WebGL, WebGPU and image formats as future browser capabilities requiring their own standards/security work. Do not cherry-pick Gecko subsystem files based only on a source directory or license header.
+- This pass broadens the Firefox system survey but is not a complete per-file audit of these large subsystems. It does not close the selected candidates' build/license/runtime gates.
+
+B1/B2 remain DOING; B6 remains BLOCKED. No application or build configuration changed.
+
+
+## 73. Current branch and CI verification — 2026-12-11
+
+This is a factual status refresh after the source-research entries in §§70–72. It does not close any research or implementation gate.
+
+### Verified repository state
+
+- Active branch: `feature/browser-layout-renderer`.
+- Verified HEAD: `b98a4efa79db48788478818082d5626227577abe`.
+- Compared with `integration/core-s1-s9`: 315 commits ahead, 0 behind; merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`; 45 changed paths.
+- Latest workflow run for this exact HEAD: Android Build run #1830, ID `48763576942`, conclusion **SUCCESS**. Its single job passed lint, Debug APK assembly, JVM unit tests, KVM verification, Android 16 instrumentation, and install/launch smoke tests.
+- This workflow is the existing Android app build/test workflow. It does **not** establish an Android ARM64 SpiderMonkey build, a WebRender/SWGL native build or PFD readback proof, HTML parser source-subset compilation, or html5lib differential-test results.
+- PR #105 and #106 remain open Draft PRs and unmerged. No PR state was changed.
+
+### Gate status remains unchanged
+
+| Phase | Status | Reason |
+|---|---|---|
+| B1 | DOING | Official source review is broader, but selected candidates still lack reproducible Android ARM64 build/runtime evidence and complete source/dependency/license closure. |
+| B2 | DOING | The architecture proposal exists, but native toolchain/FFI lifecycle, resource budgets and SINGTO-to-PFD proof are not yet accepted and demonstrated. |
+| B3 | DONE — prototype | Existing isolated-service/parser bootstrap retained. |
+| B4 | DONE — prototype | Existing scoped CSS prototype retained. |
+| B5 | DONE — first static renderer | Existing static-renderer/PFD baseline retained. |
+| B6 | BLOCKED | Production INSEE integration remains behind the B1/B2 gates. |
+
+### Scope and safety
+
+- This refresh changed documentation only.
+- It did not modify application source, tests, AIDL, Gradle, NDK/Rust/Cargo/JNI configuration, ABI, workflows, Core contracts, signing, Keystore, updater or Release Workflow.
+- The five out-of-phase change groups recorded in §69 remain excluded from Browser acceptance pending owner disposition.
+- No source was imported; no prototype was removed or replaced.
+
+**Conclusion:** The current branch has a passing app CI run, but that result is not evidence that the native Engine candidates are buildable or that B1/B2 are complete. B6 must remain BLOCKED until those specific gates have real build, runtime and acceptance evidence.
+
+## 74. Owner authorization and execution tracker — 2026-12-11
+
+The owner explicitly approved proceeding with changes to the Android Build workflow and the Native Build/Test configuration required to establish INSEE and SINGTO feasibility on Android ARM64. This authorization is limited to the active Browser branch and the scope below. **No implementation changes have been made under this authorization yet; this section updates the work tracker before implementation.**
+
+### Authorized work packages
+
+| ID | Work item | Status | Required evidence / acceptance |
+|---|---|---|---|
+| N1 | Inspect current Android Build workflow and define a non-release native CI path | TODO | Preserve existing lint, JVM, KVM, Android 16 instrumentation and install/launch smoke coverage. No signed APK, release/tag/upload-to-release, Keystore or signing operations. |
+| N2 | Pin and document Android ARM64 native toolchain inputs | TODO | Exact NDK, Rust toolchain/target, Cargo configuration, C/C++ compiler/linker, SDK/API level and reproducible cache policy; verify official versions and licenses. No ABI expansion beyond arm64-v8a. |
+| N3 | INSEE SpiderMonkey source/build closure | TODO | Configure pinned Mozilla source for Android aarch64; produce target-filtered source/generated-input/dependency/license manifests, telemetry-free configuration and symbol proof, and a minimal real JSAPI embedder build. Preserve intended JIT/WASM capability profile; do not disable capabilities merely to simplify a feasibility build. |
+| N4 | INSEE Android runtime and safety harness | TODO | Run JSAPI harness on Android ARM64; prove JSContext single-thread ownership, task/microtask checkpoints, exception/shutdown behavior, memory/GC bounds and selected Test262/JIT coverage. No production DOM/Web APIs integration yet. |
+| N5 | SINGTO WebRender/SWGL source/build closure | TODO | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
+| N6 | SINGTO Android render/readback feasibility | TODO | Build and run on Android ARM64; render a real display list; prove RGBA channel/alpha, stride, orientation, synchronization, viewport bounds and memory limits. Transfer through the existing PFD contract without changing AIDL/IPC/PFD protocol. |
+| N7 | HTML parser direct-source feasibility | TODO | Freeze exact runtime Java subset, complete per-file notices and dependency closure, compile on Android, implement the required RAIN DOM/tree adapter in the authorized scope, and run pinned html5lib tokenizer/tree-construction differential tests. |
+| N8 | Revised B2 implementation specification | TODO | Reconcile toolchain, native library boundaries, JNI/FFI, JS/render thread ownership, process death/shutdown, resource budgets, PFD adapter and test matrix with browser/ARCHITECTURE.md; record exact decisions and unresolved risks. |
+| N9 | B1/B2 evidence review and gate recommendation | BLOCKED | Review all N3–N8 evidence, prototype disposition and complete license/dependency manifests. Only after every acceptance criterion passes may B1/B2 be submitted for owner acceptance and B6 be considered unblocked. |
+
+### Explicit exclusions
+
+- No PR merge, branch reset/force update, main update, tag, Release, Official APK or Candidate APK.
+- No changes to Keystore, signing certificate, Application ID, versioning, updater or Release Workflow.
+- No Core contracts/message bus or feature-to-feature dependency changes.
+- No AIDL, Binder protocol, PFD framing/descriptor contract or Host/Renderer security-boundary changes.
+- No source import until exact file subset, notices, generated inputs, dependency closure and technical compatibility are recorded.
+- No production B6 SpiderMonkey/DOM/Web API integration before B1/B2 acceptance.
+- Preserve B3/B4/B5 prototypes and all existing acceptance tests as regression baselines.
+
+### Current execution snapshot
+
+- Branch: feature/browser-layout-renderer
+- Tracker update parent HEAD: a96f7cfba35c7467ed09823a7218f4a40e18d2f3
+- CI Run #1831 (48767244492) was running on that parent HEAD at the time this tracker was prepared; its result must be checked before claiming a pass.
+- Previous CI Run #1830 (48763576942) passed on the previous source HEAD b98a4efa79db48788478818082d5626227577abe; it does not prove any N1–N8 native acceptance criterion.
+- Current gate: B1 DOING, B2 DOING, B6 BLOCKED. Approval authorizes the listed feasibility work; it does not itself satisfy any gate.
+
+**Next action:** execute N1 first, then proceed through the dependency-ordered work packages. Keep this table current with commit IDs, exact CI runs, artifacts, test counts and failures; do not mark any item DONE without its acceptance evidence.

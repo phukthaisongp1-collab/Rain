@@ -1,0 +1,39 @@
+# Source Document Register
+
+**Snapshot date:** 2026-12-12  
+This register records the source branches used for the initial consolidation. A document copied into this folder retains its content; this register records provenance and whether its content is approved, draft, reference or historical.
+
+## Primary source branches inspected
+
+| Branch | HEAD at inspection | Role / treatment |
+|---|---|---|
+| `main` | `9acdc8dbaf63acb636a7495635e3da1fa780e361` | Current default-branch baseline |
+| `feature/browser-layout-renderer` | `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc` | Active Browser implementation snapshot; B3–B5 prototype plan/evidence |
+| `feature/browser-native-feasibility` | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` | Detailed native feasibility, architecture, research and source-reuse documents |
+| `docs/project-continuity-system-20261211` | `a3ff5ee3e79fb24ee873adb773698aa88a02fca8` | Dated handoff/continuity snapshot |
+| `feature/core-build` | `8eaef483b536b7171e47b957f522ded382b46ece` | Core implementation documentation on an open Draft PR branch |
+| `integration/core-s1-s9` | `1c8115651981df68c10b7d2bb68b36bea884c8cd` | Core integration documentation on an open Draft PR branch |
+| `phase0/initialization-audit-20261208` | `4d32b5e05c128587d62929543b60a53c2d1f9c2e` | Phase 0 audit docs; PR #102 |
+| `phase1/product-requirements-draft-20261208` | `1d5becbcd9e8651b3982db723cf2890aad419ea0` | Product requirements/architecture draft; PR #103 |
+| `docs/download-system-repair-roadmap-20261206` | `0bff96c8835bfd27d477575000d916be803f569a` | Downloader architecture/research/specs; PR #99 |
+| `docs/all-video-downloader-reference` | `e929c83870eb912b72f0f620c756ada616d80baa` | Legacy downloader/player/UI research; PR #96 |
+
+## Important status distinctions
+
+- PR #102, #103, #99 and #96 were observed open during the snapshot; their documents are not automatically approved.
+- PR #105 and #106 were observed open Draft; their Core work is not merged into `main`.
+- Browser native-feasibility docs are work-branch material and do not themselves authorize production B6 integration.
+- Historical plans are retained for traceability and must not silently override Greenfield decisions.
+
+## Coverage limitation
+
+The repository contains 128 branches in the branch listing inspected. This first consolidation pass focuses on the default branch, active Browser/native-feasibility branches, continuity branch, and open PR branches that contain substantive project documentation. It does not claim that every historical or feature branch has been exhaustively content-reviewed. Additional unique branch documents must be added to this register and the appropriate archive folder before declaring the repository-wide document migration complete.
+
+## How to add a newly discovered document
+
+1. Identify its branch and exact HEAD SHA.
+2. Determine whether it is current, approved, draft, reference or historical.
+3. Copy it into the matching subject folder or `90_ARCHIVE/` without rewriting its original content.
+4. Add the source branch, source path and source SHA to this register.
+5. Add it to `00_MASTER_INDEX.md` or the relevant subject README.
+6. Preserve the original branch and PR; do not merge/delete as part of documentation consolidation.
