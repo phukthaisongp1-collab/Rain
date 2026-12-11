@@ -4,17 +4,23 @@ on:
   push:
     branches:
       - feature/browser-native-feasibility
+    paths:
+      - .github/workflows/native-engine-feasibility.yml
+      - tools/native/**
   pull_request:
     branches:
       - feature/browser-native-feasibility
+    paths:
+      - .github/workflows/native-engine-feasibility.yml
+      - tools/native/**
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-engine-feasibility-${{ github.ref }}
-  cancel-in-progress: true
+  group: native-engine-feasibility-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   insee-arm64-build:
