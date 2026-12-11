@@ -1,6 +1,6 @@
 package com.rain.browser.browser.engine.html
 
-import nu.validator.htmlparser.impl.Driver
+import nu.validator.htmlparser.io.Driver
 import nu.validator.htmlparser.impl.Tokenizer
 import org.xml.sax.InputSource
 import java.io.ByteArrayInputStream
