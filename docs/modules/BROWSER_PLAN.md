@@ -1499,7 +1499,7 @@ Those optional libraries were intentionally excluded from the dependency closure
 
 ### 84.3 Corpus inventory correction
 
-DOM validation run #14 (48798949082, SHA 535f3d2423274b065c605324594cca8be07d59a6) successfully checked out both pinned upstream repositories and prepared all 50/56? The parser source staging completed; corpus staging then failed because the script expected four encoding .dat files while the pinned html5lib tree contains three. Corrected the expected count to three, matching the immutable corpus SHA e4463205ac3c4500e1379103daadfdcfe5e33af5.
+DOM validation run #14 (48798949082, SHA 535f3d2423274b065c605324594cca8be07d59a6) successfully checked out both pinned upstream repositories and prepared the pinned parser sources; corpus staging then failed because the script expected four encoding .dat files while the pinned html5lib tree contains three. Corrected the expected count to three, matching the immutable corpus SHA e4463205ac3c4500e1379103daadfdcfe5e33af5.
 
 ### 84.4 Current N7 gate
 
@@ -1518,3 +1518,34 @@ N7 remains DOING. The latest correction commits are:
 - Source reuse audit: 43c9eb0e1a80f330a05906c342fb755b2958ee52.
 
 **Next action:** inspect the validation run triggered by these source changes. Fix compile or differential failures from the exact logs and artifacts. Keep B6 blocked until N7 and the other gates are actually accepted.
+
+
+## 85. N3 SDK/JDK root correction — 2026-12-11
+
+### 85.1 Run #26 failure evidence
+
+Native run #26 (48799838195, tested SHA 48e887409770212fc011dff3c0c577813d19eb91) passed the NDK archive checksum verification and applied the compatibility patch, but failed before Android package installation because sdkmanager was not found at the overridden ANDROID_SDK_HOME path.
+
+Pinned Mozilla android.py uses two different path rules:
+- Android SDK download/extraction uses MOZBUILD_PATH/android-sdk-linux.
+- SDK package lookup uses ANDROID_SDK_HOME when it is explicitly set.
+
+The workflow had set ANDROID_SDK_HOME to MOZBUILD_PATH/mozboot/android-sdk-linux, creating a split path: the SDK was unpacked under MOZBUILD_PATH/android-sdk-linux while the patched package installer looked under MOZBUILD_PATH/mozboot/android-sdk-linux.
+
+The JDK bootstrap path also follows MOZBUILD_PATH/jdk, not the NDK's custom subdirectory.
+
+### 85.2 Corrective change
+
+- Removed the ANDROID_SDK_HOME override; the pinned bootstrap now uses its default MOZBUILD_PATH/android-sdk-linux consistently for download and package lookup.
+- Corrected the exported SDK path to $HOME/.mozbuild/android-sdk-linux.
+- Corrected the exported JDK path to $HOME/.mozbuild/jdk/jdk-25.0.5.1+2.
+- Kept NDK r30 at $HOME/.mozbuild/mozboot/android-ndk-r30 because ANDROID_NDK_HOME is explicitly supported by the pinned upstream source.
+- Expanded cache paths to cover the SDK, JDK and bundletool under their actual Mozilla bootstrap locations.
+
+Workflow correction commit: 3c839084a494370e7ac6ea61d7efd4df913c13fe.
+
+### 85.3 Gate state
+
+N3 remains DOING. No Rust install, SpiderMonkey compile, JSAPI link, or ARM64 runtime evidence exists. The next native run must prove the corrected SDK/JDK locations, then continue to the actual build.
+
+**Next action:** inspect the new native workflow run, then address any further bootstrap/build failures from its logs. N7's corrected 50-file core source set, direct Tokenizer adapter and three-file encoding inventory are also awaiting the next DOM validation result.
