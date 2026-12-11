@@ -19,7 +19,7 @@
 | Native branch HEAD | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` |
 | Documentation hub branch | `docs/rain-project-hub-20261212` |
 | Documentation PR | [#109](https://github.com/phukthaisongp1-collab/Rain/pull/109) — open, Draft, unmerged |
-| Latest documentation Android Build | [Run 48884581278](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884581278) — queued on current documentation branch HEAD `0bb191f0df7137d4af12b5247b079c167d21ba9e`. Prior run [48884484565](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884484565) is in progress on the preceding commit `d8db23c7c2e6ce35db695eee509a8ef4e31d7c3d`; neither is a final result yet. |
+| Latest observed documentation Android Build | [Run 48884581278](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884581278) — was in progress on commit `0bb191f0df7137d4af12b5247b079c167d21ba9e` when last inspected. This is not the final documentation PR head after subsequent status-file commits; no successful result for the final PR head is established. |
 
 The documentation branch is separate from `main`. This status refresh changes only this documentation branch; it does not merge or update `main`.
 
