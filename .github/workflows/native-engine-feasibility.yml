@@ -9,14 +9,14 @@ on:
       - app/src/main/java/com/rain/browser/browser/engine/html/**
       - app/src/test/java/com/rain/browser/browser/engine/html/**
       - app/src/androidTest/**
-      - app/src/main/java/com/rain/browser/browser/engine/html/**
-      - app/src/test/java/com/rain/browser/browser/engine/html/**
-      - app/src/androidTest/**
   pull_request:
     branches:
       - feature/browser-native-feasibility
     paths:
       - tools/native/**
+      - app/src/main/java/com/rain/browser/browser/engine/html/**
+      - app/src/test/java/com/rain/browser/browser/engine/html/**
+      - app/src/androidTest/**
   workflow_dispatch:
 
 permissions:
@@ -27,8 +27,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  rain-dom-unit-tests:
-
   rain-dom-unit-tests:
     name: RAIN DOM and HTML parser regression tests
     runs-on: ubuntu-24.04
