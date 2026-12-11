@@ -51,9 +51,9 @@ class Html5libTreeConstructionTest {
                                 append(path)
                                 append(" case ")
                                 append(caseIndex)
-                                append(": tree mismatch\\nEXPECTED:\\n")
+                                append(": tree mismatch\nEXPECTED:\n")
                                 append(testCase.expectedTree.take(MAX_DIFF_CHARS))
-                                append("\\nACTUAL:\\n")
+                                append("\nACTUAL:\n")
                                 append(actual.take(MAX_DIFF_CHARS))
                             }
                         }
