@@ -17,6 +17,8 @@ import com.rain.browser.browser.engine.layout.LayoutViewport
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,8 +45,12 @@ class RendererFramePresenter(
     private var lastFrameSequence = 0L
     private var processingFrame = false
     private var closed = false
+    private var activeReadTimeout: ScheduledFuture<*>? = null
 
     private val activeDescriptor = AtomicReference<ParcelFileDescriptor?>()
+    private val readTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
+        Thread(runnable, "RainHostFrameDeadline").apply { isDaemon = true }
+    }.apply { removeOnCancelPolicy = true }
     private val frameExecutor = ThreadPoolExecutor(
         1,
         1,
@@ -119,6 +125,9 @@ class RendererFramePresenter(
             expectedHeightPx = heightPx
             mutableFrameError.value = null
             mutableFrame.value = null
+            activeReadTimeout?.cancel(false)
+            activeReadTimeout = null
+            activeDescriptor.getAndSet(null)?.let { runCatching { it.close() } }
         }
     }
 
@@ -139,9 +148,16 @@ class RendererFramePresenter(
             if (closed) return
             closed = true
             mutableFrame.value = null
+            activeReadTimeout?.cancel(false)
+            activeReadTimeout = null
             activeDescriptor.getAndSet(null)?.let { runCatching { it.close() } }
         }
         frameExecutor.shutdownNow()
+        readTimeoutExecutor.shutdownNow()
+    }
+
+    private companion object {
+        const val FRAME_READ_TIMEOUT_MILLIS = 5_000L
     }
 
     private data class FrameExpectation(
@@ -192,6 +208,25 @@ class RendererFramePresenter(
             return
         }
 
+        synchronized(lock) {
+            activeReadTimeout = readTimeoutExecutor.schedule(
+                {
+                    if (activeDescriptor.compareAndSet(pixelStream, null)) {
+                        runCatching { pixelStream.close() }
+                        synchronized(lock) {
+                            if (!closed && expectation.generation == expectedGeneration &&
+                                expectation.viewportRevision == expectedViewportRevision
+                            ) {
+                                mutableFrameError.value = "FrameReadTimeout"
+                            }
+                        }
+                    }
+                },
+                FRAME_READ_TIMEOUT_MILLIS,
+                TimeUnit.MILLISECONDS,
+            )
+        }
+
         try {
             frameExecutor.execute {
                 var decoded: Bitmap? = null
@@ -205,7 +240,10 @@ class RendererFramePresenter(
                         expectedFrameSequence = header.frameSequence,
                         expectedViewportRevision = header.viewportRevision,
                     )
+                    activeDescriptor.compareAndSet(pixelStream, null)
                     synchronized(lock) {
+                        activeReadTimeout?.cancel(false)
+                        activeReadTimeout = null
                         if (!closed &&
                             expectation.generation == expectedGeneration &&
                             expectation.viewportRevision == expectedViewportRevision &&
@@ -220,13 +258,23 @@ class RendererFramePresenter(
                         }
                     }
                 } catch (failure: Exception) {
+                    val ownsFailure = activeDescriptor.compareAndSet(pixelStream, null)
                     synchronized(lock) {
-                        if (!closed) mutableFrameError.value = failure::class.simpleName ?: "FrameReadError"
+                        if (!closed && ownsFailure &&
+                            expectation.generation == expectedGeneration &&
+                            expectation.viewportRevision == expectedViewportRevision
+                        ) {
+                            mutableFrameError.value = failure::class.simpleName ?: "FrameReadError"
+                        }
                     }
                 } finally {
                     decoded?.let { if (!it.isRecycled) it.recycle() }
                     activeDescriptor.compareAndSet(pixelStream, null)
-                    synchronized(lock) { processingFrame = false }
+                    synchronized(lock) {
+                        activeReadTimeout?.cancel(false)
+                        activeReadTimeout = null
+                        processingFrame = false
+                    }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
