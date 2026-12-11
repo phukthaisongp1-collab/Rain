@@ -182,19 +182,24 @@ jobs:
             | tee "$ARTIFACT_DIR/cargo-build-messages.jsonl"
 
           shopt -s nullglob
-          WEBRENDER_LIBS=(target/aarch64-linux-android/release/deps/libwebrender-*.rlib)
-          SWGL_LIBS=(target/aarch64-linux-android/release/deps/libswgl-*.rlib)
-          if [[ ${#WEBRENDER_LIBS[@]} -lt 1 || ${#SWGL_LIBS[@]} -lt 1 ]]; then
-            echo "Expected Android ARM64 WebRender and SWGL rlibs were not produced." >&2
+          WEBRENDER_LIBS=(gfx/wr/target/aarch64-linux-android/release/libwebrender.rlib)
+          SWGL_LIBS=(gfx/wr/target/aarch64-linux-android/release/build/swgl/*/out/libswgl-*.rlib)
+          SWGL_NATIVE_LIBS=(gfx/wr/target/aarch64-linux-android/release/build/swgl/*/out/libgl_cc.a)
+          if [[ ! -f "${WEBRENDER_LIBS[0]}" || ${#SWGL_LIBS[@]} -lt 1 || ${#SWGL_NATIVE_LIBS[@]} -lt 1 ]]; then
+            echo "Expected Android ARM64 WebRender, SWGL Rust and SWGL C++ artifacts were not produced." >&2
+            find gfx/wr/target/aarch64-linux-android/release -maxdepth 5 -type f \
+              \( -name '*webrender*.rlib' -o -name '*swgl*.rlib' -o -name 'libgl_cc.a' \) -print
             exit 2
           fi
-          cp "${WEBRENDER_LIBS[@]}" "$ARTIFACT_DIR/"
+          cp "${WEBRENDER_LIBS[0]}" "$ARTIFACT_DIR/"
           cp "${SWGL_LIBS[@]}" "$ARTIFACT_DIR/"
-          find target/aarch64-linux-android/release/build/swgl-*/out \
-            -type f -name '*.o' -print0 \
-            | xargs -0 -r "$ANDROID_NDK_BIN/llvm-readelf" -h \
-            > "$ARTIFACT_DIR/swgl-object-elf-headers.txt"
-          grep -q "AArch64" "$ARTIFACT_DIR/swgl-object-elf-headers.txt"
+          cp "${SWGL_NATIVE_LIBS[@]}" "$ARTIFACT_DIR/"
+          "$ANDROID_NDK_BIN/llvm-readelf" -h "${WEBRENDER_LIBS[0]}" \
+            > "$ARTIFACT_DIR/webrender-elf-headers.txt"
+          "$ANDROID_NDK_BIN/llvm-readelf" -h "${SWGL_NATIVE_LIBS[0]}" \
+            > "$ARTIFACT_DIR/swgl-native-elf-headers.txt"
+          grep -q "AArch64" "$ARTIFACT_DIR/webrender-elf-headers.txt"
+          grep -q "AArch64" "$ARTIFACT_DIR/swgl-native-elf-headers.txt"
 
       - name: Record native toolchain manifest
         if: always()
@@ -225,9 +230,8 @@ jobs:
           name: rain-singto-webrender-arm64
           path: |
             artifacts/singto-webrender/**
-            .cache/mozilla/target/aarch64-linux-android/release/deps/libwebrender-*.rlib
-            .cache/mozilla/target/aarch64-linux-android/release/deps/libswgl-*.rlib
-            .cache/mozilla/target/aarch64-linux-android/release/build/swgl-*/out/**
+            .cache/mozilla/gfx/wr/target/aarch64-linux-android/release/libwebrender.rlib
+            .cache/mozilla/gfx/wr/target/aarch64-linux-android/release/build/swgl/*/out/**
             ${{ runner.temp }}/singto-cargo-build.log
           if-no-files-found: warn
           retention-days: 14
