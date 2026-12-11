@@ -1,0 +1,158 @@
+# RAIN Project Handoff and Change-Control Record
+
+- Snapshot date: 2026-12-11
+- Repository: `phukthaisongp1-collab/Rain`
+- Active work branch: `feature/browser-native-feasibility`
+- Base Browser implementation snapshot: `feature/browser-layout-renderer` at `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`
+- Purpose: preserve a GitHub-verifiable continuation point across chat interruptions.
+- Authority: current repository state and explicit owner-approved decisions; this file is a status snapshot, not a substitute for test evidence.
+
+## 1. Mandatory continuity rule
+
+Every project change must be recorded in the affected plan and this handoff immediately after the change and before starting another independent task. Record source, tests, build/workflows, dependencies, architecture, approvals, status, blockers, branches, commits, PRs, CI runs, artifacts, failures and rollbacks.
+
+For every change transaction:
+1. Inspect branch, HEAD, diff, relevant specification and constraints.
+2. Make only the authorized change.
+3. Update the affected plan and this handoff immediately.
+4. Record the exact commit and validation evidence, including tested SHA and test counts.
+5. Re-read the updated files and verify their content and branch.
+6. Only then proceed.
+
+If documentation cannot be updated or verified, stop and report. Never infer success from chat history or a different commit.
+
+At the start of each resumed session, read this file and the linked Browser plan/architecture/research/manifest; query current branches, commits, PRs and CI; reconcile newer GitHub evidence before doing work.
+
+## 2. Fixed project constraints
+
+- Application ID: `com.rain.browser`.
+- RAIN owns its Browser Engine: INSEE is the JavaScript Engine; SINGTO is the Rendering Engine.
+- Firefox/Mozilla is a study reference and possible source of individually reviewed components, not GeckoView, whole Gecko/libxul or Firefox product assets.
+- Core remains a thin hub/contracts layer; `:app` is composition root. No Browser feature logic in Core.
+- Preserve update-over-existing-app behavior and user data.
+- Do not change Keystore, Signing Certificate, Application ID, updater, versioning or Release Workflow.
+- Do not merge PRs, update `main`, force-push/reset branches, tag, create releases, or publish Candidate/Official APKs without explicit owner approval. Current task approval does not waive fixed release/signing constraints.
+- No Core contracts/Message Bus, AIDL, Binder protocol, PFD framing, or Host/Renderer security-boundary changes in the current native feasibility work.
+- No unreviewed source import or dependency addition. Preserve B3/B4/B5 prototypes and tests.
+- No telemetry, analytics, browsing-data exfiltration, secrets in Core messages, or DRM bypass.
+- Target ABI remains `arm64-v8a`.
+- Offline retention may clean eligible content after approximately 24 hours.
+
+## 3. Verified repository snapshot
+
+### Branches and commits
+
+| Item | Verified state |
+|---|---|
+| Native feasibility work branch | `feature/browser-native-feasibility` |
+| Parent baseline | `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc` |
+| Browser baseline branch | `feature/browser-layout-renderer` |
+| Latest app CI for baseline | Run `48768964740`, Android Build #1832, SUCCESS |
+| CI-tested SHA | `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc` |
+| Native feasibility CI | Not yet implemented or run |
+| `main` | Not changed by this work |
+
+The Android Build result proves only its existing app build/test scope. It does not prove SpiderMonkey, WebRender/SWGL, parser source compilation or Android ARM64 runtime feasibility.
+
+### Open PR snapshot (must re-query before acting)
+
+- #106 `integration/core-s1-s9` → `main`, Draft/Open/Unmerged.
+- #105 `feature/core-build` → `main`, Draft/Open/Unmerged.
+- #104 `feature/core-s05-teardown` → `main`, Draft/Open/Unmerged.
+- #103 `phase1/product-requirements-draft-20261208` → `main`, Draft/Open/Unmerged.
+- #102 `phase0/initialization-audit-20261208` → `main`, Ready/Open/Unmerged.
+- #99 Download repair roadmap and #96 Downloader research remain open reference PRs.
+- No PR exists for `feature/browser-layout-renderer` or `feature/browser-native-feasibility` at this snapshot.
+- Do not merge or alter existing PRs as part of Browser feasibility.
+
+## 4. Browser phase status
+
+Authoritative tracker: [BROWSER_PLAN.md](modules/BROWSER_PLAN.md).  
+Architecture: [ARCHITECTURE.md](modules/browser/ARCHITECTURE.md).  
+Research: [ENGINE_RESEARCH.md](modules/browser/ENGINE_RESEARCH.md).  
+Source audit: [SOURCE_REUSE_MANIFEST.md](modules/browser/SOURCE_REUSE_MANIFEST.md).
+
+| Phase | Status | Evidence boundary |
+|---|---|---|
+| B0 | DONE | Project direction and gates recorded |
+| B1 | DOING | Source-family, license, generated-input and dependency closure plus Android feasibility remain incomplete |
+| B2 | DOING | Native toolchain, JNI/FFI, lifecycle, memory budgets and SINGTO/PFD architecture evidence remain incomplete |
+| B3 | DONE — prototype | Isolated Renderer bootstrap / IPC / initial parser proof only |
+| B4 | DONE — prototype | Scoped CSS prototype only; not Stylo/full CSS |
+| B5 | DONE — prototype | Static HTML/CSS renderer, software raster and PFD frame transport only |
+| B6 | BLOCKED | Production INSEE/DOM/Event Loop integration waits for accepted B1/B2 gates |
+| B7–B10 | TODO | Resource loading, storage/security, process/media/accessibility and broad acceptance |
+
+Do not redo B3–B5 without evidence of a defect or owner-approved change. Their prototype status does not imply general browser capability.
+
+## 5. Native feasibility work packages
+
+| ID | Work | Current status |
+|---|---|---|
+| N1 | Inspect Android Build workflow and design separate non-release native CI | DONE — design recorded in BROWSER_PLAN.md §75 |
+| N2 | Pin Android ARM64 NDK/Rust/Cargo/C++ toolchain | DOING — preliminary official-source candidates only |
+| N3 | INSEE SpiderMonkey source/build/dependency/license closure and minimal JSAPI build | TODO |
+| N4 | INSEE Android runtime harness: thread/GC/shutdown/memory/Test262/JIT | TODO |
+| N5 | SINGTO WebRender/SWGL Cargo/native/license closure | TODO |
+| N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO |
+| N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | TODO |
+| N8 | Revised B2 implementation specification and test matrix | TODO |
+| N9 | Evidence review and B1/B2 gate recommendation | BLOCKED until N2–N8 complete |
+
+### N1 finding
+
+The existing `.github/workflows/android-build.yml` is the app regression workflow: JDK 17, Android platform 36/build-tools 36.0.0, Android 16 x86_64 emulator, lint/Debug APK, JVM tests, KVM, instrumentation and install/launch smoke. It has no NDK, Rust/Cargo, Mozilla source, SpiderMonkey, WebRender/SWGL or parser-source build steps.
+
+Decision: preserve it; implement a separate read-only-permission `native-engine-feasibility.yml` only after toolchain pins and verified build recipes exist. Separate INSEE, SINGTO and parser jobs. No APK signing, package publishing, deployment, release or tag operations.
+
+### N2 preliminary evidence
+
+- Android NDK r30 is the stable 2026 LTS candidate: `30.0.16248370`, Linux x86_64 SHA-1 `5107f898313790e449e87eee2183d9a20602dee9`, Clang revision `r574158c`.
+- NDK r31 Beta 1 is pre-release and is not selected as a stable pin.
+- Rust `1.100.1` is the latest stable release found on 2026-12-11; `aarch64-linux-android` is listed as Tier 2.5 with rust-std available.
+- Mozilla's pinned SpiderMonkey Android instructions require `mach bootstrap` and `--target=aarch64-linux-android`; its exact bootstrap-managed NDK/toolchain must be reconciled before finalizing N2.
+- N2 remains DOING; these are candidates, not accepted final pins.
+
+Official references:
+- https://github.com/android/ndk/releases
+- https://developer.android.com/ndk/downloads/revision_history
+- https://blog.rust-lang.org/releases/
+- https://rust-lang.github.io/rustup-components-history/aarch64-linux-android.html
+- https://github.com/mozilla-firefox/firefox/blob/931381b1133c7a436c9a9c63fb8d6fd100f65b51/js/src/doc/build.md
+
+## 6. Recent change ledger
+
+| Change | Branch / commit | Result |
+|---|---|---|
+| Native feasibility branch created | `feature/browser-native-feasibility`, based on `840faa7...` | Isolated branch; no main/PR mutation |
+| N1 design and preliminary N2 research recorded | `2026741ee891ecd588924b49d813beee186ebe76` | BROWSER_PLAN §75 updated |
+| Correct NDK r30 Linux archive SHA-1 | `07aadf709fc5387722aeed118f14d65d7fe236d5` | Corrected checksum in BROWSER_PLAN §75 |
+| README handoff link | `0d7ee7cdbf1f0ae527c8e2045eb60567c00b9532` | README points to this handoff |
+
+No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
+
+## 7. Next authorized action
+
+Inspect the exact Android bootstrap/toolchain requirements at the pinned Mozilla source revision `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. Finalize and verify N2 before adding the native CI workflow. Then complete N3–N8 in dependency order and N9 review. B6 must remain BLOCKED until the B1/B2 evidence and acceptance gate are complete.
+
+## 8. Closeout template
+
+Record each independent change:
+
+```text
+Date/time:
+Task / work package:
+Branch:
+Parent HEAD:
+Changed paths:
+Owner approval:
+Summary:
+Commit:
+CI run and tested SHA:
+Tests (passed / failed / skipped):
+Artifacts:
+Status before -> after:
+Blockers / risks:
+Next action:
+Handoff verification:
+```
