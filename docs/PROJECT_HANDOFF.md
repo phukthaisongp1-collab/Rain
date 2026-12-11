@@ -374,3 +374,13 @@ Handoff verification:
 - Fixed constraints remain unchanged: no force-push/reset, no main update, no PR merge, no Keystore/signing/App ID/version/release changes, no Core contract or AIDL/PFD protocol changes.
 
 **Resume protocol:** first query this branch HEAD and the exact latest Native Engine, SINGTO and DOM workflow runs; inspect logs/artifacts before changing any source. Continue from Browser Plan §97 and update both the plan and this handoff after each evidence-bearing change.
+
+
+## N5 acceptance update — 2026-12-12
+
+- SINGTO WebRender/SWGL Android ARM64 feasibility is now **DONE** for the standalone build and active dependency-feature gate.
+- Successful workflow run #4: `48867354212`, tested commit `e450b6364db9d2a316c6681d6acb110aec941331`; artifact `16567210247` (SHA-256 `85714a3e091a31515d6e25b10368b14d9f19bcdfd818917826b45115e49d88ed`).
+- Verified outputs: AArch64 `libwebrender.rlib`, `libswgl-*.rlib`, and SWGL `libgl_cc.a`; pinned source SHA `931381b1133c7a436c9a9c63fb8d6fd100f65b51`; NDK r30; Rust/Cargo 1.100.1.
+- Active dependency audit: 226 packages, SWGL present, no Gecko features, no Glean packages, no undeclared Cargo license metadata.
+- N6 remains TODO: no actual Android runtime render/readback or PFD round-trip proof yet.
+- Latest detailed evidence is Browser Plan §98. Continue from there; do not re-run or repeat the N5 build unless its pinned source/toolchain changes.
