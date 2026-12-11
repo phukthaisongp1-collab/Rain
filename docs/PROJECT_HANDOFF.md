@@ -258,3 +258,16 @@ Handoff verification:
 - N3 and N7 remain DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect the latest native and DOM runs. Fix the actual compiler, tokenizer, tree and encoding failures; keep all gates open until evidence is complete.
+
+
+## 14. Latest continuation snapshot — 2026-12-11
+
+- DOM run #27 (48803652299, SHA 681e80467278d9d17fea21caec914b4a5a9cbf3b) failed at Kotlin test compilation before tests ran. Kotlin rejected several tokens += listOf(...) expressions in Html5libTokenizerTest as reassignment of a val collection.
+- Corrected the test token collector to use explicit tokens.add(...) calls and fixed all closing delimiters. Commits 0cfad172249ac5971073aabdf15b67cc9ca8462b and 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036.
+- RainHtmlTreeBuilder comment/PI correction is commit 2fcdd99c0eb3ec21836850e874bad582a1f03c05; not yet validated.
+- Latest BROWSER_PLAN update commit c57765fb20f614e04fe714e8620045aff7fad55d, including §89.
+- Native run #29 (48804339804) was IN_PROGRESS at Mozilla Android bootstrap; run #30 (48804361308) was PENDING with corrected Ubuntu Clang package name. Neither has produced a native build result yet.
+- The new DOM run triggered by the tokenizer test collector corrections must compile and execute tokenizer/tree/encoding tests. Do not count the earlier run #27 as tokenizer evidence.
+- N3 and N7 remain DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect the new DOM and native workflow runs. Continue fixing only exact failures and keep the evidence synchronized.
