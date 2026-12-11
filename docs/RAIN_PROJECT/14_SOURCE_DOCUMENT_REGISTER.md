@@ -17,6 +17,19 @@ This register records the source branches used for the initial consolidation. A 
 | `phase1/product-requirements-draft-20261208` | `1d5becbcd9e8651b3982db723cf2890aad419ea0` | Product requirements/architecture draft; PR #103 |
 | `docs/download-system-repair-roadmap-20261206` | `0bff96c8835bfd27d477575000d916be803f569a` | Downloader architecture/research/specs; PR #99 |
 | `docs/all-video-downloader-reference` | `e929c83870eb912b72f0f620c756ada616d80baa` | Legacy downloader/player/UI research; PR #96 |
+| `docs/align-video-improvements-and-release-mode-20261129` | `214dba41ac0cd883da42ee4b2ad06ab5a47893cb` | Legacy phase trackers, security and release notes |
+| `docs/pre-update-readiness-2026-12-04` | `1c4d8f98e6d077e3d8493005402a02772ea2c823` | Update readiness and historical product documents |
+| `docs/replace-main-plan-with-approved-baseline` | `3fb93f21fd7b20441876b7fdf3dcc7da776e10b8` | Historical baseline and phase trackers |
+| `docs/rain-homepage-redesign-spec` | `cc0a88f5471d933f307d171416fb108df7e15c46` | Homepage redesign research/specifications |
+| `docs/private-browsing-rebuild-plan` | `6da2b437e854dc2af0196203571df277b4ebaafd` | Historical private-browsing rebuild plan |
+
+## Consolidation PR
+
+- PR #109: https://github.com/phukthaisongp1-collab/Rain/pull/109
+- Branch: `docs/rain-project-hub-20261212`
+- Base: `main`
+- Status at this snapshot: open Draft, not merged.
+- 80 files are present under `docs/RAIN_PROJECT/`.
 
 ## Important status distinctions
 
@@ -27,7 +40,9 @@ This register records the source branches used for the initial consolidation. A 
 
 ## Coverage limitation
 
-The repository contains 128 branches in the branch listing inspected. This first consolidation pass focuses on the default branch, active Browser/native-feasibility branches, continuity branch, and open PR branches that contain substantive project documentation. It does not claim that every historical or feature branch has been exhaustively content-reviewed. Additional unique branch documents must be added to this register and the appropriate archive folder before declaring the repository-wide document migration complete.
+The repository contains 128 branches in the branch listing inspected. The initial consolidation includes documents from the default branch, active Browser/native-feasibility branches, continuity branch, selected historical documentation branches, and open PR branches containing substantive project documentation. It does **not** claim that every historical or feature branch has been exhaustively content-reviewed or migrated. PR #109 is therefore the initial documentation hub, not a declaration that all 128 branch histories have been archived.
+
+Additional unique branch documents must be added to this register and the appropriate archive folder before declaring repository-wide document migration complete.
 
 ## How to add a newly discovered document
 
