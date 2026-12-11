@@ -103,7 +103,7 @@ class RendererFramePresenterTest {
     }
 
     @Test
-    fun composeFrameViewDisplaysTheLatestHostOwnedBitmap(): Unit = runBlocking {
+    fun composeFrameViewDisplaysTheLatestHostOwnedBitmap() {
         val presenter = RendererFramePresenter(
             initialGeneration = 8L,
             initialViewportRevision = 1L,
@@ -129,11 +129,8 @@ class RendererFramePresenterTest {
                 pipe[0],
             )
 
-            val bitmap = withTimeoutOrNull(5_000L) {
-                presenter.frame.first { it != null }
-            }
-            assertNotNull(bitmap)
-            assertEquals(Color.RED, checkNotNull(bitmap).getPixel(0, 0))
+            composeRule.waitUntil(5_000L) { presenter.frame.value != null }
+            assertEquals(Color.RED, checkNotNull(presenter.frame.value).getPixel(0, 0))
 
             composeRule.setContent {
                 MaterialTheme {
@@ -142,7 +139,6 @@ class RendererFramePresenterTest {
             }
             composeRule.onNodeWithTag("renderer-frame").assertExists().assertIsDisplayed()
         } finally {
-            composeRule.setContent { }
             presenter.close()
             runCatching { pipe[0].close() }
             runCatching { pipe[1].close() }
