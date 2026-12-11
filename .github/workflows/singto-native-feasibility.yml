@@ -181,6 +181,7 @@ jobs:
             2> "$RUNNER_TEMP/singto-cargo-build.log" \
             | tee "$ARTIFACT_DIR/cargo-build-messages.jsonl"
 
+          shopt -s nullglob
           WEBRENDER_LIBS=(target/aarch64-linux-android/release/deps/libwebrender-*.rlib)
           SWGL_LIBS=(target/aarch64-linux-android/release/deps/libswgl-*.rlib)
           if [[ \${#WEBRENDER_LIBS[@]} -lt 1 || \${#SWGL_LIBS[@]} -lt 1 ]]; then
