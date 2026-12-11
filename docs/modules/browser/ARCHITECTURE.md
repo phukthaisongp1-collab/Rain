@@ -6,6 +6,8 @@
 - Related research: `ENGINE_RESEARCH.md`
 - Current B3–B5 code is limited to the accepted bootstrap, custom E0/CSS profiles and first static-renderer prototype. No Mozilla source has been imported; these are not claims of Firefox parity.
 
+Current-status note (2026-12-11): the original B2 revision 1.0 and the earlier B3/B4/B5 closeout notes below are historical snapshots. The current source-reuse decision and phase interpretation are governed by §§51–55. Earlier clauses that describe Kotlin as the universal Engine toolchain or prohibit official Mozilla source reuse have been superseded; unapproved native toolchain/dependency changes remain prohibited until B1/B2 review and owner acceptance.
+
 ## 1. Objective
 
 Build a RAIN-owned, on-device web engine for Android. It must progressively support modern websites by implementing the web platform's core subsystems: networking, HTML, DOM, CSS, layout, JavaScript, rendering, storage, security and platform integration.
