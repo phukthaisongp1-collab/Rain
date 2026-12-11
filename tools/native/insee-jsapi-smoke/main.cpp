@@ -3,6 +3,7 @@
 
 #include "mozilla/Utf8.h"
 
+#include "js/Class.h"
 #include "js/CompilationAndEvaluation.h"
 #include "js/CompileOptions.h"
 #include "js/Context.h"
@@ -25,9 +26,10 @@ const JSClass kGlobalClass = {
 };
 
 int EvaluateSmokeScript(JSContext* cx) {
+    JS::RealmOptions realmOptions;
     JS::RootedObject global(
         cx, JS_NewGlobalObject(cx, &kGlobalClass, nullptr,
-                               JS::FireOnNewGlobalHook, JS::RealmOptions()));
+                               JS::FireOnNewGlobalHook, realmOptions));
     if (!global) {
         std::fprintf(stderr, "JS_NewGlobalObject failed.\n");
         return 20;
