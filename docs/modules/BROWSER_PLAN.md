@@ -974,3 +974,45 @@ The owner previously required Browser work to stop and report when Core code/con
 - Physical-device QA remains scheduled after the app update and is separate from GitHub/CI acceptance.
 
 **Required owner disposition:** decide whether the five out-of-phase change groups above should be restored to the Core integration base or retained under a separately approved scope. Until then, B0–B5 Browser acceptance excludes them.
+
+
+## 70. B1 source/build closure progress — 2026-12-11
+
+### Work completed in this pass
+
+- Extended `ENGINE_RESEARCH.md` with §45: SpiderMonkey generated build graph and feature boundaries; WebRender/SWGL Android-target FreeType and shader build requirements; complete upstream HTML parser repository inventory and source-family split.
+- Extended `SOURCE_REUSE_MANIFEST.md` §10 with the same evidence and explicit unresolved gates.
+- Rechecked the current architecture proposal in `ARCHITECTURE.md` §56 against the new source findings. The Host/isolated Renderer model, one JSContext owner thread, RAIN-owned event loop/DOM, WebRender render-thread ownership and existing bounded PFD boundary remain internally consistent. The proposal remains unaccepted for native implementation until the hard gates below are proven.
+- HTML parser upstream inventory is now pinned and counted: 244 tree entries, 193 blobs, 151 Java files, with test submodule `e4463205ac3c4500e1379103daadfdcfe5e33af5`. The files divide into runtime candidates, optional adapters, translator/generator, test code and separate SAX tree implementation; they are not one runtime dependency closure.
+- SpiderMonkey build graph review identified generated frontend/GC/JIT/Wasm/preferences/Intl inputs and the distinction between the JS library and standalone shell. WebRender review identified the Android FreeType target dependency, shader generation/compiler chain and single-threaded SWGL constraint.
+
+### Current phase status
+
+| Phase | Status | Evidence / remaining gate |
+|---|---|---|
+| B0 | DONE | Branch lineage and scope boundary recorded; PR #105/#106 remain draft and unmerged. |
+| B1 | DOING | Source/build families reviewed further. Still needs configured target dependency closure, exhaustive license notices, telemetry-free link proof, reproducible Android ARM64 build and parser differential/compile evidence. |
+| B2 | DOING | Revised proposal exists in `ARCHITECTURE.md` §56. Exact toolchain, JNI/FFI contract, budgets and SINGTO PFD proof remain open. |
+| B3 | DONE — prototype | Preserve E0 parser/DOM bootstrap; final parser disposition awaits source feasibility tests. |
+| B4 | DONE — prototype | Preserve scoped CSS prototype; Stylo remains deferred pending full closure. |
+| B5 | DONE — first static renderer | Preserve tested renderer/PFD baseline; not Firefox parity or complete web compatibility. |
+| B6 | BLOCKED | Do not start production INSEE integration before B1/B2 gates are complete and accepted. |
+
+### Exact remaining hard gates
+
+1. **INSEE:** configure and build the pinned SpiderMonkey target for Android aarch64; produce feature-filtered native/Cargo closure, full third-party notices, generated-input manifest, telemetry-free symbol/config proof, JSAPI embedding harness, Test262/JIT and Android execution evidence.
+2. **SINGTO:** resolve exact Android Cargo feature graph including FreeType, shader generator and native compiler; scan resolved/vendor licenses; build and run SWGL on Android aarch64; render a real display list; prove RGBA readback and existing PFD transfer with pixel, stride, orientation, alpha, synchronization and memory-bound tests.
+3. **HTML parser:** define exact runtime Java subset; complete per-file notice scan; build on Android; implement the RAIN DOM/tree adapter and stream/encoding/script-pause lifecycle; run pinned html5lib tokenizer/tree-construction differential tests.
+4. **Cross-subsystem:** finish the selected-source disposition matrix for B3/B4/B5 and keep Stylo/Gecko Layout/Necko as deferred/reference-only unless their full dependency/security closure justifies a specific component.
+5. **B2:** turn the §56 proposal into a reproducible implementation specification with pinned toolchains, thread/process ownership, error/shutdown behavior, resource budgets and explicit test acceptance criteria.
+
+### Branch snapshot and boundaries
+
+- Branch: `feature/browser-layout-renderer`
+- HEAD after this research batch: `392933c3d9b05ef2a37a1d59573f24839148fd17`
+- Compared with `integration/core-s1-s9`: 307 ahead, 0 behind; merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`; 45 changed paths.
+- PR #105 and PR #106 remain OPEN/DRAFT/UNMERGED.
+- No application source, tests, AIDL, Gradle, NDK/Rust/Cargo/JNI configuration, ABI, workflow, Core contract, Keystore, signing or Release workflow was changed in this research batch.
+- The five out-of-phase change groups listed in §69 remain untouched and excluded from Browser acceptance pending owner disposition.
+
+**Conclusion:** B1/B2 are not closed. Source understanding is materially more complete, but build and runtime evidence cannot be replaced by documentation. B6 remains BLOCKED until the remaining hard gates are proven; do not mark a phase DONE based only on source inspection.
