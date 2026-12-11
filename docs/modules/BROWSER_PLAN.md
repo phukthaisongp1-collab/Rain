@@ -2126,3 +2126,14 @@ The manifest generator now writes `insee-generated-intl-provenance.tsv`, includi
 - Generated Intl: five output rows are present; one SIX Group ISO 4217 currency-data row remains ISO-4217-DATA/REVIEW. The other four rows still need stronger per-input hash/license evidence because the generator consumes multiple inputs and some downloaded data inputs are not hashed in the artifact.
 - NSPR headers are checked-in source stubs, not generated outputs. No NSPR generator task remains.
 - B1 is still DOING. Run #57 success proves the audit pipeline ran successfully; it does not resolve the SIX redistribution question or establish complete license closure for every generated Intl input. The broader B1 full-system research acceptance also remains limited to the documented representative-source scope. Do not mark B1 DONE or start B6 based only on this CI result.
+
+
+## 104. Generated Intl per-input provenance audit — 2026-12-12
+
+- Added `tools/native/insee-jsapi-smoke/audit_generated_intl.py` to capture a SHA-256 and license/notice evidence row for each generated Intl input, including the pinned CLDR 48.2 and IANA tzdata 2026f archives and the downloaded SIX ISO 4217 XML.
+- The audit regenerates Locale, Currency, TimeZone, MeasureUnit and NumberingSystems outputs from those exact inputs and compares output hashes. For the two generator modes that write fixed source paths, the script restores the original pinned generated file after comparison.
+- Output-level classification for MeasureUnit, NumberingSystems and TimeZone is now `MULTI-SOURCE/NOTICE`; the per-input manifest is authoritative for their mixed origins. Currency remains `ISO-4217-DATA/REVIEW`.
+- SIX data is excluded from RAIN source reuse and redistribution pending written permission. This is a conservative engineering disposition; it does not assert that SIX has granted a license.
+- The workflow is configured to run this audit before the compile/dependency manifest is written.
+
+**Gate status:** B1 remains DOING until the new Native Engine Feasibility run completes, its per-input artifact is inspected, all non-excluded generated outputs reproduce exactly, and the source/license inventory is reconciled. No B6 start is authorized by this documentation update. N4, N6 and N9 remain separate gates.
