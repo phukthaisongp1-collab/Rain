@@ -271,3 +271,22 @@ Handoff verification:
 - N3 and N7 remain DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect the new DOM and native workflow runs. Continue fixing only exact failures and keep the evidence synchronized.
+
+
+## 15. Latest continuation snapshot — 2026-12-11
+
+- Added SINGTO N5 feasibility workflow and Cargo active-feature/dependency/license audit:
+  - tools/native/singto-webrender/audit_features.py
+  - .github/workflows/singto-native-feasibility.yml
+  - Selected WebRender features: --no-default-features --features sw_compositor,static_freetype.
+  - Workflow pins Mozilla SHA 931381b1133c7a436c9a9c63fb8d6fd100f65b51, NDK r30, Rust/Cargo 1.100.1, Ubuntu host Clang 19.1.1, and aarch64-linux-android.
+  - It must prove SWGL active and Glean/Gecko absent, then build WebRender/SWGL rlibs and inspect AArch64 objects.
+  - Commits d8f430fcc42da367151f6de480ddf1f1fdf12c2e, b506989d1ebf89883771bbeab5f90b654043f71a, 6c5406f9f8fe1485389e928b70c4a3943bd6400f, 67b64a3e9ca02dca778786115acdd14f360ddd41.
+- BROWSER_PLAN §90 records the SINGTO source/feature findings and acceptance boundary. Latest plan commit 72060342ae42fb449ecdcf4f66bbda3ac6ce64ba.
+- SINGTO workflow result has not yet been inspected; N5 remains DOING, not passed.
+- Native INSEE run #30 (48804361308) was IN_PROGRESS at last query; run #29 failed during host compiler package availability check (the pinned package loop stopped after two packages; exact missing package not yet printed). The corrected workflow commit c544e51c3242e9cea6514ae9749f8f18e8139ad2 removes lld-19 from the host package list and adds diagnostics; its run must be inspected.
+- DOM run #29 (48804847936) was IN_PROGRESS with source preparation complete and JVM tests running. It includes the tokenizer harness and encoding adapter but predates the final token collector correction commits 0cfad172249ac5971073aabdf15b67cc9ca8462b and 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036. DOM run #31 (48805039150) was pending for the corrected tokenizer source.
+- Tree comments/PI fix 2fcdd99c0eb3ec21836850e874bad582a1f03c05 remains unvalidated.
+- N3/N5/N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect the latest DOM, INSEE and SINGTO runs. Continue the native builds and parser differential suites from their exact logs and artifacts.
