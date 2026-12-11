@@ -1927,3 +1927,24 @@ The inspected artifact contains:
 - Generated SWGL shader source/header outputs from the pinned build script.
 
 **N5 is DONE** for the requested standalone WebRender/SWGL build and Gecko/Glean exclusion gate. This does not prove runtime initialization, rendering, readback, row orientation or PFD delivery. Those remain N6 and require Android ARM64 runtime evidence. No Mozilla source was imported into production RAIN code by this build.
+
+
+
+## 97. Native feasibility live evidence — 2026-12-12
+
+This is a live CI snapshot. A step marked running is not a pass, and an earlier cancelled/failed run is not superseded until the newer run finishes.
+
+| Gate | Current run / tested revision | Verified evidence so far | Remaining proof |
+|---|---|---|---|
+| N3 — INSEE ARM64 native build + JSAPI embedder | Run 48869430898, revision 4cb929c2 | Mozilla checkout, sdkmanager compatibility patch, exact NDK r30 verification, Mozilla Android bootstrap, host Clang 19 and Rust/Android target setup passed. SpiderMonkey Android ARM64 configure/build is running. The JSAPI harness includes -DXP_UNIX=1 after the earlier external compile failed because the platform define was missing. | Complete SpiderMonkey build, link the RAIN JSAPI smoke executable, inspect ELF/needed-library evidence and preserve artifacts. This is still not an Android runtime pass. |
+| N5 — SINGTO WebRender/SWGL ARM64 | Run 48870115386, revision 9d95d1cd | NDK r30 cache install, Clang 19, Rust/Cargo and Android cross-compiler setup passed. The corrected package-specific Cargo audit passed: it derives the active closure from the WebRender cargo tree rather than workspace-wide metadata feature unification, requires SWGL, rejects Gecko/Glean, and rejects missing SPDX license metadata. WebRender/SWGL ARM64 build passed. The RAIN-owned render/readback smoke executable is being built. | Finish the RAIN smoke executable build, inspect the exact active package/license manifest and run the executable on Android ARM64. Do not mark N5 complete based only on the library build. |
+| N7 — HTML Parser source and differential tests | Run 48870296791, revision 205373dc | Pinned parser/corpus checkout, 52-file source staging, corrected notices and corpus preparation passed. Earlier evidence: tokenizer/encoding suites passed; tree construction first reported 20 mismatches, then 19 after Tokenizer policy changes, then 4 after setting the separate TreeBuilder name policy. The remaining four were selectedcontent cases. The current source implements the upstream optionElementPopped hook, copies the selected option's children into selectedcontent, tracks default/explicit selection and skips multiple-select controls. | Current full DOM/differential run is executing. Require zero unexplained failures, preserve intentional keygen/script-mode exclusions with reasons, and pass Android test-source compilation. |
+| N8 — B3/B4/B5 prototype disposition | BROWSER_PLAN.md §96 | DONE as a documentation gate. KEEP / ADJUST / REPLACE map and no-deletion rules are recorded with source paths and prior CI evidence. | No prototype replacement is authorized by N8 alone. |
+| N4 / N6 / N9 | Not started / blocked | No Android ARM64 INSEE runtime test yet; no SINGTO render/readback through the existing PFD contract yet; no final cross-gate review. | N4 Thread/GC/JIT/Shutdown on Android ARM64; N6 real frame render/readback plus PFD transport; N9 final evidence review and B1/B2 closure. B6 remains BLOCKED. |
+
+### 97.1 Evidence interpretation
+
+- The prior SINGTO Cargo metadata manifest contained 226 workspace-unified packages. Inspection of the exact cargo-feature-tree.txt showed 96 packages in the WebRender package-specific Android ARM64 build graph. The audit script was corrected to use that graph and the package metadata only as a license catalog; the corrected audit step passed in run 48870115386.
+- The 96-package inventory derived from the previous successful tree contained declared SPDX license metadata for every active package; the active closure included SWGL and no Glean/Gecko packages. The latest run regenerates and uploads the authoritative corrected manifest.
+- The first parser failures were not removed or skipped. They exposed separate Tokenizer and TreeBuilder name policies and the upstream selectedcontent adapter hook. The latest run is the first one containing all three corrections.
+- N5 build success does not establish N6 rendering. N3 JSAPI link success does not establish N4 runtime. B6 stays blocked until N9 accepts all required evidence.
