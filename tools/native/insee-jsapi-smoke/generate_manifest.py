@@ -86,6 +86,12 @@ def classify_license_text(value: str) -> str:
         return "BSD"
     if "isc license" in normalized:
         return "ISC"
+    if (
+        "creativecommons.org/publicdomain/zero/1.0" in normalized
+        or "creative commons zero" in normalized
+        or "any copyright is dedicated to the public domain" in normalized
+    ):
+        return "Public-Domain"
     if "unlicense" in normalized and "public domain" in normalized:
         return "Unlicense"
     if "this software is provided 'as-is'" in normalized and "jean-loup gailly" in normalized:
