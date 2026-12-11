@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: native-engine-feasibility-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   insee-arm64-build:
@@ -291,5 +291,6 @@ jobs:
             .native/firefox/obj-rain-insee/dist/bin/js
             ${{ runner.temp }}/insee-spidermonkey-build.log
             ${{ runner.temp }}/mozilla-android-bootstrap-compat.patch
+            ${{ runner.temp }}/android-arm64-link-smoke
           if-no-files-found: warn
           retention-days: 14
