@@ -60,7 +60,7 @@ On 2026-12-09, the owner approved this direction:
 | Phase | Work | Status | Evidence / notes |
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
-| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING | Research coverage and prototype disposition are recorded in `browser/ENGINE_RESEARCH.md` and `browser/SOURCE_REUSE_MANIFEST.md`. Remaining evidence tasks are tracked in §74: reproducible Android ARM64 SpiderMonkey closure/build/runtime, WebRender/SWGL Cargo/native/license closure and Android render/readback proof, and exact HTML parser subset compile plus html5lib differential tests. Do not mark B1 DONE until each selected candidate has complete source, generator, notice, dependency and target-build evidence. |
+| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING — final INSEE source-license provenance audit open | Archive/frontend/native subsystem research is complete to the documented representative-source scope. N3 Android ARM64 SpiderMonkey build + JSAPI compile passed (Run 48873988533); N5 WebRender/SWGL Android ARM64 build + active dependency/license graph passed (Run 48867354212); N7 parser source/import/license audit and 8,896/8,896 html5lib cases passed (Run 48874151382). The N3 artifact still reports 76 UNKNOWN/REVIEW source entries and 133 GENERATED/REVIEW compilation entries; see §101 and `browser/ENGINE_RESEARCH.md` §48. Do not mark B1 DONE until the generated-source provenance and remaining INSEE source/license closure are resolved. N4/N6 runtime tests are separate gates, not substitutes for B1 research acceptance. |
 | B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture proposal is in `browser/ARCHITECTURE.md` §56. Native feasibility/build-test infrastructure is now being implemented on `feature/browser-native-feasibility`. No production JNI/FFI integration, Core contract, AIDL/PFD protocol, Release Workflow, signing or APK publication change is included. Exact source/toolchain pins, runtime lifecycle, budgets and CI acceptance remain open in §§74–97. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
@@ -2036,3 +2036,43 @@ Android test-source compilation and the application JVM unit-test task also pass
 **N7: DONE**
 
 N7 completion is limited to the audited test-only parser source subset and RAIN adapter differential behavior. It does not claim production Browser integration, script execution, JavaScript/DOM integration or B6 readiness. B6 remains BLOCKED until N3/N4/N5/N6/N9 are accepted.
+
+
+## 101. B1 final evidence reconciliation — 2026-12-12
+
+### 101.1 Candidate evidence now available
+
+| Candidate | Exact evidence | Result | Boundary |
+|---|---|---|---|
+| INSEE / SpiderMonkey | Native Engine Feasibility Run 48873988533, RAIN commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`, artifact 16569532821 | Android ARM64 SpiderMonkey build and RAIN JSAPI embedder compile/link passed; AArch64 ELF and runtime library dependencies recorded. | Not Android runtime/GC/thread/shutdown proof (N4). Source/license manifest still has unresolved rows described below. |
+| SINGTO / WebRender + SWGL | Run 48867354212, RAIN commit `e450b6364db9d2a316c6681d6acb110aec941331`, artifact 16567210247 | WebRender 0.62.0 + SWGL Android ARM64 build passed; active target graph has 96 packages, SWGL present, no Gecko/Glean, no undeclared Cargo license metadata. | Build/feature/dependency gate only; real Android frame/readback/PFD remains N6. |
+| HTML parser | RAIN DOM Validation Run 48874151382, RAIN commit `4789023268d0f9ad891d6afdf8957772df745341`, artifact 16569467984 | 52 source files; 48 MIT, 2 WHATWG and 2 BSD-3-Clause notices; 136 import edges with zero unreviewed external imports; 8,896/8,896 html5lib cases passed, 0 failed, 0 skipped. | Test-only parser source subset and adapter differential behavior; not production Browser/DOM/JS integration. |
+
+### 101.2 INSEE artifact source/license audit — residual items
+
+The N3 artifact's `insee-source-dependency-summary.json` reports 2,764 compile-database source entries, 67 Rust dependencies, zero undeclared Cargo license expressions, one declared Cargo `license_file`, 76 `UNKNOWN/REVIEW` source entries and 133 `GENERATED/REVIEW` entries. The Rust closure has no Glean/Gecko crates. The artifact explicitly warns that this is technical evidence, not a legal conclusion.
+
+The 133 generated/review entries consist of 131 generated `Unified_cpp_*` amalgamation translation units plus two generated NSPR configuration headers. The unity translation units combine underlying source files; their generated status does not establish the licenses of the underlying source files. The five generated Intl data sources also need their generator/input dataset provenance recorded separately.
+
+The 76 unknown/review source paths group as follows:
+
+| Source family | Count | Preliminary provenance / disposition |
+|---|---:|---|
+| `modules/zlib/src` | 26 | zlib license notice is present in the source family; retain the complete notice. |
+| `js/src/irregexp/imported` and `js/src/irregexp/util` | 20 | Imported V8 regexp code; source headers identify the V8 BSD-style license. Preserve the V8 license and attribution. |
+| `js/src/gdb` | 14 | Test-only source files without an explicit header in the inspected examples. Apply Mozilla's conservative default (MPL-2.0) unless public-domain test-code provenance is demonstrated. |
+| `js/src/jsapi-tests` | 9 | Test-only source files without an explicit header in the inspected examples. Apply Mozilla's conservative default (MPL-2.0) unless public-domain test-code provenance is demonstrated. |
+| Generated Intl data | 5 | Generator/input provenance still requires per-file mapping; CLDR-derived output must retain Unicode License V3 obligations where applicable. |
+| `js/src/util/Unicode.cpp` | 1 | Explicit public-domain dedication in the generated source header. |
+| `mfbt/ThreadSafety.h` | 1 | Imported WebRTC source; header points to the WebRTC BSD-style license and PATENTS notice. |
+| **Total** | **76** | Preliminary triage only; not yet a closed source/license manifest. |
+
+### 101.3 B1 decision
+
+- B1's Firefox archive, Android frontend, engine subsystem, source-family, feature ownership and prototype-disposition research is complete to the documented representative-source scope.
+- The HTML parser, WebRender/SWGL and SpiderMonkey target build evidence now exists on their exact tested commits.
+- B1 is **not yet DONE** because the INSEE artifact still contains generated unity-source provenance and generated Intl input-license rows that have not been closed to the underlying source files. The current evidence must not be described as a complete legal/source-license closure.
+- No Mozilla source has been imported into production RAIN code, and no third-party dependency adoption is approved by these research results.
+- N4 (INSEE Android runtime) and N6 (SINGTO render/readback/PFD) remain later runtime feasibility gates. They must not be falsely recorded as B1 source-research failures or as passing because the build succeeded.
+
+**Next B1 action:** produce an underlying-source license manifest for the 131 unity translation units, resolve the five generated Intl data inputs/generators, and re-run the N3 source/license audit so no unexplained source remains. Only then update B1 to DONE and submit the combined B1/B2 package for N9 review.
