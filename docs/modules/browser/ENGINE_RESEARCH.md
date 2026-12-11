@@ -1262,3 +1262,78 @@ Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100
 **Keep Stylo/Servo deferred as a direct integration candidate; retain the B4 RAIN CSS prototype.** The generic DOM traits make a RAIN adapter a technically plausible research path, but the build generators, workspace crates, DOM contracts, shared-memory types, ICU segmentation, Rayon threading and unsafe node handoff must be audited and proven first. Do not import Stylo, add Cargo/Rust/NDK configuration, or alter B4 code under this research result.
 
 B1 remains DOING. B2 remains DOING. B6 remains BLOCKED. The next B1 pass must continue with Gecko layout/text and Necko source-level ownership/build/security review, then close remaining source-family and license/dependency evidence across the selected candidate set.
+
+
+## 40. Gecko layout and text pipeline audit — 2026-12-11
+
+Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. This pass inspected the source/build files below to trace the layout-to-text responsibilities. It is not a complete per-file audit of the entire Gecko layout tree, and no RAIN code or native dependency was changed.
+
+### Layout and frame construction
+
+| Source path | Verified source evidence | RAIN implication |
+|---|---|---|
+| `layout/base/moz.build` | MPL-2.0 build file exports frame-construction, frame-manager, layout utility, presentation-context and bidi support headers; its final library is `xul`. | Layout base is part of Gecko's integrated platform library, not a standalone layout SDK. |
+| `layout/generic/moz.build` | MPL-2.0 build file groups block/inline, columns, text/font, MathML and other frame families; it ends with `FINAL_LIBRARY = "xul"`. | The layout implementation is a large family of frame types built as part of Gecko's XUL target. |
+| `layout/base/nsCSSFrameConstructor.cpp` | The frame constructor consumes content and computed style, selects frame-construction data, creates frames and builds child frame lists. | The layout tree is not a direct DOM-to-pixel pass; it has a frame-construction layer between styled DOM and reflow/painting. |
+| `layout/generic/nsBlockFrame.cpp` | Implements block, inline-block and list-item frame behavior. `nsBlockFrame::Reflow` consumes `ReflowInput`; block reflow uses line boxes, float/clear handling, continuation and overflow logic. `BuildDisplayList` emits display items after layout. | The current RAIN B5 block/inline layout is only a prototype. Gecko block layout depends on frame state, reflow inputs, line layout, floats, continuations and display-list infrastructure. |
+| `layout/generic/nsFlexContainerFrame.cpp` | Separate large implementation for `display:flex`, using ReflowInput and shared frame/layout helpers. | Flexbox is a distinct formatting-context implementation, not a small extension to the block-flow routine. |
+| `layout/generic/nsGridContainerFrame.cpp` | Separate large implementation for `display:grid`, with track sizing, intrinsic sizing and baseline logic. | Grid layout likewise depends on Gecko frame/reflow abstractions and cannot be copied as one isolated file. |
+
+The inspected implementation files are substantial (approximately 10,175 lines for `nsBlockFrame.cpp`, 6,814 for `nsFlexContainerFrame.cpp`, 11,147 for `nsGridContainerFrame.cpp` and 11,628 for `nsCSSFrameConstructor.cpp` at the pinned revision). These counts are navigation evidence, not a substitute for complete implementation and test review.
+
+### Text shaping, fonts and Thai behavior
+
+| Source path | Verified source evidence | RAIN implication |
+|---|---|---|
+| `gfx/thebes/gfxTextRun.cpp` | MPL-2.0 text-run implementation integrates font platform lists, user fonts, glyph extents, HarfBuzz shaper, Unicode properties and 2D drawing. | Font fallback, shaping, glyph metrics and text-run lifecycle are integrated with Gecko's font system. |
+| `gfx/thebes/gfxHarfBuzzShaper.cpp` | MPL-2.0 adapter builds HarfBuzz buffers/features, calls `hb_shape`, then maps the shaped glyph run into Gecko's shaped-text representation. | HarfBuzz performs shaping, but Gecko still owns font selection, feature setup, glyph mapping and text-run integration. |
+| `gfx/harfbuzz/src/hb-ot-shaper-thai.cc` | Contains a separate permissive HarfBuzz license notice (not the Mozilla MPL header) and implements Thai/Lao OpenType shaping, including legacy PUA mappings for shifted marks and descender handling. | Any source reuse must preserve the HarfBuzz-specific license notice. Thai shaping is font/OpenType-feature aware; it is not equivalent to splitting text into grapheme clusters. |
+| `intl/lwbrk/LineBreaker.cpp` | MPL-2.0 wrapper calls ICU4X `LineSegmenter`, uses an automatic segmenter for the default strict/auto path and an LSTM segmenter with options for other settings; it caches likely Scriptio Continua results. | Thai line breaking is a separate segmentation stage from glyph shaping and line layout. |
+| `intl/lwbrk/moz.build` | Builds LineBreaker, Segmenter, WordBreaker and LineBreakCache into `xul`, with ICU C API generated C++ headers in the include path. | The Gecko line-break wrapper is tied to ICU4X C bindings and Gecko lifecycle/cache types. |
+| `intl/icu_segmenter_data/Cargo.toml` | Declares ICU4X baked data package version 2.1.1, Rust 1.83 minimum and MPL-2.0; its comment says data is generated by `/intl/update-icu4x.sh`. | The segmenter model/data package and its generation process must be part of any dependency/license/build review. |
+
+### Cross-pipeline conclusion
+
+The source evidence establishes distinct cooperating stages:
+
+1. DOM + computed style feed Gecko frame construction.
+2. Frame types implement formatting contexts and reflow/layout.
+3. Text runs resolve fonts and call HarfBuzz for script shaping and glyph output.
+4. Line breaking uses ICU4X segmentation and Gecko caching.
+5. Frames build display lists for downstream painting/compositing.
+
+Therefore, B5's current Android Paint/grapheme fallback is not equivalent to Gecko layout or full Thai typography. A complete RAIN text result requires compatible font fallback, shaping, glyph metrics, bidi/writing-mode behavior, line breaking, line layout and paint integration. Neither HarfBuzz's Thai shaper nor ICU4X alone supplies that complete pipeline.
+
+**Disposition:** Do not cherry-pick Gecko frame/layout files into the current Kotlin renderer. Preserve B5 as the accepted prototype and regression baseline. Treat HarfBuzz and ICU4X as separate source/dependency candidates for later feasibility and license review; no adoption is approved by this audit. B1 remains DOING because the broader layout/test/dependency closure is not complete.
+
+## 41. Necko process and security boundary audit — 2026-12-11
+
+Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. This pass inspected Necko build manifests, HTTP channel IPC definitions, child/parent implementations, DNS build ownership and NSS initialization/configuration. It is a source-level architecture review, not a complete protocol, TLS or security audit.
+
+### Process and IPC structure
+
+| Source path | Verified source evidence | RAIN implication |
+|---|---|---|
+| `netwerk/base/moz.build` | Declares a large XPIDL interface set for channels, streams, DNS, auth, parent/child channels, SSL token cache and network services; compiles into `xul`. | Necko's networking API and implementation are deeply integrated with XPCOM and Gecko build generation. |
+| `netwerk/protocol/http/moz.build` | Declares HTTP channel/auth/CORS interfaces and child/parent channel, background channel, cache and cookie support sources. | HTTP is not just a socket wrapper; it coordinates cache, cookie, redirects, request policy and process messaging. |
+| `netwerk/ipc/PNecko.ipdl` | Defines a parent-managed IPC protocol which manages HTTP channels, cookie service, DNS requests, WebSockets and other network actors. | Gecko has an explicit network IPC service boundary, not a generic unrestricted socket exposed to every content process. |
+| `netwerk/protocol/http/PHttpChannel.ipdl` | Defines child/parent HTTP-channel messages for suspend/resume/cancel, redirects, CORS preflight cache updates, channel cleanup and byte-count flow control. It documents ordering coordination between cookie-service IPC and response-start notifications. | A RAIN resource protocol must define cancellation, redirects, CORS/security metadata, backpressure, lifecycle and ordering explicitly. |
+| `netwerk/protocol/http/HttpChannelChild.cpp` | Runs a content-side security check before opening. When response data arrives, it asserts that Cookie request headers and Set-Cookie response headers are not visible to the child process. | Cookie handling and network privilege boundaries must be deliberate; raw headers must not be exposed to untrusted renderer code. |
+| `netwerk/protocol/http/HttpChannelParent.cpp` | Parent channel includes ContentParent, principal/load-info, cookie service, cache and Necko parent services; it receives the structured request/load context and coordinates the actual channel lifecycle. | The parent side is security- and profile-aware; a RAIN Host broker is conceptually closer to this privileged role than the isolated Renderer. |
+| `netwerk/ipc/NeckoParent.cpp` and `NeckoChild.cpp` | Implement the two sides of the Necko actor tree; the child side exposes channel/DNS/cookie actor interfaces while the parent side owns the corresponding actors and services. | Copying Necko files without XPCOM/IPDL/content-process infrastructure would be incomplete. |
+| `netwerk/dns/moz.build` | DNS interfaces, child/parent DNS requests and DNS service sources are compiled into `xul`. | DNS is part of the broader Necko service graph, not a self-contained HTTP helper. |
+| `security/manager/ssl/moz.build` and `nsNSSComponent.cpp` | NSS component builds certificate, trust, PKCS#11, TLS socket and verification services; initialization configures TLS versions, session identifiers, safe negotiation, renegotiation, extended master secret and other security options. | TLS/certificate behavior and profile/security configuration must be treated as a first-class security subsystem, not delegated to an unreviewed socket library. |
+
+### Verified security and lifecycle observations
+
+- The child-side HTTP channel calls `nsContentSecurityManager::doContentSecurityCheck` before proceeding with asynchronous open.
+- The child-side response path explicitly asserts that Cookie and Set-Cookie headers are not visible in the content process.
+- The PHttpChannel protocol includes cancellation, suspension/resumption, redirect verification, CORS preflight-cache coordination and byte-count feedback for backpressure.
+- NSS initialization is tied to Gecko profile/directory services and applies explicit TLS/security options. This pass did not validate every certificate-verification path, root-store update, OCSP/CRLite behavior or Android platform keystore interaction.
+- Necko and its DNS/HTTP/SSL pieces are compiled into Gecko's `xul` target and depend on XPCOM, IPDL, principals, cache, cookie and security services. No standalone subset has been proven suitable for direct RAIN reuse.
+
+### RAIN disposition
+
+**Do not copy Necko as isolated files for the current RAIN architecture.** Preserve the planned Host-brokered networking boundary and keep untrusted page content in the isolated Renderer. A future RAIN-owned resource protocol must explicitly specify URL/origin context, redirect policy, CORS/CSP enforcement location, certificate errors, cookie isolation, request/response header filtering, cancellation, bounded streaming/backpressure and process-death cleanup. This is an architecture study only; it does not authorize network code, IPC changes, dependencies or Core contract changes.
+
+B1 remains DOING: full Necko security/test coverage, NSS dependency closure and Android-specific certificate behavior remain unreviewed. B2 remains DOING. B6 remains BLOCKED.
