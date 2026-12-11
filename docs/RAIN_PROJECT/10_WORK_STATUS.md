@@ -1,11 +1,11 @@
 # RAIN Work Status
 
-**Last verified:** 2026-12-12 (GitHub branch, pull request and Actions API audit)  
+**Last verified:** 2026-12-12 (B1 candidate evidence and N3 artifact audit)  
 **Status type:** Repository/CI facts are verified below for the exact refs and commits shown. Product acceptance and owner gates remain separate from CI success.
 
 ## Current overall position
 
-**RAIN is in Browser Engine research and native feasibility validation. It is not yet at a production-ready browser stage.** B3–B5 are retained as bounded prototypes. B1/B2 are still open, B6 is blocked, and Downloader/Player/Offline production implementation has not started.
+**RAIN is in Browser Engine research and native feasibility validation. It is not yet at a production-ready browser stage.** B3–B5 are retained as bounded prototypes. B1 is DOING pending final INSEE generated-source/license provenance audit; B2 is still open, B6 is blocked, and Downloader/Player/Offline production implementation has not started.
 
 ## Repository snapshot
 
@@ -35,7 +35,7 @@ The documentation branch is separate from `main`. This status refresh changes on
 | Work | Current status | Verified scope / blocker |
 |---|---|---|
 | B0 | DONE | Direction, constraints and working branch recorded. |
-| B1 | DOING — gate open | Firefox archive/container audit is recorded, but semantic subsystem research and complete candidate source, generator, notice, dependency and target-build closure are not complete. |
+| B1 | DOING — final INSEE source-license provenance audit open | Research and representative subsystem/source-family study are complete. N3 SpiderMonkey Android ARM64 build + JSAPI compile/link passed (Run 48873988533); N5 WebRender/SWGL Android ARM64 build + active dependency/license graph passed (Run 48867354212); N7 parser source/import/license audit and 8,896/8,896 html5lib cases passed (Run 48874151382). N3 artifact still has 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries; 131 are generated unity translation units and five are generated Intl inputs. See Browser plan §101. B1 cannot be marked DONE until underlying-source and generator/input provenance is closed. |
 | B2 | DOING — gate open | Architecture proposal exists; native feasibility and integration/runtime details are not fully proven or owner-accepted. |
 | B3 | DONE — prototype only | Isolated service/IPC bootstrap and parser proof of concept. Not a production web engine. |
 | B4 | DONE — prototype only | Initial scoped RAIN CSS implementation and test baseline. Not Stylo or full CSS conformance. |
@@ -49,13 +49,13 @@ The documentation branch is separate from `main`. This status refresh changes on
 |---|---|---|
 | N1 — Architecture | OWNER-REPORTED PASS | Recorded in the active planning context; no independent acceptance artifact was established in this audit. |
 | N2 — Toolchain preparation | OWNER-REPORTED PASS | Preparation is recorded, but this alone does not prove the full native runtime. |
-| N3 — INSEE / SpiderMonkey ARM64 build + JSAPI embedder | BUILD PASS on tested commit | [Run 48873988533](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48873988533), commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`. The SpiderMonkey Android ARM64 build and RAIN JSAPI embedder compile passed. This is not Android app runtime/GC/thread-lifecycle acceptance, and the tested commit is behind the current native branch HEAD. |
+| N3 — INSEE / SpiderMonkey ARM64 build + JSAPI embedder | BUILD + JSAPI COMPILE/LINK PASS on tested commit | [Run 48873988533](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48873988533), commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`, artifact `16569532821`. The Android ARM64 build and RAIN JSAPI embedder compile/link passed; AArch64 ELF and runtime libraries are recorded. The source audit still reports 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries, so B1 license/source closure remains open. This is not Android app runtime/GC/thread-lifecycle acceptance. |
 | N4 — INSEE Android runtime | NOT VERIFIED | No successful Android runtime/GC/thread lifecycle evidence was established in this audit. |
 | N5 — SINGTO WebRender/SWGL ARM64 + smoke executable | PARTIAL; overall run FAILED | [Run 48877274815](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877274815), current native branch HEAD `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65`. WebRender/SWGL Android ARM64 build and feature-graph audit passed, but the RAIN-owned render/readback smoke executable step failed. Do not mark N5 complete. |
 | N6 — Render/readback/PFD round trip | BLOCKED / NOT PASSED | The SINGTO smoke executable did not pass; no successful end-to-end render/readback/PFD evidence was established. |
 | N7 — HTML parser / DOM validation | CI PASS on tested commit; count details require artifact/log confirmation | Latest inspected pass: [Run 48877253909](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877253909), commit `605b310e16677219dd17cfa2862df4fbbb3cc959`. DOM/parser unit-test, Android test-source compilation and html5lib differential-counter summary steps all succeeded. The tested commit is behind the current native branch HEAD; exact per-suite numeric counts are not independently confirmed from the API metadata inspected here. |
 | N8 — B3–B5 disposition | DONE at documentation/planning level | Prototype disposition is recorded; it does not approve replacing prototypes with Mozilla source. |
-| N9 — B1/B2 Final Gate | NOT PASSED | B1 and B2 remain DOING; B6 remains blocked. |
+| N9 — B1/B2 Final Gate | NOT PASSED | B1 remains DOING pending INSEE source/license provenance closure; B2 remains DOING; B6 remains blocked. |
 
 **Important:** Build success is not runtime success. A successful workflow on an older commit does not certify the current branch HEAD. CI evidence does not replace explicit owner acceptance.
 
@@ -101,3 +101,11 @@ Do not merge, close, rewrite or otherwise change these PRs as part of a status u
 ## Scope and safety
 
 This update is documentation-only. It does not change application source, Core contracts, build configuration, dependencies, CI workflows, scripts, updater, signing, keystore, release configuration or any existing PR state. No merge, tag, release or APK publication was performed.
+
+
+## B1 evidence reconciliation — 2026-12-12
+
+- INSEE Run 48873988533 passed SpiderMonkey Android ARM64 build and RAIN JSAPI compile/link. Artifact 16569532821 still reports 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries; the latter include 131 unity amalgamation units whose underlying source licenses must be mapped. Five generated Intl files still need input/generator provenance.
+- SINGTO Run 48867354212 passed WebRender/SWGL Android ARM64 build and active 96-package dependency/license audit. This is N5 build evidence only; N6 render/readback/PFD remains open.
+- HTML parser Run 48874151382 passed its 52-file source/import/license audit and all 8,896 html5lib cases with zero failures/skips. This is N7 test-only parser evidence.
+- Therefore B1 is not yet DONE. N4/N6 are separate runtime gates; N9 remains not passed and B6 remains blocked.
