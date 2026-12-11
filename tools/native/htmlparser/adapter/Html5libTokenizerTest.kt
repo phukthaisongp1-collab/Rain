@@ -154,13 +154,13 @@ class Html5libTokenizerTest {
             forceQuirks: Boolean,
         ) {
             flushCharacters()
-            tokens += listOf(
+            tokens.add(listOf(
                 "DOCTYPE",
                 name,
                 publicIdentifier,
                 systemIdentifier,
                 !forceQuirks,
-            )
+            ))
         }
 
         override fun startTag(
@@ -176,17 +176,17 @@ class Html5libTokenizerTest {
             }
             val token = mutableListOf<Any?>("StartTag", eltName.name, values)
             if (selfClosing) token += true
-            tokens += token
+            tokens.add(token)
         }
 
         override fun endTag(eltName: ElementName) {
             flushCharacters()
-            tokens += listOf("EndTag", eltName.name)
+            tokens.add(listOf("EndTag", eltName.name)
         }
 
         override fun comment(buf: CharArray, start: Int, length: Int) {
             flushCharacters()
-            tokens += listOf("Comment", String(buf, start, length))
+            tokens.add(listOf("Comment", String(buf, start, length))
         }
 
         override fun processingInstruction(
@@ -196,7 +196,7 @@ class Html5libTokenizerTest {
             length: Int,
         ) {
             flushCharacters()
-            tokens += listOf("ProcessingInstruction", target, String(buf, start, length))
+            tokens.add(listOf("ProcessingInstruction", target, String(buf, start, length))
         }
 
         override fun characters(buf: CharArray, start: Int, length: Int) {
@@ -231,7 +231,7 @@ class Html5libTokenizerTest {
 
         private fun flushCharacters() {
             if (characters.isNotEmpty()) {
-                tokens += listOf("Character", characters.toString())
+                tokens.add(listOf("Character", characters.toString())
                 characters.setLength(0)
             }
         }
