@@ -1689,3 +1689,39 @@ A new DOM validation run is triggered by the corrected harness. It must prove:
 - Android test sources compile.
 
 No tokenizer result is available yet. N7 remains DOING. N3 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+
+## 90. N5 SINGTO WebRender/SWGL build and feature-closure execution — 2026-12-11
+
+### 90.1 Pinned source findings
+
+At Mozilla revision 931381b1133c7a436c9a9c63fb8d6fd100f65b51:
+- WebRender crate is 0.62.0, MPL-2.0.
+- SWGL crate is 0.1.0, MPL-2.0.
+- WebRender feature sw_compositor enables the optional swgl crate.
+- WebRender default feature is static_freetype. The gecko feature explicitly enables firefox-on-glean, glean and glyph_rasterizer/gecko.
+- The standalone candidate feature set is --no-default-features --features sw_compositor,static_freetype. It explicitly enables SWGL/static FreeType without enabling the Gecko feature.
+- gleam is the OpenGL API abstraction crate; it is not the Glean telemetry SDK.
+- SWGL build.rs preprocesses generated GLSL and compiles swgl/src/gl.cc as C++20 using the cc crate.
+- The NDK r30 Clang/LLD toolchain is used for Android target C/C++ compilation; Ubuntu Clang 19 is reserved for host build tools.
+- The WebRender backend accepts GpuBackendConfig::Gl(GlBackendConfig) with an Rc<dyn gleam::gl::Gl>. SWGL Context exposes create/make_current/init_default_framebuffer/get_color_buffer; WebRender Renderer exposes read_pixels_rgba8. These are source-level integration points only, not an Android render/readback proof.
+
+### 90.2 SINGTO native workflow added
+
+Added:
+- tools/native/singto-webrender/audit_features.py — resolves Cargo metadata for aarch64-linux-android with the selected feature set, traverses the active dependency graph, requires SWGL, and rejects Glean/Gecko packages/features. It emits package/version/license/source/features and Cargo.lock SHA-256.
+- .github/workflows/singto-native-feasibility.yml — separate non-release workflow pinned to the same immutable Mozilla SHA, NDK r30, Rust/Cargo 1.100.1 and Ubuntu host Clang 19. It runs cargo tree feature audit, Cargo metadata audit, and an Android ARM64 release build of WebRender/SWGL; it verifies WebRender and SWGL rlibs and AArch64 SWGL object files, then uploads logs/manifests/artifacts.
+
+Commits: d8f430fcc42da367151f6de480ddf1f1fdf12c2e, b506989d1ebf89883771bbeab5f90b654043f71a, 6c5406f9f8fe1485389e928b70c4a3943bd6400f, 67b64a3e9ca02dca778786115acdd14f360ddd41.
+
+### 90.3 Acceptance boundary
+
+N5 is still DOING. The feature graph and native build must complete successfully on Android ARM64, and the uploaded manifest must show:
+- WebRender and SWGL present in the active target graph;
+- glean, firefox-on-glean and all Gecko features absent;
+- no unresolved license/dependency issue in the selected active closure;
+- AArch64 WebRender/SWGL build artifacts actually produced.
+
+This workflow does not yet prove a SINGTO frame rendered or pixels read back. That is N6, which must use the existing RAIN PFD transport and prove pixel correctness on ARM64.
+
+**Next action:** inspect the SINGTO workflow run and fix any target-specific compiler/dependency failures from its logs. N5 cannot close from metadata alone.
