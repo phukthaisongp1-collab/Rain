@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import urllib.request
@@ -67,19 +66,6 @@ def add_file(records: list[dict], source: Path, relative: str, license_name: str
         "license_notice_sha256": sha256(notice_path) if notice_path and notice_path.is_file() else "",
         "reproduction_check": reproduction,
     })
-
-
-def add_tree(records: list[dict], source: Path, relative: str, license_name: str,
-             evidence: str, notice: str) -> None:
-    root = source / relative
-    files = sorted(path for path in root.rglob("*") if path.is_file())
-    if not files:
-        raise RuntimeError(f"Expected source files below {relative}")
-    for path in files:
-        add_file(
-            records, source, path.relative_to(source).as_posix(), license_name,
-            evidence, notice,
-        )
 
 
 def verify_generated(source: Path, output: Path, name: str, command: list[str],
@@ -162,7 +148,8 @@ def main() -> None:
     # Each row is one real input, not a guessed single license for a mixed output.
     add_file(records, source, GENERATOR, "MPL-2.0", "explicit Mozilla Public License 2.0 source header")
     add_file(records, source, "intl/icu/LICENSE", "Unicode-3.0 + ICU legacy notices", "ICU upstream license notice")
-    add_file(records, source, "intl/tzdata/LICENSE", "Public-Domain", "IANA tzdata ownership notice")
+    add_file(records, source, "intl/tzdata/LICENSE", "Unicode-3.0+Public-Domain-Notice",
+             "Unicode license and included IANA TZ database public-domain notice")
     add_file(records, source, "js/src/builtin/intl/SanctionedSimpleUnitIdentifiers.yaml",
              "MPL-2.0", "explicit Mozilla Public License 2.0 source header")
     add_file(records, source, "intl/icu/source/data/unit/root.txt",
@@ -203,7 +190,7 @@ def main() -> None:
             "input_url": TZDATA_URL,
             "input_sha256": sha256(tzdata_archive),
             "input_license": "Public-Domain",
-            "license_evidence": "IANA tzdata 2026f; public-domain TZ database; https://data.iana.org/time-zones/tz-link.html",
+            "license_evidence": "IANA tzdata 2026f; TZ database is public domain; https://data.iana.org/time-zones/tz-link.html",
             "license_notice_path": "intl/tzdata/LICENSE",
             "license_notice_sha256": sha256(source / "intl/tzdata/LICENSE"),
             "reproduction_check": timezone_check,
@@ -237,11 +224,17 @@ def main() -> None:
         for record in sorted(records, key=lambda item: item["input_path"]):
             stream.write("\t".join(str(record[column]).replace("\t", " ") for column in columns) + "\n")
 
+    non_excluded_outputs = {
+        key: value for key, value in checks.items() if key != "CurrencyDataGenerated.h"
+    }
     summary = {
         "mozilla_revision": MOZILLA_REVISION,
         "generator_path": GENERATOR,
         "generator_sha256": generator_hash,
         "generated_outputs": checks,
+        "non_excluded_reproduction_mismatch_count": sum(
+            not value.startswith("MATCH:") for value in non_excluded_outputs.values()
+        ),
         "input_record_count": len(records),
         "unresolved_license_input_count": sum(
             record["input_license"] == "UNRESOLVED/REVIEW" for record in records
