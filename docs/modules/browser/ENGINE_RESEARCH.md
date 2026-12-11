@@ -1337,3 +1337,101 @@ Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100
 **Do not copy Necko as isolated files for the current RAIN architecture.** Preserve the planned Host-brokered networking boundary and keep untrusted page content in the isolated Renderer. A future RAIN-owned resource protocol must explicitly specify URL/origin context, redirect policy, CORS/CSP enforcement location, certificate errors, cookie isolation, request/response header filtering, cancellation, bounded streaming/backpressure and process-death cleanup. This is an architecture study only; it does not authorize network code, IPC changes, dependencies or Core contract changes.
 
 B1 remains DOING: full Necko security/test coverage, NSS dependency closure and Android-specific certificate behavior remain unreviewed. B2 remains DOING. B6 remains BLOCKED.
+
+
+## 42. SpiderMonkey Android build, JIT/Wasm, runtime and test audit — 2026-12-11
+
+Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. This pass inspected the build guide, Android aarch64 configuration, SpiderMonkey configure/build files, Rust manifests, public JSAPI headers, GC controls and official test guide. No source was imported and no Android build/test was executed in this research pass.
+
+### Android aarch64 support is source-documented
+
+- `js/src/doc/build.md` has a dedicated “SpiderMonkey on Android aarch64” section. It instructs using Mozilla bootstrap with the GeckoView/Firefox for Android toolchain, setting `--target=aarch64-linux-android`, building with `mach build`, installing the shell to `/data/local/tmp`, and running `mach jit-test --remote` on a connected Android device.
+- `mobile/android/config/mozconfigs/android-aarch64/nightly` independently uses `--target=aarch64-linux-android`.
+- `python/mozboot/mozboot/android.py` pins the Android NDK bootstrap version to `r30` at this source revision.
+- `js/moz.configure` enables JIT by default for `aarch64` unless portable baseline interpretation is requested; it maps `aarch64` to `JS_CODEGEN_ARM64`. The JIT source is separately grouped in `js/src/jit/moz.build`, and WebAssembly sources are separately grouped in `js/src/wasm/moz.build`.
+- This proves Mozilla documents and configures an Android ARM64 SpiderMonkey build path. It does **not** prove a standalone `libmozjs` integration into RAIN, a small APK-ready shared library, or compatibility with RAIN's existing Android Gradle/NDK setup. Mozilla's documented route bootstraps the full Firefox Android build toolchain.
+
+### Build and native dependency closure
+
+- `js/src/moz.build` builds the engine as `FINAL_LIBRARY = "js"` and pulls frontend, GC, JIT, threading, VM, Wasm, Intl glue, normalizer glue and other source directories into the library. Generated `PrefsGenerated.h` comes from `modules/libpref/init/StaticPrefList.yaml`.
+- `js/src/js-standalone.mozbuild` explicitly links `jsrust` and `zlib`; the standalone path is therefore not a one-file C++ or simple `libmozjs` copy.
+- `js/src/rust/Cargo.toml` builds `jsrust` as a static library. It depends on local `jsrust_shared`, local `mozglue-static`, `wast` and optional Mozilla workspace-hack metadata.
+- `js/src/rust/shared/Cargo.toml` adds `encoding_c`, `encoding_c_mem`, `mozglue-static`, `normalizer_glue` and optional ICU4X, bidi, collation, locale and fuzzing glue. `normalizer_glue` adds ICU normalizer compiled data, `write16`, `smallvec` and `encoding_rs`.
+- `mozglue/static/rust/Cargo.toml` adds `arrayvec` and build dependencies `mozbuild`, `cc` and `rustc_version`. Rust build integration is configured in `build/moz.configure/rust.configure`.
+- Mozilla's repository-root `Cargo.lock` is a broad Firefox workspace lock (904 package records at this pin), not a SpiderMonkey-only lock. A correct RAIN dependency closure must be generated from the exact configured SpiderMonkey target/features, not inferred by treating every package in that lock as required.
+- `js/src/rust/lib.rs` has an Apache-2.0 license header, while the `jsrust`, `jsrust_shared`, `mozglue-static` and `normalizer_glue` manifests declare MPL-2.0. This demonstrates why per-file and per-dependency license collection is required; the JS engine's top-level MPL header is not a complete license inventory.
+- `JS_STANDALONE` causes the build file to include Glean metric-generation metadata and generate `JsSrcMetrics.h`; `jsglean.cpp` contains no-op standalone metric methods, and the source comment says XUL Glean symbols take precedence in the full browser. This is useful evidence but is not, by itself, a proof that an arbitrary RAIN build has no telemetry/reporting symbols. RAIN must explicitly select and verify a telemetry-free configuration.
+
+### Embedding/runtime constraints reaffirmed
+
+- `JS_Init` / `JS_ShutDown` are process-level lifecycle operations; the pinned public initialization header documents restrictions on repeated initialization.
+- `JSContext` represents a JS/Wasm thread; `JS_NewContext` and `JS_DestroyContext` must be paired on the creating thread.
+- `JS::JobQueue` / `SetJobQueue`, dispatch-to-event-loop callbacks, and `CancelAsyncTasks` / `ShutdownAsyncTasks` expose the responsibilities needed to integrate Promise jobs and async work with RAIN's event loop and process shutdown.
+- `JS::Realm` and `JSPrincipals` APIs provide the hooks needed for per-origin execution context and trusted-principal policy. These APIs do not implement RAIN's origin model automatically; the embedder must map navigation, document and origin lifecycles correctly.
+- `GCAPI.h` exposes memory-related controls including `JSGC_MAX_BYTES`, `JSGC_MAX_NURSERY_BYTES`, allocation thresholds and incremental/compacting-GC settings. RAIN still needs device measurements and an accepted memory budget before setting values.
+- JS values, JSContext, GC roots and Realm objects must never cross Binder. Native callbacks and Promise jobs must be marshalled to the owning JS thread.
+
+### Test strategy evidence
+
+- Mozilla's `js/src/doc/test.md` identifies Test262 via `mach jstests` and SpiderMonkey internal/JIT tests via `mach jit-test`.
+- The Android build guide documents remote execution of `mach jit-test --remote` against an Android aarch64 device.
+- `js/src/moz.build` includes JSAPI tests, shell tests, frontend/GC/JIT/Wasm tests and optional fuzz tests in the build graph.
+- No test suite was run in this pass. RAIN acceptance must include the selected Test262 profile, JSAPI lifecycle/rooting/GC tests, JIT/Wasm feature tests, OOM/GC stress and Android ARM64 execution; source documentation is not test evidence.
+
+### SpiderMonkey disposition
+
+**Keep SpiderMonkey as the preferred INSEE source candidate.** Android ARM64 support is documented upstream, and the public JSAPI supports the required runtime lifecycle/event-loop/security hooks. B1 is not yet closed: the configured feature-specific native/Cargo dependency closure, complete third-party and per-file license notices, generated build inputs, telemetry-free final link proof and reproducible RAIN-compatible Android artifact remain outstanding. B2 remains open for exact toolchain selection, JNI/FFI adapter, thread/event-loop lifecycle, GC/resource budgets and owner acceptance.
+
+## 43. WebRender/SWGL workspace, Android shader path and readback audit — 2026-12-11
+
+Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. This pass inspected the canonical Firefox `gfx/wr` workspace, its own Cargo lock, manifests, build scripts, SWGL documentation/source and WebRender renderer readback API.
+
+### Workspace and build closure
+
+- The canonical WebRender home is `gfx/wr` in the Firefox repository; `gfx/wr/README.md` explicitly says the Servo GitHub repository is a downstream mirror.
+- `gfx/wr/Cargo.toml` is a workspace with `examples`, `webrender`, `webrender_api`, `wrench` and `wrshell`, and has a workspace patch for a pinned `gl_generator` git revision `71c792dbfe0ec5caeb242fc90937e19098386342`.
+- The dedicated `gfx/wr/Cargo.lock` contains 711 package records at the pinned revision. It is distinct from Firefox's root workspace lock. Its package graph includes optional/dev and multiple-platform dependencies; it must not be misrepresented as the exact Android runtime closure.
+- `webrender` is version `0.62.0`, MPL-2.0, and has a build script. Its default feature is `static_freetype`; `sw_compositor` activates the optional `swgl` crate; `gecko` activates Glean-related features and is excluded from the proposed RAIN feature set.
+- `swgl` is version `0.1.0`, MPL-2.0. Its build dependencies are `cc`, `glsl-to-cxx` and `webrender_build`; its runtime dependency is `gleam`.
+- `swgl/build.rs` expands shader includes, generates C shader source and headers, and uses `cc::Build` to preprocess/compile generated shader code. `webrender/build.rs` processes shader resources and uses `glslopt` to optimize shaders; Android target selection explicitly chooses GLES shader versions.
+- `wr_glyph_rasterizer/Cargo.toml` has an Android-target dependency on FreeType and a default `static_freetype` feature. The exact Android FreeType packaging/linkage and whether a different feature set is viable must be verified with the real target build; do not assume it is provided by Android system libraries.
+- The lock graph is not a substitute for `cargo metadata --filter-platform aarch64-linux-android` with the exact features, nor for a license scanner over the resolved graph and vendored/native shader sources. Neither operation was executed here.
+
+### Android and pixel-output evidence
+
+- `gfx/wr/webrender/build.rs` has an explicit Android branch selecting GLES shader variants.
+- Mozilla Android compositor sources already inspected in the prior pass show Android EGL/OpenGL SWGL integration, EGL surface management and Android hardware-buffer/SurfaceTexture/ImageReader integration paths. This confirms upstream Android integration exists.
+- `gfx/wr/swgl/README.md` describes SWGL as a single-threaded software OpenGL implementation designed for WebRender; its rasterization operates on spans and writes to a framebuffer.
+- `gfx/wr/webrender/src/renderer/mod.rs` documents the Render thread as the only thread allowed to issue GPU commands, with RenderBackend/SceneBuilder/worker work separated. It exposes `read_pixels_into` and `read_pixels_rgba8` against `ReadTarget::Default`, with framebuffer coordinates Y-flipped for OpenGL.
+- `gfx/wr/swgl/src/swgl_fns.rs` includes read-pixels implementations. This confirms the software GL API has readback-related functionality but does not establish that the final Android WebRender target is readable in RAIN's process configuration.
+- No RAIN proof exists yet for initialization on Android arm64, successful render of a real display list, final target selection, pixel channel/alpha semantics, stride/row orientation, synchronization, bounded readback allocation or delivery through the current PFD frame protocol.
+
+### WebRender/SWGL disposition
+
+**Keep WebRender + SWGL as the preferred SINGTO backend candidate, not an approved dependency.** The source/build route is plausible for Android and has source-level readback APIs. B1 still needs the exact Android feature-filtered dependency/license closure and native build prerequisites. B2 still needs a RAIN display-list adapter and an instrumented Android arm64 readback-to-PFD proof with pixel tests, synchronization and memory bounds. Do not change the existing PFD/AIDL contract during this research pass.
+
+## 44. HTML parser full Java source, generator and license closure audit — 2026-12-11
+
+Source pin: Mozilla Firefox commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`; upstream `validator/htmlparser` commit `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`; JavaParser tag `javaparser-1.0.6` resolves to commit `2d4decafdf373c4d1cabd9c6f8a97707c72069ff`.
+
+### Source closure and generator
+
+- Firefox `parser/html/java/Makefile` fetches `validator/htmlparser` from the mutable `master` branch, then checks out the JavaParser tag `javaparser-1.0.6`. This recipe is not reproducible as written for the HTML parser because `master` is mutable; the upstream revision observed and pinned for this audit is `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`.
+- At that upstream commit the repository tree has 244 entries, 193 blob files and 151 Java source files. The Java source families include 20 annotation files, 11 common files, 21 implementation files, 17 translator files and 3 generator files. The current Mozilla `parser/html/javasrc` snapshot contains only 8 files, not the full Java source closure.
+- The 8 Mozilla snapshot Java files were byte-for-byte matched by Git blob SHA to the upstream revision: `Tokenizer.java`, `TreeBuilder.java`, `AttributeName.java`, `ElementName.java`, `Portability.java`, `StackNode.java`, `StateSnapshot.java` and `UTF16Buffer.java`.
+- The translator consists of 17 Java source files under `translator-src/nu/validator/htmlparser/cpptranslate`, with additional generator code. `parser/html/java/Makefile` compiles those translator sources against JavaParser, then translates Java parser sources to Gecko-specific C++ and generates named-character tables.
+- The generated Gecko C++ parser is not the same as a portable RAIN Java parser. `parser/html/moz.build` links the parser into `xul` and supplies Gecko DOM/atom/tree-operation integration; the current Java tree builder is generic/abstract and requires a concrete RAIN DOM/tree adapter.
+- The upstream HTML parser repository has an `html5lib-tests` Git submodule at commit `e4463205ac3c4500e1379103daadfdcfe5e33af5`. This gives a pinned standards-oriented differential test source for the parser; its separate test-data license/notice must also be audited before copying the test corpus.
+
+### License findings
+
+- The main HTML parser source is MIT-style licensed by `validator/htmlparser/LICENSE.txt`; individual files retain their own copyright/license headers.
+- The named-character data is derived from the WHATWG HTML specification and has a separate specification license notice. The checked-in `NamedCharacters.java` carries that notice.
+- The rewindable input stream is separately licensed under a 3-clause BSD-style license; do not silently treat it as MIT.
+- The translator files use an MPL 1.1 / GPL 2.0 / LGPL 2.1 tri-license notice (verified in `cpptranslate/Main.java`). The JavaParser 1.0.6 project declares LGPL-3.0-or-later in its README and includes the LGPL v3 license text. It is a build-time parser-generator dependency, not required by the HTML parser runtime if RAIN compiles/adapts the Java parser source directly.
+- The generated Gecko C++ files carry MIT notices and “generated file” markers. Any source reuse must preserve the correct upstream source notices and generator chain; generated C++ must not be edited directly.
+- A complete file-by-file license scan of all 151 Java files and the full html5lib test submodule has not been completed. The above is a verified license map for the principal source/generator families, not legal clearance.
+
+### RAIN disposition
+
+**Advance the upstream Java parser to a direct-Java feasibility candidate, but do not import it yet.** The complete upstream source tree is now pinned and its core files match Mozilla's snapshot. Direct Java reuse could avoid Gecko C++ translator/XUL coupling, but requires compiling the full required support classes on Android, replacing the DOM/tree-builder adapter, handling streaming/encoding/script-pause lifecycle, and running the pinned html5lib tokenizer/tree-construction tests. B1 remains DOING until source-level dependency and license closure plus compile/test feasibility are proven. B2 must decide how parser streaming, DOM ownership and script pause/resume integrate with INSEE and the Browser document lifecycle.
