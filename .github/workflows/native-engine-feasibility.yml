@@ -137,20 +137,24 @@ jobs:
           set -euo pipefail
           LLVM_PACKAGE_VERSION="1:19.1.1-1ubuntu1~24.04.2"
           sudo apt-get update
-          for package in clang-19 clang-tools-19 lld-19 llvm-19 llvm-19-tools; do
-            apt-cache madison "$package" | awk '{print $3}' | grep -Fx "$LLVM_PACKAGE_VERSION"
+          for package in clang-19 clang-tools-19 llvm-19 llvm-19-tools; do
+            versions="$(apt-cache madison "$package" | awk '{print $3}')"
+            if ! grep -Fxq "$LLVM_PACKAGE_VERSION" <<< "$versions"; then
+              echo "Pinned Ubuntu package version missing: $package=$LLVM_PACKAGE_VERSION" >&2
+              printf '%s\n' "$versions" >&2
+              exit 1
+            fi
           done
           sudo apt-get install --yes \
             "clang-19=$LLVM_PACKAGE_VERSION" \
             "clang-tools-19=$LLVM_PACKAGE_VERSION" \
-            "lld-19=$LLVM_PACKAGE_VERSION" \
             "llvm-19=$LLVM_PACKAGE_VERSION" \
             "llvm-19-tools=$LLVM_PACKAGE_VERSION"
 
           CLANG_BIN="$HOME/.mozbuild/clang/bin"
           mkdir -p "$CLANG_BIN"
           for tool in clang clang++ clang-cpp llvm-ar llvm-nm llvm-objdump llvm-ranlib \
-                      llvm-readelf llvm-strip llvm-profdata llvm-cov llvm-symbolizer ld.lld; do
+                      llvm-readelf llvm-strip llvm-profdata llvm-cov llvm-symbolizer; do
             source="/usr/bin/$tool-19"
             if [[ -x "$source" ]]; then
               ln -sf "$source" "$CLANG_BIN/$tool"
