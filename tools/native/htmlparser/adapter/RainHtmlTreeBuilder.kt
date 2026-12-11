@@ -225,39 +225,6 @@ internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
         }
     }
 
-    override fun optionElementPopped(option: HtmlNode) {
-        var ancestor = option.parent
-        var select: HtmlElement? = null
-        while (ancestor != null) {
-            if (ancestor is HtmlElement &&
-                ancestor.namespaceUri == HTML_NAMESPACE &&
-                ancestor.tagName.equals("select", ignoreCase = true)
-            ) {
-                select = ancestor
-                break
-            }
-            ancestor = ancestor.parent
-        }
-
-        val selectElement = select ?: return
-        if (selectElement.hasAttribute("multiple")) return
-
-        val selectedContent = findSelectedContent(selectElement) ?: return
-        val optionElement = option as? HtmlElement ?: return
-        if (!optionElement.hasAttribute("selected") && selectedContent.children.isNotEmpty()) {
-            return
-        }
-
-        while (selectedContent.children.isNotEmpty()) {
-            selectedContent.removeChild(selectedContent.children.last())
-        }
-
-        val sourceChildren = childContainer(optionElement).children
-        sourceChildren.forEach { child ->
-            selectedContent.appendChild(cloneNode(child))
-        }
-    }
-
     override fun appendDoctypeToDocument(
         name: String,
         publicIdentifier: String?,
@@ -282,58 +249,6 @@ internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
             DocumentMode.QUIRKS_MODE -> HtmlDocumentMode.QUIRKS
         }
     }
-
-    private fun findSelectedContent(root: HtmlNode): HtmlElement? {
-        for (child in childContainer(root).children) {
-            if (child is HtmlElement &&
-                child.namespaceUri == HTML_NAMESPACE &&
-                child.tagName.equals("selectedcontent", ignoreCase = true)
-            ) {
-                return child
-            }
-            val nested = if (child is HtmlElement || child is HtmlDocumentFragment) {
-                findSelectedContent(child)
-            } else {
-                null
-            }
-            if (nested != null) return nested
-        }
-        return null
-    }
-
-    private fun cloneNode(source: HtmlNode): HtmlNode =
-        when (source) {
-            is HtmlDocument -> HtmlDocument().also { target ->
-                source.children.forEach { target.appendChild(cloneNode(it)) }
-                target.documentMode = source.documentMode
-            }
-            is HtmlDocumentFragment -> HtmlDocumentFragment().also { target ->
-                source.children.forEach { target.appendChild(cloneNode(it)) }
-            }
-            is HtmlElement -> HtmlElement(
-                tagName = source.tagName,
-                namespaceUri = source.namespaceUri,
-            ).also { target ->
-                source.attributesWithNamespaceSnapshot().forEach { attribute ->
-                    target.setAttributeNS(
-                        namespaceUri = attribute.namespaceUri,
-                        qualifiedName = attribute.qualifiedName,
-                        localName = attribute.localName,
-                        value = attribute.value,
-                    )
-                }
-                val sourceContainer = childContainer(source)
-                val targetContainer = childContainer(target)
-                sourceContainer.children.forEach { targetContainer.appendChild(cloneNode(it)) }
-            }
-            is HtmlText -> HtmlText(source.textContent)
-            is HtmlComment -> HtmlComment(source.data)
-            is HtmlDoctype -> HtmlDoctype(
-                source.name,
-                source.publicIdentifier,
-                source.systemIdentifier,
-            )
-        }
 
     private fun childContainer(node: HtmlNode): HtmlNode =
         if (node is HtmlElement && node.templateContent != null) {
