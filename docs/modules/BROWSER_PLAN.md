@@ -1587,3 +1587,46 @@ The code changes are committed but their next CI result has not yet been inspect
 N7 remains DOING. No tokenizer differential suite has been implemented yet. Tree construction and encoding results must pass before N7 can close; tokenizer coverage also remains part of the planned acceptance scope.
 
 **Next action:** inspect the latest DOM run on the current adapter and corpus. Fix any compile, tree or encoding failures from the exact test reports, then implement the tokenizer differential suite. B6 remains BLOCKED.
+
+
+## 87. N3 host-toolchain failure and pinned host compiler correction — 2026-12-11
+
+### 87.1 Native run #28 evidence
+
+Native run #28 (48802702230, tested SHA 818c34dc0f5ee467aa4ca01016fe6e9d862ad7be) passed:
+- pinned Mozilla source checkout;
+- exact NDK r30 archive SHA-1 verification;
+- sdkmanager compatibility patch;
+- Mozilla Android bootstrap, including SDK/JDK/NDK setup;
+- exported SDK/JDK/NDK path checks;
+- Rust/Cargo 1.100.1 installation and aarch64-linux-android rust-std target verification.
+
+It failed at SpiderMonkey configure/build before compiling SpiderMonkey. Mozilla's bootstrap.configure attempted to acquire host toolchain artifact toolchain-linux64-clang from Taskcluster. The pinned GitHub mirror source SHA had no matching indexed toolchain artifact; the log explicitly reports that the artifact could not be found and recommends --enable-bootstrap=no-update. This is a host build-toolchain acquisition failure, not an Android NDK or SpiderMonkey source compile result. No libmozjs or JSAPI binary was produced.
+
+### 87.2 Host compiler correction
+
+- Pin Ubuntu 24.04 host Clang/LLVM 19.1.1 packages at package version 1:19.1.1-1ubuntu1~24.04.2.
+- Install clang-19, clang-tools-19, lld-19, llvm-19 and llvm-19-tools.
+- Expose their tools through the expected $HOME/.mozbuild/clang/bin bootstrap path.
+- Add --enable-bootstrap=no-update so Mozilla does not try to download the unavailable Taskcluster host artifact when the pinned local host compiler is present.
+- Keep NDK r30 Clang/LLD as the Android target compiler/linker. Ubuntu Clang 19 is only the host compiler for build tools.
+
+The Ubuntu package version is listed for Ubuntu 24.04 in the official Ubuntu package index. The workflow checks that exact version is available before installation. Workflow commits: fa302589d7b9bb33fc8e385a8a5f388d4d7e9c89 and b2415d3aafb9c75f5ee6b59a02392534ce7f8301.
+
+### 87.3 N7 run #25 evidence
+
+DOM run #25 (48803407966, tested SHA 8af9b88c699c9d6db7fc1e55ca1c99f331e175a4) compiled test sources and completed 162 JVM tests, with one failing test:
+- Html5libEncodingTest: PASS (the three-file non-scripted encoding corpus passed).
+- RainHtmlParserTest: PASS (5 tests).
+- Html5libTreeConstructionTest: 1,633 passed, 20 failed (the report caps failure details at 20), 40 skipped across 56 files.
+
+The remaining tree failures are concentrated in missing comments/processing instructions and two malformed-name cases. The upstream CoalescingTreeBuilder defaults wantsComments to false; the RAIN adapter had not enabled comments and discarded processing-instruction callbacks. The adapter now enables comments and maps processing instructions to comment nodes. This correction is in commit 2fcdd99c0eb3ec21836850e874bad582a1f03c05 and awaits validation.
+
+### 87.4 Current run snapshot
+
+- Native run #29 (48804339804, SHA fa302589d7b9bb33fc8e385a8a5f388d4d7e9c89): IN_PROGRESS at last query; it contains the initial host Clang package-name attempt.
+- Native run #30 (48804361308, SHA b2415d3aafb9c75f5ee6b59a02392534ce7f8301): PENDING at last query; corrected package name.
+- DOM run #27 (48803652299, SHA 681e80467278d9d17fea21caec914b4a5a9cbf3b): IN_PROGRESS at last query; includes the tokenizer harness but predates the comment/PI fix.
+- The next DOM run must validate both tokenizer harness compilation and the comment/PI correction.
+
+N3 remains DOING; N7 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
