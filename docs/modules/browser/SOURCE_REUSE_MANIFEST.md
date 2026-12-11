@@ -192,3 +192,38 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 ### Gate status
 
 These source passes materially improve source pinning and identify exact build/test/license work, but they do not complete the B1 acceptance gate. Outstanding: feature-filtered native/Cargo dependency closure and per-file license inventory for SpiderMonkey/WebRender; full 151-file/parser test-data license scan and Android compile/differential test for the HTML parser; measured RAIN Android build/readback evidence; and B2's accepted runtime/adapter/resource-budget architecture. B1/B2 remain DOING; B6 remains BLOCKED.
+
+
+## 10. Candidate build-graph and parser source-family closure — 2026-12-11
+
+This section extends §9 with the additional source/build files inspected in ENGINE_RESEARCH.md §45. It does not approve import or native build changes.
+
+### SpiderMonkey / INSEE — generated build graph
+
+- Additional source inspected: `js/src/moz.build`, `js/src/js-standalone.mozbuild`, `js/moz.configure`, `js/src/js-config.mozbuild`, `js/src/jit/moz.build`, `js/src/wasm/moz.build`, `js/src/frontend/moz.build`, `js/src/gc/moz.build`, `js/src/vm/moz.build`, `js/src/irregexp/moz.build`, `js/src/builtin/normalizer_glue/Cargo.toml`, `js/src/irregexp/properties_glue/Cargo.toml`, and `js/src/shell/moz.build`.
+- The JS library is built by Mozilla's generated build graph. It includes generated frontend/reserved-word, GC, JIT, Wasm, preferences, Intl/normalizer and other source inputs. The exact generators and data sources are part of the reproducible build closure.
+- The standalone shell is not the production JSAPI artifact: it adds shell sources, optional editline, test/fuzz support, `jsrust` and zlib. RAIN needs a separate embedding harness linked against the actual JS library.
+- aarch64 enables ARM64 JIT code generation. JIT, Wasm, CTypes/libffi and Intl are independently configured. RAIN must explicitly preserve the intended web-platform capability profile; features must not be disabled merely to simplify a feasibility build.
+- Normalizer and optional Intl glue introduce ICU4X compiled data, `write16`, `smallvec`, `encoding_rs` and additional ICU4X property/locale crates.
+- **Not verified:** no configured Mozilla Android build, target-filtered Cargo metadata, link map, exported-symbol audit, telemetry-free runtime proof or RAIN Android harness build has been run.
+
+### WebRender/SWGL / SINGTO — Android-specific dependency risks
+
+- Additional source inspected: `gfx/wr/webrender/Cargo.toml`, `gfx/wr/swgl/Cargo.toml`, `gfx/wr/wr_glyph_rasterizer/Cargo.toml`, `gfx/wr/webrender/build.rs`, `gfx/wr/swgl/build.rs`, `gfx/wr/README.md` and `gfx/wr/swgl/README.md`.
+- The default WebRender `static_freetype` feature activates the FreeType sys binding. The glyph rasterizer has an Android-target FreeType dependency; its build, link and packaging strategy must be proven.
+- The SWGL build requires `cc`, `glsl-to-cxx`, `webrender_build`, shader resources and generated C/C++ code. WebRender shader build invokes `glslopt` and selects GLES shader variants for Android.
+- SWGL is single-threaded. WebRender's render thread owns GL calls; all scene/backend and pixel readback work must respect that thread model.
+- The 711-record WebRender lockfile is not the active Android runtime closure. Exact target/feature Cargo metadata and license scanning are still required.
+- **Not verified:** no Android aarch64 build, SWGL runtime initialization, final framebuffer pixel test or PFD transfer proof has been executed.
+
+### HTML parser — complete upstream tree inventory
+
+- The pinned upstream tree contains 244 entries, 193 blobs and 151 Java source files. The html5lib test corpus is a separate submodule pinned to `e4463205ac3c4500e1379103daadfdcfe5e33af5`.
+- The 151 Java files span runtime parser classes, optional SAX/DOM/XOM adapters, GWT/viewer, test code, C++ translator and generator. They must not be treated as one runtime dependency closure.
+- The main parser `LICENSE.txt` explicitly excludes the rewindable input stream, named-character data and Live DOM viewer. Individual Java source files retain copyright/license notices; the translator has its own MPL-1.1/GPL-2.0/LGPL-2.1 tri-license.
+- Direct Java source reuse could avoid the translator/JavaParser build dependency, but it still requires a minimal runtime class set, complete per-file notice inventory, RAIN tree-builder adapter and encoding/stream/script-pause integration.
+- **Not verified:** no Android compile, HTML5lib tokenizer/tree-construction differential run or full per-file license scan has been executed.
+
+### Current gate state
+
+B1 remains DOING. The source/build graph is better mapped, but the hard closure is not complete because the configured native build, target-filtered dependency graph, exhaustive notices and Android runtime tests have not been produced. B2 remains DOING: `ARCHITECTURE.md` §56 is a coherent proposal, not a closed/accepted implementation plan. B6 remains BLOCKED.
