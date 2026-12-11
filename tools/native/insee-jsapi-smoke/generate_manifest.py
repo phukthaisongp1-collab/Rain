@@ -159,7 +159,7 @@ def write_compile_manifest(source_root: Path, object_root: Path, output: Path) -
         source = source.resolve()
         if not source.is_file():
             continue
-        license_info = classify_source_license(source, source_root, object_root)
+        license_info = _classify_provenance_source(source, source_root, object_root)
         records[source.as_posix()] = {
             "path": relative_path(source, source_root, object_root),
             "sha256": sha256_file(source),
@@ -351,12 +351,7 @@ def _source_path_for_unity_include(
         if resolved.is_file():
             return resolved
 
-    # Some generated unity files contain source-relative paths whose spelling
-    # differs from the build-system include root. Resolve only an unambiguous
-    # basename match; never guess between duplicate filenames.
-    matches = list(source_root.rglob(include.name))
-    if len(matches) == 1 and matches[0].is_file():
-        return matches[0].resolve()
+    # Do not guess by basename: an unresolved path remains an explicit review item.
     return None
 
 
