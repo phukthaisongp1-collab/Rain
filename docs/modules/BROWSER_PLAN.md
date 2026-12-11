@@ -1,8 +1,8 @@
 # RAIN Browser — Project Plan and Work Tracking (SPEC-01)
 
 - Repository: `phukthaisongp1-collab/Rain`
-- Active branch: `feature/browser-layout-renderer`
-- Base branch: `integration/core-s1-s9`
+- Active implementation branch: `feature/browser-layout-renderer`
+- Native feasibility branch: `feature/browser-native-feasibility` (based on the Browser implementation snapshot)
 - Product owner: project owner
 - Current direction: RAIN-owned Browser Engine with selectively reused, audited Mozilla Firefox source components; no GeckoView or whole-engine embedding.
 - Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
@@ -61,7 +61,7 @@ On 2026-12-09, the owner approved this direction:
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING | Research coverage and prototype disposition are recorded in `browser/ENGINE_RESEARCH.md` and `browser/SOURCE_REUSE_MANIFEST.md`. Remaining evidence tasks are tracked in §74: reproducible Android ARM64 SpiderMonkey closure/build/runtime, WebRender/SWGL Cargo/native/license closure and Android render/readback proof, and exact HTML parser subset compile plus html5lib differential tests. Do not mark B1 DONE until each selected candidate has complete source, generator, notice, dependency and target-build evidence. |
-| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture proposal is in `browser/ARCHITECTURE.md` §56. Owner has explicitly authorized changes limited to `.github/workflows/android-build.yml` and Native Build/Test configuration needed to prove INSEE/SINGTO on Android ARM64. Implementation has NOT started yet; exact files, toolchain pins, JNI/FFI, thread/process lifecycle, budgets, existing PFD compatibility and CI acceptance are tracked in §74. Release Workflow, Core contracts and IPC/PFD protocol remain excluded. |
+| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture proposal is in `browser/ARCHITECTURE.md` §56. Native feasibility/build-test infrastructure is now being implemented on `feature/browser-native-feasibility`. No production JNI/FFI integration, Core contract, AIDL/PFD protocol, Release Workflow, signing or APK publication change is included. Exact source/toolchain pins, runtime lifecycle, budgets and CI acceptance remain open in §§74–97. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
 | B5 | Layout, text shaping, display list and first renderer | DONE (first static-renderer prototype only) | Exact tested code HEAD 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517; CI Run #1791 (48702682748) passed: 151/151 JVM, 32/32 Android 16 instrumentation, KVM, Lint/Debug build and install/launch smoke; artifact 16480714740. This proves the bounded local static HTML/CSS prototype, PFD RGBA frame transport and Host Compose presentation tests. It is not Gecko layout, WebRender/SWGL, arbitrary-web rendering or Firefox parity. Preserve as a verified prototype; B1/B2 must decide how Mozilla source families replace or augment it before it is treated as the final SINGTO implementation. Target-device QA remains separate after app update. See session report #66 and ARCHITECTURE.md §54. |
@@ -1856,3 +1856,38 @@ This section records the required keep / adjust / replace decisions before B6. I
 - Any future replacement must be introduced alongside the prototype until the replacement has its own passing tests and a reviewed migration record.
 - N8 is complete as a documentation/disposition gate. Actual replacement work remains blocked by N3–N7 evidence and the B1/B2 acceptance gates.
 - B6 remains BLOCKED. This disposition does not authorize production JavaScript/DOM/event-loop integration.
+
+
+## 97. Latest evidence reconciliation — 2026-12-12
+
+### 97.1 INSEE N3 — SpiderMonkey ARM64 library succeeded; JSAPI embedder correction is under test
+
+- Native Engine Feasibility run #35: `48856423944`, tested SHA `427be983c7c43094e3ceb369e21fee54157b0e6d`.
+- The Mozilla configure/build completed sufficiently to produce `libmozjs-164a1.so` and the `js` shell. The artifact's ELF header identifies ELF64 AArch64; `mozinfo.json` identifies `os=android`, `processor=aarch64`, `telemetry=false`. The library's dynamic dependency list includes `libmozglue.so` and Android system libraries.
+- The RAIN JSAPI embedder compile then failed because the external NDK compile invocation did not define Mozilla's `XP_UNIX` platform macro; `mozilla/UniquePtrExtensions.h` therefore did not expose `FileHandleType`.
+- The build script now adds `-DXP_UNIX=1` (commit `adad82ffdd0ecae4f18bb4a93ebcb7e1afb92c5d`). Native run #41 `48867342576` tests the corrected harness and is currently in progress at Mozilla Android bootstrap. No JSAPI embedder pass is recorded yet.
+- N3 remains DOING. N4 thread/GC/JIT/runtime/shutdown tests have not started. The runtime artifact must also package and resolve `libmozglue.so`; do not treat the executable compile as runtime proof.
+
+### 97.2 SINGTO N5 — active feature audit passed; build artifact verification is being corrected
+
+- SINGTO run #3: `48806651724`, tested SHA `39ea250d7b3ab700bc93a87352956cc90ad78117`.
+- The resolved Cargo feature/dependency audit passed and the standalone Android ARM64 WebRender/SWGL Cargo build completed successfully. The run failed only in the subsequent artifact verification because the workflow looked under `target/.../release/deps`, while this pinned workspace emits `gfx/wr/target/.../release/libwebrender.rlib` and SWGL outputs below `gfx/wr/target/.../release/build/swgl/<hash>/out`.
+- The SINGTO workflow was corrected to validate and preserve those actual paths, including the SWGL native `libgl_cc.a` output (commit `e450b6364db9d2a316c6681d6acb110aec941331`). Run #4 `48867354212` is currently in progress at the feature-graph audit.
+- N5 remains DOING until run #4 completes with the expected ARM64 artifacts and the audit report is inspected. This is build evidence only; no WebRender frame has yet been rendered/read back on Android.
+
+### 97.3 HTML Parser N7 — tokenizer and encoding passed; tree-construction failures traced and corrected
+
+- DOM run #31: `48805039150`, tested SHA `263c5ed90bb6c4e4959b8e4f515fe2e313c3f036`.
+- Pinned source preparation and Android test-source compilation succeeded. The selected parser subset contains 52 Java files: 48 MIT, 2 WHATWG entity-table notices and 2 BSD-3-Clause files. Per-file SHA-256/license manifest and upstream notice are produced.
+- The html5lib tokenizer corpus test passed; encoding corpus test passed. Tree-construction reported 1,700 passed, 20 failed and 40 skipped across 56 corpus files. The failures were concentrated in XML-safe `ALTER_INFOSET` defaults that rewrote HTML comments containing `--` and encoded invalid tag-name characters (for example `<div<div>`) rather than preserving WHATWG HTML parser data.
+- RAIN's parser adapter now explicitly selects `XmlViolationPolicy.ALLOW` for comments, names, xmlns and non-XML content (commit `9844fce9d37ef901ec348de790da8da99fd2f8e5`). DOM run #34 `48867537001` is queued for this exact change; run #32 is still executing an earlier snapshot. No all-green tree-construction result is recorded yet.
+- N7 remains DOING. After the corrected differential run, add a dependency-import manifest so the exact 52-file closure is independently auditable; do not infer a clean dependency audit from source compilation alone.
+
+### 97.4 B3–B5, N6 and overall gate
+
+- §96 now records explicit keep/adapt/replace decisions for B3 isolated Renderer/IPC/E0 parser, B4 CSS prototype and B5 layout/software raster/PFD presenter. It explicitly forbids deleting prototypes or their tests during migration. N8's documentation/disposition deliverable is complete; it does not complete the actual renderer migration.
+- §95 remains the current N6 PFD audit. It confirms the existing transport's RGBA_8888, stride, sequence, generation, viewport, descriptor and truncation checks, but there is still no actual SINGTO render/readback buffer passed through that transport on Android ARM64.
+- Current gate status: N1 DONE (design); N2 DONE (pinned toolchain baseline); N3 DOING; N4 TODO; N5 DOING; N6 TODO; N7 DOING; N8 DONE (prototype disposition documentation); N9 BLOCKED; B1/B2 DOING; B6 BLOCKED.
+- No main update, PR merge, signing, Keystore, Release workflow, App ID/versioning, Core contract, AIDL protocol or PFD contract change was made.
+
+**Next actions:** finish and inspect INSEE run #41, SINGTO run #4 and DOM run #34; then continue Android ARM64 runtime tests, SINGTO render/readback and PFD end-to-end tests, parser dependency audit, architecture closure and N9 review.
