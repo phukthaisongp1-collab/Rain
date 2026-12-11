@@ -10,8 +10,93 @@ import nu.validator.htmlparser.impl.HtmlAttributes
  */
 internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
     val document = HtmlDocument()
+    private val selectedOptionSeen = mutableSetOf<HtmlElement>()
 
     override fun wantsComments(): Boolean = true
+
+    /**
+     * The upstream parser exposes this hook for the WHATWG
+     * "maybe clone an option into selectedcontent" algorithm.
+     */
+    override fun optionElementPopped(option: HtmlNode) {
+        val optionElement = option as? HtmlElement ?: return
+        val select = findSelectAncestor(optionElement) ?: return
+        val selectedContent = findSelectedContent(select) ?: return
+        val explicitlySelected = optionElement.hasAttribute("selected")
+
+        // The first option is the fallback when no option has selectedness.
+        // A later explicit selected attribute replaces that fallback.
+        if (!explicitlySelected && select in selectedOptionSeen) return
+        selectedOptionSeen += select
+
+        selectedContent.children.toList().forEach(selectedContent::removeChild)
+        val sourceContainer = optionElement.templateContent ?: optionElement
+        sourceContainer.children.forEach { child ->
+            selectedContent.appendChild(cloneNode(child))
+        }
+    }
+
+    private fun findSelectAncestor(node: HtmlNode): HtmlElement? {
+        var current = node.parent
+        while (current != null) {
+            if (current is HtmlElement &&
+                current.namespaceUri == HTML_NAMESPACE &&
+                current.tagName.equals("select", ignoreCase = true)
+            ) {
+                return current
+            }
+            current = current.parent
+        }
+        return null
+    }
+
+    private fun findSelectedContent(node: HtmlNode): HtmlElement? {
+        for (child in node.children) {
+            if (child is HtmlElement &&
+                child.namespaceUri == HTML_NAMESPACE &&
+                child.tagName.equals("selectedcontent", ignoreCase = true)
+            ) {
+                return child
+            }
+            val nested = findSelectedContent(child)
+            if (nested != null) return nested
+        }
+        return null
+    }
+
+    private fun cloneNode(node: HtmlNode): HtmlNode = when (node) {
+        is HtmlText -> HtmlText(node.textContent)
+        is HtmlComment -> HtmlComment(node.data)
+        is HtmlDoctype -> HtmlDoctype(node.name, node.publicIdentifier, node.systemIdentifier)
+        is HtmlDocumentFragment -> HtmlDocumentFragment().also { clone ->
+            node.children.forEach { clone.appendChild(cloneNode(it)) }
+        }
+        is HtmlDocument -> HtmlDocument().also { clone ->
+            clone.documentMode = node.documentMode
+            node.children.forEach { child ->
+                if (child is HtmlElement && clone.documentElement != null) return@forEach
+                clone.appendChild(cloneNode(child))
+            }
+        }
+        is HtmlElement -> HtmlElement(
+            tagName = node.tagName,
+            namespaceUri = node.namespaceUri,
+        ).also { clone ->
+            node.attributesWithNamespaceSnapshot().forEach { attribute ->
+                clone.setAttributeNS(
+                    namespaceUri = attribute.namespaceUri,
+                    qualifiedName = attribute.qualifiedName,
+                    localName = attribute.localName,
+                    value = attribute.value,
+                )
+            }
+            val sourceContainer = node.templateContent ?: node
+            val destinationContainer = clone.templateContent ?: clone
+            sourceContainer.children.forEach { child ->
+                destinationContainer.appendChild(cloneNode(child))
+            }
+        }
+    }
 
     override fun createElement(
         ns: String,
