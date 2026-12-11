@@ -1346,7 +1346,7 @@ N3 remains DOING. NDK download/checksum and source checkout are proven; Mozilla 
 - Frozen source repository: `validator/htmlparser`.
 - Exact source SHA: `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`.
 - Frozen runtime subset: 56 Java files, exactly listed in `tools/native/htmlparser/source-files.txt`.
-- Per-file license header review: 46 MIT, 2 WHATWG entity-table permission notices, 2 BSD 3-Clause (Thai Open Source Software Center Ltd). Full notice handling is recorded in `tools/native/htmlparser/NOTICE.md`; the 56 upstream headers remain intact when fetched for compilation.
+- Per-file license header review: 48 MIT, 2 WHATWG entity-table permission notices, 2 BSD 3-Clause (Thai Open Source Software Center Ltd). Full notice handling is recorded in `tools/native/htmlparser/NOTICE.md`; the 56 upstream headers remain intact when fetched for compilation.
 - Static runtime dependency inventory is limited to Java/Android platform APIs, including `org.xml.sax`; optional POM dependencies ICU4J, XOM, jchardet and test-only jsontools are excluded.
 - No parser code has been added to production source sets.
 
@@ -1549,3 +1549,41 @@ Workflow correction commit: 3c839084a494370e7ac6ea61d7efd4df913c13fe.
 N3 remains DOING. No Rust install, SpiderMonkey compile, JSAPI link, or ARM64 runtime evidence exists. The next native run must prove the corrected SDK/JDK locations, then continue to the actual build.
 
 **Next action:** inspect the new native workflow run, then address any further bootstrap/build failures from its logs. N7's corrected 50-file core source set, direct Tokenizer adapter and three-file encoding inventory are also awaiting the next DOM validation result.
+
+
+## 86. N7 tree-input normalization and upstream encoding prescanner — 2026-12-11
+
+### 86.1 Run #18 differential evidence
+
+DOM validation run #18 (48800570424, tested SHA 28df54f01cdb554768f5ff1be0db1f001b5615d4) successfully:
+- checked out the pinned parser and html5lib corpus revisions;
+- staged the 50-file core source set and prepared the pinned corpus;
+- compiled Java/Kotlin test sources, including the parser adapter;
+- completed 161 JVM tests, with 2 failures.
+
+The tree-construction differential test reported passed=43, failed=20 (the harness caps printed failures at 20), skipped=40 across 56 files. Inspection of the report showed a systematic extra trailing LF in actual trees. The test parser had unconditionally appended a newline to every #data section; the format delimiter newline is not part of the input. Input normalization now preserves only an explicitly represented trailing blank line and no longer appends an implicit LF.
+
+The second failure was the existing Windows-1252 meta-charset test. The temporary direct-UTF-8 adapter had deliberately removed byte-stream decoding, so this failure confirmed that encoding support must be restored rather than excluded from the final parser scope.
+
+### 86.2 Encoding source and adapter correction
+
+- Added the pinned upstream Encoding.java and MetaSniffer.java sources to the selected source set.
+- The selected source set is now 52 Java files: 48 MIT, 2 WHATWG notices and 2 BSD-3-Clause notices.
+- The RAIN test adapter detects UTF-8/UTF-16 BOMs, uses the upstream MetaSniffer for the HTML meta-charset prescan, resolves labels through the upstream Encoding table, decodes with replacement behavior, then feeds UTF-16 input to the upstream Tokenizer.
+- Fallback encoding for this standalone parser profile is Windows-1252.
+- Added Html5libEncodingTest for the three pinned non-scripted encoding files: tests1.dat, tests2.dat and test-yahoo-jp.dat.
+- This does not include optional ICU/Chardet autodetection. Those classes remain excluded and must not be represented as supported. The three upstream encoding corpus tests will determine whether the included BOM/meta prescan path is sufficient for the frozen acceptance scope.
+
+### 86.3 Current validation state
+
+The code changes are committed but their next CI result has not yet been inspected:
+- tree input normalization: 1a314dbd260336b6f8a806bb7c88a07f0ca86a1a;
+- encoding source additions: 93ec8944add816b178c15dab29c009d006d154cc;
+- source/license count update: 5b94f95915c85f4db4bbe887d81b811de259e1f1;
+- upstream encoding adapter: 7ce964e88e7a2d7b1fad4a1012144abb45b0a856;
+- encoding differential test: 9603680f35967de92ce04fe880d4c4cadad75856;
+- source reuse audit: be4dc538561ac9c9480acce9a07ebbc135b2deca.
+
+N7 remains DOING. No tokenizer differential suite has been implemented yet. Tree construction and encoding results must pass before N7 can close; tokenizer coverage also remains part of the planned acceptance scope.
+
+**Next action:** inspect the latest DOM run on the current adapter and corpus. Fix any compile, tree or encoding failures from the exact test reports, then implement the tokenizer differential suite. B6 remains BLOCKED.
