@@ -1,16 +1,21 @@
 # RAIN Browser
 
-## เอกสารหลักของโครงการ
+## เอกสารโครงการแบบรวมศูนย์
+
+[เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)
+
+เอกสารโครงการทั้งหมดที่รวบรวมไว้ตามหน้าที่อยู่ใน `docs/RAIN_PROJECT/` โดยแยก Core, Browser Engine, Downloader, Player/Offline, Product UI, Release/Security, หลักฐาน CI และเอกสารประวัติ พร้อม Source Register และ Handoff สำหรับส่งต่องาน
+
+การรวบรวมเอกสารนี้ไม่เปลี่ยนสถานะการอนุมัติของเอกสารต้นฉบับ เอกสารที่มาจาก Draft PR หรือ Feature Branch ยังคงเป็น Draft/Reference ตามแหล่งที่มา
+
+## Master Plan เดิม
 
 [RAIN Browser — Master Development Plan v1.0.0 (Revised Edition)](docs/RAIN_BROWSER_MASTER_PLAN.md)
 
-เอกสารนี้เป็นแหล่งอ้างอิงหลักของโครงการ RAIN Browser Greenfield Rewrite ครอบคลุม Product Scope, Architecture, Data Continuity, Security, CI/CD, Execution Phases และ Release Acceptance
+เอกสารนี้ยังคงมีสถานะ **Pending CEO Approval** ตามที่ระบุไว้เดิม การเพิ่ม Documentation Hub ไม่ถือเป็นการอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase หรือเริ่มพัฒนา
 
-**สถานะ: Pending CEO Approval**
+## ข้อกำหนดสำคัญ
 
-การเผยแพร่เอกสารนี้ใน Repository เป็นการกำหนดเอกสารอ้างอิงหลัก ไม่ใช่การอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase 0 หรือเริ่มพัฒนา
-
-ข้อกำหนดสำคัญ:
 - ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow โดยไม่ได้รับอนุมัติ
 - ห้าม Merge PR หรือเผยแพร่ Official APK โดยไม่ได้รับอนุมัติ
 - ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุมัติ
