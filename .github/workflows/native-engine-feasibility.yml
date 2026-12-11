@@ -5,13 +5,11 @@ on:
     branches:
       - feature/browser-native-feasibility
     paths:
-      - .github/workflows/native-engine-feasibility.yml
       - tools/native/**
   pull_request:
     branches:
       - feature/browser-native-feasibility
     paths:
-      - .github/workflows/native-engine-feasibility.yml
       - tools/native/**
   workflow_dispatch:
 
@@ -19,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-engine-feasibility-${{ github.ref }}-${{ github.sha }}
+  group: native-engine-feasibility-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -54,10 +52,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ~/.mozbuild/mozboot
-            ~/.mozbuild/android-ndk-r30
-            ~/.mozbuild/android-sdk-linux
-            ~/.mozbuild/jdk
+            ~/.mozbuild
             ~/.cargo/registry
             ~/.cargo/git
             ~/.rustup/toolchains
@@ -67,24 +62,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
-          curl --fail --location --retry 3 --retry-all-errors \
-            "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
-            --output "$archive"
-          echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
           mkdir -p "$HOME/.mozbuild"
-          unzip -q "$archive" -d "$HOME/.mozbuild"
-          grep -F "Pkg.Revision = 30.0.16248370" \
-            "$HOME/.mozbuild/android-ndk-r30/source.properties"
+          ndk_properties="$HOME/.mozbuild/android-ndk-r30/source.properties"
+          if [[ -f "$ndk_properties" ]] && grep -Fq "Pkg.Revision = 30.0.16248370" "$ndk_properties"; then
+            echo "Exact NDK r30 already present in the restored toolchain cache."
+          else
+            archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
+            curl --fail --location --retry 3 --retry-all-errors \
+              "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
+              --output "$archive"
+            echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
+            unzip -q "$archive" -d "$HOME/.mozbuild"
+          fi
+          grep -F "Pkg.Revision = 30.0.16248370" "$ndk_properties"
 
       - name: Bootstrap Mozilla Android build prerequisites
         working-directory: .native/firefox
         shell: bash
         run: |
           set -euo pipefail
-          ./mach bootstrap \
-            --application-choice="GeckoView/Firefox for Android" \
-            --no-interactive
+          MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap \
+            --application-choice="GeckoView/Firefox for Android"
 
       - name: Export the exact Mozilla Android toolchain paths
         shell: bash
