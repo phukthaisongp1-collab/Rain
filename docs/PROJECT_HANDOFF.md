@@ -384,3 +384,25 @@ Handoff verification:
 - Active dependency audit: 226 packages, SWGL present, no Gecko features, no Glean packages, no undeclared Cargo license metadata.
 - N6 remains TODO: no actual Android runtime render/readback or PFD round-trip proof yet.
 - Latest detailed evidence is Browser Plan §98. Continue from there; do not re-run or repeat the N5 build unless its pinned source/toolchain changes.
+
+
+
+## 21. Continuation snapshot after native gate corrections — 2026-12-12
+
+### Active source / latest work
+- The live branch HEAD at the time of this snapshot includes the parser corrections through 205373dc and the SINGTO NDK cache correction 9d95d1cd. The BROWSER_PLAN live evidence is recorded in §97. Check the current branch commit list before writing; concurrent commits may arrive.
+- No PR was opened or merged. No main, release workflow, signing, keystore, versioning, Application ID or updater changes. No force push/reset.
+
+### Current CI runs
+- **N3:** Run 48869430898, tested revision 4cb929c2, job 150284763611. sdkmanager compatibility patch, exact NDK r30, Mozilla Android bootstrap, host Clang 19 and Rust/target setup passed. SpiderMonkey Android ARM64 configure/build is running. Earlier JSAPI compile failure was due missing XP_UNIX; the current build script adds -DXP_UNIX=1. Wait for the full build and JSAPI link result.
+- **N5:** Run 48870115386, tested revision 9d95d1cd, job 150283999053. NDK cache install, Clang 19, Rust/target compiler, corrected package-specific audit and WebRender/SWGL ARM64 library build passed. The RAIN-owned render/readback executable build is running. The old 226-package metadata manifest was over-inclusive; exact cargo tree inspection showed 96 active package/version entries, all with declared SPDX license metadata, SWGL present, no Glean/Gecko. The new audit script now emits the package-specific 96-package closure and must be checked in the run artifact.
+- **N7:** Run 48870296791, tested revision 205373dc, job 150285497675. Pinned source/corpus preparation and 52-file staging passed; DOM/differential tests and Android test-source compilation are running. Previous run 48867537001 still had 19 tree mismatches after Tokenizer policy correction. Run 48869752254 then reduced the remaining mismatches to four selectedcontent cases after the separate TreeBuilder name policy was added. The current source implements the upstream optionElementPopped hook and selected option cloning; this current run is the first one testing that full correction.
+- **N8:** DONE as documentation gate; B3/B4/B5 dispositions and preservation rules are in BROWSER_PLAN.md §96.
+- **N4/N6/N9:** not passed. N4 needs Android ARM64 INSEE runtime evidence (thread ownership, GC, JIT configuration/hot loop and shutdown). N6 needs SINGTO render/readback on Android ARM64 and the resulting RGBA frame through the existing PFD transport. N9 remains blocked until all evidence is complete and B1/B2 are closed.
+
+### Next actions
+1. Poll the exact N3/N5/N7 runs above; inspect their logs, test XML and artifacts before updating any gate.
+2. If N7's current tree-construction run passes, do not yet claim full script-mode coverage: the harness currently skips script-enabled/noscript cases and legacy keygen cases. Consider parameterizing RainHtmlParser with a scriptingEnabled argument and running the script-on/off corpus; keep only documented intentional exclusions.
+3. If N5 smoke executable compilation passes, add an Android ARM64 emulator execution step, verify the output RGBA quadrant pattern, then pass those actual bytes through RendererFrameTransport and RendererFramePresenter in an Android instrumentation test. Do not mark N6 complete from a host-only or compile-only result.
+4. After N3 JSAPI link passes, extend the INSEE harness with Thread/GC/JIT/Shutdown runtime checks and execute it on Android ARM64. Collect its shared-library dependency closure for the emulator runtime.
+5. Update BROWSER_PLAN.md and this handoff with exact commit, run, job, artifact and test-count evidence. Keep B6 BLOCKED until N9.
