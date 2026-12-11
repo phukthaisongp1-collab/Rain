@@ -21,6 +21,7 @@ internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
     override fun optionElementPopped(option: HtmlNode) {
         val optionElement = option as? HtmlElement ?: return
         val select = findSelectAncestor(optionElement) ?: return
+        if (select.hasAttribute("multiple")) return
         val selectedContent = findSelectedContent(select) ?: return
         val explicitlySelected = optionElement.hasAttribute("selected")
 
