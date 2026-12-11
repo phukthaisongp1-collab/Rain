@@ -306,12 +306,12 @@ B1 remains DOING; candidate-specific build/license closure and Android runtime e
 
 - Upstream: `validator/htmlparser`
 - Immutable source commit: `67d4c9b2e1e149a24d7fdd561a9072cb418c6377`
-- Runtime Java source set: exactly 56 files under `src/nu/validator/htmlparser/{annotation,common,impl,io,rewindable}`.
+- Frozen test-only Java source set: exactly 52 files under `src/nu/validator/htmlparser/{annotation,common,impl,io,rewindable}`; the authoritative list is `tools/native/htmlparser/source-files.txt`.
 - Exact path list: `tools/native/htmlparser/source-files.txt`.
-- The source set contains tokenizer/tree-construction logic, common contracts, rewindable utilities, the upstream encoding-label table and the upstream meta-charset prescanner. RAIN's test-only byte adapter applies the upstream encoding metadata and BOM rules before feeding decoded UTF-16 text to the upstream Tokenizer.
+- The 52-file subset contains tokenizer/tree-construction logic, common contracts, rewindable utilities, the upstream encoding-label table and the upstream meta-charset prescanner. From the six upstream `io/` files, only `Encoding.java` and `MetaSniffer.java` are included. `BomSniffer.java`, `Confidence.java`, `Driver.java` and `HtmlInputStreamReader.java` are excluded; the optional `extra/` integrations (`ChardetSniffer`, `IcuDetectorSniffer`, `NormalizationChecker`) are also excluded. RAIN's test-only byte adapter applies the upstream encoding metadata and BOM rules before feeding decoded UTF-16 text to the upstream Tokenizer.
 - Optional SAX, DOM, XOM, JAXP adapters, GWT UI, translator/generator sources and upstream test harness implementation are excluded from the runtime subset. The RAIN adapter will use the parser's `CoalescingTreeBuilder`/ `TreeBuilder` contract directly.
-- Static dependency closure: Java/Android platform APIs only (`java.io`, `java.net`, `java.nio.charset`, `java.util`, `org.xml.sax` and `org.xml.sax.ext`). No Maven runtime library is selected. The upstream POM's optional ICU4J, XOM, jchardet and test-only jsontools dependencies are not part of the frozen 56-file runtime subset.
-- Android platform compile and adapter tests are still required; this static dependency inventory is not a compile result.
+- Static dependency review for the selected subset: Java/Android platform APIs only (`java.io`, `java.net`, `java.nio.charset`, `java.util`, `org.xml.sax` and `org.xml.sax.ext`); no Maven runtime library is selected. The upstream POM's optional ICU4J, XOM, jchardet and test-only jsontools dependencies are excluded. Compiler and differential evidence is still required before treating this as a closed dependency audit.
+- The source staging script removes stale `nu/validator/htmlparser` trees from both test source sets before copying the 52-file allowlist, preventing optional classes from older inventories from leaking into the Android test compilation. Android platform compile and adapter tests remain required; this static inventory is not a compile result.
 
 ### 14.2 Per-file notice disposition
 
@@ -333,7 +333,7 @@ The exact notice inventory is `tools/native/htmlparser/NOTICE.md`. No parser sou
 
 ### 14.4 Remaining acceptance work
 
-- Compile the frozen 52-file parser/encoding subset against the pinned Android SDK API.
+- Compile the frozen 52-file parser/encoding subset against the pinned Android SDK API; verify the source manifest contains exactly 48 MIT, 2 WHATWG-notice and 2 BSD-3-Clause files.
 - Implement and test a RAIN tree-builder adapter, including namespace-aware elements/attributes, foster parenting, document/fragment contexts and template handling.
 - Run the pinned tokenizer, encoding and tree-construction differential suites; report pass/fail/skip counts and every excluded test. Encoding tests use the upstream Encoding/MetaSniffer source and RAIN byte adapter; optional ICU/Chardet auto-detection remains excluded and must be explicitly recorded as unsupported or separately reviewed.
 - Keep the existing Kotlin tokenizer/parser and B3 tests as regression baselines until the new parser passes and a separate integration decision is recorded.
