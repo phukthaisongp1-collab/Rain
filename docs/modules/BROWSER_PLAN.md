@@ -1293,12 +1293,47 @@ The first CI trigger policy caused documentation commits to launch duplicate nat
 |---|---:|---|---|---|
 | #2 | `48794586736` | `ae4b75ffc4bb1e03fc1643b884728db3509c4d1e` | completed | CANCELLED during pinned Mozilla source checkout; no bootstrap/build/test evidence |
 | #3 | `48794906096` | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | CANCELLED | Cancelled during job setup by the then-active same-branch concurrency rule; no build evidence |
-| #4 | `48794929437` | `8ce67102c247005a9da08887602bdde7d883cde3` | IN_PROGRESS | Mozilla source checkout; not yet at build |
-| #5 | `48794966348` | `c907ce5df0ab13b009e86f9a173e6c1a0bfb1d09` | IN_PROGRESS | Workflow trigger/concurrency update; source checkout |
-| #6 | `48795010728` | `c256c30741f58226edd7724d40004e931a16c9bf` | IN_PROGRESS | Harness documentation update; source checkout |
+| #4 | `48794929437` | `8ce67102c247005a9da08887602bdde7d883cde3` | FAILURE | Mozilla checkout and NDK SHA-1 verification passed; bootstrap failed because `--no-interactive` was placed after the `bootstrap` subcommand |
+| #5 | `48794966348` | `c907ce5df0ab13b009e86f9a173e6c1a0bfb1d09` | FAILURE | Mozilla checkout and NDK SHA-1 verification passed; same bootstrap flag-position failure |
+| #6 | `48795010728` | `c256c30741f58226edd7724d40004e931a16c9bf` | FAILURE | Mozilla checkout and NDK SHA-1 verification passed; same bootstrap flag-position failure |
 
 Run #2 was cancelled after new commits arrived while its concurrency group used `cancel-in-progress: true`. Runs #3–#6 were observed in parallel after the group was changed to include each commit SHA. They are redundant builds of the same pinned Mozilla source and should not be counted as four separate passes.
 
 **Required workflow correction after these in-flight runs finish:** use one concurrency group per branch/ref with `cancel-in-progress: false` so new pushes queue instead of running several full Mozilla builds concurrently. Restrict automatic push/PR triggers to `tools/native/**`; documentation-only updates must not launch native builds. Manual dispatch remains available. Keep all runs and outcomes in the ledger; do not discard cancelled/failed evidence.
 
 **Current N3 status remains DOING.** No Android NDK download, Mozilla bootstrap, SpiderMonkey compilation, JSAPI link, ARM64 runtime, or test result has yet been observed in the recorded run steps.
+
+
+## 79. N3 bootstrap failure diagnosis and corrected validation run — 2026-12-11
+
+### 79.1 Verified failure cause
+
+Workflow runs #4 (`48794929437`), #5 (`48794966348`) and #6 (`48795010728`) all:
+- checked out the exact Mozilla commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`;
+- downloaded the 704 MB NDK r30 archive and verified its SHA-1 `5107f898313790e449e87eee2183d9a20602dee9`;
+- verified `Pkg.Revision = 30.0.16248370`;
+- failed before toolchain bootstrap because the workflow passed `--no-interactive` after the `bootstrap` subcommand. The pinned `mach` parser defines this as a global option, not a bootstrap subcommand option.
+
+The pinned source `python/mach/mach/main.py` defines the global `--no-interactive` flag. The invocation has been corrected to:
+
+```bash
+MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap \
+  --application-choice="GeckoView/Firefox for Android"
+```
+
+The workflow also now:
+- serializes native jobs by branch/ref with `cancel-in-progress: false`;
+- triggers only for changes under `tools/native/**` (documentation-only changes no longer start a full Mozilla build);
+- caches the full `~/.mozbuild` bootstrap/toolchain directory, Cargo downloads and Rust toolchains;
+- reuses NDK r30 only after verifying the cached `source.properties` revision.
+
+### 79.2 Corrected workflow validation
+
+- Temporary Draft PR #107: `ci/native-feasibility-validation` → `feature/browser-native-feasibility`.
+- PR exists only to exercise the corrected pull-request workflow; do not merge it. Close it after the workflow result is recorded.
+- Run #9: `48795696202`, triggered by PR head `8c70ea831460a1237183d0148b5109bef70a010e`.
+- Last observed state: **IN_PROGRESS** at pinned Mozilla source checkout. No corrected bootstrap/build result is available yet.
+
+### 79.3 N3 gate
+
+N3 remains DOING. NDK download/checksum and source checkout are proven; Mozilla bootstrap, SpiderMonkey compilation, JSAPI link, dependency/license manifest and ARM64 runtime are not yet proven. The three failed runs are retained as failure evidence, not counted as passes.
