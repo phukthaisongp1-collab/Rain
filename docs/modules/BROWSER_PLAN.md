@@ -1292,7 +1292,7 @@ The first CI trigger policy caused documentation commits to launch duplicate nat
 | Run | ID | Trigger commit | Last verified state | Result/evidence |
 |---|---:|---|---|---|
 | #2 | `48794586736` | `ae4b75ffc4bb1e03fc1643b884728db3509c4d1e` | completed | CANCELLED during pinned Mozilla source checkout; no bootstrap/build/test evidence |
-| #3 | `48794906096` | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | IN_PROGRESS | Mozilla source checkout; not yet at build |
+| #3 | `48794906096` | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | CANCELLED | Cancelled during job setup by the then-active same-branch concurrency rule; no build evidence |
 | #4 | `48794929437` | `8ce67102c247005a9da08887602bdde7d883cde3` | IN_PROGRESS | Mozilla source checkout; not yet at build |
 | #5 | `48794966348` | `c907ce5df0ab13b009e86f9a173e6c1a0bfb1d09` | IN_PROGRESS | Workflow trigger/concurrency update; source checkout |
 | #6 | `48795010728` | `c256c30741f58226edd7724d40004e931a16c9bf` | IN_PROGRESS | Harness documentation update; source checkout |
