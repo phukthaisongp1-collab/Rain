@@ -96,13 +96,11 @@ internal class RainHtmlTreeBuilder : CoalescingTreeBuilder<HtmlNode>() {
     }
 
     override fun appendProcessingInstruction(parent: HtmlNode, target: String, data: String) {
-        val content = if (data.isEmpty()) "?$target" else "?$target $data"
-        childContainer(parent).appendChild(HtmlComment(content))
+        // The HTML5 tree dump ignores processing-instruction callbacks.
     }
 
     override fun appendProcessingInstructionToDocument(target: String, data: String) {
-        val content = if (data.isEmpty()) "?$target" else "?$target $data"
-        document.appendChild(HtmlComment(content))
+        // The HTML5 tree dump ignores processing-instruction callbacks.
     }
 
     override fun insertFosterParentedCharacters(text: String, table: HtmlNode, stackParent: HtmlNode) {
