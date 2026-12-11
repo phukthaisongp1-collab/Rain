@@ -98,6 +98,7 @@ jobs:
             fi
           done
           sudo apt-get install --yes \
+            libc6-dev libstdc++-12-dev \
             "clang-19=$LLVM_PACKAGE_VERSION" \
             "clang-tools-19=$LLVM_PACKAGE_VERSION" \
             "llvm-19=$LLVM_PACKAGE_VERSION" \
