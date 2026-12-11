@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -19,8 +20,7 @@ def run(command: list[str], cwd: Path) -> str:
 
 
 def main() -> None:
-    parser_root = Path(__file__).resolve().parents[3]
-    mozilla_root = Path.home() / ".cache" / "rain-mozilla"
+    mozilla_root = Path(os.environ["MOZ_SRC"]).resolve()
     manifest = mozilla_root / "gfx/wr/webrender/Cargo.toml"
     lockfile = mozilla_root / "gfx/wr/Cargo.lock"
     if not manifest.is_file() or not lockfile.is_file():
@@ -65,11 +65,15 @@ def main() -> None:
 
     records = []
     active_names = set()
+    active_forbidden_features = set()
     undeclared = []
     for package_id in visited:
         package = packages[package_id]
         name = package["name"]
         active_names.add(name)
+        active_forbidden_features.update(
+            {"gecko", "gecko_nightly"} & set(nodes.get(package_id, {}).get("features", []))
+        )
         license_value = package.get("license") or "UNDECLARED/REVIEW"
         if license_value == "UNDECLARED/REVIEW":
             undeclared.append(name)
@@ -81,7 +85,15 @@ def main() -> None:
             "features": sorted(nodes.get(package_id, {}).get("features", [])),
         })
 
-    forbidden = sorted(active_names & FORBIDDEN_PACKAGES)
+    forbidden = sorted(
+        name for name in active_names
+        if name in FORBIDDEN_PACKAGES or name.startswith("glean-")
+    )
+    if active_forbidden_features:
+        raise SystemExit(
+            "Forbidden Gecko features in active graph: "
+            + ", ".join(sorted(active_forbidden_features))
+        )
     if forbidden:
         raise SystemExit("Forbidden telemetry packages in active graph: " + ", ".join(forbidden))
     if "swgl" not in active_names:
