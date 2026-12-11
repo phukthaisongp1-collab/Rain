@@ -204,7 +204,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat > mozconfig <<'EOF'
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$NDK_BIN/aarch64-linux-android26-clang"
+          export CXX="$NDK_BIN/aarch64-linux-android26-clang++"
+          export HOST_CC="$HOME/.mozbuild/clang/bin/clang"
+          export HOST_CXX="$HOME/.mozbuild/clang/bin/clang++"
+          export AR="$NDK_BIN/llvm-ar"
+
+          printf 'int main(void) { return 0; }\n' > "$RUNNER_TEMP/android-arm64-link-smoke.c"
+          "$CC" -fuse-ld=lld -o "$RUNNER_TEMP/android-arm64-link-smoke" \
+            "$RUNNER_TEMP/android-arm64-link-smoke.c"
+          "$NDK_BIN/llvm-readelf" -h "$RUNNER_TEMP/android-arm64-link-smoke" \
+            | grep -F "AArch64"
+
+          cat > mozconfig <<EOF
+          export CC="$CC"
+          export CXX="$CXX"
+          export HOST_CC="$HOST_CC"
+          export HOST_CXX="$HOST_CXX"
+          export AR="$AR"
           ac_add_options --enable-project=js
           ac_add_options --target=aarch64-linux-android
           ac_add_options --with-android-version=26
