@@ -1130,3 +1130,70 @@ B1 remains DOING. The 14-area capability inventory and archive hash scan are use
 7. Revised B2 architecture accepted by the owner before production B6 integration.
 
 No source import, dependency/toolchain/JNI/FFI change, ABI expansion, IPC/PFD contract change, workflow/script edit, Core change, PR merge or release is authorized by this audit. B6 remains blocked.
+
+## 37. Pinned Mozilla source-family audit — evidence pass 2 (2026-12-11)
+
+Source pin audited: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`. The review used the repository Git tree and exact source/manifests at that commit. This is a source-level architecture/build audit, not a successful native build or a legal opinion.
+
+### 37.1 SpiderMonkey / INSEE
+
+Representative files and blob identities:
+- `js/src/moz.build`: `d03a55327d189fbe8d54db33ab92fbc6f7ac9cdf`
+- `js/public/Initialization.h`: `26578b6efd93302376c40430d01646e694880e5e`
+- `js/public/Context.h`: `2f2f0f202bea2ea0475ac0c8550fd89c4d95dda6`
+- `js/public/Promise.h`: `564dee8caebec4a42f2d510c1e08aa8c822a23e3`
+
+All inspected headers/build files carry MPL-2.0 notices. The public embedding surface is C++ and exposes process-wide initialization/shutdown, contexts, GC-related behavior and Promise/event-loop dispatch hooks. The build manifest includes internal GC/JIT/WASM directories, Intl linkage and zlib configuration; Glean-related build references exist. Therefore source-file copying alone is not a complete integration. A telemetry-free Android arm64 build must prove the exact Mozilla build closure and exported native library. Status: **candidate retained; build/dependency/license closure incomplete**.
+
+### 37.2 WebRender and SWGL / SINGTO
+
+Representative source facts:
+- `gfx/wr/Cargo.toml` declares a workspace with WebRender, API and developer/test members.
+- `gfx/wr/webrender/Cargo.toml` includes build-time shader support, glyph rasterizer, rayon, WebRender API and optional SWGL.
+- `gfx/wr/swgl/Cargo.toml` declares MPL-2.0 and a build script using `cc`, `glsl-to-cxx` and `webrender_build`; the build script generates C/C++ shader inputs.
+- `gfx/webrender_bindings/RenderThread.cpp` and `WebRenderAPI.cpp` depend on Gecko thread, compositor/layers, GL, SharedSurfaces, profiler/crash reporter and Android surface integrations.
+
+The Rust renderer and software backend are not the same thing as a browser layout engine. The Gecko C++ bindings are not reusable as a standalone RAIN adapter. No evidence yet proves a standalone SWGL RGBA readback compatible with the RAIN PFD frame contract. Status: **backend candidate retained; minimum build closure/readback proof incomplete**.
+
+### 37.3 HTML parser
+
+The `parser/html/javasrc` snapshot contains:
+- `AttributeName.java` — blob `4e80385b8c7ef0f8f71eb3bf41048710892d7d51`
+- `ElementName.java` — blob `60f6164d22ff294a7604bb614735297a6ae42d2b`
+- `Portability.java` — blob `0117e65cb69cc7a5288f1c0bbc194c56513e0876`
+- `StackNode.java` — blob `cfd570724e1cb0219257c09fdbab052707795eff`
+- `StateSnapshot.java` — blob `cba711f7149bd7155354b949968117a09444c267`
+- `Tokenizer.java` — blob `2132d38a1a1581fd0f1b1c6f1b7520659e44321d`
+- `TreeBuilder.java` — blob `b591a8c3eede02afbd33d951a48bc43202f75919`
+- `UTF16Buffer.java` — blob `ec79185ec20efd99b6fd9f213ac4458c4074fc79`
+
+The inspected Java sources have MIT license headers. `javasrc/README.txt` (blob `4555969cadfc66f100d3b1b0ae8e2e37a92521f7`) says these files are a snapshot placed by Mozilla's Java-to-C++ translator. `java/README.txt` explains that `make sync` fetches remote validator/htmlparser and javaparser sources, `make translate` runs the translator, and named-character tables are separately generated. The Gecko C++ build target is linked into `xul` and uses DOM-specific glue.
+
+This is the strongest standalone parser candidate identified so far, but the 8-file snapshot is not a complete source closure. Required common/support Java classes, exact remote source revisions, translator sources and generated named-character data still need pinning and license review. Status: **candidate retained for direct Java adaptation study; not yet import-ready**.
+
+### 37.4 Stylo / CSS
+
+`servo/components/style/Cargo.toml` is MPL-2.0, Rust edition 2024, runs Python property generation and depends on Mozilla DOM Rust, static preferences and Servo crates. Gecko mode adds XPCOM/nsstring, mozbuild, bindgen and profiler dependencies. `servo/ports/geckolib/Cargo.toml` confirms dependencies on DOM, IPDL, XPCOM, profiler and Stylo. Status: **not a drop-in CSS parser; source closure too coupled for isolated import at this stage**.
+
+### 37.5 Gecko layout and text
+
+`layout/generic/moz.build` and `layout/base/moz.build` compile into Gecko's `xul` library and include DOM, XUL and style internals. WebRender does not replace the layout tree/reflow producer. `intl/lwbrk` line-breaking code is C++/Intl integrated and requires ICU/data/build review. Status: **not suitable for isolated file copy into current Kotlin B5 prototype**.
+
+### 37.6 Networking
+
+Necko is part of Gecko's native platform/network architecture and is coupled to NSS/NSPR/XPCOM. Since RAIN's current security architecture assigns privileged networking to the Host, Necko is not selected for reuse in this scope. Status: **defer; retain Host-brokered networking**.
+
+### 37.7 Consolidated B1 disposition
+
+| Component | Decision now | Evidence still required |
+|---|---|---|
+| SpiderMonkey / INSEE | Keep as preferred source candidate | Exact native build closure, telemetry-free config, JNI/runtime proof, licenses and arm64 tests |
+| WebRender/SWGL / SINGTO backend | Keep as candidate only | Minimal Cargo/shader closure, standalone adapter and PFD readback proof |
+| HTML parser Java snapshot | Advance to direct-Java feasibility study | All support classes, source/generator pins, licenses, Android compatibility, HTML5 differential tests |
+| Stylo | Do not import as a standalone module | Reconsider only with full Servo/Gecko dependency and generator closure |
+| Gecko layout | Do not copy isolated files | Would require a much larger Gecko platform integration; preserve RAIN prototype meanwhile |
+| Gecko line breaking | Defer | ICU/data/source closure and Thai behavior tests |
+| Necko | Do not reuse in current Host-brokered network architecture | Revisit only if Host network design changes under owner approval |
+
+B1 remains DOING because no candidate yet has a complete source/license/generator/transitive-dependency closure and no native Android build/readback evidence has been produced. B2 remains DOING because the architecture decisions and acceptance gates in ARCHITECTURE.md §56 are not yet owner-accepted. B6 remains BLOCKED.
+
