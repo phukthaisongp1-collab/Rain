@@ -325,3 +325,15 @@ Handoff verification:
 - N3/N5/N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect SINGTO run #3, INSEE run #32 and DOM run #31. Do not mark N5, N3 or N7 complete without the build/test artifacts.
+
+
+## 19. Latest continuation snapshot — 2026-12-11
+
+- INSEE run #30 confirmed host Clang cannot be used as the Android target compiler in this NDK r30 setup: LLD reported missing -lgcc. Workflow commit 7b2bf614e2541539d23ad6cd0448af12797bc2a2 now selects NDK aarch64-linux-android26-clang/clang++ for target and host Clang 19 for host. Commit 84b3b1add80956a884d3ce55de1e1d8185608639 sets cancel-in-progress=true and retains the Android ARM64 link-smoke executable as an artifact. The new run triggered by these commits must be inspected; no SpiderMonkey compile success yet.
+- SINGTO run #2 failed because the workflow contained a literal backslash before GitHub expression markers, breaking MOZ_SRC. Commit 39ea250d7b3ab700bc93a87352956cc90ad78117 fixed the workflow. Run #3 (48806651724) is IN_PROGRESS at pinned Mozilla checkout; Cargo feature audit and WebRender/SWGL build remain untested.
+- DOM run #31 (48805039150, SHA 263c5ed90bb6c4e4959b8e4f515fe2e313c3f036) is still in the JVM test step; source/corpus preparation succeeded. Await the final tokenizer/tree/encoding reports.
+- Existing PFD transport audit is recorded in BROWSER_PLAN §95. The current RendererFrameTransport/Presenter already validates frame headers, RGBA_8888 bytes, stale generation/viewport, stream length and descriptor lifecycle; Robolectric tests cover these. N6 still requires a real SINGTO Android ARM64 readback frame through this unchanged PFD path.
+- Latest BROWSER_PLAN commit 7c2ed3d8a71951ae24eb898601a3143269905f31 records §§94–95.
+- N3/N5/N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect the newest INSEE, SINGTO and DOM runs. Continue only from their exact logs and artifacts; do not change the existing PFD/AIDL contracts.
