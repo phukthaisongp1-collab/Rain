@@ -69,6 +69,13 @@ def main() -> None:
     counts = {key: 0 for key in EXPECTED_LICENSE_COUNTS}
     manifest_rows = []
 
+    # Remove stale upstream files from older source inventories before staging
+    # the reviewed subset into the test-only source sets.
+    for destination_root in JAVA_DESTINATIONS:
+        parser_root = destination_root / "nu" / "validator" / "htmlparser"
+        if parser_root.exists():
+            shutil.rmtree(parser_root)
+
     for relative_path in relative_paths:
         source_path = SOURCE_ROOT / relative_path
         if not source_path.is_file():
