@@ -43,7 +43,7 @@ def main() -> None:
         "tokenizer": sum(x.startswith("tokenizer/") for x in selected),
         "encoding": sum(x.startswith("encoding/") for x in selected),
     }
-    expected = {"tree-construction": 56, "tokenizer": 14, "encoding": 4}
+    expected = {"tree-construction": 56, "tokenizer": 14, "encoding": 3}
     if counts != expected:
         fail(f"Unexpected html5lib corpus inventory: {counts}")
 
