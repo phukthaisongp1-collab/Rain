@@ -146,12 +146,14 @@ Official references:
 | HTML parser per-file notices | `e799b4dcb0cc220819a2c2fdd57832d1300e78a` | Recorded 52 MIT, 2 WHATWG notice, 2 BSD 3-Clause files |
 | HTML parser source/corpus audit | `2277e089621373602bf1540a066a9b3fa95587e5` | Added SOURCE_REUSE_MANIFEST §14 with pinned html5lib corpus `e4463205ac3c4500e1379103daadfdcfe5e33af5` |
 | N7 gate tracker | `f58247de44951efca0ae51f063952a07bd430fa8` | BROWSER_PLAN §80 records source freeze and adapter blockers |
+| N3 bootstrap root fix | `67e436c67cce9c1d21aae43ac72d873e7b10adfd` | Corrected NDK/SDK/JDK paths to Mozilla `MOZBUILD_PATH` and invalidated wrong-root cache |
+| N3 bootstrap root audit | `487c54084d582b3e370492fdb0f51da55857c95d` | BROWSER_PLAN §81 records run #9 failure and correction |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
 ## 7. Next authorized action
 
-N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow runs #2 (`48794586736`) and #3 (`48794906096`) were CANCELLED. Runs #4 (`48794929437`), #5 (`48794966348`) and #6 (`48795010728`) FAILED at bootstrap because `--no-interactive` was passed after the `bootstrap` subcommand; exact NDK r30 checksum verification succeeded. Corrected invocation is `MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"`. Temporary Draft PR #107 was opened only to trigger corrected run #9 (`48795696202`), last observed IN_PROGRESS at Mozilla checkout. Do not merge PR #107; close it after recording the run result. See BROWSER_PLAN §§78–79. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
+N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow runs #2 (`48794586736`) and #3 (`48794906096`) were CANCELLED. Runs #4 (`48794929437`), #5 (`48794966348`) and #6 (`48795010728`) FAILED because `--no-interactive` was placed after the `bootstrap` subcommand. Run #9 (`48795696202`) FAILED before build because the NDK was extracted outside Mozilla's `MOZBUILD_PATH` (`$HOME/.mozbuild/mozboot`), leading to a second unzip and overwrite prompt. Exact NDK r30 SHA verification succeeded. Workflow now uses the correct NDK/SDK/JDK root, cleans partial extraction, and invalidates the old cache. Temporary Draft PR #107 was updated to head `ee8bd73adf57a5d1091d022ec61289f127ae0605` to trigger another validation; no new run ID was visible at the last query. Do not merge PR #107; close it after recording the corrected result. See BROWSER_PLAN §§78–81. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
 
 ## 8. Closeout template
 
