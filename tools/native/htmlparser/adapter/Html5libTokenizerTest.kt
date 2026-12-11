@@ -45,13 +45,14 @@ class Html5libTokenizerTest {
                     ?: error("Expected token array missing: " + description)
                 val initialStates = testCase["initialStates"] as? List<*>
                 val stateRuns = initialStates ?: listOf(null)
+                var lastStartTag = testCase["lastStartTag"] as? String
 
                 for (rawState in stateRuns) {
                     try {
-                        val contentModel = contentModel(
-                            rawState as? String,
-                            testCase["lastStartTag"] as? String,
-                        )
+                        val contentModel = contentModel(rawState as? String, lastStartTag)
+                        if (contentModel != null && lastStartTag == null) {
+                            lastStartTag = contentModel.endTag
+                        }
                         val actual = tokenize(input, contentModel, xmlViolationMode)
                         if (actual == expected) {
                             passed++
