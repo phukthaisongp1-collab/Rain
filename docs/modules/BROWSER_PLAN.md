@@ -1630,3 +1630,37 @@ The remaining tree failures are concentrated in missing comments/processing inst
 - The next DOM run must validate both tokenizer harness compilation and the comment/PI correction.
 
 N3 remains DOING; N7 remains DOING; N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+
+## 88. N7 tokenizer harness and comment-preservation follow-up — 2026-12-11
+
+### 88.1 Tree and encoding results
+
+Run #25 (48803407966) confirms the encoding differential adapter is working for the pinned three-file corpus:
+- Html5libEncodingTest: PASS.
+- RainHtmlParserTest: 5/5 PASS.
+- Tree-construction: 1,633 passed, 20 failed (failure report capped at 20), 40 skipped.
+
+The tree failures showed comments being dropped because CoalescingTreeBuilder's default wantsComments() is false, and processing-instruction callbacks being discarded by the RAIN adapter. Commit 2fcdd99c0eb3ec21836850e874bad582a1f03c05 enables comment callbacks and maps processing instructions to comment nodes. This fix is not yet validated.
+
+Two malformed tag-name cases remain after the comment fixes. The report showed parser-produced names containing the sequence U00003C where the pinned html5lib expected a literal less-than sign. This discrepancy needs a source-level trace through the tokenizer/tree adapter before any decoding workaround is accepted.
+
+### 88.2 Tokenizer differential suite
+
+Added a test-only Html5libTokenizerTest:
+- Loads all 14 pinned non-scripted tokenizer .test files from the manifest.
+- Parses the JSON corpus with a local test-only JSON reader, avoiding a new runtime or test dependency.
+- Runs the pinned ErrorReportingTokenizer with the same ALLOW / ALTER_INFOSET policy split used by upstream TokenizerTester.
+- Captures DOCTYPE, StartTag, EndTag, Comment, ProcessingInstruction and Character tokens.
+- Exercises initial tokenizer content-model states and preserves BOM input for tokenizer tests.
+- Ignores parse-error diagnostics for token comparison, matching the upstream JSONArrayTokenHandler behavior.
+
+The test source is staged by prepare_sources.py. A follow-up corrected the way default lastStartTag is carried across multiple initial states, matching the upstream test harness. Commits: a74485678e4030e932f4f8e939961b8775fdb832, 681e80467278d9d17fea21caec914b4a5a9cbf3b, 5f9d9320961d7eb69a20eab1d593987317019f24.
+
+### 88.3 Current validation
+
+- DOM run #27 (48803652299, SHA 681e80467278d9d17fea21caec914b4a5a9cbf3b) was IN_PROGRESS at last query; it predates the comment/PI fix and tokenizer initial-state follow-up.
+- A new DOM run is triggered by commit 5f9d9320961d7eb69a20eab1d593987317019f24; inspect its compilation, tokenizer results, tree results and encoding results separately.
+- Native run #29 (48804339804) was IN_PROGRESS; run #30 (48804361308) was PENDING with the corrected Ubuntu package name. Neither has yet provided a successful SpiderMonkey build.
+
+N7 remains DOING until tokenizer, tree and encoding suites pass with all exclusions explained. N3 remains DOING until the native library and JSAPI embedder build and runtime evidence exist. N4–N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
