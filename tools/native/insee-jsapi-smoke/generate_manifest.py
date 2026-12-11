@@ -362,7 +362,11 @@ def _source_path_for_unity_include(
 
 
 def _classify_provenance_source(path: Path, source_root: Path, object_root: Path) -> dict:
-    relative = path.relative_to(source_root).as_posix()
+    try:
+        relative = path.relative_to(source_root).as_posix()
+    except ValueError:
+        # Object-directory translation units are generated build products.
+        return classify_source_license(path, source_root, object_root)
 
     # Mozilla's own policy supplies the default for test code unless it has
     # been demonstrated to be public-domain test code.
