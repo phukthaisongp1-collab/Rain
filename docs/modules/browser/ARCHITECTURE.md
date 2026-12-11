@@ -1134,3 +1134,29 @@ A candidate RAIN integration is therefore:
 This does not yet prove that SWGL's final composed target is readable in the Android configuration or that it can run without a hardware surface. The next research/build spike must verify final-target readback, orientation/stride/alpha, deterministic golden output, thread/memory/performance budgets and multi-tab behavior. The Gecko `gfx/webrender_bindings` layer must not be copied wholesale; RAIN needs its own minimal FFI adapter.
 
 Until that proof and owner acceptance, the existing software raster/PFD implementation and no-Surface security boundary remain unchanged.
+
+
+## 54. B5 acceptance closeout — 2026-12-11
+
+B5 is accepted as DONE for the first bounded static-renderer implementation. This acceptance is limited to the architecture's B5 deliverables (layout, text metrics, software raster, PFD frame transfer and Host Compose presentation); it is not a claim of full browser capability, web-platform conformance or Firefox parity.
+
+### 54.1 Verified implementation
+
+- Exact tested branch HEAD: 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517.
+- CI Run #1791 (ID 48702682748) completed SUCCESS: Lint and Debug APK build; 151/151 JVM tests; KVM acceleration; 32/32 Android 16 instrumentation tests; install/launch smoke with stable PID for 30 seconds. Diagnostics artifact: 16480714740.
+- The isolated Renderer consumes bounded local LOAD_DOCUMENT HTML, reuses the accepted E0 parser and B4 CSS profile, runs the initial B5 layout/display-list and software raster path, and returns explicit RGBA_8888 pixels through the existing PFD IPC contract.
+- RendererFrameHeader carries document generation, frame sequence and viewport revision. The Host Presenter validates exact expected generation/revision/dimensions, rejects non-monotonic frames, decodes off the Binder thread, bounds one in-flight frame, and closes rejected/stale descriptors.
+- Host frame reads have a 5-second deadline. A viewport change or Presenter close closes the active descriptor. Android 16 instrumentation proves a stalled read times out and a second frame is rejected/closed while the first frame is in flight.
+- RendererProcessManager now returns the authoritative monotonic viewport revision after a successful service update; the session stores the matching revision. Android 16 instrumentation verifies revisions 1 then 2.
+- RendererFrameView is the Host-owned Compose presentation surface. A Compose UI test confirms a validated Host bitmap is actually presented by that composable; the isolated-process instrumentation also verifies that the Renderer sends pixels into the Presenter.
+- Pixel coverage includes exact RGBA primary-color round-trip, deterministic layout/raster pixel assertions, and cancellation/backpressure/deadline tests.
+
+### 54.2 Scope limits and separate QA
+
+- The accepted Renderer profile is static local HTML/CSS only. JavaScript, network/resource loading, external stylesheets/images, form actions, complete CSS formatting contexts, full Thai shaping/dictionary line breaking, bidi/vertical writing, replaced elements and accessibility geometry remain future work.
+- The reusable Compose frame surface is verified. The full Browser chrome/navigation and Browser feature-module wiring are not part of B5 and must be implemented in the appropriate Browser product phase; do not describe the app as a complete browser.
+- Target-phone performance/memory measurements remain separate post-update device QA under the owner's direction. They do not hold GitHub/CI completion, and no physical-device benchmark is claimed here.
+
+### 54.3 Next-phase gate
+
+B5 completion does not bypass the still-open B1/B2 gates. B1 must complete source-family, file-level license and dependency-closure review; B2 must accept the native/runtime/toolchain/process architecture before production JavaScript Engine work begins. B6 remains blocked until those gates are accepted. No SpiderMonkey/WebRender source import, native dependency, JNI/FFI or toolchain change is authorized by this B5 closeout.
