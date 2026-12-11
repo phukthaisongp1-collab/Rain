@@ -3,6 +3,11 @@ package com.rain.browser.browser.engine.renderer
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.material3.MaterialTheme
 import com.rain.browser.browser.engine.ipc.RendererFrameHeader
 import com.rain.browser.browser.engine.ipc.RendererPixelFormat
 import java.util.concurrent.TimeUnit
@@ -15,12 +20,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class RendererFramePresenterTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
 
     @Test
     fun receivesAndPresentsOnlyValidatedHostOwnedPixels() = runBlocking {
@@ -91,6 +100,53 @@ class RendererFramePresenterTest {
                 writer.interrupt()
                 writer.join(TimeUnit.SECONDS.toMillis(1))
             }
+        }
+    }
+
+    @Test
+    fun composeFrameViewDisplaysTheLatestHostOwnedBitmap() = runBlocking {
+        val presenter = RendererFramePresenter(
+            initialGeneration = 8L,
+            initialViewportRevision = 1L,
+            initialWidthPx = 1,
+            initialHeightPx = 1,
+        )
+        val pipe = ParcelFileDescriptor.createPipe()
+        try {
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { output ->
+                output.write(byteArrayOf(0xFF.toByte(), 0x00, 0x00, 0xFF.toByte()))
+            }
+            presenter.callback.onFrameReady(
+                RendererFrameHeader(
+                    documentGeneration = 8L,
+                    frameSequence = 1L,
+                    viewportRevision = 1L,
+                    width = 1,
+                    height = 1,
+                    strideBytes = 4,
+                    pixelFormat = RendererPixelFormat.RGBA_8888,
+                    byteCount = 4L,
+                ),
+                pipe[0],
+            )
+
+            val bitmap = withTimeoutOrNull(5_000L) {
+                presenter.frame.first { it != null }
+            }
+            assertNotNull(bitmap)
+            assertEquals(Color.RED, checkNotNull(bitmap).getPixel(0, 0))
+
+            composeRule.setContent {
+                MaterialTheme {
+                    RendererFrameView(presenter)
+                }
+            }
+            composeRule.onNodeWithTag("renderer-frame").assertExists().assertIsDisplayed()
+        } finally {
+            composeRule.setContent { }
+            presenter.close()
+            runCatching { pipe[0].close() }
+            runCatching { pipe[1].close() }
         }
     }
 
