@@ -354,3 +354,42 @@ The N3 source report's 76 UNKNOWN/REVIEW entries group into 26 zlib files, 20 im
 The 133 GENERATED/REVIEW entries include 131 `Unified_cpp_*` amalgamation translation units and two generated NSPR configuration headers. The unity translation units must be mapped to their underlying included source files; generated labels do not establish the license of their inputs.
 
 **B1 remains DOING.** No source import or new dependency is approved by this manifest. The next action is to close the INSEE underlying-source/generator provenance manifest and rerun the source/license audit. N4 Android runtime and N6 render/readback/PFD are later runtime gates and remain independent.
+
+
+## 16. INSEE source provenance audit correction — 2026-12-12
+
+### 16.1 Unity translation units
+
+Native Engine Feasibility Run #53 succeeded on RAIN commit `84cd48f3e896f9758e8f01f8f6350dbc74bc8c4d`, artifact 16579208450. The new `insee-unity-source-provenance.tsv` maps all 131 Unity translation units to 713 unique source files, with 713 include records and zero unresolved includes. The manifest records SHA-256 for each Unity file and each included source file.
+
+This supersedes the earlier assumption that the 131 generated amalgamation translation units were still untraceable. The generated Unity wrappers themselves are build products; their included source files now have individual provenance records.
+
+### 16.2 NSPR headers
+
+The two NSPR build headers are not generated outputs in this build. They are tracked source stubs under `config/external/nspr/`; their own comments say they replaced the old build-time generation step. `moz.build` declares them as source headers. The audit classifies them as MPL-2.0 Mozilla-owned build stubs. No NSPR generator provenance is required.
+
+### 16.3 Generated Intl inventory
+
+The audit generator now emits `insee-generated-intl-provenance.tsv` for all five generated Intl files. Each row records the generated file hash, `make_intl_data.py` hash, input-source references and license-file evidence.
+
+| Generated file | Generator inputs | Current classification |
+|---|---|---|
+| `intl/components/src/LocaleGenerated.cpp` | CLDR 48.2 archive | Unicode-3.0 |
+| `js/src/builtin/intl/MeasureUnitGenerated.h` | `SanctionedSimpleUnitIdentifiers.yaml` plus ICU consistency inputs | MPL-2.0 |
+| `js/src/builtin/intl/NumberingSystemsGenerated.h` | ICU `numberingSystems.txt` and CLDR-derived data; YAML is a consistency assertion | Unicode-3.0 |
+| `js/src/builtin/intl/TimeZoneDataGenerated.h` | IANA tzdata 2026f plus ICU time-zone data | Unicode-3.0; TZ database public-domain notice retained |
+| `js/src/builtin/intl/CurrencyDataGenerated.h` | SIX Group ISO 4217 List One XML | `ISO-4217-DATA/REVIEW`; no explicit redistribution license confirmed |
+
+The ISO 4217 source is published by SIX and ISO states that currency codes may be used free of charge, but the available terms do not clearly grant redistribution rights for the downloaded XML dataset. Keep this entry in review; do not infer a software license from free-of-charge access.
+
+### 16.4 Other license families and test-code defaults
+
+- zlib: 26 compiled source files point to `modules/zlib/LICENSE`.
+- V8 regexp: 19 compiled source files point to `js/src/irregexp/LICENSE.v8`.
+- WebRTC ThreadSafety header: BSD-style license and patent grant are both recorded.
+- Unicode utility: explicit public-domain dedication is recognized.
+- GDB/JSAPI tests: the audit now checks explicit headers and ancestor license files before applying Mozilla's conservative MPL-2.0 default to test code without demonstrated public-domain provenance.
+
+### 16.5 Verification state
+
+The Unity source mapping is verified by Run #53 SUCCESS. The latest combined audit-generator changes are on commit `74b1889b47cfcaabdd273818f3c263f496e02afe`; Native Engine Feasibility Run #57 is still in progress. No source import is approved by this manifest. B1 remains open pending the new artifact and resolution of the ISO 4217 data-rights item.
