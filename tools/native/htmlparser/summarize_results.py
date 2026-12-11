@@ -37,7 +37,7 @@ def main() -> None:
         if not matches:
             failures.append(f"Missing html5lib {name} counters in {filename}")
             continue
-        passed, failed, skipped, files = matches[-1].groups()
+        _, passed, failed, skipped, files = matches[-1].groups()
         record = (
             f"{name}: passed={passed} failed={failed} skipped={skipped} "
             f"files={files or 'not-reported'} junit_failures={junit_failures}"
