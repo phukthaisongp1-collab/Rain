@@ -1088,7 +1088,7 @@ The owner explicitly approved proceeding with changes to the Android Build workf
 | N2 | Pin and document Android ARM64 native toolchain inputs | DONE — pins verified against upstream | Exact Mozilla-pinned NDK/SDK/JDK and RAIN Rust/Cargo pin, target, compiler/linker and cache policy are recorded in §76. Native build success remains N3–N6 evidence, not an N2 claim. |
 | N3 | INSEE SpiderMonkey source/build closure | DOING — SpiderMonkey ARM64 build passed; JSAPI embedder compile is under correction/verification | Build pinned SpiderMonkey for Android ARM64, derive exact source/dependency/license closure, and create a RAIN-owned minimal JSAPI embedder smoke harness. No production integration. |
 | N4 | INSEE Android runtime and safety harness | TODO | Run JSAPI harness on Android ARM64; prove JSContext single-thread ownership, task/microtask checkpoints, exception/shutdown behavior, memory/GC bounds and selected Test262/JIT coverage. No production DOM/Web APIs integration yet. |
-| N5 | SINGTO WebRender/SWGL source/build closure | DOING — isolated ARM64 feature-audit/build workflow running | Resolve exact Cargo feature graph and all native/build-time dependencies; record source pins, generated shaders, complete notices and telemetry-free feature configuration. |
+| N5 | SINGTO WebRender/SWGL source/build closure | DONE — standalone Android ARM64 build and active graph/license metadata audit passed | Run #4 `48867354212` built WebRender 0.62.0, SWGL Rust and SWGL C++ archive for `aarch64-linux-android` with `sw_compositor,static_freetype`; active Cargo graph contains SWGL, no Gecko features, no Glean packages and no undeclared package licenses. Artifact and exact pins are recorded in §98. |
 | N6 | SINGTO Android render/readback feasibility | TODO | Build and run on Android ARM64; render a real display list; prove RGBA channel/alpha, stride, orientation, synchronization, viewport bounds and memory limits. Transfer through the existing PFD contract without changing AIDL/IPC/PFD protocol. |
 | N7 | HTML parser direct-source feasibility | DOING — 52-file reviewed source set and corrected notices; differential/Android validation running | Android compile, RAIN DOM adapter and pinned html5lib differential results remain open. See SOURCE_REUSE_MANIFEST.md §14. |
 | N8 | B3–B5 prototype disposition and preservation map | DONE — documentation gate | Exact KEEP / ADJUST / REPLACE decisions, source paths, CI evidence and preservation rules are recorded in §96. No prototype, AIDL contract or test is deleted. Revised B2 implementation-spec details remain part of the N9 evidence review. |
@@ -1872,8 +1872,8 @@ This section records the required keep / adjust / replace decisions before B6. I
 
 - SINGTO run #3: `48806651724`, tested SHA `39ea250d7b3ab700bc93a87352956cc90ad78117`.
 - The resolved Cargo feature/dependency audit passed and the standalone Android ARM64 WebRender/SWGL Cargo build completed successfully. The run failed only in the subsequent artifact verification because the workflow looked under `target/.../release/deps`, while this pinned workspace emits `gfx/wr/target/.../release/libwebrender.rlib` and SWGL outputs below `gfx/wr/target/.../release/build/swgl/<hash>/out`.
-- The SINGTO workflow was corrected to validate and preserve those actual paths, including the SWGL native `libgl_cc.a` output (commit `e450b6364db9d2a316c6681d6acb110aec941331`). Run #4 `48867354212` is currently in progress at the feature-graph audit.
-- N5 remains DOING until run #4 completes with the expected ARM64 artifacts and the audit report is inspected. This is build evidence only; no WebRender frame has yet been rendered/read back on Android.
+- The SINGTO workflow was corrected to validate and preserve those actual paths, including the SWGL native `libgl_cc.a` output (commit `e450b6364db9d2a316c6681d6acb110aec941331`). Run #4 `48867354212` completed SUCCESS with all steps passing and the expected ARM64 artifacts.
+- Artifact `16567210247` was inspected: WebRender, SWGL Rust and SWGL C++ archive contain AArch64 ELF objects; the 226-package active dependency inventory contains no Glean package, no Gecko feature and no undeclared license metadata. N5 is DONE for the standalone build/feature-closure gate. This is build evidence only; no WebRender frame has yet been rendered/read back on Android (N6).
 
 ### 97.3 HTML Parser N7 — tokenizer and encoding passed; tree-construction failures traced and corrected
 
@@ -1891,3 +1891,39 @@ This section records the required keep / adjust / replace decisions before B6. I
 - No main update, PR merge, signing, Keystore, Release workflow, App ID/versioning, Core contract, AIDL protocol or PFD contract change was made.
 
 **Next actions:** finish and inspect INSEE run #41, SINGTO run #4 and DOM run #34; then continue Android ARM64 runtime tests, SINGTO render/readback and PFD end-to-end tests, parser dependency audit, architecture closure and N9 review.
+
+
+## 98. N5 accepted — standalone WebRender/SWGL Android ARM64 build — 2026-12-12
+
+### 98.1 Exact successful run
+
+- Workflow: **SINGTO WebRender ARM64 Feasibility**, run #4, ID `48867354212`.
+- Tested RAIN commit: `e450b6364db9d2a316c6681d6acb110aec941331`.
+- Result: **SUCCESS** — source checkout, NDK checksum/revision, host/target compiler setup, Rust target, Cargo graph audit, WebRender/SWGL build, ELF verification and artifact upload all passed.
+- Artifact: `rain-singto-webrender-arm64`, ID `16567210247`, size 68,704,072 bytes, SHA-256 `85714a3e091a31515d6e25b10368b14d9f19bcdfd818917826b45115e49d88ed`.
+- Mozilla source: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`.
+- Target: `aarch64-linux-android`.
+- Toolchain: NDK `30.0.16248370` (archive SHA-1 `5107f898313790e449e87eee2183d9a20602dee9`), Rust/Cargo `1.100.1`, Android Clang/LLD 21.0.0, host Clang 19.1.1.
+- Cargo lock SHA-256: `63ea64ca4d48722b1fe75f3b62a378fab24c8b07c8e0b2f90c21b141e5aad576`.
+
+### 98.2 Active feature/dependency/license evidence
+
+The workflow ran both `cargo tree --locked --target aarch64-linux-android --no-default-features --features sw_compositor,static_freetype --edges features` and the target-filtered Cargo metadata audit.
+
+- WebRender `0.62.0` and SWGL are present in the active target dependency graph.
+- Required WebRender features `sw_compositor` and `static_freetype` are selected.
+- The active graph has 226 packages.
+- No `glean` or `firefox-on-glean` package is present.
+- No `gecko` or `gecko_nightly` feature is enabled.
+- No active package has undeclared Cargo license metadata.
+- The generated dependency manifest and feature tree are preserved in the workflow artifact. WebRender/SWGL generated shader/build outputs and the native archive are also preserved.
+
+### 98.3 ARM64 output verification
+
+The inspected artifact contains:
+- `libwebrender.rlib` — ELF64 AArch64.
+- `libswgl-9cd395c3cc1525fe.rlib` — ELF64 AArch64 Rust and native object members.
+- `libgl_cc.a` — ELF64 AArch64 SWGL C++ object.
+- Generated SWGL shader source/header outputs from the pinned build script.
+
+**N5 is DONE** for the requested standalone WebRender/SWGL build and Gecko/Glean exclusion gate. This does not prove runtime initialization, rendering, readback, row orientation or PFD delivery. Those remain N6 and require Android ARM64 runtime evidence. No Mozilla source was imported into production RAIN code by this build.
