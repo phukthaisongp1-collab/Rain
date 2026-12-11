@@ -1031,3 +1031,13 @@ The owner previously required Browser work to stop and report when Core code/con
 - No source file was imported and no existing RAIN prototype was changed.
 
 **Gate effect:** the prototype disposition decision is now documented. The HTML parser license evidence is improved but remains incomplete outside the 56-file candidate set. B1 and B2 remain DOING; B6 remains BLOCKED pending Android build/runtime evidence and full dependency/license closure.
+
+
+## 72. Firefox adjacent platform subsystem survey — 2026-12-11
+
+- Added `ENGINE_RESEARCH.md` §47 and `SOURCE_REUSE_MANIFEST.md` §13 covering build ownership of media/WebRTC, image decode, accessibility, font/text/2D graphics, Canvas/WebGL, WebGPU, workers/service workers, storage/IndexedDB/Cache API and DOM security.
+- The inspected build manifests show these subsystems are integrated with Gecko's `xul` target and generated DOM/XPIDL/IPDL/platform services. They are not independent drop-in libraries.
+- RAIN disposition: keep Player/Downloader as separate modules; preserve Host storage/network/security authority; treat accessibility, workers, Canvas/WebGL, WebGPU and image formats as future browser capabilities requiring their own standards/security work. Do not cherry-pick Gecko subsystem files based only on a source directory or license header.
+- This pass broadens the Firefox system survey but is not a complete per-file audit of these large subsystems. It does not close the selected candidates' build/license/runtime gates.
+
+B1/B2 remain DOING; B6 remains BLOCKED. No application or build configuration changed.
