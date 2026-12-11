@@ -1169,7 +1169,7 @@ The `parser/html/javasrc` snapshot contains:
 
 The inspected Java sources have MIT license headers. `javasrc/README.txt` (blob `4555969cadfc66f100d3b1b0ae8e2e37a92521f7`) says these files are a snapshot placed by Mozilla's Java-to-C++ translator. `java/README.txt` explains that `make sync` fetches remote validator/htmlparser and javaparser sources, `make translate` runs the translator, and named-character tables are separately generated. The Gecko C++ build target is linked into `xul` and uses DOM-specific glue.
 
-This is the strongest standalone parser candidate identified so far, but the 8-file snapshot is not a complete source closure. Required common/support Java classes, exact remote source revisions, translator sources and generated named-character data still need pinning and license review. Status: **candidate retained for direct Java adaptation study; not yet import-ready**.
+This is the most promising parser-reuse candidate identified so far, but it is not a standalone/import-ready source package: the 8-file snapshot is not a complete source closure. Required common/support Java classes, exact remote source revisions, translator sources and generated named-character data still need pinning and license review. Status: **candidate retained for direct Java adaptation study; not yet import-ready**.
 
 ### 37.4 Stylo / CSS
 
