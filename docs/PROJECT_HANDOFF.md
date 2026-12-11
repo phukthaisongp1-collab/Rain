@@ -301,3 +301,15 @@ Handoff verification:
 - N3, N5 and N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect exact outcomes and artifacts for native run #30, SINGTO run #2 and DOM run #31. Do not advance a gate based on an in-progress run or source-only research.
+
+
+## 17. Latest continuation snapshot — 2026-12-11
+
+- INSEE run #30 (48804361308, SHA b2415d3aafb9c75f5ee6b59a02392534ce7f8301) passed Android bootstrap, NDK r30 checksum, SDK/JDK/NDK path checks, Ubuntu host Clang 19 and Rust/Cargo 1.100.1. It failed during configure's compiler/linker capability checks because Mozilla invoked the host Clang with Android target flags and LLD could not find libgcc.
+- Corrective commit 7b2bf614e2541539d23ad6cd0448af12797bc2a2 explicitly selects NDK r30 aarch64-linux-android26-clang/clang++/llvm-ar for Android target builds, keeps Ubuntu Clang 19 as HOST_CC/HOST_CXX, exports both into mozconfig, and adds an ARM64 compiler/link smoke check. A new native run is pending/queued; no SpiderMonkey compile pass yet.
+- SINGTO run #2 (48805726424) completed Mozilla source checkout and is installing NDK r30. Feature audit and WebRender/SWGL build are not yet reached.
+- DOM run #31 (48805039150) is still in JVM test execution after parser/corpus preparation. No final reports yet.
+- Latest BROWSER_PLAN §92 commit: 99b0a77ec4dac88fcfdbbe8d24a4912d4b1884ec.
+- N3, N5, N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
+
+**Next action:** inspect the new INSEE run after 7b2bf, SINGTO run #2, and DOM run #31. Do not promote any gate until the relevant build/test artifacts pass.
