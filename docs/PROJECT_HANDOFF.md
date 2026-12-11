@@ -337,3 +337,26 @@ Handoff verification:
 - N3/N5/N7 remain DOING; N4/N6/N8 TODO; N9 BLOCKED; B6 BLOCKED.
 
 **Next action:** inspect the newest INSEE, SINGTO and DOM runs. Continue only from their exact logs and artifacts; do not change the existing PFD/AIDL contracts.
+
+
+
+## 20. Latest continuation snapshot — 2026-12-12
+
+### Branch and safety boundary
+- Active work branch: `feature/browser-native-feasibility`; latest verified work in this handoff includes commits `fb7a97b9`, `d4fdb75d`, `c2b5b2bd`, `c40a7d7e` and `982725fe`. Check the live branch HEAD before the next write because the branch may receive concurrent commits.
+- No PR was opened or merged. No changes were made to `main`, the release workflow, APK signing, keystore, signing certificate, Application ID, app version or updater. No force push/reset was performed.
+- Preserve all B3/B4/B5 prototypes and tests. B6 remains blocked.
+
+### Latest CI runs at handoff
+- **INSEE / N3:** Native Engine Feasibility run `48867342576`, tested SHA `6511cdbe`, is running. Mozilla checkout, sdkmanager patch, exact NDK r30 checksum/revision and bootstrap are being exercised. The earlier run `48856423944` passed SpiderMonkey Android ARM64 compilation and manifest generation but failed while compiling the RAIN JSAPI embedder because the external C++ build omitted Mozilla's `XP_UNIX` platform define. The current `tools/native/insee-jsapi-smoke/build.sh` includes `-std=c++20` and `-DXP_UNIX=1`; this correction must be confirmed by run `48867342576`. Do not call N3 complete until the JSAPI executable links and its artifact is inspected.
+- **SINGTO / N5:** SINGTO WebRender ARM64 run `48867354212`, tested SHA `e450b636`, is running. It passed Mozilla source checkout, NDK r30 installation/checksum, host Clang 19, Rust/Cargo 1.100.1, Android target installation and cross-compiler setup; the target-filtered Cargo feature/dependency audit is running. The latest workflow checks WebRender/SWGL ARM64 outputs. No N5 pass or render/readback proof exists yet.
+- **HTML Parser / N7:** DOM validation run `48867488725`, tested SHA `fb7a97b9`, passed source/corpus checkout, SDK setup, the reviewed 52-file source staging and pinned html5lib corpus preparation; JVM differential tests and Android test-source compilation are running. A newer parser policy correction commit `9844fce9` has a queued follow-up run `48867537001`. The parser staging script now removes stale upstream parser package files before copying the allowlist. The notice inventory is corrected to 52 total files: 48 MIT, 2 WHATWG-notice and 2 BSD-3-Clause. The source-reuse manifest §14 has been aligned to the 52-file subset; inspect the CI reports and confirm the latest queued parser-policy change separately.
+- **N8:** B3/B4/B5 KEEP / ADJUST / REPLACE disposition and preservation map is documented in `docs/modules/BROWSER_PLAN.md` §96. The current tracker marks N8 DONE as a documentation gate only; it does not authorize replacing any prototype.
+- **N4/N6/N9:** not yet started/closed. N4 still needs Android ARM64 runtime evidence for INSEE thread ownership, GC/memory, JIT capability, exception handling and shutdown. N6 still needs an actual SINGTO render/readback frame through the unchanged RAIN RGBA_8888 PFD path on Android ARM64. N9 remains blocked until N3–N8 evidence is complete and reviewed.
+
+### Exact next actions
+1. Poll runs `48867342576`, `48867354212`, `48867488725` and queued run `48867537001`; inspect job logs, test XML and uploaded artifacts.
+2. Fix only failures shown by those exact runs. Do not weaken assertions or infer success from a completed compile step alone.
+3. After N3 JSAPI link passes, implement the Android ARM64 runtime harness for N4. Verify exact SpiderMonkey JSAPI thread/GC/JIT APIs against the pinned source before coding.
+4. After N5 feature/license closure and ARM64 build pass, implement a minimal SINGTO render/readback harness for N6 using the exact pinned WebRender/SWGL APIs and unchanged PFD contract.
+5. Update BROWSER_PLAN and this handoff with exact tested commit IDs, run IDs, artifact IDs and test counts. Keep B1/B2 and B6 blocked until N9 has all required evidence.
