@@ -74,3 +74,12 @@ The B3–B5 test counts above are transcribed from the Browser work plan and ret
 Artifact 16569532821 reports 2,764 compile-database source entries, 67 Rust dependencies, zero undeclared Cargo license expressions, one declared Cargo license-file dependency, 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW source entries. The 133 generated entries include 131 unity amalgamation translation units and two generated NSPR config headers. The 76 unknown entries group into 26 zlib, 20 imported V8 regexp, 14 GDB tests, 9 JSAPI tests, 5 generated Intl files, one public-domain Unicode utility and one WebRTC BSD thread-safety header. The exact source/generator/input mapping is still required before B1 can close.
 
 N4 and N6 remain separate runtime gates. Build results above must not be represented as runtime success or as N9 acceptance.
+
+## INSEE source-provenance audit rerun — 2026-12-12
+
+| Run | Tested commit | Status at update | Scope |
+|---|---|---|---|
+| [48890000698](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48890000698) | `cdb85bda96ee11dfb48f3bad3992939d41e86020` | IN PROGRESS | Regenerates the N3 source/license manifest with exact Unity translation-unit include expansion and per-source hashes/license evidence. |
+
+The workflow must finish successfully and its artifact must be inspected before this rerun is accepted. Do not count the prior 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW counts as resolved merely because the generator changed. The explicit ISO 4217 source-license uncertainty remains excluded from RAIN source reuse pending rights confirmation.
+
