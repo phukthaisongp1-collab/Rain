@@ -81,7 +81,7 @@ cp "${LIBCXX_SHARED}" "${OUTPUT_DIR}/"
 "${LLVM_READELF}" -d "${OUTPUT_DIR}/insee-jsapi-smoke" > "${OUTPUT_DIR}/dynamic-section.txt"
 "${LLVM_READELF}" -d "${OUTPUT_DIR}/$(basename "${MOZJS_LIBRARY}")" > "${OUTPUT_DIR}/libmozjs-dynamic-section.txt"
 "${LLVM_READELF}" -d "${OUTPUT_DIR}/libmozglue.so" > "${OUTPUT_DIR}/libmozglue-dynamic-section.txt"
-printf '%s\\n' "$(basename "${MOZJS_LIBRARY}")" "libmozglue.so" "libc++_shared.so" > "${OUTPUT_DIR}/runtime-dependencies.txt"
+printf '%s\n' "$(basename "${MOZJS_LIBRARY}")" "libmozglue.so" "libc++_shared.so" > "${OUTPUT_DIR}/runtime-dependencies.txt"
 
 grep -q "AArch64" "${OUTPUT_DIR}/elf-header.txt"
 echo "INSEE JSAPI ARM64 embedder compiled and runtime libraries collected successfully."
