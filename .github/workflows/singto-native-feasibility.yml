@@ -201,6 +201,33 @@ jobs:
           grep -q "AArch64" "$ARTIFACT_DIR/webrender-elf-headers.txt"
           grep -q "AArch64" "$ARTIFACT_DIR/swgl-native-elf-headers.txt"
 
+      - name: Build RAIN-owned SINGTO render/readback smoke executable
+        working-directory: .cache/mozilla
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p gfx/wr/webrender/examples
+          cp "$GITHUB_WORKSPACE/tools/native/singto-webrender/rain_singto_smoke.rs" \
+            gfx/wr/webrender/examples/rain_singto_smoke.rs
+          export PATH="$HOME/.cargo/bin:$HOME/.mozbuild/clang/bin:$PATH"
+          cargo build \
+            --locked \
+            --manifest-path gfx/wr/webrender/Cargo.toml \
+            --target "$CARGO_TARGET" \
+            --no-default-features \
+            --features sw_compositor,static_freetype \
+            --release \
+            --example rain_singto_smoke
+          SMOKE_BIN="gfx/wr/target/aarch64-linux-android/release/examples/rain_singto_smoke"
+          test -x "$SMOKE_BIN"
+          cp "$SMOKE_BIN" "$ARTIFACT_DIR/"
+          "$ANDROID_NDK_BIN/llvm-readelf" -h "$SMOKE_BIN" > "$ARTIFACT_DIR/singto-smoke-elf-header.txt"
+          "$ANDROID_NDK_BIN/llvm-readelf" -d "$SMOKE_BIN" > "$ARTIFACT_DIR/singto-smoke-dynamic-section.txt"
+          grep -q "AArch64" "$ARTIFACT_DIR/singto-smoke-elf-header.txt"
+          if grep -q "libc++_shared.so" "$ARTIFACT_DIR/singto-smoke-dynamic-section.txt"; then
+            cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$ARTIFACT_DIR/"
+          fi
+
       - name: Record native toolchain manifest
         if: always()
         shell: bash
