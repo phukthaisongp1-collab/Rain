@@ -149,6 +149,11 @@ jobs:
             echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar"
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_BIN/aarch64-linux-android26-clang"
           } >> "$GITHUB_ENV"
+          SYSROOT="$NDK/toolchains/llvm/prebuilt/$NDK_HOST_TAG/sysroot"
+          BINDGEN_ARGS="--sysroot=$SYSROOT -isystem $SYSROOT/usr/include/aarch64-linux-android -isystem $SYSROOT/usr/include"
+          printf '%s\n' \
+            "BINDGEN_EXTRA_CLANG_ARGS_aarch64-linux-android=$BINDGEN_ARGS" \
+            "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=$BINDGEN_ARGS" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_BIN=$NDK_BIN" >> "$GITHUB_ENV"
 
       - name: Audit the resolved WebRender and SWGL feature graph
