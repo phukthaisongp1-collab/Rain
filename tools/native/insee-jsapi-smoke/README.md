@@ -4,7 +4,11 @@ This directory contains an isolated build-time feasibility harness. It is not li
 
 ## Required source build
 
-Check out the exact Mozilla source revision recorded in `docs/modules/BROWSER_PLAN.md` §76. Bootstrap the Android toolchain for GeckoView/Firefox for Android, then configure a SpiderMonkey-only object directory:
+Check out the exact Mozilla source revision recorded in `docs/modules/BROWSER_PLAN.md` §76. Bootstrap the Android toolchain for GeckoView/Firefox for Android with the global non-interactive flag before the command, then configure a SpiderMonkey-only object directory:
+
+```bash
+MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
+```
 
 ```text
 ac_add_options --enable-project=js
