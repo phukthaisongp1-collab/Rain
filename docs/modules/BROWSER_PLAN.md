@@ -2007,3 +2007,32 @@ The same artifact's source/dependency report exposed two classifier limitations:
 - N7: all 8,896 html5lib cases passed with zero skipped in JUnit evidence; post-test summary script verification is running in 48874151382.
 - N8: DONE in §96.
 - N9 and B1/B2 closure: blocked until the remaining evidence and audits are verified. B6 remains BLOCKED.
+
+
+
+## 100. N7 HTML Parser gate complete — 2026-12-12
+
+Run 48874151382 completed successfully and uploaded artifact 16569467984.
+
+### Source, license and dependency audit
+
+- Pinned validator/htmlparser revision: 67d4c9b2e1e149a24d7fdd561a9072cb418c6377.
+- Reviewed/staged source subset: 52 Java files; license inventory: 48 MIT, 2 WHATWG, 2 BSD-3-Clause.
+- Import audit: 136 import edges, 74 parser-internal, 62 JDK/SAX, zero unreviewed external imports.
+- No separate validator/htmlparser Gradle runtime artifact; the reviewed sources are staged only into test and androidTest source sets.
+- Pinned html5lib corpus revision: e4463205ac3c4500e1379103daadfdcfe5e33af5.
+
+### Differential results
+
+| Suite | Passed | Failed | Skipped | Corpus files |
+|---|---:|---:|---:|---:|
+| Tree construction, scripting enabled and disabled | 1,778 | 0 | 0 | 56 |
+| Tokenizer | 7,036 | 0 | 0 | 14 |
+| Encoding | 82 | 0 | 0 | 3 |
+| **Total** | **8,896** | **0** | **0** | **73** |
+
+Android test-source compilation and the application JVM unit-test task also passed. The summary script was corrected to parse all five report fields and produced html5lib-results.txt in the uploaded artifact.
+
+<badge color="success">N7 DONE</badge>
+
+N7 completion is limited to the audited test-only parser source subset and RAIN adapter differential behavior. It does not claim production Browser integration, script execution, JavaScript/DOM integration or B6 readiness. B6 remains BLOCKED until N3/N4/N5/N6/N9 are accepted.
