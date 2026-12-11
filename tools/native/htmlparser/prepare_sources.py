@@ -97,8 +97,12 @@ def main() -> None:
         for filename in adapter_files:
             shutil.copy2(ADAPTER_ROOT / filename, destination_root / filename)
 
-    test_destination = KOTLIN_DESTINATIONS[0] / "RainHtmlParserTest.kt"
-    shutil.copy2(ADAPTER_ROOT / "RainHtmlParserTest.kt", test_destination)
+    test_files = [
+        "RainHtmlParserTest.kt",
+        "Html5libTreeConstructionTest.kt",
+    ]
+    for filename in test_files:
+        shutil.copy2(ADAPTER_ROOT / filename, KOTLIN_DESTINATIONS[0] / filename)
 
     test_resources = ROOT / "app" / "src" / "test" / "resources" / "third-party" / "htmlparser"
     android_assets = ROOT / "app" / "src" / "androidTest" / "assets" / "third-party" / "htmlparser"
