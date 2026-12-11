@@ -6,7 +6,6 @@ on:
       - feature/browser-native-feasibility
     paths:
       - tools/native/insee-jsapi-smoke/**
-      - tools/native/singto-webrender/**
       - .github/workflows/native-engine-feasibility.yml
   pull_request:
     branches:
