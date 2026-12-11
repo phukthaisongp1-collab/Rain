@@ -250,6 +250,47 @@ class RendererIsolatedServiceTest {
     }
 
     @Test
+    fun hostReceivesMonotonicViewportRevisionsFromRendererSession() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = RendererProcessManager(context)
+        val session = manager.bind(TEST_PAGE_ID).get(15, TimeUnit.SECONDS)
+        try {
+            val firstRevision = manager.updateViewport(
+                session,
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    generation = session.documentGeneration,
+                    sequence = 2L,
+                    type = RendererMessageType.UPDATE_VIEWPORT,
+                    session = session.sessionId,
+                ),
+                widthPx = 100,
+                heightPx = 80,
+                deviceScale = 1f,
+            )
+            val secondRevision = manager.updateViewport(
+                session,
+                createControlEnvelope(
+                    page = TEST_PAGE_ID,
+                    generation = session.documentGeneration,
+                    sequence = 3L,
+                    type = RendererMessageType.UPDATE_VIEWPORT,
+                    session = session.sessionId,
+                ),
+                widthPx = 120,
+                heightPx = 90,
+                deviceScale = 1f,
+            )
+
+            assertEquals(1L, firstRevision)
+            assertEquals(2L, secondRevision)
+            assertEquals(2L, session.viewportRevision)
+        } finally {
+            manager.close(session)
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedResourceResponseInsteadOfReportingSuccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = RendererProcessManager(context)
