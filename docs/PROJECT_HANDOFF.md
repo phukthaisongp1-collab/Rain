@@ -456,3 +456,26 @@ Handoff verification:
 2. If N5 smoke executable builds, add a separate Android ARM64 runtime workflow to run it, verify the 64×64 RGBA quadrants, and feed the frame bytes through RendererFrameTransport/RendererFramePresenter instrumentation.
 3. If N3 artifacts now include libmozjs, libmozglue and libc++_shared, add the same Android ARM64 runtime workflow for INSEE Thread/GC/JIT/Shutdown checks.
 4. Keep N4/N6/N9 open until runtime evidence is uploaded. B6 remains BLOCKED. No main/release/signing changes, PR merge, force push or reset.
+
+
+
+## 24. N7 HTML Parser gate completed — 2026-12-12
+
+- Run 48874151382 succeeded; artifact 16569467984 contains the complete parser audit and test evidence.
+- Source subset: validator/htmlparser revision 67d4c9b2e1e149a24d7fdd561a9072cb418c6377; 52 Java files; 48 MIT, 2 WHATWG, 2 BSD-3-Clause.
+- Dependency audit: 136 import edges; 74 internal parser imports; 62 JDK/SAX imports; 0 unreviewed external imports; no separate Gradle runtime htmlparser dependency. Sources are staged only in test/androidTest source sets.
+- Differential corpus: html5lib-tests revision e4463205ac3c4500e1379103daadfdcfe5e33af5.
+  - Tree construction, scripting on/off: 1,778 pass, 0 fail, 0 skip.
+  - Tokenizer: 7,036 pass, 0 fail, 0 skip.
+  - Encoding: 82 pass, 0 fail, 0 skip.
+  - Total: 8,896 pass, 0 fail, 0 skip across 73 corpus files.
+- Android test-source compilation and JVM unit tests passed.
+- The summary utility now records exact counters in outputs/htmlparser/html5lib-results.txt.
+- **N7 is DONE** for the audited test-only parser subset and RAIN adapter. This does not mean production Browser parser integration or B6 is complete.
+
+### Remaining work after N7
+- N3: current run 48873988533 is verifying JSAPI runtime dependency packaging (libmozjs, libmozglue, libc++_shared) and corrected source/license classification.
+- N4: Android ARM64 runtime tests for Thread/GC/JIT/Shutdown.
+- N5: current SINGTO retry needs a valid GITHUB_ENV variable name; run 48874276030 failed at environment setup before bindgen/build. Commit e2baa01c removed the invalid hyphenated environment variable name; poll the resulting retry.
+- N6: Android ARM64 SINGTO render/readback and PFD integration.
+- N9: final cross-gate evidence review and B1/B2 closure. B6 remains BLOCKED.
