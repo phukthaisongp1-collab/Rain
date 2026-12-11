@@ -18,9 +18,8 @@
 | Native feasibility branch | `feature/browser-native-feasibility` |
 | Native branch HEAD | `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65` |
 | Documentation hub branch | `docs/rain-project-hub-20261212` |
-| Documentation hub HEAD | `055d448fc4d6b92140d9b1397ce6738cbe5326ba` |
 | Documentation PR | [#109](https://github.com/phukthaisongp1-collab/Rain/pull/109) — open, Draft, unmerged |
-| Documentation PR CI | [Run 48883700054](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48883700054) — in progress at audit time |
+| Latest observed documentation Android Build | [Run 48884468828](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48884468828) — pending on intermediate commit `134e61364f2f3cbab9708c46aa8b29f194574775`; it does not validate the final PR head after later documentation commits |
 
 The documentation branch is separate from `main`. This status refresh changes only this documentation branch; it does not merge or update `main`.
 
@@ -54,7 +53,7 @@ The documentation branch is separate from `main`. This status refresh changes on
 | N4 — INSEE Android runtime | NOT VERIFIED | No successful Android runtime/GC/thread lifecycle evidence was established in this audit. |
 | N5 — SINGTO WebRender/SWGL ARM64 + smoke executable | PARTIAL; overall run FAILED | [Run 48877274815](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877274815), current native branch HEAD `fd25dc725c6d2ee84a3ab6880ccf239ec2b78a65`. WebRender/SWGL Android ARM64 build and feature-graph audit passed, but the RAIN-owned render/readback smoke executable step failed. Do not mark N5 complete. |
 | N6 — Render/readback/PFD round trip | BLOCKED / NOT PASSED | The SINGTO smoke executable did not pass; no successful end-to-end render/readback/PFD evidence was established. |
-| N7 — HTML parser / DOM validation | CI PASS on tested commit; count details require artifact/log confirmation | [Run 48874151382](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48874151382), commit `4789023268d0f9ad891d6afdf8957772df745341`. The workflow completed successfully; parser/DOM unit-test, Android test-source compilation and differential-counter summary steps all succeeded. This result applies only to that tested commit. The exact 8,896 pass-count breakdown is not independently confirmed from the API metadata inspected here. |
+| N7 — HTML parser / DOM validation | CI PASS on tested commit; count details require artifact/log confirmation | Latest inspected pass: [Run 48877253909](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48877253909), commit `605b310e16677219dd17cfa2862df4fbbb3cc959`. DOM/parser unit-test, Android test-source compilation and html5lib differential-counter summary steps all succeeded. The tested commit is behind the current native branch HEAD; exact per-suite numeric counts are not independently confirmed from the API metadata inspected here. |
 | N8 — B3–B5 disposition | DONE at documentation/planning level | Prototype disposition is recorded; it does not approve replacing prototypes with Mozilla source. |
 | N9 — B1/B2 Final Gate | NOT PASSED | B1 and B2 remain DOING; B6 remains blocked. |
 
@@ -93,11 +92,11 @@ Do not merge, close, rewrite or otherwise change these PRs as part of a status u
 1. Diagnose the failed RAIN-owned SINGTO smoke-executable step in run 48877274815; preserve the passing WebRender/SWGL build evidence and do not weaken its acceptance criteria.
 2. Complete and attach reproducible INSEE Android runtime evidence for N4.
 3. Complete SINGTO render/readback/PFD proof for N6.
-4. Confirm N7 test counts and artifacts against run 48874151382; keep the result tied to its exact commit.
+4. Confirm N7 test counts and artifacts against run 48877253909; keep the result tied to its exact commit.
 5. Finish B1 source/license/dependency closure and B2 architecture/native integration evidence; obtain explicit owner acceptance for N9.
 6. Keep B6 blocked until N9 passes.
 7. Continue B7–B10 in the approved Browser sequence; Downloader follows Browser.
-8. Review PR #109 and its still-running Android Build CI. Do not merge it without explicit owner approval.
+8. Review PR #109 and its Android Build CI result. Do not merge it without explicit owner approval.
 
 ## Scope and safety
 
