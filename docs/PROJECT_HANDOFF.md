@@ -138,12 +138,16 @@ Official references:
 | N3/N5 execution tracker | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | Updated BROWSER_PLAN §77 with harness, CI and preliminary SINGTO findings |
 | Native CI cancellation record | `003c4a526f3eecab0319930438df046460e6a47b` | Recorded cancelled run #2 and duplicate runs #3–#6 in BROWSER_PLAN §78 |
 | Native CI run #3 correction | `24ede373809bcf16329218b19304e4f0912c3973` | Corrected run #3 to CANCELLED during setup; no build evidence |
+| Bootstrap invocation fix | `e7931d7dc0c100be3b88e7c5d0169416d8b81ea8` | Moved `--no-interactive` to the global mach position; serializes jobs and narrows triggers |
+| JSAPI harness cleanup | `265f1d5ab69008aa67187d828b3869601963c8c2` | Added explicit JS::RealmOptions and Class header |
+| Temporary CI validation PR | `8c70ea831460a1237183d0148b5109bef70a010e` | Draft PR #107 opened solely to trigger corrected pull-request workflow; do not merge |
+| Bootstrap retry tracker | `e0d932568ef29e2cdb25f642b9b9fb59f4fdb446` | BROWSER_PLAN §79 records failed runs #4–#6 and corrected run #9 pending |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
 ## 7. Next authorized action
 
-N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow run #2 (`48794586736`) was CANCELLED during source checkout. Duplicate runs #3–#6 (`48794906096`, `48794929437`, `48794966348`, `48795010728`) were observed IN_PROGRESS at source checkout; no native build step has run yet. See BROWSER_PLAN §78 and re-query each run before claiming a result. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
+N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow runs #2 (`48794586736`) and #3 (`48794906096`) were CANCELLED. Runs #4 (`48794929437`), #5 (`48794966348`) and #6 (`48795010728`) FAILED at bootstrap because `--no-interactive` was passed after the `bootstrap` subcommand; exact NDK r30 checksum verification succeeded. Corrected invocation is `MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"`. Temporary Draft PR #107 was opened only to trigger corrected run #9 (`48795696202`), last observed IN_PROGRESS at Mozilla checkout. Do not merge PR #107; close it after recording the run result. See BROWSER_PLAN §§78–79. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
 
 ## 8. Closeout template
 
