@@ -1397,3 +1397,39 @@ This is a CI path/cache configuration failure, not an NDK checksum failure and n
 - Do not close PR #107 until the corrected bootstrap and build result have been recorded.
 
 **N3 remains DOING.** No SpiderMonkey compile, JSAPI link or Android ARM64 runtime result exists yet.
+
+
+## 82. RAIN DOM namespace/template model and validation workflow — 2026-12-11
+
+### 82.1 DOM model changes made for N7 adapter readiness
+
+Updated `HtmlNode.kt` to represent parser concepts that must not be flattened:
+- HTML, SVG and MathML namespace constants.
+- Namespace-aware `HtmlAttribute` values with qualified/local names and namespace URI; HTML attribute lookup remains case-insensitive while foreign-content names preserve case.
+- `HtmlElement.namespaceUri` and a separate `templateContent` document fragment for HTML template elements.
+- `HtmlDocument.documentMode` with no-quirks/quirks/limited-quirks states.
+- `HtmlDoctype` now retains public and system identifiers.
+- Added DOM unit tests for foreign attribute case/namespaces, template content isolation and doctype/document-mode storage; also added HTML case-insensitive attribute lookup regression.
+
+Changed files:
+- `app/src/main/java/com/rain/browser/browser/engine/html/HtmlNode.kt`
+- `app/src/test/java/com/rain/browser/browser/engine/html/HtmlParserTest.kt`
+
+These changes expand the prototype data model only. They do not make the Kotlin parser standards-complete and do not constitute the upstream parser adapter.
+
+### 82.2 Separate DOM validation workflow
+
+Added `.github/workflows/rain-dom-validation.yml` to run JDK 17 JVM tests and compile Android test sources without launching the long Mozilla native build. The first run (#3, `48797443969`) failed in `android-actions/setup-android@v3` because that action requested the removed SDK package `tools`. It failed before Gradle or tests.
+
+Corrected the workflow to use the runner's preinstalled Android SDK at `/usr/local/lib/android/sdk`, locate `sdkmanager`, accept licenses, and install platform 36/build-tools 36.0.0 directly.
+
+- Corrected DOM validation run #4: `48797549402`, last observed IN_PROGRESS at Android SDK setup.
+- Native feasibility run #18: `48797405905`, direct push on the corrected base branch, last observed IN_PROGRESS at pinned Mozilla source checkout.
+- Duplicate native PR runs #15 (`48796712167`) and #17 (`48797353418`) were still IN_PROGRESS at last query. Temporary PRs #107 and #108 have been closed without merge; these runs may still finish and must be recorded.
+
+### 82.3 Gate effect
+
+- The RAIN DOM model now has the minimum explicit representation needed to write a namespace/template-aware adapter.
+- N7 still requires the actual `CoalescingTreeBuilder` adapter, Android compile of the 56 frozen Java sources, and html5lib differential results.
+- DOM tests have not yet passed on the corrected workflow.
+- N3 remains DOING; no SpiderMonkey compile or JSAPI runtime evidence yet.
