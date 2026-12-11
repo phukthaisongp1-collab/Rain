@@ -137,6 +137,7 @@ Official references:
 | Native feasibility workflow | `ae4b75ffc4bb1e03fc1643b884728db3509c4d1e` | Added read-only Native Engine Feasibility workflow; run #2 is pending |
 | N3/N5 execution tracker | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | Updated BROWSER_PLAN §77 with harness, CI and preliminary SINGTO findings |
 | Native CI cancellation record | `003c4a526f3eecab0319930438df046460e6a47b` | Recorded cancelled run #2 and duplicate runs #3–#6 in BROWSER_PLAN §78 |
+| Native CI run #3 correction | `24ede373809bcf16329218b19304e4f0912c3973` | Corrected run #3 to CANCELLED during setup; no build evidence |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
