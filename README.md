@@ -1,5 +1,10 @@
 # RAIN Browser
 
+## Current work status
+
+[Project handoff and verified continuation state](docs/PROJECT_HANDOFF.md)
+
+
 ## เอกสารหลักของโครงการ
 
 [RAIN Browser — Master Development Plan v1.0.0 (Revised Edition)](docs/RAIN_BROWSER_MASTER_PLAN.md)
