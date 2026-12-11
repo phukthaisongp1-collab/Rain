@@ -181,12 +181,12 @@ class Html5libTokenizerTest {
 
         override fun endTag(eltName: ElementName) {
             flushCharacters()
-            tokens.add(listOf("EndTag", eltName.name)
+            tokens.add(listOf("EndTag", eltName.name))
         }
 
         override fun comment(buf: CharArray, start: Int, length: Int) {
             flushCharacters()
-            tokens.add(listOf("Comment", String(buf, start, length))
+            tokens.add(listOf("Comment", String(buf, start, length)))
         }
 
         override fun processingInstruction(
@@ -196,7 +196,7 @@ class Html5libTokenizerTest {
             length: Int,
         ) {
             flushCharacters()
-            tokens.add(listOf("ProcessingInstruction", target, String(buf, start, length))
+            tokens.add(listOf("ProcessingInstruction", target, String(buf, start, length)))
         }
 
         override fun characters(buf: CharArray, start: Int, length: Int) {
@@ -231,7 +231,7 @@ class Html5libTokenizerTest {
 
         private fun flushCharacters() {
             if (characters.isNotEmpty()) {
-                tokens.add(listOf("Character", characters.toString())
+                tokens.add(listOf("Character", characters.toString()))
                 characters.setLength(0)
             }
         }
