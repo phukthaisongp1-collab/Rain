@@ -48,6 +48,14 @@ class RainHtmlParserTest {
     }
 
     @Test
+    fun parsesDocumentFragmentUsingSuppliedContext() {
+        val fragment = RainHtmlParser.parseFragment("<p>fragment</p><span>tail</span>", "div")
+
+        assertEquals(listOf("p", "span"), fragment.children.filterIsInstance<HtmlElement>().map { it.tagName })
+        assertEquals("fragment", fragment.children.filterIsInstance<HtmlElement>().first().textContent)
+    }
+
+    @Test
     fun detectsWindows1252FromMetaCharset() {
         val input = "<!doctype html><meta charset='windows-1252'><p>café</p>"
             .toByteArray(Charsets.ISO_8859_1)
