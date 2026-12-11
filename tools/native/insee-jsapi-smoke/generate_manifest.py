@@ -341,15 +341,21 @@ def _source_path_for_unity_include(
     else:
         candidates.extend(
             [
-                source_root / include,
                 unity_file.parent / include,
-                object_root / include,
+                source_root / include,
             ]
         )
     for candidate in candidates:
         resolved = candidate.resolve()
-        if resolved.is_file():
-            return resolved
+        if not resolved.is_file():
+            continue
+        try:
+            resolved.relative_to(source_root)
+        except ValueError:
+            # Unity provenance is limited to Mozilla source files. Never infer
+            # licensing for generated or external files from a path coincidence.
+            continue
+        return resolved
 
     # Do not guess by basename: an unresolved path remains an explicit review item.
     return None
