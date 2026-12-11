@@ -839,3 +839,11 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 - Current hypothesis is limited to the new Host callback path: either the callback is rejected before queueing or asynchronous PFD decoding fails before publishing. This is not yet proven. The direct transport round-trip test passes, so do not modify the underlying RGBA/PFD format based on this symptom alone.
 - Diagnostic correction before the next attempt: make the Presenter test report the frameError value, assert the local callback binding contract, and distinguish callback rejection from decode failure. Then correct the Presenter implementation only after the evidence identifies the failing stage. Preserve pixel assertions and timeout bounds; do not skip the test.
 - Attempt count for this new Presenter failure: attempt 1. No retries of the same source snapshot are useful. The next CI must test the corrected exact branch HEAD.
+
+
+## 65. Presenter diagnostic result — Robolectric Binder locality assumption — 2026-12-11
+
+- CI Run #1776, ID `48679149371`, tested the diagnostic commit `13b2741426896354e095baeaa8b66e23b7d70a5e`. Lint and Debug APK Build passed; 150 unit tests ran and the Presenter test failed at its new `queryLocalInterface` assertion.
+- Evidence: in this Robolectric runtime, `presenter.callback.asBinder().queryLocalInterface("com.rain.browser.browser.engine.ipc.IRendererFrameCallback")` returns null. Therefore the test cannot assume that the callback is exposed as a local Binder interface. This is a test-environment assumption failure, not yet evidence of a production Binder or PFD defect.
+- Next diagnostic correction: remove the local-interface assertion and isolate the Presenter callback from `RendererFrameTransport.dispatchFrame`'s local/remote handoff heuristic. Create a PFD pipe, start a writer thread first, and invoke the Presenter Stub callback directly with the read descriptor. Keep the production asynchronous receiver executor and exact RGBA pixel assertions. This distinguishes Binder locality from background PFD read behavior.
+- This is still attempt 2 for the original Presenter receive/publish issue. No test is skipped or weakened; the end-to-end real isolated-process instrumentation test remains required.
