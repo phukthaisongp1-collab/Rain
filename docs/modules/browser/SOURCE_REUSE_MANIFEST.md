@@ -392,7 +392,7 @@ The ISO 4217 source is published by SIX and ISO states that currency codes may b
 
 ### 16.5 Verification state
 
-The Unity source mapping is verified by Run #53 SUCCESS. The latest combined audit-generator changes are on commit `74b1889b47cfcaabdd273818f3c263f496e02afe`; Native Engine Feasibility Run #57 is still in progress. No source import is approved by this manifest. B1 remains open pending the new artifact and resolution of the ISO 4217 data-rights item.
+The Unity source mapping is verified by Run #53 SUCCESS. The combined audit-generator changes are on commit `74b1889b47cfcaabdd273818f3c263f496e02afe`; Native Engine Feasibility Run #57 completed SUCCESS and its artifact is recorded in §16.6. No source import is approved by this manifest. B1 remains open because ISO 4217 data rights and complete per-input Intl provenance are unresolved.
 
 
 ### 16.6 Run #57 artifact verification — 2026-12-12
