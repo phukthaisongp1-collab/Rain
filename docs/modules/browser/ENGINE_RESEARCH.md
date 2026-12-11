@@ -1532,3 +1532,37 @@ Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100
 - This survey did not inspect every source file, license, test or platform backend in these large subsystems. These areas are reference-only/deferred and are not represented as fully audited or approved for source reuse.
 
 **B1 scope result:** The source-family survey now covers the selected Engine candidates and adjacent Firefox platform families that materially affect browser capability. B1 remains DOING because source survey coverage does not replace complete candidate-specific dependency/license closure, build reproduction and runtime proof.
+
+
+## 48. Final B1 evidence reconciliation and source-license audit — 2026-12-12
+
+### 48.1 Exact candidate build/test evidence
+
+- INSEE: Native Engine Feasibility Run 48873988533 on RAIN commit `102cc320f93f59b42b6c0884cb6f33dc767015a7` completed successfully. Its artifact 16569532821 contains the Android ARM64 SpiderMonkey output, RAIN JSAPI embedder compile/link output, ELF/dynamic-section reports, toolchain manifest and source/dependency summary. This is a native build/compile result, not Android runtime acceptance.
+- SINGTO: WebRender/SWGL Run 48867354212 on RAIN commit `e450b6364db9d2a316c6681d6acb110aec941331` completed successfully. Artifact 16567210247 contains WebRender/SWGL AArch64 outputs and the target-specific 96-package dependency/license inventory. No Gecko/Glean package/feature was enabled and no active package had undeclared Cargo license metadata. This is not render/readback/PFD runtime acceptance.
+- HTML parser: RAIN DOM Validation Run 48874151382 on RAIN commit `4789023268d0f9ad891d6afdf8957772df745341` completed successfully. Artifact 16569467984 records the 52-file source subset, 48 MIT / 2 WHATWG / 2 BSD-3-Clause notices, 136 import edges (74 parser-internal, 62 JDK/SAX, zero unreviewed external imports), and 8,896 html5lib cases passed with zero failures and zero skips across 73 corpus files. This remains a test-only parser source/adapter result, not production Browser integration.
+
+### 48.2 INSEE source/dependency artifact audit
+
+The N3 artifact summary reports 2,764 compile-database source entries, 67 Rust dependencies, zero undeclared Cargo license expressions, one declared Cargo `license_file`, no Glean/Gecko crates in the JS Rust closure, 76 `UNKNOWN/REVIEW` source entries and 133 `GENERATED/REVIEW` entries.
+
+The 133 generated/review entries comprise 131 generated `Unified_cpp_*` amalgamation translation units and two generated NSPR configuration headers. A unity translation unit contains multiple underlying source files, so its generated label is not a substitute for licensing the included source files. The five generated Intl files also need their individual generator/input-data provenance recorded.
+
+The 76 unknown/review source paths group into 26 zlib files, 20 imported V8 regexp files, 14 GDB test files, 9 JSAPI test files, 5 generated Intl files, one Unicode utility source and one imported WebRTC thread-safety header. Preliminary source inspection identifies the zlib notice, V8 BSD-style notice, public-domain Unicode dedication and WebRTC BSD-style/PATENTS notice. The test-only files without explicit headers must conservatively be treated as MPL-2.0 unless Mozilla's public-domain test-code provenance is demonstrated. This classification is a triage result, not final license clearance.
+
+Mozilla's official source-code license policy states that Firefox source defaults to MPL-2.0, with third-party code retaining its own license, and that test code without a demonstrated public-domain basis should be treated as MPL-2.0. The official Firefox license linter and Mozilla license policy are referenced below. CLDR 48.2 release data is governed by Unicode terms; Unicode data/software is generally under Unicode License V3, but each generated file's actual input source still needs to be traced before attributing that license.
+
+### 48.3 B1 status decision
+
+B1's archive inventory, Android frontend review, native subsystem research, Firefox capability/RAIN ownership map and B3–B5 disposition research are complete to the representative-source scope recorded in this document. The selected candidate build evidence for SpiderMonkey, WebRender/SWGL and the HTML parser now exists on the exact commits listed above.
+
+**B1 remains DOING, not DONE.** The INSEE build artifact still contains unresolved underlying-source provenance for the 131 unity translation units, generated NSPR configuration and five generated Intl data sources. The source/license audit must map the unity translation units back to their included source files and identify each generated data input/generator before the work plan's source/generator/notice/dependency closure criterion is satisfied.
+
+No Mozilla source has been imported into production RAIN code and no new dependency is approved. N4 Android runtime and N6 render/readback/PFD remain separate runtime feasibility gates; they are not passed by these build results.
+
+### 48.4 Official licensing references
+
+- Mozilla Source Code License Policy: https://www.mozilla.org/en-US/MPL/license-policy/
+- Firefox source license linter: https://source.firefox.dev/docs/code-quality/lint/linters/license.html
+- Unicode CLDR 48.2 release: https://cldr.unicode.org/index/downloads
+- Unicode licensing policy: https://unicode.org/policies/licensing_policy.html
