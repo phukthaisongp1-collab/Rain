@@ -425,3 +425,34 @@ Handoff verification:
 3. If N5 smoke executable builds, add Android ARM64 emulator execution, verify the RGBA quadrant output, then feed that exact frame into an Android instrumentation test using RendererFrameTransport and RendererFramePresenter.
 4. After N3 JSAPI link succeeds, add Thread/GC/JIT/Shutdown checks and run the executable on Android ARM64, including its required shared-library dependencies.
 5. Update this handoff and BROWSER_PLAN with exact run/job/artifact evidence. No PR merge, main changes, signing/release changes, force push or reset.
+
+
+
+## 23. Full parser corpus result and native artifact audit — 2026-12-12
+
+### N7 full differential result
+- Run 48872270063 completed the Gradle test task successfully. Its only failure was the post-test summary utility: summarize_results.py unpacked five regex groups into four variables.
+- JUnit artifact 16568266820 contains exact results: tree construction 1,778/1,778 pass (56 files), tokenizer 7,036/7,036 pass (14 files), encoding 82/82 pass (3 files). Total 8,896 pass, zero failures, zero skipped.
+- Commit 47890232 fixes the summary utility. Run 48874151382 is the verification rerun. Do not call N7 complete until this rerun also passes and its source/license/dependency audit is checked.
+
+### N5 SINGTO bindgen issue
+- Run 48871891928 still failed at mozangle bindgen after libc6-dev was installed. The error confirms bindgen used host /usr/include/stdint.h while compiling for aarch64-linux-android.
+- Commit fa075554 adds target-specific BINDGEN_EXTRA_CLANG_ARGS for the NDK sysroot and Android ARM64 include directories. Run 48874276030 is testing this.
+- WebRender 0.62.0 and SWGL build plus the corrected 96-package Cargo feature/license audit passed in run 48870115386. The RAIN-owned smoke executable has not yet built or run.
+
+### N3 INSEE runtime dependency and source-license audit
+- Run 48869430898 compiled and linked the JSAPI embedder, but the artifact's ELF dependencies include libmozjs-164a1.so, libmozglue.so and libc++_shared.so; the earlier artifact omitted the latter two runtime libraries.
+- The build script now collects libmozglue.so and NDK libc++_shared.so and records their dynamic sections. Run 48873988533 is testing the corrected artifact.
+- The earlier Rust dependency report flagged zerofrom-derive 0.1.3 because its Cargo manifest uses license-file = LICENSE. The pinned upstream manifest at unicode-org/icu4x commit 65df8a5e390a and its LICENSE identify Unicode License V3 (Unicode-3.0). The generator now reads and hashes Cargo license_file.
+- The earlier compiled-source classifier missed MPL headers where “Mozilla Public” and “License, v. 2.0” span lines. The updated generator normalizes whitespace, inspects nearby third-party license files and labels generated object files separately. Inspect the next artifact for the remaining unknown-source count; do not infer legal clearance from a classifier alone.
+
+### Active runs
+- N3: 48873988533 — updated runtime libraries and license manifest.
+- N5: 48874276030 — NDK sysroot for bindgen.
+- N7: 48874151382 — summary-script verification after 8,896/8,896 corpus pass.
+
+### Next actions
+1. Poll these exact runs and inspect artifact manifests.
+2. If N5 smoke executable builds, add a separate Android ARM64 runtime workflow to run it, verify the 64×64 RGBA quadrants, and feed the frame bytes through RendererFrameTransport/RendererFramePresenter instrumentation.
+3. If N3 artifacts now include libmozjs, libmozglue and libc++_shared, add the same Android ARM64 runtime workflow for INSEE Thread/GC/JIT/Shutdown checks.
+4. Keep N4/N6/N9 open until runtime evidence is uploaded. B6 remains BLOCKED. No main/release/signing changes, PR merge, force push or reset.
