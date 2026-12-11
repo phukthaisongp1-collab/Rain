@@ -6,6 +6,8 @@ on:
       - feature/browser-native-feasibility
     paths:
       - tools/native/insee-jsapi-smoke/**
+      - tools/native/singto-webrender/**
+      - tools/native/singto-webrender/**
       - .github/workflows/native-engine-feasibility.yml
   pull_request:
     branches:
@@ -301,3 +303,129 @@ jobs:
             ${{ runner.temp }}/android-arm64-link-smoke
           if-no-files-found: warn
           retention-days: 14
+  singto-webrender-arm64:
+    name: SINGTO standalone WebRender and SWGL Android ARM64 build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      MOZILLA_REVISION: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+      RAIN_RUST_VERSION: 1.100.1
+      ANDROID_NDK_VERSION: 30.0.16248370
+      ANDROID_NDK_SHA1: 5107f898313790e449e87eee2183d9a20602dee9
+      MOZ_SRC: ${{ github.workspace }}/.native/firefox
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.native/singto-target
+    steps:
+      - name: Check out RAIN
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned Mozilla source
+        uses: actions/checkout@v4
+        with:
+          repository: mozilla-firefox/firefox
+          ref: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+          path: .native/firefox
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Restore pinned Rust and Cargo caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+            .native/singto-target
+          key: rain-singto-${{ env.MOZILLA_REVISION }}-ndk-r30-rust-${{ env.RAIN_RUST_VERSION }}-${{ hashFiles('.native/firefox/gfx/wr/Cargo.lock') }}
+
+      - name: Install and verify pinned Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
+            --output "$archive"
+          echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
+          mkdir -p "$HOME/.mozbuild"
+          unzip -q "$archive" -d "$HOME/.mozbuild"
+          NDK="$HOME/.mozbuild/android-ndk-r30"
+          grep -F "Pkg.Revision = 30.0.16248370" "$NDK/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+
+      - name: Pin Rust and Android ARM64 target
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RAIN_RUST_VERSION" --profile minimal --target aarch64-linux-android
+          rustup default "$RAIN_RUST_VERSION"
+          test "$(rustc --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          test "$(cargo --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          rustup target list --installed | grep -Fx aarch64-linux-android
+
+      - name: Audit active WebRender and SWGL feature/dependency graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          export MOZ_SRC="$MOZ_SRC"
+          python3 tools/native/singto-webrender/audit_features.py
+
+      - name: Build standalone WebRender and SWGL for Android ARM64
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android26-clang"
+          export CXX_aarch64_linux_android="$NDK_BIN/aarch64-linux-android26-clang++"
+          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android26-clang++"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-fuse-ld=lld"
+          cargo build \
+            --locked \
+            --manifest-path gfx/wr/webrender/Cargo.toml \
+            --target aarch64-linux-android \
+            --no-default-features \
+            --features sw_compositor,static_freetype \
+            --lib 2>&1 | tee "$RUNNER_TEMP/singto-webrender-build.log"
+
+      - name: Verify SINGTO ARM64 outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p artifacts/singto-webrender
+          find "$CARGO_TARGET_DIR/aarch64-linux-android/debug/deps" \
+            -maxdepth 1 -type f -name 'libwebrender-*.rlib' \
+            -exec cp {} artifacts/singto-webrender/ \;
+          test -n "$(find artifacts/singto-webrender -name 'libwebrender-*.rlib' -print -quit)"
+          find "$CARGO_TARGET_DIR/aarch64-linux-android/debug/build" \
+            -path '*/out/libgl_cc.a' -exec cp {} artifacts/singto-webrender/ \;
+          test -n "$(find artifacts/singto-webrender -name 'libgl_cc.a' -print -quit)"
+          {
+            echo "MOZILLA_COMMIT=$MOZILLA_REVISION"
+            echo "RUST=$(rustc --version)"
+            echo "CARGO=$(cargo --version)"
+            echo "NDK=$(grep 'Pkg.Revision' "$ANDROID_NDK_HOME/source.properties")"
+            echo "CLANG=$("$NDK_BIN/aarch64-linux-android26-clang++" --version | head -n 1)"
+          } > artifacts/singto-webrender/toolchain-manifest.txt
+          file artifacts/singto-webrender/* > artifacts/singto-webrender/file-types.txt
+          cp "$RUNNER_TEMP/singto-webrender-build.log" artifacts/singto-webrender/
+
+      - name: Preserve SINGTO build and dependency evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rain-singto-webrender-arm64-feasibility
+          path: |
+            artifacts/singto-webrender/**
+            .native/singto-target/aarch64-linux-android/debug/build/swgl-*/out/**
+            .native/singto-target/aarch64-linux-android/debug/build/webrender-*/out/**
+          if-no-files-found: warn
+          retention-days: 14
+
