@@ -1948,3 +1948,23 @@ This is a live CI snapshot. A step marked running is not a pass, and an earlier 
 - The 96-package inventory derived from the previous successful tree contained declared SPDX license metadata for every active package; the active closure included SWGL and no Glean/Gecko packages. The latest run regenerates and uploads the authoritative corrected manifest.
 - The first parser failures were not removed or skipped. They exposed separate Tokenizer and TreeBuilder name policies and the upstream selectedcontent adapter hook. The latest run is the first one containing all three corrections.
 - N5 build success does not establish N6 rendering. N3 JSAPI link success does not establish N4 runtime. B6 stays blocked until N9 accepts all required evidence.
+
+
+
+## 98. Native feasibility evidence update — 2026-12-12
+
+| Gate | Latest evidence | Status |
+|---|---|---|
+| N3 — INSEE | Run 48869430898 / job 150284763611 remains in SpiderMonkey Android ARM64 build. Bootstrap, SDK compatibility patch, NDK r30, host Clang and Rust target setup passed. | DOING |
+| N5 — SINGTO build/audit | Run 48870115386 / artifact 16567397006 proves WebRender 0.62.0 and SWGL build for aarch64-linux-android. Corrected audit manifest has 96 active package/version entries, SWGL present, no Gecko/Glean package or feature, and zero undeclared license metadata. The license expressions are recorded in the artifact. | DOING — RAIN smoke executable link did not finish |
+| N5 smoke failure and correction | The RAIN smoke executable failed in the mozangle bindgen build because host glibc development headers were missing (bits/libc-header-start.h). Workflow commit c434a0bb adds libc6-dev and libstdc++-12-dev to the pinned host toolchain setup. Run 48871891928 is testing this correction. | RETESTING |
+| N7 — HTML Parser | Run 48870296791 passed the tokenizer, encoding, tree-construction and app unit-test tasks, plus Android test-source compilation. The tree corpus still skipped 40 cases tied to script-enabled/noscript/keygen modes. RainHtmlParser now accepts an explicit scriptingEnabled flag, and the differential test now passes each corpus case's own script mode without those skip rules. | RETESTING full corpus |
+| N8 — B3/B4/B5 disposition | BROWSER_PLAN.md §96 documents KEEP / ADJUST / REPLACE and preservation of tested prototypes. | DONE |
+
+### 98.1 New run identifiers
+
+- N5: run 48871891928 is active on the host-header correction; the earlier run 48870115386 remains a failed smoke-link attempt, despite its successful WebRender/SWGL build and audit artifacts.
+- N7: run 48871724574 is the latest queued full-corpus run after the scripting-mode and failure-count reporting changes. Run 48871665265 was superseded/cancelled by the newer commit; run 48870296791 remains the successful baseline for the non-scripted subset.
+- N3: run 48869430898 remains active. No N4 runtime claim is permitted until the JSAPI harness executes on Android ARM64.
+
+Do not mark N5 complete until the RAIN-owned render/readback smoke executable builds and runs on Android ARM64. Do not mark N7 complete until the full corpus has zero unexplained failures and all exclusions are explicit. N6 and N9 remain outstanding; B6 remains BLOCKED.
