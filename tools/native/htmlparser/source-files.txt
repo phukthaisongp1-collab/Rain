@@ -52,5 +52,7 @@ src/nu/validator/htmlparser/impl/Tokenizer.java
 src/nu/validator/htmlparser/impl/TreeBuilder.java
 src/nu/validator/htmlparser/impl/TreeBuilderState.java
 src/nu/validator/htmlparser/impl/UTF16Buffer.java
+src/nu/validator/htmlparser/io/Encoding.java
+src/nu/validator/htmlparser/io/MetaSniffer.java
 src/nu/validator/htmlparser/rewindable/Rewindable.java
 src/nu/validator/htmlparser/rewindable/RewindableInputStream.java
