@@ -277,3 +277,24 @@ Important implementation/license handling:
 - This scan is source-header evidence only. It is not legal advice or a determination that all notice, attribution, distribution and source-offer obligations are satisfied.
 
 **Gate update:** The likely parser core/support family now has a per-file header scan. The overall HTML parser license gate remains open until the exact runtime source subset is compiler-verified, every included/excluded file and generator is recorded, and all optional adapters/build/test data are separately dispositioned.
+
+
+## 13. Adjacent Firefox platform subsystem survey — 2026-12-11
+
+The source/build survey in `ENGINE_RESEARCH.md` §47 reviewed top-level build manifests for media, image, accessibility, graphics/font, Canvas/WebGL, WebGPU, workers/service workers, storage/IndexedDB/Cache API and DOM security.
+
+| Family | Source/build observation | Reuse disposition |
+|---|---|---|
+| Media / WebRTC | `dom/media` includes HLS, WebRTC, platform audio/video and links to `xul`. | Reference only; RAIN Player/Downloader remain separate modules. |
+| Image | `image` builds decoders/encoders/remote decode and optional Rust JPEG XL into `xul`. | Review individual decoder only if a specific format requires it; no bundle reuse. |
+| Accessibility | `accessible` selects Android/platform backends and depends on DOM/layout. | Required future capability; no isolated source candidate selected. |
+| Font/text/2D | `gfx/thebes` and `gfx/2d` build into `xul`, with FreeType/Skia and architecture-specific SIMD. | HarfBuzz/ICU4X remain separate candidates; Gecko text-run/2D files are not cherry-picked. |
+| Canvas/WebGL | `dom/canvas` includes ANGLE shader translation and IPC. | Deferred; no isolated Gecko import. |
+| WebGPU | `dom/webgpu` builds API/GPU IPC implementation into `xul`. | Future capability; no current source candidate. |
+| Workers/service workers | Worker and service-worker build trees include loader/remote actors/IPDL and link into `xul`. | RAIN must own worker lifecycle around INSEE/event loops; no Gecko file cherry-pick. |
+| Storage/IndexedDB/Cache | Storage trees use XPIDL/IPDL actors and profile/origin services in `xul`. | Preserve Host storage broker; define RAIN APIs separately. |
+| DOM security | CSP, Permissions Policy, Sanitizer and Trusted Types build into Gecko's DOM/security tree. | Reference for standards/security behavior; RAIN must enforce policies in its own lifecycle. |
+
+These source directories are not standalone libraries merely because their build manifests are visible. This pass reviewed build ownership, not every implementation, test, license or platform backend. They remain reference-only/deferred and are not approved for source reuse.
+
+B1 remains DOING; candidate-specific build/license closure and Android runtime evidence are still open.
