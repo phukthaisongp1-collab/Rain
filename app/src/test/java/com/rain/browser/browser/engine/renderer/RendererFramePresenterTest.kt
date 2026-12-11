@@ -103,7 +103,7 @@ class RendererFramePresenterTest {
     }
 
     @Test
-    fun composeFrameViewDisplaysTheLatestHostOwnedBitmap() = runBlocking {
+    fun composeFrameViewDisplaysTheLatestHostOwnedBitmap(): Unit = runBlocking {
         val presenter = RendererFramePresenter(
             initialGeneration = 8L,
             initialViewportRevision = 1L,
