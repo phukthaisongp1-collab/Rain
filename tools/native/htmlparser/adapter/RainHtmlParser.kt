@@ -105,6 +105,7 @@ internal object RainHtmlParser {
     }
 
     private fun tokenize(input: String, treeBuilder: RainHtmlTreeBuilder) {
+        treeBuilder.setNamePolicy(nu.validator.htmlparser.common.XmlViolationPolicy.ALLOW)
         val tokenizer = Tokenizer(treeBuilder, true)
         // A browser HTML parser must preserve WHATWG comment and name data.
         // The upstream tokenizer defaults to XML-safe ALTER_INFOSET rewriting.
