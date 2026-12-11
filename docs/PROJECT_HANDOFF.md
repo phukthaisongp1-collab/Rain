@@ -136,12 +136,13 @@ Official references:
 | INSEE source/license manifest generator | `907e25eaf823ea134fa333a56a82f4ff97138c50` | Added CompileDB + jsrust dependency evidence generator |
 | Native feasibility workflow | `ae4b75ffc4bb1e03fc1643b884728db3509c4d1e` | Added read-only Native Engine Feasibility workflow; run #2 is pending |
 | N3/N5 execution tracker | `24a4ac6fe1302eef3264d5991d1b62360d66417a` | Updated BROWSER_PLAN §77 with harness, CI and preliminary SINGTO findings |
+| Native CI cancellation record | `003c4a526f3eecab0319930438df046460e6a47b` | Recorded cancelled run #2 and duplicate runs #3–#6 in BROWSER_PLAN §78 |
 
 No CI run is expected for these documentation-only commits. The last app CI run is still the baseline run listed in Section 3.
 
 ## 7. Next authorized action
 
-N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow run #2 (`48794586736`) is currently recorded as IN_PROGRESS at Mozilla source checkout; query the run and inspect its artifacts before claiming a build result. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
+N2 pins are recorded. N3 now has a non-release native feasibility workflow and a RAIN-owned isolated JSAPI smoke harness. Workflow run #2 (`48794586736`) was CANCELLED during source checkout. Duplicate runs #3–#6 (`48794906096`, `48794929437`, `48794966348`, `48795010728`) were observed IN_PROGRESS at source checkout; no native build step has run yet. See BROWSER_PLAN §78 and re-query each run before claiming a result. Fix all N3 failures, then complete N4–N8 in dependency order and N9 review. N5 has preliminary source findings only; no SINGTO build has passed. B6 must remain BLOCKED until all B1/B2 evidence and acceptance gates are complete.
 
 ## 8. Closeout template
 
