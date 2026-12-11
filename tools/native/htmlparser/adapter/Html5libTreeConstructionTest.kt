@@ -8,54 +8,58 @@ import java.nio.charset.StandardCharsets
 
 class Html5libTreeConstructionTest {
     @Test
-    fun matchesPinnedNonScriptedTreeConstructionCorpus() {
+    fun matchesPinnedTreeConstructionCorpusWithBothScriptingModes() {
         val index = resourceText("/html5lib-tests/index.txt")
         val paths = index.lineSequence()
             .filter { it.startsWith("tree-construction/") }
             .toList()
 
         var passed = 0
-        var skipped = 0
+        var failed = 0
         val failures = mutableListOf<String>()
 
         for (path in paths) {
             val content = resourceText("/html5lib-tests/$path")
             val cases = parseCases(content)
             for ((caseIndex, testCase) in cases.withIndex()) {
-                val reason = skipReason(testCase)
-                if (reason != null) {
-                    skipped++
-                    continue
-                }
-
                 try {
                     val actual = if (testCase.fragmentContext == null) {
-                        dumpDocument(RainHtmlParser.parse(testCase.input))
+                        dumpDocument(
+                            RainHtmlParser.parse(
+                                testCase.input,
+                                scriptingEnabled = testCase.scriptEnabled,
+                            )
+                        )
                     } else {
                         val (contextTag, contextNamespace) = parseContext(testCase.fragmentContext)
                         dumpFragment(
                             RainHtmlParser.parseFragment(
-                                testCase.input,
-                                contextTag,
-                                contextNamespace,
+                                input = testCase.input,
+                                contextTag = contextTag,
+                                contextNamespace = contextNamespace,
+                                scriptingEnabled = testCase.scriptEnabled,
                             )
                         )
                     }
 
                     if (actual == testCase.expectedTree) {
                         passed++
-                    } else if (failures.size < MAX_FAILURES) {
-                        failures += buildString {
-                            append(path)
-                            append(" case ")
-                            append(caseIndex)
-                            append(": tree mismatch\nEXPECTED:\n")
-                            append(testCase.expectedTree.take(MAX_DIFF_CHARS))
-                            append("\nACTUAL:\n")
-                            append(actual.take(MAX_DIFF_CHARS))
+                    } else {
+                        failed++
+                        if (failures.size < MAX_FAILURES) {
+                            failures += buildString {
+                                append(path)
+                                append(" case ")
+                                append(caseIndex)
+                                append(": tree mismatch\\nEXPECTED:\\n")
+                                append(testCase.expectedTree.take(MAX_DIFF_CHARS))
+                                append("\\nACTUAL:\\n")
+                                append(actual.take(MAX_DIFF_CHARS))
+                            }
                         }
                     }
                 } catch (error: Throwable) {
+                    failed++
                     if (failures.size < MAX_FAILURES) {
                         failures += "$path case $caseIndex threw ${error::class.java.simpleName}: ${error.message}"
                     }
@@ -63,10 +67,11 @@ class Html5libTreeConstructionTest {
             }
         }
 
-        val summary = "html5lib tree-construction: passed=$passed failed=${failures.size} skipped=$skipped files=${paths.size}"
+        val summary = "html5lib tree-construction: passed=$passed failed=$failed skipped=0 files=${paths.size}"
+        println(summary)
         assertTrue(
             "$summary\n${failures.joinToString(separator = "\n\n")}",
-            failures.isEmpty() && passed > 0,
+            failed == 0 && passed > 0,
         )
     }
 
@@ -163,13 +168,6 @@ class Html5libTreeConstructionTest {
         if (normalized.lastOrNull() == "") normalized.removeAt(normalized.lastIndex)
         if (normalized.isEmpty()) return ""
         return normalized.joinToString(separator = "\n", postfix = "\n")
-    }
-
-    private fun skipReason(testCase: TreeCase): String? {
-        if (testCase.scriptEnabled) return "script-enabled test"
-        if (testCase.expectedTree.contains("<keygen>")) return "legacy keygen test"
-        if (testCase.input.contains("<noscript", ignoreCase = true)) return "scripting-mode-dependent noscript test"
-        return null
     }
 
     private fun parseContext(value: String): Pair<String, String> {
