@@ -1,0 +1,232 @@
+name: SINGTO WebRender ARM64 Feasibility
+
+on:
+  push:
+    branches:
+      - feature/browser-native-feasibility
+    paths:
+      - tools/native/singto-webrender/**
+      - .github/workflows/singto-native-feasibility.yml
+  pull_request:
+    branches:
+      - feature/browser-native-feasibility
+    paths:
+      - tools/native/singto-webrender/**
+      - .github/workflows/singto-native-feasibility.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: singto-webrender-arm64-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  singto-webrender-arm64:
+    name: SINGTO WebRender and SWGL Android ARM64 build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      MOZILLA_REVISION: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+      RAIN_RUST_VERSION: 1.100.1
+      ANDROID_NDK_VERSION: 30.0.16248370
+      ANDROID_NDK_SHA1: 5107f898313790e449e87eee2183d9a20602dee9
+      MOZ_SRC: \${{ github.workspace }}/.cache/mozilla
+      CARGO_TARGET: aarch64-linux-android
+      ARTIFACT_DIR: \${{ github.workspace }}/artifacts/singto-webrender
+    steps:
+      - name: Check out RAIN
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned Mozilla WebRender and SWGL source
+        uses: actions/checkout@v4
+        with:
+          repository: mozilla-firefox/firefox
+          ref: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+          path: .cache/mozilla
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Restore pinned Rust and Cargo caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+            ~/.rustup/update-hashes
+            ~/.mozbuild/android-ndk-r30
+            ~/.mozbuild/clang
+          key: singto-\${{ env.MOZILLA_REVISION }}-ndk-r30-rust-\${{ env.RAIN_RUST_VERSION }}-\${{ hashFiles('.cache/mozilla/gfx/wr/Cargo.lock') }}
+
+      - name: Verify and install Android NDK r30
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
+            --output "$archive"
+          echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
+          mkdir -p "$HOME/.mozbuild"
+          unzip -q "$archive" -d "$HOME/.mozbuild"
+          NDK="$HOME/.mozbuild/android-ndk-r30"
+          grep -F "Pkg.Revision = $ANDROID_NDK_VERSION" "$NDK/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+
+      - name: Install pinned Ubuntu host Clang 19
+        shell: bash
+        run: |
+          set -euo pipefail
+          LLVM_PACKAGE_VERSION="1:19.1.1-1ubuntu1~24.04.2"
+          sudo apt-get update
+          for package in clang-19 clang-tools-19 llvm-19 llvm-19-tools; do
+            versions="$(apt-cache madison "$package" | awk '{print $3}')"
+            if ! grep -Fxq "$LLVM_PACKAGE_VERSION" <<< "$versions"; then
+              echo "Pinned Ubuntu package version missing: $package=$LLVM_PACKAGE_VERSION" >&2
+              printf '%s\n' "$versions" >&2
+              exit 1
+            fi
+          done
+          sudo apt-get install --yes \
+            "clang-19=$LLVM_PACKAGE_VERSION" \
+            "clang-tools-19=$LLVM_PACKAGE_VERSION" \
+            "llvm-19=$LLVM_PACKAGE_VERSION" \
+            "llvm-19-tools=$LLVM_PACKAGE_VERSION"
+          CLANG_BIN="$HOME/.mozbuild/clang/bin"
+          mkdir -p "$CLANG_BIN"
+          for tool in clang clang++ clang-cpp llvm-ar llvm-nm llvm-objdump llvm-ranlib \
+                      llvm-readelf llvm-strip llvm-profdata llvm-cov llvm-symbolizer; do
+            source="/usr/bin/$tool-19"
+            if [[ -x "$source" ]]; then
+              ln -sf "$source" "$CLANG_BIN/$tool"
+            fi
+          done
+          test -x "$CLANG_BIN/clang"
+          test -x "$CLANG_BIN/clang++"
+          "$CLANG_BIN/clang" --version | head -n 1
+          echo "$CLANG_BIN" >> "$GITHUB_PATH"
+
+      - name: Pin Rust and Android ARM64 target
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RAIN_RUST_VERSION" \
+            --profile minimal \
+            --target "$CARGO_TARGET"
+          rustup default "$RAIN_RUST_VERSION"
+          test "$(rustc --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          test "$(cargo --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          rustup target list --installed | grep -Fx "$CARGO_TARGET"
+
+      - name: Configure pinned Android cross compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_NDK_HOME"
+          NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$NDK_BIN/aarch64-linux-android26-clang"
+          test -x "$NDK_BIN/aarch64-linux-android26-clang++"
+          test -x "$NDK_BIN/llvm-ar"
+          {
+            echo "CC_aarch64-linux-android=$NDK_BIN/aarch64-linux-android26-clang"
+            echo "CXX_aarch64-linux-android=$NDK_BIN/aarch64-linux-android26-clang++"
+            echo "AR_aarch64-linux-android=$NDK_BIN/llvm-ar"
+            echo "CC_aarch64_linux_android=$NDK_BIN/aarch64-linux-android26-clang"
+            echo "CXX_aarch64_linux_android=$NDK_BIN/aarch64-linux-android26-clang++"
+            echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_BIN/aarch64-linux-android26-clang"
+          } >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_BIN=$NDK_BIN" >> "$GITHUB_ENV"
+
+      - name: Audit the resolved WebRender and SWGL feature graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ARTIFACT_DIR"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo tree \
+            --locked \
+            --manifest-path "$MOZ_SRC/gfx/wr/webrender/Cargo.toml" \
+            --target "$CARGO_TARGET" \
+            --no-default-features \
+            --features sw_compositor,static_freetype \
+            --edges features > "$ARTIFACT_DIR/cargo-feature-tree.txt"
+          grep -q "swgl v" "$ARTIFACT_DIR/cargo-feature-tree.txt"
+          if grep -E '(^|[[:space:]])(glean|firefox-on-glean) v' "$ARTIFACT_DIR/cargo-feature-tree.txt"; then
+            echo "Forbidden Glean dependency is active in SINGTO graph." >&2
+            exit 1
+          fi
+          python3 tools/native/singto-webrender/audit_features.py
+
+      - name: Build WebRender and SWGL for Android ARM64
+        working-directory: .cache/mozilla
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$HOME/.mozbuild/clang/bin:$PATH"
+          cargo build \
+            --locked \
+            --manifest-path gfx/wr/webrender/Cargo.toml \
+            --target "$CARGO_TARGET" \
+            --no-default-features \
+            --features sw_compositor,static_freetype \
+            --release \
+            --message-format=json \
+            2> "$RUNNER_TEMP/singto-cargo-build.log" \
+            | tee "$ARTIFACT_DIR/cargo-build-messages.jsonl"
+
+          WEBRENDER_LIBS=(target/aarch64-linux-android/release/deps/libwebrender-*.rlib)
+          SWGL_LIBS=(target/aarch64-linux-android/release/deps/libswgl-*.rlib)
+          if [[ \${#WEBRENDER_LIBS[@]} -lt 1 || \${#SWGL_LIBS[@]} -lt 1 ]]; then
+            echo "Expected Android ARM64 WebRender and SWGL rlibs were not produced." >&2
+            exit 2
+          fi
+          cp "\${WEBRENDER_LIBS[@]}" "$ARTIFACT_DIR/"
+          cp "\${SWGL_LIBS[@]}" "$ARTIFACT_DIR/"
+          find target/aarch64-linux-android/release/build/swgl-*/out \
+            -type f -name '*.o' -print0 \
+            | xargs -0 -r "$ANDROID_NDK_BIN/llvm-readelf" -h \
+            > "$ARTIFACT_DIR/swgl-object-elf-headers.txt"
+          grep -q "AArch64" "$ARTIFACT_DIR/swgl-object-elf-headers.txt"
+
+      - name: Record native toolchain manifest
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ARTIFACT_DIR"
+          NDK="$ANDROID_NDK_HOME"
+          NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "RAIN_COMMIT=$GITHUB_SHA"
+            echo "MOZILLA_COMMIT=$MOZILLA_REVISION"
+            echo "HOST=$(uname -a)"
+            echo "NDK_REVISION=$(grep 'Pkg.Revision' "$NDK/source.properties" | cut -d= -f2 | xargs)"
+            echo "NDK_SHA1=$ANDROID_NDK_SHA1"
+            echo "HOST_CLANG=$("$HOME/.mozbuild/clang/bin/clang" --version | head -n 1)"
+            echo "ANDROID_CLANG=$("$NDK_BIN/aarch64-linux-android26-clang++" --version | head -n 1)"
+            echo "RUST=$(rustc --version)"
+            echo "CARGO=$(cargo --version)"
+            echo "RUST_TARGETS=$(rustup target list --installed | tr '\n' ' ')"
+            echo "CARGO_LOCK_SHA256=$(sha256sum "$MOZ_SRC/gfx/wr/Cargo.lock" | awk '{print $1}')"
+          } > "$ARTIFACT_DIR/toolchain-manifest.txt"
+
+      - name: Preserve SINGTO build and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rain-singto-webrender-arm64
+          path: |
+            artifacts/singto-webrender/**
+            .cache/mozilla/target/aarch64-linux-android/release/deps/libwebrender-*.rlib
+            .cache/mozilla/target/aarch64-linux-android/release/deps/libswgl-*.rlib
+            .cache/mozilla/target/aarch64-linux-android/release/build/swgl-*/out/**
+            \${{ runner.temp }}/singto-cargo-build.log
+          if-no-files-found: warn
+          retention-days: 14
