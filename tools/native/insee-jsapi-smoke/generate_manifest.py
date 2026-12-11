@@ -13,6 +13,54 @@ from pathlib import Path
 LICENSE_FILES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "LICENSE.v8", "COPYING", "LICENSE_1_0.txt")
 FORBIDDEN_PACKAGES = {"glean", "firefox-on-glean", "gecko", "libxul"}
 
+GENERATED_INTL_SOURCES = {
+    "intl/components/src/LocaleGenerated.cpp": {
+        "license": "Unicode-3.0",
+        "license_evidence": "generated-from-CLDR-48.2",
+        "license_file": "intl/icu/LICENSE",
+        "inputs": [
+            "https://unicode.org/Public/cldr/48.2/cldr-common-48.2.zip",
+        ],
+    },
+    "js/src/builtin/intl/CurrencyDataGenerated.h": {
+        "license": "ISO-4217-DATA/REVIEW",
+        "license_evidence": "generated-from-SIX-ISO-4217-list-one-no-redistribution-license-confirmed",
+        "license_file": "",
+        "inputs": [
+            "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml",
+        ],
+    },
+    "js/src/builtin/intl/MeasureUnitGenerated.h": {
+        "license": "MPL-2.0",
+        "license_evidence": "generated-from-MPL-licensed-SanctionedSimpleUnitIdentifiers.yaml",
+        "license_file": "",
+        "inputs": [
+            "js/src/builtin/intl/SanctionedSimpleUnitIdentifiers.yaml",
+            "intl/icu/source/data/unit/root.txt",
+            "intl/icu/data_filter.json",
+        ],
+    },
+    "js/src/builtin/intl/NumberingSystemsGenerated.h": {
+        "license": "MPL-2.0",
+        "license_evidence": "generated-from-MPL-licensed-NumberingSystems.yaml",
+        "license_file": "",
+        "inputs": [
+            "js/src/builtin/intl/NumberingSystems.yaml",
+            "intl/icu/source/data/misc/numberingSystems.txt",
+        ],
+    },
+    "js/src/builtin/intl/TimeZoneDataGenerated.h": {
+        "license": "Unicode-3.0",
+        "license_evidence": "generated-from-IANA-tzdata-2026f-and-ICU-time-zone-data",
+        "license_file": "intl/tzdata/LICENSE",
+        "inputs": [
+            "https://www.iana.org/time-zones/repository/releases/tzdata2026f.tar.gz",
+            "intl/icu/source",
+            "intl/tzdata/source",
+        ],
+    },
+}
+
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -394,44 +442,22 @@ def _classify_provenance_source(path: Path, source_root: Path, object_root: Path
             "license_file_sha256": "",
         }
 
-    generated_sources = {
-        "intl/components/src/LocaleGenerated.cpp": (
-            "Unicode-3.0",
-            "generated-from-CLDR-48.2",
-            "intl/icu/LICENSE",
-        ),
-        "js/src/builtin/intl/MeasureUnitGenerated.h": (
-            "MPL-2.0",
-            "generated-from-SanctionedSimpleUnitIdentifiers.yaml",
-            "js/src/builtin/intl/SanctionedSimpleUnitIdentifiers.yaml",
-        ),
-        "js/src/builtin/intl/NumberingSystemsGenerated.h": (
-            "MPL-2.0",
-            "generated-from-NumberingSystems.yaml",
-            "js/src/builtin/intl/NumberingSystems.yaml",
-        ),
-        "js/src/builtin/intl/TimeZoneDataGenerated.h": (
-            "Unicode-3.0",
-            "generated-from-tzdata-and-ICU-time-zone-data",
-            "intl/tzdata/LICENSE",
-        ),
-    }
-    generated = generated_sources.get(relative)
+    generated = GENERATED_INTL_SOURCES.get(relative)
     if generated:
-        license_value, evidence, license_relative = generated
-        license_path = source_root / license_relative
-        if not license_path.is_file():
+        license_relative = generated["license_file"]
+        license_path = source_root / license_relative if license_relative else None
+        if license_path is not None and not license_path.is_file():
             return {
                 "license": "UNRESOLVED/REVIEW",
-                "evidence": evidence + "-license-file-missing",
+                "evidence": generated["license_evidence"] + "-license-file-missing",
                 "license_file": license_relative,
                 "license_file_sha256": "",
             }
         return {
-            "license": license_value,
-            "evidence": evidence,
+            "license": generated["license"],
+            "evidence": generated["license_evidence"],
             "license_file": license_relative,
-            "license_file_sha256": sha256_file(license_path),
+            "license_file_sha256": sha256_file(license_path) if license_path else "",
         }
 
     if relative == "js/src/builtin/intl/CurrencyDataGenerated.h":
@@ -555,6 +581,63 @@ def write_unity_source_manifest(source_root: Path, object_root: Path, output: Pa
         "manifest": manifest.name,
     }
 
+def write_generated_intl_manifest(source_root: Path, output: Path) -> dict:
+    generator_relative = "js/src/builtin/intl/make_intl_data.py"
+    generator_path = source_root / generator_relative
+    if not generator_path.is_file():
+        raise RuntimeError(f"Missing generated Intl source generator: {generator_relative}")
+    generator_hash = sha256_file(generator_path)
+
+    records = []
+    for relative, metadata in sorted(GENERATED_INTL_SOURCES.items()):
+        generated_path = source_root / relative
+        if not generated_path.is_file():
+            raise RuntimeError(f"Missing generated Intl source: {relative}")
+
+        input_records = []
+        for input_source in metadata["inputs"]:
+            input_path = source_root / input_source
+            input_hash = sha256_file(input_path) if input_path.is_file() else ""
+            input_records.append(f"{input_source}#{input_hash}")
+
+        license_relative = metadata["license_file"]
+        license_path = source_root / license_relative if license_relative else None
+        license_hash = sha256_file(license_path) if license_path and license_path.is_file() else ""
+
+        records.append({
+            "generated_path": relative,
+            "generated_sha256": sha256_file(generated_path),
+            "generator_path": generator_relative,
+            "generator_sha256": generator_hash,
+            "input_sources": ";".join(input_records),
+            "license": metadata["license"],
+            "license_evidence": metadata["license_evidence"],
+            "license_file": license_relative,
+            "license_file_sha256": license_hash,
+        })
+
+    manifest = output / "insee-generated-intl-provenance.tsv"
+    with manifest.open("w", encoding="utf-8") as stream:
+        stream.write(
+            "generated_path\tgenerated_sha256\tgenerator_path\tgenerator_sha256\t"
+            "input_sources\tlicense\tlicense_evidence\tlicense_file\tlicense_file_sha256\n"
+        )
+        for record in records:
+            stream.write(
+                f'{record["generated_path"]}\t{record["generated_sha256"]}\t'
+                f'{record["generator_path"]}\t{record["generator_sha256"]}\t'
+                f'{record["input_sources"]}\t{record["license"]}\t'
+                f'{record["license_evidence"]}\t{record["license_file"]}\t'
+                f'{record["license_file_sha256"]}\n'
+            )
+
+    return {
+        "generated_intl_source_count": len(records),
+        "license_review_count": sum(record["license"].endswith("/REVIEW") for record in records),
+        "manifest": manifest.name,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mozilla-src", required=True, type=Path)
@@ -570,6 +653,7 @@ def main() -> None:
     compile_summary = write_compile_manifest(source_root, object_root, output)
     cargo_summary = write_cargo_manifest(source_root, output)
     unity_summary = write_unity_source_manifest(source_root, object_root, output)
+    generated_intl_summary = write_generated_intl_manifest(source_root, output)
     summary = {
         "mozilla_source": str(source_root),
         "object_dir": str(object_root),
@@ -577,6 +661,7 @@ def main() -> None:
         "compile": compile_summary,
         "cargo": cargo_summary,
         "unity_source_provenance": unity_summary,
+        "generated_intl_provenance": generated_intl_summary,
         "note": (
             "License classification uses source headers and nearby license files; "
             "generated and unresolved files remain review items. This is technical "
