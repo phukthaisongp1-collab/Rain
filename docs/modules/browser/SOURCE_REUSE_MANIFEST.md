@@ -393,3 +393,13 @@ The ISO 4217 source is published by SIX and ISO states that currency codes may b
 ### 16.5 Verification state
 
 The Unity source mapping is verified by Run #53 SUCCESS. The latest combined audit-generator changes are on commit `74b1889b47cfcaabdd273818f3c263f496e02afe`; Native Engine Feasibility Run #57 is still in progress. No source import is approved by this manifest. B1 remains open pending the new artifact and resolution of the ISO 4217 data-rights item.
+
+
+### 16.6 Run #57 artifact verification — 2026-12-12
+
+- Native Engine Feasibility Run #57 (48895895629) completed with SUCCESS on commit 74b1889b47cfcaabdd273818f3c263f496e02afe; artifact 16581141709 was downloaded and inspected.
+- The artifact reports 2,764 compile-database entries, 131 generated Unity translation units, zero UNKNOWN source classifications, 131 GENERATED/REVIEW wrappers, and one ISO-4217-DATA/REVIEW generated Intl input. The separate Unity provenance manifest maps 131 Unity units to 713 unique included source files with zero unresolved includes. Its license distribution is 638 MPL-2.0, 40 Apache-2.0, 30 BSD, 1 BSL-1.0, 1 MIT, 2 Public-Domain and 1 Unicode-3.0.
+- The generated Intl manifest contains five rows and one explicit review item: SIX Group ISO 4217 List One XML. The downloaded SIX XML has no recorded content hash or independently verified redistribution grant in this artifact. The manifest therefore does not prove permission to redistribute the generated currency table.
+- The other four Intl rows identify generator/input paths, but the current TSV does not record content hashes for downloaded CLDR/tzdata archives or every ICU data input. It also assigns one output classification where the generator consumes multiple inputs. This is adequate provenance discovery, not complete per-input license closure.
+- The aggregate compile summary still labels the 131 generated Unity wrappers as GENERATED/REVIEW; that is expected for wrappers and must be read together with the separate constituent-source manifest. Do not interpret the wrapper label as 131 unresolved source files.
+- Decision: mechanical Unity mapping and CI validation are complete. Generated Intl per-input rights are not fully closed, and SIX ISO 4217 redistribution remains unresolved. B1 remains DOING; no source import or dependency adoption is approved.
