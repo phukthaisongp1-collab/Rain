@@ -66,7 +66,7 @@ jobs:
               raise SystemExit("Pinned Mozilla Android bootstrap block changed; refusing an unreviewed patch.")
           start = source.index(start_marker)
           end = source.index(end_marker, start)
-          replacement = "\\n".join([
+          replacement = "\n".join([
               "    # RAIN feasibility: use the bundled sdkmanager; the legacy android",
               "    # executable was removed from current Android command-line tools.",
               "    sdkmanager = (",
@@ -85,7 +85,7 @@ jobs:
               "        subprocess.check_call(",
               "            [str(sdkmanager), f\"--sdk_root={sdk_path}\", \"--list\"]",
               "        )",
-          ]) + "\\n"
+          ]) + "\n"
           path.write_text(source[:start] + replacement + source[end:], encoding="utf-8")
           print("Applied RAIN-only bootstrap compatibility patch to the ephemeral Mozilla checkout.")
           PY
