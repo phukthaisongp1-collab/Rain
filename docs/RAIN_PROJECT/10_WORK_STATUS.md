@@ -109,3 +109,13 @@ This update is documentation-only. It does not change application source, Core c
 - SINGTO Run 48867354212 passed WebRender/SWGL Android ARM64 build and active 96-package dependency/license audit. This is N5 build evidence only; N6 render/readback/PFD remains open.
 - HTML parser Run 48874151382 passed its 52-file source/import/license audit and all 8,896 html5lib cases with zero failures/skips. This is N7 test-only parser evidence.
 - Therefore B1 is not yet DONE. N4/N6 are separate runtime gates; N9 remains not passed and B6 remains blocked.
+
+## B1 provenance audit execution — 2026-12-12
+
+- Native feasibility branch: `feature/browser-native-feasibility`, audit tooling commit `cdb85bda96ee11dfb48f3bad3992939d41e86020`.
+- The INSEE manifest generator now expands generated Unity translation units by parsing their exact source include paths, hashes each resolved source, and leaves unresolved paths explicit rather than guessing by basename. It also records per-source license evidence for the expanded unity closure.
+- Preliminary source review: zlib v1.4 carries its Zlib license; imported V8 irregexp is pinned by `js/src/irregexp/moz.yaml` to `f8e74b163471aba777cfe6b5e570465c8f8c238f` and carries BSD-3-Clause; GDB/JSAPI test code without demonstrated public-domain provenance is MPL-2.0 under Mozilla policy; the Unicode.cpp output has an explicit public-domain dedication; WebRTC ThreadSafety.h requires both the upstream BSD-style LICENSE and PATENTS notice.
+- Generated Intl provenance is now individually traced: CLDR 48.2 / Unicode License V3 for LocaleGenerated.cpp; MPL source YAML for MeasureUnitGenerated.h and NumberingSystemsGenerated.h; tzdata 2026f / Unicode License V3 package notice (with TZDB public-domain statement) for TimeZoneDataGenerated.h. CurrencyDataGenerated.h derives from SIX's external ISO 4217 List One XML; its redistribution license is not established, so it is excluded from any RAIN source reuse unless rights are confirmed.
+- Native Engine Feasibility Run [48890000698](https://github.com/phukthaisongp1-collab/Rain/actions/runs/48890000698) is running against the audit-tooling commit. B1 remains DOING until its artifact proves every unity include is mapped and no unexplained source remains. No production source import is approved.
+- Official references: [Mozilla source license policy](https://www.mozilla.org/en-US/MPL/license-policy/), [SIX terms of use](https://developer.six-group.com/en/services/legal/terms-of-use.html), [SIX ISO 4217 data standards](https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html), and [ISO 4217 data license review](https://datahub.io/core/currency-codes).
+
