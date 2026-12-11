@@ -208,27 +208,32 @@ class RendererFramePresenter(
             return
         }
 
-        synchronized(lock) {
-            activeReadTimeout = readTimeoutExecutor.schedule(
-                {
-                    if (activeDescriptor.compareAndSet(pixelStream, null)) {
-                        runCatching { pixelStream.close() }
-                        synchronized(lock) {
-                            if (!closed && expectation.generation == expectedGeneration &&
-                                expectation.viewportRevision == expectedViewportRevision
-                            ) {
-                                mutableFrameError.value = "FrameReadTimeout"
+        try {
+            synchronized(lock) {
+                if (closed || activeDescriptor.get() !== pixelStream) {
+                    throw java.util.concurrent.RejectedExecutionException(
+                        "Frame read was cancelled before scheduling.",
+                    )
+                }
+                activeReadTimeout = readTimeoutExecutor.schedule(
+                    {
+                        if (activeDescriptor.compareAndSet(pixelStream, null)) {
+                            runCatching { pixelStream.close() }
+                            synchronized(lock) {
+                                if (!closed && expectation.generation == expectedGeneration &&
+                                    expectation.viewportRevision == expectedViewportRevision
+                                ) {
+                                    mutableFrameError.value = "FrameReadTimeout"
+                                }
                             }
                         }
-                    }
-                },
-                FRAME_READ_TIMEOUT_MILLIS,
-                TimeUnit.MILLISECONDS,
-            )
-        }
-
-        try {
+                    },
+                    FRAME_READ_TIMEOUT_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
+            }
             frameExecutor.execute {
+
                 var decoded: Bitmap? = null
                 try {
                     decoded = RendererFrameTransport.readFrame(
@@ -279,9 +284,11 @@ class RendererFramePresenter(
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             activeDescriptor.compareAndSet(pixelStream, null)
-            synchronized(lock) { processingFrame = false }
             runCatching { pixelStream.close() }
             synchronized(lock) {
+                activeReadTimeout?.cancel(false)
+                activeReadTimeout = null
+                processingFrame = false
                 if (!closed) mutableFrameError.value = "FrameReceiverBusy"
             }
         }
