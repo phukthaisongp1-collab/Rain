@@ -30,7 +30,7 @@ class SingtoPfdIntegrationTest {
         val externalFiles = context.getExternalFilesDir(null)
         assertTrue("App external files directory is unavailable", externalFiles != null)
 
-        val frameFile = File(externalFiles, FRAME_FILE_NAME)
+        val frameFile = File(externalFiles!!, FRAME_FILE_NAME)
         assertTrue("SINGTO readback frame is missing: \${frameFile.absolutePath}", frameFile.isFile)
 
         val rgba = frameFile.readBytes()
@@ -44,7 +44,7 @@ class SingtoPfdIntegrationTest {
             expectedWidth = WIDTH,
             expectedHeight = HEIGHT,
         )
-        var received: Bitmap? = null
+        var receivedFrame: Bitmap? = null
 
         try {
             assertQuadrants(source, "native readback")
@@ -59,15 +59,15 @@ class SingtoPfdIntegrationTest {
             )
             transfer.completion.get(10, TimeUnit.SECONDS)
 
-            received = runBlocking {
+            val frame = runBlocking {
                 withTimeout(10_000) {
                     presenter.frame.filterNotNull().first()
                 }
             }
-
-            assertQuadrants(received, "PFD-received frame")
+            receivedFrame = frame
+            assertQuadrants(frame, "PFD-received frame")
         } finally {
-            received?.let(presenter::releaseFrame)
+            receivedFrame?.let(presenter::releaseFrame)
             source.recycle()
             presenter.close()
             writerExecutor.shutdownNow()
