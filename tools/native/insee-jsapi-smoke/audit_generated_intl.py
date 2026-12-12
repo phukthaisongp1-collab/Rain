@@ -113,13 +113,14 @@ def main() -> None:
 
     # Reproduce downloaded-data outputs from the exact downloaded archives.
     locale_check = verify_generated(
-        source, output, "locale", ["langtags", str(cldr_archive)],
+        source, output, "locale",
+        ["langtags", "--version", "48.2", str(cldr_archive)],
         "intl/components/src/LocaleGenerated.cpp",
     )
-    currency_check = verify_generated(
-        source, output, "currency", ["currency", str(six_xml)],
-        "js/src/builtin/intl/CurrencyDataGenerated.h",
-    )
+    # Currency data is intentionally not regenerated or adopted while SIX
+    # redistribution rights remain unresolved. Keep the downloaded input hash
+    # as evidence, but do not treat the excluded output as a reproducibility gate.
+    currency_check = "EXCLUDED:UNRESOLVED/REVIEW"
     timezone_check = verify_generated(
         source, output, "timezone", ["tzdata", "--tz", str(tzdata_archive)],
         "js/src/builtin/intl/TimeZoneDataGenerated.h",
@@ -250,6 +251,10 @@ def main() -> None:
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
     print(json.dumps(summary, indent=2))
+    if summary["non_excluded_reproduction_mismatch_count"] != 0:
+        raise RuntimeError(
+            "One or more non-excluded generated Intl outputs failed exact reproduction"
+        )
 
 
 if __name__ == "__main__":
