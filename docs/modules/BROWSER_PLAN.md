@@ -887,7 +887,7 @@ This audit reconciles work before and after the owner's 2026-12-10 decision to e
 
 ### 67.2 Owner instruction that changes the interpretation of B1–B5
 
-The owner authorized selective copying/adaptation from the official Mozilla Firefox source repository, not merely using Firefox as behavioral inspiration. The approved scope is source-family/file-level selection after technical, license, dependency and security review. This does not authorize decompiled APK code, Firefox product assets, GeckoView, complete Gecko/libxul, complete Fenix, or unreviewed dependencies. The official source audit pin remains 931381b1133c7a436c9a9c63fb8d6fd100f65b51.
+At that checkpoint, the owner authorized evaluating selective source reuse from the official Mozilla Firefox source repository. The later clarification establishes RAIN-owned implementation as the primary requirement: Firefox ZIP/source is used to study behavior, architecture and subsystem design, not as a codebase to copy wholesale. No source import is currently approved. Any individual official-source component proposed for reuse requires its own technical, provenance, license, dependency and security review plus explicit approval. Decompiled APK code, Firefox product assets, GeckoView, complete Gecko/libxul and complete Fenix remain prohibited. The official source audit pin remains `931381b1133c7a436c9a9c63fb8d6fd100f65b51`.
 
 ### 67.3 Phase-by-phase impact
 
