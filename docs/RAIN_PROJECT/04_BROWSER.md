@@ -178,7 +178,7 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 
 Roadmap B0–B14 เป็นกรอบระดับหลักที่กำหนดไว้ล่วงหน้า ส่วนรายละเอียดเชิงลึกต้องจัดทำแบบต่อเนื่องจากผลลัพธ์ของ Phase ก่อนหน้า โดยห้ามข้าม Phase หรือวางแผนรายละเอียดล่วงหน้าหลาย B
 
-1. **B0 วางแผน B1:** B0 ต้องยืนยัน Product Direction, scope, constraints, non-goals และจัดทำ B1 detailed plan สำหรับการศึกษา Firefox และ Chrome/Chromium ก่อนปิด B0
+1. **B0 วางแผน B1:** B0 ต้องยืนยัน Product Direction, scope, constraints, non-goals และจัดทำ B1 detailed plan สำหรับการศึกษา Firefox ZIP และ RAIN-Research-Full.zip ก่อนปิด B0
 2. **B1 วางแผน B2:** ระหว่าง B1 ให้ใช้ผลการศึกษาและ comparative findings มาจัดทำ B2 architecture plan ก่อนปิด B1
 3. **B2–B13 ใช้กฎเดียวกัน:** แต่ละ B ต้องจัดทำ detailed plan ของ B ถัดไปเพียงหนึ่ง B โดยอิงผลลัพธ์, evidence, gaps, risks และ decisions ที่ยืนยันได้จากงานปัจจุบัน
 4. **ห้ามเริ่ม B ถัดไปก่อนปิด B ปัจจุบัน:** B ปัจจุบันต้องผ่าน scope/acceptance, tests และ evidence พร้อมแผน B ถัดไปที่ตรวจสอบแล้ว จึงปิดได้และเริ่ม Phase ถัดไปได้
