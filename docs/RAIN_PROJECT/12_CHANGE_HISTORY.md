@@ -17,3 +17,6 @@ This log records changes to the consolidated documentation hub. It does not repl
 ## Scope note
 
 This is a documentation-only change on docs/rain-project-hub-20261212. It does not merge PRs, update main, change source branches, modify application code, CI or Release workflows, signing, keystore, package identity, release configuration, APK publication or tags.
+
+
+| 2026-12-12 | Recovered additional distinct historical Browser master-plan, private-browsing and video-fit/fill variants into the archive; corrected the register's 131-branch and file-count snapshot | Source branches docs/full-potential-download-master-plan, docs/new-master-plan-and-update-process, docs/private-browsing-phase2-m0-m4-plan, docs/private-browsing-phase2-plan and docs/improvement-1-video-fit-fill | Added 8 historical Markdown snapshots; hub now contains 125 Markdown files and 2 TXT reports; no current canonical plan was replaced |
