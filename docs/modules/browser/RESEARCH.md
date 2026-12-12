@@ -1,6 +1,6 @@
 # Historical Research: GeckoView and Firefox Feature Reference
 
-> **SUPERSEDED — 2026-12-09.** The owner has since directed RAIN to build its own Browser Engine. This document is retained as historical research about the earlier GeckoView option only. GeckoView is not the active Engine target, and the candidate dependency below is not approved or added.
+> **HISTORICAL / SUPERSEDED — 2026-12-09.** The owner has since directed RAIN to build its own Browser Engine. This document is retained only as historical research about the earlier GeckoView option. GeckoView is not the active Engine target, and the candidate dependency below is not approved or added. The current Browser document map and status authority are in [README.md](README.md).
 
 - Project: RAIN Browser (SPEC-01)
 - Research date: 2026-12-09
