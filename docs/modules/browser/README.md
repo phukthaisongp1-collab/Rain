@@ -92,7 +92,9 @@ The current native branch comparison against `integration/core-s1-s9` is 549 com
 - `HtmlNode.kt` and `HtmlParserTest.kt`: additive namespace/template/document-mode model support and matching DOM tests for N7 adapter readiness. The E0 `HtmlParser.kt` / `HtmlTokenizer.kt` implementation remains a bounded prototype.
 - `SingtoPfdIntegrationTest.kt`: a new N6 instrumentation harness; it is not evidence of a completed N6 run.
 
-Within that post-B5 comparison, `CssEngine.kt`, `LayoutEngine.kt`, `RendererService.kt`, `RendererProcessManager.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, the AIDL v1 contracts and their B5 regression tests are unchanged. This is a source-diff statement, not a new runtime acceptance claim.
+The separate audit branch `audit/browser-b0-b5-20261212` adds one test-only correction in `CssEngineTest.kt`: malformed CSS may still be rejected with `CssParseException`, but unexpected exceptions are no longer swallowed by `runCatching`. `CssEngine.kt` production behavior is unchanged. This correction has not yet been run through CI.
+
+Within the native-branch post-B5 comparison, `CssEngine.kt`, `LayoutEngine.kt`, `RendererService.kt`, `RendererProcessManager.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, the AIDL v1 contracts and their B5 regression tests are unchanged. This is a source-diff statement, not a new runtime acceptance claim.
 
 B3/B4/B5 acceptance remains scoped to their exact successful commits and test runs. The later N7 DOM-model update has JVM and Android test-source compilation evidence, but the recorded N7 workflow does not execute Android 16 instrumentation or install/launch smoke. Do not describe the later integrated branch as having a fresh full B5 Android regression pass.
 
