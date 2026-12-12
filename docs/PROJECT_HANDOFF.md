@@ -1,12 +1,12 @@
 # RAIN Project Handoff and Change-Control Record
 
-- Snapshot date: 2026-12-11
+- Snapshot date: 2026-12-12
 - Repository: `phukthaisongp1-collab/Rain`
 - Active work branch: `feature/browser-native-feasibility`
-- Latest verified plan commit before this handoff update: `24a4ac6fe1302eef3264d5991d1b62360d66417a`
+- Latest reconciled Browser plan commit: `e88b05d0f2c4018c22bbd218681c96b7ea310341`
 - Base Browser implementation snapshot: `feature/browser-layout-renderer` at `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`
 - Purpose: preserve a GitHub-verifiable continuation point across chat interruptions.
-- Authority: current repository state and explicit owner-approved decisions; this file is a status snapshot, not a substitute for test evidence.
+- Authority: current repository state and explicit owner-approved decisions; this file is a status snapshot, not a substitute for test evidence. Browser status authority map: [docs/modules/browser/README.md](modules/browser/README.md).
 
 ## 1. Mandatory continuity rule
 
@@ -76,15 +76,21 @@ Source audit: [SOURCE_REUSE_MANIFEST.md](modules/browser/SOURCE_REUSE_MANIFEST.m
 | Phase | Status | Evidence boundary |
 |---|---|---|
 | B0 | DONE | Project direction and gates recorded |
-| B1 | DOING | Source-family, license, generated-input and dependency closure plus Android feasibility remain incomplete |
-| B2 | DOING | Native toolchain, JNI/FFI, lifecycle, memory budgets and SINGTO/PFD architecture evidence remain incomplete |
+| B1 | DONE — research/disposition only | Representative Firefox research and source-reuse disposition closed; no source import or production dependency approved. See `BROWSER_PLAN.md` §106. |
+| B2 | DONE — architecture specification only | Specification closed in `ARCHITECTURE.md` §57; runtime/build gates remain separate. See `BROWSER_PLAN.md` §107. |
 | B3 | DONE — prototype | Isolated Renderer bootstrap / IPC / initial parser proof only |
 | B4 | DONE — prototype | Scoped CSS prototype only; not Stylo/full CSS |
 | B5 | DONE — prototype | Static HTML/CSS renderer, software raster and PFD frame transport only |
-| B6 | BLOCKED | Production INSEE/DOM/Event Loop integration waits for accepted B1/B2 gates |
+| B6 | BLOCKED | Production INSEE/DOM/event-loop integration waits for N4, N6, N9 and explicit owner authorization |
 | B7–B10 | TODO | Resource loading, storage/security, process/media/accessibility and broad acceptance |
 
 Do not redo B3–B5 without evidence of a defect or owner-approved change. Their prototype status does not imply general browser capability.
+
+## Browser status reconciliation — 2026-12-12
+
+The Browser status tables above have been reconciled with the current Browser plan, exact CI evidence and the owner's Termux report. Older dated status statements and work-package logs below are preserved as historical checkpoints; they must not override the current tables. For Browser documentation authority, scope and immediate blockers, use [docs/modules/browser/README.md](modules/browser/README.md).
+
+N4 failure detail: the ARM64 Termux smoke using Run #64 artifact `16585726688` terminated with SIGSEGV/exit 139 at first global/realm creation. The top native frame resolves to `MOZ_CrashSequence` in the path to `JS_NewGlobalObject`. Missing `JS::InitSelfHostedCode(cx)` is only a root-cause hypothesis pending verification against the exact pinned Mozilla source. No successful N4 runtime pass is established.
 
 ## 5. Native feasibility work packages
 
@@ -92,13 +98,13 @@ Do not redo B3–B5 without evidence of a defect or owner-approved change. Their
 |---|---|---|
 | N1 | Inspect Android Build workflow and design separate non-release native CI | DONE — design recorded in BROWSER_PLAN.md §75 |
 | N2 | Pin Android ARM64 NDK/Rust/Cargo/C++ toolchain | DONE — exact Mozilla pins verified; RAIN Rust/Cargo pin selected |
-| N3 | INSEE SpiderMonkey source/build/dependency/license closure and minimal JSAPI build | DOING |
-| N4 | INSEE Android runtime harness: thread/GC/shutdown/memory/Test262/JIT | TODO |
-| N5 | SINGTO WebRender/SWGL Cargo/native/license closure | TODO — preliminary source survey only |
-| N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO |
-| N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | DOING — source/corpus frozen; namespace/template DOM model added; adapter/compile/differential tests pending |
-| N8 | Revised B2 implementation specification and test matrix | TODO |
-| N9 | Evidence review and B1/B2 gate recommendation | BLOCKED until N2–N8 complete |
+| N3 | INSEE SpiderMonkey ARM64 build and RAIN JSAPI compile/link | DONE — feasibility/build only; Run `48902929671`, artifact `16585726688`, tested commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1` |
+| N4 | INSEE Android runtime entry smoke and broader lifecycle tests | DOING — initial Termux smoke failed with SIGSEGV (exit 139) at `JS_NewGlobalObject`; no runtime pass. See `BROWSER_PLAN.md` §109. |
+| N5 | SINGTO WebRender/SWGL ARM64 build and feature/license closure | DONE — build only; Run `48867354212`, artifact `16567210247`; no frame readback proof. |
+| N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO — no passing end-to-end render/readback/PFD result. |
+| N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | DONE — test-only scope; Run `48874151382`, artifact `16569467984`; 8,896 passed, 0 failed, 0 skipped. Not production integration. |
+| N8 | B3/B4/B5 prototype disposition and verification matrix | DONE — documentation gate; preserve all accepted prototypes/tests. |
+| N9 | Combined evidence review and gate recommendation | BLOCKED — waits for N4 and N6 results and reconciliation. |
 
 ### N1 finding
 
