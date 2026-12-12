@@ -1,6 +1,6 @@
 # RAIN Browser — Mozilla Source Reuse Manifest
 
-- Status: B1 research and source disposition **DONE**; research evidence only. **No source import, binary redistribution or new dependency is approved by this document.** The SIX ISO-4217 input is explicitly excluded from production reuse pending written permission or a separately approved licensed replacement.
+- Status: B1 research/source disposition **DONE** and B2 architecture specification **DONE** at their documented scopes. **No source import, binary redistribution or new production dependency is approved.** SIX ISO-4217 is excluded from production reuse pending written permission or a separately approved licensed replacement. N4/N6 runtime proof and N9 combined acceptance remain open.
 - Official source repository: https://github.com/mozilla-firefox/firefox
 - Pinned source snapshot: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
 - Audit date: 2026-12-11
@@ -148,17 +148,18 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 - [ ] Review unsafe/native code, process/thread ownership, untrusted input and memory/resource behavior.
 - [ ] Reproducibly build selected components for Android arm64 and report native/APK size, build time, CPU and memory.
 
-### B2 architecture acceptance gate
+### B2 architecture specification gate
 
-- [ ] Finalize the Host/isolated Renderer/native runtime boundary and the one-session-per-renderer process lifecycle.
-- [ ] Finalize the SpiderMonkey JSContext/JS thread, event-loop, GC, cancellation and JNI/FFI contract.
-- [ ] Finalize WebRender/SWGL render-thread/readback/row-orientation/pixel-format adaptation to the existing PFD frame protocol.
-- [ ] Set measured memory, CPU, frame-time and APK/native-size budgets.
-- [ ] Preserve arm64-v8a, host-brokered privileges, no-Surface PFD frames, no telemetry and current IPC contract.
-- [ ] Obtain owner acceptance before adding NDK/Rust/Cargo/JNI/FFI build configuration, dependencies or source imports.
+- [x] Host/isolated Renderer boundary and one-session-per-renderer lifecycle specified.
+- [x] SpiderMonkey runtime, JSContext/thread, task/microtask, GC, cancellation, shutdown and JNI boundary specified.
+- [x] WebRender/SWGL render-thread, display-list producer, readback normalization and unchanged PFD adapter specified.
+- [x] arm64-v8a, host-brokered privileges, no-Surface PFD frames, no telemetry and unchanged IPC contract preserved.
+- [x] B3/B4/B5 retain/adapt/defer decisions, compatibility profile, test strategy and performance measurement contract recorded.
+- [x] Native source/toolchain pins and known reproducibility limitations recorded; no source import or new app dependency authorized.
 
-**Current status (2026-12-12):** B1 DONE — research and accept/reject source disposition closed; B2 DOING; B6 BLOCKED. This manifest is evidence only, not an authorization to change build configuration or import source.
+Numeric performance budgets are intentionally not fabricated. N4/N6 target-device measurements must establish memory, CPU, frame-time and native/APK-size budgets before production B6 integration.
 
+**Current status (2026-12-12):** B1 DONE — research and source disposition closed; B2 DONE — architecture specification only; N4 and N6 runtime proof remain TODO; N5 standalone build/feature closure is DONE; N9 remains BLOCKED until runtime evidence is complete; B6 remains BLOCKED. This manifest is evidence only, not authorization to import source or change app build configuration.
 
 ## 9. Supplementary pinned-source closure audit — 2026-12-11
 
@@ -461,3 +462,12 @@ Native Engine Feasibility Run `48902929671` completed SUCCESS on commit `a4ec3f1
 SIX Group ISO-4217 List One XML remains `UNRESOLVED/REVIEW`; no explicit redistribution grant was confirmed. RAIN therefore rejects this dataset and its generated currency output for production source reuse and redistribution unless written permission is obtained or an independently reviewed licensed replacement is approved. Do not silently replace it with CLDR or change currency behavior. The Run #64 binary/artifact contains this upstream data and is evidence-only, not approved for shipping or redistribution.
 
 **B1: DONE — research and source-reuse disposition closed.** DONE means the research and every identified candidate's accept/reject disposition are documented; it does not mean every upstream input is licensed or approved. No source import or new dependency is approved. N4, N6, N9 and B2 remain separate gates; B6 remains blocked until its own acceptance criteria are met.
+
+
+## 18. B2 architecture closeout — 2026-12-12
+
+B2 architecture is **DONE** at specification scope. The binding architecture, subsystem contracts, native candidate decisions, source disposition, compatibility profile, security model, evidenced toolchain pins, verification matrix and unresolved risks are recorded in docs/modules/browser/ARCHITECTURE.md §57.
+
+This is not production-source approval. No Mozilla source files have been imported into the app, and the current N3 feasibility binary containing excluded SIX ISO-4217 data is not distributable. SpiderMonkey Android runtime behavior remains N4; SINGTO Android render/readback/PFD remains N6; combined evidence/owner acceptance remains N9. N5 is DONE only for standalone ARM64 build and feature/license closure. Numeric resource budgets remain NOT MEASURED until target-device N4/N6 measurements.
+
+B2 closeout makes no change to AIDL/PFD, Gradle, manifest, dependencies, app ABI, workflows, Core contracts, signing, updater or Release Workflow. B6 remains BLOCKED until N9 and explicit production-integration authorization.
