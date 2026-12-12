@@ -468,3 +468,115 @@ stateDiagram-v2
 ```
 
 This candidate lifecycle is separate from the Downloader transfer state machine. The final queue states must be reconciled with `05_DOWNLOADER.md` before B2 approval.
+
+
+### 16.12 Canonical Downloader queue model — proposal for review
+
+The queue state machine is separate from the Media Candidate Lifecycle in §§15.3/16.6. A candidate may expire while a task remains valid only if the task holds a separately validated transfer capability; a queued task may also be blocked because its source handle expired. Candidate status must never substitute for transfer-task status.
+
+**Proposed durable task states**
+
+| State | Meaning | Recovery / exit |
+|---|---|---|
+| QUEUED | User confirmed the selection; task is durably accepted but has not started | Scheduler prepares it or moves it to a blocking state |
+| WAITING_FOR_NETWORK | Required network is unavailable | Return to QUEUED when usable; revalidate source first |
+| NEEDS_AUTHORIZATION | Browser-owned source permission/capability needs explicit revalidation or user action | Return to QUEUED only after Browser confirms authorization; Downloader never stores credentials |
+| RUNNING | Transfer attempt writes only to private staging | Pause, retry, cancel, failure, or completion-to-validation |
+| PAUSED | User explicitly paused the task | Resume through QUEUED and source/range revalidation |
+| PAUSED_STORAGE | Storage capacity/access prevents safe progress | Resolve storage condition, then revalidate before QUEUED |
+| RETRY_WAIT | Retry policy scheduled another attempt after transient failure | Retry deadline or explicit retry returns to QUEUED |
+| RECOVERY_REQUIRED | Process death/restart left attempt outcome or staging boundary uncertain | Reconcile staging and source validator; then QUEUED, VERIFYING, or failure |
+| VERIFYING | Transfer bytes are complete; staged output is being checked | READY, FAILED_CORRUPTED, or FAILED |
+| READY | Downloader content/container/integrity checks passed and an opaque validated asset ID exists | Terminal for this task; Player compatibility is checked separately |
+| FAILED | Non-integrity terminal failure requiring explicit retry decision | Explicit retry may reset safe staging and return to QUEUED |
+| FAILED_CORRUPTED | Staged output failed integrity/container validation | Never expose as an asset; retry starts a clean staging generation |
+| CANCELED | User/owner canceled and transfer resources are closed | Terminal; a new enqueue gets a new task identity |
+
+**Transient operation markers (not durable states):** PREPARING, PAUSE_REQUESTED and CANCEL_REQUESTED describe worker/UI operations. Persisting them risks leaving tasks stuck after process death.
+
+**Reconciliation of existing names in 05_DOWNLOADER.md**
+- Keep QUEUED, RUNNING, PAUSED, WAITING_FOR_NETWORK, NEEDS_AUTHORIZATION, RETRY_WAIT, VERIFYING, READY, FAILED, FAILED_CORRUPTED, CANCELED and PAUSED_STORAGE.
+- Treat PAUSING as transient PAUSE_REQUESTED, not a persisted state.
+- Omit SCHEDULED unless a separately approved scheduled-download requirement is added; none is currently specified.
+- Add RECOVERY_REQUIRED for process-death ambiguity and staging reconciliation.
+- Remove PENDING_PLAYER_VALIDATION from the queue lifecycle. Downloader validation determines whether bytes are safe and complete; Player codec/compatibility is checked when Player consumes the asset.
+
+**Transition invariants**
+1. Only explicit user confirmation creates a task in QUEUED.
+2. Every transfer attempt has a unique attempt/generation ID and private staging generation; late callbacks from older attempts are rejected.
+3. RUNNING may enter VERIFYING only after the transfer reports completion and closes its writer.
+4. READY is reachable only from successful VERIFYING; the validated asset record and READY state commit atomically.
+5. Resume after pause, network loss, authorization change or process death revalidates source and byte-range semantics. A mismatched validator or Content-Range must never append bytes.
+6. CANCELED, FAILED and FAILED_CORRUPTED never expose staging as a valid asset. Cancellation closes streams/descriptors and invalidates the attempt generation.
+7. Retry is an explicit action. Corrupt output requires a clean staging generation.
+8. Queue persistence is the single source of truth. Engines report events/results and never mutate the database directly.
+
+**High-level transition map**
+
+~~~mermaid
+stateDiagram-v2
+    [*] --> QUEUED: user confirms
+    QUEUED --> RUNNING: scheduler starts
+    QUEUED --> WAITING_FOR_NETWORK: offline
+    QUEUED --> NEEDS_AUTHORIZATION: source needs revalidation
+    WAITING_FOR_NETWORK --> QUEUED: network restored
+    NEEDS_AUTHORIZATION --> QUEUED: Browser reauthorizes
+    RUNNING --> PAUSED: pause committed
+    RUNNING --> PAUSED_STORAGE: storage blocked
+    RUNNING --> WAITING_FOR_NETWORK: network lost
+    RUNNING --> NEEDS_AUTHORIZATION: capability expired
+    RUNNING --> RETRY_WAIT: transient failure
+    RUNNING --> VERIFYING: transfer complete
+    RUNNING --> CANCELED: cancel committed
+    PAUSED --> QUEUED: user resumes
+    PAUSED_STORAGE --> QUEUED: storage resolved
+    RETRY_WAIT --> QUEUED: retry due / user retries
+    RUNNING --> RECOVERY_REQUIRED: process restart
+    VERIFYING --> READY: validation passed
+    VERIFYING --> FAILED_CORRUPTED: invalid output
+    VERIFYING --> FAILED: validation could not complete
+    RECOVERY_REQUIRED --> QUEUED: safe continuation/restart
+    RECOVERY_REQUIRED --> VERIFYING: complete staging is rechecked
+    RECOVERY_REQUIRED --> FAILED: recovery impossible
+    FAILED --> QUEUED: explicit retry
+    FAILED_CORRUPTED --> QUEUED: explicit clean retry
+~~~
+
+The diagram is a review proposal, not an approved implementation contract. Retry/backoff limits, concurrency and scheduled-download behavior remain OPEN.
+
+### 16.13 AuthorizedSourceProvider contract detail — proposal
+
+The cross-feature API is capability-oriented and transport-neutral:
+- inspectSource(SourceHandle): bounded safe metadata, supported operations, expiry and capability status.
+- openSource(SourceHandle, RangeRequest?, ValidatorToken?, Cancellation): response descriptor and byte-source lease. Safe response fields are limited to status, bounded content length, normalized media/container type, range support, validated Content-Range and an opaque validator token. No URL, Set-Cookie, request/response header map or credential value is returned.
+- enumerateChildSources(SourceHandle): only for an approved manifest subset; Browser validates/resolves each child independently and returns opaque child handles plus safe variant/rendition/sequence metadata, never child URLs or signed query strings.
+- releaseSource(SourceHandle): idempotently closes retained resources and invalidates the lease.
+- revalidateSource(SourceHandle, ResumeDescriptor?): rechecks page/session/origin/permission/expiry and returns a fresh opaque validator or typed stale/denied result. It cannot silently recreate an expired authenticated context.
+
+Every request carries contract version, correlation ID, deadline and cancellation. Limits cover concurrent leases, metadata/child counts, per-read chunk size, total stream bytes when known, idle timeout and total operation timeout. Errors are typed (stale, denied, unsupported, redirect denied, range mismatch, expired, resource limit, canceled, unavailable); raw server bodies and headers are not forwarded in errors or logs.
+
+**Redirect and origin rules:** Browser validates every redirect hop before following it. Credentials are never forwarded across origins. Cross-origin redirects and child resources are denied by default unless a later explicit policy permits a credential-free request. Private-network/loopback/link-local destinations and DNS rebinding protections are enforced by Browser network authority, not Downloader.
+
+**Manifest ownership proposal:** Browser owns URL resolution, origin policy and opaque child-handle issuance. Downloader owns transfer scheduling, package assembly and task progress. For HLS, Browser may parse only the approved manifest subset needed to issue safe child handles and variant/rendition metadata; Downloader never receives raw playlist URLs or signed query strings. This split is conditional on B10 feasibility/tests; no HLS implementation is approved here.
+
+### 16.14 Byte transport and process boundary — unresolved selection
+
+The Android process topology between Browser Host and Downloader has not been accepted. Renderer isolation does not prove Browser Host and Downloader are separate processes.
+
+The provider API must hide transport behind a ByteSourceLease abstraction:
+- Same-process candidate: bounded pull-based stream on an IO dispatcher, with explicit close, cancellation, backpressure and read limits. Avoid unbounded Flow<ByteArray> buffering.
+- Cross-process candidate: Binder-mediated ParcelFileDescriptor pipe (or equivalent descriptor transport) with explicit ownership transfer, close-on-cancel, bounded buffering, death-recipient/reconnection handling and no descriptor reuse after process death.
+- Both implementations expose identical typed response semantics and are tested for truncation, cancellation races, timeout, backpressure, stream/descriptor leaks, process death and stale-generation rejection.
+
+Do not choose transport based only on convenience. First record the actual process map and IPC boundary, then benchmark memory/copy overhead and lifecycle behavior. Byte payloads must not be routed through generic Core event broadcasting.
+
+### 16.15 Validated asset ownership and Player/Offline handoff — proposal
+
+- Downloader owns each download task, staging generation, final validation result and downloaded-asset record. Successful validation creates an opaque ValidatedAssetId; raw filesystem paths remain private to the storage owner.
+- ValidatedAssetRefV1 may contain only opaque asset ID, media kind, normalized container/MIME, verified byte length, digest algorithm/value where available, validation profile/version and creation time. It contains no Browser source context, URL secrets, headers or raw path.
+- Player requests access through a typed asset-provider capability using the opaque ID. The provider checks existence, READY status, caller capability, lease lifetime and integrity policy before returning a read-only byte-source lease. Player owns playback/decoder state and reports unsupported codec/format separately; this does not invalidate a correct download.
+- Offline owns saved-page/content records and its ~24-hour retention/cleanup lifecycle. Downloaded media is not silently copied into Offline storage and playback buffering is not an Offline save. Any future promote/import flow requires an explicit contract and user action.
+- Player and Offline must not query Downloader's database or read private file paths. Cross-module access is capability-based and revocable.
+- Asset deletion accounts for active read leases: storage owner may mark pending deletion, reject new leases and delete bytes after existing leases close; this lifecycle requires tests.
+
+**Still OPEN:** whether downloaded media's long-term Library owner remains Downloader or a separately approved app-level asset repository; exact Player asset lease contract; and whether Offline needs explicit import/promote. Do not create a Store module to solve this question.
