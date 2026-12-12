@@ -19,7 +19,7 @@
 | Area | Entry |
 |---|---|
 | Core architecture and work order | [Core documents](03_CORE/README.md) |
-| Browser roadmap and engine architecture | [Browser documents](04_BROWSER/README.md) |
+| Browser roadmap and engine architecture | [Browser documents](04_BROWSER/README.md) — current audit snapshot: [B0–B5 plan](04_BROWSER/BROWSER_PLAN_AUDIT_20261212.md), [engine architecture](04_BROWSER/ENGINE_ARCHITECTURE_AUDIT_20261212.md) |
 | Firefox research and source reuse | [Research and source audit](04_BROWSER/README.md) |
 | Downloader architecture and specifications | [Downloader documents](05_DOWNLOADER/README.md) |
 | Player and Offline | [Player / Offline documents](06_PLAYER_OFFLINE/README.md) |
