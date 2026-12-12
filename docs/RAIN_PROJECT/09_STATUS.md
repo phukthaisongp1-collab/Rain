@@ -473,3 +473,24 @@ No PR was merged or closed. No source/build/manifest/workflow/signing/updater/re
 - Required tests that cannot currently be executed must remain BLOCKED / NOT RUN; this constraint does not waive or reduce any approved Quality Gate, Native Gate or physical-device acceptance criterion.
 
 This is an environment constraint, not an architecture change or approval to publish/download native artifacts. The Owner may revise it if the available equipment changes.
+
+## 16. Single-device execution-plan alignment — 2026-12-13
+
+Owner approved updating the project execution documentation to reflect the confirmed environment: one Android phone, Termux on that phone, no computer/laptop and no second Android test device.
+
+### 16.1 Documents aligned
+- `01_PROJECT.md` §8: project-wide phone-only execution standard and artifact controls.
+- `04_BROWSER.md` §18: B3–B14 phase-specific execution mapping and current B3 blocker.
+- `05_DOWNLOADER.md` §17: Downloader execution mapping for B8–B10 and B12–B14.
+- `10_QUALITY.md` §17: evidence classes, device-test matrix and native/artifact gates.
+- Existing equipment-constraint records in §15 and the corresponding sections in the other documents remain in force.
+
+### 16.2 Current B3 evidence boundary
+- INSEE diagnostic CI Run #8 (49032792307) on commit `e3d014a966387ceef447871f1e010937fa3140c1`: native ARM64 build, harness compile/link and ELF inspection PASS.
+- This result is CI/build evidence only. It does not establish Android runtime success.
+- Physical-phone execution of the legacy and corrected JSAPI probes remains NOT RUN; SIGSEGV root cause remains unconfirmed.
+- The remote-built executable and matching libraries do not yet have an approved delivery path to the phone. No public/private artifact upload or distribution approval is recorded here.
+- Mozilla source/license/provenance closure remains open; the existing narrow authorization does not permit app integration, APK packaging or source commit.
+
+### 16.3 Change boundary
+This is a documentation-only execution-plan alignment. It does not change B0–B14 order/scope, architecture, source code, dependencies, Gradle, Manifest, CI workflows, existing PR state, artifact permissions, signing, updater or release configuration. No PR was merged or closed. N4/N6/N9 and all approved Quality Gates remain mandatory; tests that cannot be run remain BLOCKED / NOT RUN.
