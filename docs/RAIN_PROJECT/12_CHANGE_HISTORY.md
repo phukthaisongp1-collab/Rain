@@ -20,3 +20,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Recovered additional distinct historical Browser master-plan, private-browsing and video-fit/fill variants into the archive; corrected the register's 131-branch and file-count snapshot | Source branches docs/full-potential-download-master-plan, docs/new-master-plan-and-update-process, docs/private-browsing-phase2-m0-m4-plan, docs/private-browsing-phase2-plan and docs/improvement-1-video-fit-fill | Added 8 historical Markdown snapshots; hub now contains 125 Markdown files and 2 TXT reports; no current canonical plan was replaced |
+
+
+| 2026-12-12 | Preserved additional 0.1.7 handoff, Browser UI, Offline, Player and working-rules snapshots, plus the project-overview supplement | docs/project-handoff-status-0.1.7-2026-12-01 and docs/plan-supplement-project-overview | Added 7 historical Markdown records; hub now contains 132 Markdown files and 2 TXT reports; current canonical documents remain unchanged |
