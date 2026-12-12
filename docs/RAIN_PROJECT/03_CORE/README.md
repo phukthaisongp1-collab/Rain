@@ -8,3 +8,5 @@
 - `CORE_PLAN_INTEGRATION_DRAFT.md` — Core plan on integration/core-s1-s9; draft PR #106.
 
 Core boundaries are summarized in `../02_OWNER_DECISIONS.md`. PR #105/#106 must remain unmerged unless separately approved.
+
+**Revision precedence:** When Core documents conflict, use the latest applicable explicit owner decision and then the latest verifiable revision for the same subject. Keep draft approval status visible; newer drafts do not authorize implementation or integration. Older versions remain historical references and must not compete with the current Core requirements.
