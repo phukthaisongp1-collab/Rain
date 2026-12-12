@@ -2208,7 +2208,7 @@ N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD) a
 |---|---|---|
 | B1 research/source disposition | DONE | ENGINE_RESEARCH §49; Native Feasibility Run 48902929671; SIX ISO-4217 excluded from production reuse/distribution. |
 | N3 INSEE ARM64 build + JSAPI compile | DONE — feasibility only | Run 48902929671, artifact 16585726688; no Android runtime pass. |
-| N4 INSEE Android runtime | TODO | Execute JSContext/thread/GC/event-loop/cancellation/shutdown and process-recovery tests on Android ARM64. |
+| N4 INSEE Android runtime | TODO — device execution pending | Added `tools/native/insee-jsapi-smoke/run_on_device.sh` and documented the physical ARM64 ADB entry smoke in its README. No device execution result exists yet; full thread/realm/task/GC/cancellation/shutdown/recovery acceptance remains open. |
 | N5 SINGTO ARM64 build/feature closure | DONE — build only | Run 48867354212, artifact 16567210247; no final pixel/PFD proof. |
 | N6 SINGTO render/readback/PFD | TODO | Render a real display list on Android ARM64 and pass normalized RGBA pixels through the existing PFD contract. |
 | N7 HTML parser differential | DONE — test-only scope | Run 48874151382, artifact 16569467984; 8,896/8,896, zero failures/skips. |
@@ -2221,3 +2221,24 @@ N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD) a
 - No production code, source import, new dependency, Gradle/manifest/AIDL/PFD, Core contract, workflow/script, ABI, signing, updater, Release Workflow or APK change.
 - main unchanged; existing PRs left open and untouched; no new PR opened; no merge, tag, Release or publication.
 - B2 DONE does not authorize B6. Continue in dependency order: N4, then N6 (N5 already passed its build-only gate), then N9. Production B6 remains BLOCKED until N9 and explicit owner authorization.
+
+
+## 108. N4 Android runtime — execution preparation (2026-12-12)
+
+**N4 remains TODO; no Android runtime pass is claimed.**
+
+- Inspected the current N3 harness: it initializes SpiderMonkey, creates one JSContext, creates a global realm, initializes standard classes, evaluates a deterministic JavaScript expression, destroys the context and calls JS_ShutDown. The existing CI workflow compiles and packages this ARM64 executable but does not execute it on Android.
+- Added `tools/native/insee-jsapi-smoke/run_on_device.sh` to validate one authorized `arm64-v8a` device (API 26+), transfer the executable and runtime libraries using ADB, execute the entry smoke and write a local device-result manifest.
+- Added the exact invocation, device prerequisites and evidence boundary to `tools/native/insee-jsapi-smoke/README.md`.
+- The runner has not been executed in this cloud session because no physical Android ARM64 ADB device is attached. The user must connect a device to the machine running the command; a successful cross-compile is not substituted for runtime evidence.
+
+### Remaining N4 acceptance
+
+1. Run the entry smoke on a physical Android ARM64 device and preserve device/API/output evidence.
+2. Extend and execute tests for JS owner-thread affinity, document-generation/realm replacement, task and Promise/microtask scheduling, GC pressure, cancellation/stale-callback rejection, exception recovery and orderly shutdown.
+3. Verify isolated renderer process death/restart and ensure no partially destroyed JS runtime is reused.
+4. Record target-device memory/CPU measurements and all pass/fail/skipped results. Do not claim numeric budgets until measured.
+
+### Safety boundary
+
+The current feasibility artifact contains excluded SIX ISO-4217 generated data and remains non-distributable test material. The runner does not install an APK, modify the RAIN app, import Mozilla source into production, change JNI/Gradle/manifest/AIDL/PFD, or alter any Release/Signing/Updater configuration. B6 remains BLOCKED pending N4/N6/N9 and separate authorization.
