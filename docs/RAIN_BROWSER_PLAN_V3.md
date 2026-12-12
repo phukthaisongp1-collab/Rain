@@ -1,53 +1,10 @@
-# แผนหลัก RAIN Browser
-## ฉบับปรับใหม่ — ยึด main เป็นฐาน
+# Document moved to main
 
-**สถานะ:** แผนหลักฉบับปรับปรุงเพื่อแทนฉบับเดิมทั้งหมด  
-**Repository:** `phukthaisongp1-collab/Rain`  
-**Branch ฐาน:** `main`  
-**วันที่จัดทำ:** 29 พฤศจิกายน 2026
+This file is a historical branch copy and is no longer maintained here.
 
----
+The current, authoritative RAIN project documentation is maintained only on the `main` branch.
 
-## 1. ฐานระบบและข้อห้ามหลัก
+Start here:
+https://github.com/phukthaisongp1-collab/Rain/blob/main/docs/RAIN_PROJECT/00_MASTER_INDEX.md
 
-- ต่อยอดจากของเดิมใน Repo (`phukthaisongp1-collab/Rain`) Branch `main` ไม่เริ่มจากศูนย์
-- ใช้ Kotlin + Android WebView, applicationId: `com.rain.browser`, minSdk = 36
-- ห้ามเปลี่ยน Keystore และระบบ Release เด็ดขาด (คง Certificate เดิมเพื่ออัปเดตทับได้)
-- ห้ามใช้ Media3, ห้ามทำ DRM Bypass, ห้าม Bypass Cloudflare และห้ามแชร์ Cookie/Auth/Token ข้ามข้อจำกัดของเว็บ
-- พัก In-App Updater ไว้ก่อน ใช้ดาวน์โหลด APK จาก GitHub Release และติดตั้งเองจนกว่าจะมีคำสั่งเปลี่ยน
-- เรื่องแก้บล็อกเว็บใช้แอป VPN แยกนอกแอป ไม่ฝังในเบราว์เซอร์
-
-## 2. เป้าหมายฟีเจอร์ที่เน้นใช้งานจริง
-
-- เปิดเว็บ ค้นหา และจัดการแท็บได้ลื่นไหล
-- ใช้ Player ตัวเดียวกันทั้งออนไลน์และออฟไลน์ ดึงเข้าเครื่องเล่นของ RAIN เฉพาะที่รองรับ ส่วนเว็บที่ดึงไม่ได้ให้ปล่อยใช้ตัวเล่นเดิมของเว็บ
-- ดาวน์โหลดวิดีโอ/สตรีมที่รองรับเก็บไว้ใน Library เพื่อดูออฟไลน์และเล่นซ้ำได้
-
-## 3. บทบาทและการแก้ปัญหา
-
-- เจ้าของโครงการเป็นผู้กำหนดทิศทางและอนุมัติขั้นสุดท้าย
-- GPT เป็นผู้ปฏิบัติงานฝั่ง GitHub และนักเขียนโค้ด (ทำงานตามแผน/คำสั่ง และไม่ Merge PR เองโดยไม่ได้รับอนุมัติ)
-- หาก GPT แก้ปัญหา 2 รอบแล้วยังไม่สำเร็จ ให้รวบรวมภาพรวมปัญหา ข้อเท็จจริงจาก Log/โค้ด และรายละเอียดที่จำเป็นทั้งหมดให้ครบถ้วน เพื่อส่งให้ที่ปรึกษาทางเทคนิค (ซึ่งดูโค้ดใน GitHub เองไม่ได้) เห็นภาพและช่วยวิเคราะห์
-
-## 4. การทดสอบและเกณฑ์ปิดงาน
-
-- ทดสอบเฉพาะส่วนที่จำเป็นต่อการใช้งานจริง ความปลอดภัย และการเชื่อมต่อระหว่าง Browser, Download, Library และ Player ไม่ขยายการทดสอบยืดเยื้อเกินจำเป็น
-- มีโค้ดใน Repo หรือ PR ที่ยังไม่ Merge ยังไม่ถือว่าเสร็จสมบูรณ์ และ CI Artifact ไม่ใช่ Official Release
-
-## 5. ลำดับงานต่อยอดจากสถานะปัจจุบัน
-
-1. แก้การเปิดแอปให้ตรงนโยบายพัก In-App Updater (อ้างอิงแนวทาง PR #52 โดยรออนุมัติก่อน Merge)
-2. แก้ WebMessageListener Origin Validation และขอบเขต Main Frame (อ้างอิงแนวทาง PR #55 โดยรออนุมัติก่อน Merge)
-3. แก้ Android 16 Smoke Test ให้เสถียร แยกข้อเท็จจริงกับสมมติฐาน และเก็บ Log หลักฐาน
-4. ปรับปรุง Player (Track/Subtitle ตาม PR #51) และตรวจ Direct Download / HLS / Library / Offline Playback
-5. ทดสอบเชื่อมโยง End-to-End (เปิดเว็บ -> โหลด -> เก็บใน Library -> เปิดดูออฟไลน์ -> คงข้อมูลหลังปิดเปิดแอป)
-
----
-
-## กติกาการใช้แผน
-
-- ให้ใช้เอกสารฉบับนี้เป็นแผนหลักแทนเนื้อหาเดิมทั้งหมด
-- สถานะงานให้ยึด Branch `main` เป็นหลัก และแยก PR ที่ยังไม่ Merge ออกจากงานที่เสร็จแล้ว
-- การระบุ PR ในแผนเป็นการอ้างอิงแนวทาง ไม่ใช่การอนุมัติ Merge
-- ต้องรายงานสถานะและหลักฐานตามจริง ห้ามกล่าวว่างานเสร็จหรือทดสอบผ่านหากไม่มีหลักฐานยืนยัน
-- การปรับปรุงแผนไม่ใช่คำสั่งให้ Merge PR, เปลี่ยน Keystore, เปลี่ยนระบบ Release หรือเผยแพร่ Official APK
+Do not use this branch copy as a current specification, plan, decision, or status source.
