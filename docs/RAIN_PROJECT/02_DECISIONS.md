@@ -84,3 +84,29 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 - แยก CI, emulator, runtime, physical-device และ owner acceptance ออกจากกัน
 - บันทึก commit, CI run, test results, known limitations และ approval ทุกครั้ง
 - คำว่า “ปิดงาน” อนุมัติการดำเนินการที่จำเป็นต่อการปิด task นั้น แต่ไม่ยกเลิกข้อจำกัด fixed ด้านบน
+
+### 8.1 คำสั่งทำงานต่อและขอบเขตการอนุมัติ
+
+- เมื่อ Owner สั่ง “ทำงานต่อ” หรือ “ทำงาน RAIN ต่อจาก Roadmap” ให้เริ่มจากอ่านเอกสาร canonical บน `main` และตรวจสถานะ GitHub ล่าสุด จากนั้นดำเนินงานถัดไปที่ Roadmap และ Spec อนุมัติไว้แล้ว โดยไม่ถามยืนยันซ้ำในขั้นตอนปกติ
+- คำสั่งดังกล่าวอนุญาตให้ดำเนินงานภายในขอบเขตที่อนุมัติอยู่แล้ว รวมถึงการสร้าง/อัปเดต feature branch, แก้ source/tests ตาม Spec และอัปเดตเอกสารสถานะ/หลักฐานที่เกี่ยวข้องบน `main` เพื่อบันทึกผลของ task นั้น
+- การอนุญาตข้างต้นจำกัดเฉพาะการบันทึกผลและสถานะตาม Spec เดิม ไม่อนุญาตให้เปลี่ยน Product Scope, Spec, Architecture, Owner Decision หรือข้อกำหนด fixed โดยพลการ
+- คำสั่งดังกล่าวไม่อนุญาตให้ merge/ปิด PR, เปลี่ยน source code บน `main`, force-push/reset/rewrite refs, เปลี่ยน Keystore/Signing/Updater/Release Workflow, สร้าง Tag/Release/APK หรือเผยแพร่แอป การกระทำเหล่านี้ยังต้องได้รับอนุมัติแยกต่างหากตามข้อกำหนดที่เกี่ยวข้อง
+- หากพบ requirement ขัดแย้ง ข้อมูลจำเป็นไม่ครบ หรือจำเป็นต้องเปลี่ยนขอบเขต ให้หยุดเฉพาะส่วนนั้นและถาม Owner; งานส่วนอื่นที่ไม่ติดข้อขัดข้องดำเนินต่อได้
+
+### 8.2 ขั้นตอนบังคับเมื่อจบแต่ละ Task
+
+1. ตรวจ diff และเทียบผลที่ทำกับ Spec, scope และ acceptance criteria ของ task
+2. รันทดสอบที่เกี่ยวข้องตามเกณฑ์ตรวจรับจริง ห้ามใช้ผล build แทน runtime test หรือใช้ emulator แทน physical-device acceptance
+3. บันทึกหลักฐานที่ตรวจย้อนกลับได้ ได้แก่ branch/PR, exact commit SHA, workflow/run ID และ URL, test scope/command, ผล PASS/FAIL/NOT RUN/BLOCKED และ artifact ที่เกี่ยวข้อง
+4. ตรวจ acceptance criteria ทีละข้อ และบันทึก known limitations, regression, blocker และรายการที่ยังไม่ทดสอบอย่างตรงไปตรงมา
+5. อัปเดต `docs/RAIN_PROJECT/09_STATUS.md` บน `main` ให้สะท้อนสถานะจริง; อัปเดต `10_QUALITY.md` เมื่อมีผลทดสอบหรือหลักฐาน/เกณฑ์ตรวจรับใหม่ และแก้เอกสารเจ้าของเรื่องเฉพาะเมื่อมีการเปลี่ยนแปลงที่ได้รับอนุมัติ
+6. ระบุ Next Task ที่ทำต่อได้ทันที พร้อม dependency, prerequisite และเงื่อนไขที่ต้องผ่านก่อนเริ่ม
+7. รายงาน Owner สั้น ๆ ว่าทำอะไร, เปลี่ยนไฟล์ใด, ทดสอบอะไร, หลักฐานอยู่ที่ใด, อะไรยังค้าง และงานถัดไปคืออะไร
+
+### 8.3 เงื่อนไขการกำหนดสถานะ
+
+- ใช้ `DONE` ได้เมื่อ scope และ acceptance criteria ของ task ผ่านครบ มีหลักฐานตรงกับ exact commit และอัปเดตสถานะ canonical บน `main` แล้ว
+- หากโค้ดเสร็จบน feature branch แต่ PR ยังไม่ merge ให้ระบุว่า implementation เสร็จบน branch / รอ integration ห้ามรายงานว่า integrated หรือ merged แล้ว
+- หาก acceptance criteria ยังไม่ผ่านหรือหลักฐานไม่ครบ ให้ใช้ `IN_PROGRESS`, `BLOCKED`, `NOT RUN` หรือสถานะที่ตรงข้อเท็จจริง ห้ามยกระดับเป็น DONE
+- งานที่ถูก block ต้องบันทึกสาเหตุ หลักฐานที่มี สิ่งที่ยังขาด และเงื่อนไขที่ทำให้กลับมาดำเนินการต่อได้
+- ไม่สร้าง daily log หรือสำเนา status ซ้ำบน feature branch; ใช้ Git history ของ `main` และ canonical status/quality docs เป็นบันทึกกลาง
