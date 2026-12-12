@@ -103,7 +103,9 @@ Branch เหล่านี้เป็น Branch สำหรับงาน s
 | Workstream | สถานะ | ข้อเท็จจริง |
 |---|---|---|
 | Core | S1–S9 reported DONE on feature/integration branches | PR #105/#106 ยัง Open Draft; ไม่ถือว่าเข้า main |
-| Browser B0–B2 | DONE ตาม scope | Research และ architecture specification |
+| Browser B0 | COMPLETE | Product direction และ baseline audit ผ่านการตรวจรับ |
+| Browser B1 | COMPLETE | Dual-reference study ผ่าน Owner acceptance เมื่อ 2026-12-13; static research เท่านั้น |
+| Browser B2 | ACTIVE — architecture review | Integrated Browser + Downloader architecture; plan prepared, review/contract decisions in progress |
 | Browser B3–B5 | Prototype only | ยังไม่ใช่ production browser engine |
 | INSEE N3 | PASS — build/compile only | ARM64 SpiderMonkey + JSAPI harness compile/link |
 | INSEE N4 | FAILED / OPEN | Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
@@ -369,3 +371,31 @@ A detailed B2 Browser + Downloader architecture plan is recorded in `04_BROWSER.
 
 This update records research and planning only. It does not authorize source import, dependency/native-library reuse, implementation, PR merge/close, branch deletion, APK creation, signing/updater/release changes or workflow changes.
 
+
+
+## 13. B1 formal closeout and B2 start — 2026-12-13
+
+### 13.1 B1 Owner acceptance
+
+**สถานะ B1: COMPLETE — Owner อนุมัติผลการศึกษาและข้อจำกัดของหลักฐานแล้ว**
+
+การตรวจรับครอบคลุมผลศึกษา Firefox ZIP และ RAIN-Research-Full.zip ที่บันทึกใน `04_BROWSER.md` รวมถึง inventory, subsystem findings, source disposition, provenance/license limitations และรายการที่ยัง NOT VERIFIED
+
+ขอบเขตการยอมรับ:
+- ยอมรับผล static research ตามหลักฐานที่บันทึกไว้ ไม่ได้ยืนยัน runtime behavior ของแอปตัวอย่าง
+- HLS segment download end-to-end และ Offline web-page capture ยังคง NOT VERIFIED
+- ไม่มีการอนุมัติ source/dependency/native binary import หรือ reuse
+- ไม่มีการเปลี่ยนแปลง Source Code, Gradle, Manifest, Workflow, PR, Signing, Updater หรือ Release
+
+### 13.2 B2 execution status
+
+**สถานะ B2: ACTIVE — Integrated Browser + Downloader Architecture**
+
+- Detailed plan พร้อมแล้วใน `04_BROWSER.md`
+- เริ่มขั้นตอน architecture review และการกำหนด contracts/data ownership ตามแผน
+- ยังไม่มี implementation changes; ห้ามเริ่ม implementation จนกว่า architecture decisions, contracts, threat model และ test strategy จะผ่าน review
+- B6 Native Runtime Readiness ยังคงเป็น mandatory gate; N4/N6/N9 ไม่ได้รับการยกเว้นหรือ bypass
+
+### 13.3 Next acceptance target
+
+B2 จะปิดได้เมื่อ architecture/sequence/state diagrams, versioned contracts, ownership boundaries, authorized-source policy, candidate lifecycle, queue state machine, Player/Offline handoff, threat model และ test strategy ได้รับการตรวจรับครบตาม `04_BROWSER.md` และ `10_QUALITY.md`.
