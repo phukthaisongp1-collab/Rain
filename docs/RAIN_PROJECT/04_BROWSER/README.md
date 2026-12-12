@@ -28,3 +28,5 @@
 ## Status and precedence
 
 Use the 2026-12-12 audit plan, Engine Research and Source Reuse Manifest for current B0–B5/B1/B2 documentation status. Earlier snapshots remain historical and must not override the latest evidence. B3/B4/B5 are complete only as bounded prototypes, not a production-ready Browser Engine. The CSS malformed-input test correction in the audit branch has not yet been CI-validated. N4 INSEE Android runtime failed with SIGSEGV in Termux and its root cause is unproven; N6 SINGTO render/readback/PFD has not passed; N9 is blocked; B6 must not start.
+
+**Revision precedence:** If Browser documents conflict, the latest applicable explicit owner decision wins; otherwise use the latest verifiable same-subject revision. Preserve older versions as historical records. A newer draft or audit note does not change approval state or claim a test passed without evidence.
