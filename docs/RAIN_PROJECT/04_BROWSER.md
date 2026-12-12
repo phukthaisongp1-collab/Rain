@@ -833,3 +833,23 @@ This section is the authoritative decision record and supersedes earlier unresol
 | 6 | HLS/manifest | Deferred and excluded from initial B2 implementation scope. | No HLS/manifest support claim. Re-entry requires separate feasibility, security and end-to-end acceptance. |
 
 **B2 acceptance:** all six Owner decisions accepted; contract ownership/dependency and test traceability documented; threat model and security boundaries recorded. Therefore B2 is COMPLETE for architecture/specification. Contract implementation, transport tests, Browser runtime and Downloader runtime remain future work and must pass their own gates.
+
+## 17. Owner device constraint and execution model — 2026-12-13
+
+The Owner has confirmed the available development/test equipment:
+
+- One Android phone only.
+- Termux runs on that same phone.
+- No desktop or laptop computer is available.
+- No second Android device is available for testing.
+
+**Execution requirements**
+- Prefer workflows executable directly on the single Android device through Termux.
+- Use GitHub Actions or other approved remote CI runners for workloads that cannot reasonably run on-device, while keeping exact source SHA, toolchain, command, run ID and logs traceable.
+- Physical-device runtime evidence must use the available Android phone unless the Owner changes the equipment constraint.
+- Do not assume access to a desktop emulator, a second device, local desktop IDE, USB/ADB from a separate computer, or a computer-based build environment.
+- Remote CI build success is not Android runtime success. A CI-built native executable must not be treated as available on the phone unless an approved, license-compliant transfer path is defined and its identity/integrity is verified.
+- No public or private artifact upload, binary distribution, source/dependency reuse or license exception is authorized by this device constraint. Such handling requires its own applicable approval and must preserve the existing provenance/license controls.
+- If a test cannot be run with the available equipment, report it as BLOCKED / NOT RUN with the exact reason and required evidence. Do not waive, weaken or silently replace its acceptance criteria.
+
+This constraint changes the execution approach only. It does not change Browser architecture, B3/B6 scope, N4/N6/N9 gates, security requirements, CI/CD quality gates or physical-device acceptance requirements.
