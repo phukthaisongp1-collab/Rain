@@ -89,7 +89,7 @@ Do not redo B3–B5 without evidence of a defect or owner-approved change. Their
 
 ### B0–B5 source audit result — 2026-12-12
 
-Diff from accepted B5 code HEAD `3856245f` to `feature/browser-native-feasibility` contains 32 paths. The only application source/test changes after B5 acceptance are the N7 DOM-model additions in `HtmlNode.kt` and `HtmlParserTest.kt`, plus the new N6 `SingtoPfdIntegrationTest.kt` harness.
+Diff from accepted B5 code HEAD `3856245f` to `feature/browser-native-feasibility` contains 32 paths. The only application source/test changes after B5 acceptance are the N7 DOM-model additions in `HtmlNode.kt` and `HtmlParserTest.kt`, plus the new N6 `SingtoPfdIntegrationTest.kt` harness. The separate audit branch also hardens one malformed-CSS test in `CssEngineTest.kt` so unexpected exceptions are no longer swallowed; no production CSS code changes, and this test correction has not yet been run through CI.
 
 The current native branch is 549 commits ahead, 0 behind `integration/core-s1-s9`, with merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd` and 71 changed paths. The earlier 45-path audit in `BROWSER_PLAN.md` §69 is a historical snapshot of `feature/browser-layout-renderer`; the current complete inventory is §112. The E0 parser, B4 CSS engine, B5 layout/raster, Renderer service/process manager, frame transport/presenter and AIDL v1 contracts are unchanged in that comparison. B5 remains DONE for its accepted snapshot; full Android 16 regression of the later integrated branch is not yet evidenced.
 
