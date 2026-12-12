@@ -6,25 +6,25 @@ on:
       - feature/browser-b3-insee-diagnostics
     paths:
       - tools/native/insee-b3-diagnostics/**
-      - .github/workflows/native-engine-feasibility.yml
+      - .github/workflows/insee-b3-runtime-diagnostics.yml
   pull_request:
     branches:
       - feature/browser-b3-insee-diagnostics
     paths:
       - tools/native/insee-b3-diagnostics/**
-      - .github/workflows/native-engine-feasibility.yml
+      - .github/workflows/insee-b3-runtime-diagnostics.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-engine-feasibility-${{ github.ref }}
+  group: insee-b3-runtime-diagnostics-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   insee-arm64-build:
-    name: INSEE SpiderMonkey ARM64 build and JSAPI embedder
+    name: INSEE SpiderMonkey ARM64 diagnostic harness build
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
