@@ -133,3 +133,29 @@ The two successful historical workflow artifacts were downloaded and their ZIP m
 - The artifact contains compiled `libwebrender.rlib`, SWGL Rust/C++ outputs and generated shader sources. They remain feasibility outputs, not app dependencies.
 
 **Updated provenance conclusion:** both historical build artifacts are now content-hash pinned and their machine-generated dependency summaries inspected. Neither artifact closes the required legal/provenance review. INSEE has explicit generated/unknown source classifications; SINGTO has package license identifiers but not a complete license-text/notice audit. Both candidates remain RESEARCH ONLY and excluded from the app build.
+
+
+## 9. Downloaded build-artifact manifest inspection
+
+The two successful historical workflow artifacts were downloaded and their ZIP metadata/manifest files inspected. These artifacts belong to earlier commits; they are not current production dependencies.
+
+### 9.1 INSEE artifact
+
+- Artifact: `rain-insee-arm64-feasibility`, artifact ID `16569532821`, 260,719,458 bytes.
+- SHA-256 of downloaded ZIP: `287a42b4f9427692d6653b9bcf432242cb26e7b9e07d61494e6c8c8bd7d0eb38`.
+- Embedded toolchain manifest confirms RAIN commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`, Mozilla commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`, NDK r30 `30.0.16248370`, host Clang 19.1.1, Android Clang/LLD 21.0.0, Rust/Cargo 1.100.1 and JDK 25.0.5.1.
+- Embedded compile-source summary records 2,764 compiled source entries: 1,785 MPL-2.0, 571 Unicode-3.0, 100 Apache-2.0, 83 BSD, 13 MIT, 3 BSL-1.0, 133 GENERATED/REVIEW and 76 UNKNOWN/REVIEW. It separately reports 209 unknown-or-review source entries.
+- The summary records 67 Rust dependencies, zero undeclared Cargo license identifiers, zero license-file reviews and only one declared license file in that generated summary.
+- The artifact contains `libmozjs-164a1.so` (~312 MB), `libmozglue.so`, `libc++_shared.so` and the ARM64 smoke executable. These are not approved for packaging or app integration.
+- This confirms successful compilation is not a completed license audit. The 133 generated/review and 76 unknown/review source entries must be resolved before any redistribution/integration decision.
+
+### 9.2 SINGTO artifact
+
+- Artifact: `rain-singto-webrender-arm64`, artifact ID `16567210247`, 68,704,072 bytes.
+- SHA-256 of downloaded ZIP: `85714a3e091a31515d6e25b10368b14d9f19bcdfd818917826b45115e49d88ed`.
+- Embedded toolchain manifest confirms RAIN commit `e450b6364db9d2a316c6681d6acb110aec941331`, Mozilla commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`, NDK r30, Android Clang 21.0.0, host Clang 19.1.1 and Rust/Cargo 1.100.1.
+- The artifact contains a Cargo dependency TSV and feature manifest for 226 active packages; all 226 have a declared license expression in generated metadata. The observed expressions include MIT, Apache-2.0, MPL-2.0, Unicode-3.0, BSD, Zlib and other listed permissive licenses.
+- These are technical identifiers, not license texts or legal approval. No complete per-package notice/license-text bundle or redistribution review was present in the artifact. Cargo lockfile SHA-256: `63ea64ca4d48722b1fe75f3b62a378fab24c8b07c8e0b2f90c21b141e5aad576`.
+- The artifact contains compiled `libwebrender.rlib`, SWGL Rust/C++ outputs and generated shader sources. They remain feasibility outputs, not app dependencies.
+
+**Updated provenance conclusion:** both historical build artifacts are now content-hash pinned and their machine-generated dependency summaries inspected. Neither closes the required license/provenance review. INSEE has explicit generated/unknown source classifications; SINGTO has package license identifiers but not a complete license-text/notice audit. Both candidates remain RESEARCH ONLY and excluded from the app build.
