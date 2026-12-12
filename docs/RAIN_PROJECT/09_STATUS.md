@@ -53,7 +53,21 @@ Compatibility pointers 5 ไฟล์:
 | ไม่มี commit ใหม่เหนือ main | `docs/new-master-plan-and-update-process`, `docs/plan-supplement-project-overview`, `docs/pre-update-readiness-2026-12-04` | Git compare รายงาน ahead 0; stale/behind |
 | เอกสาร legacy/แผนเดิม | `docs/align-video-improvements-and-release-mode-20261129`, `docs/chrome-like-menu-project-plan`, `docs/explicit-post-update-device-acceptance`, `docs/fix-day34-day39-schedule`, `docs/improvement-1-video-fit-fill`, `docs/phase1-final-review-and-device-checklist`, `docs/phase2-video-offline-download`, `docs/phase-1-6-replan`, `docs/private-browsing-phase2-m0-m4-plan`, `docs/private-browsing-phase2-plan`, `docs/private-browsing-rebuild-plan`, `docs/project-handoff-status-0.1.7-2026-12-01`, `docs/rain-homepage-redesign-spec`, `docs/rain-player-eight-method-pipeline`, `docs/rain-player-maximum-native-playback-plan-2026-12-03`, `docs/record-pr79-build874-20261201`, `docs/replace-main-plan-with-approved-baseline`, `docs/report-pr85-ui-2026-12-01`, `docs/tracker-browser-tabs-pass-20261129`, `docs/ui-0.1.8-merge-status-2026-12-01`, `docs/update-approval-and-0.1.8-handoff`, `docs/update-policy-auto-update-20261129`, `docs/full-potential-download-master-plan`, `docs/download-system-repair-roadmap-20261206`, `docs/all-video-downloader-reference`, `docs/post-pr87-merge-license-audit-2026-12-02`, `docs/record-pr78-build874-20261201` | มีเอกสารเก่าหรือ revision ที่ diverge จาก main; ไม่ใช่ source of truth ปัจจุบัน; ใช้เป็น historical evidence เท่านั้นเมื่อมีเหตุผล |
  
-### 2.2 ข้อสรุปเรื่อง Branch
+### 2.2 Branch ที่ไม่ได้ขึ้นต้นด้วย docs/ แต่มีการเปลี่ยนเอกสาร
+
+ตรวจ Git compare ของ Branch ที่เหลืออีก 98 รายการกับ `main` ครบแล้ว พบ Branch ที่เปลี่ยน `docs/**` หรือ `README.md` เพิ่มเติมดังนี้
+
+| กลุ่ม | Branch ที่มีเอกสารเปลี่ยน | ข้อสังเกต |
+|---|---|---|
+| Browser Engine / Core | `audit/browser-b0-b5-20261212`, `ci/native-feasibility-validation`, `feature/browser-css-engine`, `feature/browser-css-engine-attempt-log`, `feature/browser-firefox-parity`, `feature/browser-layout-renderer`, `feature/browser-native-feasibility`, `feature/core-build` | มี revision ของ Core/Browser plan, research และ source reuse manifest; ใช้ main เป็นเอกสารปัจจุบัน |
+| Downloader / HLS / Queue | `adhoc/phase4-instrumentation-20261207`, `feature/DEV-01-detection-download-integration-20261206-v2`, `feature/DEV-01-detection-download-integration-20261206`, `feature/DEV-03-hls-engine-improvements-20261207`, `feature/DEV-04-central-download-queue-uidt-20261207`, `feature/DEV-04-opaque-origin-mutation-20261208` | มี ARC/SPEC และ technical research เก่าบน feature branches; ห้ามถือเป็นการอนุมัติ Greenfield Downloader ปัจจุบัน |
+| Legacy UI / Player / Offline | `backup/rain-search-homepage-before-base-sync`, `design/neon-kawaii-visual-refresh-0.1.7`, `feature/day40-45-network-controls`, `feature/ui-reference-match-0.1.8`, `fix/android16-smoke-process-detection-20261201`, `fix/google-search-homepage-0.1.7-20261201`, `fix/player-fullscreen-handoff-0.1.8`, `fix/private-multiprocess-instrumentation` | มี UI spec, handoff, legacy phase tracker หรือ network policy notes; เป็น historical context ไม่ใช่ current requirement |
+| Phase 0 / Product baseline | `phase0/initialization-audit-20261208`, `phase1/product-requirements-draft-20261208` | มี baseline audit และ product requirement draft; draft ไม่ใช่การอนุมัติใหม่ |
+| Legacy Phase 2 Download / Offline | `phase2/day8-real-site-feasibility-probe`, `phase2/day19-30-video-library`, `phase2/download-manager-emulator-probe`, `phase2/download-manager-emulator-probe-final`, `phase2/video-foundation-clean`, `phase2/video-library-persistence`, `phase2/video-library-ui`, `phase2/video-offline-day17`, `phase2/video-offline-foundation`, `phase2/video-offline-preparation`, `plan/phase1-days32-60-schedule` | มี offline/download probes, old phase trackers และ UI audits; เก็บเป็น historical evidence เท่านั้น |
+
+Branch เหล่านี้เป็น Branch สำหรับงาน source/test/integration หรือ baseline ที่มีเอกสารร่วมอยู่ ไม่ใช่ documentation-only branches โดยอัตโนมัติ ห้ามลบเพียงเพราะพบไฟล์ Markdown
+
+### 2.3 ข้อสรุปเรื่อง Branch
 
 - การมี prefix `docs/` ไม่ได้พิสูจน์ว่า Branch นั้นมีแต่เอกสาร; ต้องดู changed files ก่อนทุกครั้ง
 - Branch ที่มี source, tests, build หรือ workflow ห้ามลบในงานจัดเอกสาร
