@@ -68,3 +68,18 @@ Mozilla source reuse ต้องตรวจเป็นราย component แ
 ค่านี้เป็น fingerprint ที่บันทึกใน CI/reference audit ไม่ใช่หลักฐานว่าได้อ่าน certificate จาก APK ที่ติดตั้งบนอุปกรณ์จริงแล้ว ต้องตรวจเทียบกับ installed app ใน acceptance gate
 
 Media3/FFmpeg audio dependency มี pinned artifact/source/build evidence และ notice แต่ LGPL 2.1 Section 6 corresponding-source/relinking adequacy และ codec patent obligations ยังเป็น public-distribution gate ในเอกสารที่ตรวจพบ ไม่ถือว่าได้รับ legal clearance
+
+## 8. INSEE B3 native diagnostic license/provenance gate — 2026-12-13
+
+The B3 INSEE diagnostic license/provenance audit is recorded in `docs/RAIN_PROJECT/B3_INSEE_LICENSE_AUDIT.md` on the B3 diagnostic branch / PR #112.
+
+The audit found that:
+- Mozilla's root `LICENSE` points to the generated `toolkit/content/license.html`; the pinned source build generates this from `license.html.mako` and `licenses.json`.
+- Individual JSAPI source files inspected carry MPL 2.0 notices, but this does not prove the full license closure of all code linked into `libmozjs` / `libmozglue`.
+- The current RAIN workflow does not retain an exact-build source/license manifest, generated license disclosure, complete SBOM/notices or full ELF dependency closure.
+- The NDK r30 archive is version/checksum pinned. The exact `libc++_shared.so` runtime license/notice evidence for that archive is still required.
+- `--without-intl-api` is not a complete third-party/generated-source audit.
+
+**Policy:** Native diagnostic artifacts remain NOT CLEARED for upload or transfer. A non-publishing CI evidence-generation change may be prepared for review, but binary upload/transfer requires a separate explicit Owner approval after evidence closure. This is not legal advice or a legal clearance.
+
+No artifact was uploaded, no source was checked out on the phone, and no APK/app integration, release workflow, signing or Quality Gate was changed. Runtime tests and N4/N9 remain OPEN.
