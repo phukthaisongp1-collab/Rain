@@ -817,3 +817,18 @@ The documentation-coverage package now includes the ownership/dependency matrix,
 B2 remains **READY FOR OWNER DECISION REVIEW — NOT COMPLETE** until the six decisions in §16.17 are explicitly resolved: (1) private browsing download permission and persistence; (2) long-term asset repository owner; (3) Browser Host/Downloader process topology and byte transport; (4) generic Core capability registration/invocation API; (5) measured retry/backoff and concurrency policy; and (6) manifest/HLS scope or explicit deferral.
 
 No source implementation, dependency import, native binary reuse, build/manifest/workflow change, PR merge/close, branch deletion, APK, signing, updater or release action is authorized by this review update. B6 N4/N6/N9 gates remain mandatory and are not waived by B2.
+
+### 16.24 Owner-approved B2 decision record — 2026-12-13
+
+This section is the authoritative decision record and supersedes earlier unresolved/proposal wording in §§16.12–16.17 and review-only portions of §§16.14–16.15.
+
+| # | Decision | Accepted rule | Implementation guard |
+|---|---|---|---|
+| 1 | Private browsing downloads | Allowed only after explicit user selection and confirmation. The requested output file may remain as a normal download. On private-session close, remove private-session identifiers, source/session context and private history associations; never copy private cookies/credentials into Downloader/Core. | Add teardown tests proving identifiers/context are cleared while the user-requested file is handled as a normal download. |
+| 2 | Downloaded asset owner | Downloader owns downloaded media, task/staging/validation records and validated asset identity. Offline separately owns saved-page/content records and ~24-hour retention. No Store module. Player uses authorized read-only asset leases. | No cross-module database/path access; test lease authorization, revocation and deletion coordination. |
+| 3 | Process and byte transport | Browser Host + Downloader share the app process initially. Renderer remains isolated in a separate process. Initial ByteSourceLease is a bounded same-process pull stream. | Explicit close/cancel/backpressure/read limits; Android lifecycle and leak tests required. No unbounded byte queues or Core event byte payloads. |
+| 4 | Core capability API | Generic typed provider registry/invocation resolved by contract ID + version, not feature name. | Preserve correlation, deadline, cancellation, idempotency where applicable, provider generation and sanitized typed errors. |
+| 5 | Retry/concurrency | Retries are finite and bounded; security/permission denials are not auto-retried. Numeric backoff/retry/concurrency limits are measured and documented before transfer implementation is finalized. | No infinite retry and no adoption of legacy concurrency defaults. Numeric values are not architecture blockers for B2 closeout. |
+| 6 | HLS/manifest | Deferred and excluded from initial B2 implementation scope. | No HLS/manifest support claim. Re-entry requires separate feasibility, security and end-to-end acceptance. |
+
+**B2 acceptance:** all six Owner decisions accepted; contract ownership/dependency and test traceability documented; threat model and security boundaries recorded. Therefore B2 is COMPLETE for architecture/specification. Contract implementation, transport tests, Browser runtime and Downloader runtime remain future work and must pass their own gates.
