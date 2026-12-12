@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 133 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
+- 138 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
 
 ## Important status distinctions
 
@@ -309,3 +309,18 @@ A second content-addressed check compared the 9 documentation branches listed be
 The comparison found 112 documentation-path occurrences, 41 exact blob matches already present in the hub, and 33 distinct blob variants not byte-identical to a hub file. The unmatched set consists primarily of older same-path README, UI, Player/Offline, update-policy and handoff revisions for which the hub already has a later/current subject document. These were not copied as parallel current specifications. The Phase 6 consolidated verification checklist (blob 3e4913ece9449763b1ef34394945ffb14911f70a) had no current equivalent and has now been preserved as a clearly historical PR #87-era checklist at 90_ARCHIVE/LEGACY_PHASE6_VERIFICATION_CHECKLIST_PR87.md.
 
 This pass is a content-addressed/path comparison, not a complete semantic review of all 33 older variants. Their original branches remain intact. The full historical semantic conflict audit remains open until those variants are either explicitly classified as superseded by evidence or reconciled into the canonical document.
+
+
+## Additional Dec 4–11 continuity and pre-update snapshots — 2026-12-12
+
+| Central path | Source branch / path | Source blob SHA | Treatment |
+|---|---|---|---|
+| 90_ARCHIVE/LEGACY_RAIN_BROWSER_DOWNLOAD_REPAIR_MASTER_PLAN_20261206.md | docs/download-system-repair-roadmap-20261206: docs/RAIN_BROWSER_MASTER_PLAN.md | 158ca5c72c5a7088b20a9a202fe6a7b469baa129 | Historical Downloader repair master plan; does not override Greenfield Browser-first sequence |
+| 90_ARCHIVE/LEGACY_CURRENT_PROJECT_HANDOFF_PREUPDATE_20261204.md | docs/pre-update-readiness-2026-12-04: docs/CURRENT_PROJECT_HANDOFF_2026-12-01.md | bb3ba9162c5afdb9983c091b1a1ea74a9b0a9d84 | Historical 0.1.8-era handoff |
+| 90_ARCHIVE/LEGACY_PHASE6_VERIFICATION_CHECKLIST_PREUPDATE_20261204.md | docs/pre-update-readiness-2026-12-04: docs/RAIN_PHASE_6_VERIFICATION_CHECKLIST.md | bbb82aba1e5e5ae117900a4843681031ca68d983 | Later legacy physical-device checklist; old versionName/versionCode gates are historical |
+| 90_ARCHIVE/LEGACY_CORE_PLAN_CONTINUITY_20261211.md | docs/project-continuity-system-20261211: docs/CORE_PLAN.md | 0556444ed3feb579028e357e5f0d45d24ac66c88 | Historical Core work plan snapshot; current owner decisions and Core README take precedence |
+| 90_ARCHIVE/LEGACY_RAIN_BROWSER_PLAN_V3_PRIVATE_BROWSING_20261126.md | docs/private-browsing-rebuild-plan: docs/RAIN_BROWSER_PLAN_V3.md | 89ff7fc09eea09d6441757a0e70d3f3ef891b436 | Historical product/private-browsing specification |
+
+## Further documentation-branch reconciliation — 2026-12-12
+
+Seven documentation branches were compared against the hub tree: 185 document-path occurrences were checked; 162 were exact blob matches already in the hub. The remaining 21 unique blobs include old README variants, superseded same-path UI/player/security documents, and the five unique source documents listed above. The current hub's newer canonical UI/player/update-policy documents remain authoritative; the five unique continuity/pre-update/Downloader/private-browsing documents are now archived. A full semantic diff of every remaining older variant is still open.

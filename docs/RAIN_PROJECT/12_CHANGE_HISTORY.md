@@ -26,3 +26,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Cross-checked 9 additional documentation-focused branches by blob identity; archived the unique PR #87-era Phase 6 consolidated verification checklist | 112 documentation-path occurrences; 41 exact blobs already in hub; 33 distinct unmatched blob variants | Current canonical docs retained; older same-path variants remain traceable in source branches pending full semantic review; hub now has 133 Markdown files and 2 TXT reports |
+
+
+| 2026-12-12 | Added unique Dec 4 pre-update, Dec 6 Downloader repair, Dec 11 Core continuity and private-browsing source documents to the historical archive | Branch comparison across docs/download-system-repair-roadmap, docs/pre-update-readiness, docs/project-continuity-system and docs/private-browsing-rebuild-plan | Added 5 unique historical Markdown files; hub now has 138 Markdown files and 2 TXT reports; current canonical decisions unchanged |

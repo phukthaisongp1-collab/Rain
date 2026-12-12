@@ -29,3 +29,12 @@ Additional 0.1.7 branch snapshots are preserved in BRANCH_VARIANTS. They are his
 
 
 - LEGACY_PHASE6_VERIFICATION_CHECKLIST_PR87.md — PR #87-era consolidated physical-device acceptance checklist; its version/build gates are historical and do not override current owner decisions.
+
+
+## Additional continuity and pre-update snapshots
+
+- LEGACY_RAIN_BROWSER_DOWNLOAD_REPAIR_MASTER_PLAN_20261206.md — old Downloader repair roadmap, superseded by the current Browser-first Greenfield sequence.
+- LEGACY_CURRENT_PROJECT_HANDOFF_PREUPDATE_20261204.md — historical 0.1.8-era handoff.
+- LEGACY_PHASE6_VERIFICATION_CHECKLIST_PREUPDATE_20261204.md — historical pre-update device acceptance checklist; its old version gates are not current.
+- LEGACY_CORE_PLAN_CONTINUITY_20261211.md — historical Core plan snapshot; use current Core documents and owner decisions.
+- LEGACY_RAIN_BROWSER_PLAN_V3_PRIVATE_BROWSING_20261126.md — historical private-browsing product plan.
