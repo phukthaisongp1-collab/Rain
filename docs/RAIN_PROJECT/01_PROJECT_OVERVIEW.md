@@ -43,4 +43,8 @@ Kotlin, Jetpack Compose, Gradle, Hilt with KSP, Coroutines/Flow, Room, DataStore
 
 The intended compatibility goal is to update over the existing 0.1.9 installation (versionCode 10) without uninstalling the app or clearing user data. The target product version is 1.0.0 with a versionCode greater than 10. Actual signer continuity and physical-device update acceptance must be proven at the release acceptance gate.
 
+## Document authority
+
+When project documents conflict, the latest applicable explicit owner decision wins. Among revisions for the same subject, the latest verifiable revision is the current reference; older conflicting versions are historical/superseded. Draft status and fixed constraints remain in force. See [Master Index](00_MASTER_INDEX.md) and [Owner Decisions](02_OWNER_DECISIONS.md).
+
 See [Owner decisions](02_OWNER_DECISIONS.md) and [Release / security docs](08_RELEASE_SECURITY/README.md).
