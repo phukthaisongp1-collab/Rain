@@ -304,3 +304,20 @@ B2 is ACTIVE for architecture review. Its detailed plan is in `04_BROWSER.md`. B
 - Threat model, abuse cases, failure handling and contract/state-machine/security test strategy.
 
 B2 does not waive B6 Native Runtime Readiness. N4, N6 and N9 remain mandatory gates and must not be bypassed.
+
+
+## 14. B2 architecture review — queue, source capability and asset gates
+
+The B2 proposal in 04_BROWSER.md §§16.12–16.15 and 05_DOWNLOADER.md §13 is review material only. It does not authorize implementation.
+
+Before B2 acceptance, review evidence must demonstrate:
+- Candidate lifecycle and Download Queue lifecycle are separate state machines; no task is created before explicit user confirmation.
+- Durable queue states, transient operation markers, legal transitions, retry semantics, process-death recovery and atomic READY publication are defined.
+- Source access is Browser-owned and capability-based; redirects, origins, child resources, expiry, permission revocation, range validators and cancellation are rechecked.
+- Core receives no source URLs, signed query strings, Cookie, Authorization, Token, Referer, raw headers or credentials; logs/crash data are also checked for leakage.
+- Byte transport is selected only after the actual Browser Host/Downloader process boundary is documented; same-process stream and cross-process descriptor options have lifecycle/backpressure tests.
+- Player consumes only opaque validated asset identities through a provider; Offline retains its separate explicit-save and ~24-hour retention lifecycle.
+- HLS remains conditional; no child URL or raw signed playlist data crosses the Core boundary.
+- Threat model and negative tests cover SSRF/private network, DNS rebinding, cross-origin redirects, stale/replayed handles, range mismatch, corrupt staging, disk exhaustion, cancellation races and descriptor/stream leaks.
+
+B2 exit remains blocked while asset ownership, process topology/byte transport, Core capability invocation, or required threat-model/test decisions are unresolved. B6 N4/N6/N9 gates remain mandatory and are not waived by architecture review.
