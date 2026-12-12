@@ -445,4 +445,19 @@ The contract definitions and ownership matrix are in `04_BROWSER.md` §§16.18�
 
 JVM unit tests and mocks can establish pure schema/state-machine rules, but cannot replace Android evidence for the selected Binder/PFD or in-process transport lifecycle. No B2 test is marked PASS by this catalog alone.
 
-**B2 gate interpretation:** documentation and traceability artifacts may be prepared while B2 is ACTIVE. B2 COMPLETE requires explicit Owner resolution of the six decisions in `04_BROWSER.md` §16.17 and acceptance of the architecture. Implementation remains NOT STARTED until that gate is satisfied.
+**B2 gate interpretation — updated 2026-12-13:** Owner accepted all six decisions and the architecture. B2 is COMPLETE for architecture/specification. Implementation remains NOT STARTED. The approved same-process bounded pull-stream transport, private-session teardown, asset ownership, generic capability registry and HLS deferral must each receive their mapped implementation/runtime tests. Numeric resource/retry/concurrency limits must be measured before transfer implementation is finalized. B6 N4/N6/N9 gates remain mandatory.
+
+### 14.6 B2 Owner acceptance and implementation evidence boundary
+
+Owner acceptance of B2 architecture was recorded on 2026-12-13. This closes the architecture/specification gate, not implementation or runtime acceptance.
+
+The following remain required evidence before the corresponding implementation can be accepted:
+- Private-session teardown tests: identifiers, source context and history associations are removed; explicit user-confirmed output is retained as a normal download without private credentials/context.
+- Same-process ByteSourceLease tests on Android: bounded reads, backpressure, cancellation, timeout, close, process lifecycle and leak behavior.
+- Renderer isolation tests: no direct network, credential, Core registry or persistent-storage authority.
+- Core registry tests: contract ID/version resolution, unsupported-version rejection, provider replacement, correlation, deadlines, cancellation, idempotency and sanitized errors.
+- Downloader tests: finite retry behavior, measured retry/backoff/concurrency bounds, queue generation races, range/resume integrity, staging and atomic READY publication.
+- Asset ownership tests: Downloader-owned media records, capability-protected Player read leases, Offline separation and retention behavior.
+- HLS/manifest is out of initial scope; no acceptance test or support claim should be added unless separately approved.
+
+These tests are NOT RUN by the act of Owner approval. B2 implementation may proceed from the accepted architecture subject to the relevant roadmap dependencies and the mandatory B6 N4/N6/N9 gates.
