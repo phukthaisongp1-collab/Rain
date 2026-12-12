@@ -32,18 +32,19 @@
 - งานที่อยู่นอก Product Goal/ขอบเขต B0–B14 ต้องบันทึกเป็น deferred/future work; ห้ามเพิ่ม scope โดยอัตโนมัติ
 - การเปลี่ยนเป้าหมายหรือขอบเขตระดับหลักของ Roadmap ต้องได้รับ Owner approval ก่อนดำเนินการ
 
-## 4. Browser Firefox & Chrome comparative study acceptance — B1
+## 4. Dual reference study acceptance — B1
 
-- ระบุ Firefox ZIP filename, checksum, source/version/commit provenance และ extraction inventory
-- ระบุ Chrome/Chromium source/reference version, exact repository/revision or official reference provenance และ study boundary
-- มี module/directory/subsystem map และ coverage matrix แยก Firefox, Chrome/Chromium และ comparative findings
-- ครอบคลุม Browser UI, tabs/navigation/session, engine/process/IPC, networking, HTML/DOM/CSS/layout, JS/Web APIs, storage/security, media/accessibility, Android/platform integration และ tests ของทั้งสอง reference ตามขอบเขตที่เข้าถึงได้
-- ทุก finding อ้าง path/file, source revision, official documentation หรือ test location ที่ตรวจสอบย้อนกลับได้
-- เปรียบเทียบ observed facts แยกจาก interpretation, unknowns, trade-offs และ RAIN design decisions
-- ระบุสิ่งที่ RAIN ควร REIMPLEMENT, ADAPT AS DESIGN, STUDY ONLY, CANDIDATE FOR REVIEW หรือ REJECT พร้อมเหตุผลและ evidence
+- ระบุ Firefox ZIP และ RAIN-Research-Full.zip filename, checksum, source/version/provenance และ extraction inventory
+- ทำ module/directory/subsystem map และ coverage matrix แยก Firefox กับแอปตัวอย่าง RAIN-Research-Full
+- Firefox coverage: Browser UI, tabs/navigation/session, engine/process/IPC, networking, HTML/DOM/CSS/layout, JS/Web APIs, storage/security, media/accessibility, Android integration และ tests
+- RAIN-Research-Full coverage: APK/DEX/native libraries/manifest, Browser engine/runtime และ Android integration, media detection/extraction, candidate metadata, selection panel, download queue/transfer/progress/pause/resume/retry/cancel, background work, storage/file handling, Player และ cross-component integration
+- ทุก finding ต้องอ้าง path/file/class/method/native symbol, source revision, official documentation หรือ test location ที่ตรวจสอบย้อนกลับได้
+- แยก observed facts, UI observations, interpretation, hypotheses, unknowns, trade-offs และ RAIN design decisions ออกจากกัน
+- ระบุ disposition: REIMPLEMENT, ADAPT AS DESIGN, STUDY ONLY, CANDIDATE FOR REVIEW หรือ REJECT พร้อมเหตุผลและ evidence
 - ทุก candidate source ระบุ license, notices, generated code, dependency/build closure, security impact และ disposition
-- ห้ามใช้คำว่า complete study หาก inventory หรือ coverage ของ reference ใด reference หนึ่งยังไม่ครบตามแผน B1
+- ห้ามใช้คำว่า complete study หาก inventory/coverage ของ ZIP ใด ZIP หนึ่งยังไม่ครบตาม B1 plan
 - B1 completion ไม่อนุมัติ source import; source reuse ต้องได้รับ Owner approval แยก
+- ไม่ศึกษา Chrome/Chromium เป็น reference ใน Roadmap ฉบับนี้
 
 ## 4. Browser Engine native gates
 
@@ -57,6 +58,31 @@
 | N9 | รวม N4 + N6 + required regression/security/resource/performance evidence บน exact compatible heads |
 
 N-gate PASS ต้องผูก exact source commit และ test environment; build-only pass ไม่ทดแทน runtime/render pass
+
+## 4A. Downloader product acceptance — B8 to B10
+
+### Background media detection — B8
+- Detection ทำงานระหว่าง browse โดยไม่เปิด dialog/panel หรือเริ่ม transfer เอง
+- Candidate ผูกกับ active tab/page/session/origin และมี provenance, fingerprint, observed time และ capability state
+- Deduplication, stale candidate rejection, navigation teardown และ resource limits ผ่าน tests
+- Protected/unsupported/unknown source ถูกจำแนกตรงตามหลักฐานและ fail closed เมื่อจำเป็น
+
+### Extraction and user selection — B9
+- Selection panel เปิดได้เฉพาะจาก user action บน download entry point
+- Candidate list แสดงเฉพาะ metadata ที่ตรวจพบจริง เช่น title, duration, size, format/quality และ thumbnail; ไม่ทราบให้แสดง unknown/ไม่แสดง
+- รองรับเลือก/ยกเลิกรายการ, select all, rename และ close
+- การกด Download ต้องผ่าน user confirmation ก่อน enqueue; ปิด panel แล้วไม่มี task ใหม่
+- Candidate ที่ stale, origin เปลี่ยน, permission หมดอายุ หรือไม่ผ่าน policy ต้อง reject/revalidate
+
+### Transfer and queue — B10
+- Direct HTTP range/resume, redirect isolation, cancellation, retry และ network interruption recovery ผ่าน tests
+- HLS รองรับเฉพาะ subset ที่มี feasibility, license, security และ end-to-end evidence
+- Queue state transitions explicit, transactional, persisted และ lifecycle-safe
+- Pause/resume/retry/cancel/progress/background execution/process death/reboot ผ่าน tests
+- Staging, content/container/integrity validation, disk-full/corrupt-file handling ก่อน READY
+- Generic file/APK downloads และ Browser online playback ต้องไม่ regression
+- SSRF/private IP, DNS rebinding, path traversal, MIME spoofing, credential/token leakage และ unauthorized cross-origin request ต้องมี negative tests
+- No DRM, paywall, authentication หรือ access-control bypass
 
 ## 5. Browser product acceptance
 
@@ -145,14 +171,15 @@ N-gate PASS ต้องผูก exact source commit และ test environment
 - Test long sessions, many tabs, repeated navigation, memory pressure, process death and recovery
 - Report compatibility as measured coverage, not blanket Firefox parity
 
-## 7. Final Browser Product Acceptance — B14
+## 7. Final RAIN Browser + Downloader Product Acceptance — B14
 
 B14 may pass only when:
-- All mandatory B7–B13 criteria are PASS or have explicit Owner-approved exclusions
+- All mandatory Browser, Detection, Selection, Downloader, Player/Offline and B13 criteria are PASS or have explicit Owner-approved exclusions
 - N9 is PASS and Owner accepted the native readiness gate
-- End-to-end tests run on integrated RAIN application and exact candidate commit
-- Required real-site matrix, security suite, regression suite and lifecycle tests pass
+- End-to-end tests run on integrated RAIN application: Browser → background Detection → user Selection → Queue → Transfer → Validation → Player/Offline, all on exact candidate commit
+- Required real-site matrix, media-detection/source matrix, download protocol/file matrix, security suite, regression suite and lifecycle tests pass
 - At least one declared physical Android device completes mandatory smoke/acceptance suite; emulator results remain separately reported
+- Download panel appears only after explicit user action; no automatic popup/transfer occurs during browsing
 - UI controls and product features are implemented or explicitly excluded by Owner
 - No unresolved critical security/data-isolation issue remains
 - Exact SHA, workflow/run IDs, artifacts, device/build metadata and known limitations are recorded
