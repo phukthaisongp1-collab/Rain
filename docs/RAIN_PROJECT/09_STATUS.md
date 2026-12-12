@@ -426,3 +426,15 @@ Typed invocation envelopes, AuthorizedSourceProvider operation payloads, stable 
 ### 14.3 B2 typed schema progress
 
 The language-neutral data catalog and 20 proposed contract test IDs are now recorded in 04_BROWSER.md §16.21 and 10_QUALITY.md §14.4. These remain design/test specifications only; no test implementation or pass result is claimed. B2 remains ACTIVE and Owner review is still required.
+
+## 14.4 B2 dependency and contract coverage closeout — 2026-12-13
+
+The B2 documentation-coverage package is now recorded:
+- `04_BROWSER.md` §16.22 maps each proposed contract/capability to provider, consumer, data direction, lifecycle authority, test coverage and unresolved dependency.
+- The matrix establishes dependency order from Core generic routing and Browser source-handle issuance through user-confirmed queue creation, Browser-authorized byte access, Downloader validation, and optional Player/Offline handoff.
+- `05_DOWNLOADER.md` §15 records Downloader ownership and the no-credential/no-direct-feature-dependency boundary.
+- `10_QUALITY.md` §14.5 maps stable contract and security test IDs to each contract family and defines the B2 evidence bundle.
+
+**B2 status: architecture documentation coverage prepared; Owner decision review still required; NOT COMPLETE; implementation NOT STARTED.** The six unresolved decisions remain those in `04_BROWSER.md` §16.17. No decision is inferred from this documentation update.
+
+No source code, dependencies, build files, manifest, workflows, PR state, signing, updater or release configuration changed. B6 N4/N6/N9 remain mandatory.
