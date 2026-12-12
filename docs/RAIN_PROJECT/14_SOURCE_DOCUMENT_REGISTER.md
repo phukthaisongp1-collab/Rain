@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 105 Markdown/MDX/RST/AsciiDoc files are present under `docs/RAIN_PROJECT/` at the latest verified tree snapshot.
+- 125 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
 
 ## Important status distinctions
 
@@ -40,7 +40,7 @@ This register records the source branches used for the initial consolidation. A 
 
 ## Coverage limitation
 
-The repository contains 128 branches in the branch listing inspected. The initial consolidation includes documents from the default branch, active Browser/native-feasibility branches, continuity branch, selected historical documentation branches, and open PR branches containing substantive project documentation. It does **not** claim that every historical or feature branch has been exhaustively content-reviewed or migrated. PR #109 is therefore the initial documentation hub, not a declaration that all 128 branch histories have been archived.
+The repository contained 131 branches in the complete listing inspected on 2026-12-12. Recursive Git trees for all 131 branch HEADs were enumerated. The path filter included docs/ plus Markdown, MDX, RST, AsciiDoc, TXT, HTML, PDF, DOC, DOCX, ODT and RTF files and root README files. This is a complete branch/path inventory at that snapshot; it is not a claim that every distinct same-path revision has received a full semantic review.
 
 Additional unique branch documents must be added to this register and the appropriate archive folder before declaring repository-wide document migration complete.
 
@@ -260,3 +260,21 @@ The 131 recursive branch trees were filtered for docs/ plus Markdown, MDX, RST, 
 ## Version reconciliation status
 
 Branch/path enumeration is complete. Exact blob IDs were used to avoid recopying byte-identical copies; the latest Browser B1/B2 research and manifest snapshots now replace stale current versions, with previous versions retained under explicit historical names. Additional unique legacy and Phase 6 revision documents are now centralized. A complete semantic diff of every distinct same-path revision in every historical branch is still not complete; do not claim the entire historical version-conflict audit is closed.
+
+
+## Additional historical branch variants recovered — 2026-12-12
+
+These are superseded branch-specific snapshots retained for provenance. They do not replace the current canonical plans.
+
+| Central path | Source branch / path | Source blob SHA | Treatment |
+|---|---|---|---|
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_MASTER_PLAN_FULL_POTENTIAL_DOWNLOAD.md | docs/full-potential-download-master-plan: docs/RAIN_BROWSER_MASTER_PLAN.md | 5c483c6ea80e39aa6d5e8c23c077f6ade269c1cd | Historical Downloader/master-plan variant |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_MASTER_PLAN_UPDATE_PROCESS.md | docs/new-master-plan-and-update-process: docs/RAIN_BROWSER_MASTER_PLAN.md | 550039cc6714324777d4ad703751e7d90dd77928 | Historical update-process/master-plan variant |
+| 90_ARCHIVE/BRANCH_VARIANTS/PRIVATE_BROWSING_PHASE2_M0_M4_TRACKER.md | docs/private-browsing-phase2-m0-m4-plan: docs/PHASE1_60_DAY_TRACKER.md | 0668b7db0866744912b3904ae08a73796201b3a7 | Historical private-browsing planning tracker |
+| 90_ARCHIVE/BRANCH_VARIANTS/PRIVATE_BROWSING_PHASE2_M0_M4_PLAN.md | docs/private-browsing-phase2-m0-m4-plan: docs/RAIN_BROWSER_PLAN_V3.md | 2f15acba9e9eaff0d6247fdabccd07a3d8a892c9 | Historical private-browsing plan variant |
+| 90_ARCHIVE/BRANCH_VARIANTS/PRIVATE_BROWSING_PHASE2_TRACKER.md | docs/private-browsing-phase2-plan: docs/PHASE1_60_DAY_TRACKER.md | 204f3ed70a06cfea1c164f86577f57b97800c8d1 | Historical private-browsing tracker |
+| 90_ARCHIVE/BRANCH_VARIANTS/PRIVATE_BROWSING_PHASE2_PLAN.md | docs/private-browsing-phase2-plan: docs/RAIN_BROWSER_PLAN_V3.md | 843cae2ec25e37276e19e03ee96a3fb243f0e5fc | Historical private-browsing plan |
+| 90_ARCHIVE/BRANCH_VARIANTS/PHASE2_VIDEO_OFFLINE_DOWNLOAD_EXECUTION_VIDEO_FIT_FILL.md | docs/improvement-1-video-fit-fill: docs/PHASE2_VIDEO_OFFLINE_DOWNLOAD_EXECUTION.md | 9b6e080f44d2a43cc28389896592d3debd2fe822 | Historical implementation/acceptance variant |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_PLAN_V3_VIDEO_FIT_FILL.md | docs/improvement-1-video-fit-fill: docs/RAIN_BROWSER_PLAN_V3.md | 1c9dfaa011d5f35f0384455e6662f371a2f636a5 | Historical Browser plan variant |
+
+These revisions are stored separately because they are distinct blob contents. The current Master Index and subject READMEs continue to define which documents are authoritative.

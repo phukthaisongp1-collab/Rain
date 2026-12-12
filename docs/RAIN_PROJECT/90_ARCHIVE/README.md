@@ -18,3 +18,8 @@ Historical or draft documents are retained for traceability. They do not overrid
 ## Historical version policy
 
 Exact duplicate blobs are not copied repeatedly. Distinct revisions are preserved only where they add historical evidence or context, with clear historical/revision names. Current project status and approval authority remain in the Master Index, Owner Decisions, Work Status and subject README files.
+
+
+## Additional historical branch variants
+
+The BRANCH_VARIANTS folder preserves distinct, superseded planning snapshots from the full-potential-download, update-process, private-browsing and video-fit/fill branches. These are not current product requirements and must not override the current Owner Decisions or Browser plan.
