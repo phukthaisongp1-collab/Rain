@@ -40,3 +40,22 @@ Homepage เป็นหน้า RAIN แบบเรียบง่ายเ�
 ## 5. สถานะ
 
 Neon visual implementation มีประวัติ merged ใน legacy app ผ่าน PR #85 แต่ physical-device visual/accessibility acceptance ต้องตรวจแยก และ UI ต้องถูกนำมาใช้กับ Greenfield app ตาม module plan ไม่ถือว่า legacy implementation เท่ากับ Greenfield UI เสร็จ
+
+
+## 6. Browser menu scope
+
+เมนูต้องรวม action ที่มี implementation จริงในกลุ่ม:
+- Navigation และ tab controls
+- Bookmarks / History
+- Downloads และ Offline Library entry
+- Page tools และ share/copy actions
+- Site permissions, privacy/protection และ settings
+
+แต่ละ action ต้องทำงานจริงหรือแสดง unavailable state ชัดเจน ห้ามเพิ่มเมนูหลอกที่ไม่มี behavior
+
+## 7. Source lineage
+
+- Neon Cyberpunk Kawaii implementation/reference: PR #85
+- Homepage search behavior: PR #81 / H-02 specification
+- Chrome-like menu plan and research: legacy menu workstream
+- Device visual, touch, accessibility และ website rendering acceptance ต้องทดสอบแยกจาก source merge/CI
