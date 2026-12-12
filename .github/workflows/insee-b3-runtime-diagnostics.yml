@@ -274,6 +274,35 @@ jobs:
             -type f \( -name 'libmozjs-*.so' -o -name 'js' \) \
             -exec file {} \; > "$ARTIFACT_DIR/spidermonkey-binaries.txt"
 
+      - name: Diagnose Mozilla allocator symbol and build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          OBJDIR="$MOZ_OBJDIR"
+          DIST_BIN="$OBJDIR/dist/bin"
+          echo "=== Relevant generated configuration macros ==="
+          while IFS= read -r config_file; do
+            echo "--- $config_file"
+            grep -nE '(^|[[:space:]])(JS_STANDALONE|MOZ_MEMORY|IMPL_MFBT|STATIC_JS_API|MOZ_GLUE_IN_PROGRAM)([[:space:]]|$)' "$config_file" || true
+          done < <(find "$OBJDIR" -type f \( -name 'js-confdefs.h' -o -name 'mozilla-config.h' -o -name 'mozconfig.h' \) -print)
+          echo "=== Dynamic symbol table: libmozglue.so ==="
+          "$NDK_BIN/llvm-readelf" --dyn-syms --wide "$DIST_BIN/libmozglue.so" | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== llvm-nm dynamic symbols: libmozglue.so ==="
+          "$NDK_BIN/llvm-nm" -D --defined-only "$DIST_BIN/libmozglue.so" | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== Defined symbol occurrences in generated objects and libraries ==="
+          find "$OBJDIR" -type f \( -name '*.o' -o -name '*.a' -o -name '*.so' \) -print0 \
+            | xargs -0 -r "$NDK_BIN/llvm-nm" --print-file-name --defined-only 2>/dev/null \
+            | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== Undefined symbol references in generated objects and libraries ==="
+          find "$OBJDIR" -type f \( -name '*.o' -o -name '*.a' -o -name '*.so' \) -print0 \
+            | xargs -0 -r "$NDK_BIN/llvm-nm" --print-file-name --undefined-only 2>/dev/null \
+            | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== mozalloc build source configuration ==="
+          sed -n '1,160p' "$MOZ_SRC/memory/mozalloc/moz.build"
+          echo "=== mozglue version script ==="
+          sed -n '1,120p' "$MOZ_SRC/mozglue/build/mozglue.ver"
+
       - name: Compile RAIN-owned INSEE B3 diagnostic harness
         shell: bash
         run: |
