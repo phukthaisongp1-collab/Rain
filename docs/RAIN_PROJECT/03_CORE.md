@@ -59,3 +59,29 @@ Debug modules A–D ใช้ทดสอบ registration, lifecycle และ f
 - ไม่มี sensitive request context ใน Core payload
 - Unit/instrumentation tests ครอบคลุม success, failure, cancellation, timeout และ module crash
 - Release build ไม่รวม debug modules
+
+
+## 9. Core implementation stages (S0–S9)
+
+| Stage | ขอบเขต |
+|---|---|
+| S0 | Read-only repository baseline audit |
+| S0.5 | Legacy teardown while preserving updater and app entry point |
+| S1 | Empty Android app foundation: Gradle, Compose, Hilt |
+| S2 | Module contracts, registration and registry lifecycle |
+| S3 | Core home/empty state |
+| S4 | Event/message communication channel |
+| S5 | Room and DataStore foundation |
+| S6 | Language, logging and permission foundation |
+| S7 | Test modules A/B for normal registration and communication |
+| S8 | Test module C for failure isolation and module D for registration without changing Core |
+| S9 | Integrated acceptance and Core boundary verification |
+
+รายงานเดิมระบุ S1–S9 ว่า DONE บน Core feature/integration branches; PR #105/#106 ยัง Draft/Unmerged ดังนั้นสถานะนี้เป็น branch-level completion ไม่ใช่ main integration
+
+## 10. Source lineage
+
+- Main baseline / work order: `docs/CORE_PLAN.md`, `docs/WORK_ORDER_5.md`
+- Core build branch: `feature/core-build` / PR #105
+- Core integration branch: `integration/core-s1-s9` / PR #106
+- ใช้ branch/PR/CI exact head เป็นหลักฐานเมื่อจะยืนยันผล ไม่คัดลอก status snapshot เก่ามาใช้เป็นสถานะสด
