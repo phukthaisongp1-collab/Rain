@@ -416,3 +416,8 @@ Owner review is still required for queue semantics, Core capability invocation, 
 ### 14.1 B2 threat-model progress
 
 A structured trust-boundary/threat proposal and negative-test matrix are now recorded in 04_BROWSER.md §16.16 and 10_QUALITY.md §14.1. Private-browsing download persistence has been identified as an explicit Owner decision; it is not silently assumed. B2 remains ACTIVE and implementation remains NOT STARTED.
+
+
+### 14.2 B2 typed-contract progress
+
+Typed invocation envelopes, AuthorizedSourceProvider operation payloads, stable error taxonomy, Downloader error mapping and provider lifecycle/versioning rules are now documented as review proposals in 03_CORE.md §11, 04_BROWSER.md §§16.18–16.20 and 05_DOWNLOADER.md §14. Matching acceptance checks are recorded in 10_QUALITY.md §14.3. B2 remains ACTIVE; implementation remains NOT STARTED and all unresolved Owner decisions remain OPEN.
