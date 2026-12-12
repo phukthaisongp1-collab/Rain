@@ -16,9 +16,10 @@
 
 - Default branch: main, HEAD 9acdc8dbaf63acb636a7495635e3da1fa780e361 at inventory time.
 - Documentation branch: docs/rain-project-hub-20261212.
-- Documentation PR #109: open Draft, unmerged.
+- Documentation PR #109: open Draft, unmerged; 165 changed paths, all docs/ or root README.md (no application source/workflow paths).
 - Other open PRs at the audit: #106, #105, #104, #103, #102, #99 and #96. All source branches and PR states remain unchanged.
 - 131 branches were enumerated; recursive documentation-path trees were inspected for all 131.
+- Focused version comparison covered 33 documentation-focused branches and 421 document-path occurrences; 322 were exact blob matches. Fifteen distinct historical source documents were added to the archive.
 
 ## Current Browser gate
 
