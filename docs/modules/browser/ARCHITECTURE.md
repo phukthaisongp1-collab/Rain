@@ -20,9 +20,9 @@ The long-term product target is broad Firefox-like capability and behavior, but 
 ## 2. Non-negotiable boundaries
 
 1. RAIN owns its implementation, architecture, APIs, UI and visual identity.
-2. Do not use decompiled APK code or copy Firefox product/UI assets, branding, icons, strings or other product assets. Under the owner's later decision in §51, selected source files/components from the official Mozilla Firefox source repository may be copied/adapted only after B1/B2 source-level technical, license, dependency and security review.
+2. Do not use decompiled APK code or copy Firefox product/UI assets, branding, icons, strings or other product assets. Under the owner's decision recorded in §51, official Mozilla source files/components may be evaluated as individual candidates. Copying/adapting any candidate requires completed source-level technical, provenance, license, dependency and security review plus explicit approval for that component; B1/B2 closeout alone is not source-import approval.
 3. Use Firefox source and documentation as implementation evidence and public web standards as interoperability requirements. Record source pins, file-level licenses, generators, dependency closure and required notices for every reused component.
-4. Do not embed GeckoView, complete Gecko/libxul, the complete Fenix application, Android WebView or another complete browser engine. SpiderMonkey is a JavaScript engine component, not a complete browser; it is an approved INSEE source candidate under §51, subject to B1/B2 gates. WebRender/SWGL are SINGTO backend candidates, not a complete layout engine.
+4. Do not embed GeckoView, complete Gecko/libxul, the complete Fenix application, Android WebView or another complete browser engine. SpiderMonkey is a JavaScript engine component, not a complete browser; it is an INSEE feasibility candidate under §51, not an approved production dependency. WebRender/SWGL are SINGTO backend candidates, not a complete layout engine.
 5. Do not add external engine-defining libraries without a documented technical/license/security review and explicit owner approval.
 6. Keep the Browser Engine behind RAIN-owned interfaces so the Browser UI and other modules do not depend on internal engine classes.
 7. Core remains unchanged. Browser integrates only through existing Core Contracts and Message Bus.
