@@ -105,7 +105,7 @@ Branch เหล่านี้เป็น Branch สำหรับงาน s
 | Core | S1–S9 reported DONE on feature/integration branches | PR #105/#106 ยัง Open Draft; ไม่ถือว่าเข้า main |
 | Browser B0 | COMPLETE | Product direction และ baseline audit ผ่านการตรวจรับ |
 | Browser B1 | COMPLETE | Dual-reference study ผ่าน Owner acceptance เมื่อ 2026-12-13; static research เท่านั้น |
-| Browser B2 | ACTIVE — architecture review | Integrated Browser + Downloader architecture; plan prepared, review/contract decisions in progress |
+| Browser B2 | COMPLETE — architecture/specification | Owner accepted all six architecture decisions on 2026-12-13; implementation NOT STARTED |
 | Browser B3–B5 | Prototype only | ยังไม่ใช่ production browser engine |
 | INSEE N3 | PASS — build/compile only | ARM64 SpiderMonkey + JSAPI harness compile/link |
 | INSEE N4 | FAILED / OPEN | Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
@@ -438,3 +438,19 @@ The B2 documentation-coverage package is now recorded:
 **B2 status: architecture documentation coverage prepared; Owner decision review still required; NOT COMPLETE; implementation NOT STARTED.** The six unresolved decisions remain those in `04_BROWSER.md` §16.17. No decision is inferred from this documentation update.
 
 No source code, dependencies, build files, manifest, workflows, PR state, signing, updater or release configuration changed. B6 N4/N6/N9 remain mandatory.
+
+## 14.5 B2 architecture closeout — Owner approval 2026-12-13
+
+**B2: COMPLETE — ARCHITECTURE / SPECIFICATION.** The Owner explicitly approved all six decisions and the integrated Browser + Downloader architecture. The authoritative decision record is in 02_DECISIONS.md §3.1; detailed contract/process/ownership decisions are in 04_BROWSER.md §16.24.
+
+Accepted decisions:
+1. Private-tab downloads require explicit user confirmation; user-requested output may remain as a normal download, while private-session identifiers/source context/history associations are removed at session close.
+2. Downloader owns downloaded media/tasks/staging/validation/asset identity; Offline owns saved-page/content records and ~24-hour retention; no Store module.
+3. Browser Host + Downloader share the app process initially; Renderer is isolated; ByteSourceLease uses a bounded same-process pull stream.
+4. Core capability invocation uses a generic typed registry resolved by contract ID/version, not feature names.
+5. Retry is finite/bounded; numeric retry/backoff/concurrency values are measured before transfer implementation; security/permission denials are not auto-retried.
+6. HLS/manifest child enumeration is deferred and excluded from initial scope.
+
+**Implementation status: NOT STARTED.** No Browser/Downloader source implementation, byte transport implementation, runtime test, native dependency integration or production acceptance is claimed. Numeric resource and retry/concurrency limits remain engineering measurement tasks. B6 N4/N6/N9 gates remain mandatory for native runtime work.
+
+No PR was merged or closed. No source/build/manifest/workflow/signing/updater/release change was made as part of this B2 closeout.
