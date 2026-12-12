@@ -734,3 +734,38 @@ It must not contain Throwable, stack trace, raw HTTP body, URL, header values, s
 - Contract evolution is additive within a compatible major version. Breaking field/semantic changes require a new major contract version and explicit compatibility tests.
 - Unknown enum values, oversized payloads and malformed handles fail closed; parsers must not silently coerce unknown security-relevant values.
 - Exact numeric payload/read/child-count limits, timeout budgets and supported version policy remain OPEN for benchmark and Owner review.
+
+
+### 16.21 Typed data catalog and invariants — proposal for review
+
+The following is a language-neutral logical schema. It is not Kotlin source and does not select a serializer or persistence format.
+
+| Type | Logical fields | Invariants |
+|---|---|---|
+| SourceHandle | opaque random value, contract scope, provider generation | Non-guessable; no embedded URL, origin text, token or credentials; never persisted as a reusable credential |
+| ChildSourceHandle | opaque random value, parent capability reference, provider generation | Same protections as SourceHandle; cannot be used outside the approved manifest operation/scope |
+| LeaseId | opaque random value, provider generation | Identifies one open byte lease; release is idempotent; cannot be treated as a SourceHandle |
+| ValidatorToken | opaque random value, source generation, validator scope | Only Browser interprets it; scoped to source identity and representation; invalidated when resource changes |
+| ByteRange | startInclusive, optional endInclusive | Non-negative, end >= start; bounded length; arithmetic overflow rejected |
+| ResumeDescriptor | completedByteCount, optional ValidatorToken, prior safe response length, staging generation ID | Contains no URL/header; continuation allowed only when Browser and response validation prove byte continuity |
+| SourceStatus | status enum, allowed operation enum set, expiresAt, capability generation, safe metadata | Closed enum; unknown security-relevant values fail closed |
+| SourceResponseInfo | normalized status class, optional expectedLength, mediaKind, normalized container, rangeSupport, optional validated range, optional ValidatorToken, complete flag | No raw headers/body/URL; values validated and bounded |
+| ChildSourceDescriptor | ChildSourceHandle, rendition kind, optional bandwidth/dimensions/language/sequence metadata | No raw playlist line, child URL, signed query or arbitrary attributes |
+| ByteSourceLease | LeaseId, declared byte length if known, expiry, read/close operations | Bounded pull reads; explicit ownership; cancellation closes; not persisted or broadcast as event data |
+| ValidatedAssetId | opaque storage-owner ID and asset generation | ID alone is not authorization; only storage owner resolves it |
+| ValidatedAssetRefV1 | ValidatedAssetId, media kind, normalized container/MIME, verified length, optional digest, validation profile/version, creation time | No raw path, source handle, URL or credential; issued only after atomic READY commit |
+
+**Closed enums proposed**
+- SourceStatus: ACTIVE, EXPIRED, STALE, REVALIDATION_REQUIRED, DENIED, UNSUPPORTED.
+- SourceOperation: INSPECT, OPEN, ENUMERATE_CHILDREN, REVALIDATE, RELEASE.
+- MediaKind: VIDEO, AUDIO, UNKNOWN. UNKNOWN is display-only and cannot bypass validation.
+- RangeSupport: NONE, SINGLE_RANGE, UNKNOWN.
+- RetryDisposition: NEVER, AFTER_CONDITION, EXPLICIT_RETRY.
+- SourceErrorCode: the stable values in §16.19; unknown values are fatal to the current invocation and must not be coerced into success.
+
+**Serialization and compatibility invariants**
+- Optional/unknown metadata must remain explicitly absent/unknown; do not fabricate defaults such as zero duration or zero size.
+- Enum additions are compatible only when older consumers safely reject/ignore non-security display metadata; security/authorization enums require fail-closed behavior for unknown values.
+- Every handle/lease/validator is scoped to provider generation and relevant source generation. Provider restart invalidates old generation-bound references.
+- No handle, lease or validator is written into ordinary logs, analytics, crash text or user-facing notification.
+- Exact entropy, TTL, read chunk size, max lease count, metadata limits and serialization byte limits remain OPEN for security review and measurement.
