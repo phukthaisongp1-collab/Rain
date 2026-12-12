@@ -61,17 +61,17 @@ On 2026-12-09, the owner approved this direction:
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
 | B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DONE — research and source disposition closed; no source adoption approved | B1 completion criteria are met: all 14 subsystem areas have representative source/test references, official documentation, RAIN ownership decisions and explicit residuals; archive/frontend research is complete to the documented scope. N3 SpiderMonkey ARM64 build + RAIN JSAPI compile passed (Run #64 `48902929671`, artifact `16585726688`); 2,764 compile entries, zero unknown source classifications, 131 Unity units mapped to 713 underlying sources with zero unresolved includes; 67 Cargo dependencies with no undeclared license metadata. Generated Intl per-input audit: 16 hashed records; all non-excluded generated outputs reproduce exactly. SIX ISO-4217 data is explicitly rejected for production reuse/redistribution pending written permission or an approved replacement; the feasibility binary/artifact containing it is not distributable. N5 WebRender/SWGL build and N7 parser audit (8,896/8,896) remain evidence-only. N4/N6 runtime and N9 review remain separate gates; B1 DONE does not authorize B6 or production source adoption. See §106 and `browser/ENGINE_RESEARCH.md` §49. |
-| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture proposal is in `browser/ARCHITECTURE.md` §56. Native feasibility/build-test infrastructure is now being implemented on `feature/browser-native-feasibility`. No production JNI/FFI integration, Core contract, AIDL/PFD protocol, Release Workflow, signing or APK publication change is included. Exact source/toolchain pins, runtime lifecycle, budgets and CI acceptance remain open in §§74–97. |
+| B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DONE — architecture specification only | Final decisions, subsystem contracts, evidenced native pins, compatibility profile, source dispositions, security model, measurement policy, verification map and residual risks are recorded in browser/ARCHITECTURE.md §57. N3/N5 are build-only feasibility passes; N4 runtime and N6 render/readback/PFD remain open; N9 remains blocked. No production source import or build/protocol/release change. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
 | B5 | Layout, text shaping, display list and first renderer | DONE (first static-renderer prototype only) | Exact tested code HEAD 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517; CI Run #1791 (48702682748) passed: 151/151 JVM, 32/32 Android 16 instrumentation, KVM, Lint/Debug build and install/launch smoke; artifact 16480714740. This proves the bounded local static HTML/CSS prototype, PFD RGBA frame transport and Host Compose presentation tests. It is not Gecko layout, WebRender/SWGL, arbitrary-web rendering or Firefox parity. Preserve as a verified prototype; B1/B2 must decide how Mozilla source families replace or augment it before it is treated as the final SINGTO implementation. Target-device QA remains separate after app update. See session report #66 and ARCHITECTURE.md §54. |
-| B6 | RAIN JavaScript runtime and DOM/event-loop integration | BLOCKED | Production INSEE/DOM/event-loop integration remains blocked until B1 source/build/license/dependency gates and B2 native architecture/CI gates are completed and accepted. The new owner authorization permits feasibility/build-test infrastructure only; it is not approval to start production JS runtime integration or relax capability/security requirements. |
+| B6 | RAIN JavaScript runtime and DOM/event-loop integration | BLOCKED | Production INSEE/DOM/event-loop integration remains blocked pending N4/N6 runtime proof, N9 combined acceptance and explicit production-integration authorization. B1 research/disposition and B2 architecture specification are DONE at their documented scopes; neither approves source import or production dependency adoption. |
 | B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
 | B8 | Storage, cookies, permissions and private-mode boundaries | TODO | Privacy/security tests required |
 | B9 | Process isolation, Android integration, media/accessibility and module events | TODO | Must not expose privileged APIs or credentials |
 | B10 | Standards compatibility, security, performance and product acceptance | TODO | No parity claim without measured evidence |
 
-The exact critical path and sub-phase ordering may be refined in B2 based on research. No code work is authorized by a TODO row alone; the B1/B2 gates still apply.
+B2 architecture is closed in browser/ARCHITECTURE.md §57. Continue with N4 (INSEE Android runtime), then N6 (SINGTO render/readback/PFD; N5 is already DONE for standalone build/feature closure), then N9. No code work is authorized by a TODO row alone; B6 remains blocked until N9 and owner acceptance.
 
 ## 5. B1 — Firefox full-system research
 
@@ -2181,4 +2181,41 @@ The manifest generator now writes `insee-generated-intl-provenance.tsv`, includi
 
 ### Gates that remain separate from B1
 
-N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD), N9 (combined B1/B2 acceptance review), B2 architecture completion and B6 production integration remain open/blocking according to their own criteria. B1 DONE does not mean the browser engine is production-ready and does not authorize B6.
+N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD) and N9 (combined evidence review) remain separate gates. B2 architecture specification is DONE in §107; B1/B2 DONE do not mean the browser engine is production-ready and do not authorize B6.
+
+
+## 107. B2 architecture specification closeout — 2026-12-12
+
+**B2: DONE — architecture specification only.** Owner requested completion/review of B2. The final implementation specification and decision record are in docs/modules/browser/ARCHITECTURE.md §57.
+
+### Deliverables completed
+
+- Host/Product/Core/Renderer ownership and one isolated Renderer process per live top-level tab, including fail-closed process admission and recovery.
+- Existing AIDL v1 and bounded PFD contract, message families, payload ceilings, descriptor lifecycle and frame validation rules. No protocol change.
+- INSEE SpiderMonkey candidate architecture: process/runtime initialization, JS owner thread, JSContext/document realm lifecycle, RAIN task/microtask ownership, GC, cancellation, JNI boundary and shutdown sequence.
+- SINGTO WebRender/SWGL architecture: RAIN-owned display-list producer, isolated render-thread ownership, software readback normalization and unchanged PFD delivery.
+- HTML parser, DOM/WebIDL, CSS, layout/text and graphics source decisions with explicit KEEP/DEFER/REPLACE boundaries for B3/B4/B5 prototypes.
+- Host-only network/TLS/credential broker, initial HTTP(S) GET/HEAD profile, origin policy, storage/private-profile and permission boundaries, credential-free Core module events.
+- Native source/toolchain pins, current workflow evidence and remaining SDK/action reproducibility limitation.
+- Compatibility profile, dependency/license policy, test matrix, performance measurement contract and explicit unmeasured budget status.
+- Risks, unsupported capabilities and downstream verification gates are explicit; no numeric budget or runtime result was invented.
+
+### Evidence and remaining gates
+
+| Gate | Status | Evidence / remaining work |
+|---|---|---|
+| B1 research/source disposition | DONE | ENGINE_RESEARCH §49; Native Feasibility Run 48902929671; SIX ISO-4217 excluded from production reuse/distribution. |
+| N3 INSEE ARM64 build + JSAPI compile | DONE — feasibility only | Run 48902929671, artifact 16585726688; no Android runtime pass. |
+| N4 INSEE Android runtime | TODO | Execute JSContext/thread/GC/event-loop/cancellation/shutdown and process-recovery tests on Android ARM64. |
+| N5 SINGTO ARM64 build/feature closure | DONE — build only | Run 48867354212, artifact 16567210247; no final pixel/PFD proof. |
+| N6 SINGTO render/readback/PFD | TODO | Render a real display list on Android ARM64 and pass normalized RGBA pixels through the existing PFD contract. |
+| N7 HTML parser differential | DONE — test-only scope | Run 48874151382, artifact 16569467984; 8,896/8,896, zero failures/skips. |
+| N8 B3/B4/B5 disposition | DONE — documentation gate | §96 KEEP/ADJUST/DEFER decisions; preserve all prototypes/tests. |
+| N9 combined evidence review | BLOCKED | Wait for N4 and N6, then reconcile all evidence and submit final acceptance recommendation. |
+
+### Scope and safety
+
+- Documentation-only change on feature/browser-native-feasibility.
+- No production code, source import, new dependency, Gradle/manifest/AIDL/PFD, Core contract, workflow/script, ABI, signing, updater, Release Workflow or APK change.
+- main unchanged; existing PRs left open and untouched; no new PR opened; no merge, tag, Release or publication.
+- B2 DONE does not authorize B6. Continue in dependency order: N4, then N6 (N5 already passed its build-only gate), then N9. Production B6 remains BLOCKED until N9 and explicit owner authorization.
