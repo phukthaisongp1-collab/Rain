@@ -2050,11 +2050,11 @@ N7 completion is limited to the audited test-only parser source subset and RAIN 
 
 ### 101.2 INSEE artifact source/license audit — residual items
 
-The N3 artifact's `insee-source-dependency-summary.json` reports 2,764 compile-database source entries, 67 Rust dependencies, zero undeclared Cargo license expressions, one declared Cargo `license_file`, 76 `UNKNOWN/REVIEW` source entries and 133 `GENERATED/REVIEW` entries. The Rust closure has no Glean/Gecko crates. The artifact explicitly warns that this is technical evidence, not a legal conclusion.
+The latest N3 artifact (Run #63, artifact 16584082416) reports 2,764 compile-database source entries, zero unknown source classifications, 131 generated Unity amalgamation translation units, 67 Rust dependencies, zero undeclared Cargo license expressions, zero Cargo license-file review entries and one declared Cargo `license_file`. The Rust closure has no Glean/Gecko crates. The artifact explicitly warns that this is technical evidence, not a legal conclusion.
 
-The 133 generated/review entries consist of 131 generated `Unified_cpp_*` amalgamation translation units plus two generated NSPR configuration headers. The unity translation units combine underlying source files; their generated status does not establish the licenses of the underlying source files. The five generated Intl data sources also need their generator/input dataset provenance recorded separately.
+The 131 generated/review entries are Unity amalgamation translation units, not unexplained source files. Their underlying source closure is separately mapped to 713 unique Mozilla source files with SHA-256 values and zero unresolved includes. The two NSPR configuration headers previously counted as generated were confirmed to be checked-in Mozilla source stubs. The generated Intl outputs now have a 16-row per-input hash/license/notice manifest. One generated currency output remains an explicitly identified ISO-4217 rights-review item and is excluded from RAIN production source reuse; the feasibility build artifact is not approved for distribution.
 
-The 76 unknown/review source paths group as follows:
+The earlier 76 UNKNOWN/REVIEW count is superseded by Run #63. Its prior triage is retained below as historical context only:
 
 | Source family | Count | Preliminary provenance / disposition |
 |---|---:|---|
