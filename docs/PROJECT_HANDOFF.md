@@ -81,11 +81,18 @@ Source audit: [SOURCE_REUSE_MANIFEST.md](modules/browser/SOURCE_REUSE_MANIFEST.m
 | B2 | DONE — architecture specification only | Specification closed in `ARCHITECTURE.md` §57; runtime/build gates remain separate. See `BROWSER_PLAN.md` §107. |
 | B3 | DONE — prototype | Isolated Renderer bootstrap / IPC / initial parser proof only |
 | B4 | DONE — prototype | Scoped CSS prototype only; not Stylo/full CSS |
-| B5 | DONE — prototype | Static HTML/CSS renderer, software raster and PFD frame transport only |
+| B5 | DONE — prototype | Static HTML/CSS renderer, software raster and PFD frame transport only; accepted CI is tied to code HEAD `3856245f`. Later N7 `HtmlNode.kt`/`HtmlParserTest.kt` changes have JVM and Android test-source compile evidence, but no subsequent Android 16 instrumentation/install-launch rerun. Latest-branch Android regression is NOT VERIFIED. |
 | B6 | BLOCKED | Production INSEE/DOM/event-loop integration waits for N4, N6, N9 and explicit owner authorization |
 | B7–B10 | TODO | Resource loading, storage/security, process/media/accessibility and broad acceptance |
 
 Do not redo B3–B5 without evidence of a defect or owner-approved change. Their prototype status does not imply general browser capability.
+
+### B0–B5 source audit result — 2026-12-12
+
+Diff from accepted B5 code HEAD `3856245f` to `feature/browser-native-feasibility` contains 32 paths. The only application source/test changes after B5 acceptance are the N7 DOM-model additions in `HtmlNode.kt` and `HtmlParserTest.kt`, plus the new N6 `SingtoPfdIntegrationTest.kt` harness. The E0 parser, B4 CSS engine, B5 layout/raster, Renderer service/process manager, frame transport/presenter and AIDL v1 contracts are unchanged in that comparison. B5 remains DONE for its accepted snapshot; full Android 16 regression of the later integrated branch is not yet evidenced.
+
+The separate Core Message Bus/debug demo, Android Build workflow allow-list, existing video-probe test and `CORE_PLAN.md` changes recorded in `BROWSER_PLAN.md` §69 remain outside Browser acceptance and are deliberately untouched.
+
 
 ## Browser status reconciliation — 2026-12-12
 
@@ -102,7 +109,7 @@ N4 failure detail: the ARM64 Termux smoke using Run #64 artifact `16585726688` t
 | N3 | INSEE SpiderMonkey ARM64 build and RAIN JSAPI compile/link | DONE — feasibility/build only; Run `48902929671`, artifact `16585726688`, tested commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1` |
 | N4 | INSEE Android runtime entry smoke and broader lifecycle tests | DOING — initial Termux smoke failed with SIGSEGV (exit 139) at `JS_NewGlobalObject`; no runtime pass. See `BROWSER_PLAN.md` §109. |
 | N5 | SINGTO WebRender/SWGL ARM64 build and feature/license closure | DONE — build only; Run `48867354212`, artifact `16567210247`; no frame readback proof. |
-| N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO — no passing end-to-end render/readback/PFD result. |
+| N6 | SINGTO Android ARM64 render/readback and existing PFD proof | TODO — no passing end-to-end result. The prepared instrumentation test expects `singto-frame.rgba` in app external files, while the smoke executable defaults to `/data/local/tmp/singto-frame.rgba`; current SINGTO workflow does not stage/run it or execute the instrumentation test. |
 | N7 | HTML parser subset, notices/dependency closure, Android compile and html5lib differential tests | DONE — test-only scope; Run `48874151382`, artifact `16569467984`; 8,896 passed, 0 failed, 0 skipped. Not production integration. |
 | N8 | B3/B4/B5 prototype disposition and verification matrix | DONE — documentation gate; preserve all accepted prototypes/tests. |
 | N9 | Combined evidence review and gate recommendation | BLOCKED — waits for N4 and N6 results and reconciliation. |
