@@ -14,7 +14,9 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 - INSEE คือ JavaScript Engine
 - SINGTO คือ Rendering Engine
 - Browser เป็น Feature Module ไม่ใช่ Core
-- ลำดับพัฒนาปัจจุบัน: Browser Engine ก่อน, Downloader ถัดไป; Player / Offline เชื่อมต่อผ่านสัญญาโมดูลเมื่อขอบเขตพร้อม
+- Browser และ Downloader เป็น workstreams ที่ศึกษาและพัฒนาควบคู่กันตาม dependency: Browser เป็นผู้สร้าง page/resource context และ media provenance; Downloader เป็นเจ้าของ candidate selection, transfer queue, download engines และ file validation
+- Media Detection ทำงานเบื้องหลังโดยไม่เปิด UI รบกวน; ผู้ใช้ต้องกดปุ่มดาวน์โหลดเองก่อนจึงเห็นรายการสื่อและยืนยันรายการที่จะ enqueue
+- Player / Offline เชื่อมต่อผ่าน Core contracts/events ตามแผน B12 และ acceptance ที่ผ่านแล้ว
 
 ## 3. กลุ่มความสามารถ
 
