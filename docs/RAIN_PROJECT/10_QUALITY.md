@@ -526,3 +526,22 @@ A B3 evidence bundle must contain:
 - Explicit statement that B3 smoke does not close B6 N4/N6/N9 and does not establish production Browser compatibility.
 
 **Acceptance rule:** B3 cannot be marked COMPLETE while a required B3 runtime, process-isolation or Android lifecycle test is BLOCKED/NOT RUN. N4, N6 and N9 remain independent mandatory B6 gates; a B3 PASS never substitutes for them.
+
+
+### 15.6 INSEE diagnostic implementation trace — 2026-12-13
+
+| Test ID | Implementation | Execution state | Acceptance evidence still required |
+|---|---|---|---|
+| B3-NATIVE-001 | Workflow pins Mozilla revision, NDK r30, Rust and Clang; device metadata runner added | PARTIAL | Exact successful build SHA plus physical device manifest |
+| B3-NATIVE-002 | Standalone JS build uses --without-intl-api; no native binary is published | OPEN | Complete source/license/notice and transitive dependency closure |
+| B3-NATIVE-003 | ARM64 harness build workflow added | PENDING | Successful workflow run and exact artifact hashes |
+| B3-NATIVE-004 | ELF and dynamic-section metadata emitted after compile | PENDING | Successful link/load report and symbol closure |
+| B3-INSEE-001 | Dedicated owner thread implemented; JS_Init precedes thread creation; context/global/realm lifecycle stays on owner thread | NOT RUN | Android runtime thread trace |
+| B3-INSEE-002 | Stage markers around JS_Init, context, self-hosted initialization, global, realm and shutdown | NOT RUN | Physical Android ARM64 runtime logs |
+| B3-INSEE-003 | Legacy and corrected global/realm sequences implemented as separate-process probes | NOT RUN | Device comparison and repeatability |
+| B3-INSEE-004 | Fixed local 40 + 2 script implemented | NOT RUN | Corrected sequence evaluates to true on Android |
+| B3-INSEE-007 | API-contract omission identified in pinned source; diagnostic negative control added | OPEN | Reproduced SIGSEGV, symbolized stack, corrected run and root-cause confirmation |
+
+The exact pinned API contract requires JS::InitSelfHostedCode(cx) exactly once per runtime/context before the first JS_NewGlobalObject. The previous feasibility harness omitted this call. This establishes a real API-contract defect, but the causal link to the previously observed SIGSEGV remains a hypothesis until the negative-control and corrected probes are executed on Android ARM64.
+
+The public CI workflow intentionally does not upload native binaries or shared libraries. A compile-only workflow result is not Android runtime evidence and cannot close N4/N9.
