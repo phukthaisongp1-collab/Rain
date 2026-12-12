@@ -85,3 +85,21 @@ B3–B5 prototypes ไม่ถือว่าเป็น production browser ac
 - N6: no successful Android render/readback/PFD end-to-end pass established
 
 ตัวเลข/Run IDs ข้างต้นเป็นหลักฐานของ exact commit และ scope ที่ระบุเท่านั้น ต้องตรวจ Actions ก่อนนำไปใช้เป็นสถานะสด
+
+## 8. Browser B2 — architecture specification acceptance
+
+B2 is a documentation/design gate. Its acceptance does not require N4/N6 runtime success; those are separate native feasibility gates and feed N9. B2 acceptance is limited to the architecture and implementation plan.
+
+| Criterion | Required record | Result |
+|---|---|---|
+| Product/process topology | Host in primary app process; isolated Renderer per live top-level tab; no privileged fallback | PASS — documented in Browser §13 |
+| IPC/PFD contract | AIDL v1 unchanged; typed bounded control messages; 16 KiB control cap; 8 KiB URL cap; bounded PFD streams; ownership and validation | PASS — documented |
+| INSEE lifecycle | SpiderMonkey candidate/revision; runtime/context/thread/realm ownership; task/microtask scheduling; GC, cancellation and shutdown | PASS — architecture defined; JNI implementation remains N4/B6 |
+| SINGTO rendering | WebRender/SWGL candidate; RAIN-owned DOM/CSS/layout display-list producer; render-thread/readback normalization; existing PFD boundary | PASS — architecture defined; Android readback remains N6 |
+| Parser/CSS/layout disposition | Retain B3/B4/B5 prototypes as bounded baselines; explicit retain/adapt/defer decisions | PASS — documented |
+| Network/storage/permissions | Host-only broker authority; origin/profile partition; strict TLS; disabled capabilities until tested; credential-free IPC/Core | PASS — documented |
+| Toolchain/reproducibility | Pinned feasibility inputs and explicit SDK/action pinning limitations | PASS — documented |
+| Performance/resource budgets | Measurement method and required dimensions; no invented numeric budgets | PASS — documented |
+| Verification and authorization | Test strategy, evidence boundaries, residual risks, N4/N6/N9 and B6 gates kept separate | PASS — documented |
+
+**B2 result: DONE — architecture specification only.** This is not source-import approval, production readiness, runtime acceptance, or authorization to start B6. N4, N6 and N9 retain their independent status.
