@@ -55,4 +55,4 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 - การอัปเดต `main`: ดำเนินการผ่าน PR #109 ตามการอนุมัติของ Owner
 - ไม่มีการเปลี่ยน Source Code, Core contracts, Keystore, Signing หรือ Release Workflow
 
-- การเก็บกวาดรอบ 2026-12-12: แทนเนื้อหาเอกสารเก่า 81 ไฟล์ใน 24 historical/document branches ด้วย pointer ไปยัง Master Index บน main; รายชื่อและข้อยกเว้นอยู่ใน [09_STATUS.md](09_STATUS.md) การดำเนินการนี้ยังไม่ครอบคลุม 35 non-`docs/` branches ที่มี source changes และเอกสารเฉพาะงาน
+- การเก็บกวาดรอบ 2026-12-12: แทนเนื้อหาเอกสารเก่า 227 ไฟล์ใน 59 branches (26 `docs/` branches และ 33 branches กลุ่มอื่น) ด้วย pointer ไปยัง Master Index บน main; รายชื่อและข้อยกเว้นอยู่ใน [09_STATUS.md](09_STATUS.md) ยังมี Branch ที่เปิด PR, mixed source/docs และ stale refs ตามข้อยกเว้นใน Status
