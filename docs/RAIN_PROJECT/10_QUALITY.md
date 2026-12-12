@@ -2,81 +2,183 @@
 
 ## 1. Evidence rules
 
-- ทุกผลทดสอบต้องระบุ exact commit SHA, workflow/run ID, test scope, result และ artifact
+- ทุกผลทดสอบต้องระบุ exact commit SHA, workflow/run ID และ URL, test scope/command, result, environment/device และ artifact เมื่อมี
 - ห้ามย้ายผล PASS จาก commit หนึ่งไปอ้างอีก commit
-- Source inspection ไม่ใช่ runtime test
-- Build success ไม่ใช่ runtime success
+- Source inspection ไม่ใช่ runtime test; Build success ไม่ใช่ runtime success
 - Emulator/instrumentation ไม่ใช่ physical-device acceptance
-- CI pass ไม่ได้ยืนยัน website compatibility, product parity หรือ owner acceptance
-- ระบุ UNKNOWN / NOT RUN / NOT VERIFIED แทนการเดา
+- CI pass ไม่ได้ยืนยัน website compatibility, product parity หรือ Owner acceptance
+- ระบุ UNKNOWN / NOT RUN / NOT VERIFIED / BLOCKED แทนการเดา
+- Prototype evidence ใช้ได้เฉพาะ prototype scope; ห้ามนำไปปิด production/product criteria
+- ทุก Phase ต้องมี traceability: requirement → implementation → test case → evidence → acceptance decision
 
 ## 2. Core acceptance
 
-- เพิ่ม/ถอด module ได้โดยไม่แก้ Core
-- Core ไม่ hard-code module list
+- เพิ่ม/ถอด module ได้โดยไม่แก้ Core; Core ไม่ hard-code module list
 - Feature-to-feature direct dependency ไม่มี
 - Contracts/events มี version/type/provenance และ bounded payload
 - Timeout, cancellation, backpressure และ failure isolation ผ่าน tests
 - Sensitive headers/credentials ไม่อยู่ใน Core payload
 - Debug modules ไม่อยู่ใน Release build
 
-## 3. Browser Engine acceptance
+## 3. Browser Firefox ZIP study acceptance — B1
 
-### Native gates
+- ระบุ ZIP filename, checksum, source/version/commit provenance และ extraction inventory
+- มี module/directory map และ study coverage matrix
+- ครอบคลุม Browser UI, tabs/navigation/session, engine/process/IPC, networking, HTML/DOM/CSS/layout, JS/Web APIs, storage/security, media/accessibility, Android integration และ tests
+- ทุก finding อ้าง path/file หรือ test location ที่ตรวจสอบย้อนกลับได้
+- แยก observed facts, interpretation, unknowns และ RAIN design decisions
+- ทุก candidate source ระบุ license, notices, generated code, dependency/build closure, security impact และ disposition
+- ห้ามใช้คำว่า complete study หาก ZIP inventory หรือ coverage ยังไม่ครบ
+- B1 completion ไม่อนุมัติ source import; source reuse ต้องได้รับ Owner approval แยก
 
-| Gate | ต้องพิสูจน์ |
+## 4. Browser Engine native gates
+
+| Gate | Acceptance |
 |---|---|
 | N3 | INSEE ARM64 library และ RAIN JSAPI harness build/link |
-| N4 | Android runtime, global/realm lifecycle, GC/thread/shutdown, crash-free smoke |
+| N4 | Android runtime, global/realm lifecycle, owner-thread, GC, interruption, shutdown และ crash-free smoke |
 | N5 | SINGTO ARM64 build และ dependency/feature/license closure |
-| N6 | Android rendering, frame readback, pixel correctness และ PFD transport end-to-end |
-| N7 | Parser differential corpus และ encoding/tree-construction correctness |
-| N9 | รวม N4 + N6 + required regression/security/performance evidence |
+| N6 | Android rendering, frame readback, pixel correctness, resize/viewport และ PFD transport end-to-end |
+| N7 | Parser differential corpus, encoding/tree-construction correctness และ regression |
+| N9 | รวม N4 + N6 + required regression/security/resource/performance evidence บน exact compatible heads |
 
-### Browser product acceptance
+N-gate PASS ต้องผูก exact source commit และ test environment; build-only pass ไม่ทดแทน runtime/render pass
 
-- URL/search resolution, navigation, redirects, tabs, session restore
-- HTML/DOM/CSS/layout/rendering และ JavaScript runtime ที่ผ่าน compatibility profile
-- Origin isolation, permissions, storage, private profile, network policy
-- Thai text shaping, fonts, Unicode, viewport, scrolling, input, accessibility
-- Renderer crash/restart และ Host/tab isolation
-- Website tests ต้องรันใน RAIN app จริง; ห้ามอ้างผลจากการดูหน้าเว็บภายนอกแทน
+## 5. Browser product acceptance
 
-B3–B5 prototypes ไม่ถือว่าเป็น production browser acceptance
+### 5.1 Search, Address & Navigation
+- Search query และ URL resolve ถูกต้อง รวม scheme, host, port, IDN และ invalid input
+- Google default; DuckDuckGo selection persists after app/process restart
+- HTTP/HTTPS navigation, redirect policy, back/forward/reload/stop และ error states
+- Loading/progress state ไม่ค้างเมื่อ navigation ถูกยกเลิกหรือ process ตาย
+- External intents และ unsupported schemes ปฏิบัติตาม policy
+- Origin/security indicator ตรงกับ committed URL/origin
 
-## 4. Downloader acceptance
+### 5.2 Tabs & Session
+- Create/select/close/reorder tabs และ tab switcher
+- Tab/page/session IDs ไม่ชนกัน; stale IPC/resource callbacks ถูก reject
+- Active/background lifecycle และ renderer association ถูกต้อง
+- Session restore คืนเฉพาะข้อมูลที่ policy อนุญาต
+- Renderer crash/restart ไม่ทำให้ tabs อื่นหรือ Host ล่ม
+- Private tabs ไม่ถูกบันทึกใน regular session
+
+### 5.3 History & Bookmarks
+- History บันทึก/ค้นหา/ลบ/clear ได้ตาม privacy policy
+- Bookmark add/edit/remove/list และ persistence
+- Private browsing ไม่สร้าง persistent history/bookmark metadata โดยไม่ตั้งใจ
+- Corrupt/missing storage data ต้อง recover อย่างปลอดภัย
+
+### 5.4 HTML, DOM, CSS, Layout & Rendering
+- HTML parser differential/regression suite และ malformed-input corpus
+- DOM construction, mutation, events และ lifecycle tests
+- CSS parsing, cascade, computed style และ supported property matrix
+- Block/inline/positioning/overflow/viewport behavior ตาม declared profile
+- Text shaping, font fallback, Thai marks/line breaking, Unicode and emoji
+- Image/SVG/resource rendering เฉพาะ supported formats
+- Scrolling, hit testing, touch, keyboard, resize, orientation และ invalidation
+- Pixel tests ระบุ viewport, density, font set, color space และ tolerated differences
+
+### 5.5 JavaScript & Web APIs
+- Runtime creation/destruction, realm isolation, owner thread และ GC stress
+- Tasks, microtasks, timers, cancellation และ navigation teardown
+- DOM bindings/WebIDL behavior ตาม supported API matrix
+- Exceptions, unhandled rejections, memory exhaustion และ infinite-work safeguards
+- JS execution ต้องไม่ block Host/UI thread
+- No JS/native object crosses forbidden thread/process boundary
+
+### 5.6 Network & Resource Loading
+- HTTPS/TLS certificate validation; trust-all tests ต้อง fail
+- Redirect, DNS/network failure, timeout, cancellation และ retry policy
+- Same-origin document subresources ตาม approved compatibility profile
+- Origin/tab/page provenance และ stale request rejection
+- MIME/encoding/content-length/stream truncation handling
+- SSRF/private-network and scheme restrictions ตาม policy
+- Cookies/credentials/Referer ไม่รั่วไป Core, logs หรือ unauthorized renderer
+- Cross-origin fetch/XHR, POST, custom schemes และ local/file access remain disabled until implemented and approved
+
+### 5.7 Storage, Profiles, Permissions & Security
+- Host-only storage authority; Renderer ไม่มี direct DB/filesystem access
+- Origin/profile separation และ access-control tests
+- Cookies/cache/localStorage/sessionStorage/IndexedDB/Cache API เปิดใช้ได้ต่อเมื่อ implementation, policy และ tests ครบ
+- Private profile isolation and clear-on-close across normal close, crash, force-stop and process death
+- Permission prompt/grant/deny/revoke and navigation-origin binding
+- IPC fuzz/bounds/version/unknown-message/backpressure/timeout/cancellation tests
+- Renderer crash/compromise model; Host and other tabs remain isolated
+- No credential/header leakage in Core events, logs, crash reports or unauthorized IPC recipients
+
+### 5.8 UI/UX & Homepage
+- Homepage follows approved RAIN UI spec; Google default and DuckDuckGo preference persistence
+- No shortcut buttons/information tiles per current product decision
+- Menus, dialogs, tab switcher, settings, history and bookmark actions perform real operations
+- Loading, empty, error, permission and unavailable states are explicit
+- UI state survives supported lifecycle recreation
+- Browser chrome does not alter website document rendering or steal page input unexpectedly
+
+### 5.9 Media, Input & Accessibility
+- Touch, keyboard, text selection, forms, focus and viewport behavior
+- Accessibility semantics/tree, focus order, labels, text scaling and Android accessibility service smoke
+- Media metadata and handoff are origin/tab/page-bound and credential-free
+- Player handoff only via Core contract; Browser must not directly depend on Player
+- Unsupported/protected media fails closed and does not bypass site policy
+
+## 6. Compatibility, stability & performance — B13
+
+- Define a versioned compatibility profile: supported APIs, CSS/HTML features, formats, known gaps and test corpus
+- Maintain representative real-site matrix: static, responsive, JavaScript-heavy, forms, Thai-content and media pages
+- Website tests must run inside RAIN app; external browser screenshots/source inspection are not acceptance
+- Record page-load milestones, renderer crashes, memory, CPU and frame metrics on declared Android devices
+- Performance thresholds must be measured and Owner-approved before treated as release gates; do not invent budgets
+- Test long sessions, many tabs, repeated navigation, memory pressure, process death and recovery
+- Report compatibility as measured coverage, not blanket Firefox parity
+
+## 7. Final Browser Product Acceptance — B14
+
+B14 may pass only when:
+- All mandatory B7–B13 criteria are PASS or have explicit Owner-approved exclusions
+- N9 is PASS and Owner accepted the native readiness gate
+- End-to-end tests run on integrated RAIN application and exact candidate commit
+- Required real-site matrix, security suite, regression suite and lifecycle tests pass
+- At least one declared physical Android device completes mandatory smoke/acceptance suite; emulator results remain separately reported
+- UI controls and product features are implemented or explicitly excluded by Owner
+- No unresolved critical security/data-isolation issue remains
+- Exact SHA, workflow/run IDs, artifacts, device/build metadata and known limitations are recorded
+- Owner explicitly accepts the Browser product milestone
+
+Passing B14 does not authorize public release, signing changes, updater changes or release workflow changes.
+
+## 8. Downloader acceptance
 
 - Detection provenance, active tab/page association, deduplication, stale candidate rejection
-- User selection/confirmation ก่อน enqueue
-- Direct range/resume/cancel/retry และ redirect isolation
-- HLS variant/audio/subtitle mapping, segment integrity และ recovery
-- Queue state machine transactional และ lifecycle-safe
+- User selection/confirmation before enqueue
+- Direct range/resume/cancel/retry and redirect isolation
+- HLS variant/audio/subtitle mapping, segment integrity and recovery
+- Queue state machine transactional and lifecycle-safe
 - UIDT/background/process-death/reboot tests
-- Audio byte/container matrix; DASH เฉพาะ approved subset
+- Audio byte/container matrix; DASH only approved subset
 - SSRF/private IP, DNS rebinding, path traversal, MIME spoof, corrupt file, token leakage tests
-- Generic browser file/APK download และ website playback ต้องไม่ regression
-- READY ต้องผ่าน validation จริง
+- Generic browser file/APK download and website playback must not regress
+- READY must pass validation
 
-## 5. Player / Offline acceptance
+## 9. Player / Offline acceptance
 
-- Online takeover เฉพาะ source ที่ผูก active video/session และ validate แล้ว
-- Actual first-frame/audio-progress evidence ก่อน pause website player
-- หาก fail ต้อง restore website playback
-- Online/Offline ใช้ shared Player เดียว
-- Offline Save แยกจาก playback buffer และทำงานต่อเมื่อ user เลือก
-- Retention ~24h ตาม policy ล่าสุด
-- Protected/unsupported/expired/unauthorized ต้อง fail closed
-- Background, lifecycle, process death, storage exhaustion และ file integrity tests
+- Online takeover only for source bound to active video/session and validated
+- Actual first-frame/audio-progress evidence before pausing website player
+- If takeover fails, restore website playback
+- Online/Offline use shared Player
+- Offline Save is separate from playback buffer and runs only after user action
+- Retention ~24h per latest policy
+- Protected/unsupported/expired/unauthorized content fails closed
+- Background, lifecycle, process death, storage exhaustion and file integrity tests
 
-## 6. Release / Update acceptance
+## 10. Release / Update acceptance
 
-- ตรวจ package ID, version metadata, APK SHA-256 และ signing fingerprint
-- physical install-over จาก version ที่ติดตั้งจริงโดยไม่ uninstall/clear data
-- ตรวจ data continuity, app launch, updater และ failure recovery
-- public release ต้องผ่าน third-party license/source obligations review
-- ห้ามสร้าง Candidate/Official APK หรือเผยแพร่ release โดยไม่มี approval
+- Verify package ID, version metadata, APK SHA-256 and signing fingerprint
+- Physical install-over from actually installed version without uninstall/clear data
+- Verify data continuity, app launch, updater and failure recovery
+- Public distribution requires third-party license/source obligations review
+- No Candidate/Official APK or public release without approval
 
-## 7. Evidence snapshot ที่ยืนยันได้ในเอกสาร
+## 11. Existing Browser evidence snapshot
 
 - INSEE N3: Run 48873988533, commit 102cc320f93f59b42b6c0884cb6f33dc767015a7 — build + JSAPI compile/link pass
 - SINGTO N5: Run 48867354212, commit e450b6364db9d2a316c6681d6acb110aec941331 — ARM64 build/feature closure pass; not N6
@@ -84,4 +186,4 @@ B3–B5 prototypes ไม่ถือว่าเป็น production browser ac
 - INSEE N4: Termux Android 16 smoke failed with SIGSEGV during first global/realm creation; root cause unknown
 - N6: no successful Android render/readback/PFD end-to-end pass established
 
-ตัวเลข/Run IDs ข้างต้นเป็นหลักฐานของ exact commit และ scope ที่ระบุเท่านั้น ต้องตรวจ Actions ก่อนนำไปใช้เป็นสถานะสด
+These are historical evidence tied to the exact commits/runs above. Check Actions before reporting current status. They do not establish production browser acceptance.
