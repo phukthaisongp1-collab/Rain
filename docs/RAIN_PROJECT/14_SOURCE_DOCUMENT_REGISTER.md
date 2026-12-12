@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 139 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
+- 142 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
 
 ## Important status distinctions
 
@@ -338,3 +338,14 @@ The DEV-04 branch also contains the Phase 3–6 research/spec records already co
 ## Explicit resolution of legacy retention conflict — 2026-12-12
 
 The historical Phase 2 Video Offline Foundation source (phase2/video-offline-foundation, blob ecf412663cd6ac8302b8532881b1a0a9dedb9116) describes a 30-day retention window. The current Owner Decisions file (02_OWNER_DECISIONS.md) sets offline-data cleanup at approximately 24 hours where appropriate, not indefinite retention. The Phase 2 30-day statement is therefore historical/superseded and must not be used as the current implementation requirement. The original source record is preserved unchanged for provenance.
+
+
+## Additional early Core, Browser and Offline source snapshots — 2026-12-12
+
+| Central path | Source branch / path | Source blob SHA | Treatment |
+|---|---|---|---|
+| 90_ARCHIVE/LEGACY_CORE_PLAN_PRE_CORE_0.1.9.md | legacy/pre-core-0.1.9: docs/CORE_PLAN.md | 8625b5e4c19b1ef99aed0425976c3f73e4e7863d | Pre-rewrite Core plan; superseded by current Core plan and owner decisions |
+| 90_ARCHIVE/LEGACY_RAIN_BROWSER_MASTER_PLAN_PHASE1_DRAFT.md | phase1/product-requirements-draft-20261208: docs/RAIN_BROWSER_MASTER_PLAN.md | f0e9d5ab807bdb016a54d6a01aecc913452efdff | Early 1.0.0 Greenfield product draft; later subject plans and owner decisions take precedence |
+| 90_ARCHIVE/LEGACY_PHASE2_VIDEO_OFFLINE_FOUNDATION_FULL.md | phase2/video-offline-foundation: docs/PHASE2_VIDEO_OFFLINE_FOUNDATION.md | ecf412663cd6ac8302b8532881b1a0a9dedb9116 | Full historical Phase 2 foundation source; contains the superseded 30-day retention rule |
+
+These three distinct source blobs were not byte-identical to the existing hub copies and are now preserved unchanged as historical records.

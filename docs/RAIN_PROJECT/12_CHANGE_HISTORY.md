@@ -35,3 +35,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Resolved the old 30-day Offline retention statement against the current Owner Decision of approximately 24 hours where appropriate | 02_OWNER_DECISIONS.md versus PHASE2_VIDEO_OFFLINE_FOUNDATION.md | Preserved the old Phase 2 document unchanged and made the current precedence explicit in the Player/Offline README and source register |
+
+
+| 2026-12-12 | Preserved three distinct early source documents found during the 131-branch comparison: pre-Core 0.1.9 plan, Phase 1 Greenfield product draft and full Phase 2 Offline foundation | legacy/pre-core-0.1.9, phase1/product-requirements-draft-20261208 and phase2/video-offline-foundation | Added 3 historical Markdown records; hub now has 142 Markdown files and 2 TXT reports; old 30-day retention rule explicitly superseded |

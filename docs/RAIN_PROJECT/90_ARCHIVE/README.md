@@ -38,3 +38,10 @@ Additional 0.1.7 branch snapshots are preserved in BRANCH_VARIANTS. They are his
 - LEGACY_PHASE6_VERIFICATION_CHECKLIST_PREUPDATE_20261204.md — historical pre-update device acceptance checklist; its old version gates are not current.
 - LEGACY_CORE_PLAN_CONTINUITY_20261211.md — historical Core plan snapshot; use current Core documents and owner decisions.
 - LEGACY_RAIN_BROWSER_PLAN_V3_PRIVATE_BROWSING_20261126.md — historical private-browsing product plan.
+
+
+## Additional early source records
+
+- LEGACY_CORE_PLAN_PRE_CORE_0.1.9.md — pre-rewrite Core plan; current Core plan and Owner Decisions supersede it.
+- LEGACY_RAIN_BROWSER_MASTER_PLAN_PHASE1_DRAFT.md — early Greenfield product draft; later approved decisions and subject plans take precedence.
+- LEGACY_PHASE2_VIDEO_OFFLINE_FOUNDATION_FULL.md — full historical foundation source. Its 30-day retention rule is superseded by the approximately 24-hour current owner policy.
