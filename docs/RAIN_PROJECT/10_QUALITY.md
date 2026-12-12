@@ -461,3 +461,68 @@ The following remain required evidence before the corresponding implementation c
 - HLS/manifest is out of initial scope; no acceptance test or support claim should be added unless separately approved.
 
 These tests are NOT RUN by the act of Owner approval. B2 implementation may proceed from the accepted architecture subject to the relevant roadmap dependencies and the mandatory B6 N4/N6/N9 gates.
+
+
+## 15. B3 Engine & Android Runtime Foundation — Test and Evidence Plan
+
+The detailed B3 scope and requirements are defined in 04_BROWSER.md §17. These test IDs are mandatory acceptance checks for B3 implementation. Listing an ID does not mean the test exists or has passed. Every result must identify the exact tested commit, command, workflow/run URL, environment/device, result and retained artifact.
+
+### 15.1 Native provenance and reproducibility
+
+| Test ID | Area | Minimum assertion | Evidence |
+|---|---|---|---|
+| B3-NATIVE-001 | Baseline pinning | Exact base/head SHA, toolchain, NDK/CMake/compiler, ABI, SDK and device/emulator are recorded | Baseline manifest |
+| B3-NATIVE-002 | Dependency provenance | Native headers/libraries, source revision, license/notices and transitive dependencies are traceable; unapproved candidates are not linked into app artifacts | Dependency/provenance report |
+| B3-NATIVE-003 | Reproducible build/link | INSEE and SINGTO harnesses build/link from documented commands on declared ARM64 environment | CI logs, artifact hashes, linker inputs |
+| B3-NATIVE-004 | ABI/symbol closure | No missing symbols, unexpected ABI, duplicate native runtime or undeclared native library load | Linker/load report |
+
+### 15.2 INSEE runtime
+
+| Test ID | Area | Minimum assertion | Evidence |
+|---|---|---|---|
+| B3-INSEE-001 | Owner thread | Runtime/context/global/realm operations execute only on the dedicated owner thread | Thread assertions and instrumentation log |
+| B3-INSEE-002 | Initialization | Runtime initialization succeeds or the known failure is deterministically reproduced; no silent fallback | Android runtime log |
+| B3-INSEE-003 | Global/Realm lifecycle | Create/use/destroy lifecycle is ordered, same-thread and repeatable | Lifecycle trace |
+| B3-INSEE-004 | Evaluate smoke | Fixed local script returns the expected deterministic result without network or browser APIs | Script/result artifact |
+| B3-INSEE-005 | Exception/cancel/timeout | Script exception, interruption, cancellation and timeout produce bounded sanitized outcomes | Unit + Android tests |
+| B3-INSEE-006 | Shutdown/late callback | Repeated shutdown is safe; no callback from a closed runtime or stale generation is delivered | Android lifecycle test |
+| B3-INSEE-007 | Crash diagnosis | Global/Realm SIGSEGV has a minimal reproducer, symbolized stack and root-cause report; unresolved cause blocks B3 runtime acceptance | Crash artifact and diagnosis |
+
+### 15.3 SINGTO Android smoke
+
+| Test ID | Area | Minimum assertion | Evidence |
+|---|---|---|---|
+| B3-SINGTO-001 | Backend provenance | Backend revision, license/notices, generated code, dependency closure and feature configuration are recorded | Provenance manifest |
+| B3-SINGTO-002 | Android initialization | Declared backend initializes on the target ARM64 Android environment and shuts down cleanly using a deterministic synthetic scene | Device log and smoke result |
+| B3-SINGTO-003 | Capability boundary | Unsupported surface/configuration is reported explicitly; no implicit fallback is represented as native backend success | Capability report |
+
+B3-SINGTO smoke is not N6. Pixel correctness, full frame readback, viewport resize and end-to-end PFD transport remain B6 N6 acceptance.
+
+### 15.4 Renderer process and IPC
+
+| Test ID | Area | Minimum assertion | Evidence |
+|---|---|---|---|
+| B3-IPC-001 | Process isolation | Renderer is in a separate process and lacks direct network, credentials, Core registry and persistent-storage authority | Android manifest/process inspection and instrumentation |
+| B3-IPC-002 | Protocol handshake | Compatible major/minor versions negotiate; unsupported major versions fail closed | Unit + Android tests |
+| B3-IPC-003 | Identity/generation | Wrong session, stale renderer generation and stale request correlation are rejected | Unit + Android tests |
+| B3-IPC-004 | Sequence/replay | Duplicate, replayed or out-of-order sequence values are rejected | Protocol tests |
+| B3-IPC-005 | Payload bounds | Oversized/malformed messages are rejected before allocation/work exceeds configured limits | Boundary/fuzz tests |
+| B3-IPC-006 | Cancellation/deadline | Cancellation is idempotent; expired work cannot publish late success | Unit + Android tests |
+| B3-IPC-007 | Backpressure | Outstanding requests, callbacks and frame queues remain within documented bounds under a slow/disconnected consumer | Stress instrumentation |
+| B3-IPC-008 | Binder/process death | Host survives Renderer death; old callbacks are rejected; restart is bounded and receives a new generation | Android instrumentation |
+| B3-IPC-009 | Descriptor lifecycle | Read/write failure, cancellation, consumer/provider death and repeated close release each descriptor/stream exactly once | Android leak/lifecycle test |
+| B3-IPC-010 | Secret exclusion | URL secrets, Cookie, Authorization, Token, Referer and raw headers do not enter Core, IPC diagnostics or ordinary logs | Sentinel scan/security test |
+
+### 15.5 B3 acceptance evidence bundle
+
+A B3 evidence bundle must contain:
+- Exact repository, branch, base SHA and tested head SHA.
+- Toolchain, NDK/CMake/compiler, ABI, SDK levels and named Android device/emulator environment.
+- Native source/library provenance, license/notices, generated-code and dependency-closure report.
+- Reproducible commands and exact workflow/run URLs for build, link, runtime, unit and instrumentation tests.
+- Machine-readable test result summary mapped to every B3 test ID, including PASS/FAIL/NOT RUN/BLOCKED.
+- Symbolized native crash logs and root-cause report for the prior INSEE Global/Realm SIGSEGV.
+- Renderer process declaration, IPC protocol version, configured message/queue/resource bounds and lifecycle/leak artifacts.
+- Explicit statement that B3 smoke does not close B6 N4/N6/N9 and does not establish production Browser compatibility.
+
+**Acceptance rule:** B3 cannot be marked COMPLETE while a required B3 runtime, process-isolation or Android lifecycle test is BLOCKED/NOT RUN. N4, N6 and N9 remain independent mandatory B6 gates; a B3 PASS never substitutes for them.
