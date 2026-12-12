@@ -346,3 +346,19 @@ For each test, record exact source SHA, test name, environment, expected result,
 ### 14.2 Additional Owner decision gate
 
 B2 review must explicitly decide the private-browsing download policy: whether user-confirmed downloads from private tabs are allowed and which task metadata may persist after private-session teardown. Until accepted, implementation must not infer persistence behavior from normal-profile rules. Asset repository ownership, process topology/transport, generic Core capability invocation, retry/concurrency policy and manifest subset remain OPEN as listed in 04_BROWSER.md §16.17.
+
+
+### 14.3 Typed contract and error-mapping acceptance
+
+Before B2 closeout, verify:
+- Request/response envelopes are typed, versioned, correlated and bounded; no arbitrary maps, URLs, raw paths, headers or credentials.
+- Unknown contract versions/operations/enums and malformed/oversized payloads fail closed with stable typed errors.
+- Provider registration/removal/replacement, in-flight cancellation, deadlines and lease release are lifecycle-safe.
+- Every SourceErrorCode maps to a deterministic Downloader outcome without overriding newer user intent or task-attempt generation.
+- Late/stale callbacks are rejected using correlation, attempt generation and provider generation.
+- Retry disposition is bounded; permission/security denials never trigger credential collection or policy downgrade.
+- Raw exceptions, stack traces, server bodies, signed URLs and secrets are absent from Core events, user-visible messages and persisted diagnostics.
+- Compatibility tests cover supported-version matrix, additive evolution and breaking-version rejection.
+- Numeric payload, stream, child-count and timeout limits are measured and Owner-reviewed rather than guessed.
+
+The proposed contract shapes, error table and lifecycle rules are in 04_BROWSER.md §§16.18–16.20. They remain proposals until Owner acceptance.
