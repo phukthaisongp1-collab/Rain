@@ -10,7 +10,8 @@
 - รองรับ HTML, DOM, CSS, Layout, JavaScript, Fonts, Rendering และ Web APIs ตาม Compatibility Profile
 - มี Homepage, address/search UI, menus และ settings ที่ใช้งานได้จริง
 - รองรับภาษาไทย, Unicode, scrolling, touch, input และ accessibility
-- เชื่อม Downloader/Player/Offline ในอนาคตผ่าน Core contracts/events เท่านั้น
+- พัฒนา Media Detection และ Downloader ควบคู่กับ Browser ตาม dependency; เชื่อม Browser/Downloader/Player/Offline ผ่าน Core contracts/events เท่านั้น
+- ตรวจจับสื่อในเบื้องหลังโดยไม่รบกวนการท่องเว็บ; เปิด Media Selection Panel เฉพาะเมื่อผู้ใช้กดปุ่มดาวน์โหลด และต้องให้ผู้ใช้เลือก/ยืนยันก่อน enqueue
 - RAIN ไม่ต้องมี Web Server ของตนเอง; เว็บไซต์เชื่อมต่อ Origin Server ตามปกติ
 
 ## 2. ขอบเขตเจ้าของระบบ
@@ -38,9 +39,9 @@ RAIN เป็นเจ้าของ HTML parsing/document construction, DOM t
 
 WebRender/SWGL หรือ backend อื่นเป็นเพียง candidate rendering backend ไม่ใช่สิ่งทดแทน RAIN-owned HTML/DOM/CSS/layout โดยอัตโนมัติ ต้องผ่าน Android render/readback, pixel correctness, PFD transport, license และ security gates ก่อนใช้จริง
 
-## 4. Firefox ZIP — Reference Study Policy
+## 4. Reference Study Policy — Firefox ZIP + RAIN-Research-Full.zip
 
-Firefox ZIP ที่ Owner จัดเตรียมเป็นแหล่งอ้างอิงสำหรับการศึกษา ต้องตรวจและบันทึกผลอย่างเป็นระบบ:
+Firefox ZIP และ `RAIN-Research-Full.zip` ที่ Owner จัดเตรียมเป็นแหล่งอ้างอิงหลักสำหรับการศึกษา ต้องตรวจและบันทึกผลอย่างเป็นระบบ โดย Firefox ใช้ศึกษา Browser Engine/Web Platform/Architecture และ RAIN-Research-Full ใช้ศึกษาแอปตัวอย่างทั้ง Browser, Engine integration, Media Detection, Downloader, Player และการเชื่อมต่อ:
 
 1. ZIP inventory, checksum, version/commit provenance และ directory/module map
 2. Browser UI: homepage, address bar, tabs, menus, settings, history, bookmarks, private mode
@@ -55,7 +56,7 @@ Firefox ZIP ที่ Owner จัดเตรียมเป็นแหล่�
 
 แต่ละ finding ต้องระบุ path/file หรือ subsystem, สิ่งที่ยืนยันได้, test/reference, ประโยชน์ต่อ RAIN, ข้อจำกัด และ disposition: STUDY ONLY / REIMPLEMENT / CANDIDATE FOR REVIEW / REJECTED / APPROVED FOR USE
 
-ห้ามอ้างว่าศึกษาครบหาก inventory/coverage ยังไม่ครบ การศึกษาจาก ZIP ไม่อนุมัติ source import โดยอัตโนมัติ
+ห้ามอ้างว่าศึกษาครบหาก inventory/coverage ของทั้งสอง ZIP ยังไม่ครบ การศึกษาจาก ZIP ไม่อนุมัติ source import โดยอัตโนมัติ
 
 ข้อห้าม: ห้ามคัดลอก Firefox ทั้งชุดหรือ embed GeckoView, complete Gecko/libxul หรือ Fenix; ห้ามนำ branding/logo/product assets หรือ decompiled APK code มาใช้; ห้าม cherry-pick/import source หรือ dependency โดยไม่มีการตรวจ pinned provenance, license/notices, generated sources, dependency/build closure, security, Android/ARM64 integration และ Owner approval แยก
 
@@ -96,34 +97,42 @@ HTML, DOM, CSS, layout, paint/raster/compositing, JavaScript, events, timers, mi
 ### 6.7 Media & Accessibility
 Media metadata ที่ผูก origin/tab/page, Player handoff ผ่าน Core contract, accessibility tree/semantics, focus, keyboard navigation, text scaling และ Android accessibility services; unsupported/protected media ต้อง fail closed
 
-## 7. Roadmap และ Phase acceptance
+## 7. Roadmap B0–B14 และ Phase acceptance — Browser + Downloader
 
-Roadmap B0–B14 เป็นกรอบระดับหลักที่กำหนดเป้าหมาย ขอบเขต ลำดับ และจุดสิ้นสุดของ Browser project เพื่อป้องกัน scope creep โดยคงเป้าหมายหลักของแต่ละ B ตามตารางด้านล่างไว้ สถานะ DONE เดิมของ B0–B5 หมายถึงขอบเขตเดิมเท่านั้น ไม่ได้แปลว่า product capabilities ทั้งหมดเสร็จ
+Roadmap นี้เป็นกรอบระดับหลักร่วมของ Browser และ Downloader ตั้งแต่ B0 ถึง B14 โดยทั้งสอง workstreams ต้องศึกษาและพัฒนาควบคู่กันตาม dependency ไม่ใช่ทำ Browser ให้เสร็จทั้งหมดแล้วค่อยเริ่ม Downloader แต่ละ Phase ต้องมีผลส่งมอบและ Exit criteria ชัดเจน; B14 เป็นจุดสิ้นสุดของ Roadmap นี้
 
-**การวางแผนมี 2 ระดับและต้องแยกจากกัน:**
-- **แผนระดับหลัก:** Roadmap B0–B14 ระบุไว้ล่วงหน้าเพื่อเป็นกรอบควบคุมโครงการและไม่ขยายงานไปเรื่อย ๆ
-- **แผนระดับละเอียด:** ไม่จัดทำรายละเอียดเชิงลึกของทุก B ล่วงหน้า แต่ให้ B ปัจจุบันวิเคราะห์ผลลัพธ์จริงและจัดทำแผนละเอียดสำหรับ B ถัดไปเพียงหนึ่ง Phase เท่านั้น ก่อนปิด B ปัจจุบัน
+**การวางแผนสองระดับ**
+- แผนระดับหลัก: B0–B14 ระบุเป้าหมายและจุดสิ้นสุดไว้ล่วงหน้าเพื่อควบคุม scope
+- แผนละเอียด: B0 วางแผน B1, B1 วางแผน B2 ต่อเนื่องทีละ Phase จน B13 วางแผน B14; ห้ามวางแผนละเอียดข้าม B
+- ปิด Phase ได้เมื่อผลงาน, tests, evidence และแผนละเอียดของ Phase ถัดไปครบตามเกณฑ์
+- งานที่ค้นพบแต่ไม่จำเป็นต่อ Product Goal ให้เป็น deferred/future scope ไม่เพิ่มเข้า Roadmap โดยอัตโนมัติ
 
 | Phase | ขอบเขตและผลส่งมอบ | Exit criteria |
 |---|---|---|
-| B0 — Product Direction | เป้าหมาย, constraints, product scope, non-goals และแผน B1 อย่างละเอียด | Owner-confirmed scope/invariants และ B1 plan พร้อมเริ่ม |
+| B0 — Product Direction & Baseline | ยืนยัน Browser + Downloader product goal, invariants, reference inputs, non-goals, dependency map และ detailed plan ของ B1 | Owner-confirmed scope; B1 study plan, inventory method และ evidence template พร้อม |
+| B1 — Dual Reference Study | ศึกษา Firefox ZIP และ RAIN-Research-Full.zip อย่างละเอียด: Browser/Engine, Android integration, media detection/extraction, selection UI, Downloader, Player, storage, tests และ security | Inventory/checksum/provenance, subsystem map, coverage matrix, source findings, unknowns, risks และ reuse disposition ครบทั้งสอง ZIP; B2 plan พร้อม |
+| B2 — Integrated System Architecture | ออกแบบ Browser Engine, Media Detection, Candidate model, Selection UI, Downloader queue/engines, Player handoff และ Core contracts/events; กำหนด ownership/security/data flow | Architecture/sequence/state diagrams, contracts, threat model, dependencies และ test strategy ผ่าน review; ไม่มี feature-to-feature direct dependency |
+| B3 — Engine & Android Runtime Foundation | วางรากฐาน INSEE JavaScript Engine, SINGTO Rendering Engine, Android host/renderer boundary, process/IPC และ resource lifecycle | Build/link/runtime harness และ IPC/lifecycle tests ผ่านตาม scope; unknowns และ native gates ระบุชัด |
+| B4 — Web Platform Foundation | HTML parsing, DOM, CSS parsing/cascade, JavaScript event loop/Web APIs subset และ resource interfaces | Declared support profile, parser/DOM/CSS/JS regression suites ผ่านในขอบเขตที่ประกาศ |
+| B5 — Layout & Rendering Foundation | Layout, text shaping, Thai/Unicode, viewport, paint/raster/frame output, resize/scroll/input baseline | Visual/readback/pixel tests ผ่านบน declared environments; prototype แยกจาก production acceptance |
+| B6 — Native Runtime Readiness | ปิด INSEE Android runtime และ SINGTO Android rendering/readback/PFD gates รวม N9 | N4, N6, required regression/security/resource tests และ N9 ผ่านบน compatible exact heads พร้อม Owner acceptance |
+| B7 — Integrated Browser Runtime & Network | รวม Engine กับ Browser Host, navigation/page lifecycle, HTTP(S), TLS, redirects, subresources, cancellation และ provenance | เปิดเว็บจริงใน RAIN ได้ตาม compatibility profile; network/security/lifecycle tests ผ่าน |
+| B8 — Background Media Detection | ตรวจจับ media/resource candidates ระหว่างใช้งานเว็บ, associate tab/page/origin, deduplicate, classify supported/protected/unknown และเก็บ candidate state โดยไม่รบกวน UI | Detection ไม่เปิด dialog เอง, ไม่มี duplicate/stale candidate, provenance/security tests ผ่าน และปุ่มเรียก panel ได้ |
+| B9 — Media Extraction & User Selection | วิเคราะห์ candidate/variants/quality/format/size/duration เมื่อทราบ; Media Selection Panel แสดงรายการ, thumbnail เมื่อมี, rename, select item/select all, close/download | Panel เปิดเฉพาะ user action; metadata ระบุ unknown เมื่อไม่มีหลักฐาน; user selection/confirmation ก่อน enqueue; stale/unsupported/protected candidates fail closed |
+| B10 — Downloader Engine & Queue | Direct transfer, authorized request context, HTTP Range/resume, HLS subset ที่ผ่าน feasibility, queue, progress, pause/resume/retry/cancel, background lifecycle, staging/validation/file management | State machine transactional; transfer/recovery/integrity/security tests ผ่าน; READY หลัง validation เท่านั้น; generic file/APK download ไม่ regression |
+| B11 — Browser Product UI & Controls | Homepage, address/search, tabs, navigation controls, history, bookmarks, settings, permissions, download entry point และ browser menus | UI actions ทำงานจริง, preferences/session persistence ตาม policy, accessibility/lifecycle tests ผ่าน |
+| B12 — Player & Offline Integration | Shared Player สำหรับ Online/Offline, validated handoff จาก Downloader, file library/offline save, retention policy และ Core event integration | Playback/first-frame, failed-handoff recovery, file validation, Offline lifecycle/retention และ cross-module contract tests ผ่าน |
+| B13 — Compatibility, Stability, Security & Performance | Real-site matrix, media-source matrix, download format/protocol matrix, long session, crash/recovery, memory/CPU/frame/transfer performance และ security regression | Coverage และ known limitations วัดได้; critical security/data-isolation issues ไม่มี; performance thresholds ต้องมี Owner approval |
+| B14 — RAIN Browser + Downloader Product Acceptance | End-to-end Browser → Detection → Selection → Queue → Transfer → Validation → Player/Offline; physical Android acceptance, regression, security และ final report | Mandatory criteria ใน 10_QUALITY.md ผ่านบน integrated RAIN exact commit, physical-device smoke ผ่าน, evidence ครบ และ Owner acceptance |
 
-| B1 — Firefox & Chrome Comparative Study | ศึกษา Firefox ZIP และ Chrome/Chromium อย่างละเอียด เปรียบเทียบ architecture/engine, features/behavior, UI/UX, security, tests และ source/license disposition | Comparative study matrix มี provenance, coverage, path/evidence, findings, gaps และ disposition |
-| B2 — RAIN Architecture | subsystem ownership, interfaces, process/IPC, lifecycle, security, compatibility profile, test plan | Architecture review ผ่าน; ownership/security boundary ชัดเจน |
-| B3 — Renderer Bootstrap | isolated bootstrap, IPC foundation, HTML parser proof | Exact-head bootstrap/IPC/parser tests ผ่าน; ระบุ prototype |
-| B4 — CSS Foundation | CSS parser/cascade/style subset และ regression corpus | Supported CSS profile และ parser/style tests ผ่าน |
-| B5 — Layout & Frame Prototype | static layout, Thai text baseline, software raster/frame/PFD prototype | Prototype visual/readback tests ผ่านใน scope; ไม่อ้าง production |
-| B6 — Native Runtime Readiness | ปิด N4/N6 และรวม N9 | N4, N6, regressions/security/performance และ N9 ผ่าน พร้อม Owner acceptance |
-| B7 — Integrated Web Platform | production-directed INSEE/SINGTO, DOM/WebIDL, event loop, HTML/CSS/layout/render lifecycle | Engine integrated ใน RAIN app; approved web-platform tests pass |
-| B8 — Network & Resource Loading | Host NetworkBroker, HTTP(S), redirects, same-origin subresources, cache policy, cancellation/failure | Real-site resource loading ผ่านใน RAIN; network/security tests pass |
-| B9 — Navigation & Tabs | address/search, URL resolution, back/forward/reload, tabs, tab lifecycle, page loading/error | End-to-end navigation/tab/session tests pass |
-| B10 — Storage, Profiles & Security | cookies/storage policy, history/bookmarks persistence, private profile, permissions, origin/process isolation | Data isolation, private cleanup, permission/security tests pass |
-| B11 — Browser UI & Product Controls | homepage, menus, settings, tab switcher, history/bookmarks UI, loading/error indicators | UI actions ใช้งานจริงครบ; lifecycle recreation tests pass |
-| B12 — Media, Input & Accessibility | media integration/handoff, keyboard/touch/forms, accessibility, Thai/fonts/Unicode | Accessibility, input, text and media integration tests pass |
-| B13 — Compatibility, Stability & Performance | compatibility profile expansion, real-site matrix, crash/recovery, memory/performance profiling | Compatibility matrix และ thresholds ที่อนุมัติแล้วผ่านบนอุปกรณ์ที่ระบุ |
-| B14 — Browser Product Acceptance | end-to-end, security review, regression, device acceptance, readiness report | Mandatory criteria ใน 10_QUALITY.md ผ่าน พร้อม exact evidence และ Owner acceptance |
-
-Phase order อาจทำงานคู่ขนานได้เฉพาะเมื่อ dependencies/ownership อนุญาต; B6 เป็น mandatory gate ก่อน production-directed Engine integration. B7–B14 ห้ามปิดจาก prototype evidence หรือ build-only CI
+**Dependency และ execution rules**
+- Browser, Detection และ Downloader ทำงานคู่ขนานได้ภายใน Phase เมื่อ interfaces/provenance/ownership พร้อม; ห้ามข้าม required dependency หรือ native readiness gate
+- B6 เป็น mandatory gate ก่อน production-directed integrated Engine runtime
+- Detection เป็น background-only; ห้ามเปิด selection panel หรือเริ่ม download อัตโนมัติ
+- Downloader logic และ queue อยู่ใน Downloader feature เท่านั้น; Core เป็น thin contract/event hub และไม่รู้จัก module list
+- Browser/Downloader/Player/Offline ห้ามเรียกกันโดยตรง; ใช้ Core contracts/events และห้ามส่ง Cookie, Authorization, Token, Referer หรือ raw request headers ใน Core payload
+- ไม่ bypass DRM, paywall, authentication หรือ access control; protected/unsupported content ต้อง fail closed
+- B7–B14 ห้ามปิดด้วย prototype/build-only evidence
 
 ## 8. Native feasibility gates — historical evidence
 
