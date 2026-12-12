@@ -853,3 +853,37 @@ The Owner has confirmed the available development/test equipment:
 - If a test cannot be run with the available equipment, report it as BLOCKED / NOT RUN with the exact reason and required evidence. Do not waive, weaken or silently replace its acceptance criteria.
 
 This constraint changes the execution approach only. It does not change Browser architecture, B3/B6 scope, N4/N6/N9 gates, security requirements, CI/CD quality gates or physical-device acceptance requirements.
+
+## 18. Phone-only Browser execution plan — 2026-12-13
+
+This section defines how B3–B14 are executed under the Owner's single-Android-phone + Termux environment. It changes execution logistics only; the B0–B14 roadmap, architecture, security invariants, Native Gates and acceptance criteria remain unchanged.
+
+### 18.1 Common execution rules
+- Use Termux for repository work, scripts, supported builds and on-device diagnostics where the required toolchain is available and reproducible.
+- Use GitHub Actions for remote builds, static checks, host tests and CI workloads that cannot reasonably run in Termux. Pin toolchains and record exact source SHA, workflow/run ID, commands, logs and outputs.
+- A remote compile/link result is CI evidence only. It does not prove Android loading, JNI behavior, process lifecycle, rendering, network behavior or product acceptance.
+- Any remote-built executable/library needed on the phone requires a separately approved, license-compliant delivery path and SHA-256/integrity verification. No public or private artifact upload is implicitly approved.
+- If a mandatory test cannot be run, record BLOCKED / NOT RUN, exact blocker, missing prerequisite and retained gate. Do not substitute a weaker test or claim completion.
+- Preserve all existing B6 N4/N6/N9 Native Gates and physical-device acceptance requirements.
+
+### 18.2 Phase-specific execution mapping
+| Phase | Termux / phone work | Remote CI work | Physical-device evidence that remains mandatory |
+|---|---|---|---|
+| B3 Engine & Android Runtime Foundation | Run approved diagnostics and inspect device ABI/API/runtime details; build locally only if toolchain and resources support it | Reproducible ARM64 native build, compile/link, ELF/config inspection, host-side harness checks | INSEE JSAPI runtime, SINGTO Android render/readback/PFD, lifecycle and device-specific behavior required by B3/N4/N6 |
+| B4 Web Platform Foundation | Run parser/runtime diagnostics and supported corpus tools | Parser differential tests, DOM/CSS/JS unit and conformance subsets, static checks | Android integration, Unicode/Thai text, input/event/runtime behavior where acceptance requires actual Android |
+| B5 Layout & Rendering Foundation | Run device-side rendering diagnostics and capture approved test evidence | Layout/style unit tests, deterministic scene tests, image/pixel comparison tooling where supported | Real Android rendering, font shaping, scrolling, viewport, raster/readback and PFD behavior |
+| B6 Native Runtime Readiness | Execute approved native smoke tests on the phone | Reproducible native build, symbol/ABI/dependency and static security checks | N4 INSEE runtime, N6 SINGTO render/readback and N9 combined gate; none may be waived |
+| B7 Integrated Browser Runtime & Network | Run browser/runtime diagnostics and inspect network behavior on device | Host tests, protocol/parser tests, static security checks and reproducible builds | Real Android navigation, TLS, redirects, origin policy, renderer isolation and lifecycle |
+| B8 Background Media Detection | Exercise detection against real pages on the phone without opening UI automatically | Unit/security tests for candidate parsing, deduplication, origin binding and event contracts | Device evidence that detection does not interrupt browsing or enqueue downloads |
+| B9 Media Extraction & User Selection | Exercise user-opened selection panel and explicit confirmation on device | Contract/state-machine tests, stale-handle and authorization negative tests | Physical UI flow proving no task exists before explicit confirmation and no protected/access-controlled bypass |
+| B10 Downloader Engine & Queue | Test approved transfers, cancellation, resume, storage and file validation on device | Queue/state-machine, range/integrity, concurrency and failure-injection tests | Real Android network/storage/lifecycle transfer evidence and validated output inspection |
+| B11 Browser Product UI & Controls | Test touch, keyboard, tabs, menus, settings, accessibility and Thai input on device | UI logic/unit tests and build checks supported by CI | Actual Android UI behavior, layout, input and accessibility evidence |
+| B12 Player & Offline Integration | Test authorized asset lease, playback and explicit Offline save/retention on device | Contract, ownership, lease and repository tests | Real device playback, storage, teardown and integration behavior |
+| B13 Compatibility, Stability, Security & Performance | Run supported stress, crash/recovery, memory and performance diagnostics on device | Regression, fuzz/property, static security and repeatable benchmark suites | Device-specific stability, rendering, memory, lifecycle, security and performance acceptance |
+| B14 Browser + Downloader Product Acceptance | Execute the approved end-to-end acceptance checklist on the phone | Full required CI matrix and evidence aggregation | End-to-end real-device Browser → candidate → user confirmation → Downloader → validation, plus required integration acceptance |
+
+### 18.3 B3 current execution blocker
+The INSEE diagnostic harness CI build/link and ELF inspection passed in Run #8 (49032792307, source commit e3d014a966387ceef447871f1e010937fa3140c1). This is not Android runtime evidence. The harness has not been executed on the Owner's phone; the negative/corrected runtime probes and SIGSEGV root-cause confirmation remain NOT RUN / OPEN. The remote-built executable and matching libraries have no approved delivery path at this record, and Mozilla license/provenance closure remains open. Do not upload or distribute artifacts until the separate policy and approval requirements are satisfied.
+
+### 18.4 Phase execution checklist
+Before starting each phase, prepare a phase-specific checklist containing: source SHA, Termux commands and supported packages, CI workflow/toolchain, device ABI/API, required runtime tests, artifact provenance/transfer requirements, exact evidence locations, and BLOCKED criteria. Detailed planning remains progressive: prepare the next phase only after the current phase's acceptance/closeout.
