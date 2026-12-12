@@ -1,6 +1,6 @@
 # RAIN Browser — Mozilla Source Reuse Manifest
 
-- Status: research and architecture evidence only; **no source import or new dependency is approved by this document**. B1 candidate build/test evidence is recorded in §15; INSEE source-license provenance remains open.
+- Status: B1 research and source disposition **DONE**; research evidence only. **No source import, binary redistribution or new dependency is approved by this document.** The SIX ISO-4217 input is explicitly excluded from production reuse pending written permission or a separately approved licensed replacement.
 - Official source repository: https://github.com/mozilla-firefox/firefox
 - Pinned source snapshot: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
 - Audit date: 2026-12-11
@@ -443,3 +443,19 @@ Artifact evidence:
 Follow-up commit: `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`. Native Engine Feasibility Run #64 is the required verification of that correction.
 
 **B1 remains DOING.** The compiled source inventory still reports one `ISO-4217-DATA/REVIEW` source entry. Excluding the downloaded XML from reuse does not itself prove that the compiled SpiderMonkey binary can be redistributed without that generated currency data. This requires a documented, technically verified disposition before the source/license gate can close.
+
+
+## 17. B1 final disposition — Native Engine Feasibility Run #64 (2026-12-12)
+
+Native Engine Feasibility Run `48902929671` completed SUCCESS on commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`; artifact `16585726688` was downloaded and inspected.
+
+- SpiderMonkey Android ARM64 build and RAIN JSAPI embedder compile passed.
+- 2,764 compiled-source entries; zero unknown source classifications. The 131 generated Unity wrappers map to 713 unique underlying source files with zero unresolved includes.
+- Cargo closure: 67 dependencies, zero undeclared license expressions and zero license-file review entries; no Glean/Gecko crates in the jsrust closure.
+- Generated Intl audit: 16 hashed input records. The corrected CLDR 48.2 Locale output and IANA tzdata output reproduce exactly; Run #64 success confirms the audit's exact-reproduction gate for all non-excluded outputs. SIX ISO-4217 is the sole intentionally excluded/rejected input.
+
+### Binding project decision
+
+SIX Group ISO-4217 List One XML remains `UNRESOLVED/REVIEW`; no explicit redistribution grant was confirmed. RAIN therefore rejects this dataset and its generated currency output for production source reuse and redistribution unless written permission is obtained or an independently reviewed licensed replacement is approved. Do not silently replace it with CLDR or change currency behavior. The Run #64 binary/artifact contains this upstream data and is evidence-only, not approved for shipping or redistribution.
+
+**B1: DONE — research and source-reuse disposition closed.** DONE means the research and every identified candidate's accept/reject disposition are documented; it does not mean every upstream input is licensed or approved. No source import or new dependency is approved. N4, N6, N9 and B2 remain separate gates; B6 remains blocked until its own acceptance criteria are met.
