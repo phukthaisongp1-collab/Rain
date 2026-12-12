@@ -203,3 +203,40 @@ B6 ห้ามเริ่มก่อน N9 ผ่านและ Owner ยอ
 - `feature/core-build` (#105) and other open-PR source branches were not modified.
 
 **สถานะ:** งานเปลี่ยนเอกสารเก่าที่ตรวจพบใน 59 Branch เสร็จแล้วตามขอบเขตข้างต้น แต่ยังไม่ถือว่าลบ Branch หรือปิด PR เสร็จ และ Branch ที่ระบุใน 9.2 ยังคงเป็นข้อยกเว้นโดยเจตนา
+
+## 10. Browser B2 architecture closeout — 2026-12-12
+
+**สถานะ: DONE — Architecture Specification only.**
+
+การตรวจ B2 แบบละเอียดพบช่องว่างเดิมว่าเอกสาร docs/RAIN_PROJECT/04_BROWSER.md บน main มีเพียงสรุประดับสูง ขณะที่รายละเอียด B2 ฉบับปิดงานยังอยู่ใน historical commit 07587b8a8586b7a6c7723d2358debeb2748cbd4c และไฟล์ compatibility path เป็น pointer ตามกฎ MAIN ONLY
+
+### สิ่งที่ดำเนินการ
+
+- คืนรายละเอียด B2 ฉบับ final decisions/closure เข้า canonical docs/RAIN_PROJECT/04_BROWSER.md บน main โดยอ้างอิง historical §57 และคงขอบเขตที่ได้รับการยืนยัน
+- บันทึก Host/isolated Renderer topology, AIDL v1/PFD contract, INSEE lifecycle, SINGTO rendering/readback, parser/CSS/layout disposition, broker/security boundaries, toolchain/reproducibility, performance methodology และ verification gates
+- เพิ่มการตรวจรับ B2 รายข้อใน docs/RAIN_PROJECT/10_QUALITY.md
+- แก้ความกำกวมด้าน Network ให้สอดคล้องกับ 08_RELEASE_SECURITY.md: initial profile ใช้ HTTPS และ same-origin GET/HEAD เท่านั้น; cleartext HTTP ยังคงปิด เว้นแต่มีการอนุมัติ exception แยกต่างหาก
+- คง B2 เป็น DONE เฉพาะ architecture specification ไม่ยกระดับ N4/N6/N9 และไม่ถือเป็น production/source-import approval
+
+### หลักฐานเอกสาร
+
+| รายการ | Commit |
+|---|---|
+| Restore detailed B2 specification — 04_BROWSER.md | [b96eda8aab9b6254db5c2ad3cd75dbf7bb927b9f](https://github.com/phukthaisongp1-collab/Rain/commit/b96eda8aab9b6254db5c2ad3cd75dbf7bb927b9f) |
+| Add B2 acceptance criteria — 10_QUALITY.md | [27db464362dd2061871d7a045a096aa8e1eeb4f0](https://github.com/phukthaisongp1-collab/Rain/commit/27db464362dd2061871d7a045a096aa8e1eeb4f0) |
+
+### Verification boundary
+
+- Documentation review: PASS — final B2 section restored and acceptance criteria recorded.
+- Consistency review: PASS — cleartext HTTP remains disabled under current Security policy; B2 does not alter that policy.
+- Android build / JVM / instrumentation / physical-device tests: NOT RUN — no source code changed in this documentation closeout.
+- N4: FAILED / OPEN — Android runtime SIGSEGV remains unresolved.
+- N6: NOT PASSED — Android render/readback/PFD end-to-end proof remains outstanding.
+- N9: BLOCKED — requires N4 and N6 plus combined evidence review.
+- B6: BLOCKED — do not start until N9 passes and the required Owner acceptance/implementation authorization is obtained.
+
+No source code, Gradle, manifest, AIDL/PFD implementation, Core contracts, dependency, workflow, ABI, signing, updater, release configuration, PR state, tag or APK was changed. Open PRs were left untouched.
+
+### Next task
+
+**N4 root-cause investigation** is the next Browser Engine critical-path task. After N4 is resolved, complete N6, assemble N9 evidence, and obtain Owner acceptance before B6.
