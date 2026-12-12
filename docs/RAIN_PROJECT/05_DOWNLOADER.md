@@ -4,7 +4,7 @@
 
 Downloader รับ Media Candidate จาก Browser, ให้ผู้ใช้เลือกและยืนยัน, จัดการงานผ่าน Queue กลาง, ดาวน์โหลดด้วย Engine ที่เหมาะสม, ตรวจสอบไฟล์ และส่งต่อไป Library / Player / Offline ตาม contracts
 
-ลำดับปัจจุบันคือทำ Browser Engine ก่อน แล้วจึงพัฒนา Downloader ให้สอดคล้องกับ Core ใหม่ เอกสาร/โค้ด Downloader จาก legacy branch เป็น research/reference ไม่ใช่ production implementation ของ Greenfield module
+Downloader เป็น workstream คู่กับ Browser ตาม Roadmap B0–B14: B1 ศึกษาแอปตัวอย่างร่วมกับ Firefox, B2 ออกแบบ contracts/ownership, B8 ตรวจจับ candidate, B9 extraction/selection และ B10 transfer/queue โดยเริ่ม implementation ตาม dependency และ Native Runtime Readiness gate เท่านั้น เอกสาร/โค้ด Downloader จาก legacy branch เป็น research/reference ไม่ใช่ production implementation ของ Greenfield module
 
 ## 2. ขอบเขต
 
@@ -70,19 +70,21 @@ Queue states ขั้นต่ำ:
 
 State transitions ต้อง explicit, transactional, persisted และปฏิเสธ transition ที่ไม่ถูกต้อง Retry ต้องเป็น action ใหม่ที่ชัดเจน
 
-## 7. Phase Plan
+## 7. Phase mapping ภายใต้ Roadmap B0–B14
 
-| Phase | เนื้อหา | Gate |
+รายละเอียด capability ของ Downloader ต้องถูกวางแผนและปิดงานภายใต้ B ที่เป็นเจ้าของตาม `04_BROWSER.md`; ตารางนี้เป็น mapping ไม่ใช่ Roadmap อีกชุดและไม่เปลี่ยนกฎวางแผนทีละ B
+
+| Roadmap | Downloader responsibility | Gate |
 |---|---|---|
-| 1 | Detection → Candidate → Selection | Provenance, dedup, stale candidate, protected/unsupported classification |
-| 2 | Direct Video + authorized request context | Redirect isolation, range/resume, validation, cancellation |
-| 3 | HLS improvements | Variant/rendition selection, segment/package integrity, recovery |
-| 4 | Central Queue + UIDT | Lifecycle, persistence, concurrency, process death/reboot |
-| 5A | Direct Audio | MP3/AAC/M4A detection, byte/container validation, playback |
-| 5B | DASH/MPD | Feasibility/license/dependency/security gate ก่อน implementation |
-| 6 | End-to-end QA | Detection → Queue → Engine → Validate → Library → Player + regression |
+| B1 | ศึกษา detection/extraction/selection/queue/transfer/storage/Player จาก RAIN-Research-Full.zip | Source inventory, traceable findings, unknowns และ reuse disposition |
+| B2 | Candidate schema, provenance, authorized context, queue ownership, Core events/contracts | Architecture/security review; no feature-to-feature dependency |
+| B8 | Background detection และ candidate lifecycle | No automatic UI/transfer; dedup, provenance, stale rejection |
+| B9 | Extraction, variants/metadata และ user selection panel | Explicit user selection/confirmation before enqueue |
+| B10 | Direct/HLS transfer, queue, pause/resume/retry/cancel, background recovery, validation | End-to-end transfer, lifecycle, integrity และ security tests |
+| B12 | Validated file handoff ไป shared Player และ Offline | Playback/file validation, recovery และ contract tests |
+| B13–B14 | Compatibility, security, performance และ integrated product acceptance | Matrix/evidence/device acceptance ตาม 10_QUALITY.md |
 
-Phase 5A และ 5B แยก acceptance ได้; DASH ไม่ผ่าน feasibility ไม่ block Audio
+Direct Audio และ DASH/MPD ไม่ได้อนุมัติเป็น implementation scope โดยอัตโนมัติ; ต้องผ่าน feasibility, license, dependency, security และ B-level acceptance ก่อนเพิ่ม support.
 
 ## 8. Acceptance
 
