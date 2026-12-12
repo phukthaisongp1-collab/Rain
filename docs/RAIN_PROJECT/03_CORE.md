@@ -85,3 +85,17 @@ Debug modules A–D ใช้ทดสอบ registration, lifecycle และ f
 - Core build branch: `feature/core-build` / PR #105
 - Core integration branch: `integration/core-s1-s9` / PR #106
 - ใช้ branch/PR/CI exact head เป็นหลักฐานเมื่อจะยืนยันผล ไม่คัดลอก status snapshot เก่ามาใช้เป็นสถานะสด
+
+
+## 11. B2 typed capability contract review boundary
+
+The detailed Browser/Downloader contract proposal is maintained in `04_BROWSER.md` §§16.18–16.20. This section records only Core-level invariants; it does not add Browser or Downloader business logic to Core.
+
+- Core transports typed, versioned request/response contracts and bounded events. It does not interpret source handles, origins, media formats, transfer states or asset ownership.
+- Capability resolution is by a generic contract type/version and registered provider capability, never by hard-coded feature/module name.
+- Provider registration and invocation must be lifecycle-safe: unavailable, stopping or replaced providers return typed errors; in-flight operations receive cancellation/closure during teardown.
+- Request/response correlation, deadlines, cancellation and idempotency are explicit. No implicit global mutable request context.
+- Contract payloads must not contain URLs, signed query strings, Cookie, Authorization, Token, Referer, raw request/response headers, credentials, arbitrary exception objects or raw server error bodies.
+- Core error envelopes expose only stable contract-level codes and bounded safe diagnostics. Provider-specific exceptions are mapped before crossing the boundary.
+- Large byte streams are not event payloads. Core may broker a capability/lease request, while byte transport is handled by the provider contract selected after process-topology review.
+- Exact serialized size limits, timeout budgets, provider cardinality and retry policy remain OPEN until measured and Owner-reviewed.
