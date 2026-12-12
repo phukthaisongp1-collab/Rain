@@ -2,7 +2,7 @@
 
 - Project: RAIN Browser
 - Research branch: `feature/browser-firefox-parity`
-- Status: DOING — archive-wide audit completed; subsystem source study remains in progress
+- Status: B1 DONE — research matrix, candidate evidence and source-reuse disposition closed; implementation/runtime gates remain separate
 - Owner direction (2026-12-10): build a RAIN-owned Browser Engine with selectively reused and adapted source components from the official Mozilla Firefox repository; do not embed GeckoView or the complete Gecko engine.
 - Runtime target: on-device Android execution. RAIN does not require its own server; online pages still communicate with their origin servers.
 - No application code, Gradle files, manifest, workflows, scripts, signing, updater, or release configuration changed by this research.
@@ -1580,3 +1580,36 @@ Native Engine Feasibility Run #63 (48900659012) completed SUCCESS on commit c0db
 - The earlier 76 unknown / 133 generated count in §48.2 is superseded by Run #63; the 131 Unity wrappers are now mapped to their constituent source files.
 
 **B1 status remains DOING pending Run #64 verification and the final documented disposition of the excluded currency data.** N4, N6 and N9 remain separate gates; no production source import or B6 implementation is authorized.
+
+
+## 49. B1 final closure — Native Engine Feasibility Run #64 (2026-12-12)
+
+**B1 status: DONE — research matrix and source-reuse disposition closed.**
+
+### 49.1 Run #64 verified evidence
+
+Native Engine Feasibility Run `48902929671` completed SUCCESS on commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`; artifact `16585726688` was downloaded and inspected.
+
+- Android ARM64 SpiderMonkey build and RAIN-owned JSAPI embedder compile passed. No Android device runtime test is claimed.
+- 2,764 compiled-source entries; zero unknown source classifications. 131 generated Unity translation units map to 713 unique underlying source files with SHA-256 provenance and zero unresolved includes.
+- The 67-crate Rust closure has zero undeclared license expressions and zero license-file review entries; no Glean/Gecko crates are in the jsrust closure.
+- Generated Intl provenance has 16 hashed input records. The corrected CLDR 48.2 Locale and IANA tzdata outputs reproduce exactly. Run #64 SUCCESS confirms the audit's fail-on-mismatch rule passed for every non-excluded generated output.
+- SIX ISO-4217 is the single intentionally excluded input, not a successful reproduction or cleared license.
+
+### 49.2 Binding source-reuse disposition
+
+SIX Group ISO-4217 List One XML has no confirmed explicit redistribution grant in the reviewed evidence. RAIN rejects this input and its generated currency output for production source reuse and redistribution unless written permission is obtained or a separately researched and approved licensed replacement is provided. Do not silently substitute CLDR or change currency semantics. The Run #64 feasibility binary/artifact contains the upstream generated currency data and is evidence-only; it must not be shipped, published or redistributed.
+
+This is a completed accept/reject decision, not a legal clearance. No Mozilla source or third-party dependency is imported/approved by B1.
+
+### 49.3 B1 completion checklist
+
+- [x] Archive/container inventory and Android frontend/native-engine separation documented.
+- [x] All 14 research-matrix subsystem areas have representative source/test references, official documentation, RAIN ownership decisions and explicit residual unknowns.
+- [x] Firefox feature inventory and module ownership classification recorded.
+- [x] Candidate source/dependency/build/license evidence reviewed to the documented representative scope.
+- [x] Unity amalgamation source provenance and generated Intl per-input provenance audited.
+- [x] Every identified source-reuse issue has a disposition; SIX ISO-4217 is rejected/excluded rather than treated as licensed.
+- [x] No decompiled APK source or Firefox product asset copied into RAIN.
+
+B1 DONE closes research and source disposition only. N4 Android runtime, N6 render/readback/PFD, N9 combined B1/B2 review, B2 architecture acceptance and B6 production integration remain separate gates. No claim of production readiness or Firefox parity is made.
