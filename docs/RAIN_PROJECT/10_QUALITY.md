@@ -278,3 +278,29 @@ B2 plan is prepared in `04_BROWSER.md`. Before B2 implementation, review must ac
 
 B2 planning does not waive B6 Native Runtime Readiness (N4/N6/N9) or separate source/dependency approval.
 
+
+
+## 13. B1 Owner closeout and B2 architecture review
+
+### B1 acceptance record — 2026-12-13
+
+Owner accepted the dual-reference static research findings and the documented evidence limitations. B1 is COMPLETE for its approved research scope only.
+
+- Static archive inspection is accepted; runtime behavior is not inferred.
+- HLS segment download end-to-end and offline web-page capture remain NOT VERIFIED.
+- No source, dependency, native binary or decompiled code reuse is approved.
+- No implementation, build, workflow, PR, signing, updater or release change is authorized by this acceptance.
+
+### B2 entry and exit criteria
+
+B2 is ACTIVE for architecture review. Its detailed plan is in `04_BROWSER.md`. Before B2 can close or implementation can begin, review evidence must cover:
+
+- Module ownership and data ownership, with no feature-to-feature direct dependency.
+- Versioned, typed, bounded Core contracts/events; no Cookie, Authorization, Token, Referer, raw request headers or credentials in Core.
+- Browser-private authorized-source broker, origin binding, redirects, child resources, expiry and revocation.
+- Candidate identity, provenance, deduplication, invalidation and explicit user selection/confirmation before enqueue.
+- Downloader queue/state machine, transactional persistence, resume validation, staging and final-file validation.
+- Player/Offline handoff boundaries and retention policy.
+- Threat model, abuse cases, failure handling and contract/state-machine/security test strategy.
+
+B2 does not waive B6 Native Runtime Readiness. N4, N6 and N9 remain mandatory gates and must not be bypassed.
