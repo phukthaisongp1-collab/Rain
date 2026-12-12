@@ -4,7 +4,7 @@
 - Active implementation branch: `feature/browser-layout-renderer`
 - Native feasibility branch: `feature/browser-native-feasibility` (based on the Browser implementation snapshot)
 - Product owner: project owner
-- Current direction: RAIN-owned Browser Engine with selectively reused, audited Mozilla Firefox source components; no GeckoView or whole-engine embedding.
+- Current direction: RAIN-owned Browser Engine informed by Firefox research. Official Mozilla source components are candidates for individual review only; no source import or production dependency is approved. No GeckoView or whole-engine embedding.
 - Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
 
 **Current status authority (2026-12-12):** The Browser document index is `browser/README.md`; this file remains the canonical phase tracker. B1 and B2 are DONE at their documented research/specification scopes; N3 and N5 are build-only passes; N4 is DOING after a Termux runtime smoke failure (see §109); N6 is TODO; N7/N8 are DONE at their narrow test/documentation scopes; N9 and B6 are BLOCKED. Older dated entries are historical checkpoints, not current status.
@@ -22,11 +22,11 @@
 
 ## 1. Owner-approved target
 
-On 2026-12-09, the owner approved this direction:
+Owner-approved direction (latest reaffirmed 2026-12-10):
 - Study Firefox deeply across UI/UX, features, behavior, application architecture and engine internals.
-- Build RAIN's Browser Engine with selectively reused, audited Mozilla source components as authorized in §11.
+- Build RAIN's own Browser Engine. Official Mozilla source components may be evaluated individually, but adoption requires a separate technical, provenance, license, dependency, security and integration review plus explicit approval; no blanket source reuse is authorized.
 - Do not copy decompiled APK code, Firefox UI/product assets, branding, icons or strings.
-- Firefox is a reference for capability, behavior, system boundaries and test ideas; approved official source reuse is governed by §11.
+- Firefox is a reference for capability, behavior, system boundaries and test ideas. The supplied APK/decompilation ZIP is study material, not a source repository; source-candidate dispositions are recorded in `browser/SOURCE_REUSE_MANIFEST.md`.
 - The Engine runs on the Android device. RAIN does not need to operate its own server; online pages still connect to their origin servers.
 - The long-term target is broad Firefox-like capability, but parity must be demonstrated feature-by-feature with tests and evidence.
 
