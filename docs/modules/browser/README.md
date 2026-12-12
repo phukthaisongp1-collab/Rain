@@ -52,7 +52,7 @@ When an older dated section says DOING/TODO but a later closeout section records
 | B2 | DONE — architecture specification only | Architecture and implementation/verification specification reviewed and recorded. This is a design closeout, not runtime proof or permission to begin production integration. See `ARCHITECTURE.md` §57 and `BROWSER_PLAN.md` §107. |
 | B3 | DONE — prototype only | Isolated Renderer bootstrap/AIDL IPC and E0 parser/DOM proof of concept. Not a standards-complete HTML/DOM implementation. |
 | B4 | DONE — prototype only | Initial RAIN CSS profile and test harness. Not Stylo or Firefox CSS parity. |
-| B5 | DONE — first static-renderer prototype only | Bounded static HTML/CSS layout, software RGBA raster, PFD frame transport and Host Compose presentation. Not arbitrary-web rendering, complete CSS layout, WebRender integration or Firefox parity. Exact accepted code HEAD and CI are in `BROWSER_PLAN.md` §4/§66. |
+| B5 | DONE — first static-renderer prototype only | Bounded static HTML/CSS layout, software RGBA raster, PFD frame transport and Host Compose presentation. Not arbitrary-web rendering, complete CSS layout, WebRender integration or Firefox parity. Full acceptance belongs to exact B5 code HEAD/CI in `BROWSER_PLAN.md` §4/§66; subsequent N7 DOM-model changes have JVM/test-source evidence but no later Android 16 instrumentation rerun. Latest-branch Android regression is NOT VERIFIED. |
 | B6 | BLOCKED | Production INSEE/DOM/event-loop integration waits for N4, N6 and N9 acceptance plus explicit owner authorization. |
 | B7 | TODO | Networking, resource loader and web-platform APIs. |
 | B8 | TODO | Storage, cookies, permissions and private-profile boundaries. |
@@ -82,6 +82,19 @@ When an older dated section says DOING/TODO but a later closeout section records
 - Do not delete, silently replace or mislabel these prototypes. Any future KEEP/ADJUST/REPLACE decision must identify exact files, evidence, compatibility impact and tests.
 - WebRender/SWGL may be evaluated as a rendering backend only after N6 proof; it does not replace the layout engine.
 - No B6 production integration begins merely because B1/B2 or an individual native build gate is DONE.
+
+## 4A. B0–B5 source audit snapshot — 2026-12-12
+
+Comparison of the exact accepted B5 code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517` with `feature/browser-native-feasibility` records 273 commits ahead, 0 behind and 32 changed paths. The application-source/test delta after B5 acceptance is limited to:
+
+- `HtmlNode.kt` and `HtmlParserTest.kt`: additive namespace/template/document-mode model support and matching DOM tests for N7 adapter readiness. The E0 `HtmlParser.kt` / `HtmlTokenizer.kt` implementation remains a bounded prototype.
+- `SingtoPfdIntegrationTest.kt`: a new N6 instrumentation harness; it is not evidence of a completed N6 run.
+
+Within that post-B5 comparison, `CssEngine.kt`, `LayoutEngine.kt`, `RendererService.kt`, `RendererProcessManager.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, the AIDL v1 contracts and their B5 regression tests are unchanged. This is a source-diff statement, not a new runtime acceptance claim.
+
+B3/B4/B5 acceptance remains scoped to their exact successful commits and test runs. The later N7 DOM-model update has JVM and Android test-source compilation evidence, but the recorded N7 workflow does not execute Android 16 instrumentation or install/launch smoke. Do not describe the later integrated branch as having a fresh full B5 Android regression pass.
+
+The separate out-of-phase change groups already identified in `BROWSER_PLAN.md` §69 (Core Message Bus/debug demo, Android Build workflow allow-list, existing video probe test and `CORE_PLAN.md`) remain excluded from B0–B5 Browser acceptance and are not changed by this audit.
 
 ## 5. Fixed Browser boundaries
 
@@ -125,3 +138,4 @@ After every Browser task:
 3. Complete N6 Android render/readback/PFD proof with explicit row orientation, channel order, alpha, stride, viewport and frame-sequence checks.
 4. Reconcile N4/N6 artifacts and the current source/license manifest before N9.
 5. Keep B6 blocked until N9 passes and the owner explicitly authorizes production integration.
+6. N6 has a prepared Android instrumentation harness, but its input-path handoff is incomplete: the Rust smoke defaults to `/data/local/tmp/singto-frame.rgba`, while `SingtoPfdIntegrationTest` reads `singto-frame.rgba` from the app external-files directory. The current SINGTO workflow only builds/uploads the executable; it does not run it on Android, stage the file, or execute that instrumentation test. N6 remains TODO.
