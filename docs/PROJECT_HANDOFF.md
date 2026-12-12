@@ -89,9 +89,11 @@ Do not redo B3–B5 without evidence of a defect or owner-approved change. Their
 
 ### B0–B5 source audit result — 2026-12-12
 
-Diff from accepted B5 code HEAD `3856245f` to `feature/browser-native-feasibility` contains 32 paths. The only application source/test changes after B5 acceptance are the N7 DOM-model additions in `HtmlNode.kt` and `HtmlParserTest.kt`, plus the new N6 `SingtoPfdIntegrationTest.kt` harness. The E0 parser, B4 CSS engine, B5 layout/raster, Renderer service/process manager, frame transport/presenter and AIDL v1 contracts are unchanged in that comparison. B5 remains DONE for its accepted snapshot; full Android 16 regression of the later integrated branch is not yet evidenced.
+Diff from accepted B5 code HEAD `3856245f` to `feature/browser-native-feasibility` contains 32 paths. The only application source/test changes after B5 acceptance are the N7 DOM-model additions in `HtmlNode.kt` and `HtmlParserTest.kt`, plus the new N6 `SingtoPfdIntegrationTest.kt` harness.
 
-The separate Core Message Bus/debug demo, Android Build workflow allow-list, existing video-probe test and `CORE_PLAN.md` changes recorded in `BROWSER_PLAN.md` §69 remain outside Browser acceptance and are deliberately untouched.
+The current native branch is 549 commits ahead, 0 behind `integration/core-s1-s9`, with merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd` and 71 changed paths. The earlier 45-path audit in `BROWSER_PLAN.md` §69 is a historical snapshot of `feature/browser-layout-renderer`; the current complete inventory is §112. The E0 parser, B4 CSS engine, B5 layout/raster, Renderer service/process manager, frame transport/presenter and AIDL v1 contracts are unchanged in that comparison. B5 remains DONE for its accepted snapshot; full Android 16 regression of the later integrated branch is not yet evidenced.
+
+The five out-of-phase groups listed in `BROWSER_PLAN.md` §112.3 (Core Message Bus/test, debug demo/resources, Android Build workflow allow-list, existing video-probe test and `CORE_PLAN.md`) remain outside Browser acceptance and are deliberately untouched.
 
 
 ## Browser status reconciliation — 2026-12-12
