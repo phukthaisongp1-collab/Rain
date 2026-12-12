@@ -115,3 +115,14 @@ DASH/MPD parsing and transfer were not established in the static legacy audit. T
 - Download repair roadmap / PR #99
 - DEV-04 central queue research branch: `feature/DEV-04-central-download-queue-uidt-20261207`
 - ARC-01 and SPEC-01..06 are historical phase specs; their approved scope must be reconciled with Greenfield Core contracts before implementation.
+
+## 12. Clarification from B1 dual-reference study (2026-12-13)
+
+The earlier static-research note that mentioned HLS playlist/segment transfer must be treated as provisional. Inspection of the supplied `RAIN-Research-Full.zip` established local `.m3u8` playback and HLS-related parser/SDK references, but did **not** independently establish a complete app-owned HLS segment downloader end-to-end. Therefore:
+
+- Legacy HLS download capability: NOT VERIFIED end-to-end from the supplied archive.
+- HLS support in the Greenfield Downloader: NOT IMPLEMENTED / NOT ACCEPTED unless separately implemented and tested against an approved subset.
+- Do not infer HLS download capability from local playback support, parser references or third-party SDK classes.
+- B10 HLS scope remains conditional on feasibility, licensing/provenance, security review and end-to-end tests.
+- This correction does not change the existing prohibition on DRM, paywall, authentication or access-control bypass.
+
