@@ -67,3 +67,39 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 - PASS (BUILD) ไม่เท่ากับ PASS (RUNTIME)
 - MERGED / INTEGRATED ต้องตรวจจาก main จริง
 - DRAFT / OPEN PR ยังไม่ถือว่ารวมเข้าผลิตภัณฑ์
+
+## 8. Phone-only development execution standard — 2026-12-13
+
+ข้อกำหนดนี้แปลงข้อจำกัดอุปกรณ์ใน §5 ให้เป็นวิธีปฏิบัติกลางของทุก workstream โดยไม่เปลี่ยน architecture, scope, roadmap หรือ acceptance criteria
+
+### 8.1 Supported execution environment
+- Primary development environment: Android phone + Termux.
+- Remote execution: GitHub Actions สำหรับงาน build, static analysis, JVM/unit tests และงานที่ runner รองรับ โดยต้องบันทึก commit SHA, workflow/run ID, toolchain, command และ logs.
+- Android runtime acceptance: ใช้โทรศัพท์ Android เครื่องเดียวที่มีอยู่เป็น physical-device target.
+- ห้ามกำหนดขั้นตอนที่ต้องใช้ desktop IDE, desktop emulator, computer-attached ADB หรือ Android เครื่องที่สองเป็น prerequisite โดยไม่ขอ Owner อนุมัติและทบทวนแผนก่อน.
+
+### 8.2 Build and test classification
+ทุกงานต้องระบุชนิดหลักฐานแยกกันอย่างชัดเจน:
+1. STATIC / SOURCE: source inspection, formatting, lint, configuration และ license/provenance checks.
+2. CI / HOST: remote build, JVM/unit tests, host-side native compile/link และ automated tests ที่ไม่ต้องพึ่ง Android runtime.
+3. TERMUX / DEVICE: คำสั่งและ diagnostics ที่ทำงานบน Android เครื่องจริง.
+4. PHYSICAL RUNTIME: Android process, JNI/NDK, rendering/readback, lifecycle, network, storage, UI/touch และ behavior ที่ต้องพิสูจน์บนเครื่องจริง.
+
+ผลจากระดับหนึ่งห้ามนำไปอ้างแทนอีกระดับหนึ่ง เช่น CI build PASS ไม่ใช่ Android runtime PASS.
+
+### 8.3 Artifact and native delivery control
+- Remote-built binaries/libraries ต้องมี provenance, license/notice closure และ artifact-handling approval ก่อนส่งออกจาก runner.
+- ห้ามถือว่า private artifact upload ปลอดภัยหรือได้รับอนุญาตโดยอัตโนมัติ; public/private upload และ distribution ต้องมี approval แยกตาม policy.
+- ก่อนทดสอบไฟล์บนโทรศัพท์ ต้องตรวจชื่อไฟล์, ABI, build/source identity และ SHA-256 ให้ตรงกับ build ที่ได้รับอนุมัติ.
+- หากไม่มี transfer path ที่ได้รับอนุมัติ ให้คงงานเป็น BLOCKED / NOT RUN และระบุ prerequisite; ห้ามสร้าง workaround ด้วยการลด gate.
+
+### 8.4 Phase planning rule
+ก่อนเริ่มแต่ละ Phase ให้ทำ execution checklist ที่ระบุ:
+- งานใดทำใน Termux, งานใดทำใน CI, งานใดต้องใช้ physical runtime.
+- Toolchain/SDK/NDK/ABI และ command ที่ pin หรือบันทึกได้.
+- Input/output และหลักฐานที่ต้องเก็บ.
+- Artifact/provenance/license/transfer requirements.
+- ข้อจำกัดที่ทำให้ test อาจ BLOCKED.
+- Acceptance criteria เดิมที่ต้องคงไว้.
+
+วางแผนละเอียดครั้งละหนึ่ง Phase ตาม progressive planning rule; ห้ามตีความข้อกำหนดนี้เป็นการอนุมัติเปลี่ยนลำดับหรือ scope ของ Roadmap.
