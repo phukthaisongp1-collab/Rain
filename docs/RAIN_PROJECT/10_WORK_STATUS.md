@@ -151,3 +151,13 @@ This section supersedes earlier Browser/native status snapshots in this file whe
 - B6 remains BLOCKED. Native feasibility is not closed: N4 INSEE Android runtime still fails with a Termux SIGSEGV and root cause is not yet proven; N6 has no successful SINGTO Android render/readback/PFD round-trip evidence; N9 remains blocked. Do not infer completion from build/link-only evidence.
 - The Browser audit was a targeted static review of the named Browser documents and selected B3–B5 source/test paths. It was NOT a full character-by-character audit of every repository file, every branch, or every project workflow.
 - No PR was merged, no main branch was changed, and no application/release/signing/keystore/workflow configuration was changed by this documentation refresh.
+
+
+## Repository-wide documentation consolidation — 2026-12-12
+
+- Enumerated 131 repository branches and recursively inspected their Git trees for documentation paths.
+- Latest verified central hub tree contains 105 Markdown-family files under `docs/RAIN_PROJECT/`.
+- Unique Downloader Phase 3–6 research/spec records, Player/Offline Phase 2 branch records, and Homepage research/technical spec have been copied into their subject folders and indexed.
+- Five legacy file paths outside the hub are now pointer-only stubs; full documents are stored centrally. Root `README.md` directs readers to `00_MASTER_INDEX.md`.
+- All branch refs and HEAD SHAs are listed in `14_SOURCE_DOCUMENT_REGISTER.md`.
+- Remaining closeout limitation: same-path document versions have not all been semantically compared across all 131 branches. Keep the migration open until that version-level conflict audit is complete. Source branches/PRs remain unchanged.
