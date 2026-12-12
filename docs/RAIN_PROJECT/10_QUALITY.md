@@ -476,3 +476,17 @@ These tests are NOT RUN by the act of Owner approval. B2 implementation may proc
 - การแก้ไขที่ทำให้การตรวจเข้มงวดขึ้นหรือแก้ false positive/ข้อผิดพลาดของเครื่องมือตรวจ โดยไม่ลดการคุ้มครองเดิม ไม่ถือเป็นการลดมาตรฐาน
 - ห้ามตีความ CI PASS ว่าเป็น Product Acceptance; ทุก Phase และ Native Gate ยังคงต้องผ่าน Acceptance Criteria และมี evidence ตามข้อกำหนดของตนเอง
 
+## 16. Single-device development and test execution constraint — 2026-12-13
+
+The Owner has one Android phone with Termux and has no computer/laptop or second Android test device. Test planning and evidence collection must respect this fixed environment.
+
+- On-device commands, diagnostics and runtime tests should be runnable from Termux where technically supported.
+- Remote build/test workloads may use GitHub Actions; record exact commit SHA, workflow/run ID, toolchain, command, job result and logs.
+- Tests requiring Android runtime or physical-device behavior must run on the available phone when feasible. Do not substitute a CI build, JVM test, emulator result or static inspection for required physical-device evidence.
+- Do not assume desktop-only tools, desktop emulator access, a second device, or a computer for USB/ADB transfer.
+- A remote-built executable/library is not considered delivered to the phone until an approved transfer mechanism is defined and the exact files are integrity-verified (for example, by recorded SHA-256). No artifact upload or distribution permission is implied by this constraint.
+- Any binary/source artifact handling must independently satisfy provenance, license, notice and repository artifact policies. No public artifact publication is authorized by this section.
+- When the required test cannot be executed with the available equipment or approved transfer path, mark it BLOCKED / NOT RUN, state the missing prerequisite and retain the gate as OPEN.
+- The single-device limitation must never be used to lower or bypass approved CI/CD, security, regression, native runtime, or physical-device acceptance gates. Any proposed exception still requires prior Owner approval under §15.
+
+This section changes test execution logistics only; it does not change acceptance criteria or classify unrun tests as passed.
