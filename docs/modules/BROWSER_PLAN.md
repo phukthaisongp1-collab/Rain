@@ -3,6 +3,7 @@
 - Repository: `phukthaisongp1-collab/Rain`
 - Active implementation branch: `feature/browser-layout-renderer`
 - Native feasibility branch: `feature/browser-native-feasibility` (based on the Browser implementation snapshot)
+- Documentation alignment branch: `docs/browser-documentation-realignment-20261212`
 - Product owner: project owner
 - Current direction: RAIN-owned Browser Engine informed by Firefox research. Official Mozilla source components are candidates for individual review only; no source import or production dependency is approved. No GeckoView or whole-engine embedding.
 - Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
