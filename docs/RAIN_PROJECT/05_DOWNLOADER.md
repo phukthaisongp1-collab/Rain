@@ -174,3 +174,23 @@ A candidate is an observation bound to a page/navigation generation and may be o
 8. Queue repository is the single source of truth; engines report results and never mutate persistent state directly.
 
 The transition diagram and detailed provider/asset boundary are in 04_BROWSER.md §§16.12–16.15. Exact retry/backoff limits, concurrency and process topology remain OPEN. HLS child-resource support remains conditional on separate feasibility and end-to-end acceptance.
+
+
+## 14. Typed source errors and queue mapping — proposal for review
+
+The canonical error taxonomy is in `04_BROWSER.md` §16.19. Downloader must map provider errors into queue behavior without leaking Browser internals:
+
+| Error family | Queue behavior |
+|---|---|
+| Provider unavailable / replaced | Discard stale callback; bounded retry or FAILED according to provider recovery state |
+| Expired / stale source | NEEDS_AUTHORIZATION; require Browser revalidation or fresh candidate selection |
+| Permission / origin / destination denied | FAILED; no automatic retry or policy downgrade |
+| Timeout / transient I/O / network loss | RETRY_WAIT or WAITING_FOR_NETWORK after closing the active lease |
+| Range mismatch / source changed | RECOVERY_REQUIRED; never append uncertain bytes; clean restart or FAILED |
+| Resource limit exceeded / unsupported operation | FAILED; do not relax limits automatically |
+| User cancellation | PAUSED or CANCELED according to the explicit command; close lease and invalidate attempt |
+| Integrity failure | FAILED_CORRUPTED; staging never becomes READY |
+| Contract mismatch / invalid handle | Fail closed and record a redacted compatibility/security diagnostic |
+
+Queue state transition remains repository-owned and transactional. An incoming provider error cannot override a newer pause/cancel command or a newer attempt generation. Retry disposition is bounded and does not create infinite retries. Browser permission prompts, if needed, remain Browser-owned; Downloader must not collect credentials.
+
