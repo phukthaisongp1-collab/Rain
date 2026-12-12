@@ -12,7 +12,19 @@
 6. หากวันที่/แหล่งที่มาไม่พอจะตัดสิน ให้ระบุ UNKNOWN และหยุดถาม Owner เฉพาะจุด
 7. ข้อกำหนดคุ้มครองด้านล่างเปลี่ยนได้เฉพาะเมื่อ Owner ระบุเปลี่ยนอย่างชัดเจน
 
-## 2. Product และ Architecture
+## 2. กฎเอกสารโครงการ — MAIN ONLY (บังคับใช้)
+
+1. เอกสารโครงการ RAIN ที่เป็นข้อกำหนด, Spec, Architecture, Plan, Decision, Status, QA หรือคู่มือการทำงาน ต้องมีฉบับปัจจุบันอยู่บน Branch `main` เท่านั้น
+2. `main` เป็น Single Source of Truth สำหรับเอกสารโครงการทุกประเภท ห้ามสร้างหรือดูแลชุดเอกสารหลักซ้ำบน feature branch, documentation branch หรือ branch อื่น
+3. ห้ามเปิด documentation-only branch หรือ documentation-only PR เพื่อเก็บเอกสารฉบับจริง เอกสารที่แก้ไขต้องอัปเดตบน `main` ตามขั้นตอนอนุมัติของ Owner
+4. Feature branches และ PR ของโค้ดต้องอ้างอิงเอกสารด้วยลิงก์ไปยังไฟล์บน `main` ห้ามคัดลอกเอกสารทั้งชุดไปเก็บเป็นสำเนาแยก
+5. หากจำเป็นต้องมีไฟล์ชั่วคราวเพื่อทำงาน ให้ถือเป็น working copy เท่านั้น ห้ามใช้เป็นแหล่งอ้างอิงหรือคำสั่งแทน `main` และต้องไม่นำสำเนานั้นเข้า branch/PR
+6. README และเอกสาร pointer ทุกจุดต้องชี้ไปยังเอกสารหลักบน `main`
+7. ประวัติการเปลี่ยนแปลงเก็บใน Git history ของ `main` ได้ ไม่ต้องเก็บ snapshot หรือ daily log ซ้ำเป็นเอกสารปัจจุบัน
+8. เมื่อพบเอกสารบน branch อื่นที่ขัดแย้งกับ `main` ให้ยึด `main` และแจ้งให้ลบ/ยกเลิกสำเนาที่ไม่ใช่แหล่งจริงตามขอบเขตที่ได้รับอนุมัติ
+9. ห้ามใช้ branch ที่ยังไม่ถูกรวมเข้า `main` เป็นหลักฐานว่าเอกสารได้รับการยืนยันแล้ว
+
+## 3. Product และ Architecture
 
 - ใช้ Greenfield Rewrite / RAIN Core เป็นฐาน ไม่ถือว่า legacy browser เป็นสถาปัตยกรรมปัจจุบัน
 - Architecture: Hub & Spoke
@@ -28,13 +40,13 @@
 - RAIN Engine ทำงานบนอุปกรณ์ Android; ไม่ต้องมี RAIN server
 - Firefox ใช้ศึกษาและตรวจ candidate source เป็นรายส่วนเท่านั้น ห้ามนำ decompiled APK code, Firefox branding, UI assets, icons หรือ strings มาใช้
 
-## 3. Fixed technology stack
+## 4. Fixed technology stack
 
 Kotlin, Jetpack Compose, Gradle, Hilt + KSP, Coroutines/Flow, Room, DataStore, JUnit, AndroidX Test และ GitHub Actions
 
 Native dependencies ต้องตรวจ technical scope, source provenance, license, dependency closure, security และ Android ARM64 ก่อนเสนอใช้งานจริง
 
-## 4. Release / Update — ห้ามเปลี่ยนเอง
+## 5. Release / Update — ห้ามเปลี่ยนเอง
 
 - Application ID: `com.rain.browser`
 - ใช้ Android Keystore เดิม
@@ -46,7 +58,7 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 - ห้ามสร้าง tag, GitHub Release, Candidate APK หรือ Official APK โดยไม่มีอนุมัติ
 - ห้าม Merge PR หรือเปลี่ยน main โดยไม่มีอนุมัติแยกต่างหาก
 
-## 5. Security / Privacy
+## 6. Security / Privacy
 
 - ห้ามส่ง Cookie, Authorization, Token, Referer, request headers หรือ credentials ผ่าน Core messages
 - ห้ามส่ง telemetry, analytics หรือ browsing data ออกโดยไม่ได้รับอนุญาต
@@ -56,11 +68,11 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 - arm64-v8a เป็น ABI เป้าหมายปัจจุบัน เว้นแต่ Owner เปลี่ยน
 - Debug modules A–D เป็น test scaffolding เท่านั้น ห้ามเข้า Release build
 
-## 6. Offline retention
+## 7. Offline retention
 
 ข้อมูล Offline ที่เข้าเงื่อนไขอาจถูกล้างหลังประมาณ 24 ชั่วโมงตามนโยบายล่าสุด ไม่ใช้ข้อกำหนดเก่า 30 วัน และไม่เก็บถาวรโดยไม่มีเหตุผล/อนุมัติ
 
-## 7. การทำงานและตรวจรับ
+## 8. การทำงานและตรวจรับ
 
 - ทำตาม Spec ที่ได้รับ ไม่เพิ่ม feature หรือเปลี่ยน architecture เอง
 - ทุกสถานะ DONE ต้องมี commit และหลักฐานตาม acceptance criteria
