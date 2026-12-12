@@ -279,3 +279,68 @@ A follow-up wording correction in 04_BROWSER.md aligns the progressive B1 plan w
 ### 4.4 Change boundary
 
 This was a documentation-only update on main. No application source, Core contracts, build configuration, dependencies, branches, pull requests, CI workflows, signing, updater or release configuration were changed. No PR was merged or closed. Existing phase completion statuses and historical evidence are not promoted to the revised roadmap; each new phase must pass its own acceptance criteria.
+
+
+## 11. B0 — Product Direction & Baseline: closeout record (2026-12-12)
+
+**สถานะ B0: COMPLETE — audit และ B1 planning deliverable เท่านั้น**
+
+ตรวจสอบบน `main` ที่ HEAD `0f7c97208dd2226039be12e20c1751c0ea6647c5` ก่อนการบันทึก closeout นี้ โดยมีขอบเขตดังต่อไปนี้:
+
+### 11.1 Baseline ที่ยืนยัน
+
+- Repository: `phukthaisongp1-collab/Rain`; default branch `main`.
+- Application ID: `com.rain.browser`; version บน main ที่ตรวจพบ `0.1.9`, versionCode `10`.
+- `:app` เป็น Gradle module เดียวที่ถูก include ใน `settings.gradle.kts`; ยังไม่พบ `:core` หรือ feature Gradle modules บน main ณ baseline นี้
+- Main ยังมี legacy WebView Browser และ legacy Downloader/Player/storage code; ห้ามถือว่า Greenfield Browser/Downloader implementation อยู่บน main แล้ว
+- Android Build workflow run `48985720097` ผ่านบน commit ที่ตรวจสอบ; ผลนี้เป็น build/CI evidence เท่านั้น ไม่ใช่ Browser product acceptance.
+- Open PR #96, #99, #102, #103, #104, #105 และ #106 ยังคง untouched และไม่ถูก merge/ปิดในงาน B0 นี้
+
+### 11.2 Branch comparison และ source disposition
+
+| Branch | Ahead | Behind | Changed files | Disposition |
+|---|---:|---:|---:|---|
+| `feature/browser-layout-renderer` | 386 | 37 | 214 | Prototype/research; ห้าม merge เหมารวม |
+| `feature/browser-native-feasibility` | 615 | 37 | 240 | Native feasibility evidence; ห้าม merge เหมารวม |
+| `feature/browser-css-engine` | 232 | 37 | 206 | Prototype/research; ห้าม merge เหมารวม |
+| `feature/browser-firefox-parity` | 145 | 37 | 204 | Prototype/research; ห้าม merge เหมารวม |
+| `audit/browser-b0-b5-20261212` | 651 | 37 | 241 | Mixed audit/source branch; ไม่ใช่ audit-only |
+
+Source inspection พบ bounded HTML tokenizer/parser, limited CSS parser/style computation, block/inline layout, Thai grapheme line-break tests, isolated Renderer Service, AIDL IPC และ PFD frame transport prototype. Disposition:
+- HTML parser: RESEARCH / VERIFY
+- CSS and Layout: MODIFY / IMPROVE
+- Renderer / IPC / PFD: REUSE CANDIDATE หลังผ่าน additional validation
+- Legacy WebView and legacy feature code: HISTORICAL / SUPERSEDED; ใช้เป็น behavioral/data reference เท่านั้น
+- Native dependencies: RESEARCH / VERIFY
+
+ยังไม่มีหลักฐาน production JavaScript runtime, dynamic DOM/Web APIs, production network/resource loader, origin/CORS/CSP/security/storage implementation หรือ end-to-end production browser.
+
+### 11.3 Native feasibility evidence snapshot
+
+- N3 INSEE ARM64 build + compile/link: PASS, run `48873988533`.
+- N4 INSEE Android runtime: FAILED / OPEN; SIGSEGV ระหว่างสร้าง Global/Realm; root cause ยังไม่ทราบ.
+- N5 SINGTO ARM64 build: PASS, run `48867354212`.
+- N6 SINGTO Android render/readback/PFD: NOT PASSED.
+- N7 HTML parser html5lib differential corpus: PASS 8,896 cases ใน test-only scope, run `48874151382`.
+- N9 combined native readiness gate: BLOCKED จนกว่า N4/N6 และ evidence ที่เกี่ยวข้องจะผ่านและได้รับการยอมรับ.
+
+Build-only และ parser test-only results ไม่ใช่ production integration หรือ Browser acceptance.
+
+### 11.4 Reference archive integrity baseline
+
+| Archive | Size | ZIP entries | CRC | SHA-256 |
+|---|---:|---:|---|---|
+| `Firefox-Research-Full.zip` | 179,759,155 bytes | 30,447 | PASS | `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1` |
+| `RAIN-Research-Full.zip` | 113,644,054 bytes | 69,944 | PASS | `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0` |
+
+ZIP CRC PASS ยืนยันเพียงความสมบูรณ์ของข้อมูลใน archive; ยังไม่ใช่ content inventory, provenance validation, source/license audit หรือการอนุมัติ source reuse. งานเหล่านั้นเป็น scope ของ B1.
+
+### 11.5 B0 completion decision and boundary
+
+B0 ผ่านตามขอบเขต Product Direction & Baseline เพราะ:
+- ตรวจสอบ main baseline, branches, open PRs, CI, source prototypes และ native feasibility evidence แล้ว
+- ระบุความแตกต่างระหว่าง main, prototype branches และ production acceptance ชัดเจน
+- กำหนด source disposition และ unresolved gates โดยไม่อนุมัติการนำ source เข้า repository
+- จัดทำ detailed B1 plan สำหรับศึกษา `Firefox-Research-Full.zip` และ `RAIN-Research-Full.zip` ตาม dual-reference study acceptance ใน `10_QUALITY.md`
+
+**B1 ยังไม่เริ่มและยังไม่ถือว่าเสร็จ**; B0 closeout ไม่อนุมัติ source import, implementation, dependency/toolchain changes, PR merge/close, branch deletion, APK, signing, updater หรือ release changes. งานนี้แก้เฉพาะเอกสารที่ได้รับอนุมัติสองไฟล์บน main เท่านั้น.
