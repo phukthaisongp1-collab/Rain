@@ -202,3 +202,117 @@ Roadmap B0–B14 เป็นกรอบระดับหลักที่ก
 - Core boundaries: 03_CORE.md
 - Browser acceptance: 10_QUALITY.md
 - Current status/evidence: 09_STATUS.md
+
+## 14. B1 dual-reference study — findings and disposition (2026-12-13)
+
+### 14.1 Archive identity and integrity
+
+| Archive | Observed package/version | Inventory | Integrity | SHA-256 |
+|---|---|---:|---|---|
+| `Firefox-Research-Full.zip` | `org.mozilla.firefox` 161.0.1 (versionCode 2016199487) | 30,447 entries; 24,268 decompiled Java files | ZIP CRC PASS | `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1` |
+| `RAIN-Research-Full.zip` | `videoplayer.videodownloader.downloader` 2.0.1 (versionCode 101) | 69,944 entries; 30,639 decompiled Java files | ZIP CRC PASS | `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0` |
+
+CRC confirms archive integrity only. Neither archive contains the original app's Kotlin/Gradle project, Git repository metadata or complete application test suite. Firefox JADX reported 358 errors. RAIN's decompiled trees include 9,629 obfuscated `defpackage` classes; the research report's app-owned index does not cover all of them. RAIN's `Decompiled` and `Browser-Report` trees are alternate extractions, not independent corroborating sources.
+
+### 14.2 Firefox reference findings
+
+- Browser UI/state: `BaseBrowserFragment`, `BrowserStore`, `BrowserState` and `TabSessionState` show a Compose-integrated browser UI and typed, Redux-like state/store architecture.
+- Engine boundary: `GeckoEngine` / `GeckoEngineSession` adapt Gecko runtime/session APIs and delegate navigation, progress, content, permissions, prompts, history, media and translation events. Native HTML/DOM/CSS/JS/network implementation resides in native runtime binaries, not the decompiled Java layer.
+- Downloads: `DownloadsFeature`, `DownloadMiddleware`, `AbstractFetchDownloadService`, `DownloadState`, `DownloadEntity` and `FetchDownloadManager` show queue/state/storage/service separation, pause/resume/cancel, HTTP Range and ETag handling, and resume outcomes (continue/restart/fail).
+- Media: `GeckoMediaSessionDelegate` / `MediaSessionFeature` concern playback metadata and Android media-session control; `GeckoMediaDelegate` concerns recording/capture permissions. These are not proof of general media-resource extraction.
+- Permissions: `GeckoSitePermissionsStorage` demonstrates persistent site-permission storage/integration.
+- Archive limitations: no original build/test project; third-party notices exist, but no complete Mozilla source provenance/root license package was established from this ZIP. Native engine libraries are not approved for RAIN reuse.
+
+Disposition: STUDY ONLY / ADAPT AS DESIGN for state ownership, engine adapter boundaries, download state transitions and permission separation. GeckoView, Fenix, `libxul`, decompiled code, branding and native binaries are REJECTED for import under the current product direction.
+
+### 14.3 RAIN reference application findings
+
+- Browser: `MainActivity` / `BrowserActivity` use a WebView subclass (`te5`) and wrapper/configuration (`qg3`). The observed configuration enables JavaScript, DOM storage/database, content access, third-party cookies and mixed content; it also adds multiple JavaScript bridges globally. This is a legacy behavior trace, not a safe RAIN baseline.
+- Tabs: `y70` manages tabs and a bounded WebView pool with LRU reuse and saved state.
+- Resource/media candidates: `ug3` intercepts WebView resource requests; `k70` handles service-worker requests; `kg3` receives direct WebView download callbacks. `ht6` represents candidate metadata and `c69` stores/deduplicates candidates by page URL. A user-initiated drawer/panel path exists; static trace indicates it is not automatically opened merely because a candidate appears.
+- Security boundary: observed paths pass request headers and Cookie values into legacy download/candidate flows; global JavaScript bridges and permissive WebView settings require a different security design. None of these credentials/header behaviors may be copied into Core contracts or events.
+- Downloader: `p64`, `el1` and `lk1` trace task creation, FileDownloader dispatch and transfer workers; storage helpers include SQLite-backed records. This supports a legacy direct-transfer/task-management design, but does not establish production-grade end-to-end reliability for RAIN's new Downloader.
+- Player: `XVideoView`, `BasePlayerActivity` and `AcePlayerActivity` show local/player and FFmpeg-related paths. `.m3u8` playback exists, but a complete app-owned HLS segment downloader was not independently established. Offline web-page capture was not proven.
+- Provenance/license: archive contains third-party notices and some library license files, but no app-level source license, full native-library licensing evidence or source/build repository. Do not import decompiled code or native libraries.
+
+Disposition: STUDY ONLY / ADAPT AS DESIGN for candidate lifecycle, tab association, explicit user selection, task lifecycle and Player separation. REIMPLEMENT RAIN-owned logic with strict origin/provenance and permission boundaries. Legacy WebView configuration, global bridges, cookie/header propagation, decompiled classes and native binaries are REJECTED for direct reuse.
+
+### 14.4 Cross-archive coverage and unresolved evidence
+
+| Area | Finding | Evidence limit / disposition |
+|---|---|---|
+| Browser UI, tabs, state | Present in both references | Design study only; no RAIN production implementation implied |
+| Engine/runtime | Firefox uses Gecko native runtime; RAIN uses Android WebView | Neither supplies an approved RAIN-owned engine implementation |
+| HTML/DOM/CSS/JS internals | Firefox internals are in native binaries; RAIN delegates to WebView | Internal implementation not recoverable/proven from these archives |
+| Media detection/selection | RAIN resource/service-worker callbacks and candidate/panel path traced | Static analysis only; runtime behavior not tested |
+| Downloader | Queue/task/transfer classes and Firefox Range/ETag patterns traced | No end-to-end runtime test suite in either archive |
+| HLS | Local playback evidence; parser/SDK references exist | Complete app-owned segment download path NOT VERIFIED |
+| Player/Offline | Local player and media-session patterns | Offline web-page capture NOT VERIFIED |
+| Security | Legacy RAIN passes cookie/header data through old flows | Must not be copied; new brokered authorization boundary required |
+| Tests | No original application test suite found in either ZIP | Runtime, compatibility and security behavior remain NOT VERIFIED |
+| Licensing/provenance | Partial third-party notices/license files | No source import approved; full license/provenance closure NOT VERIFIED |
+
+### 14.5 B1 result and reuse policy
+
+B1 archive inventory, subsystem tracing, cross-reference findings, known unknowns and reuse dispositions are documented. This is a static research result, not runtime validation, source-license clearance or approval to import source/dependencies. Findings requiring runtime verification remain NOT VERIFIED. B1 phase closeout remains subject to review/acceptance against `10_QUALITY.md`.
+
+## 15. B2 detailed architecture plan — Browser + Downloader (prepared, not started)
+
+**Objective:** define a secure integrated architecture before implementation, preserving `:app` as composition root, `:core` as thin contracts/events/registry, and independent Browser, Downloader, Player and Offline feature ownership.
+
+### 15.1 Ownership boundaries
+
+- **App:** creates and wires feature implementations and Core providers; sole composition root.
+- **Core:** versioned contracts, event transport/registry and opaque identifiers only. It must not know the module list or contain Browser/Downloader logic.
+- **Browser:** owns INSEE/SINGTO runtime, tabs/pages/sessions, navigation, origin policy, network authority, resource loading and the private authorization context.
+- **Downloader:** owns candidate aggregation, user-confirmed queue, transfer engines, task persistence, progress, retry/resume/cancel and final file validation.
+- **Player:** owns playback session and playback state; consumes only validated handoff data through Core.
+- **Offline:** owns saved-page/content lifecycle and retention policy; no direct Browser/Downloader dependency.
+
+No feature-to-feature direct dependency is allowed.
+
+### 15.2 Contract and data-flow proposal
+
+1. Browser detects a resource and creates an origin/tab/page-bound candidate record.
+2. Browser publishes a bounded Core event containing an opaque candidate ID plus safe metadata (type, observed time, capability/expiry state and non-secret display metadata).
+3. Downloader subscribes and maintains its own candidate view; it does not receive Cookie, Authorization, Token, Referer, raw request headers or credentials.
+4. User explicitly opens the media panel, selects one or more candidates and confirms Download. No automatic panel or enqueue is allowed.
+5. Downloader submits an authorized-source request through a typed Core contract using an opaque source handle.
+6. Browser validates handle freshness, tab/page/origin binding, redirect policy and allowed operation, then privately resolves its own request context and streams the permitted resource/descriptor. Credentials remain inside Browser's authority boundary and are never serialized into Core payloads or logs.
+7. Downloader owns transfer state and validates staged output before marking it READY.
+8. Player/Offline receive a validated asset identity via Core events/contracts; they do not access Browser internals or Downloader private storage directly.
+
+### 15.3 Candidate model and lifecycle
+
+Candidate identity must bind at minimum candidate ID, source handle, tab ID, page/navigation generation, origin identity, resource provenance, observed timestamp, capability classification, expiry and a stable fingerprint. Metadata fields are bounded and explicitly optional/unknown when not observed. Deduplication must not merge candidates across unrelated origins or page generations. Navigation, tab close, permission revocation, source expiry or renderer/session teardown invalidates or requires revalidation of affected candidates.
+
+### 15.4 Authorized resource and network policy
+
+The Browser remains the only authority that can resolve page-scoped authorization. The contract must define typed operations, maximum resource size/stream limits, cancellation, timeout, backpressure, redirect revalidation, origin checks and byte-range semantics. Range requests and HLS child-resource access must be designed explicitly; a parent playlist authorization must not silently authorize arbitrary child URLs or cross-origin redirects. Every child resource must be independently checked against the approved policy. No credential/header material is exposed to Core or Downloader. Unsupported/protected/authentication-bypass requests fail closed.
+
+### 15.5 Downloader queue state machine
+
+Define explicit, persisted and tested transitions at least for candidate-selected, queued, preparing, running, paused, retry-wait, validating, ready, failed and cancelled. Resume must validate source freshness and response range semantics (including Content-Range/ETag where available); if safe continuation cannot be proven, restart or fail according to explicit policy. Staging files are not visible as READY until container/content/integrity validation passes. Disk-full, process death, network interruption, duplicate enqueue and cancellation races require tests.
+
+### 15.6 Player/Offline handoff
+
+Handoff uses opaque validated asset identity and safe metadata, not raw Browser request context or untrusted paths. Player validates asset availability before playback and reports failure without mutating Browser state. Offline save is a separate explicit user action with independent lifecycle and current ~24-hour retention policy; playback buffering is not Offline saving.
+
+### 15.7 Threat model and required tests
+
+Threats include stale candidate replay, cross-origin redirect, DNS rebinding/SSRF, private-network access, unauthorized child-resource fetch, credential leakage, forged/oversized metadata, duplicate enqueue, path traversal, MIME/container spoofing, corrupt/truncated streams, Range mismatch, cancellation races, process death and storage exhaustion. Tests must cover contract version/size bounds, origin/tab/page binding, invalidation, redirect and child-resource policy, range/resume, queue persistence/state transitions, staging validation, secret absence in Core/logs, and feature isolation.
+
+### 15.8 B2 work packages and exit criteria
+
+1. Finalize module/data ownership matrix.
+2. Specify Browser Engine/Tab/Session/Page and resource-loader contracts.
+3. Specify origin, redirect, subresource and authorized-source broker policy.
+4. Specify candidate schema, provenance, fingerprint, deduplication and expiry.
+5. Specify user selection/confirmation flow and UI state.
+6. Specify Downloader queue schema, state machine and transfer-engine interface.
+7. Specify Player/Offline validated handoff.
+8. Complete threat model and contract/state-machine/security test plan.
+9. Review diagrams, failure modes and lifecycle/resource ownership.
+
+B2 exit requires versioned typed bounded contracts, sequence/data-flow and state-machine diagrams, threat model, dependency map, test strategy and review acceptance; no feature-to-feature dependency and no secrets in Core. B2 is a planning deliverable only. Implementation must not bypass B6 Native Runtime Readiness (N4/N6/N9) or any separate source/dependency approval.
+
