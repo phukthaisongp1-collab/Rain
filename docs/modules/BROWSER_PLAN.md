@@ -949,6 +949,8 @@ B1/B2 remain DOING. B6 remains BLOCKED until the source/dependency/build gates a
 
 ## 69. Full branch scope and out-of-phase change audit — 2026-12-11
 
+**Historical snapshot clarification (2026-12-12):** the 45-path comparison in this section is the earlier `feature/browser-layout-renderer` snapshot at HEAD `add8520efa40d80819f269dcbe4c36e3eb0c23ef`. It is not the current full-branch inventory for `feature/browser-native-feasibility`. The current native-branch comparison is recorded in §112.
+
 The latest branch comparison against `integration/core-s1-s9` reports 302 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 45 changed paths (HEAD `add8520efa40d80819f269dcbe4c36e3eb0c23ef`, 2026-12-11). The 45-path comparison is not a claim that every changed path belongs to B0–B5. Compared with the prior audit snapshot `c866b354dfff19b74b24e482e373d82c41519d0b`, the subsequent commits added only research-document updates; no application, test, AIDL, Gradle or workflow path changed in that interval.
 
 ### In-scope Browser implementation
@@ -2277,3 +2279,55 @@ The current feasibility artifact contains excluded SIX ISO-4217 generated data a
 - Do not claim N4 passed until the entry smoke succeeds and the broader owner-thread, realm/document-generation, task/microtask, GC, cancellation, exception-recovery, shutdown and process-recovery tests pass.
 - This failure does not change B1/B2 closeout, N3 build-only status, N5 build-only status, N6 TODO, N9 BLOCKED or B6 BLOCKED.
 - No code, Gradle, manifest, workflow, AIDL/PFD, Core, updater, signing, version, Release or main-branch change is made by this record.
+
+## 112. Current native Browser branch scope audit — 2026-12-12
+
+### 112.1 Branch lineage and complete path comparison
+
+The current Browser work branch is `feature/browser-native-feasibility`. Compared with `integration/core-s1-s9`, GitHub reports:
+
+- Status: ahead; 549 commits ahead, 0 behind.
+- Merge base: `1c8115651981df68c10b7d2bb68b36bea884c8cd` (the selected Core integration base).
+- Changed paths: 71.
+- This comparison is the current native-branch inventory. The older 45-path `feature/browser-layout-renderer` snapshot is historical (§69).
+
+### 112.2 Browser and native feasibility paths
+
+The 71-path comparison contains the Browser implementation and its supporting evidence:
+
+- B3–B5 production prototype paths: AIDL v1 contracts, isolated Renderer manifest/build configuration, HTML/DOM, CSS, layout/raster, IPC/session/frame transport, Host presenter and their tests.
+- B1/N7 research-validation paths: pinned parser source preparation, test-only parser adapter, html5lib differential tests, source notices and dependency/license evidence.
+- N3/N4/N5/N6 feasibility paths: native workflows, INSEE JSAPI harness and device runners, SINGTO WebRender/SWGL feature audit and smoke source, plus the SINGTO PFD instrumentation harness.
+- Browser plan, architecture, research, source-reuse manifest and Browser handoff documentation.
+
+### 112.3 Five out-of-phase change groups remain excluded
+
+The current comparison still contains the five groups identified in §69. They are not accepted B0–B5 Browser deliverables and are deliberately not modified by this audit:
+
+1. `.github/workflows/android-build.yml` — Android Build push-branch allow-list change.
+2. `ModuleMessageBus.kt` and `ModuleMessageBusTest.kt` — Core queue limit/result/pruning behavior.
+3. `DemoModules.kt` and three debug string resources — debug demo response for Core queue-full.
+4. `docs/CORE_PLAN.md` — Core plan update.
+5. `Html5VideoDetectionProbeTest.kt` — existing Android instrumentation test outside B3–B5.
+
+Do not merge or accept these as Browser phase work without the separate owner disposition required by §69. This audit does not restore or retain them on the owner's behalf.
+
+### 112.4 B0–B5 source-delta result
+
+Compared with the exact accepted B5 code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`, the native branch is 273 commits ahead, 0 behind, with 32 changed paths. The application source/test delta after B5 acceptance is limited to:
+
+- `HtmlNode.kt` and `HtmlParserTest.kt`: additive namespace/template/document-mode model support and corresponding N7 DOM tests. The E0 `HtmlParser.kt` and `HtmlTokenizer.kt` remain the bounded B3 prototype.
+- `SingtoPfdIntegrationTest.kt`: a new N6 test harness, not a passing N6 result.
+
+The B4 `CssEngine.kt`, B5 `LayoutEngine.kt`, `RendererService.kt`, `RendererProcessManager.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, AIDL v1 contracts and existing B5 regression tests are unchanged in that post-B5 comparison.
+
+### 112.5 Acceptance and change boundary
+
+- B0 remains DONE for branch/gate setup and lineage only.
+- B1 remains DONE for research and source disposition only; no source import or production dependency is approved.
+- B2 remains DONE for architecture specification only.
+- B3/B4/B5 remain DONE only for their exact accepted prototype commits and evidence.
+- The later N7 DOM-model update has JVM and Android test-source compilation evidence, but no subsequent Android 16 instrumentation/install-launch rerun is recorded. Full Android regression of the later integrated branch is NOT VERIFIED.
+- N4 remains DOING after the Termux SIGSEGV; N6 remains TODO; N9 and B6 remain BLOCKED.
+- No Core, workflow, signing, updater, Release, APK publication, PR merge, tag, force-update or main-branch change is authorized by this audit.
+
