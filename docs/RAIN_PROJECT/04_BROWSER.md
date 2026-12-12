@@ -98,12 +98,17 @@ Media metadata ที่ผูก origin/tab/page, Player handoff ผ่าน C
 
 ## 7. Roadmap และ Phase acceptance
 
-Roadmap นี้ปรับขอบเขต Phase เพื่อให้ครอบคลุม Product Goal ทั้งหมด สถานะ DONE เดิมของ B0–B5 หมายถึงขอบเขตเดิมเท่านั้น ไม่ได้แปลว่า product capabilities ทั้งหมดเสร็จ
+Roadmap B0–B14 เป็นกรอบระดับหลักที่กำหนดเป้าหมาย ขอบเขต ลำดับ และจุดสิ้นสุดของ Browser project เพื่อป้องกัน scope creep โดยคงเป้าหมายหลักของแต่ละ B ตามตารางด้านล่างไว้ สถานะ DONE เดิมของ B0–B5 หมายถึงขอบเขตเดิมเท่านั้น ไม่ได้แปลว่า product capabilities ทั้งหมดเสร็จ
+
+**การวางแผนมี 2 ระดับและต้องแยกจากกัน:**
+- **แผนระดับหลัก:** Roadmap B0–B14 ระบุไว้ล่วงหน้าเพื่อเป็นกรอบควบคุมโครงการและไม่ขยายงานไปเรื่อย ๆ
+- **แผนระดับละเอียด:** ไม่จัดทำรายละเอียดเชิงลึกของทุก B ล่วงหน้า แต่ให้ B ปัจจุบันวิเคราะห์ผลลัพธ์จริงและจัดทำแผนละเอียดสำหรับ B ถัดไปเพียงหนึ่ง Phase เท่านั้น ก่อนปิด B ปัจจุบัน
 
 | Phase | ขอบเขตและผลส่งมอบ | Exit criteria |
 |---|---|---|
-| B0 — Product Direction | เป้าหมาย, constraints, product scope, non-goals | Owner-confirmed scope/invariants |
-| B1 — Firefox ZIP Study | inventory, architecture/UI/behavior/test study, source/license disposition | Study matrix มี path/evidence/disposition และ gaps |
+| B0 — Product Direction | เป้าหมาย, constraints, product scope, non-goals และแผน B1 อย่างละเอียด | Owner-confirmed scope/invariants และ B1 plan พร้อมเริ่ม |
+
+| B1 — Firefox & Chrome Comparative Study | ศึกษา Firefox ZIP และ Chrome/Chromium อย่างละเอียด เปรียบเทียบ architecture/engine, features/behavior, UI/UX, security, tests และ source/license disposition | Comparative study matrix มี provenance, coverage, path/evidence, findings, gaps และ disposition |
 | B2 — RAIN Architecture | subsystem ownership, interfaces, process/IPC, lifecycle, security, compatibility profile, test plan | Architecture review ผ่าน; ownership/security boundary ชัดเจน |
 | B3 — Renderer Bootstrap | isolated bootstrap, IPC foundation, HTML parser proof | Exact-head bootstrap/IPC/parser tests ผ่าน; ระบุ prototype |
 | B4 — CSS Foundation | CSS parser/cascade/style subset และ regression corpus | Supported CSS profile และ parser/style tests ผ่าน |
@@ -160,13 +165,28 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 
 การตรวจสอบแบบ read-only ไม่ได้อนุญาตให้แก้ไขหรือลบเอกสาร/ไฟล์โดยอัตโนมัติ การแก้ไข เพิ่ม ย้าย หรือลบเอกสารโครงการยังต้องได้รับ Owner approval ล่วงหน้าตาม 02_DECISIONS.md; การนำ source code กลับมาใช้ต้องผ่านขอบเขตอนุมัติและ change-control ที่เกี่ยวข้องด้วย
 
-## 11. Phase execution and change control
+## 11. Progressive phase planning — one B at a time
+
+Roadmap B0–B14 เป็นกรอบระดับหลักที่กำหนดไว้ล่วงหน้า ส่วนรายละเอียดเชิงลึกต้องจัดทำแบบต่อเนื่องจากผลลัพธ์ของ Phase ก่อนหน้า โดยห้ามข้าม Phase หรือวางแผนรายละเอียดล่วงหน้าหลาย B
+
+1. **B0 วางแผน B1:** B0 ต้องยืนยัน Product Direction, scope, constraints, non-goals และจัดทำ B1 detailed plan สำหรับการศึกษา Firefox และ Chrome/Chromium ก่อนปิด B0
+2. **B1 วางแผน B2:** ระหว่าง B1 ให้ใช้ผลการศึกษาและ comparative findings มาจัดทำ B2 architecture plan ก่อนปิด B1
+3. **B2–B13 ใช้กฎเดียวกัน:** แต่ละ B ต้องจัดทำ detailed plan ของ B ถัดไปเพียงหนึ่ง B โดยอิงผลลัพธ์, evidence, gaps, risks และ decisions ที่ยืนยันได้จากงานปัจจุบัน
+4. **ห้ามเริ่ม B ถัดไปก่อนปิด B ปัจจุบัน:** B ปัจจุบันต้องผ่าน scope/acceptance, tests และ evidence พร้อมแผน B ถัดไปที่ตรวจสอบแล้ว จึงปิดได้และเริ่ม Phase ถัดไปได้
+5. **ไม่กำหนดรายละเอียดแทนผลการศึกษา:** แผน B ถัดไปต้องระบุ objective, scope, tasks, dependencies, risks, implementation approach, test strategy, acceptance criteria และ required evidence ตามข้อมูลที่มีในเวลานั้น
+6. **ปรับแผนได้โดยมีเหตุผล:** หากผลการทำงานพบข้อมูลใหม่ ให้ปรับ detailed plan ของ B ถัดไปก่อนเริ่มงาน พร้อมบันทึกเหตุผลและผลกระทบ โดยไม่เปลี่ยนเป้าหมาย/ขอบเขตระดับหลักของ Roadmap โดยพลการ
+7. **ควบคุม Scope Creep:** งานที่ค้นพบเพิ่มเติมแต่ไม่จำเป็นต่อ Product Goal หรือ acceptance ของ B0–B14 ให้บันทึกเป็น deferred/future work ไม่เพิ่มเข้า scope ปัจจุบันโดยอัตโนมัติ หากจำเป็นต้องเปลี่ยน Roadmap ให้เสนอ Owner พิจารณาอนุมัติก่อน
+8. **B14 เป็นจุดสิ้นสุดของ Roadmap นี้:** งานใหม่หลัง B14 ต้องเป็นข้อเสนอ/โครงการระยะถัดไป ไม่ขยาย B14 อย่างไม่มีขอบเขต
+
+ตัวอย่างลำดับที่ต้องปฏิบัติ: B0 ทำงานและวางแผน B1 → ปิด B0 → B1 ทำงานและวางแผน B2 → ปิด B1 → B2 ทำงานและวางแผน B3 → ดำเนินต่อในรูปแบบเดียวกันจน B13 วางแผน B14 และ B14 เป็น Phase สุดท้าย
+
+## 12. Phase execution and change control
 
 ก่อนเริ่มแต่ละ Phase ต้องมี task breakdown, dependencies, implementation scope, acceptance criteria และ test plan การเปลี่ยน architecture/security invariants, Core contract, native dependency/source import, Gradle/NDK/ABI, manifest/permissions หรือ release boundary ต้องขออนุมัติเฉพาะเรื่องก่อน
 
 ทุกการปิด Phase ต้องตรวจ diff เทียบ Spec, รันทดสอบ, บันทึก exact SHA/run/artifact, ระบุข้อจำกัดและ untested items และอัปเดต canonical status/quality documents ตามกฎอนุมัติเอกสารของ Owner
 
-## 12. แหล่งอ้างอิง
+## 13. แหล่งอ้างอิง
 
 - Product goal: 01_PROJECT.md
 - Owner decisions/document control: 02_DECISIONS.md
