@@ -1,7 +1,7 @@
 # RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
 **ตรวจสอบล่าสุด:** 2026-12-12  
-**Main HEAD:** `e7b52aeec26a75fa71d400a8c9fc36aeec05b912`  
+**Audit baseline main SHA:** `e7b52aeec26a75fa71d400a8c9fc36aeec05b912` (ก่อนบันทึกผล audit ชุดนี้; commit ที่อัปเดตรายงานตรวจสอบดูได้จาก Git history)  
 **Repository:** `phukthaisongp1-collab/Rain`
 
 เอกสารนี้เป็นสถานะปัจจุบันที่ตรวจจาก GitHub จริง แยกเอกสารหลัก, Branch, PR, source code, CI และ acceptance ออกจากกัน
