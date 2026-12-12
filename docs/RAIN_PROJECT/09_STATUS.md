@@ -106,7 +106,8 @@ Branch เหล่านี้เป็น Branch สำหรับงาน s
 | Browser B0 | COMPLETE | Product direction และ baseline audit ผ่านการตรวจรับ |
 | Browser B1 | COMPLETE | Dual-reference study ผ่าน Owner acceptance เมื่อ 2026-12-13; static research เท่านั้น |
 | Browser B2 | COMPLETE — architecture/specification | Owner accepted all six architecture decisions on 2026-12-13; implementation NOT STARTED |
-| Browser B3–B5 | Prototype only | ยังไม่ใช่ production browser engine |
+| Browser B3 | ACTIVE — B3-01 static baseline/provenance audit recorded; implementation not started | PR #110 B3 specification and PR #111 baseline evidence are Draft; no source/dependency changes |
+| Browser B4–B5 | Prototype only | ยังไม่ใช่ production browser engine |
 | INSEE N3 | PASS — build/compile only | ARM64 SpiderMonkey + JSAPI harness compile/link |
 | INSEE N4 | FAILED / OPEN | Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
 | SINGTO N5 | PASS — build only | WebRender/SWGL ARM64 build/feature closure |
@@ -456,3 +457,17 @@ Accepted decisions:
 No PR was merged or closed. No source/build/manifest/workflow/signing/updater/release change was made as part of this B2 closeout.
 
 **Historical note:** Sections 14.1–14.4 record the sequence of B2 work before Owner approval. Their earlier ACTIVE / decision-review wording is historical and is superseded by the final acceptance in §14.5.
+
+## 15. B3 execution status — 2026-12-13
+
+**B3: ACTIVE — implementation phase opened; B3-01 static audit recorded.**
+
+- Detailed B3 scope and test plan are documented in 04_BROWSER.md §17 and 10_QUALITY.md §15 on the stacked Draft PR #110.
+- B3-01 baseline/provenance audit is recorded in B3_BASELINE.md on Draft PR #111. It pins main SHA 301e944b5e739d7dcb29fb964bc2062accde0f1b, current Gradle/Android configuration, main CI evidence, historical prototype commit identities and downloaded native artifact hashes/manifests.
+- B3-01 static repository/artifact inspection is complete. Physical-device inventory, fresh on-device evidence and complete native license/notice closure remain OPEN.
+- Historical INSEE and SINGTO ARM64 build results remain build-only evidence from earlier commits. INSEE N4 Global/Realm SIGSEGV remains unresolved; SINGTO N6 Android render/readback/PFD remains NOT PASSED; N9 remains BLOCKED.
+- No native source/library, Gradle dependency, app source, manifest, build configuration or workflow has been added or changed by B3-01.
+- INSEE/SINGTO app integration is not authorized until the separate provenance/license/dependency/security/ABI review and explicit Owner approval required by B3 §17.
+- PR #110 and #111 are Draft and unmerged. #111 is stacked on the B3 specification branch; both remain for review. No PR merge/close, APK, signing, updater or release action was performed.
+
+**Next work boundary:** continue B3 tasks that do not import/link unapproved native source or dependencies. B6 N4/N6/N9 remain independent mandatory gates; B3 activity does not close or bypass them.
