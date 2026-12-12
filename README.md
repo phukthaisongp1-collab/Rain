@@ -1,23 +1,19 @@
-# RAIN Browser
+# RAIN
 
-## เอกสารโครงการแบบรวมศูนย์
+## เอกสารโครงการ
 
 [เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)
 
-เอกสารโครงการทั้งหมดที่รวบรวมไว้ตามหน้าที่อยู่ใน `docs/RAIN_PROJECT/` โดยแยก Core, Browser Engine, Downloader, Player/Offline, Product UI, Release/Security, หลักฐาน CI และเอกสารประวัติ พร้อม Source Register และ Handoff สำหรับส่งต่องาน
+เอกสารโครงการฉบับปัจจุบันจัดใหม่ไว้ใน `docs/RAIN_PROJECT/` จำนวน 11 ไฟล์ ครอบคลุมภาพรวม, Owner Decisions, Core, Browser Engine, Downloader, Player/Offline, UI/UX, Release/Security, สถานะงาน และเกณฑ์ตรวจรับ
 
-การรวบรวมเอกสารนี้ไม่เปลี่ยนสถานะการอนุมัติของเอกสารต้นฉบับ เอกสารที่มาจาก Draft PR หรือ Feature Branch ยังคงเป็น Draft/Reference ตามแหล่งที่มา
+ใช้ Master Index เป็นจุดเริ่มต้นเพียงแห่งเดียว เอกสารเก่าและสำเนาซ้ำถูกนำออกจาก Hub ใหม่แล้ว โดยไม่ลบ source branches, PRs หรือ Git history
 
-## Master Plan เดิม
+## ข้อกำหนดที่ห้ามเปลี่ยนโดยไม่มีอนุมัติ
 
-[RAIN Browser — Master Development Plan v1.0.0 (Pending CEO Approval)](docs/RAIN_PROJECT/04_BROWSER/RAIN_BROWSER_MASTER_PLAN_PENDING_APPROVAL.md)
-
-เอกสารนี้ยังคงมีสถานะ **Pending CEO Approval** ตามที่ระบุไว้เดิม การเพิ่มเอกสารทั้งหมดให้รวมอยู่ใน `docs/RAIN_PROJECT/` และใช้ `00_MASTER_INDEX.md` เป็นจุดเริ่มต้น การเพิ่ม Documentation Hub ไม่ถือเป็นการอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase หรือเริ่มพัฒนา
-
-## ข้อกำหนดสำคัญ
-
-- ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow โดยไม่ได้รับอนุมัติ
-- ห้าม Merge PR หรือเผยแพร่ Official APK โดยไม่ได้รับอนุมัติ
-- ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุมัติ
-- ห้ามพัฒนา Feature โดยไม่มี Specification ที่ได้รับอนุมัติ
-- เอกสาร License และ Copyright Notices ของ Third-party dependencies ต้องเก็บรักษาไว้
+- Application ID: `com.rain.browser`
+- Android Keystore และ Signing Certificate เดิม
+- Release Workflow และ updater
+- ความสามารถติดตั้งทับแอปเดิมโดยไม่ uninstall หรือ clear data
+- ห้าม Merge PR, แก้ `main`, สร้าง tag/release หรือเผยแพร่ APK โดยไม่มี Owner approval
+- ห้ามลบ source branches หรือหลักฐานต้นฉบับ
+- ห้ามนำ third-party source/dependencies มาใช้โดยไม่ตรวจ license, provenance, dependency closure และ security
