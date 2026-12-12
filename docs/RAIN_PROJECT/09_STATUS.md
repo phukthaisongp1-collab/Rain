@@ -8,7 +8,7 @@
 
 ## 1. สถานะเอกสารหลักบน main
 
-<badge>CANONICAL DOCS — MAIN</badge>
+**CANONICAL DOCS — MAIN**
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
