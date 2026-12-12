@@ -424,3 +424,22 @@ Official evidence:
 - SIX Group terms of use: https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html
 
 **B1 status remains DOING pending the new reproducibility/provenance CI artifact review.**
+
+
+## 16.8 Run #63 artifact review and Locale reproduction correction — 2026-12-12
+
+Native Engine Feasibility Run #63 completed SUCCESS on commit `c0db9fe9fe33aa6221666e98828e37cfbd5e1fa3`. Artifact `16584082416` (SHA-256 `88560f306509bbe36e2e8862810d8b0eb5b3a265854c4e18010307dfb801ef12`) was downloaded and inspected.
+
+Artifact evidence:
+- 2,764 compiled source entries; zero unknown source classifications; 131 generated wrappers retained as GENERATED/REVIEW.
+- Cargo closure: 67 Rust dependencies, zero undeclared licenses, zero license-file review entries, one declared license_file; no telemetry/Gecko crates in the jsrust closure.
+- Unity source provenance: 131 translation units, 713 unique included source files, zero unresolved includes.
+- Generated Intl per-input manifest: 16 input records with hashes and license/notice evidence.
+- MeasureUnit, NumberingSystems and TimeZoneData reproduced exactly.
+- Locale reproduction initially mismatched because the audit inferred CLDR version `48` from ICU's `cldrVersion{"48"}`, while the pinned generated file explicitly identifies CLDR `48.2`. The audit now passes `--version 48.2` explicitly.
+- Currency generation is no longer run by the audit. SIX XML is hashed as evidence only and the generated currency output is marked `EXCLUDED:UNRESOLVED/REVIEW`; it is not represented as a passed reproduction or cleared for redistribution.
+- The initial artifact therefore does NOT close the generated-Intl gate: its non-excluded Locale mismatch was corrected in the follow-up audit script.
+
+Follow-up commit: `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`. Native Engine Feasibility Run #64 is the required verification of that correction.
+
+**B1 remains DOING.** The compiled source inventory still reports one `ISO-4217-DATA/REVIEW` source entry. Excluding the downloaded XML from reuse does not itself prove that the compiled SpiderMonkey binary can be redistributed without that generated currency data. This requires a documented, technically verified disposition before the source/license gate can close.
