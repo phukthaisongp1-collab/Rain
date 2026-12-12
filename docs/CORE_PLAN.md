@@ -1,9 +1,5 @@
 # Core Plan — Centralized Document
 
-เอกสารฉบับเต็มย้ายไปอยู่ที่ศูนย์กลางเอกสารโครงการแล้ว
+เอกสาร Core ฉบับปัจจุบันอยู่ที่ [RAIN Project Master Index](RAIN_PROJECT/00_MASTER_INDEX.md) และ [RAIN Core Specification](RAIN_PROJECT/03_CORE.md)
 
-- [RAIN Project Master Index](RAIN_PROJECT/00_MASTER_INDEX.md)
-- [Core Plan — current main snapshot](RAIN_PROJECT/03_CORE/CORE_PLAN_MAIN_CURRENT_SNAPSHOT.md)
-- [Core documents index](RAIN_PROJECT/03_CORE/README.md)
-
-ไฟล์นี้คงไว้เป็น pointer เพื่อไม่ให้ลิงก์เดิมเสีย ห้ามแก้เนื้อหาข้อกำหนดที่นี่ ให้แก้ที่เอกสารศูนย์กลางเท่านั้น
+ไฟล์นี้คงไว้เป็น pointer เพื่อรักษาลิงก์เดิม ห้ามใช้เป็นข้อกำหนดแยกต่างหาก ให้แก้เนื้อหาที่เอกสารกลางเท่านั้น
