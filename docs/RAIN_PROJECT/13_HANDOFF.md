@@ -43,7 +43,18 @@
 - All 131 branch heads were inventoried and documentation paths/blob identities checked. The 33 documentation-focused source branches and 98 other branches were compared against the hub. The focused comparison covered 421 document-path occurrences; 322 were exact blob matches, and 15 additional historical source documents were copied into the archive.
 - Five legacy paths outside the hub are pointer-only stubs. Root README.md is intentionally retained as the repository landing page.
 - Exact duplicate blobs are stored once; distinct historical records with continuing reference value are archived. Superseded same-path variants remain in their original branches rather than being copied as competing current specifications.
-- A line-by-line semantic diff of every byte-different historical revision was not performed. This limitation is recorded in 14_SOURCE_DOCUMENT_REGISTER.md and does not block handoff of the current canonical documents.
+- A line-by-line semantic diff of every byte-different historical revision (99 occurrences) was not performed. This limitation is recorded in 14_SOURCE_DOCUMENT_REGISTER.md; do not claim the full historical semantic conflict audit is complete.
+
+## Project-wide document precedence — mandatory
+
+1. When documents conflict, the latest applicable explicit owner decision wins.
+2. Among revisions for the same subject, the latest verifiable commit/update chronology is the current reference; older conflicting revisions must not remain presented as current requirements.
+3. A newer draft remains DRAFT. Recency does not authorize implementation, close a test gate, merge a PR or authorize a release.
+4. Preserve useful older revisions as HISTORICAL / SUPERSEDED with provenance and a pointer to the current document.
+5. Fixed constraints remain in force until the owner explicitly changes them.
+6. Update the Master Index, affected module README, work status and handoff when a current reference changes.
+
+See 02_OWNER_DECISIONS.md for the full policy. If chronology cannot establish precedence, or a fixed constraint would need to change, stop and ask the owner.
 
 ## Fixed safety boundaries
 
@@ -51,4 +62,6 @@ Do not merge PRs, change main, force-update/reset branches, delete source branch
 
 ## Handoff state
 
-The current-document centralization task is complete on the documentation branch. The hub contains 157 Markdown-family files and 2 TXT reports, including 30 branch-variant archive snapshots. The 33-branch version comparison and all archive provenance are recorded in 14_SOURCE_DOCUMENT_REGISTER.md. A full semantic merge of every byte-different historical revision was not performed; older same-path variants remain traceable on their original branches. The remaining action is owner/PM review of Draft PR #109 and an explicit decision about whether to merge it. Do not merge it or change main without that approval. If a future task depends on a specific historical variant, use 14_SOURCE_DOCUMENT_REGISTER.md to locate its source branch and blob; do not revive an old requirement without checking current Owner Decisions.
+Current and unique document centralization is complete on the documentation branch. The hub contains 157 Markdown-family files and 2 TXT reports, including 30 branch-variant archive snapshots. The 33-branch version comparison and archive provenance are recorded in 14_SOURCE_DOCUMENT_REGISTER.md. The semantic comparison of all 99 byte-different historical occurrences remains open; older same-path variants remain traceable on their original branches.
+
+PR #109 remains Draft and unmerged. The remaining actions are to finish the historical semantic reconciliation, review the updated hub, and obtain the separately required owner approval before any merge. Do not merge it or change main without that approval.
