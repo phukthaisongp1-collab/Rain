@@ -833,3 +833,127 @@ This section is the authoritative decision record and supersedes earlier unresol
 | 6 | HLS/manifest | Deferred and excluded from initial B2 implementation scope. | No HLS/manifest support claim. Re-entry requires separate feasibility, security and end-to-end acceptance. |
 
 **B2 acceptance:** all six Owner decisions accepted; contract ownership/dependency and test traceability documented; threat model and security boundaries recorded. Therefore B2 is COMPLETE for architecture/specification. Contract implementation, transport tests, Browser runtime and Downloader runtime remain future work and must pass their own gates.
+
+## 17. B3 Detailed Specification — Engine & Android Runtime Foundation
+
+**Authorization:** Owner approved this documentation work on 2026-12-13.  
+**Implementation status:** NOT STARTED. This specification does not approve importing native source/dependencies or claim any native gate has passed.
+
+### 17.1 Objective and deliverables
+
+Establish a reproducible Android foundation for RAIN-owned INSEE and SINGTO integration and the isolated Renderer boundary. Convert existing feasibility prototypes into traceable, minimal, independently testable foundations without treating divergent prototype branches as a production baseline.
+
+Required deliverables:
+1. Reproducible native build/link/runtime harnesses and exact-commit evidence.
+2. INSEE Android runtime lifecycle harness and diagnosis of the known Global/Realm initialization SIGSEGV.
+3. SINGTO Android smoke harness with explicit separation between B3 smoke evidence and full N6 acceptance.
+4. Isolated Renderer process boundary and versioned IPC lifecycle foundation.
+5. Cancellation, timeout, process-death, descriptor ownership and cleanup tests.
+6. B3 evidence report and a B4-only handoff.
+
+### 17.2 Work packages
+
+| ID | Work package | Required output |
+|---|---|---|
+| B3-01 | Baseline/provenance audit | Exact base SHA, branch ancestry, toolchain/ABI/device inventory, candidate revision and license/provenance disposition |
+| B3-02 | INSEE harness | Minimal Android ARM64 JNI/JSAPI smoke entry point, owner-thread runtime wrapper and deterministic lifecycle tests |
+| B3-03 | INSEE crash diagnosis | Reproduce the known Global/Realm SIGSEGV with a minimal test; retain logs/symbols/build inputs and root-cause report or explicit unresolved blocker |
+| B3-04 | SINGTO harness | Minimal Android ARM64 backend smoke entry point and capability report; no production rendering claim |
+| B3-05 | Renderer process boundary | Host-side supervisor and isolated Renderer service skeleton with bind/unbind and death/restart handling |
+| B3-06 | IPC foundation | Typed/versioned bounded messages, protocol negotiation, session/generation identity, correlation, sequence, timeout and cancellation |
+| B3-07 | Resource lifecycle | Descriptor/frame envelope ownership, close/cancel/error behavior and bounded transport |
+| B3-08 | Lifecycle/security tests | Unit and Android tests for stale messages, process death, duplicate close, cancellation, timeout, malformed payload and leaks |
+| B3-09 | Evidence/handoff | Exact commit/test matrix, native blockers and B4-only prerequisite notes |
+
+### 17.3 INSEE requirements
+
+- Execute all JavaScript runtime operations on one dedicated owner thread or explicitly serialized executor. Never execute scripts on or block the Host/UI thread.
+- Create, use and destroy runtime, context, global and realm on the same owner thread unless the selected JSAPI documents a safe alternative.
+- Define a single owner for runtime/context/global/realm references. No raw native pointer or JS object may cross thread/process boundaries.
+- Provide deterministic initialize, fixed local evaluate-smoke, interrupt/cancel, supported GC smoke and shutdown entry points.
+- Convert initialization failure, script exception, cancellation, timeout and shutdown outcomes to sanitized typed results. Do not expose native pointers, raw Throwable or secrets.
+- Teardown rejects late callbacks and stale task generations. Repeated shutdown is safe.
+- Record runtime revision, JSAPI header/library provenance, compiler/NDK/CMake versions, ABI, SDK levels, linker inputs and symbol/debug settings.
+- Reproduce the previously observed SIGSEGV with the smallest test case. If the cause remains unknown, retain a deterministic failing test and mark runtime acceptance BLOCKED; do not hide the crash or substitute build success.
+- DOM, WebIDL, browser event loop, timers, Web APIs, network fetch, storage and page execution are out of B3 scope.
+- No SpiderMonkey source/library integration is approved by this specification. Any new native source/dependency requires separate provenance, license, dependency-closure, security, ABI review and explicit Owner approval before import.
+
+### 17.4 SINGTO requirements
+
+- Keep RAIN-owned HTML/DOM/CSS/layout responsibilities separate from any rendering backend.
+- Provide a minimal Android ARM64 backend smoke entry point using a deterministic synthetic scene only, with initialization, declared capabilities and controlled shutdown.
+- No web page, network resource, browser viewport, production compositing, font pipeline or user input is in B3.
+- Record backend source/revision, license/notices, generated code, dependency closure, feature flags, toolchain and ABI. If provenance/license is incomplete, keep the candidate disabled and use a test double for Host/IPC work.
+- B3 smoke evidence does not close N6. Full Android rendering, frame readback, pixel correctness, resize/viewport and PFD end-to-end evidence remain mandatory under B6.
+- Do not add WebRender, SWGL or other backend binaries/dependencies to the app build without separate Owner approval.
+
+### 17.5 Host and isolated Renderer requirements
+
+- Browser Host remains the authority for network, permissions, profile/session policy, persistent storage and Core capability access.
+- Renderer runs in a dedicated isolated Android process with no direct network, credentials, CookieManager, Core registry, app database or persistent-storage authority.
+- Renderer receives only bounded typed inputs granted by Host. B3 uses synthetic/test payloads; real resource loading and broker implementation are out of scope.
+- Host owns binding, session identity, generation, timeout, restart policy and cleanup. Renderer cannot mint or authorize source handles.
+- Restart creates a new process/session generation; callbacks/messages from older generations are rejected.
+- Renderer death must not crash Host or unrelated state. Restart is bounded; no restart loop.
+- Any Android manifest/service changes are limited to the isolated Renderer service and cannot alter application identity, signing, updater or release configuration.
+- Browser UI, tabs, navigation, download detection, Downloader queue, Player and Offline are out of scope.
+
+### 17.6 IPC protocol requirements
+
+- Every request/response/event envelope includes protocol major/minor, message type, session ID, renderer generation, correlation/request ID where applicable and monotonic sequence.
+- Negotiate compatibility at bind/handshake. Unsupported major versions, unknown mandatory message types, malformed payloads, invalid identities and replayed/out-of-order messages fail closed.
+- Set documented hard limits for serialized message size, outstanding requests, in-flight frames, timeout and queue depth before implementation. No unbounded queues.
+- Cancellation is idempotent and correlated. Timed-out/canceled work cannot publish success into a newer generation.
+- Binder callbacks do not run long tasks. Dispatch to bounded executors and define slow/disconnected consumer behavior.
+- IPC carries control metadata only. Large frame/resource data uses explicitly owned descriptor transport with length, format, stride, sequence, generation and close semantics; never arbitrary unbounded byte arrays.
+- Every descriptor/stream has one owner and one close path; repeated close is safe. Provider/consumer death, I/O failure and cancellation release resources.
+- No URL, Cookie, Authorization, Token, Referer, raw request headers or credentials in Core events, IPC diagnostics, crash metadata or ordinary logs. IPC carries only minimal opaque/test identifiers and safe bounded metadata.
+
+### 17.7 Explicit non-goals
+
+- HTML parser, DOM, CSS, layout, paint correctness or Web Platform support claims (B4/B5).
+- Production network stack, HTTP/TLS, redirects, origin/CORS/CSP, cache, cookies, storage or resource loading (B7).
+- Media detection/extraction/selection and Downloader integration (B8–B10).
+- Browser product UI and controls (B11); Player/Offline integration (B12).
+- Full N4/N6/N9 gate closure and product acceptance (B6/B14).
+- HLS/manifest enumeration, DRM/paywall/authentication bypass or arbitrary script execution.
+- Third-party source/dependency/native binary import without separate approval.
+
+Test doubles are permitted only for process/IPC tests and must be clearly named; they are not Engine implementations.
+
+### 17.8 Implementation sequence and dependencies
+
+1. Pin the B3 feature branch to a recorded main base SHA; do not wholesale reuse or merge divergent historical browser branches.
+2. Complete B3-01 provenance/toolchain baseline before changing native build inputs.
+3. Implement the minimal INSEE harness and reproduce the known crash before changing runtime initialization behavior.
+4. Implement SINGTO smoke only after candidate provenance/build inputs are recorded; otherwise use a test double.
+5. Establish isolated Renderer process/service lifecycle before protocol features.
+6. Add protocol negotiation and bounded messages before frame/resource transport.
+7. Add cancellation, timeout, process-death and descriptor lifecycle tests before considering the foundation complete.
+8. Run tests against the exact branch commit and retain machine-readable results/logs.
+9. Do not start B4 implementation until B3 is accepted and closed. Handoff may identify B4 prerequisites only; it must not pre-implement B4.
+
+### 17.9 B3 acceptance criteria
+
+B3 is COMPLETE only with evidence on the exact B3 head:
+- [ ] Native baseline records exact source/toolchain/ABI/device/provenance; all unapproved candidates remain excluded from app dependencies.
+- [ ] INSEE ARM64 harness builds/links reproducibly and runtime initialize/evaluate/shutdown smoke is repeatable.
+- [ ] The Global/Realm SIGSEGV has a reproducible minimal test and root-cause report. If unresolved, B3 remains BLOCKED for runtime acceptance and cannot be reported COMPLETE.
+- [ ] SINGTO smoke builds and reports initialization/shutdown on the declared Android environment, or is explicitly BLOCKED with missing evidence recorded. This is not N6 PASS.
+- [ ] Renderer runs in a separate isolated process; tests prove absence of direct network, credentials, Core registry and persistent-storage authority.
+- [ ] IPC handshake, version rejection, identity/generation, sequence, size bounds, timeout and cancellation tests pass.
+- [ ] Process death/rebind/restart, stale callback rejection, repeated close and descriptor/stream cleanup tests pass on Android.
+- [ ] No unbounded queues/buffers, leaked descriptors, cross-generation success callbacks or secret-bearing Core/log payloads are found.
+- [ ] No unauthorized scope, native dependency import, release/signing/updater change or unrelated workflow change is present.
+- [ ] Evidence report and B4-only handoff are complete; NOT RUN/BLOCKED items are explicit.
+
+**Status rule:** If INSEE crash diagnosis or required Android lifecycle evidence remains unresolved, report BLOCKED/IN_PROGRESS, not COMPLETE. B6 N4/N6/N9 remain separate mandatory gates even after B3 acceptance.
+
+### 17.10 Required deliverables
+
+- B3 baseline/evidence record with exact source SHA, toolchain/ABI/device, provenance/license disposition and commands.
+- Reproducible INSEE and SINGTO smoke entry points, distinguishing candidate backend from test double.
+- Isolated Renderer service/process contract and versioned IPC schema.
+- Unit and Android instrumentation tests mapped to B3 IDs in 10_QUALITY.md.
+- Machine-readable test summary and retained native/runtime/IPC/lifecycle logs/artifacts.
+- B3 completion report with limitations and one-phase B4 handoff.
