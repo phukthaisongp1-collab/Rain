@@ -60,7 +60,7 @@ On 2026-12-09, the owner approved this direction:
 | Phase | Work | Status | Evidence / notes |
 |---|---|---|---|
 | B0 | Gate, Core status, owner direction and branch base | DONE | Owner acknowledged; base is `integration/core-s1-s9`; PR #106 remains unmerged |
-| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DOING — final INSEE source-license provenance audit open | Archive/frontend/native subsystem research is complete to the documented representative-source scope. N3 Android ARM64 SpiderMonkey build + JSAPI compile passed (Run 48873988533); N5 WebRender/SWGL Android ARM64 build + active dependency/license graph passed (Run 48867354212); N7 parser source/import/license audit and 8,896/8,896 html5lib cases passed (Run 48874151382). The N3 artifact still reports 76 UNKNOWN/REVIEW source entries and 133 GENERATED/REVIEW compilation entries; see §101 and `browser/ENGINE_RESEARCH.md` §48. Do not mark B1 DONE until the generated-source provenance and remaining INSEE source/license closure are resolved. N4/N6 runtime tests are separate gates, not substitutes for B1 research acceptance. |
+| B1 | Firefox full-system research, archive audit and selective source-reuse/license review | DONE — research and source disposition closed; no source adoption approved | B1 completion criteria are met: all 14 subsystem areas have representative source/test references, official documentation, RAIN ownership decisions and explicit residuals; archive/frontend research is complete to the documented scope. N3 SpiderMonkey ARM64 build + RAIN JSAPI compile passed (Run #64 `48902929671`, artifact `16585726688`); 2,764 compile entries, zero unknown source classifications, 131 Unity units mapped to 713 underlying sources with zero unresolved includes; 67 Cargo dependencies with no undeclared license metadata. Generated Intl per-input audit: 16 hashed records; all non-excluded generated outputs reproduce exactly. SIX ISO-4217 data is explicitly rejected for production reuse/redistribution pending written permission or an approved replacement; the feasibility binary/artifact containing it is not distributable. N5 WebRender/SWGL build and N7 parser audit (8,896/8,896) remain evidence-only. N4/N6 runtime and N9 review remain separate gates; B1 DONE does not authorize B6 or production source adoption. See §106 and `browser/ENGINE_RESEARCH.md` §48.6. |
 | B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DOING | Architecture proposal is in `browser/ARCHITECTURE.md` §56. Native feasibility/build-test infrastructure is now being implemented on `feature/browser-native-feasibility`. No production JNI/FFI integration, Core contract, AIDL/PFD protocol, Release Workflow, signing or APK publication change is included. Exact source/toolchain pins, runtime lifecycle, budgets and CI acceptance remain open in §§74–97. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
@@ -2149,3 +2149,36 @@ The manifest generator now writes `insee-generated-intl-provenance.tsv`, includi
 - Run #64 must verify the corrected audit. The compiled inventory still has one ISO-4217-DATA/REVIEW source entry, so B1 cannot be marked DONE until the binary redistribution impact has a defensible, tested disposition.
 
 **B1 status: DOING. B6 remains blocked.**
+
+
+## 106. B1 closure — Run #64 and final source disposition (2026-12-12)
+
+**B1 status: DONE — research and source-reuse disposition closed.** This closes the B1 research phase only; it does not approve source import, binary distribution, production engine adoption, B2 architecture acceptance, N4/N6 runtime acceptance, N9 review or B6 implementation.
+
+### Run #64 evidence
+
+- Native Engine Feasibility Run `48902929671` completed SUCCESS on `feature/browser-native-feasibility`, tested commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`; artifact `16585726688` was downloaded and inspected.
+- Android ARM64 SpiderMonkey build and RAIN-owned JSAPI embedder compile passed. This is build/compile evidence, not on-device runtime evidence.
+- Compile inventory: 2,764 entries; zero unknown source classifications. The 131 generated Unity wrappers are build amalgamations, mapped to 713 unique underlying source files with SHA-256 provenance and zero unresolved includes. Their separate source-license distribution is 638 MPL-2.0, 40 Apache-2.0, 30 BSD, 1 BSL-1.0, 1 MIT, 2 Public-Domain and 1 Unicode-3.0.
+- Cargo closure: 67 Rust dependencies; zero undeclared license expressions, zero license-file review entries, one declared license_file; no Glean/Gecko crates in the jsrust closure.
+- Generated Intl provenance: 16 per-input records with hashes and license/notice evidence. The corrected CLDR 48.2 Locale output and IANA tzdata output reproduce exactly; the audit workflow enforces exact reproduction for every non-excluded generated output. Run #64 success confirms the corrected audit passed. The SIX currency input is explicitly excluded and is not counted as a successful reproduction.
+
+### Final SIX ISO-4217 disposition
+
+- `external/six-iso4217-list-one.xml` is classified `UNRESOLVED/REVIEW`; the audit records SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff` and the absence of a confirmed redistribution grant.
+- Project decision: reject this dataset and its generated currency output for RAIN production source reuse and redistribution unless written permission is obtained or a separately researched, licensed replacement is approved. No silent substitution or currency-semantics change is authorized.
+- The Run #64 feasibility artifact and its SpiderMonkey binary contain the upstream generated currency data and are evidence-only; do not ship, publish or redistribute them. A future production candidate must remove/replace the restricted data through an independently reviewed change and rerun build, functional and license checks.
+
+### B1 completion checklist
+
+- [x] Firefox archive/container inventory and Android frontend separation documented.
+- [x] All 14 research-matrix subsystem areas covered with representative source/test references and official documentation.
+- [x] Firefox capability ownership classified for RAIN and remaining unknowns explicitly recorded.
+- [x] Candidate source families, dependency/build graphs and license/notice evidence reviewed to the selected representative scope.
+- [x] Unity amalgamations traced to their underlying source files; generated Intl inputs hashed and audited.
+- [x] Every remaining source-reuse issue has an explicit disposition; SIX ISO-4217 is rejected/excluded, not treated as licensed.
+- [x] No decompiled Firefox source or product assets copied into RAIN; no production source import or dependency adoption approved.
+
+### Gates that remain separate from B1
+
+N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD), N9 (combined B1/B2 acceptance review), B2 architecture completion and B6 production integration remain open/blocking according to their own criteria. B1 DONE does not mean the browser engine is production-ready and does not authorize B6.
