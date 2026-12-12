@@ -538,3 +538,18 @@ For each test or gate, retain:
 
 ### 17.5 Non-downgrade enforcement
 The single-device constraint is an execution limitation, not grounds to reduce CI/CD, security, regression, Native Gate or physical-device quality requirements. Any proposed exception must follow §15 and receive explicit Owner approval before implementation.
+
+## 18. INSEE B3 Termux and native diagnostic artifact evidence requirements
+
+The Owner's Termux inspection establishes the following environment facts at the time of inspection: Android API 36 / `arm64-v8a`; Clang 21.1.8 targeting `aarch64-unknown-linux-android24`; approximately 1.47 GiB available memory and 158 GB free storage; no SpiderMonkey JSAPI headers or `libmozjs` / `libmozglue` libraries under the Termux prefix; and no `mozjs` package result from the configured Termux repository. The existing harness therefore cannot be built or run locally in the inspected environment because its required JSAPI dependency is absent.
+
+**Evidence and transfer requirements**
+- A CI build/link PASS is not Android runtime evidence and does not close any physical-device Native Gate.
+- Before any diagnostic artifact is uploaded or transferred, complete and record the exact pinned source/dependency/binary license and provenance inventory, applicable notices and permitted redistribution/access conditions.
+- Artifact transfer requires separate explicit approval after that review. This record itself does not authorize public or private upload/distribution.
+- The approved transfer, if any, must identify the exact RAIN source SHA, Mozilla revision, workflow/run ID, toolchain/ABI/API, artifact filenames and SHA-256 values. The phone must verify every transferred file against the manifest before execution.
+- The diagnostic bundle must include only the harness executable and its exact matching runtime libraries needed for the test, plus the applicable notices and integrity manifest. No APK packaging or RAIN app integration is implied.
+- Execute legacy and corrected probes as separate processes on the physical Android phone. Preserve device details, stage logs, exit codes and crash evidence. A corrected success alone does not confirm the historical SIGSEGV root cause unless the comparison and required diagnostic evidence support that conclusion.
+- Until physical execution is completed, B3-INSEE runtime cases remain NOT RUN/BLOCKED, the SIGSEGV root cause remains OPEN, and N4/N9 remain OPEN.
+
+Do not install tools or alter the pinned build/toolchain merely to work around the missing JSAPI dependency. Do not reduce existing quality, security, native or physical-device acceptance gates.
