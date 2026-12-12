@@ -1,7 +1,10 @@
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
 #include <exception>
 #include <thread>
+
+#include "mozilla/Utf8.h"
 
 #include "js/Class.h"
 #include "js/CompilationAndEvaluation.h"
@@ -56,7 +59,7 @@ int RunOnOwnerThread(bool initializeSelfHostedCode) {
     Log("JS_NEW_GLOBAL_OBJECT_BEGIN");
     JS::RootedObject global(
         cx, JS_NewGlobalObject(cx, &kGlobalClass, nullptr,
-                               JS::FireOnNewGlobalHook, realmOptions));
+                               JS::DontFireOnNewGlobalHook, realmOptions));
     if (!global) {
       Log("JS_NEW_GLOBAL_OBJECT_FAILED");
       result = 12;
@@ -73,6 +76,8 @@ int RunOnOwnerThread(bool initializeSelfHostedCode) {
           result = 13;
         } else {
           Log("INIT_REALM_STANDARD_CLASSES_OK");
+          JS_FireOnNewGlobalObject(cx, global);
+          Log("JS_FIRE_NEW_GLOBAL_HOOK_OK");
           constexpr char kScript[] =
               "globalThis.__rain_insee_b3 = 40 + 2; "
               "globalThis.__rain_insee_b3 === 42;";
