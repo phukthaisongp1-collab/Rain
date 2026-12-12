@@ -62,8 +62,8 @@ The CSS malformed-input test correction in the Browser audit branch has not yet 
 
 ## Documentation consolidation
 
-- Centralization of current and unique project documents is COMPLETE on this documentation branch: 142 Markdown-family files and 2 TXT reports are under docs/RAIN_PROJECT/.
-- All 131 branch heads were enumerated and their documentation paths/blob identities checked: 32 documentation-focused source branches plus 98 other branches, with the current hub branch included in the 131-branch inventory.
+- Centralization of current and unique project documents is COMPLETE on this documentation branch: 157 Markdown-family files and 2 TXT reports are under docs/RAIN_PROJECT/. The archive now contains 30 branch-variant snapshots.
+- All 131 branch heads were enumerated and their documentation paths/blob identities checked: 33 documentation-focused source branches plus 98 other branches, with the current hub branch included in the 131-branch inventory. A focused comparison of the 33 documentation-focused branches covered 421 documentation-path occurrences; 322 occurrences were exact blob matches already present in the hub. The remaining 99 occurrences were byte-different revisions; 15 distinct source documents with continuing historical value were added to the archive, while older same-path revisions superseded by later snapshots remain traceable on their original branches.
 - Every current project subject has a canonical hub location. Unique historical/source documents with continuing reference value are archived; exact duplicate blobs are stored once.
 - Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page and links to the hub.
 - Byte-different historical same-path revisions that are superseded by later/current canonical documents are intentionally not copied as parallel specifications. Their source branches remain intact and the register records the audit scope. A line-by-line semantic merge of every historical revision was not performed; this is an explicit historical limitation, not a blocker to handing off the current authoritative documents.
