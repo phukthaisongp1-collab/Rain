@@ -144,50 +144,9 @@ B6 ห้ามเริ่มก่อน N9 ผ่านและ Owner ยอ
 ทุกครั้งที่เปลี่ยนสถานะ ให้ตรวจ GitHub main, PR, branch head และ CI run ล่าสุดก่อนแก้เอกสารนี้ ระบุ SHA และหลักฐานที่ตรงกับสถานะ ห้ามใช้ snapshot เก่าหรือข้อความใน branch อื่นแทนสถานะจริง
 
 
-## 8. Legacy branch document-pointer cleanup — 2026-12-12
+## 8. Legacy branch document-pointer cleanup — initial phase
 
-### Completed
-เอกสารที่เป็น snapshot เก่าใน Branch เอกสาร 24 Branch ถูกแทนเนื้อหาด้วยข้อความชี้ไปยังเอกสารหลักใน `main` โดยแก้เฉพาะไฟล์เอกสารที่ตรวจพบว่าแตกต่างจาก main:
-
-- `docs/align-video-improvements-and-release-mode-20261129`
-- `docs/fix-day34-day39-schedule`
-- `docs/full-potential-download-master-plan`
-- `docs/phase-1-6-replan`
-- `docs/replace-main-plan-with-approved-baseline`
-- `docs/tracker-browser-tabs-pass-20261129`
-- `docs/explicit-post-update-device-acceptance`
-- `docs/phase1-final-review-and-device-checklist`
-- `docs/phase2-video-offline-download`
-- `docs/post-pr87-merge-license-audit-2026-12-02`
-- `docs/private-browsing-phase2-m0-m4-plan`
-- `docs/private-browsing-phase2-plan`
-- `docs/private-browsing-rebuild-plan`
-- `docs/project-handoff-status-0.1.7-2026-12-01`
-- `docs/rain-homepage-redesign-spec`
-- `docs/rain-player-eight-method-pipeline`
-- `docs/rain-player-maximum-native-playback-plan-2026-12-03`
-- `docs/record-pr78-post-merge-ci-20261201`
-- `docs/record-pr79-build874-20261201`
-- `docs/report-pr85-ui-2026-12-01`
-- `docs/ui-0.1.8-merge-status-2026-12-01`
-- `docs/update-approval-and-0.1.8-handoff`
-- `docs/update-policy-auto-update-20261129`
-- `docs/rain-project-hub-20261212` (merged historical snapshot of PR #109)
-
-ข้อความ pointer ชี้ไปที่ `main/docs/RAIN_PROJECT/00_MASTER_INDEX.md` และระบุชัดว่าไฟล์ใน Branch เหล่านี้ไม่ใช่ข้อกำหนดหรือสถานะปัจจุบัน
-
-### Intentionally untouched
-- PR #96, #99 และ #102: ยังเปิดอยู่ จึงไม่แก้ head branch ของ PR
-- `docs/browser-documentation-realignment-20261212` และ `docs/project-continuity-system-20261211`: มี source/build/workflow ปะปนและมีเอกสารวิจัย/continuity ที่ต้องตรวจย้ายสาระก่อน
-- Branch ที่ behind main และไม่มี commit ahead: ไม่สร้าง commit ใหม่เพื่อฟื้น Branch เก่า
-- Branch ที่มี source-code changes: งานนี้ยังไม่แก้ source, build, workflow, signing หรือ release settings
-
-### Remaining audit scope
-ยังมี 35 non-`docs/` branches ที่เคยตรวจพบว่ามีการเปลี่ยนแปลงเอกสารหรือ README ต้องตรวจและจัดการแยกจาก Branch เอกสาร โดยเฉพาะ Branch ที่มี source code หรือหลักฐานวิจัยเฉพาะทาง ห้ามถือว่าการ cleanup ทั้ง repository เสร็จสมบูรณ์จนกว่าจะตรวจกลุ่มนี้ครบ
-
-### Safety
-ไม่มีการ merge/close PR, delete branch, force-push, reset หรือเปลี่ยน release/signing configuration ในการ cleanup รอบนี้
-
+ส่วนนี้เป็นบันทึกระยะเริ่มต้นของการ cleanup และถูกขยาย/ปรับยอดแล้วใน Section 9 ด้านล่าง ตัวเลขและขอบเขตปัจจุบันให้ยึด Section 9 เป็นหลัก
 
 ## 9. Final update — legacy branch document pointers, 2026-12-12
 
