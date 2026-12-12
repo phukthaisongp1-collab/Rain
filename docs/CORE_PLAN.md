@@ -1,5 +1,10 @@
-# Core Plan — Centralized Document
+# Document moved to main
 
-เอกสาร Core ฉบับปัจจุบันอยู่ที่ [RAIN Project Master Index](RAIN_PROJECT/00_MASTER_INDEX.md) และ [RAIN Core Specification](RAIN_PROJECT/03_CORE.md)
+This file is a historical branch copy and is no longer maintained here.
 
-ไฟล์นี้คงไว้เป็น pointer เพื่อรักษาลิงก์เดิม ห้ามใช้เป็นข้อกำหนดแยกต่างหาก ให้แก้เนื้อหาที่เอกสารกลางเท่านั้น
+The current, authoritative RAIN project documentation is maintained only on the `main` branch.
+
+Start here:
+https://github.com/phukthaisongp1-collab/Rain/blob/main/docs/RAIN_PROJECT/00_MASTER_INDEX.md
+
+Do not use this branch copy as a current specification, plan, decision, or status source.
