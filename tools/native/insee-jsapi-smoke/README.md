@@ -44,3 +44,18 @@ The build script links the small C++ harness against the built `libmozjs` using 
 ## Evidence boundary
 
 A successful compile proves only that the selected SpiderMonkey library and this JSAPI embedder compile for Android ARM64. It does not prove on-device runtime behavior, thread/GC/JIT/shutdown safety, full source/license closure, DOM integration, or B6 readiness. Those remain separate N4/N9 acceptance gates.
+
+
+## Android ARM64 device runtime smoke (N4 entry check)
+
+After the pinned SpiderMonkey build and `build.sh` have completed, connect one authorized physical Android ARM64 device over ADB (USB debugging enabled), then run from the RAIN repository root:
+
+```bash
+bash tools/native/insee-jsapi-smoke/run_on_device.sh
+```
+
+The runner rejects multiple connected devices unless `ANDROID_SERIAL` is set, rejects non-`arm64-v8a` devices and Android API levels below 26, pushes only the feasibility executable and its three recorded runtime libraries to `/data/local/tmp/rain-insee-n4`, then executes the smoke test and writes `artifacts/insee-jsapi-smoke/android-device-runtime-result.txt` on success.
+
+This entry check covers process initialization, context creation, realm/standard-class initialization, one JavaScript evaluation, context destruction and process-level shutdown. It is intentionally **not** the complete N4 acceptance suite: JS owner-thread enforcement, multiple document generations, Promise/microtask scheduling, GC pressure, cancellation, exception recovery, orderly shutdown under pending work and renderer process-death recovery remain unproven. Do not mark N4 DONE from this smoke result alone.
+
+The current feasibility binary/artifact includes upstream SIX ISO-4217 generated data that B1 excluded from production reuse and redistribution. Treat it as non-distributable test material only; do not package it in RAIN, publish it or ship it to users. A production candidate requires a separately reviewed data-removal/replacement decision and a new build/license audit.
