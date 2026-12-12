@@ -1,0 +1,60 @@
+# RAIN — Release, Update และ Security
+
+## 1. App identity และ update compatibility
+
+| รายการ | ข้อกำหนด |
+|---|---|
+| Application ID | `com.rain.browser` |
+| Existing base | 0.1.9 / versionCode 10 |
+| Target product version | 1.0.0 |
+| Target versionCode | มากกว่า 10 |
+| Install behavior | ต้องติดตั้งทับได้ ไม่ต้อง uninstall หรือ clear data |
+| Keystore | ใช้ของเดิม |
+| Signing Certificate | ต้องตรงกับของเดิม |
+| Release Workflow | คงเดิม |
+
+เป้าหมาย update-over ต้องพิสูจน์ด้วย signed candidate และ physical-device test จริง เอกสาร/CI อย่างเดียวไม่ยืนยันว่าเครื่องผู้ใช้ติดตั้งทับได้
+
+## 2. Protected actions
+
+ห้ามทำโดยไม่มี Owner approval:
+- เปลี่ยน Keystore, Signing Certificate, package ID, updater หรือ release configuration
+- แก้ Release Workflow หรือ version assertions
+- สร้าง tag, GitHub Release, Candidate APK หรือ Official APK
+- Merge PR หรือ update `main`
+- Force-push/reset `main` หรือ branch ที่มี open PR
+- ลบ source branches, commits หรือหลักฐานต้นฉบับ
+
+## 3. Update verification
+
+ก่อนทดสอบ update ต้องตรวจ:
+1. Application ID และ versionName/versionCode
+2. Signing certificate fingerprint ตรงกับ identity เดิม
+3. APK SHA-256 และ artifact provenance
+4. Release metadata ตรงกับ APK
+5. Install over existing app โดยไม่ uninstall/clear data
+6. App launch, data continuity, updater และ rollback/failure behavior
+
+CI signing check ไม่ใช่หลักฐานแทนการเทียบ certificate ของแอปที่ติดตั้งจริง หากยังไม่มี device evidence ให้ระบุ NOT VERIFIED
+
+## 4. Network / browser security
+
+- enforce HTTPS/Origin/redirect/SSRF policies
+- ห้ามส่ง credentials ผ่าน Core messages
+- จำกัด request headers และ authorization context ตาม module policy
+- ป้องกัน private IP/local network access, DNS rebinding, redirect abuse และ path traversal
+- ป้องกัน sensitive URL/token ใน logs, UI, notification และ crash reports
+- private browsing ต้องแยก storage/profile และล้างข้อมูลตาม lifecycle ที่กำหนด
+- ไม่ bypass DRM, paywall หรือ access controls
+
+## 5. Third-party licensing
+
+การใช้ dependency/source ต้อง pin revision และตรวจ license, notices, source availability, generated files, dependency closure, build reproducibility และ redistribution obligations
+
+Media3/FFmpeg audio dependency มี LGPL/source-relinking และ codec patent review ที่ยังเป็น public distribution gate ในเอกสาร evidence ที่ตรวจได้ ห้ามอ้างว่าผ่าน legal clearance แล้ว
+
+Mozilla source reuse ต้องตรวจเป็นราย component และได้รับ approval; research ไม่เท่ากับ production dependency approval
+
+## 6. Release status
+
+เอกสารนี้ไม่สั่งให้เพิ่ม versionCode, เปลี่ยน workflow, สร้าง APK หรือเผยแพร่ release การดำเนินการดังกล่าวต้องผ่าน approval และ gate แยกตาม Owner Decisions
