@@ -10,6 +10,7 @@ SOURCE_FILE="${PWD}/tools/native/insee-b3-diagnostics/main.cpp"
 NDK_HOST_TAG="${NDK_HOST_TAG:-linux-x86_64}"
 CLANG="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/${NDK_HOST_TAG}/bin/aarch64-linux-android26-clang++"
 LLVM_READELF="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/${NDK_HOST_TAG}/bin/llvm-readelf"
+LLVM_NM="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/${NDK_HOST_TAG}/bin/llvm-nm"
 if [[ ! -x "${CLANG}" ]]; then
   echo "Android ARM64 Clang was not found: ${CLANG}" >&2
   exit 2
@@ -39,12 +40,21 @@ for required in "${MOZGLUE_LIBRARY}" "${LIBCXX_SHARED}"; do
     exit 3
   fi
 done
+
+if [[ ! -x "${LLVM_NM}" ]]; then
+  echo "Android NDK llvm-nm was not found: ${LLVM_NM}" >&2
+  exit 2
+fi
+if ! "${LLVM_NM}" -D --defined-only "${MOZGLUE_LIBRARY}" | awk '{print $NF}' | grep -Fxq "moz_xmalloc"; then
+  echo "Required Mozilla allocator symbol moz_xmalloc is not exported by ${MOZGLUE_LIBRARY}." >&2
+  exit 3
+fi
 mkdir -p "${OUTPUT_DIR}"
 "${CLANG}" \
   --target=aarch64-linux-android26 \
   -std=c++20 -DXP_UNIX=1 -O1 -g -fno-omit-frame-pointer \
   -fno-rtti -pthread \
-  -I"${DIST_DIR}/include" "${SOURCE_FILE}" "${MOZJS_LIBRARY}" \
+  -I"${DIST_DIR}/include" "${SOURCE_FILE}" "${MOZJS_LIBRARY}" "${MOZGLUE_LIBRARY}" \
   -Wl,-rpath-link,"${DIST_BIN}" -Wl,--no-undefined \
   -landroid -llog -ldl -lm -lz \
   -o "${OUTPUT_DIR}/insee-b3-diagnostics"
