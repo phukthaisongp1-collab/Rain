@@ -309,6 +309,11 @@ jobs:
           set -euo pipefail
           bash tools/native/insee-b3-diagnostics/build.sh
 
+      - name: Run exact-build provenance collector
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/native/insee-b3-diagnostics/collect-provenance.sh
       - name: Print diagnostic build evidence without publishing binaries
         shell: bash
         run: |
