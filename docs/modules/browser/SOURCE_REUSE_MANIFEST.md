@@ -162,7 +162,7 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 
 Numeric performance budgets are intentionally not fabricated. N4/N6 target-device measurements must establish memory, CPU, frame-time and native/APK-size budgets before production B6 integration.
 
-**Current status (2026-12-12):** B1 DONE — research and source disposition closed; B2 DONE — architecture specification only; N4 and N6 runtime proof remain TODO; N5 standalone build/feature closure is DONE; N9 remains BLOCKED until runtime evidence is complete; B6 remains BLOCKED. This manifest is evidence only, not authorization to import source or change app build configuration.
+**Current status (2026-12-12):** B1 DONE — research and source disposition closed; B2 DONE — architecture specification only; N4 is DOING after an initial Termux smoke failed with SIGSEGV (no runtime pass); N6 render/readback/PFD remains TODO; N5 standalone build/feature closure is DONE; N9 remains BLOCKED until runtime evidence is complete; B6 remains BLOCKED. This manifest is evidence only, not authorization to import source or change app build configuration.
 
 ## 9. Supplementary pinned-source closure audit — 2026-12-11
 
