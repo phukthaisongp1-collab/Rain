@@ -45,7 +45,8 @@ if [[ ! -x "${LLVM_NM}" ]]; then
   echo "Android NDK llvm-nm was not found: ${LLVM_NM}" >&2
   exit 2
 fi
-if ! "${LLVM_NM}" -D --defined-only "${MOZGLUE_LIBRARY}" | awk '{print $NF}' | grep -Fxq "moz_xmalloc"; then
+DYNAMIC_SYMBOLS="$("${LLVM_NM}" -D --defined-only "${MOZGLUE_LIBRARY}")"
+if ! awk '{ symbol = $NF; sub(/@.*/, "", symbol); if (symbol == "moz_xmalloc") found = 1 } END { exit !found }' <<< "${DYNAMIC_SYMBOLS}"; then
   echo "Required Mozilla allocator symbol moz_xmalloc is not exported by ${MOZGLUE_LIBRARY}." >&2
   exit 3
 fi
