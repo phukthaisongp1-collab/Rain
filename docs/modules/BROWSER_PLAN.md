@@ -876,7 +876,7 @@ The approved scope is selective source reuse, not embedding GeckoView, Gecko as 
 
 ## 67. B0–B5 owner-direction impact audit — 2026-12-11
 
-This audit reconciles the work completed before and after the owner's 2026-12-10 instruction to copy/adapt selected source code from the official Mozilla Firefox repository. It does not erase previous test evidence or authorize a dependency/toolchain/release change.
+This audit reconciles work before and after the owner's 2026-12-10 decision to evaluate selected official Mozilla source components for possible reuse. The later clarification is that RAIN must own its Browser Engine implementation and Firefox is primarily a study/reference source; there is no blanket source-copy or production-import approval. It does not erase previous test evidence or authorize a dependency/toolchain/release change.
 
 ### 67.1 B0 — project gate and branch lineage
 
