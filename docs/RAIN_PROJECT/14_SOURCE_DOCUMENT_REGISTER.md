@@ -357,7 +357,7 @@ These three distinct source blobs were not byte-identical to the existing hub co
 
 - 131 branch heads were inventoried.
 - 33 documentation-focused source branches and 98 other branches were checked by documentation path and blob identity.
-- Current hub: 142 Markdown-family files and 2 TXT reports.
+- At this earlier checkpoint, the hub contained 142 Markdown-family files and 2 TXT reports; subsequent archive additions raised the final documented hub count to 157 Markdown-family files and 2 TXT reports.
 - All current subject areas have one canonical entry point in 00_MASTER_INDEX.md.
 - Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page.
 - Exact duplicate blobs are stored once. Distinct source documents with continuing historical/reference value are archived.
@@ -400,3 +400,17 @@ The complete branch/path inventory identified **33 documentation-focused branche
 ### Current Browser document precedence
 
 The `docs/browser-documentation-realignment-20261212` branch was also compared. Its Browser plan, Browser README and project handoff are earlier snapshots than the corresponding `audit/browser-b0-b5-20261212` documents. The audit branch commit is dated 2026-12-12 06:12:00Z, after the alignment branch's 06:10:05Z handoff update, and contains the additional malformed-CSS test correction note. The hub therefore retains the audit-branch Browser plan/handoff/index snapshots as the later source. The CSS test correction remains explicitly unvalidated by CI.
+
+
+## Project-wide document precedence rule — 2026-12-12
+
+The owner explicitly confirmed: when RAIN documents conflict, the latest version wins. Apply this rule across all modules and project areas:
+
+1. The latest applicable explicit owner decision takes precedence over earlier decisions and documents.
+2. Among revisions for the same subject, use the latest verifiable commit/update chronology as the current reference. Do not leave an older conflicting revision presented as current.
+3. Preserve useful superseded revisions in the Archive or their original branches with source branch, commit/blob SHA, date and a clear HISTORICAL / SUPERSEDED label.
+4. A newer draft remains a draft. Recency selects the latest revision; it does not approve implementation, merge a PR, pass a test gate or authorize a release.
+5. Protected fixed constraints remain unchanged unless the owner explicitly changes them.
+6. Update the Master Index, subject README, Work Status and Handoff whenever the current reference changes.
+
+This policy is authoritative through 02_OWNER_DECISIONS.md and is summarized in 00_MASTER_INDEX.md. The 99 byte-different historical document occurrences remain subject to the explicitly recorded semantic-review limitation; their status must not be described as semantically reconciled until that review is completed.
