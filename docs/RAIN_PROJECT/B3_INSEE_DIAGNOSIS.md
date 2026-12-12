@@ -125,3 +125,21 @@ No package was installed and no local build was attempted. Do not check out Mozi
 - Until that physical test is completed, B3-INSEE-002/003/004 remain NOT RUN, B3-INSEE-007 remains OPEN, and N4/N9 remain OPEN. CI build/link PASS does not close these runtime gates.
 
 No source implementation, build script, workflow, artifact publication, app integration, APK packaging, signing, updater or release configuration was changed by this assessment.
+
+
+## 8. Non-publishing provenance collector implementation — 2026-12-13
+
+A RAIN-owned collector was added at `tools/native/insee-b3-diagnostics/collect-provenance.sh` and invoked by the diagnostic-only workflow after the harness build. Its intended evidence includes:
+
+- The exact pinned Mozilla Git tree identity and tracked-tree manifest.
+- The configured build's `./mach licenses` disclosure and strict CycloneDX `./mach sbom` output.
+- SHA-256 inventory of NDK license/notice/copyright-named files.
+- Exact `libc++_shared.so` SHA-256.
+- ELF headers and dynamic dependency tables for the diagnostic executable, `libmozjs`, `libmozglue` and libc++ runtime.
+- A compact SBOM/license summary written to the GitHub Actions step summary.
+
+The collector does not upload or publish the executable, shared libraries, Mozilla source, SBOM or license bundle. Generated files exist only in the ephemeral runner workspace; the step summary records counts and selected metadata, not the complete source/notice bundle.
+
+**Validation state:** implementation committed, but no workflow run for the new head has been observed yet. Therefore collector execution, command compatibility, completeness of the SBOM/license output and NDK notice inventory are **NOT RUN / UNVERIFIED**. Do not mark LIC-01..LIC-07 complete from the presence of the script alone. Full evidence retention and any artifact transfer remain blocked pending review and separate approval.
+
+This diagnostic workflow change does not alter the app build, Gradle dependencies, manifest, signing, updater, release workflow, or any acceptance threshold.
