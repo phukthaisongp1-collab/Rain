@@ -7,7 +7,7 @@
 
 | Workstream | สถานะ | ข้อเท็จจริง |
 |---|---|---|
-| Documentation rebuild | IN PROGRESS | กำลังแทนที่ Hub เดิมด้วยเอกสารหลัก 11 ฉบับและลบสำเนาส่วนเกินหลังตรวจครบ |
+| Documentation rebuild | COMPLETE ON DOCUMENTATION BRANCH | สร้างเอกสารหลัก 11 ฉบับและนำเอกสาร/สำเนาส่วนเกิน 158 ไฟล์ออกจาก Hub แล้ว; PR #109 ยัง Draft/Unmerged |
 | Core | S1–S9 reported DONE on feature/integration branches | PR #105/#106 ยัง Draft/Unmerged; ไม่ถือว่าเข้า main |
 | Browser B0–B2 | DONE ตาม scope | Research และ architecture specification |
 | Browser B3–B5 | DONE — prototype only | ไม่ใช่ production browser engine |
@@ -42,7 +42,7 @@ B6 ยังห้ามเริ่มก่อน N9 ผ่านและ Own
 
 ## 4. Documentation PR
 
-- PR #109 — Draft / Open / Unmerged
+- PR #109 — Draft / Open / Unmerged; latest documentation commit must be reviewed before any merge
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - เอกสารชุดใหม่กำลังแทนที่สำเนาเดิมใน branch นี้เท่านั้น
