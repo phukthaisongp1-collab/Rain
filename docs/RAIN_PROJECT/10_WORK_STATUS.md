@@ -138,3 +138,16 @@ The pinned Firefox source metadata establishes these exact origins:
 
 The N3 build's `mozinfo.json` also records `appname=js`, `buildapp=js`, `telemetry=false`, `datareporting=false`, `healthreport=false`, `crashreporter=false` and `updater=false`. This supports the telemetry-free SpiderMonkey-only configuration claim for that exact build, not a claim about a future integrated RAIN application.
 
+
+
+## Documentation consolidation refresh — 2026-12-12 (latest audit branch)
+
+This section supersedes earlier Browser/native status snapshots in this file wherever they conflict. It is tied to the exact audit branch snapshot and is not a claim that all project code or all historical branches have been exhaustively reviewed.
+
+- Browser documentation audit branch: `audit/browser-b0-b5-20261212`, HEAD `07587b8a8586b7a6c7723d2358debeb2748cbd4c`.
+- B0–B5 remain DONE only within their recorded bounded scopes: B0 direction/boundaries; B1 research disposition only; B2 architecture specification; B3 isolated bootstrap/IPC prototype; B4 CSS prototype; B5 first static renderer/PFD prototype. These are not a production-ready Browser Engine.
+- The audit branch corrected Browser plan/architecture/README/handoff cross-references, headings, phase boundaries, and the distinction between accepted historical snapshots and current native-feasibility work. The exact updated documents are copied into this hub under `04_BROWSER/*AUDIT_20261212.md` and `13_HANDOFF_BROWSER_AUDIT_20261212.md`.
+- The audit branch also narrows a malformed-CSS test to catch only `CssParseException`; this test-only correction has NOT been CI-validated as of this snapshot.
+- B6 remains BLOCKED. Native feasibility is not closed: N4 INSEE Android runtime still fails with a Termux SIGSEGV and root cause is not yet proven; N6 has no successful SINGTO Android render/readback/PFD round-trip evidence; N9 remains blocked. Do not infer completion from build/link-only evidence.
+- The Browser audit was a targeted static review of the named Browser documents and selected B3–B5 source/test paths. It was NOT a full character-by-character audit of every repository file, every branch, or every project workflow.
+- No PR was merged, no main branch was changed, and no application/release/signing/keystore/workflow configuration was changed by this documentation refresh.
