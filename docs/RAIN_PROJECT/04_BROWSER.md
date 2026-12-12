@@ -145,13 +145,28 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 - Prototype evidence/historical commits ยังคงเป็นหลักฐานของงานเดิม ห้ามย้ายสถานะไปอ้างว่า Phase ใหม่ผ่านแล้ว
 - การอนุมัติ Roadmap นี้ไม่อนุมัติเปลี่ยน Source Code, dependencies, build files, manifest, AIDL/PFD contract, Core contracts หรือ workflow
 
-## 10. Phase execution and change control
+## 10. การจัดการแผนงาน โค้ด และหลักฐานจากรอบเดิม
+
+การเริ่มรอบพัฒนา Browser ใหม่ให้เริ่มดำเนินงานตาม Roadmap ตั้งแต่ B0 อีกครั้ง แต่ **ไม่ใช่การทิ้งความรู้ ผลงาน หรือหลักฐานเดิมทั้งหมด และไม่ใช่การนำงานเดิมมาใช้ต่อโดยไม่ตรวจสอบ** ให้ใช้แนวทาง “ตรวจของเดิมก่อน แล้วแก้ไข/ปรับปรุง/นำกลับมาใช้เท่าที่ผ่านเกณฑ์ และเติมสิ่งที่ยังขาด” ดังนี้
+
+1. **สำรวจและจัดประเภทของเดิมก่อนเริ่มพัฒนา:** ตรวจเอกสารแผน, Spec, Architecture, research, Firefox ZIP study, source code, prototype, tests, CI results และหลักฐานที่เกี่ยวข้อง โดยระบุแหล่งที่มา, branch/commit และขอบเขตที่ตรวจสอบได้
+2. **เทียบกับเป้าหมายและ Roadmap ปัจจุบัน:** จัดทำ mapping ว่ารายการเดิมสนับสนุน B0–B14 ข้อใด ยังใช้ได้, ใช้ได้บางส่วน, ล้าสมัย/ขัดแย้ง, หรือยังไม่มีหลักฐานเพียงพอ
+3. **เลือก disposition อย่างชัดเจน:** ใช้สถานะ REUSE AS-IS, MODIFY/IMPROVE, REBUILD, RESEARCH/VERIFY, HISTORICAL/SUPERSEDED หรือ OBSOLETE พร้อมเหตุผลและหลักฐาน ห้ามนำกลับมาใช้เพียงเพราะเคยมีอยู่ใน branch หรือเคยผ่าน CI
+4. **แก้ไขและปรับปรุงสิ่งที่ยังมีประโยชน์:** นำ requirement, design, code, tests หรือ prototype ที่ตรวจแล้วว่าสอดคล้องกับ architecture/security และ acceptance criteria ปัจจุบันมาปรับให้ครบได้ โดยต้องรักษา provenance และตรวจ regression
+5. **เติมสิ่งที่ขาด:** เพิ่ม implementation, test coverage, security controls, compatibility coverage, integration หรือเอกสารข้อกำหนดที่ยังไม่มี ให้ครบตาม Product Goal และ Acceptance Criteria ของ Phase ปัจจุบัน
+6. **จัดการสิ่งที่ถูกแทนที่:** แผนหรือ requirement เก่าที่ขัดกับฉบับปัจจุบันให้ถือเป็น HISTORICAL/SUPERSEDED ไม่ใช้เป็นคำสั่งพัฒนาใหม่; เก็บเฉพาะประวัติ/หลักฐานที่จำเป็นต่อ audit และห้ามลบไฟล์หรือ branch เพียงเพราะเก่าโดยไม่ตรวจ source, unique evidence, PR และ references ก่อน
+7. **ตรวจรับใหม่ทุกครั้ง:** ผล PASS/DONE จากรอบเดิมใช้ได้เฉพาะเป็น historical evidence ของ commit และ scope เดิมเท่านั้น การนำ code/prototype กลับมาใช้ต้องรันทดสอบตาม acceptance criteria ปัจจุบันบน exact commit ใหม่ และห้ามโอนสถานะ DONE เดิมมายังรอบใหม่
+8. **เริ่มรอบใหม่อย่างเป็นทางการ:** หลัง audit และยืนยัน disposition แล้ว ให้เริ่ม execution cycle ที่ B0 และเดินตาม B0–B14 ตามลำดับ dependency โดยบันทึก baseline, สิ่งที่นำกลับมาใช้, สิ่งที่ต้องแก้, สิ่งที่ต้องสร้างใหม่ และ gaps ที่ต้องปิด ก่อนรายงานความคืบหน้าแต่ละ Phase
+
+การตรวจสอบแบบ read-only ไม่ได้อนุญาตให้แก้ไขหรือลบเอกสาร/ไฟล์โดยอัตโนมัติ การแก้ไข เพิ่ม ย้าย หรือลบเอกสารโครงการยังต้องได้รับ Owner approval ล่วงหน้าตาม 02_DECISIONS.md; การนำ source code กลับมาใช้ต้องผ่านขอบเขตอนุมัติและ change-control ที่เกี่ยวข้องด้วย
+
+## 11. Phase execution and change control
 
 ก่อนเริ่มแต่ละ Phase ต้องมี task breakdown, dependencies, implementation scope, acceptance criteria และ test plan การเปลี่ยน architecture/security invariants, Core contract, native dependency/source import, Gradle/NDK/ABI, manifest/permissions หรือ release boundary ต้องขออนุมัติเฉพาะเรื่องก่อน
 
 ทุกการปิด Phase ต้องตรวจ diff เทียบ Spec, รันทดสอบ, บันทึก exact SHA/run/artifact, ระบุข้อจำกัดและ untested items และอัปเดต canonical status/quality documents ตามกฎอนุมัติเอกสารของ Owner
 
-## 11. แหล่งอ้างอิง
+## 12. แหล่งอ้างอิง
 
 - Product goal: 01_PROJECT.md
 - Owner decisions/document control: 02_DECISIONS.md
