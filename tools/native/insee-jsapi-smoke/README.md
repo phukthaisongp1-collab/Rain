@@ -76,3 +76,20 @@ bash run_in_termux.sh ~/insee-n4
 If the script is stored elsewhere, use its full path. It checks that the phone reports `arm64-v8a`, checks Android API 26 or newer, verifies all runtime libraries, executes the binary with the artifact directory in `LD_LIBRARY_PATH`, and writes `android-termux-runtime-result.txt` beside the binary only after the expected success message is observed.
 
 The Termux test is a physical-device Android/Bionic runtime smoke, but it runs as a Termux process, not inside the RAIN app sandbox or Renderer Service. It is evidence for the N4 entry-runtime subset only. Do not mark full N4 or N9 complete from this result alone.
+
+
+## Latest Termux execution result — FAILED (2026-12-12)
+
+The owner executed the ARM64 smoke using Native Engine Feasibility Run #64:
+
+- Tested RAIN commit: `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`.
+- Artifact: `16585726688`.
+- Device: Android 16, `arm64-v8a`, Termux process.
+- Result: `Segmentation fault`, exit code `139`; the harness log was empty.
+- Logcat: `SIGSEGV / SEGV_MAPERR`, fault address `0x0`; top frames were `libmozjs-164a1.so + 0x16beba4`, `insee-jsapi-smoke + 0xe38`, and Android `libc (__libc_init+120)`.
+- Address resolution maps the SpiderMonkey frame to `MOZ_CrashSequence` in `Assertions.h:266`, inlined from `JS_NewGlobalObject` in `jsapi.cpp:1878`.
+- The harness source at the tested commit calls `JS_Init()`, creates a `JSContext`, then proceeds to `JS_NewGlobalObject` without a preceding `JS::InitSelfHostedCode(cx)` call.
+
+**N4 is not passed.** The missing `JS::InitSelfHostedCode(cx)` call is a root-cause hypothesis only; verify the required initialization sequence against the exact pinned Mozilla headers/source before changing code. Do not report this artifact as a successful runtime test or repeat the same unmodified artifact as a passing test. The next attempt must use a corrected, newly built artifact and preserve its exact commit, logs and device result.
+
+This Termux execution is outside the RAIN app sandbox and isolated Renderer Service. Even after the entry smoke is fixed, the broader N4 thread-affinity, realm/document-generation, task/microtask, GC, cancellation, exception-recovery, shutdown and process-recovery tests remain required.
