@@ -2,7 +2,8 @@
 
 ## เอกสารโครงการ
 
-[เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)
+[เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)  
+[ดูสถานะงานและผลตรวจ Branch/PR ล่าสุด](docs/RAIN_PROJECT/09_STATUS.md)
 
 เอกสารโครงการฉบับปัจจุบันจัดไว้ใน `docs/RAIN_PROJECT/` จำนวน 11 ไฟล์ ครอบคลุมภาพรวม, Owner Decisions, Core, Browser Engine, Downloader, Player/Offline, UI/UX, Release/Security, สถานะงาน และเกณฑ์ตรวจรับ
 
