@@ -316,3 +316,102 @@ Threats include stale candidate replay, cross-origin redirect, DNS rebinding/SSR
 
 B2 exit requires versioned typed bounded contracts, sequence/data-flow and state-machine diagrams, threat model, dependency map, test strategy and review acceptance; no feature-to-feature dependency and no secrets in Core. B2 is a planning deliverable only. Implementation must not bypass B6 Native Runtime Readiness (N4/N6/N9) or any separate source/dependency approval.
 
+
+
+## 16. B2 architecture review draft — ownership and contract boundary
+
+**สถานะ: PROPOSAL FOR OWNER REVIEW — ยังไม่ใช่ approved implementation contract**
+
+ส่วนนี้เริ่มแปลง B2 work packages ให้เป็น architecture artifacts โดยไม่แก้ Core source หรือ feature implementation การตัดสินใจที่ยังไม่ผ่าน review ต้องคงสถานะ OPEN และห้ามนำไป implement โดยอนุมาน
+
+### 16.1 Module and data ownership matrix
+
+| Owner | Owns | Must not own / access |
+|---|---|---|
+| `:app` | Composition root, dependency wiring, module installation choices, app lifecycle coordination | Browser/Downloader business rules or persistent feature data |
+| `:core` | Versioned contracts, opaque IDs, generic capability registry, bounded event routing and lifecycle/error envelope | Module list, feature business logic, URLs containing secrets, Cookie, Authorization, Token, Referer, raw request headers or credentials |
+| Browser | INSEE/SINGTO runtime, tabs, pages, navigation generations, origin policy, resource loading, source observations and private authorization/source-handle mapping | Downloader queue/database, Player state or Offline library records |
+| Downloader | Candidate aggregation/dedup view, user selection/confirmation, queue/task persistence, transfer engines, staging, validation and download progress | Browser cookies/session credentials, Browser private network context, Player state or Offline database |
+| Player | Playback session/state, playback controls and playback failure/recovery | Browser request context, Downloader queue internals or Offline retention database |
+| Offline | Saved-page/content records, explicit save lifecycle and retention/cleanup policy | Browser private authorization state, Downloader queue internals or Player session state |
+
+Each feature persists only its own data. Cross-feature access is through Core contracts/capabilities; no feature reads another feature's database or private filesystem path. No Store module is introduced.
+
+### 16.2 Proposed contract envelope
+
+All cross-feature calls/events should use a versioned typed envelope with bounded payloads and explicit lifecycle metadata:
+
+- `contractId` and `contractVersion`
+- opaque `correlationId` and bounded opaque entity identifiers
+- `issuedAt` and `expiresAt` where applicable
+- deadline/timeout and cancellation propagation for request-response operations
+- explicit result/error type; no untyped map or arbitrary serialized object
+- payload size/count limits and backpressure behavior
+
+Core's registry should resolve a generic capability contract/provider, not a feature name. `:app` wires the Browser implementation of the authorized-source capability and the relevant consumers. This keeps Core independent of the installed module list and prevents Downloader from depending on Browser classes.
+
+### 16.3 Proposed Browser-to-Downloader candidate event
+
+`MediaCandidateObservedV1` is a proposal for a bounded event containing:
+
+- opaque `candidateId` and opaque `sourceHandle`
+- opaque tab/page/navigation-generation references
+- observed timestamp and expiry
+- bounded `mediaKind` / capability classification
+- optional sanitized display metadata (title, MIME/container, duration, dimensions, size) only when actually observed
+- stable fingerprint that does not expose secret query parameters
+
+The event must not contain source URL, Cookie, Authorization, Token, Referer, request headers, credentials, JavaScript objects or arbitrary response headers. Downloader owns the aggregate candidate view and deduplication; Browser retains the private mapping from `sourceHandle` to its authorized source context.
+
+### 16.4 Proposed authorized-source capability
+
+Downloader should request bytes by opaque handle through a generic Core capability, rather than reconstructing an HTTP request or receiving Browser credentials. Proposed operations:
+
+1. `inspectSource(handle)` — return bounded safe metadata and supported operations.
+2. `openSource(handle, range, validatorToken, cancellation)` — return a bounded response descriptor/stream plus safe response metadata.
+3. `enumerateChildSources(handle)` — where a supported manifest format is approved, return opaque child handles and safe variant/rendition metadata; never expose child URLs or signed query strings to Core/Downloader.
+4. `releaseSource(handle)` — release retained source resources and invalidate the handle when lifecycle ends.
+
+The Browser provider validates tab/page/navigation generation, origin, expiry, permission, redirect chain and operation on every call. Redirects and child resources are revalidated independently. Cross-origin authorization is denied by default unless an explicit policy later permits the resource without forwarding credentials. Range and resume requests must be checked against the current source validator; the validator token is opaque to Downloader.
+
+Large byte payloads should use a bounded streaming/descriptor transport with explicit ownership, close semantics, cancellation and backpressure. A `ParcelFileDescriptor` transport is a candidate, not yet a final selection; B2 must compare it with an in-process stream contract against the actual process boundary and test requirements.
+
+### 16.5 Proposed user-confirmed flow
+
+1. Browser observes a resource and creates a private source handle bound to tab/page/navigation generation and origin.
+2. Browser emits `MediaCandidateObservedV1` with opaque identifiers and safe metadata.
+3. Downloader aggregates/deduplicates candidates; browsing UI is not interrupted.
+4. The user explicitly opens the download/media panel. The panel and candidate selection state are owned by Downloader, surfaced through the app's approved UI composition.
+5. User selects candidate(s), confirms, and only then Downloader creates queue tasks.
+6. Downloader obtains bytes only through the authorized-source capability; invalid/expired handles are rejected or revalidated.
+7. Downloader writes to private staging, validates the output, and only then publishes a validated asset identity.
+8. Player/Offline consume validated asset identities through their own contracts; they do not read Browser or Downloader private storage directly.
+
+### 16.6 Candidate and handle invalidation
+
+A source handle is bound to candidate fingerprint, tab, page, navigation generation, origin identity, capability set and expiry. It becomes invalid or requires revalidation on navigation, tab close, page/session teardown, permission revocation, origin change, source expiry or renderer crash/restart. Stale events and replayed handles must fail closed. Candidate aggregation must not merge entries across different origins or page generations.
+
+### 16.7 Queue-state reconciliation — OPEN
+
+`04_BROWSER.md` currently describes a concise conceptual state machine, while `05_DOWNLOADER.md` contains a more detailed legacy-derived state set (`SCHEDULED`, `PAUSING`, `WAITING_FOR_NETWORK`, `NEEDS_AUTHORIZATION`, `VERIFYING`, `PENDING_PLAYER_VALIDATION`, `FAILED_CORRUPTED`, `PAUSED_STORAGE`, etc.). B2 must reconcile these into one canonical Greenfield state machine, distinguishing durable states from transient UI/worker states. No state names or transition behavior are approved by this draft.
+
+### 16.8 Open architecture decisions
+
+- Choose the byte transport after confirming whether Browser and Downloader run in the same or separate Android process; compare bounded Kotlin Flow/stream with `ParcelFileDescriptor` lifecycle and backpressure.
+- Finalize generic Core capability registration/invocation shape without module-name lookup or feature dependency.
+- Define source-handle persistence policy: preferred default is process/session-scoped and non-persistent; resume after process death must reacquire and revalidate through Browser rather than persist credentials/context.
+- Reconcile Downloader durable/transient states and define queue recovery semantics.
+- Define validated asset ownership and opaque asset access for Player/Offline without exposing filesystem paths.
+- Define supported child-resource enumeration policy for HLS/manifest formats; HLS remains conditional on separate feasibility and end-to-end acceptance.
+
+### 16.9 Review tests required before B2 closeout
+
+- Contract version mismatch, oversized payload, invalid IDs, expired handles and correlation/deadline behavior.
+- Candidate event contains no URL secrets, cookies, credentials, headers or Referer; logs/crash data also contain none.
+- Cross-origin redirect, child-resource, origin change, private-network/SSRF and stale navigation negative tests.
+- User action is required to open the panel; user confirmation is required before enqueue.
+- Duplicate candidate/queue requests are idempotent within the approved fingerprint scope.
+- Source stream cancellation, timeout, backpressure, descriptor closure and process-death behavior.
+- Range/resume validator mismatch, truncated/corrupt staging file, disk-full and validation failure.
+- Feature isolation: Browser/Downloader/Player/Offline have no direct feature dependencies and no cross-module database access.
+
