@@ -45,3 +45,16 @@ Additional 0.1.7 branch snapshots are preserved in BRANCH_VARIANTS. They are his
 - LEGACY_CORE_PLAN_PRE_CORE_0.1.9.md — pre-rewrite Core plan; current Core plan and Owner Decisions supersede it.
 - LEGACY_RAIN_BROWSER_MASTER_PLAN_PHASE1_DRAFT.md — early Greenfield product draft; later approved decisions and subject plans take precedence.
 - LEGACY_PHASE2_VIDEO_OFFLINE_FOUNDATION_FULL.md — full historical foundation source. Its 30-day retention rule is superseded by the approximately 24-hour current owner policy.
+
+
+## Additional branch-version snapshots — 2026-12-12
+
+The following 15 distinct source blobs were added under `BRANCH_VARIANTS/` after the 33-branch document-version comparison. These files are exact historical copies, not current requirements:
+
+- RAIN Browser Chrome-like Menu plan and technical specification.
+- Legacy app update rules, Neon Cyberpunk UI specification, Offline Video plan, search-homepage specification and video-player specification.
+- Eight-method Player pipeline specification and maximum-native-playback tracker.
+- Phase 6 physical-device verification checklist and legacy Browser Plan v3.2.
+- Historical working rules, Android release source-assets impact report and Phase 2 Offline Download execution plan.
+
+The filenames include source-blob prefixes. Use `14_SOURCE_DOCUMENT_REGISTER.md` for the exact source branch, path and blob SHA. The current Greenfield decisions and subject READMEs always take precedence.
