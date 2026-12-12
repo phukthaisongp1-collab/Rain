@@ -194,3 +194,19 @@ The canonical error taxonomy is in `04_BROWSER.md` §16.19. Downloader must map 
 
 Queue state transition remains repository-owned and transactional. An incoming provider error cannot override a newer pause/cancel command or a newer attempt generation. Retry disposition is bounded and does not create infinite retries. Browser permission prompts, if needed, remain Browser-owned; Downloader must not collect credentials.
 
+## 15. B2 contract ownership and dependency coverage
+
+The canonical cross-module matrix is in `04_BROWSER.md` §16.22. Downloader authority and ordering are:
+
+| Responsibility | Downloader owns/provides | Consumes | Must not own or receive |
+|---|---|---|---|
+| Candidate aggregation | Deduplication, candidate list/view, safe display metadata and selection state | Browser `MediaCandidateObservedV1` through Core | Source URL, Browser cookies/session, raw headers or source authorization context |
+| User confirmation | Selection and explicit confirmation action | App UI user intent | Automatic enqueue from observation/background detection |
+| Queue repository | Task identity, durable states, attempt generation, idempotency, progress and recovery | User-confirmed selections and typed Browser results | Browser or Player/Offline databases |
+| Transfer engine | Bounded byte consumption, private staging, range/resume checks and cancellation | Browser `AuthorizedSourceProviderV1` lease | Arbitrary authenticated HTTP construction or credential storage |
+| Validation/storage | Staging integrity/container checks, atomic READY publication and opaque asset identity | Transfer completion and validation profile | Public raw filesystem path or unvalidated bytes as an asset |
+| Asset access provider | Authorized read-only lease for validated assets | Player/Offline typed requests | Treating ValidatedAssetId as bearer authorization |
+
+Required order: candidate event → aggregation/dedup → user opens panel → selection → explicit confirmation → durable QUEUED task → Browser source inspection/revalidation → byte lease → private staging → validation → atomic READY/asset publication → optional Player or explicit Offline handoff.
+
+Queue state is repository-owned. Transfer engines report typed outcomes and never mutate persistent state directly. Browser remains the only network/source authority. Core is only the generic typed contract router. The six unresolved B2 decisions in `04_BROWSER.md` §16.17 still gate implementation authorization; this matrix does not choose them.
