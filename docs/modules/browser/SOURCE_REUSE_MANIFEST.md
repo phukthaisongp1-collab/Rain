@@ -7,6 +7,8 @@
 - Owner direction: selectively reuse/adapt reviewed source from the official Mozilla repository; do not embed GeckoView, complete Gecko/libxul, Fenix, Android WebView, decompiled APK code or Firefox product assets.
 - Blob SHAs below identify the exact files inspected at the pinned commit. They are not a statement that every file in a subsystem has been audited.
 
+**Status authority (2026-12-12):** The dated audit sections below preserve point-in-time evidence and may contain historical gate statuses. The current B1/B2 state is defined by the header and §18: B1 research/disposition DONE; B2 architecture specification DONE; N4/N6 open; N9/B6 blocked.
+
 ## 1. Executive disposition
 
 | RAIN subsystem | Mozilla source family | Current disposition | Reason |
