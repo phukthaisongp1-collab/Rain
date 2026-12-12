@@ -15,3 +15,12 @@ This log records changes to the consolidated documentation hub. It does not repl
 
 | 2026-12-12 | Extended INSEE manifest generation to expand generated Unity files into exact included source paths, hash each source and apply explicit source/license policy classifications; began a new N3 run | Native branch commit `cdb85bda96ee11dfb48f3bad3992939d41e86020`; run 48890000698 | Audit rerun in progress; B1 remains DOING. Preliminary generated Intl provenance is recorded; ISO 4217 List One remains excluded from reuse because no clear redistribution license was established. |
 
+
+
+## 2026-12-12 — Browser B0–B5 audit consolidation refresh
+
+- Added four latest Browser audit source snapshots from `audit/browser-b0-b5-20261212` to `04_BROWSER/` and a Browser-specific audit handoff snapshot.
+- Updated the Master Index, Browser README, Work Status, Handoff, Source Document Register and CI Evidence Register.
+- Recorded the audit commit SHA and explicit limitations: CSS test fix not CI-validated; N4 SIGSEGV unresolved; N6 Android PFD round trip not passed; N9/B6 blocked.
+- This is a documentation-only refresh on `docs/rain-project-hub-20261212`; no merge, main update, app source, CI workflow, signing, keystore or release change.
+- Repository-wide migration remains incomplete pending branch-by-branch inventory and deduplication.
