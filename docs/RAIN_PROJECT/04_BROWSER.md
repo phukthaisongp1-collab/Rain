@@ -619,18 +619,18 @@ Do not choose transport based only on convenience. First record the actual proce
 - A downloaded file is not a validated asset until its staging generation passes the declared validation profile.
 - A validated asset reference is not a bearer authorization token; every open is checked by its owner.
 
-### 16.17 Remaining B2 owner decisions
 
-The following are intentionally not decided by implementation convenience:
-1. **Private browsing and downloads:** whether a user may explicitly download from a private tab, and which task metadata/file records may persist after the private session closes. The default privacy-safe proposal is to prevent private browsing identifiers, source context and history from persisting; whether the user-confirmed downloaded file itself may persist requires explicit product policy.
-2. **Asset repository ownership:** Downloader-owned storage versus a separately approved app-level asset repository; no Store module is assumed.
-3. **Process topology and byte transport:** confirm whether Browser Host and Downloader share a process before choosing stream or descriptor transport.
-4. **Core capability invocation:** finalize generic typed provider lookup/invocation without feature-name routing or direct feature dependency.
-5. **Retry policy and concurrency:** thresholds/backoff/global concurrency require measured evidence and approval; the legacy proposal of concurrency 2 is not accepted as a default.
-6. **Manifest subset:** HLS child-resource enumeration and supported formats remain conditional on feasibility, licensing/provenance, security and end-to-end evidence.
+### 16.17 B2 Owner decision checklist — RESOLVED 2026-12-13
 
-These decisions remain OPEN. B2 cannot be marked COMPLETE or implementation-started by treating this proposal as implicit Owner approval.
+All six Owner decisions are approved and recorded authoritatively in 02_DECISIONS.md §3.1 and 04_BROWSER.md §16.24:
+1. Private-tab downloads are allowed only after explicit user confirmation; private-session identifiers/source context/history associations are removed when the session closes; the user-requested output may remain as a normal download.
+2. Downloader owns downloaded media/task/staging/validation/asset identity; Offline owns saved-page/content records and ~24-hour retention; no Store module.
+3. Browser Host and Downloader share the app process initially; Renderer is isolated; byte transfer uses a bounded same-process pull stream.
+4. Core capability lookup/invocation uses a generic typed registry resolved by contract ID/version, never feature-name routing.
+5. Retry is finite and bounded; numeric retry/backoff/concurrency limits are measured before transfer implementation; security/permission denials are not automatically retried.
+6. HLS/manifest child enumeration is deferred and excluded from initial scope.
 
+The six architecture decisions no longer block B2. Remaining numeric bounds and implementation evidence are engineering tasks, not unresolved Owner decisions.
 
 ### 16.18 Typed request/response contract — proposal for review
 
@@ -810,13 +810,14 @@ This matrix consolidates proposed contracts into one traceable view. “Provider
 - An opaque handle/asset ID is not authorization by possession; every operation checks caller scope, generation, expiry and policy.
 - User confirmation is the only transition that creates a queue task. Background detection never opens the panel or starts a transfer.
 
-### 16.23 B2 architecture review result and remaining exit gates
 
-The documentation-coverage package now includes the ownership/dependency matrix, typed contract catalog, candidate lifecycle, queue state model, source authorization boundary, asset handoff proposal, threat model and mapped test catalog. This closes documentation coverage; it does **not** imply Owner acceptance of unresolved product/security/implementation choices.
+### 16.23 B2 architecture review result — Owner accepted
 
-B2 remains **READY FOR OWNER DECISION REVIEW — NOT COMPLETE** until the six decisions in §16.17 are explicitly resolved: (1) private browsing download permission and persistence; (2) long-term asset repository owner; (3) Browser Host/Downloader process topology and byte transport; (4) generic Core capability registration/invocation API; (5) measured retry/backoff and concurrency policy; and (6) manifest/HLS scope or explicit deferral.
+The documentation package and integrated Browser + Downloader architecture were accepted by the Owner on 2026-12-13 after explicit approval of all six decisions recorded in 02_DECISIONS.md §3.1 and detailed in §16.24.
 
-No source implementation, dependency import, native binary reuse, build/manifest/workflow change, PR merge/close, branch deletion, APK, signing, updater or release action is authorized by this review update. B6 N4/N6/N9 gates remain mandatory and are not waived by B2.
+**B2: COMPLETE — ARCHITECTURE / SPECIFICATION.** B2 implementation has **NOT STARTED**; no source-code, transport implementation, test-pass or runtime acceptance is implied.
+
+No source implementation, dependency import, native binary reuse, build/manifest/workflow change, PR merge/close, branch deletion, APK, signing, updater or release action was performed as part of B2 closeout. B6 N4/N6/N9 gates remain mandatory and are not waived by B2.
 
 ### 16.24 Owner-approved B2 decision record — 2026-12-13
 
