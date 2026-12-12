@@ -228,3 +228,21 @@ Passing B14 does not authorize public release, signing changes, updater changes 
 - N6: no successful Android render/readback/PFD end-to-end pass established
 
 These are historical evidence tied to the exact commits/runs above. Check Actions before reporting current status. They do not establish production browser acceptance.
+
+
+## 3A. B0 closeout acceptance — Product Direction & Baseline
+
+B0 may be marked COMPLETE only when all of the following are evidenced:
+
+- Confirm repository identity, default branch, current main SHA, application ID and current version metadata.
+- Inspect main Gradle/module baseline and distinguish existing legacy implementation from Greenfield Core/Browser/Downloader work.
+- Inventory relevant branches and compare candidate Browser branches against main; identify mixed source/test/build/workflow changes and prohibit blind branch merges.
+- Inspect open PRs and preserve their state; B0 does not authorize merge, close, branch deletion or force-update.
+- Inspect current CI evidence and state its exact scope; build success must not be represented as product acceptance.
+- Review available Browser/Renderer/HTML/CSS/Layout/IPC/PFD prototypes and assign explicit source disposition (RESEARCH / VERIFY, MODIFY / IMPROVE, REUSE CANDIDATE, HISTORICAL / SUPERSEDED or REJECT).
+- Record native feasibility gates separately: build-only, runtime, render/readback and combined readiness must not be conflated.
+- Record reference archive filenames, byte sizes, entry counts, CRC result and SHA-256 when archives are available. CRC validation does not replace content inventory, provenance or license review.
+- Produce a detailed B1 plan for both approved reference archives, with inventory, coverage matrix, traceable findings, source/license disposition, risks, tasks, dependencies, test strategy, acceptance criteria and required evidence.
+- Explicitly record unresolved items and state that B1 has not started until B0 is accepted and closed.
+
+B0 closeout is documentation/audit acceptance only. It does not authorize source import, implementation, dependency or native toolchain changes, PR merge/close, branch deletion, APK generation, signing/updater changes or release actions.
