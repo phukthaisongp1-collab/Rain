@@ -55,7 +55,7 @@ The CSS malformed-input test correction in the Browser audit branch has not yet 
 - Repository: phukthaisongp1-collab/Rain
 - main HEAD at inventory time: 9acdc8dbaf63acb636a7495635e3da1fa780e361
 - Documentation branch: docs/rain-project-hub-20261212
-- Documentation PR #109: open Draft, unmerged.
+- Documentation PR #109: open Draft, unmerged; 165 changed files, all documentation paths plus the root README (no application source or workflow paths).
 - All repository branches observed: 131.
 - All 131 branch recursive trees were enumerated for documentation paths.
 - PR listing pagination returned 109 PRs; 8 were open at the audit: #109, #106, #105, #104, #103, #102, #99 and #96. No PR state was changed.
@@ -66,6 +66,7 @@ The CSS malformed-input test correction in the Browser audit branch has not yet 
 - All 131 branch heads were enumerated and their documentation paths/blob identities checked: 33 documentation-focused source branches plus 98 other branches, with the current hub branch included in the 131-branch inventory. A focused comparison of the 33 documentation-focused branches covered 421 documentation-path occurrences; 322 occurrences were exact blob matches already present in the hub. The remaining 99 occurrences were byte-different revisions; 15 distinct source documents with continuing historical value were added to the archive, while older same-path revisions superseded by later snapshots remain traceable on their original branches.
 - Every current project subject has a canonical hub location. Unique historical/source documents with continuing reference value are archived; exact duplicate blobs are stored once.
 - Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page and links to the hub.
+- Final PR file-list verification: 165 changed paths; zero non-documentation paths. The 157 Markdown-family files and 2 TXT reports are inside the hub; the other six paths are five pointer stubs and root README.md.
 - Byte-different historical same-path revisions that are superseded by later/current canonical documents are intentionally not copied as parallel specifications. Their source branches remain intact and the register records the audit scope. A line-by-line semantic merge of every historical revision was not performed; this is an explicit historical limitation, not a blocker to handing off the current authoritative documents.
 
 ## Fixed scope and safety
