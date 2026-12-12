@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 138 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
+- 139 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
 
 ## Important status distinctions
 
@@ -324,3 +324,12 @@ This pass is a content-addressed/path comparison, not a complete semantic review
 ## Further documentation-branch reconciliation — 2026-12-12
 
 Seven documentation branches were compared against the hub tree: 185 document-path occurrences were checked; 162 were exact blob matches already in the hub. The remaining 21 unique blobs include old README variants, superseded same-path UI/player/security documents, and the five unique source documents listed above. The current hub's newer canonical UI/player/update-policy documents remain authoritative; the five unique continuity/pre-update/Downloader/private-browsing documents are now archived. A full semantic diff of every remaining older variant is still open.
+
+
+## DEV-04 master-plan source recovered — 2026-12-12
+
+| Central path | Source branch / path | Source blob SHA | Treatment |
+|---|---|---|---|
+| 05_DOWNLOADER/BRANCH_RESEARCH/RAIN_BROWSER_MASTER_PLAN_DEV04_20261208.md | feature/DEV-04-central-download-queue-uidt-20261207: docs/RAIN_BROWSER_MASTER_PLAN.md | bb0929596e71859042dffc8b0d84b24cedbeb4b5 | Latest recovered legacy Full-Potential Download master-plan snapshot; reference only, not current Greenfield authorization |
+
+The DEV-04 branch also contains the Phase 3–6 research/spec records already copied under 05_DOWNLOADER/BRANCH_RESEARCH. The DEV-04 master plan was missing from the initial subject-folder migration and is now included. Earlier DEV-01/02/03 master-plan variants are superseded by this DEV-04 snapshot and are not copied as parallel current plans.

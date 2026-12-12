@@ -32,3 +32,8 @@ Source branch: `feature/DEV-04-central-download-queue-uidt-20261207` (with commo
 - ../90_ARCHIVE/LEGACY_DOWNLOADER_REFERENCE_ANALYSIS.md and related TXT reports — static legacy reference material only.
 
 All these records are historical/research evidence. They do not authorize legacy code reuse or change the current Greenfield Core/module boundaries.
+
+
+## Legacy Downloader master-plan reference
+
+- [RAIN_BROWSER_MASTER_PLAN_DEV04_20261208.md](BRANCH_RESEARCH/RAIN_BROWSER_MASTER_PLAN_DEV04_20261208.md) — later Full-Potential Download master-plan snapshot from the DEV-04 branch. This is legacy single-app/download-system planning, not an approved Greenfield module specification; current Core boundaries and the Browser-first sequence take precedence.

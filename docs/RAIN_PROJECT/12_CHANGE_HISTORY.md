@@ -29,3 +29,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Added unique Dec 4 pre-update, Dec 6 Downloader repair, Dec 11 Core continuity and private-browsing source documents to the historical archive | Branch comparison across docs/download-system-repair-roadmap, docs/pre-update-readiness, docs/project-continuity-system and docs/private-browsing-rebuild-plan | Added 5 unique historical Markdown files; hub now has 138 Markdown files and 2 TXT reports; current canonical decisions unchanged |
+
+
+| 2026-12-12 | Added the latest recovered DEV-04 Full-Potential Download master-plan snapshot to the Downloader research folder | feature/DEV-04-central-download-queue-uidt-20261207, blob bb0929596e71859042dffc8b0d84b24cedbeb4b5 | Downloader reference set now includes the DEV-04 master plan alongside Phase 3–6 research/specs; current Greenfield boundaries unchanged |
