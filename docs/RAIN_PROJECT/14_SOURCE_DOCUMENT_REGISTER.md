@@ -1,7 +1,16 @@
 # Source Document Register
 
 **Snapshot date:** 2026-12-12  
-This register records the source branches used for the initial consolidation. A document copied into this folder retains its content; this register records provenance and whether its content is approved, draft, reference or historical.
+This register records source branches, document provenance, version comparisons and historical dispositions. A document copied into this folder retains its source content; the register records whether it is approved, draft, reference or historical.
+
+## Current audit status — latest snapshot
+
+- Branch/path inventory: 131 branches enumerated.
+- Focused document-version comparison: 33 documentation-focused branches, 421 document-path occurrences, 322 exact blob matches and 99 byte-different occurrences.
+- 15 distinct source documents with continuing historical value were archived; the archive contains 30 branch-variant snapshots.
+- Current hub count: 157 Markdown-family files and 2 TXT reports.
+- Full semantic comparison of all 99 byte-different occurrences is still OPEN. Do not describe those 99 occurrences as semantically reconciled.
+- Conflict rule: the latest applicable explicit owner decision wins; for same-subject revisions, the latest verifiable revision is current. See 02_OWNER_DECISIONS.md.
 
 ## Primary source branches inspected
 
@@ -42,7 +51,7 @@ This register records the source branches used for the initial consolidation. A 
 
 The repository contained 131 branches in the complete listing inspected on 2026-12-12. Recursive Git trees for all 131 branch HEADs were enumerated. The path filter included docs/ plus Markdown, MDX, RST, AsciiDoc, TXT, HTML, PDF, DOC, DOCX, ODT and RTF files and root README files. This is a complete branch/path inventory at that snapshot; it is not a claim that every distinct same-path revision has received a full semantic review.
 
-Additional unique branch documents must be added to this register and the appropriate archive folder before declaring repository-wide document migration complete.
+Newly discovered branches or document paths created after this 2026-12-12 inventory must be added to the register and the appropriate subject/archive folder. Do not treat this historical instruction as evidence that the 131-branch inventory is still incomplete.
 
 ## How to add a newly discovered document
 
@@ -62,9 +71,9 @@ Additional unique branch documents must be added to this register and the approp
 
 The audit branch is not merged into the hub branch. Only the four named documentation snapshots and the corresponding status/index updates are copied. No source-code or workflow changes are included in this documentation hub refresh.
 
-## Consolidation completeness update
+## Historical initial consolidation checkpoint — superseded
 
-The central hub now contains the current Browser B0–B5 audit snapshot and a refreshed Browser status addendum. The repository-wide migration is **not yet complete**: the initial hub inventory was selective, and the remaining source branches/documents still require branch-by-branch inventory and deduplication. Keep the source register as the authoritative migration checklist; do not describe the hub as exhaustive until every relevant document branch has been accounted for.
+At this earlier checkpoint, the hub contained the Browser B0–B5 audit snapshot but the repository-wide branch inventory had not yet been completed. This checkpoint was superseded by the later `Full branch inventory pass`, `Complete branch reference inventory`, `Centralization verification`, and `Focused document-version comparison` sections below. The current inventory is 131 branches; the remaining open limitation is semantic comparison of the 99 byte-different occurrences, not branch enumeration.
 
 
 ## Full branch inventory pass — 2026-12-12
@@ -74,7 +83,7 @@ The central hub now contains the current Browser B0–B5 audit snapshot and a re
 - Additional unique Downloader records recovered from `feature/DEV-04-central-download-queue-uidt-20261207` are stored under `05_DOWNLOADER/BRANCH_RESEARCH/` and indexed in that folder's README.
 - Phase 0 initialization records and Phase 1 product-requirements draft are preserved under `90_ARCHIVE/` with their draft/historical status; they do not supersede current owner decisions or Core fixed constraints.
 - Historical branches with only README or exact repeated document snapshots do not create a new canonical copy. Their branch names and SHAs remain available in Git history and the source-branch inventory above.
-- This pass enumerated branches and document paths; it did not byte-compare every same-named document in all 131 branches. Therefore, do not claim semantic deduplication of every historical version is complete until the remaining unique path/version comparison is finished.
+- At this earlier pass, only branch/path enumeration had been completed. The later focused comparison section below supersedes the byte-comparison scope: 33 documentation-focused branches and 421 document-path occurrences were compared by blob identity. Full semantic review of the 99 byte-different occurrences remains open.
 
 
 ## Complete branch reference inventory — 2026-12-12
@@ -223,7 +232,7 @@ The following table records every branch returned by GitHub at the inventory tim
 - 117 Markdown-family documents and 2 TXT reference reports are under `docs/RAIN_PROJECT/`.
 - Five legacy documentation paths remain outside the hub as short redirect/pointer files only: `docs/CORE_PLAN.md`, `docs/RAIN_BROWSER_MASTER_PLAN.md`, `docs/WORK_ORDER_5.md`, `docs/modules/BROWSER_PLAN.md`, `docs/modules/browser/ARCHITECTURE.md`. Their full content is copied into the hub; the root `README.md` links to the Master Index and is intentionally retained.
 - Branch enumeration: 131 refs; recursive trees were enumerated for all 131. Unique dated Downloader and Player/Offline records plus Homepage research/spec were recovered into the hub.
-- Important limitation: enumeration is complete at the branch/path level, but a full semantic/byte-for-byte comparison of every same-path file version across every historical branch has not yet been completed. The register preserves all branch names and HEAD SHAs so any remaining version conflict can be traced. Do not call this semantic deduplication fully closed yet.
+- Important limitation at the current snapshot: enumeration is complete at the branch/path level, and a focused blob-identity comparison covered 33 documentation-focused branches (421 occurrences; 322 exact matches; 99 byte-different occurrences). The full semantic comparison of those 99 occurrences remains open. Preserve branch names and HEAD SHAs so each revision can be traced.
 
 
 ## Additional unique documents centralized — 2026-12-12
@@ -259,7 +268,7 @@ The 131 recursive branch trees were filtered for docs/ plus Markdown, MDX, RST, 
 
 ## Version reconciliation status
 
-Branch/path enumeration is complete. Exact blob IDs were used to avoid recopying byte-identical copies; the latest Browser B1/B2 research and manifest snapshots now replace stale current versions, with previous versions retained under explicit historical names. Additional unique legacy and Phase 6 revision documents are now centralized. A complete semantic diff of every distinct same-path revision in every historical branch is still not complete; do not claim the entire historical version-conflict audit is closed.
+At this historical checkpoint, branch/path enumeration was complete and exact blob IDs were used to avoid recopying byte-identical copies. Later focused comparisons and archive additions are recorded below. The semantic review of all 99 byte-different occurrences remains open.
 
 
 ## Additional historical branch variants recovered — 2026-12-12
@@ -308,7 +317,7 @@ A second content-addressed check compared the 9 documentation branches listed be
 
 The comparison found 112 documentation-path occurrences, 41 exact blob matches already present in the hub, and 33 distinct blob variants not byte-identical to a hub file. The unmatched set consists primarily of older same-path README, UI, Player/Offline, update-policy and handoff revisions for which the hub already has a later/current subject document. These were not copied as parallel current specifications. The Phase 6 consolidated verification checklist (blob 3e4913ece9449763b1ef34394945ffb14911f70a) had no current equivalent and has now been preserved as a clearly historical PR #87-era checklist at 90_ARCHIVE/LEGACY_PHASE6_VERIFICATION_CHECKLIST_PR87.md.
 
-This pass is a content-addressed/path comparison, not a complete semantic review of all 33 older variants. Their original branches remain intact. The full historical semantic conflict audit remains open until those variants are either explicitly classified as superseded by evidence or reconciled into the canonical document.
+This earlier pass was a content-addressed/path comparison, not a complete semantic review of all 33 older variants. The later focused comparison summary below supersedes its counts. Original branches remain intact; the full semantic review of the 99 byte-different occurrences remains open.
 
 
 ## Additional Dec 4–11 continuity and pre-update snapshots — 2026-12-12
@@ -323,7 +332,7 @@ This pass is a content-addressed/path comparison, not a complete semantic review
 
 ## Further documentation-branch reconciliation — 2026-12-12
 
-Seven documentation branches were compared against the hub tree: 185 document-path occurrences were checked; 162 were exact blob matches already in the hub. The remaining 21 unique blobs include old README variants, superseded same-path UI/player/security documents, and the five unique source documents listed above. The current hub's newer canonical UI/player/update-policy documents remain authoritative; the five unique continuity/pre-update/Downloader/private-browsing documents are now archived. A full semantic diff of every remaining older variant is still open.
+Seven documentation branches were compared against the hub tree: 185 document-path occurrences were checked; 162 were exact blob matches already in the hub. The remaining 21 unique blobs include old README variants, superseded same-path UI/player/security documents, and the five unique source documents listed above. The current hub's newer canonical UI/player/update-policy documents remain authoritative; the five unique continuity/pre-update/Downloader/private-browsing documents are now archived. This earlier seven-branch checkpoint is superseded by the later 33-branch / 421-occurrence comparison summary. The full semantic review of the 99 byte-different occurrences remains open.
 
 
 ## DEV-04 master-plan source recovered — 2026-12-12
