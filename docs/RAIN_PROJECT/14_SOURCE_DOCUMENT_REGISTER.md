@@ -333,3 +333,8 @@ Seven documentation branches were compared against the hub tree: 185 document-pa
 | 05_DOWNLOADER/BRANCH_RESEARCH/RAIN_BROWSER_MASTER_PLAN_DEV04_20261208.md | feature/DEV-04-central-download-queue-uidt-20261207: docs/RAIN_BROWSER_MASTER_PLAN.md | bb0929596e71859042dffc8b0d84b24cedbeb4b5 | Latest recovered legacy Full-Potential Download master-plan snapshot; reference only, not current Greenfield authorization |
 
 The DEV-04 branch also contains the Phase 3–6 research/spec records already copied under 05_DOWNLOADER/BRANCH_RESEARCH. The DEV-04 master plan was missing from the initial subject-folder migration and is now included. Earlier DEV-01/02/03 master-plan variants are superseded by this DEV-04 snapshot and are not copied as parallel current plans.
+
+
+## Explicit resolution of legacy retention conflict — 2026-12-12
+
+The historical Phase 2 Video Offline Foundation source (phase2/video-offline-foundation, blob ecf412663cd6ac8302b8532881b1a0a9dedb9116) describes a 30-day retention window. The current Owner Decisions file (02_OWNER_DECISIONS.md) sets offline-data cleanup at approximately 24 hours where appropriate, not indefinite retention. The Phase 2 30-day statement is therefore historical/superseded and must not be used as the current implementation requirement. The original source record is preserved unchanged for provenance.

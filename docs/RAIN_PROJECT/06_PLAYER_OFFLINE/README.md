@@ -2,7 +2,7 @@
 
 **Status:** Historical/feature research reference.
 
-The documents here were collected from the All Video Downloader reference branch (PR #96). They describe earlier Player, Offline Video, playback and storage work. They must be reconciled with the Greenfield module boundaries and current retention policy before reuse.
+The documents here were collected from earlier Player, Offline Video, playback and storage branches. They are historical/reference records and must be reconciled with the Greenfield module boundaries and current owner decisions before reuse.\n\n**Current retention authority:** Owner Decisions (02_OWNER_DECISIONS.md) sets offline-data cleanup at approximately 24 hours where appropriate, not indefinite retention. Older Phase 2 records such as PHASE2_VIDEO_OFFLINE_FOUNDATION.md describe a 30-day policy; that 30-day rule is superseded and must not be treated as current.
 
 
 ## Recovered phase-specific branch records

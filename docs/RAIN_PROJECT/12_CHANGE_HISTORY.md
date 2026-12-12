@@ -32,3 +32,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Added the latest recovered DEV-04 Full-Potential Download master-plan snapshot to the Downloader research folder | feature/DEV-04-central-download-queue-uidt-20261207, blob bb0929596e71859042dffc8b0d84b24cedbeb4b5 | Downloader reference set now includes the DEV-04 master plan alongside Phase 3–6 research/specs; current Greenfield boundaries unchanged |
+
+
+| 2026-12-12 | Resolved the old 30-day Offline retention statement against the current Owner Decision of approximately 24 hours where appropriate | 02_OWNER_DECISIONS.md versus PHASE2_VIDEO_OFFLINE_FOUNDATION.md | Preserved the old Phase 2 document unchanged and made the current precedence explicit in the Player/Offline README and source register |
