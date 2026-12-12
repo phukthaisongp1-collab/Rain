@@ -415,3 +415,56 @@ A source handle is bound to candidate fingerprint, tab, page, navigation generat
 - Range/resume validator mismatch, truncated/corrupt staging file, disk-full and validation failure.
 - Feature isolation: Browser/Downloader/Player/Offline have no direct feature dependencies and no cross-module database access.
 
+
+### 16.10 Proposed interaction sequence
+
+The following sequence is a logical flow only; it does not select the final byte transport or Android process topology.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Browser
+    participant Core
+    participant Downloader
+    participant Origin as Origin Server
+    participant Player
+    participant Offline
+
+    Browser->>Browser: Observe resource and create private source handle
+    Browser->>Core: MediaCandidateObservedV1 (opaque IDs + safe metadata)
+    Core-->>Downloader: Deliver bounded candidate event
+    Note over Browser,Downloader: No source URL, cookies, tokens, Referer or raw headers cross Core
+    User->>Downloader: Open media panel explicitly
+    Downloader-->>User: Show aggregated candidates
+    User->>Downloader: Select candidate(s) and confirm
+    Downloader->>Core: Request authorized source by opaque handle
+    Core->>Browser: Invoke generic authorized-source capability
+    Browser->>Browser: Validate origin, tab/page generation, expiry and redirect policy
+    Browser->>Origin: Fetch permitted resource using Browser-private context
+    Origin-->>Browser: Resource bytes + response
+    Browser-->>Downloader: Bounded stream/descriptor + safe metadata
+    Downloader->>Downloader: Stage, verify and validate output
+    Downloader->>Core: Publish validated asset identity
+    Core-->>Player: Validated asset available (when requested/eligible)
+    Core-->>Offline: Validated asset available (only after explicit save action)
+```
+
+### 16.11 Proposed candidate lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Observed
+    Observed --> Available: safe metadata + handle accepted
+    Available --> Selected: user selects in panel
+    Selected --> Confirmed: user confirms download
+    Confirmed --> Enqueued: Downloader creates task
+    Available --> Expired: handle expiry
+    Available --> Invalidated: navigation/tab/permission/session change
+    Selected --> Invalidated
+    Confirmed --> Invalidated: source revalidation fails
+    Expired --> [*]
+    Invalidated --> [*]
+    Enqueued --> [*]: queue owns task lifecycle
+```
+
+This candidate lifecycle is separate from the Downloader transfer state machine. The final queue states must be reconciled with `05_DOWNLOADER.md` before B2 approval.
