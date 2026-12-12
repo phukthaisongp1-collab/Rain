@@ -44,7 +44,9 @@
 
 ชุดเอกสารหลักประกอบด้วย 11 ไฟล์ในโฟลเดอร์นี้ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จำนวน 158 ไฟล์ถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญแล้ว ตรวจ local links ของเอกสารหลักทั้ง 11 ไฟล์ ไม่พบลิงก์เสีย
 
-ประวัติการเปลี่ยนแปลงยังตรวจสอบได้จาก Git history; ไม่เก็บเอกสารซ้ำบน feature branches หรือ documentation branches
+ผลตรวจ Repository ล่าสุดและสถานะ Branch/PR อยู่ใน [09_STATUS.md](09_STATUS.md) โดยตรวจพบ Branch ทั้งหมด 131 รายการ รวม Branch prefix `docs/` จำนวน 33 รายการ และ Open PR 7 รายการ
+
+Branch เก่าที่ยังมี snapshot เอกสารอยู่เป็น historical refs เท่านั้น ไม่ใช่เอกสารปัจจุบัน; ห้ามใช้อ้างอิง requirement หรือคัดลอกกลับมาโดยไม่ตรวจคำตัดสินล่าสุดบน `main` ก่อน การลบ Branch ต้องตรวจ PR และ source/evidence ก่อนเสมอ
 
 ## สถานะการส่งมอบ
 
