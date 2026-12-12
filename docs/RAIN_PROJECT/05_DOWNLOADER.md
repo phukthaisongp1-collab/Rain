@@ -98,3 +98,18 @@ Phase 5A และ 5B แยก acceptance ได้; DASH ไม่ผ่าน
 ## 9. สถานะ
 
 มี ARC-01, SPEC-01 ถึง SPEC-06 และ static research จาก legacy download project แล้ว แต่ Greenfield Downloader ยังไม่ถือว่า implement เสร็จ และต้อง reconcile contracts กับ Core ก่อนเริ่มงานจริง
+
+
+## 10. Known legacy research findings (reference only)
+
+Static inspection of the older reference application found a WebView-based candidate path, request metadata/cookie handling, persistent download records, HTTP Range/ETag behavior, HLS playlist/segment transfer and FFmpeg post-processing in at least one path. These findings describe the inspected legacy/reference code only; they do not prove that the Greenfield Downloader has those capabilities.
+
+Legacy HLS parser limitations recorded in the source audit included unsupported `EXT-X-MAP BYTERANGE`, `EXT-X-BYTERANGE`, I-frame playlists, `SESSION-KEY`, `CONTENT-STEERING`, `DEFINE` and image streams. Re-test each against the current implementation before changing the support matrix.
+
+DASH/MPD parsing and transfer were not established in the static legacy audit. Treat DASH as unsupported until the approved feasibility and end-to-end tests pass.
+
+## 11. Source lineage
+
+- Download repair roadmap / PR #99
+- DEV-04 central queue research branch: `feature/DEV-04-central-download-queue-uidt-20261207`
+- ARC-01 and SPEC-01..06 are historical phase specs; their approved scope must be reconciled with Greenfield Core contracts before implementation.
