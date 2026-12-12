@@ -111,3 +111,16 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 - หาก acceptance criteria ยังไม่ผ่านหรือหลักฐานไม่ครบ ให้ใช้ `IN_PROGRESS`, `BLOCKED`, `NOT RUN` หรือสถานะที่ตรงข้อเท็จจริง ห้ามยกระดับเป็น DONE
 - งานที่ถูก block ต้องบันทึกสาเหตุ หลักฐานที่มี สิ่งที่ยังขาด และเงื่อนไขที่ทำให้กลับมาดำเนินการต่อได้
 - ไม่สร้าง daily log หรือสำเนา status ซ้ำบน feature branch; ใช้ Git history ของ `main` และ canonical status/quality docs เป็นบันทึกกลาง
+
+## 3.1 Owner Decision — Browser + Downloader Architecture (B2)
+
+**Approval:** Owner approval received 2026-12-13 for all six B2 architecture decisions below. This section is authoritative over earlier review-only proposals where they differ.
+
+1. **Private browsing downloads:** A download from a private tab is permitted only after the user explicitly selects and confirms it. The resulting user-requested download file may remain as a normal downloaded file. When the private session closes, private-session identifiers, source/session context and private browsing/history associations must be removed; private credentials and session cookies must never be copied into Downloader or Core.
+2. **Downloaded asset ownership:** Downloader owns downloaded media files, task records, staging and validation records. Offline separately owns saved-page/content records and its retention lifecycle. No Store module is introduced. Player accesses validated assets through a read-only capability/lease, not raw paths or another module's database.
+3. **Initial process topology and byte transport:** Browser Host and Downloader run in the same application process initially. Renderer remains isolated in a separate process without direct network, credential, Core-registry or persistent-storage authority. ByteSourceLease initially uses a bounded same-process pull stream with explicit close, cancellation, backpressure and read/size/time limits. No unbounded byte buffering and no byte payloads through Core events.
+4. **Core capability invocation:** Use a generic typed capability registry/invocation model resolved by contract ID and version. Core must not route by hard-coded feature/module names. Typed requests/results retain correlation, deadline, cancellation, idempotency where applicable, provider generation and stable sanitized errors.
+5. **Retry and concurrency:** Retry must be finite and bounded; no infinite automatic retry. Retry/backoff thresholds and concurrency ceilings are engineering parameters to be measured and recorded before transfer implementation is finalized. Do not inherit legacy concurrency values by default. Permission/origin/security denials are not automatically retried.
+6. **Manifest/HLS scope:** Manifest/HLS child-resource enumeration is deferred and excluded from the initial B2 implementation scope. No HLS format support is claimed or implemented under this approval. Any future inclusion requires a separate feasibility, security and end-to-end acceptance review.
+
+This approval closes the B2 architecture decision gate. It does not claim that contracts, stream transport, Browser runtime or Downloader have been implemented or passed tests. Numeric resource limits and retry/concurrency values remain measurable implementation parameters, not unresolved Owner architecture decisions.
