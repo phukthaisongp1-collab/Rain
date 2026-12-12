@@ -20,15 +20,29 @@
 - Sensitive headers/credentials ไม่อยู่ใน Core payload
 - Debug modules ไม่อยู่ใน Release build
 
-## 3. Browser Firefox ZIP study acceptance — B1
+## 3. Progressive Phase planning acceptance — B0–B13
 
-- ระบุ ZIP filename, checksum, source/version/commit provenance และ extraction inventory
-- มี module/directory map และ study coverage matrix
-- ครอบคลุม Browser UI, tabs/navigation/session, engine/process/IPC, networking, HTML/DOM/CSS/layout, JS/Web APIs, storage/security, media/accessibility, Android integration และ tests
-- ทุก finding อ้าง path/file หรือ test location ที่ตรวจสอบย้อนกลับได้
-- แยก observed facts, interpretation, unknowns และ RAIN design decisions
+- Roadmap B0–B14 ต้องคงเป็นกรอบระดับหลักที่ระบุเป้าหมาย ขอบเขต ลำดับ และจุดสิ้นสุดของโครงการ
+- แต่ละ B จัดทำ detailed plan สำหรับ B ถัดไปเพียงหนึ่ง Phase เท่านั้น ห้ามข้าม B หรือวางแผนเชิงลึกหลาย Phase ล่วงหน้า
+- B0 ต้องส่งมอบ detailed plan ของ B1; B1 ต้องส่งมอบ detailed plan ของ B2; ใช้กฎเดียวกันต่อเนื่องจน B13 ส่งมอบ detailed plan ของ B14
+- แผน B ถัดไปต้องอิงผลลัพธ์จริง, findings, evidence, gaps, risks และ decisions จาก B ปัจจุบัน
+- Detailed plan ต้องระบุ objective, scope, tasks, dependencies, risks, implementation approach, test strategy, acceptance criteria และ required evidence ให้เหมาะกับ Phase ถัดไป
+- ก่อนปิด B ปัจจุบัน ต้องตรวจรับทั้งผลงาน/หลักฐานของ B ปัจจุบันและความพร้อมของ detailed plan สำหรับ B ถัดไป
+- ห้ามเริ่ม B ถัดไปก่อน B ปัจจุบันผ่าน acceptance และปิดงานแล้ว
+- งานที่อยู่นอก Product Goal/ขอบเขต B0–B14 ต้องบันทึกเป็น deferred/future work; ห้ามเพิ่ม scope โดยอัตโนมัติ
+- การเปลี่ยนเป้าหมายหรือขอบเขตระดับหลักของ Roadmap ต้องได้รับ Owner approval ก่อนดำเนินการ
+
+## 4. Browser Firefox & Chrome comparative study acceptance — B1
+
+- ระบุ Firefox ZIP filename, checksum, source/version/commit provenance และ extraction inventory
+- ระบุ Chrome/Chromium source/reference version, exact repository/revision or official reference provenance และ study boundary
+- มี module/directory/subsystem map และ coverage matrix แยก Firefox, Chrome/Chromium และ comparative findings
+- ครอบคลุม Browser UI, tabs/navigation/session, engine/process/IPC, networking, HTML/DOM/CSS/layout, JS/Web APIs, storage/security, media/accessibility, Android/platform integration และ tests ของทั้งสอง reference ตามขอบเขตที่เข้าถึงได้
+- ทุก finding อ้าง path/file, source revision, official documentation หรือ test location ที่ตรวจสอบย้อนกลับได้
+- เปรียบเทียบ observed facts แยกจาก interpretation, unknowns, trade-offs และ RAIN design decisions
+- ระบุสิ่งที่ RAIN ควร REIMPLEMENT, ADAPT AS DESIGN, STUDY ONLY, CANDIDATE FOR REVIEW หรือ REJECT พร้อมเหตุผลและ evidence
 - ทุก candidate source ระบุ license, notices, generated code, dependency/build closure, security impact และ disposition
-- ห้ามใช้คำว่า complete study หาก ZIP inventory หรือ coverage ยังไม่ครบ
+- ห้ามใช้คำว่า complete study หาก inventory หรือ coverage ของ reference ใด reference หนึ่งยังไม่ครบตามแผน B1
 - B1 completion ไม่อนุมัติ source import; source reuse ต้องได้รับ Owner approval แยก
 
 ## 4. Browser Engine native gates
