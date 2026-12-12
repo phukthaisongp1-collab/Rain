@@ -96,3 +96,32 @@ The current status is therefore:
 - Do not fetch the Mozilla source onto the phone under the current narrow authorization, which confines the approved checkout to the ephemeral CI workspace.
 - Next investigation: collect Termux device/toolchain/resource facts and determine whether a RAIN-owned minimal diagnostic can be built locally without importing unapproved Mozilla source. If not, the remaining route requires resolving provenance/license and obtaining explicit approval for a controlled binary transfer.
 - Until a lawful and approved route exists, B3-INSEE-002/003/004 remain NOT RUN, B3-INSEE-007 remains OPEN, and N4/N9 remain OPEN.
+
+## 7. Owner Termux inspection and revised execution decision — 2026-12-13
+
+### 7.1 Observed device and toolchain
+The Owner supplied the following Termux output from the only available Android phone:
+
+- Device: TECNO LK7; Android API 36; ABI `arm64-v8a`.
+- Clang 21.1.8; target triple `aarch64-unknown-linux-android24`.
+- Git, Python/Python3, Clang/Clang++ and Make were installed. Rust/Cargo, CMake and Ninja were not installed at inspection time.
+- Available memory: 1,539,272 kB (approximately 1.47 GiB); free storage: approximately 158 GB.
+- `clang -print-sysroot` is unsupported by this Termux Clang invocation; this does not prevent reporting its target triple.
+- No `$PREFIX/include/js/Initialization.h`, `jsapi.h`, or `mozjs` include directory was found.
+- No `libmozjs*.so` or `libmozglue.so` was found under `$PREFIX/lib`.
+- `pkg search mozjs` returned no package results.
+
+### 7.2 Finding
+The inspected Termux environment lacks the SpiderMonkey JSAPI headers and matching runtime libraries required by `main.cpp` and the existing harness. Therefore the current local environment cannot build or execute this harness. This finding does not establish that all conceivable on-device build methods are impossible; it establishes that installing generic build tools alone will not solve the missing primary dependency.
+
+No package was installed and no local build was attempted. Do not check out Mozilla source onto the phone under the existing narrow authorization. Do not change the pinned NDK/toolchain or `build.sh` speculatively.
+
+### 7.3 Revised execution route and gates
+- Keep GitHub Actions as the reproducible Android ARM64 build environment.
+- Complete exact-revision source, dependency, binary and notice license/provenance review. Evaluate each component and its redistribution conditions; do not assume a single license applies to the whole bundle.
+- A controlled artifact upload/transfer is a separate action and requires its own explicit approval after the review. This documentation update does not grant that approval.
+- If separately approved, transfer the exact diagnostic executable and matching libraries with source SHA, Mozilla revision, workflow/run ID, toolchain metadata and SHA-256 manifest. Verify the files on Termux before execution.
+- Run legacy and corrected probes as separate processes on the physical phone and retain device details, stage logs and exit codes.
+- Until that physical test is completed, B3-INSEE-002/003/004 remain NOT RUN, B3-INSEE-007 remains OPEN, and N4/N9 remain OPEN. CI build/link PASS does not close these runtime gates.
+
+No source implementation, build script, workflow, artifact publication, app integration, APK packaging, signing, updater or release configuration was changed by this assessment.
