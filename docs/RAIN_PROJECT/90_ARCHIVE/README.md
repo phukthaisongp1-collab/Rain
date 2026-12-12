@@ -23,3 +23,6 @@ Exact duplicate blobs are not copied repeatedly. Distinct revisions are preserve
 ## Additional historical branch variants
 
 The BRANCH_VARIANTS folder preserves distinct, superseded planning snapshots from the full-potential-download, update-process, private-browsing and video-fit/fill branches. These are not current product requirements and must not override the current Owner Decisions or Browser plan.
+
+
+Additional 0.1.7 branch snapshots are preserved in BRANCH_VARIANTS. They are historical records; the current project direction and UI decisions in the Master Index and Owner Decisions take precedence.

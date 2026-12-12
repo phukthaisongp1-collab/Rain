@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 125 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
+- 132 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
 
 ## Important status distinctions
 
@@ -278,3 +278,16 @@ These are superseded branch-specific snapshots retained for provenance. They do 
 | 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_PLAN_V3_VIDEO_FIT_FILL.md | docs/improvement-1-video-fit-fill: docs/RAIN_BROWSER_PLAN_V3.md | 1c9dfaa011d5f35f0384455e6662f371a2f636a5 | Historical Browser plan variant |
 
 These revisions are stored separately because they are distinct blob contents. The current Master Index and subject READMEs continue to define which documents are authoritative.
+
+
+## Additional 0.1.7 handoff/UI branch snapshots — 2026-12-12
+
+| Central path | Source branch / path | Source blob SHA | Treatment |
+|---|---|---|---|
+| 90_ARCHIVE/BRANCH_VARIANTS/CURRENT_PROJECT_HANDOFF_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/CURRENT_PROJECT_HANDOFF_2026-12-01.md | 6f50a9187b0bbea22c396691819c97cc7a782be3 | Historical 0.1.7 handoff |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md | 7ce86d5d2293c97e56a7debecdb71c964834aa3c | Historical 0.1.7 UI plan |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_NEON_CYBERPUNK_UI_SPEC_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md | a99578c88fca746c1bb9ea1ebbece250c8dbb0f4 | Historical 0.1.7 UI theme spec |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_OFFLINE_VIDEO_PLAN_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_OFFLINE_VIDEO_PLAN.md | 76b4cfd3dac52661f469ea55dc035e07a3c9d17e | Historical 0.1.7 Offline plan |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_VIDEO_PLAYER_SPEC_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_VIDEO_PLAYER_SPEC.md | d1382836a333f2d51c33132e917cc9750ae20ea9 | Historical 0.1.7 Player spec |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_WORKING_RULES_AND_TRACKING_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_WORKING_RULES_AND_TRACKING.md | 955d11069d67caff82c9cb5b20138c08d20a5c63 | Historical 0.1.7 project tracking rules |
+| 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_PLAN_V3_PROJECT_OVERVIEW_SUPPLEMENT.md | docs/plan-supplement-project-overview: docs/RAIN_BROWSER_PLAN_V3.md | fef180a8eb2dcc7d3f15360e74f23f7ae88e8872 | Historical project-overview supplement |
