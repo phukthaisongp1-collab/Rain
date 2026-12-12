@@ -1,23 +1,10 @@
-# RAIN Browser
+# Document moved to main
 
-## Current work status
+This file is a historical branch copy and is no longer maintained here.
 
-[Project handoff and verified continuation state](docs/PROJECT_HANDOFF.md)
+The current, authoritative RAIN project documentation is maintained only on the `main` branch.
 
+Start here:
+https://github.com/phukthaisongp1-collab/Rain/blob/main/docs/RAIN_PROJECT/00_MASTER_INDEX.md
 
-## เอกสารหลักของโครงการ
-
-[RAIN Browser — Master Development Plan v1.0.0 (Revised Edition)](docs/RAIN_BROWSER_MASTER_PLAN.md)
-
-เอกสารนี้เป็นแหล่งอ้างอิงหลักของโครงการ RAIN Browser Greenfield Rewrite ครอบคลุม Product Scope, Architecture, Data Continuity, Security, CI/CD, Execution Phases และ Release Acceptance
-
-**สถานะ: Pending CEO Approval**
-
-การเผยแพร่เอกสารนี้ใน Repository เป็นการกำหนดเอกสารอ้างอิงหลัก ไม่ใช่การอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase 0 หรือเริ่มพัฒนา
-
-ข้อกำหนดสำคัญ:
-- ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow โดยไม่ได้รับอนุมัติ
-- ห้าม Merge PR หรือเผยแพร่ Official APK โดยไม่ได้รับอนุมัติ
-- ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุมัติ
-- ห้ามพัฒนา Feature โดยไม่มี Specification ที่ได้รับอนุมัติ
-- เอกสาร License และ Copyright Notices ของ Third-party dependencies ต้องเก็บรักษาไว้
+Do not use this branch copy as a current specification, plan, decision, or status source.
