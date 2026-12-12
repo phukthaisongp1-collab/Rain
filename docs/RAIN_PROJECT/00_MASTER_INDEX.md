@@ -11,7 +11,7 @@
 ## Start here
 
 1. [Project overview](01_PROJECT_OVERVIEW.md)
-2. [Owner decisions and fixed constraints](02_OWNER_DECISIONS.md)
+2. [Owner decisions, precedence rules and fixed constraints](02_OWNER_DECISIONS.md)
 3. [Current work status](10_WORK_STATUS.md)
 4. [Handoff / next safe action](13_HANDOFF.md)
 5. [Source document register](14_SOURCE_DOCUMENT_REGISTER.md)
@@ -37,20 +37,23 @@
 
 ## Status labels
 
-- **CURRENT** — latest intended working document for its area; still subject to its approval gates.
+- **CURRENT** — latest applicable revision for its subject area; approval gates still apply.
 - **APPROVED** — explicit owner-approved decision or specification.
-- **DRAFT / PENDING** — present in an open Draft PR or otherwise not accepted as final.
+- **DRAFT / PENDING** — present in an open Draft PR or otherwise not accepted as implementation authorization.
 - **REFERENCE** — research or supporting material, not implementation authorization.
-- **HISTORICAL** — retained to preserve context; not the current source of truth.
+- **HISTORICAL / SUPERSEDED** — retained to preserve context; not a current source of truth.
 - **UNVERIFIED** — reported status/evidence not independently re-checked in this consolidation.
 
-## Conflict resolution
+## Project-wide conflict and version precedence
 
-1. Latest explicit owner decision.
-2. Fixed constraints and approved Core contracts.
-3. Current module plan and accepted architecture.
-4. Source research and manifests.
-5. Code / CI evidence, only for the exact commit and scope tested.
-6. Historical plans and chat summaries.
+The controlling rule is: **when documents conflict, the latest applicable, explicitly stated owner decision wins; among revisions for the same subject, the latest verifiable revision is the current reference.**
 
-When documents disagree, do not silently combine incompatible requirements. Record the conflict in the handoff and request an owner decision if it changes scope or fixed constraints.
+1. Apply the latest explicit owner decision first.
+2. Keep fixed constraints in force unless the owner explicitly changes them.
+3. For same-subject document revisions, select the latest verifiable commit/update chronology as CURRENT; do not retain an older conflicting revision as a competing current specification.
+4. A newer draft remains labeled DRAFT. Recency identifies the latest revision but does not itself approve implementation, merge a PR, pass a test gate or authorize a release.
+5. Preserve superseded material in the Archive/source register when it has historical or audit value, with provenance and a pointer to the current document.
+6. Update dependent module READMEs, indexes, work status and handoff whenever a current document is superseded.
+7. Ask the owner only if chronology/provenance cannot establish precedence, the latest owner decision is genuinely ambiguous, or a fixed constraint would need to change.
+
+See [02_OWNER_DECISIONS.md](02_OWNER_DECISIONS.md) for the complete project-wide policy and protected boundaries.
