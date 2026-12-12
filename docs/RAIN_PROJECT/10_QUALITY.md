@@ -362,3 +362,33 @@ Before B2 closeout, verify:
 - Numeric payload, stream, child-count and timeout limits are measured and Owner-reviewed rather than guessed.
 
 The proposed contract shapes, error table and lifecycle rules are in 04_BROWSER.md §§16.18–16.20. They remain proposals until Owner acceptance.
+
+
+### 14.4 Contract schema test catalog
+
+The following stable test IDs are proposed so later implementation evidence can map to exact contract requirements. They define test intent, not a claim that tests already exist or pass.
+
+| Test ID | Contract area | Minimum assertion |
+|---|---|---|
+| B2-CONTRACT-001 | Version negotiation | Supported version resolves; unsupported major version returns CONTRACT_VERSION_UNSUPPORTED |
+| B2-CONTRACT-002 | Operation validation | Unknown operation and malformed payload fail closed |
+| B2-CONTRACT-003 | Payload bounds | Oversized strings, lists, metadata and byte ranges are rejected before provider work |
+| B2-CONTRACT-004 | Handle scope | Source/child handles cannot cross caller, tab, page, origin, source or provider generation |
+| B2-CONTRACT-005 | Handle expiry | Expired/stale handles cannot open or enumerate resources |
+| B2-CONTRACT-006 | Correlation | Response correlation ID must match request; mismatched/late response is discarded |
+| B2-CONTRACT-007 | Idempotency | Duplicate release/enqueue operations do not duplicate side effects |
+| B2-CONTRACT-008 | Deadline/cancellation | Deadline and cancellation close work and prevent late success publication |
+| B2-CONTRACT-009 | Provider lifecycle | Unregister/replace during in-flight call cancels lease and invalidates old provider generation |
+| B2-CONTRACT-010 | Secret exclusion | Sentinel URLs/query/header/cookie/token/referrer values are absent from serialized payloads and diagnostics |
+| B2-CONTRACT-011 | Range validation | Negative, reversed, overflowing and over-limit ranges are rejected |
+| B2-CONTRACT-012 | Resume validation | Validator/source generation mismatch never appends to existing staging |
+| B2-CONTRACT-013 | Error mapping | Every SourceErrorCode maps to the documented queue response and retry disposition |
+| B2-CONTRACT-014 | Unknown enum | Unknown authorization/status/error enum never maps to ACTIVE or success |
+| B2-CONTRACT-015 | Lease lifecycle | Repeated close, cancellation, consumer death and provider death release resources exactly once |
+| B2-CONTRACT-016 | Byte-source bounds | Read size, idle time, total size and concurrent leases stay within configured limits |
+| B2-CONTRACT-017 | Child-source limits | Child count/depth/metadata limits enforced; raw child URL never returned |
+| B2-CONTRACT-018 | Asset reference | READY and ValidatedAssetRef publish atomically; guessed ID alone grants no access |
+| B2-CONTRACT-019 | Compatibility evolution | Additive compatible schema works; breaking change requires new major contract |
+| B2-CONTRACT-020 | Android transport | Actual selected same/cross-process transport passes cancellation, backpressure, process-death and leak tests on Android |
+
+Tests B2-CONTRACT-015 and -020 require Android runtime evidence; JVM mocks alone are insufficient. These IDs are proposed test names and are not evidence of implementation or passing status.
