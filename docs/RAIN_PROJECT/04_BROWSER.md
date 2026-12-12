@@ -254,11 +254,11 @@ Disposition: STUDY ONLY / ADAPT AS DESIGN for candidate lifecycle, tab associati
 
 ### 14.5 B1 result and reuse policy
 
-B1 archive inventory, subsystem tracing, cross-reference findings, known unknowns and reuse dispositions are documented. This is a static research result, not runtime validation, source-license clearance or approval to import source/dependencies. Findings requiring runtime verification remain NOT VERIFIED. B1 phase closeout remains subject to review/acceptance against `10_QUALITY.md`.
+B1 archive inventory, subsystem tracing, cross-reference findings, known unknowns and reuse dispositions are documented. This is a static research result, not runtime validation, source-license clearance or approval to import source/dependencies. Findings requiring runtime verification remain NOT VERIFIED. Owner formally accepted the B1 research scope and its evidence limitations on 2026-12-13; B1 is COMPLETE for static research only.
 
-## 15. B2 detailed architecture plan — Browser + Downloader (prepared, not started)
+## 15. B2 detailed architecture plan — Browser + Downloader (ACTIVE architecture review; implementation not started)
 
-**Objective:** define a secure integrated architecture before implementation, preserving `:app` as composition root, `:core` as thin contracts/events/registry, and independent Browser, Downloader, Player and Offline feature ownership.
+**Objective:** define and review a secure integrated architecture before implementation, preserving `:app` as composition root, `:core` as thin contracts/events/registry, and independent Browser, Downloader, Player and Offline feature ownership. Owner approved entry into B2 on 2026-12-13. Current work is architecture review and contract specification; no implementation has started.
 
 ### 15.1 Ownership boundaries
 
