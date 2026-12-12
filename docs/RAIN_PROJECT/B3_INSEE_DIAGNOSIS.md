@@ -55,19 +55,19 @@ Every major operation emits a flushed stage marker. Context/global/realm work is
 |---|---|---|
 | B3-NATIVE-001 | PARTIAL | Exact source revision and toolchain pins are in workflow; tested runtime device remains unknown |
 | B3-NATIVE-002 | OPEN | Build scope excludes SIX data; complete source/license/notice closure is still required |
-| B3-NATIVE-003 | QUEUED | Workflow run 49025351602 at source SHA 138114eef05544d9f825945df3a96a3c06a3c220 is queued |
-| B3-NATIVE-004 | PENDING | Link and ELF metadata are emitted only after successful build |
+| B3-NATIVE-003 | PASS — CI build/link | Run #8 (`49032792307`) at source SHA `e3d014a966387ceef447871f1e010937fa3140c1` completed successfully |
+| B3-NATIVE-004 | PASS — CI metadata | Run #8 emitted and checked ARM64 ELF header/dynamic-section metadata; this is not device runtime evidence |
 | B3-INSEE-001 | IMPLEMENTED / NOT RUN | Dedicated owner thread and same-thread context lifecycle in harness |
 | B3-INSEE-002 | NOT RUN | Physical Android runtime not executed |
 | B3-INSEE-003 | NOT RUN | Legacy/corrected global and realm sequence awaits device execution |
 | B3-INSEE-004 | NOT RUN | Fixed local script awaits device execution |
 | B3-INSEE-007 | OPEN | Root-cause hypothesis identified; symbolized Android crash stack and runtime comparison not yet captured |
 
-GitHub Actions run 49025351602 is queued at source SHA 138114eef05544d9f825945df3a96a3c06a3c220: https://github.com/phukthaisongp1-collab/Rain/actions/runs/49025351602. The build result must be recorded against this exact SHA before B3-NATIVE-003 can be marked PASS.
+GitHub Actions Run #8 (`49032792307`) completed with `success` at source SHA `e3d014a966387ceef447871f1e010937fa3140c1`: https://github.com/phukthaisongp1-collab/Rain/actions/runs/49032792307. The ARM64 SpiderMonkey build, RAIN harness compile/link, allocator-symbol check and ELF metadata checks passed. The workflow run reports zero uploaded artifacts; no executable or shared library is available for phone download.
 
 ## 5. Runtime execution boundary
 
-The public repository's CI workflow deliberately does not expose a downloadable binary artifact. A physical Android ARM64 test still needs a controlled execution path with the exact build output and matching shared libraries. Do not substitute an x86_64 emulator, host Linux execution or build-only result for Android ARM64 evidence.
+The public repository's CI workflow deliberately does not expose a downloadable binary artifact. Run #8 confirms `total_count=0` for the run's Actions artifacts, and the workflow has no upload step. A physical Android ARM64 test still needs a controlled execution path with the exact build output and matching shared libraries. Do not substitute an x86_64 emulator, host Linux execution or build-only result for Android ARM64 evidence.
 
 The current status is therefore:
 
@@ -75,3 +75,24 @@ The current status is therefore:
 - Cause of prior SIGSEGV: HYPOTHESIS — NOT YET CONFIRMED.
 - Corrected JSAPI sequence: IMPLEMENTED in diagnostic harness — NOT YET EXECUTED on Android.
 - N4/N9: OPEN; no acceptance gate is closed by this finding.
+
+## 6. Run #8 result and single-phone execution assessment — 2026-12-13
+
+### 6.1 CI result
+- Workflow run: `49032792307` (Run #8), conclusion `success`.
+- RAIN source SHA: `e3d014a966387ceef447871f1e010937fa3140c1`.
+- Passed: pinned SpiderMonkey ARM64 build, RAIN harness compile/link, `moz_xmalloc` dynamic-symbol guard, ELF header and dynamic-section inspection.
+- GitHub Actions run artifact endpoint returned `total_count=0`; no downloadable executable or matching libraries were published.
+- This closes the CI build/link evidence items only. It does not execute either probe on Android.
+
+### 6.2 Termux compatibility finding
+- The current `build.sh` defaults `NDK_HOST_TAG` to `linux-x86_64` and expects the NDK compiler under `toolchains/llvm/prebuilt/linux-x86_64/bin/`.
+- The workflow builds on `ubuntu-24.04` and cross-compiles for Android ARM64. The current script is therefore not directly runnable in Termux as written.
+- This is a script/environment compatibility finding, not proof that a specially adapted native build on the phone is impossible. A Termux build feasibility check must first record device ABI, Android API, available storage/RAM, Termux packages and whether the required host build tools can run.
+- Do not replace the pinned compiler/toolchain or alter the build script merely to make it run on-device without a reviewed compatibility plan and equivalent evidence.
+
+### 6.3 Current safe execution decision
+- Do not add an Actions artifact upload step or publish/private-share native binaries at this stage. The existing Mozilla source/license/notice closure is still open, and no separate artifact-transfer approval is recorded.
+- Do not fetch the Mozilla source onto the phone under the current narrow authorization, which confines the approved checkout to the ephemeral CI workspace.
+- Next investigation: collect Termux device/toolchain/resource facts and determine whether a RAIN-owned minimal diagnostic can be built locally without importing unapproved Mozilla source. If not, the remaining route requires resolving provenance/license and obtaining explicit approval for a controlled binary transfer.
+- Until a lawful and approved route exists, B3-INSEE-002/003/004 remain NOT RUN, B3-INSEE-007 remains OPEN, and N4/N9 remain OPEN.
