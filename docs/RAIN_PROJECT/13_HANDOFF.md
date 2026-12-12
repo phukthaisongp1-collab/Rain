@@ -79,3 +79,10 @@ Do not claim the handoff is current after later code/plan/CI changes until this 
 - N4 remains failed/unresolved on Termux Android 16 (SIGSEGV; root cause not proven); N6 has no successful Android SINGTO render/readback/PFD evidence; N9 and B6 remain blocked.
 - The audit was targeted, not a full repository-wide character-by-character audit. Continue repository-wide document inventory using `14_SOURCE_DOCUMENT_REGISTER.md`; preserve branch/PR history and never force-update/reset branches.
 - PR #109 remains open Draft and unmerged. This refresh updates only its documentation branch; no merge, main update, application source, CI workflow, signing, keystore or release configuration change is authorized or performed.
+
+
+## Repository-wide documentation handoff — 2026-12-12
+
+Start from `docs/RAIN_PROJECT/00_MASTER_INDEX.md`. The verified hub contains 105 Markdown-family documents under `docs/RAIN_PROJECT/`; the 131 branch refs and HEAD SHAs are recorded in `14_SOURCE_DOCUMENT_REGISTER.md`. Five old docs paths outside the hub are pointer stubs only; do not recreate full parallel documents there. Unique Downloader Phase 3–6, Player/Offline Phase 2, and Homepage research/spec records are included in their subject folders.
+
+The branch/path inventory is complete for the 131 refs observed at this snapshot, but semantic comparison of every same-path historical version across all branches is not complete. Treat the Source Document Register as the outstanding version-conflict checklist. Do not claim all historical content conflicts are resolved until that pass is finished. Do not merge PRs or alter main/release/signing/workflow configuration as part of this documentation work.
