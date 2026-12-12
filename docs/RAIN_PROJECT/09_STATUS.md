@@ -399,3 +399,15 @@ This update records research and planning only. It does not authorize source imp
 ### 13.3 Next acceptance target
 
 B2 จะปิดได้เมื่อ architecture/sequence/state diagrams, versioned contracts, ownership boundaries, authorized-source policy, candidate lifecycle, queue state machine, Player/Offline handoff, threat model และ test strategy ได้รับการตรวจรับครบตาม `04_BROWSER.md` และ `10_QUALITY.md`.
+
+
+## 14. B2 architecture review progress — 2026-12-13
+
+B2 remains ACTIVE; implementation has not started. The following architecture-review drafts are now documented on main:
+- Canonical Downloader durable queue states are reconciled separately from the Media Candidate Lifecycle; transient operation markers and process-death recovery are defined as proposals.
+- AuthorizedSourceProvider operations, safe response metadata, redirect/origin checks, child-source policy and cancellation/resource limits are specified at proposal level.
+- Byte transport remains OPEN pending confirmation of the actual Browser Host/Downloader process boundary; same-process bounded stream and cross-process descriptor transport are comparison candidates.
+- Downloader-owned validated asset identity and capability-based Player access are proposed; Offline remains separately owned with explicit save and ~24-hour retention.
+- HLS child-source handling remains conditional on feasibility and end-to-end evidence.
+
+Owner review is still required for queue semantics, Core capability invocation, process topology/byte transport, validated asset ownership and Player/Offline handoff. No source code, dependency, build, manifest, workflow, PR, signing, updater or release changes were made. B6 N4/N6/N9 remain mandatory.
