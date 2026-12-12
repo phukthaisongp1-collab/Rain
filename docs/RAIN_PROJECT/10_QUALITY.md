@@ -321,3 +321,28 @@ Before B2 acceptance, review evidence must demonstrate:
 - Threat model and negative tests cover SSRF/private network, DNS rebinding, cross-origin redirects, stale/replayed handles, range mismatch, corrupt staging, disk exhaustion, cancellation races and descriptor/stream leaks.
 
 B2 exit remains blocked while asset ownership, process topology/byte transport, Core capability invocation, or required threat-model/test decisions are unresolved. B6 N4/N6/N9 gates remain mandatory and are not waived by architecture review.
+
+
+### 14.1 B2 threat-model and negative-test matrix
+
+The threat model and trust boundaries are proposed in 04_BROWSER.md §16.16. Before B2 closeout, the test plan must map each threat to an automated test, expected denial/failure result, and retained evidence. Minimum negative-test groups:
+
+| Test group | Minimum cases | Required result |
+|---|---|---|
+| Handle lifecycle | forged, replayed, expired, cross-tab, stale navigation generation, renderer restart | Denied; no source bytes or authority leaked |
+| Origin/redirect/SSRF | cross-origin redirect, redirect to loopback/private IPv4/IPv6, DNS rebinding, disallowed scheme | Denied before unauthorized connection; no credential forwarding |
+| Manifest children | cross-origin/private child, excessive child count/depth, cyclic or malformed playlist | Reject unsafe child; bounded work and memory |
+| Contract/IPC | wrong version, unknown operation, malformed fields, oversized metadata, event flood, slow consumer | Typed error, bounded memory, backpressure/cancellation |
+| Secret leakage | sentinel Cookie/Authorization/token/referrer/signed query in source context and response | No secret in Core payload, logs, notifications, errors or crash metadata |
+| Transfer integrity | invalid 206, mismatched Content-Range/validator, changed ETag, truncated stream, unexpected 200 | Never append unverified bytes; restart or fail explicitly |
+| Queue concurrency | duplicate enqueue, stale attempt callback, pause/cancel/complete races, process death | One authoritative task state; no stale write or duplicate asset |
+| Storage safety | traversal, encoded separators, filename collision, symlink substitution, disk full | Remain inside app-owned storage; no READY publication |
+| Asset access | guessed ID, revoked provider, non-READY asset, deletion with active lease | Access denied or safely deferred deletion |
+| Resource lifecycle | consumer cancellation, provider death, descriptor leak, stalled stream, timeout | Bounded resource use; all leases eventually close |
+| Content validation | MIME spoof, malformed container, digest mismatch, parser resource exhaustion | FAILED/FAILED_CORRUPTED; never READY |
+
+For each test, record exact source SHA, test name, environment, expected result, actual result and artifact/log reference. Tests must run against the exact compatible contract/provider revisions; mocks alone do not establish Android Binder/PFD lifecycle correctness.
+
+### 14.2 Additional Owner decision gate
+
+B2 review must explicitly decide the private-browsing download policy: whether user-confirmed downloads from private tabs are allowed and which task metadata may persist after private-session teardown. Until accepted, implementation must not infer persistence behavior from normal-profile rules. Asset repository ownership, process topology/transport, generic Core capability invocation, retry/concurrency policy and manifest subset remain OPEN as listed in 04_BROWSER.md §16.17.
