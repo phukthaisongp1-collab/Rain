@@ -2137,3 +2137,15 @@ The manifest generator now writes `insee-generated-intl-provenance.tsv`, includi
 - The workflow is configured to run this audit before the compile/dependency manifest is written.
 
 **Gate status:** B1 remains DOING until the new Native Engine Feasibility run completes, its per-input artifact is inspected, all non-excluded generated outputs reproduce exactly, and the source/license inventory is reconciled. No B6 start is authorized by this documentation update. N4, N6 and N9 remain separate gates.
+
+
+## 105. Run #63 artifact review and Intl reproduction correction — 2026-12-12
+
+- Run #63 (`48900659012`) succeeded on `c0db9fe9fe33aa6221666e98828e37cfbd5e1fa3`; artifact `16584082416` was downloaded and inspected.
+- ARM64 SpiderMonkey build and RAIN JSAPI embedder compile passed. Source inventory: 2,764 compiled entries, zero unknown source classifications, 131 generated wrappers in review; Cargo closure 67 dependencies with zero undeclared license entries; Unity mapping 713 unique sources and zero unresolved includes.
+- Per-input Intl provenance produced 16 hashed records. MeasureUnit, NumberingSystems and TimeZoneData reproduced exactly.
+- Locale initially mismatched because the script inferred CLDR 48 from ICU's major-version marker while the pinned output explicitly uses CLDR 48.2. The audit now passes CLDR version 48.2 explicitly.
+- SIX currency XML remains excluded from source reuse and redistribution pending written rights; its generated output is marked excluded and is no longer falsely treated as a successful reproduction.
+- Run #64 must verify the corrected audit. The compiled inventory still has one ISO-4217-DATA/REVIEW source entry, so B1 cannot be marked DONE until the binary redistribution impact has a defensible, tested disposition.
+
+**B1 status: DOING. B6 remains blocked.**
