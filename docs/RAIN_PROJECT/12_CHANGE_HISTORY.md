@@ -38,3 +38,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Preserved three distinct early source documents found during the 131-branch comparison: pre-Core 0.1.9 plan, Phase 1 Greenfield product draft and full Phase 2 Offline foundation | legacy/pre-core-0.1.9, phase1/product-requirements-draft-20261208 and phase2/video-offline-foundation | Added 3 historical Markdown records; hub now has 142 Markdown files and 2 TXT reports; old 30-day retention rule explicitly superseded |
+
+
+| 2026-12-12 | Closed current-document centralization and finalized the single handoff authority | 131 branch inventory; 142 Markdown-family files + 2 TXT reports; PR #109 | Current project docs centralized; exact duplicates deduplicated; superseded history labeled; PR remains Draft/unmerged pending owner review |

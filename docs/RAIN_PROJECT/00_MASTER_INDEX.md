@@ -1,5 +1,7 @@
 # RAIN Project Documentation Hub
 
+**Current status:** Current and unique project documentation centralization is complete on Draft PR #109. The hub contains 142 Markdown-family files and 2 TXT reports. All 131 branches were inventoried; see 10_WORK_STATUS.md and 14_SOURCE_DOCUMENT_REGISTER.md for scope and historical limitations. PR #109 is not merged.
+
 **Snapshot:** 2026-12-12  
 **Repository:** [phukthaisongp1-collab/Rain](https://github.com/phukthaisongp1-collab/Rain)  
 **Purpose:** Single entry point for project decisions, architecture, specifications, research, evidence and handoff.
