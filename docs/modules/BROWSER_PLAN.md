@@ -7,15 +7,15 @@
 - Current direction: RAIN-owned Browser Engine with selectively reused, audited Mozilla Firefox source components; no GeckoView or whole-engine embedding.
 - Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
 
-**Current status authority (2026-12-12):** The active phase tracker in §4 and B2 closeout in §107 supersede older dated status snapshots below. B1 and B2 are DONE at their documented scopes; N4 and N6 remain TODO, N5/N7/N8 are DONE at their narrow evidence scopes, N9 is BLOCKED, and B6 is BLOCKED.
+**Current status authority (2026-12-12):** The Browser document index is `browser/README.md`; this file remains the canonical phase tracker. B1 and B2 are DONE at their documented research/specification scopes; N3 and N5 are build-only passes; N4 is DOING after a Termux runtime smoke failure (see §109); N6 is TODO; N7/N8 are DONE at their narrow test/documentation scopes; N9 and B6 are BLOCKED. Older dated entries are historical checkpoints, not current status.
 
 ## 0. Source of truth and working rules
 
-1. This file is the source of truth for Browser work. Read it in full before each work session and update it before ending the session.
-2. `ARCHITECTURE.md` defines the proposed RAIN Engine structure; `ENGINE_RESEARCH.md` records Firefox research and evidence.
+1. `browser/README.md` is the Browser documentation index and status-authority map; this file is the canonical phase tracker and work log.
+2. `browser/ARCHITECTURE.md` defines the RAIN Engine specification; `browser/ENGINE_RESEARCH.md` records Firefox research; `browser/SOURCE_REUSE_MANIFEST.md` records provenance and reuse disposition.
 3. Use the existing Browser branch prefix and keep Browser work isolated from Core and other modules.
 4. Do not merge PR #106, do not open or merge a new PR unless explicitly instructed, and do not change `main`.
-5. Priority when documents conflict: latest explicit owner decision > this plan > architecture/research documents > code/CI.
+5. Conflict rules: latest explicit owner decision controls product direction; exact source commits, CI artifacts and device logs control implementation/test facts; this plan controls phase tracking. No document can override a failed or missing test result.
 6. Do not claim a task is DONE without its stated evidence. For documentation-only research, record the commit and concrete audit evidence; CI is not required unless a workflow actually runs.
 7. Separate facts, hypotheses and unknowns. Do not guess source behavior from class names or decompiler output.
 8. Do not begin production Engine implementation until B1 research and B2 architecture are accepted.
@@ -2208,7 +2208,7 @@ N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD) a
 |---|---|---|
 | B1 research/source disposition | DONE | ENGINE_RESEARCH §49; Native Feasibility Run 48902929671; SIX ISO-4217 excluded from production reuse/distribution. |
 | N3 INSEE ARM64 build + JSAPI compile | DONE — feasibility only | Run 48902929671, artifact 16585726688; no Android runtime pass. |
-| N4 INSEE Android runtime | TODO — device execution pending | Added `tools/native/insee-jsapi-smoke/run_on_device.sh` and documented the physical ARM64 ADB entry smoke in its README. No device execution result exists yet; full thread/realm/task/GC/cancellation/shutdown/recovery acceptance remains open. |
+| N4 INSEE Android runtime | DOING — initial Termux smoke failed | Run #64 artifact `16585726688` was executed in Termux on the user's ARM64 Android device and terminated with SIGSEGV (exit 139) at first global/realm creation. No runtime pass. See §109; root-cause hypothesis remains unverified. Full thread/realm/task/GC/cancellation/shutdown/recovery acceptance remains open. |
 | N5 SINGTO ARM64 build/feature closure | DONE — build only | Run 48867354212, artifact 16567210247; no final pixel/PFD proof. |
 | N6 SINGTO render/readback/PFD | TODO | Render a real display list on Android ARM64 and pass normalized RGBA pixels through the existing PFD contract. |
 | N7 HTML parser differential | DONE — test-only scope | Run 48874151382, artifact 16569467984; 8,896/8,896, zero failures/skips. |
@@ -2225,12 +2225,12 @@ N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD) a
 
 ## 108. N4 Android runtime — execution preparation (2026-12-12)
 
-**N4 remains TODO; no Android runtime pass is claimed.**
+**N4 is DOING; the first Termux runtime smoke failed and no runtime pass is claimed.**
 
 - Inspected the current N3 harness: it initializes SpiderMonkey, creates one JSContext, creates a global realm, initializes standard classes, evaluates a deterministic JavaScript expression, destroys the context and calls JS_ShutDown. The existing CI workflow compiles and packages this ARM64 executable but does not execute it on Android.
 - Added `tools/native/insee-jsapi-smoke/run_on_device.sh` to validate one authorized `arm64-v8a` device (API 26+), transfer the executable and runtime libraries using ADB, execute the entry smoke and write a local device-result manifest.
 - Added the exact invocation, device prerequisites and evidence boundary to `tools/native/insee-jsapi-smoke/README.md`.
-- The runner has not been executed in this cloud session because no physical Android ARM64 ADB device is attached. The user must connect a device to the machine running the command; a successful cross-compile is not substituted for runtime evidence.
+- The ADB runner was not executed in the cloud session because no physical Android ARM64 ADB device was attached. A separate Termux execution was subsequently attempted by the owner and failed; see §109. A successful cross-compile is not substituted for runtime evidence.
 
 ### Remaining N4 acceptance
 
@@ -2242,3 +2242,31 @@ N4 (INSEE Android runtime/thread/GC/shutdown), N6 (SINGTO render/readback/PFD) a
 ### Safety boundary
 
 The current feasibility artifact contains excluded SIX ISO-4217 generated data and remains non-distributable test material. The runner does not install an APK, modify the RAIN app, import Mozilla source into production, change JNI/Gradle/manifest/AIDL/PFD, or alter any Release/Signing/Updater configuration. B6 remains BLOCKED pending N4/N6/N9 and separate authorization.
+
+
+## 109. N4 Termux runtime smoke — failure recorded (2026-12-12)
+
+**Status: DOING — entry smoke failed; no N4 runtime acceptance.**
+
+### Exact test target
+
+- Native Engine Feasibility Run: `48902929671` (Run #64).
+- Artifact: `16585726688` (`rain-insee-arm64-feasibility.zip`).
+- Tested RAIN commit: `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`.
+- Device: physical Android 16, `arm64-v8a`, executed from Termux (not inside the RAIN app or isolated Renderer Service).
+- Command: `bash ~/insee-n4/run_termux.sh ~/insee-n4/Rain/Rain/artifacts/insee-jsapi-smoke`.
+
+### Observed failure
+
+- Process terminated with `Segmentation fault`, exit code `139`; the harness log was empty.
+- Logcat tombstone: `SIGSEGV / SEGV_MAPERR`, fault address `0x0`; top frames were `libmozjs-164a1.so + 0x16beba4`, `insee-jsapi-smoke + 0xe38`, then Android `libc (__libc_init+120)`.
+- Address resolution maps the SpiderMonkey frame to `MOZ_CrashSequence` in `Assertions.h:266`, inlined from `JS_NewGlobalObject` at `jsapi.cpp:1878`.
+- The exact harness source at the tested commit calls `JS_Init()`, creates `JSContext`, and proceeds to `JS_NewGlobalObject` without an intervening `JS::InitSelfHostedCode(cx)` call.
+
+### Root-cause status and next action
+
+- Missing `JS::InitSelfHostedCode(cx)` is a **hypothesis**, not a confirmed root cause or an approved patch.
+- Before changing code, verify the required initialization sequence against the exact pinned Mozilla headers/source and inspect the harness's failure path. Then make the smallest evidence-backed correction on the authorized Browser work branch and rerun the same artifact-generation/build/runtime sequence.
+- Do not claim N4 passed until the entry smoke succeeds and the broader owner-thread, realm/document-generation, task/microtask, GC, cancellation, exception-recovery, shutdown and process-recovery tests pass.
+- This failure does not change B1/B2 closeout, N3 build-only status, N5 build-only status, N6 TODO, N9 BLOCKED or B6 BLOCKED.
+- No code, Gradle, manifest, workflow, AIDL/PFD, Core, updater, signing, version, Release or main-branch change is made by this record.
