@@ -246,3 +246,35 @@ B0 may be marked COMPLETE only when all of the following are evidenced:
 - Explicitly record unresolved items and state that B1 has not started until B0 is accepted and closed.
 
 B0 closeout is documentation/audit acceptance only. It does not authorize source import, implementation, dependency or native toolchain changes, PR merge/close, branch deletion, APK generation, signing/updater changes or release actions.
+
+## 12. B1 dual-reference study evidence addendum (2026-12-13)
+
+B1 research evidence is recorded in `04_BROWSER.md`. The following are the verified scope boundaries for acceptance:
+
+- Both supplied ZIP archives passed CRC validation; byte sizes, entry counts and SHA-256 values are recorded in `09_STATUS.md` and `04_BROWSER.md`.
+- Static source tracing identified Firefox browser state/engine adapter/download/permission/media-session paths and RAIN sample WebView/tab/resource/candidate/selection/download/player paths.
+- Neither ZIP contains the original application's complete Kotlin/Gradle source project or application test suite. Firefox decompilation reported errors; the RAIN archive contains a large obfuscated class set and duplicate/alternate extraction trees.
+- Static inspection is not runtime validation. Media detection, user selection, transfer reliability, playback, permission behavior and security behavior remain NOT VERIFIED at runtime.
+- The supplied RAIN archive does not establish a complete app-owned HLS segment downloader end-to-end. Local HLS playback or parser/SDK references do not satisfy HLS download acceptance.
+- Offline web-page capture was not established.
+- Third-party notices/license files are partial evidence only; full source provenance, native-library licensing and dependency closure remain NOT VERIFIED.
+- No source/dependency import or native binary reuse is approved by B1 research.
+
+### B1 closeout gate
+
+B1 may be marked COMPLETE only after Owner review accepts the documented inventory, subsystem coverage, findings, unknowns, reuse dispositions and evidence limits. No runtime claim may be inferred from static tracing. Source import requires separate approval.
+
+### B2 architecture-plan readiness
+
+B2 plan is prepared in `04_BROWSER.md`. Before B2 implementation, review must accept:
+- module/data ownership and no feature-to-feature direct dependencies;
+- versioned, typed, bounded Core contracts/events with no credentials or raw request headers;
+- Browser-private authorized-source broker and origin/redirect/child-resource policy;
+- candidate provenance, identity, deduplication, expiry and invalidation;
+- explicit user selection and confirmation before enqueue;
+- Downloader transactional queue/state machine, resume validation and staged-file validation;
+- Player/Offline handoff and retention boundary;
+- threat model, failure modes and contract/state-machine/security tests.
+
+B2 planning does not waive B6 Native Runtime Readiness (N4/N6/N9) or separate source/dependency approval.
+
