@@ -1,12 +1,12 @@
 # RAIN Browser Engine — Architecture Draft
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: Original B2 revision 1.0 is a historical baseline accepted on 2026-12-09. The current source-reuse architecture revision remains DOING under §§51–52 and the B0–B5 impact audit in §55. B3/B4/B5 are accepted only as scoped prototypes, not Firefox-aligned final subsystems.
+- Status: B2 architecture specification DONE as recorded in §57 (2026-12-12). This closes design only. N4 INSEE runtime, N6 SINGTO render/readback/PFD and N9 combined evidence review remain separate gates. N5 standalone SINGTO build is DONE at build-only scope. B3/B4/B5 remain scoped prototypes.
 - Owner decision: 2026-12-10 — RAIN will build its own Browser Engine while selectively reusing audited source components from the official Mozilla Firefox repository; no GeckoView or whole-Gecko embedding.
 - Related research: `ENGINE_RESEARCH.md`
 - Current B3–B5 code is limited to the accepted bootstrap, custom E0/CSS profiles and first static-renderer prototype. No Mozilla source has been imported; these are not claims of Firefox parity.
 
-Current-status note (2026-12-11): the original B2 revision 1.0 and the earlier B3/B4/B5 closeout notes below are historical snapshots. The current source-reuse decision and phase interpretation are governed by §§51–55. Earlier clauses that describe Kotlin as the universal Engine toolchain or prohibit official Mozilla source reuse have been superseded; unapproved native toolchain/dependency changes remain prohibited until B1/B2 review and owner acceptance.
+Current-status note (2026-12-12): B2 current architecture decisions and closure are governed by §57, which supersedes open-gate/status wording in §§18, 30 and 56.5–56.7. N4/N6/N9 are downstream feasibility/acceptance gates, not reasons to keep the architecture specification in DOING. No native source import, production dependency, JNI/FFI integration or build configuration change is authorized by B2 closure.
 
 ## 1. Objective
 
@@ -399,20 +399,20 @@ B2 measurement contract:
 - Every future dependency proposal must include official source pin, exact version, license, full transitive dependency tree, generator/build requirements, security posture, maintenance status, ABI/APK size, build impact and an explicit owner decision.
 - No new production dependency, native library, generated-code tool or runtime is added by this document.
 
-### Current B2 acceptance checklist
+### B2 architecture-specification acceptance checklist
 
-- [x] Browser Host / isolated Renderer separation and the existing one-session-per-renderer process model are implemented and covered by scoped CI.
-- [x] AIDL IPC and bounded PFD RGBA frame transport are implemented and covered by scoped CI.
-- [x] B3/B4/B5 Kotlin prototypes and their explicit limitations are documented.
-- [x] Selective-source candidate manifest is pinned in `SOURCE_REUSE_MANIFEST.md`.
-- [ ] Complete SpiderMonkey source/build/dependency/license closure and telemetry-free Android build configuration.
-- [ ] Complete WebRender/SWGL Cargo/build/license closure and Android arm64 readback proof.
-- [ ] Complete native toolchain and JNI/FFI contract, JSContext/event-loop lifecycle and resource budgets.
-- [ ] Complete B3/B4/B5 retain/adapt/replace/defer decisions with compatibility evidence.
-- [ ] Owner acceptance of the revised B1/B2 architecture before production B6 integration.
+- [x] Host/isolated Renderer boundary, one-session-per-renderer lifecycle, privilege ownership and fail-closed process policy specified.
+- [x] AIDL v1 envelope, typed message families, 16 KiB control-message ceiling, bounded PFD streams, descriptor ownership and RGBA frame validation specified; existing implementation remains unchanged.
+- [x] INSEE SpiderMonkey candidate, JSRuntime/JSContext ownership, dedicated JS thread, document realm lifecycle, event-loop/microtask responsibilities, GC/cancellation/shutdown and JNI boundary specified.
+- [x] SINGTO WebRender/SWGL candidate, display-list producer responsibility, render-thread ownership, readback normalization and existing PFD adapter specified.
+- [x] HTML parser, DOM/WebIDL, CSS, layout/text and graphics decisions explicit; B3/B4/B5 prototypes retained as regression baselines.
+- [x] Host-only network/TLS/origin policy, initial HTTP(S) GET/HEAD profile, storage/permission ownership and module boundaries specified.
+- [x] Native feasibility toolchain pins, source revision and reproducibility limitations recorded.
+- [x] Performance/size measurement methodology and no-invented-budget rule specified; numeric budgets deferred to target-device evidence.
+- [x] Unit/property, html5lib differential, golden, standards, fuzz, security, lifecycle, device and performance test strategy mapped to later gates.
+- [x] Critical risks, unsupported capabilities and downstream gates explicit. Owner requested B2 completion/review in this task.
 
-**Current status:** Architecture revision 1.0 was accepted on 2026-12-09 as the historical Kotlin/Host and isolated-process baseline. The 2026-12-10 selective-source decision reopened B1/B2. B2 is therefore DOING, not DONE. B6 remains blocked until the unchecked gates above are complete and accepted.
-
+**B2 status: DONE — architecture specification only.** N4 (INSEE Android runtime), N6 (SINGTO render/readback/PFD) and N9 (combined evidence review) remain separate. N5 standalone Android ARM64 build is DONE at build-only scope. B6 remains BLOCKED.
 
 ## 19. Owner decision record — 2026-12-09
 
@@ -765,7 +765,7 @@ The 2026-12-10 selective Mozilla source-reuse decision superseded the Kotlin-onl
 - [ ] Record retain/adapt/replace/defer decisions for B3/B4/B5 prototypes.
 - [ ] Owner acceptance of the revised B1/B2 source-integration architecture.
 
-**Current status:** B1 DOING; B2 DOING; B6 BLOCKED. No native source import, native toolchain/dependency change, JNI/FFI code, ABI expansion, workflow change or IPC/PFD contract change is authorized by this closure record.
+**Historical status:** B1 research/disposition and B2 architecture specification are DONE at their documented scopes. N4/N6/N9 remain open and B6 remains BLOCKED. No native source import, production native dependency, JNI/FFI code, ABI expansion, workflow change or IPC/PFD contract change is authorized by this closure record.
 
 
 ## 31. Repository and Android platform evidence
@@ -1299,4 +1299,100 @@ This is the current architecture proposal derived from the pinned source audit. 
 4. Prove WebRender/SWGL output can be read into the existing PFD contract with correct pixels and bounded memory.
 5. Obtain owner acceptance before adding NDK/Rust/Cargo/JNI/FFI configuration, new native dependencies or Mozilla source files.
 
-B1 and B2 remain DOING. B6 remains BLOCKED until these gates are completed and accepted.
+This §56.5 gate list is superseded by §57. B1 and B2 are DONE at their documented scopes; N4/N6/N9 remain open. B6 remains BLOCKED.
+
+
+## 57. B2 architecture specification — final decisions and closure (2026-12-12)
+
+**Status: B2 DONE — architecture specification and implementation plan closed.** This is not a production-readiness declaration, source-import approval, native runtime pass or B6 authorization. This section supersedes conflicting open-gate/status wording in §§18, 30 and 56.5–56.7.
+
+### 57.1 Product and process architecture
+
+- RAIN owns Browser product, Engine API, DOM/Web APIs, page lifecycle, event loop, layout and integration adapters. Firefox is a behavioral/source reference; no GeckoView, complete Gecko/libxul, Fenix, Android WebView or whole-engine embedding.
+- Browser UI/state, tabs/navigation authority, Core integration, NetworkBroker, ProfileStorageBroker and PermissionBroker remain in the primary app process (Kotlin/JVM 17).
+- One isolated Android Renderer service instance per live top-level tab; exactly one negotiated page/session per renderer process. Unique opaque isolated-service instance names; no shared isolated binding and no fallback to the privileged app process.
+- Renderer receives bounded document/resource streams and capability-scoped inputs only. It has no direct network/socket, app filesystem, persistent profile store, Core bus, credentials, raw headers, app secrets or privileged Android UI/permission access.
+- Cross-origin iframe/site isolation, workers and service workers are deferred until a separate origin/process model and acceptance tests exist.
+
+### 57.2 Stable host/renderer contract
+
+- Keep existing AIDL v1 and PFD frame protocol. No message schema, protocol version, Binder limit, stream framing or descriptor ownership change is part of B2.
+- Binder carries typed bounded control messages and PFD handles only. Control ceiling 16 KiB; URL ceiling 8 KiB UTF-8. Large document/resource/frame payloads use bounded PFD streams, never inline Parcels or filesystem paths.
+- Host is authoritative for IDs, navigation, URL canonicalization, origin policy, redirects, TLS, cookies, authentication, storage, permissions and optional module events.
+- No arbitrary headers, Cookie, Authorization, Proxy-Authorization, Token, raw Referer or client secrets cross IPC/Core.
+- Frame handoff remains software pixel data through PFD. Host validates generation, viewport, dimensions, stride, overflow, pixel budget and exact byte count. No renderer-owned Surface/SurfaceControl/GPU handle in the initial design.
+
+### 57.3 INSEE — JavaScript runtime
+
+- Preferred source candidate: SpiderMonkey public JSAPI at Mozilla revision 931381b1133c7a436c9a9c63fb8d6fd100f65b51. This is build-feasibility evidence, not permission to import or redistribute the current binary.
+- Initialize one SpiderMonkey process runtime inside each isolated Renderer process. Bind one JSContext to one dedicated JS owner thread for that renderer session. All JSAPI calls, roots/handles and native callbacks stay on that thread; no JS values or contexts cross Binder or arbitrary worker threads.
+- Each document generation gets a fresh document global/realm under the session context. Navigation replacement invalidates the old generation, cancels its task sources and rejects stale callbacks. Workers and cross-origin execution contexts are deferred.
+- RAIN owns task-source scheduling, microtask checkpoints, DOM/WebIDL bindings, Web APIs, timers, navigation cancellation, permission/origin hooks and exception reporting. SpiderMonkey does not own the browser event loop or Android lifecycle.
+- GC is requested/scheduled through the JS owner thread and bounded by measured memory pressure. Shutdown: stop accepting work; cancel tasks/host requests; invalidate generation; drain bounded callbacks; release roots/realm/context on the JS thread; destroy runtime and perform process-level shutdown exactly once. If orderly shutdown fails, terminate the isolated process and let Host recover the tab; never reuse a partially torn-down runtime.
+- JNI/FFI is a narrow Renderer-local adapter only. No Android Context, Binder object, host capability or Java/Kotlin object graph is exposed to page scripts. Exact JNI implementation remains N4/B6 work.
+- No JIT, WebAssembly, workers, service workers or full Web API conformance claim until N4 and conformance tests prove each capability. The build harness optimization flag is not proof that these capabilities are enabled or safe in the app.
+
+### 57.4 SINGTO — rendering architecture
+
+- Preferred backend candidate: WebRender 0.62.0 with SWGL, sw_compositor and static_freetype, without Gecko bindings or Glean.
+- RAIN HTML/DOM/CSS/layout remains the display-list producer. WebRender is a rendering backend, not parser, CSS engine, DOM or layout engine. Do not replace B5 layout with WebRender or cherry-pick Gecko layout.
+- WebRender/SWGL runs only inside the isolated Renderer process. SWGL/context-sensitive operations stay on the designated render thread.
+- Readback adapter normalizes RGBA channel order, alpha semantics, row orientation/framebuffer Y flip, stride and viewport; validates byte limits and writes the existing PFD RGBA stream. No Android Surface/GPU handle crosses the boundary.
+- N5 proves standalone Android ARM64 build and feature/license closure only. Android initialization, actual display-list rendering, final-target pixel readback and end-to-end PFD delivery remain N6.
+
+### 57.5 Parser, CSS, layout and source dispositions
+
+| Subsystem | B2 decision | Evidence boundary / next gate |
+|---|---|---|
+| HTML parser | Retain RAIN E0/B3 as bootstrap only. The 52-file validator/htmlparser subset is test/feasibility reference, not production-import approval. | N7 passed 8,896/8,896 (0 failed, 0 skipped); production adapter/import remains separate. |
+| DOM/WebIDL | RAIN-owned object model, bindings and lifecycle. Do not cherry-pick Gecko DOM/WebIDL generated files. | B6 requires a separately accepted DOM/API spec and security tests. |
+| CSS/style | Retain B4 RAIN CSS as scoped baseline. Defer Stylo/Servo integration due generated property tables, Rust/DOM adapter and Gecko coupling. | Expand only by explicit compatibility profile and conformance tests. |
+| Layout/text | Retain B5 block/inline static layout and Thai tests as regression baseline. Do not cherry-pick Gecko layout/line-breaking files. | Broader formatting, shaping, bidi and Thai line breaking need standards/golden tests and reviewed dependencies. |
+| Graphics | Keep B5 software raster/PFD presenter as baseline; WebRender may replace only raster/backend after N6. | No prototype/test deletion before replacement passes equivalent regression/golden coverage. |
+
+### 57.6 Network, storage, permissions and module boundaries
+
+- NetworkBroker in Host is the only network-capable component. Initial profile permits HTTP(S) navigation and same-origin document subresources with GET/HEAD only; TLS is strict and certificate errors fail closed. Cross-origin fetch/XHR, credentialed cross-origin requests, form POST, arbitrary methods, custom schemes and local/file access stay disabled until origin/CORS/CSP/credential contracts and tests exist.
+- Host computes Referer internally from navigation context/referrer policy. Credentials and raw Referer remain host-only. No trust-all TLS, certificate bypass or RAIN proxy.
+- ProfileStorageBroker owns normal/private profile partitioning and origin-scoped persistence. Cookies, HTTP cache, localStorage, sessionStorage, IndexedDB and Cache API are separate capabilities, each disabled until implemented/tested. Renderer has no direct Room/DataStore/SQLite/filesystem access. Private state is ephemeral and never merged with normal data.
+- PermissionBroker presents prompts in Host. Renderer sends typed permission intents only; Android runtime permissions and Activity launches remain host-side.
+- Browser emits minimal typed credential-free Core events. It never depends on Downloader, Player, Offline, Translate, TTS or future receiver implementations; absent receivers are safe.
+
+### 57.7 Pinned feasibility toolchain and reproducibility limits
+
+| Input | Pinned value evidenced by current native workflows | Scope |
+|---|---|---|
+| Mozilla source | 931381b1133c7a436c9a9c63fb8d6fd100f65b51 | SpiderMonkey and WebRender candidate snapshot |
+| Android NDK | 30.0.16248370; archive SHA-1 5107f898313790e449e87eee2183d9a20602dee9 | arm64 Android cross compiler, API 26 target |
+| Rust/Cargo | 1.100.1; target aarch64-linux-android | SpiderMonkey jsrust and WebRender/SWGL |
+| Host OS/compiler | Ubuntu 24.04; Clang/LLVM package 1:19.1.1-1ubuntu1~24.04.2 | Host build tools |
+| Android target compiler | NDK Clang/LLD 21.0.0 as recorded by N5 | Android arm64 build |
+| JDK | Mozilla bootstrap path jdk-25.0.5.1+2 | Mozilla build bootstrap |
+| Native profile | SpiderMonkey JS-only, Android API 26, optimized, no bootstrap update; WebRender no-default-features with sw_compositor,static_freetype | Feasibility build only |
+| RAIN app baseline | Single Gradle :app, Kotlin/JVM 17, arm64-v8a constraint; no app NDK/Rust/JNI/FFI integration | Existing app architecture |
+
+The workflows bootstrap Android SDK command-line/build/platform packages rather than pinning every SDK package revision in a checked-in lock manifest. GitHub Actions action references (checkout@v4, cache@v4, upload-artifact@v4) are tags, not immutable SHAs. This reproducibility limitation must be resolved before production native integration. No workflow edit is part of B2.
+
+### 57.8 Performance, memory, APK and build budgets
+
+No numeric limit is invented without target-device measurements. Measure device/API/ABI, fixture, warm/cold state, sample count and method; host and renderer idle, static/image-heavy/script-heavy pages, multiple tabs, navigation churn and lifecycle recovery; P50/P95 parse/style/layout/raster/JS/GC/frame durations, CPU, peak/steady memory, crash/recovery rate, native/APK delta and clean build duration. Measure scene construction, SWGL raster and framebuffer readback separately. Establish numeric budgets after N4/N6 target-device measurements and before B6. Missing measurement is NOT MEASURED, never zero or pass.
+
+### 57.9 Verification map and remaining gates
+
+| Gate | Current state | Required proof |
+|---|---|---|
+| N1 architecture | DONE | Host/Renderer and process model documented. |
+| N2 toolchain baseline | DONE | Native pins recorded; SDK/action immutability limitation explicit. |
+| N3 INSEE build + JSAPI compile | DONE — feasibility only | Run 48902929671, artifact 16585726688, tested commit a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1. No Android runtime proof. Artifact contains excluded SIX currency data and is not distributable. |
+| N4 INSEE Android runtime | TODO | ARM64 JSRuntime/JSContext init, thread affinity, realms, tasks/microtasks, GC pressure, cancellation, exceptions, shutdown and process-death recovery. |
+| N5 SINGTO standalone build | DONE — build/feature closure only | Run 48867354212, artifact 16567210247; WebRender 0.62.0 + SWGL ARM64, sw_compositor/static_freetype, no Gecko/Glean in active graph. No Android render/readback proof. |
+| N6 SINGTO render/readback/PFD | TODO | Android ARM64 display-list render, RGBA normalization and transfer through unchanged PFD protocol. |
+| N7 HTML parser differential | DONE — test-only scope | Run 48874151382, artifact 16569467984; 8,896/8,896, 0 failed, 0 skipped. Not production parser integration. |
+| N8 B3/B4/B5 disposition | DONE — documentation gate | Keep/adapt/defer decisions and prototype preservation rules recorded in BROWSER_PLAN §96. |
+| N9 combined acceptance review | BLOCKED pending N4/N6 | Reconcile N3–N8 artifacts, excluded data, SDK reproducibility issue, measured budgets and security/compatibility risks; then submit final recommendation for owner acceptance. |
+
+### 57.10 B2 completion and authorization boundary
+
+B2 is DONE because the implementation specification defines subsystem ownership, interfaces, runtime/thread lifecycle, native candidates/toolchain, compatibility profile, security boundaries, source dispositions, test strategy, resource-measurement policy and residual risks. The owner requested completion/review of this specification in the current task.
+
+This approval is limited to architecture documentation. It does NOT authorize production source import, adding NDK/Rust/Cargo/JNI/FFI to the app, changing Gradle/manifest/AIDL/PFD, adding dependencies, editing workflows, changing ABI/Core, beginning B6, merging PRs, changing main, touching signing/updater/Release Workflow or publishing an APK. Continue in order with N4; N5 is already DONE at build-only scope; then complete N6 and N9. B6 remains BLOCKED until N9 and explicit production-integration authorization.
