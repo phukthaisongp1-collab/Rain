@@ -1385,7 +1385,7 @@ No numeric limit is invented without target-device measurements. Measure device/
 | N1 architecture | DONE | Host/Renderer and process model documented. |
 | N2 toolchain baseline | DONE | Native pins recorded; SDK/action immutability limitation explicit. |
 | N3 INSEE build + JSAPI compile | DONE — feasibility only | Run 48902929671, artifact 16585726688, tested commit a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1. No Android runtime proof. Artifact contains excluded SIX currency data and is not distributable. |
-| N4 INSEE Android runtime | TODO | ARM64 JSRuntime/JSContext init, thread affinity, realms, tasks/microtasks, GC pressure, cancellation, exceptions, shutdown and process-death recovery. |
+| N4 INSEE Android runtime | DOING — initial Termux smoke failed | Run #64 artifact `16585726688` terminated with SIGSEGV/exit 139 at first global/realm creation; no runtime pass. See `BROWSER_PLAN.md` §109. Full thread/realm/task/GC/cancellation/shutdown/recovery acceptance remains open. |
 | N5 SINGTO standalone build | DONE — build/feature closure only | Run 48867354212, artifact 16567210247; WebRender 0.62.0 + SWGL ARM64, sw_compositor/static_freetype, no Gecko/Glean in active graph. No Android render/readback proof. |
 | N6 SINGTO render/readback/PFD | TODO | Android ARM64 display-list render, RGBA normalization and transfer through unchanged PFD protocol. |
 | N7 HTML parser differential | DONE — test-only scope | Run 48874151382, artifact 16569467984; 8,896/8,896, 0 failed, 0 skipped. Not production parser integration. |
