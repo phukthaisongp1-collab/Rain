@@ -39,14 +39,26 @@ This file consolidates explicit owner decisions and non-negotiable boundaries. I
 - Debug modules A–D are test scaffolding only and must not ship in release builds.
 - Offline data cleanup is approximately 24 hours where appropriate, not indefinite retention.
 
+## Project-wide document precedence
+
+This rule applies to every RAIN project area, module, branch-derived document, specification, tracker, handoff and archive reference.
+
+1. When two documents or decisions conflict, the latest applicable, explicitly stated owner decision wins over earlier decisions and documents.
+2. For competing document revisions in the same subject area, use the latest revision by its verifiable commit/update chronology as the current reference. Do not choose an older version merely because it is more detailed.
+3. A newer draft is the latest draft/reference, but its draft status remains visible; recency alone does not convert a draft into implementation approval or close an acceptance gate.
+4. Preserve superseded versions in the Archive or source register when they have historical or audit value. Label them HISTORICAL / SUPERSEDED and link to the current document.
+5. Update dependent indexes, module READMEs, work status and handoff references when a current document changes. Avoid parallel current specifications for the same subject.
+6. Keep provenance (branch, commit/blob SHA, date and approval status) so the precedence decision can be audited.
+7. Fixed constraints remain in force until the owner explicitly changes them. A newer ordinary draft or historical branch cannot silently override a protected constraint.
+
 ## Workflow and handoff rules
 
-- Follow the approved specification; do not add features or change architecture independently.
-- Ask the owner when a requirement is ambiguous or conflicts with a fixed constraint.
+- Follow the latest applicable specification and the project-wide precedence rules above; do not add features or change architecture independently.
+- Ask the owner only when the chronology/provenance cannot establish which revision is latest, a decision is genuinely ambiguous, or a proposed change would alter a fixed constraint.
 - Record changes, exact branch/commit, tests and evidence immediately after each work transaction.
 - A CI result proves only the exact commit and test scope it ran.
 - “ปิดงาน” authorizes actions necessary to close that task, but does not override the fixed constraints above.
 
 ## Authority
 
-If an older plan or branch conflicts with these decisions, preserve it as historical material and use this file plus the latest explicit owner decision as the controlling reference. Draft PR content is not automatically approved.
+The latest explicit owner decision controls when owner decisions conflict. For document revisions, the latest verifiable revision controls the current reference, subject to the approval and fixed-constraint boundaries above. Older conflicting material must be retained only as clearly labeled history where useful; it must not remain presented as a competing current requirement.
