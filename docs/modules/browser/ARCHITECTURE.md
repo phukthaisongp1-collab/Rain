@@ -113,7 +113,7 @@ The logical layers are split across two Android process domains as specified in 
 - Use Android surfaces only through a platform adapter; do not let Android UI types leak into engine core.
 
 ### 4.8 JavaScript Runtime
-- INSEE is the RAIN-owned JavaScript Engine component. SpiderMonkey public JSAPI is the first approved Mozilla source-reuse candidate under §51; adoption is not yet authorized.
+- INSEE is the RAIN-owned JavaScript Engine component. SpiderMonkey public JSAPI is the first evaluated INSEE feasibility candidate under §51; it is not an approved production dependency or source import.
 - RAIN owns the embedder adapter, DOM/WebIDL bindings, browser host hooks, HTML event loop, Web APIs, origin/security integration and page lifecycle.
 - B1 must audit the complete selected SpiderMonkey source/build/dependency/license closure. B2 must accept Android aarch64 toolchain, JNI boundary, runtime/thread ownership, GC limits, microtask integration, memory/CPU/APK budgets and telemetry-free configuration.
 - JIT and WebAssembly remain capability choices to be proven against the selected source build and resource budgets; do not assume they are either included or excluded before B2 acceptance.
