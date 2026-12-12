@@ -727,7 +727,7 @@ This pass moved from storage to the document-to-screen pipeline, using Mozilla's
 
 ## 31. Cross-subsystem research baseline — 2026-12-09
 
-This section consolidates the nine subsystem passes and records the initial Firefox research inventory at the documented research/architecture-input level. It was previously treated as a B1 closeout, but the owner's later 2026-12-10 approval to copy/adapt selected official Mozilla source reopened B1 for source-family, generator, file-level license and transitive dependency review. Section 31 is therefore a research baseline, not final B1 completion. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
+This section consolidates the nine subsystem passes and records the initial Firefox research inventory at the documented research/architecture-input level. It was previously treated as a B1 closeout, but the owner's 2026-12-10 decision to evaluate selected official Mozilla source components reopened B1 for source-family, generator, file-level license and transitive dependency review. Section 31 is therefore a research baseline, not final B1 completion. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
 
 ### 31.1 HTML parsing and encoding
 
