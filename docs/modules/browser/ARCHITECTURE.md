@@ -1171,7 +1171,7 @@ B5 completion does not bypass the still-open B1/B2 gates. B1 must complete sourc
 
 ### 55.1 Current decision hierarchy
 
-The owner's 2026-12-10 approval to copy/adapt selected source code from the official Mozilla Firefox repository is the latest source strategy and supersedes conflicting earlier independent-reimplementation-only and Kotlin-only statements in this document. It is selective source reuse, not GeckoView, complete Gecko/libxul, Fenix or Android WebView embedding.
+The owner's 2026-12-10 decision allowed selected official Mozilla source components to be evaluated for possible reuse. The later clarification establishes RAIN-owned Browser Engine implementation as the primary requirement: Firefox is a study/reference source, not a codebase to copy wholesale. No source import or production dependency is currently approved. Any individual component proposed for reuse requires separate technical, provenance, license, dependency, security and integration review plus explicit approval. This does not authorize GeckoView, complete Gecko/libxul, Fenix or Android WebView embedding.
 
 - Do not use decompiled APK code or Firefox product/UI assets.
 - SpiderMonkey is the INSEE source candidate; WebRender + SWGL are SINGTO backend candidates. Neither is imported or build-approved yet.
