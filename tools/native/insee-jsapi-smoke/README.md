@@ -59,3 +59,20 @@ The runner rejects multiple connected devices unless `ANDROID_SERIAL` is set, re
 This entry check covers process initialization, context creation, realm/standard-class initialization, one JavaScript evaluation, context destruction and process-level shutdown. It is intentionally **not** the complete N4 acceptance suite: JS owner-thread enforcement, multiple document generations, Promise/microtask scheduling, GC pressure, cancellation, exception recovery, orderly shutdown under pending work and renderer process-death recovery remain unproven. Do not mark N4 DONE from this smoke result alone.
 
 The current feasibility binary/artifact includes upstream SIX ISO-4217 generated data that B1 excluded from production reuse and redistribution. Treat it as non-distributable test material only; do not package it in RAIN, publish it or ship it to users. A production candidate requires a separately reviewed data-removal/replacement decision and a new build/license audit.
+
+
+## Run the ARM64 smoke binary directly in Termux
+
+This path does not require a computer or ADB. It executes the Android ARM64 binary in the Termux process environment on the physical phone.
+
+1. Download the `rain-insee-arm64-feasibility` artifact from the successful **Native Engine Feasibility** GitHub Actions run. Do not use artifacts from an older run or a different commit.
+2. Extract the artifact into a directory accessible to Termux, for example `~/insee-n4`. The extracted directory must contain `insee-jsapi-smoke`, one `libmozjs-*.so`, `libmozglue.so`, and `libc++_shared.so`.
+3. In Termux, run:
+
+```bash
+bash run_in_termux.sh ~/insee-n4
+```
+
+If the script is stored elsewhere, use its full path. It checks that the phone reports `arm64-v8a`, checks Android API 26 or newer, verifies all runtime libraries, executes the binary with the artifact directory in `LD_LIBRARY_PATH`, and writes `android-termux-runtime-result.txt` beside the binary only after the expected success message is observed.
+
+The Termux test is a physical-device Android/Bionic runtime smoke, but it runs as a Termux process, not inside the RAIN app sandbox or Renderer Service. It is evidence for the N4 entry-runtime subset only. Do not mark full N4 or N9 complete from this result alone.
