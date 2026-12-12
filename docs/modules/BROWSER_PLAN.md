@@ -67,7 +67,7 @@ Owner-approved direction (latest reaffirmed 2026-12-10):
 | B2 | RAIN Engine architecture, source-component integration, native toolchain, process/security model and test strategy | DONE — architecture specification only | Final decisions, subsystem contracts, evidenced native pins, compatibility profile, source dispositions, security model, measurement policy, verification map and residual risks are recorded in browser/ARCHITECTURE.md §57. N3/N5 are build-only feasibility passes; N4 runtime and N6 render/readback/PFD remain open; N9 remains blocked. No production source import or build/protocol/release change. |
 | B3 | Engine shell, isolated-service bootstrap fixture, AIDL IPC v1, E0 HTML tokenizer/tree builder and minimal DOM proof of concept | DONE (bootstrap prototype only) | CI Run 48418280171 passed at commit 6fe5bbd8afb402073fc04bff705dd6205eb4e877: 68/68 JVM and 26/26 Android 16 instrumentation tests, KVM and install/launch smoke passed. This proves the isolated-process/IPC bootstrap and current E0 proof-of-concept, not Firefox/WHATWG parser equivalence. Keep the tested bootstrap as a prototype; reassess E0 against the official Mozilla HTML parser source family before treating it as the final Engine parser. Artifact 16341014468. |
 | B4 | CSS parser, selectors, cascade, inheritance/computed style and style invalidation | DONE (initial RAIN CSS prototype only) | CI Run 48501216073 passed for source f2dd7304db2892c60e18d5d97132bbb7c01fbe7c and tests 4c6281388a3d18db9b7129889adb8e5bde430c46 (56 authored CSS tests). Acceptance remains valid for the initial scoped CSS profile only; it does not represent Stylo or Firefox CSS parity. Preserve as a working prototype/test harness. Stylo/Servo source-family review and compatibility/replace/augment decision remain open in B1/B2. See session report #45 and ARCHITECTURE.md §45. |
-| B5 | Layout, text shaping, display list and first renderer | DONE (first static-renderer prototype only) | Exact tested code HEAD 3856245f434e4e08d34bbd5bf5d9f5e4cbf02517; CI Run #1791 (48702682748) passed: 151/151 JVM, 32/32 Android 16 instrumentation, KVM, Lint/Debug build and install/launch smoke; artifact 16480714740. This proves the bounded local static HTML/CSS prototype, PFD RGBA frame transport and Host Compose presentation tests. It is not Gecko layout, WebRender/SWGL, arbitrary-web rendering or Firefox parity. Preserve as a verified prototype; B1/B2 must decide how Mozilla source families replace or augment it before it is treated as the final SINGTO implementation. Target-device QA remains separate after app update. See session report #66 and ARCHITECTURE.md §54. |
+| B5 | Layout, text shaping, display list and first renderer | DONE (first static-renderer prototype only) | Exact accepted code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`; CI Run #1791 (`48702682748`) passed: 151/151 JVM, 32/32 Android 16 instrumentation, KVM, Lint/Debug build and install/launch smoke; artifact `16480714740`. This proves the bounded local static HTML/CSS prototype, PFD RGBA frame transport and Host Compose presentation tests. It is not Gecko layout, WebRender/SWGL, arbitrary-web rendering or Firefox parity. Subsequent N7 DOM support changed `HtmlNode.kt` and `HtmlParserTest.kt`; Run `48874151382` passed JVM tests and Android test-source compilation, but did not rerun Android 16 instrumentation/install-launch after those changes. Therefore B5 remains DONE for the exact accepted snapshot; full Android 16 regression on the later integrated branch is NOT VERIFIED. Preserve the prototype and tests. See session report #66, §82 and `ARCHITECTURE.md` §54. |
 | B6 | RAIN JavaScript runtime and DOM/event-loop integration | BLOCKED | Production INSEE/DOM/event-loop integration remains blocked pending N4/N6 runtime proof, N9 combined acceptance and explicit production-integration authorization. B1 research/disposition and B2 architecture specification are DONE at their documented scopes; neither approves source import or production dependency adoption. |
 | B7 | Networking, resource loader and web-platform APIs | TODO | TLS, origin, CORS/CSP and safe resource lifecycle required |
 | B8 | Storage, cookies, permissions and private-mode boundaries | TODO | Privacy/security tests required |
@@ -687,7 +687,7 @@ Historical session reports and attempt entries below preserve the status and evi
 - No application source was changed during this audit. No tests were removed/weakened, no workflow was bypassed, and no main/Release/Keystore/signing/App ID/version/PR state was changed. B5 remains DOING. The Thai wrapping issue is now at corrective attempt 2; the next source correction is attempt 3 and must address the measured-width/line-buffer problem without weakening the assertion. If that attempt fails, mark the issue BLOCKED under §3.
 
 
-## 11. Owner decision — selective Mozilla source reuse (2026-12-10)
+## Owner decision — selective Mozilla source reuse (2026-12-10)
 
 The owner explicitly approved changing the prior source policy: RAIN may now **copy and adapt selected source code from the official Mozilla Firefox source repository** to build RAIN Engine components. This supersedes the earlier blanket prohibition on copying, porting or adapting Mozilla source code in §1 and the earlier independent-reimplementation-only direction. The pinned per-file source evidence and current dispositions are maintained in `browser/SOURCE_REUSE_MANIFEST.md`.
 
@@ -1840,6 +1840,12 @@ This is strong existing PFD transport evidence, but the tests currently use Robo
 
 N6 remains TODO until an actual SINGTO-rendered frame is read back, converted to the existing RGBA_8888 frame contract, sent through the unchanged PFD transport, and verified on the receiving side on Android ARM64. No PFD/AIDL/Core contract changes are authorized or needed by this audit.
 
+### Post-audit N6 instrumentation path check — 2026-12-12
+
+- Added `app/src/androidTest/java/com/rain/browser/browser/engine/renderer/SingtoPfdIntegrationTest.kt`. It expects `singto-frame.rgba` under `targetContext.getExternalFilesDir(null)`, decodes the RGBA quadrants, then exercises the existing `RendererFrameTransport` and `RendererFramePresenter`.
+- The RAIN-owned Rust smoke executable defaults to writing `/data/local/tmp/singto-frame.rgba`. The current `.github/workflows/singto-native-feasibility.yml` builds and uploads the executable but does not execute it on Android, stage the frame into the app external-files directory, or run this instrumentation test.
+- Therefore the instrumentation test is a prepared harness, not N6 pass evidence. The path handoff and Android ARM64 execution remain outstanding; N6 stays TODO.
+
 
 
 ## 96. B3–B5 prototype disposition — 2026-12-12
@@ -1933,7 +1939,7 @@ The inspected artifact contains:
 
 
 
-## 97. Native feasibility live evidence — 2026-12-12
+## 97A. Native feasibility live evidence — 2026-12-12
 
 This is a live CI snapshot. A step marked running is not a pass, and an earlier cancelled/failed run is not superseded until the newer run finishes.
 
@@ -1945,7 +1951,7 @@ This is a live CI snapshot. A step marked running is not a pass, and an earlier 
 | N8 — B3/B4/B5 prototype disposition | BROWSER_PLAN.md §96 | DONE as a documentation gate. KEEP / ADJUST / REPLACE map and no-deletion rules are recorded with source paths and prior CI evidence. | No prototype replacement is authorized by N8 alone. |
 | N4 / N6 / N9 | Not started / blocked | No Android ARM64 INSEE runtime test yet; no SINGTO render/readback through the existing PFD contract yet; no final cross-gate review. | N4 Thread/GC/JIT/Shutdown on Android ARM64; N6 real frame render/readback plus PFD transport; N9 final evidence review and B1/B2 closure. B6 remains BLOCKED. |
 
-### 97.1 Evidence interpretation
+### 97A.1 Evidence interpretation
 
 - The prior SINGTO Cargo metadata manifest contained 226 workspace-unified packages. Inspection of the exact cargo-feature-tree.txt showed 96 packages in the WebRender package-specific Android ARM64 build graph. The audit script was corrected to use that graph and the package metadata only as a license catalog; the corrected audit step passed in run 48870115386.
 - The 96-package inventory derived from the previous successful tree contained declared SPDX license metadata for every active package; the active closure included SWGL and no Glean/Gecko packages. The latest run regenerates and uploads the authoritative corrected manifest.
@@ -1954,7 +1960,7 @@ This is a live CI snapshot. A step marked running is not a pass, and an earlier 
 
 
 
-## 98. Native feasibility evidence update — 2026-12-12
+## 98A. Native feasibility evidence update — 2026-12-12
 
 | Gate | Latest evidence | Status |
 |---|---|---|
@@ -1964,7 +1970,7 @@ This is a live CI snapshot. A step marked running is not a pass, and an earlier 
 | N7 — HTML Parser | Run 48870296791 passed the tokenizer, encoding, tree-construction and app unit-test tasks, plus Android test-source compilation. The tree corpus still skipped 40 cases tied to script-enabled/noscript/keygen modes. RainHtmlParser now accepts an explicit scriptingEnabled flag, and the differential test now passes each corpus case's own script mode without those skip rules. | RETESTING full corpus |
 | N8 — B3/B4/B5 disposition | BROWSER_PLAN.md §96 documents KEEP / ADJUST / REPLACE and preservation of tested prototypes. | DONE |
 
-### 98.1 New run identifiers
+### 98A.1 New run identifiers
 
 - N5: run 48871891928 is active on the host-header correction; the earlier run 48870115386 remains a failed smoke-link attempt, despite its successful WebRender/SWGL build and audit artifacts.
 - N7: run 48871724574 is the latest queued full-corpus run after the scripting-mode and failure-count reporting changes. Run 48871665265 was superseded/cancelled by the newer commit; run 48870296791 remains the successful baseline for the non-scripted subset.
