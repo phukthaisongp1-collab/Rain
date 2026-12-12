@@ -65,3 +65,13 @@ The audit branch is not merged into the hub branch. Only the four named document
 ## Consolidation completeness update
 
 The central hub now contains the current Browser B0–B5 audit snapshot and a refreshed Browser status addendum. The repository-wide migration is **not yet complete**: the initial hub inventory was selective, and the remaining source branches/documents still require branch-by-branch inventory and deduplication. Keep the source register as the authoritative migration checklist; do not describe the hub as exhaustive until every relevant document branch has been accounted for.
+
+
+## Full branch inventory pass — 2026-12-12
+
+- GitHub branch listing returned **131 branches** across two pages at inventory time.
+- Recursive Git tree enumeration was performed for the full branch list. Most older feature/fix/test/release branches contain repeated snapshots of the same legacy Browser plan, security checklist and UI/player documents. These repeated copies are not treated as separate authoritative specifications; the latest applicable document/evidence is selected, and unique dated/phase-specific records are preserved in the subject folders or archive.
+- Additional unique Downloader records recovered from `feature/DEV-04-central-download-queue-uidt-20261207` are stored under `05_DOWNLOADER/BRANCH_RESEARCH/` and indexed in that folder's README.
+- Phase 0 initialization records and Phase 1 product-requirements draft are preserved under `90_ARCHIVE/` with their draft/historical status; they do not supersede current owner decisions or Core fixed constraints.
+- Historical branches with only README or exact repeated document snapshots do not create a new canonical copy. Their branch names and SHAs remain available in Git history and the source-branch inventory above.
+- This pass enumerated branches and document paths; it did not byte-compare every same-named document in all 131 branches. Therefore, do not claim semantic deduplication of every historical version is complete until the remaining unique path/version comparison is finished.
