@@ -1,12 +1,13 @@
-# RAIN Browser Engine — Architecture Draft
+# RAIN Browser Engine — Architecture Specification
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
-- Status: B2 architecture specification DONE as recorded in §57 (2026-12-12). This closes design only. N4 INSEE runtime, N6 SINGTO render/readback/PFD and N9 combined evidence review remain separate gates. N5 standalone SINGTO build is DONE at build-only scope. B3/B4/B5 remain scoped prototypes.
+- Status: B2 architecture specification DONE as recorded in §57 (2026-12-12). This closes design only. N3 is build/compile-only DONE; N4 is DOING after the initial Termux smoke failed with SIGSEGV (see `BROWSER_PLAN.md` §109); N5 is build-only DONE; N6 remains TODO; N9 and B6 remain BLOCKED. B3/B4/B5 remain scoped prototypes.
 - Owner decision: 2026-12-10 — RAIN will build its own Browser Engine while selectively reusing audited source components from the official Mozilla Firefox repository; no GeckoView or whole-Gecko embedding.
-- Related research: `ENGINE_RESEARCH.md`
+- Documentation index/status authority: `README.md`.
+- Related research: `ENGINE_RESEARCH.md` and `SOURCE_REUSE_MANIFEST.md`.
 - Current B3–B5 code is limited to the accepted bootstrap, custom E0/CSS profiles and first static-renderer prototype. No Mozilla source has been imported; these are not claims of Firefox parity.
 
-Current-status note (2026-12-12): B2 current architecture decisions and closure are governed by §57, which supersedes open-gate/status wording in §§18, 30 and 56.5–56.7. N4/N6/N9 are downstream feasibility/acceptance gates, not reasons to keep the architecture specification in DOING. No native source import, production dependency, JNI/FFI integration or build configuration change is authorized by B2 closure.
+Current-status note (2026-12-12): B2 current architecture decisions and closure are governed by §57, which supersedes open-gate/status wording in §§18, 30 and 56.5–56.7. N4/N6/N9 are downstream feasibility/acceptance gates, not reasons to keep the architecture specification in DOING. The first N4 Termux smoke failed at global/realm creation; see `BROWSER_PLAN.md` §109. No native source import, production dependency, JNI/FFI integration or build configuration change is authorized by B2 closure. The document index at `README.md` defines the current Browser document map and conflict rules.
 
 ## 1. Objective
 
