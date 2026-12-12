@@ -58,7 +58,7 @@
 
 ## 7. สถานะปัจจุบัน
 
-เอกสารและโค้ดจาก legacy Player/Offline workstreams มีประโยชน์เป็น reference (เช่น shared Player, HLS package, eight-method pipeline และ lifecycle handling) แต่ยังไม่ใช่หลักฐานว่า Player/Offline modules ถูกสร้างและเชื่อมกับ Greenfield RAIN Core แล้ว การพัฒนาจริงต้องทำหลัง Core/Browser/Downloader ตามลำดับและผ่าน spec/acceptance ใหม่
+เอกสารและโค้ดจาก legacy Player/Offline workstreams มีประโยชน์เป็น reference (เช่น shared Player, HLS package, eight-method pipeline และ lifecycle handling) แต่ยังไม่ใช่หลักฐานว่า Player/Offline modules ถูกสร้างและเชื่อมกับ Greenfield RAIN Core แล้ว การพัฒนาและ integration อยู่ใน B12 ของ Roadmap B0–B14 โดยต้องอาศัย Browser/Downloader contracts ที่ผ่าน acceptance แล้วและสื่อสารผ่าน Core เท่านั้น
 
 
 ## 8. Pipeline method names and Offline capture rules
