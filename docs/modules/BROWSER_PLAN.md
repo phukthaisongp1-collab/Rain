@@ -7,6 +7,8 @@
 - Current direction: RAIN-owned Browser Engine with selectively reused, audited Mozilla Firefox source components; no GeckoView or whole-engine embedding.
 - Related documents: [ARCHITECTURE.md](browser/ARCHITECTURE.md), [ENGINE_RESEARCH.md](browser/ENGINE_RESEARCH.md), [RESEARCH.md](browser/RESEARCH.md) (historical GeckoView study only).
 
+**Current status authority (2026-12-12):** The active phase tracker in §4 and B2 closeout in §107 supersede older dated status snapshots below. B1 and B2 are DONE at their documented scopes; N4 and N6 remain TODO, N5/N7/N8 are DONE at their narrow evidence scopes, N9 is BLOCKED, and B6 is BLOCKED.
+
 ## 0. Source of truth and working rules
 
 1. This file is the source of truth for Browser work. Read it in full before each work session and update it before ending the session.
