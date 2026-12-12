@@ -26,3 +26,6 @@ The BRANCH_VARIANTS folder preserves distinct, superseded planning snapshots fro
 
 
 Additional 0.1.7 branch snapshots are preserved in BRANCH_VARIANTS. They are historical records; the current project direction and UI decisions in the Master Index and Owner Decisions take precedence.
+
+
+- LEGACY_PHASE6_VERIFICATION_CHECKLIST_PR87.md — PR #87-era consolidated physical-device acceptance checklist; its version/build gates are historical and do not override current owner decisions.

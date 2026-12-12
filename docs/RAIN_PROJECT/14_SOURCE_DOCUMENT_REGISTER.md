@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 132 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
+- 133 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
 
 ## Important status distinctions
 
@@ -291,3 +291,21 @@ These revisions are stored separately because they are distinct blob contents. T
 | 90_ARCHIVE/BRANCH_VARIANTS/RAIN_VIDEO_PLAYER_SPEC_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_VIDEO_PLAYER_SPEC.md | d1382836a333f2d51c33132e917cc9750ae20ea9 | Historical 0.1.7 Player spec |
 | 90_ARCHIVE/BRANCH_VARIANTS/RAIN_WORKING_RULES_AND_TRACKING_0.1.7.md | docs/project-handoff-status-0.1.7-2026-12-01: docs/RAIN_WORKING_RULES_AND_TRACKING.md | 955d11069d67caff82c9cb5b20138c08d20a5c63 | Historical 0.1.7 project tracking rules |
 | 90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_PLAN_V3_PROJECT_OVERVIEW_SUPPLEMENT.md | docs/plan-supplement-project-overview: docs/RAIN_BROWSER_PLAN_V3.md | fef180a8eb2dcc7d3f15360e74f23f7ae88e8872 | Historical project-overview supplement |
+
+
+## Cross-check of additional documentation-focused branches — 2026-12-12
+
+A second content-addressed check compared the 9 documentation branches listed below with the current hub tree:
+- docs/rain-player-eight-method-pipeline
+- docs/rain-player-maximum-native-playback-plan-2026-12-03
+- docs/record-pr78-post-merge-ci-20261201
+- docs/record-pr79-build874-20261201
+- docs/report-pr85-ui-2026-12-01
+- docs/tracker-browser-tabs-pass-20261129
+- docs/ui-0.1.8-merge-status-2026-12-01
+- docs/update-approval-and-0.1.8-handoff
+- docs/update-policy-auto-update-20261129
+
+The comparison found 112 documentation-path occurrences, 41 exact blob matches already present in the hub, and 33 distinct blob variants not byte-identical to a hub file. The unmatched set consists primarily of older same-path README, UI, Player/Offline, update-policy and handoff revisions for which the hub already has a later/current subject document. These were not copied as parallel current specifications. The Phase 6 consolidated verification checklist (blob 3e4913ece9449763b1ef34394945ffb14911f70a) had no current equivalent and has now been preserved as a clearly historical PR #87-era checklist at 90_ARCHIVE/LEGACY_PHASE6_VERIFICATION_CHECKLIST_PR87.md.
+
+This pass is a content-addressed/path comparison, not a complete semantic review of all 33 older variants. Their original branches remain intact. The full historical semantic conflict audit remains open until those variants are either explicitly classified as superseded by evidence or reconciled into the canonical document.

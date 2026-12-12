@@ -23,3 +23,6 @@ This is a documentation-only change on docs/rain-project-hub-20261212. It does n
 
 
 | 2026-12-12 | Preserved additional 0.1.7 handoff, Browser UI, Offline, Player and working-rules snapshots, plus the project-overview supplement | docs/project-handoff-status-0.1.7-2026-12-01 and docs/plan-supplement-project-overview | Added 7 historical Markdown records; hub now contains 132 Markdown files and 2 TXT reports; current canonical documents remain unchanged |
+
+
+| 2026-12-12 | Cross-checked 9 additional documentation-focused branches by blob identity; archived the unique PR #87-era Phase 6 consolidated verification checklist | 112 documentation-path occurrences; 41 exact blobs already in hub; 33 distinct unmatched blob variants | Current canonical docs retained; older same-path variants remain traceable in source branches pending full semantic review; hub now has 133 Markdown files and 2 TXT reports |
