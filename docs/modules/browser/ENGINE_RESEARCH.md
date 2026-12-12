@@ -1566,3 +1566,17 @@ No Mozilla source has been imported into production RAIN code and no new depende
 - Firefox source license linter: https://source.firefox.dev/docs/code-quality/lint/linters/license.html
 - Unicode CLDR 48.2 release: https://cldr.unicode.org/index/downloads
 - Unicode licensing policy: https://unicode.org/policies/licensing_policy.html
+
+
+### 48.5 Run #63 source audit correction — supersedes stale counts in §§48.2–48.3
+
+Native Engine Feasibility Run #63 (48900659012) completed SUCCESS on commit c0db9fe9fe33aa6221666e98828e37cfbd5e1fa3; artifact 16584082416 was downloaded and inspected.
+
+- Compile inventory: 2,764 source entries, zero UNKNOWN/REVIEW source classifications, 131 GENERATED/REVIEW Unity wrappers, 67 Cargo dependencies, zero undeclared Cargo licenses and zero Cargo license-file review entries.
+- Unity provenance maps 131 translation units to 713 unique underlying source files with SHA-256 hashes and zero unresolved includes. The two NSPR configuration headers are checked-in Mozilla source stubs, not generated headers.
+- Generated Intl now has 16 per-input records with SHA-256, source path/URL and license/notice evidence. MeasureUnit, NumberingSystems and TimeZoneData reproduced exactly in Run #63.
+- Locale did not reproduce in Run #63 because the audit inferred CLDR major version 48 from ICU metadata while the pinned generated file specifies CLDR 48.2. The audit script now passes CLDR 48.2 explicitly; Run #64 is verifying this correction.
+- SIX ISO 4217 XML remains UNRESOLVED/REVIEW and is explicitly excluded from RAIN production source reuse and redistribution. The feasibility build is not approved for distribution. The generated currency output is not reproduced by the audit and must not be treated as licensed. This remains a known exclusion for future production adoption, not a cleared license.
+- The earlier 76 unknown / 133 generated count in §48.2 is superseded by Run #63; the 131 Unity wrappers are now mapped to their constituent source files.
+
+**B1 status remains DOING pending Run #64 verification and the final documented disposition of the excluded currency data.** N4, N6 and N9 remain separate gates; no production source import or B6 implementation is authorized.
