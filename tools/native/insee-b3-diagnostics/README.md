@@ -26,3 +26,13 @@ The GitHub Actions workflow compiles the Android ARM64 diagnostic executable and
 Compilation is not runtime evidence. A physical Android ARM64 execution is still required to establish whether the legacy sequence reproduces the crash and whether the corrected sequence succeeds. N4/N9 remain open until that evidence is captured and the full B3 acceptance set passes.
 
 No Browser APIs, DOM, WebIDL, network, storage, page execution, or app integration are included.
+
+## Physical Android probe
+
+After a controlled ARM64 Android environment has the diagnostic binary and its matching runtime libraries, run:
+
+    bash tools/native/insee-b3-diagnostics/run-on-android.sh
+
+The script records ABI, API level, device model/build fingerprint, per-probe stage logs and exit codes. It starts the legacy and corrected probes as separate processes because SpiderMonkey cannot be initialized repeatedly in one process. The corrected sequence must pass; the legacy sequence result is recorded independently as PASS_NO_CRASH_REPRODUCED, SIGSEGV or FAILED_NONZERO.
+
+The current public CI workflow intentionally does not upload the executable or shared libraries. It only builds them in the ephemeral runner and prints hashes/ELF metadata. Therefore no physical-device result is claimed by a CI build alone.
