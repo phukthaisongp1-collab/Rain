@@ -101,3 +101,35 @@ B3/B4/B5 พิสูจน์เฉพาะ isolated prototype ตามขอ
 6. หลัง B6 ให้เดินตาม B7–B10 และ acceptance criteria ใน architecture
 
 ห้ามนำ prototype ไปอ้างว่า production-ready และห้ามเปลี่ยน Core IPC/Message Bus, AIDL/PFD framing หรือ security boundary นอกขอบเขตที่ได้รับอนุมัติ
+
+
+## 10. Browser Module user-facing scope
+
+Browser Module เป็นเจ้าของ:
+- Search/address resolution และ navigation
+- Tabs, tab lifecycle, session restore
+- Back/Forward/Reload, page loading/error state
+- Bookmarks และ History
+- Private Browsing profile/lifecycle และ clear-on-close policy
+- Site permissions, origin/security indicators และ browser settings
+- Homepage, menu, downloads handoff และ page tools
+- Web platform integration กับ Engine
+
+รายการใดที่ยังไม่มี implementation ต้องแสดงเป็น planned/unavailable ไม่ใช่แสดงว่าเสร็จแล้ว
+
+## 11. Host / Renderer IPC minimum contract
+
+ทุก IPC message ต้องมี message type, protocol version, message/session/page identity, sequence/correlation ID และ typed payload ตาม schema ที่ตรวจสอบได้
+
+- Reject unknown message type/version และ payload ที่ใหญ่เกิน limit
+- ใช้ bounded queue, backpressure, timeout, cancellation และ stale-session rejection
+- แยก command, event และ response; ห้ามใช้ payload เป็นช่องส่ง arbitrary object
+- Resource request ต้องผ่าน Host broker และผูกกับ origin/tab/page
+- Renderer crash, timeout หรือ process death ต้อง recover โดยไม่ทำให้ Host หรือ tab อื่นเสียหาย
+- PFD/frame payload ต้องมี framing, bounds, ownership และ lifecycle ที่ชัดเจน
+
+## 12. Prototype evidence boundary
+
+B5 accepted prototype code HEAD ที่ระบุใน handoff คือ `3856245f`; ภายหลังมี N7 DOM model/test และ N6 PFD harness changes บน native feasibility branch การทดสอบ Android 16 regression ของ integrated latest branch ยังไม่ครบ จึงห้ามขยายคำว่า B5 DONE ไปเป็น latest-branch production acceptance
+
+แหล่งข้อมูลหลัก: Browser audit branch `audit/browser-b0-b5-20261212` (commit `07587b8a8586b7a6c7723d2358debeb2748cbd4c`), Browser architecture audit และ native feasibility evidence
