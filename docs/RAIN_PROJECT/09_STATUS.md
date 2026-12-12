@@ -494,3 +494,18 @@ Owner approved updating the project execution documentation to reflect the confi
 
 ### 16.3 Change boundary
 This is a documentation-only execution-plan alignment. It does not change B0–B14 order/scope, architecture, source code, dependencies, Gradle, Manifest, CI workflows, existing PR state, artifact permissions, signing, updater or release configuration. No PR was merged or closed. N4/N6/N9 and all approved Quality Gates remain mandatory; tests that cannot be run remain BLOCKED / NOT RUN.
+
+## 17. INSEE B3 Termux feasibility and next execution path — 2026-12-13
+
+Owner-provided Termux diagnostics confirm Android API 36 / `arm64-v8a`, Clang 21.1.8 (target `aarch64-unknown-linux-android24`), approximately 1.47 GiB available memory and approximately 158 GB free storage at inspection time. Git, Python, Clang/Clang++ and Make are installed; Rust/Cargo, CMake and Ninja were absent.
+
+The required SpiderMonkey JSAPI headers and runtime libraries were not present under the Termux prefix: no `Initialization.h`, `jsapi.h`, `libmozjs*.so` or `libmozglue.so`. Termux package search for `mozjs` returned no results. Therefore the current Termux environment cannot build/run the existing INSEE harness because its primary JSAPI dependency is absent. This is not a claim that all possible on-device build methods are impossible.
+
+**Next path**
+1. Keep the pinned GitHub Actions ARM64 build as the build environment.
+2. Complete exact-revision and dependency license/provenance/notice review, including produced native libraries; do not assume a single license applies to all components.
+3. Obtain separate approval for a controlled diagnostic artifact transfer before enabling any upload/distribution.
+4. If approved, transfer the executable and matching libraries with run/source/toolchain identity and SHA-256; verify on Termux before running both probes.
+5. Record physical Android logs and exit codes. Until then, Android runtime remains NOT RUN/BLOCKED, SIGSEGV root cause remains OPEN, and N4/N9 remain OPEN.
+
+No packages were installed, no source/build/workflow files were changed, no artifact was uploaded, and no Mozilla source was checked out on the phone. No APK/app integration, release, signing or Quality Gate change is authorized by this status update.
