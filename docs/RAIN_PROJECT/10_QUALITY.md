@@ -490,3 +490,51 @@ The Owner has one Android phone with Termux and has no computer/laptop or second
 - The single-device limitation must never be used to lower or bypass approved CI/CD, security, regression, native runtime, or physical-device acceptance gates. Any proposed exception still requires prior Owner approval under §15.
 
 This section changes test execution logistics only; it does not change acceptance criteria or classify unrun tests as passed.
+
+## 17. Single-device test matrix and evidence rules — 2026-12-13
+
+This matrix operationalizes §16 for Browser B3–B14 and Downloader B8–B14. It does not add exemptions, reduce coverage, change thresholds or replace any previously approved acceptance criterion.
+
+### 17.1 Evidence classes
+| Class | Environment | What it can establish | What it cannot establish by itself |
+|---|---|---|---|
+| S — Static | Source/config/repository inspection | Source structure, configuration, dependency/provenance review, static policy checks | Buildability or runtime behavior |
+| C — CI / Host | GitHub Actions remote runner | Reproducible build, host/JVM tests, compile/link, static analysis and host-side automated tests | Android runtime, device lifecycle, physical rendering/network/storage behavior |
+| T — Termux | Owner's Android phone running Termux | Supported local commands, device metadata, on-device diagnostics and local test execution | Behavior not exercised by the actual test or missing app integration |
+| P — Physical runtime | RAIN app/process on the actual Android phone | Android integration, native loading, UI, rendering, network, storage, lifecycle and device-specific behavior | Behavior on other devices/Android versions not tested |
+
+Every result must identify its evidence class. A result cannot be promoted from C or S to P without the required physical-device test.
+
+### 17.2 Minimum evidence record
+For each test or gate, retain:
+- Test ID and acceptance criterion.
+- Source commit SHA and repository branch/PR where applicable.
+- Evidence class (S/C/T/P), exact device model/build/API/ABI for T/P.
+- Toolchain and dependency versions; exact command or workflow/run/job ID.
+- Exit/result status, logs, relevant output files and SHA-256 for retained artifacts.
+- Known limitations, unexecuted cases and BLOCKED prerequisites.
+- Reviewer/Owner decision where acceptance requires it.
+
+### 17.3 Required device-test mapping
+| Area | CI/host evidence | Termux/phone evidence | Physical runtime acceptance |
+|---|---|---|---|
+| INSEE / B3-N4 | Native build/link, symbols, ABI and harness compile | Device ABI/API and diagnostic invocation preparation | Actual JSAPI initialization/evaluation/teardown and required crash/root-cause probes |
+| SINGTO / B3-N6 | Native build/link and static ELF/dependency checks | Device capability and approved test invocation | Android render/readback/PFD, lifecycle and output correctness |
+| B4 Web Platform | Parser/DOM/CSS/JS host tests and differential corpus | Supported diagnostics | Android integration and device-dependent APIs/input/text behavior |
+| B5 Rendering | Deterministic layout/scene tests and image comparison | Capture/run supported diagnostics | Actual Android pixel/render/readback, Thai fonts, viewport, scrolling and input |
+| B7 Network | Protocol/parser/security unit tests | Device network diagnostics | Real navigation, TLS, redirects, origin/CORS and process-isolation behavior |
+| B8–B9 Media | Candidate, provenance, dedup, stale-handle and confirmation negative tests | Device setup/diagnostics | Background-only detection and explicit user selection/confirmation |
+| B10 Downloader | Queue, range, retry, cancellation, staging, hash and corruption tests | Device storage/network diagnostics | Real transfer, resume, process death, storage failure and validated output |
+| B11 UI | Unit/build checks and supported UI automation | Device logs/capture preparation | Touch, keyboard, tabs, menus, settings, accessibility and Thai input |
+| B12 Player/Offline | Contract, lease, ownership, retention and repository tests | Device diagnostics | Playback, explicit save, retention/cleanup and lifecycle integration |
+| B13–B14 | Full regression/security/fuzz/performance CI matrix | On-device stress/diagnostics | Required physical-device stability, security, performance and end-to-end product acceptance |
+
+### 17.4 Native and artifact gates
+- N4, N6 and N9 remain mandatory. CI native build/link/ELF PASS is not runtime PASS.
+- A remote-built binary is not available for device acceptance until a separate transfer route is approved, provenance/license/notice requirements are met, and SHA-256 is verified on the receiving phone.
+- No public/private artifact upload or distribution is authorized by this test matrix.
+- If an artifact cannot lawfully or securely be transferred, the affected runtime test remains BLOCKED / NOT RUN. Do not substitute a host-only harness or lower the gate.
+- Physical-device acceptance remains tied to the existing approved criteria; this section only specifies how evidence is collected and classified.
+
+### 17.5 Non-downgrade enforcement
+The single-device constraint is an execution limitation, not grounds to reduce CI/CD, security, regression, Native Gate or physical-device quality requirements. Any proposed exception must follow §15 and receive explicit Owner approval before implementation.
