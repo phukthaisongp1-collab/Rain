@@ -209,4 +209,12 @@ The canonical cross-module matrix is in `04_BROWSER.md` §16.22. Downloader auth
 
 Required order: candidate event → aggregation/dedup → user opens panel → selection → explicit confirmation → durable QUEUED task → Browser source inspection/revalidation → byte lease → private staging → validation → atomic READY/asset publication → optional Player or explicit Offline handoff.
 
-Queue state is repository-owned. Transfer engines report typed outcomes and never mutate persistent state directly. Browser remains the only network/source authority. Core is only the generic typed contract router. The six unresolved B2 decisions in `04_BROWSER.md` §16.17 still gate implementation authorization; this matrix does not choose them.
+Queue state is repository-owned. Transfer engines report typed outcomes and never mutate persistent state directly. Browser remains the only network/source authority. Core is only the generic typed contract router. Owner approved the six B2 decisions on 2026-12-13; see `02_DECISIONS.md` §3.1 and `04_BROWSER.md` §16.24. Downloader owns downloaded media/task/staging/validation records. Browser Host and Downloader initially share the app process and use a bounded same-process pull stream; Renderer remains isolated. Retries are finite and bounded, with numeric values measured before transfer implementation. HLS/manifest enumeration is deferred from initial scope.
+
+## 16. Owner-approved B2 decisions affecting Downloader
+
+- Private-tab downloads are allowed only after explicit user selection/confirmation. The requested output file may remain as a normal download; private-session identifiers/source context/history associations are removed when the private session closes. No private cookies or credentials enter Downloader or Core.
+- Downloader owns downloaded media, queue/task state, staging, validation and validated asset identity. Offline separately owns saved-page/content records; no Store module.
+- Browser Host and Downloader initially share the app process. Byte access uses a bounded same-process pull stream; Renderer remains isolated.
+- Retry is finite and bounded. Numeric retry/backoff/concurrency values require measurement; security/permission denials are not auto-retried.
+- HLS/manifest child enumeration is deferred and excluded from initial scope.
