@@ -461,3 +461,18 @@ The following remain required evidence before the corresponding implementation c
 - HLS/manifest is out of initial scope; no acceptance test or support claim should be added unless separately approved.
 
 These tests are NOT RUN by the act of Owner approval. B2 implementation may proceed from the accepted architecture subject to the relevant roadmap dependencies and the mandatory B6 N4/N6/N9 gates.
+
+
+## 15. CI/CD Quality Gate Non-Downgrade Policy
+
+มาตรฐาน CI/CD, Quality Gates, Test Suites, Security Checks และ Acceptance Criteria ที่ Owner อนุมัติแล้ว ถือเป็น baseline ที่ห้ามลดโดยพลการ
+
+- ห้ามลด ลบ ปิด ข้าม ทำให้เป็น optional หรือผ่อนปรน Quality Gate, Test, Security Check, Coverage/Threshold หรือ Acceptance Criteria ที่ได้รับอนุมัติแล้ว หากยังไม่ได้รับ Owner approval ล่วงหน้าอย่างชัดเจน
+- ห้ามเปลี่ยนเกณฑ์หรือวิธีตรวจเพียงเพื่อทำให้ CI/CD ผ่าน, ซ่อนผลล้มเหลว, ลดจำนวนกรณีทดสอบ หรือหลีกเลี่ยงการตรวจจับข้อบกพร่อง
+- เมื่อ CI/CD ไม่ผ่าน ให้ตรวจสอบหลักฐานและแก้สาเหตุที่แท้จริงก่อน การแก้ test/tooling ที่ผิดพลาดทำได้ แต่ต้องรักษาความสามารถในการตรวจจับข้อผิดพลาดและไม่ลดระดับการคุ้มครองเดิม
+- การเสนอให้ลดหรือยกเว้นมาตรฐานต้องมีเหตุผลอันสมควรและตรวจสอบได้ พร้อมระบุปัญหาที่ต้องแก้ ความจำเป็น เหตุผลที่ทางเลือกอื่นไม่เหมาะสม ขอบเขตที่ได้รับผลกระทบ ความเสี่ยง/ผลกระทบต่อคุณภาพและความปลอดภัย มาตรการชดเชย และระยะเวลาหรือเงื่อนไขสิ้นสุด หากเป็นข้อยกเว้นชั่วคราว
+- ต้องได้รับ Owner approval ก่อนดำเนินการลดหรือยกเว้นทุกครั้ง การเสนอหรือการมีเหตุผลประกอบเพียงอย่างเดียวไม่ถือเป็นการอนุมัติ
+- เมื่อได้รับอนุมัติ ต้องบันทึกการตัดสินใจ ขอบเขต เหตุผล ผู้อนุมัติ หลักฐาน มาตรการชดเชย และเงื่อนไขการคืนสู่ baseline ในเอกสารโครงการ พร้อมปรับ test/CI configuration อย่างตรวจสอบย้อนกลับได้
+- การแก้ไขที่ทำให้การตรวจเข้มงวดขึ้นหรือแก้ false positive/ข้อผิดพลาดของเครื่องมือตรวจ โดยไม่ลดการคุ้มครองเดิม ไม่ถือเป็นการลดมาตรฐาน
+- ห้ามตีความ CI PASS ว่าเป็น Product Acceptance; ทุก Phase และ Native Gate ยังคงต้องผ่าน Acceptance Criteria และมี evidence ตามข้อกำหนดของตนเอง
+
