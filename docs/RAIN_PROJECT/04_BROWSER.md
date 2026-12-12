@@ -769,3 +769,51 @@ The following is a language-neutral logical schema. It is not Kotlin source and 
 - Every handle/lease/validator is scoped to provider generation and relevant source generation. Provider restart invalidates old generation-bound references.
 - No handle, lease or validator is written into ordinary logs, analytics, crash text or user-facing notification.
 - Exact entropy, TTL, read chunk size, max lease count, metadata limits and serialization byte limits remain OPEN for security review and measurement.
+
+### 16.22 Contract dependency and ownership coverage matrix — review baseline
+
+This matrix consolidates proposed contracts into one traceable view. “Provider” owns and executes the operation; “consumer” requests or receives the capability. Core routes typed contracts but owns no feature data and makes no feature-security decisions.
+
+| Contract / capability | Provider and authority | Consumer(s) | Direction and allowed data | Lifecycle authority | Required tests | Open dependency |
+|---|---|---|---|---|---|---|
+| `MediaCandidateObservedV1` | Browser owns observation, provenance and private SourceHandle mapping | Downloader | Browser → Core → Downloader; opaque candidate/source/tab/page/navigation IDs, expiry and allowlisted observed metadata only | Browser invalidates on navigation, tab/page/session teardown, permission/origin change, renderer restart or expiry; Downloader removes stale entries | B2-CONTRACT-003, -004, -005, -006, -010, -014; B2-SEC-001, -002, -006, -007, -008 | Metadata allowlist and numeric bounds require measurement; no URL/secrets |
+| Generic capability registration/invocation | Core owns generic registry/routing lifecycle; `:app` wires providers | Registered provider/consumer pairs | Consumer → Core → provider; contract ID/version, operation, correlation, deadline, cancellation and typed payload/result | Core owns registration/provider generation and dispatch cancellation; provider owns operation resources | B2-CONTRACT-001, -002, -006, -008, -009, -014, -019; B2-SEC-006, -008 | Exact API, provider cardinality and timeout budgets require Owner review |
+| `AuthorizedSourceProviderV1.inspectSource` | Browser Host owns source authorization, origin and handle resolution | Downloader | Downloader → Core → Browser; SourceHandle only; safe status, allowed operations, expiry and sanitized metadata | Browser validates handle scope, page/navigation generation, permission and expiry on every call | B2-CONTRACT-002, -003, -004, -005, -010, -013, -014; B2-SEC-001, -002, -006, -007 | SourceHandle TTL/entropy and metadata limits remain to be measured |
+| `AuthorizedSourceProviderV1.openSource` | Browser Host owns network request and private authorization context; Browser issues ByteSourceLease | Downloader | Downloader → Core → Browser; handle + bounded ByteRange + opaque ValidatorToken; returns safe SourceResponseInfo + byte lease only | Browser owns source/lease authority; cancellation/provider death closes both sides; Downloader closes consumer lease | B2-CONTRACT-003, -008, -009, -011, -012, -015, -016, -020; B2-SEC-003, -004, -006, -009, -015 | Process topology and byte transport must be selected first; Android lifecycle tests required |
+| `AuthorizedSourceProviderV1.revalidateSource` | Browser Host owns source freshness and authorization | Downloader | Downloader → Core → Browser; SourceHandle + safe ResumeDescriptor; returns fresh opaque ValidatorToken/status | Browser rechecks origin, tab/page/session, permission, source generation and validator | B2-CONTRACT-004, -005, -011, -012, -013; B2-SEC-001, -002, -003, -009 | Private-session teardown and resume behavior remain unresolved |
+| `AuthorizedSourceProviderV1.enumerateChildSources` | Browser owns manifest subset, URL resolution, origin checks and child-handle issuance | Downloader | Parent handle + approved ManifestProfile + bounded cursor; returns opaque child handles and safe rendition/sequence metadata | Browser validates each child and binds it to parent/source generation | B2-CONTRACT-003, -004, -005, -017; B2-SEC-004, -005, -006 | HLS/manifest subset is conditional; no format support is approved |
+| `releaseSource` / lease close | Browser owns provider resources; consumer requests close | Downloader | Opaque handle/LeaseId and idempotent release result | Browser performs final release; provider teardown cancels work; repeated close is safe | B2-CONTRACT-008, -009, -015, -020; B2-SEC-015 | Close/death semantics depend on selected process topology |
+| Candidate aggregation and user selection | Downloader owns candidate view, dedup and selection state | App UI presents; user decides | Downloader → app UI: safe metadata; user action → Downloader: selected IDs and explicit confirmation | Downloader owns selection state; Browser owns source validity; stale candidates revalidate/reject before task creation | B2-CONTRACT-006, -007, -008; B2-SEC-002, -010 | Dedup scope and UI contract require final review; enqueue-before-confirm forbidden |
+| Queue and transfer lifecycle | Downloader owns task repository, attempt generations, staging and validation | App UI observes; Browser supplies authorized bytes | Confirmation → queue; Downloader ↔ Browser capability; transfer engine → repository results | Downloader repository is sole task-state authority; attempt generation rejects stale callbacks; cancellation closes lease | B2-CONTRACT-007, -008, -011, -012, -013, -015, -016; B2-SEC-009, -010, -011, -012, -013 | Retry/backoff and concurrency remain OPEN; no implicit scheduled-download feature |
+| Validated asset publication/access | Downloader owns downloaded asset and validation record under current proposal | Player; Offline only through separate contract | Opaque ValidatedAssetRefV1; consumer requests read-only lease through provider | Storage owner checks READY, caller capability, lease and deletion generation | B2-CONTRACT-007, -009, -015, -018, -020; B2-SEC-014, -015 | Long-term asset owner, Player lease API and deletion policy remain OPEN |
+| Offline explicit-save handoff | Offline owns saved-page/content records and retention | User via app UI; approved source providers | Explicit save intent → Offline; typed safe content/asset reference only | Offline owns save/retention/cleanup; current target approximately 24 hours | B2-CONTRACT-003, -008, -018; B2-SEC-006, -014, -015 | Import/promote contract and eligible content types remain OPEN; no Store module |
+| Player playback handoff | Player owns playback session/decoder state; asset provider owns bytes | App UI/user | Player requests read-only lease for opaque validated asset; no raw path or Browser request context | Player owns playback lifecycle; provider owns asset lease and deletion coordination | B2-CONTRACT-015, -018, -020; B2-SEC-014, -015 | Exact lease contract and long-term asset owner remain OPEN |
+
+**Dependency order**
+
+1. `:app` composition wiring and Core generic capability registry precede provider/consumer integration.
+2. Browser source observation and private SourceHandle issuance precede candidate events.
+3. Downloader aggregation and explicit user confirmation precede queue creation.
+4. Queue creation precedes source inspection/open; every open/resume is revalidated by Browser.
+5. ByteSourceLease transport/lifecycle must be fixed against the actual process map before transfer implementation.
+6. Downloader staging/validation precede atomic READY + ValidatedAssetRef publication.
+7. Player/Offline access follows only after asset-provider and ownership decisions; Offline save remains explicit.
+8. Manifest child enumeration is optional and cannot weaken direct-resource safety; HLS remains unapproved pending separate evidence.
+
+**Authority and data-flow invariants**
+
+- Core is a generic typed router, never the owner of source authorization, queue state, bytes, downloaded files, playback state or Offline records.
+- Browser is the sole authority for page-authorized network access. Downloader cannot construct arbitrary authenticated requests.
+- Downloader is the authority for queue/task/attempt/staging/validation state under this proposal. READY publication is atomic with the validated asset record.
+- No feature reads another feature's database or private filesystem path. No feature-to-feature direct dependency is introduced.
+- Core events carry metadata and opaque references only. Bytes travel only over the selected provider lease transport, never event broadcasting.
+- An opaque handle/asset ID is not authorization by possession; every operation checks caller scope, generation, expiry and policy.
+- User confirmation is the only transition that creates a queue task. Background detection never opens the panel or starts a transfer.
+
+### 16.23 B2 architecture review result and remaining exit gates
+
+The documentation-coverage package now includes the ownership/dependency matrix, typed contract catalog, candidate lifecycle, queue state model, source authorization boundary, asset handoff proposal, threat model and mapped test catalog. This closes documentation coverage; it does **not** imply Owner acceptance of unresolved product/security/implementation choices.
+
+B2 remains **READY FOR OWNER DECISION REVIEW — NOT COMPLETE** until the six decisions in §16.17 are explicitly resolved: (1) private browsing download permission and persistence; (2) long-term asset repository owner; (3) Browser Host/Downloader process topology and byte transport; (4) generic Core capability registration/invocation API; (5) measured retry/backoff and concurrency policy; and (6) manifest/HLS scope or explicit deferral.
+
+No source implementation, dependency import, native binary reuse, build/manifest/workflow change, PR merge/close, branch deletion, APK, signing, updater or release action is authorized by this review update. B6 N4/N6/N9 gates remain mandatory and are not waived by B2.
