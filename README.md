@@ -1,18 +1,19 @@
-# RAIN Browser
+# RAIN
 
-## เอกสารหลักของโครงการ
+## เอกสารโครงการ
 
-[RAIN Browser — Master Development Plan v1.0.0 (Revised Edition)](docs/RAIN_BROWSER_MASTER_PLAN.md)
+[เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)
 
-เอกสารนี้เป็นแหล่งอ้างอิงหลักของโครงการ RAIN Browser Greenfield Rewrite ครอบคลุม Product Scope, Architecture, Data Continuity, Security, CI/CD, Execution Phases และ Release Acceptance
+เอกสารโครงการฉบับปัจจุบันจัดไว้ใน `docs/RAIN_PROJECT/` จำนวน 11 ไฟล์ ครอบคลุมภาพรวม, Owner Decisions, Core, Browser Engine, Downloader, Player/Offline, UI/UX, Release/Security, สถานะงาน และเกณฑ์ตรวจรับ
 
-**สถานะ: Pending CEO Approval**
+**กฎเอกสาร MAIN ONLY:** เอกสารโครงการฉบับจริงต้องอยู่บน Branch `main` เท่านั้น ห้ามสร้างชุดเอกสารซ้ำบน feature/documentation branches; Branch สำหรับพัฒนาโค้ดต้องลิงก์มายังเอกสารบน `main` ดูกฎฉบับเต็มใน [Owner Decisions](docs/RAIN_PROJECT/02_DECISIONS.md)
 
-การเผยแพร่เอกสารนี้ใน Repository เป็นการกำหนดเอกสารอ้างอิงหลัก ไม่ใช่การอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase 0 หรือเริ่มพัฒนา
+## ข้อกำหนดที่ห้ามเปลี่ยนโดยไม่มีอนุมัติ
 
-ข้อกำหนดสำคัญ:
-- ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow โดยไม่ได้รับอนุมัติ
-- ห้าม Merge PR หรือเผยแพร่ Official APK โดยไม่ได้รับอนุมัติ
-- ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุมัติ
-- ห้ามพัฒนา Feature โดยไม่มี Specification ที่ได้รับอนุมัติ
-- เอกสาร License และ Copyright Notices ของ Third-party dependencies ต้องเก็บรักษาไว้
+- Application ID: `com.rain.browser`
+- Android Keystore และ Signing Certificate เดิม
+- Release Workflow และ updater
+- ความสามารถติดตั้งทับแอปเดิมโดยไม่ uninstall หรือ clear data
+- ห้าม Merge PR, แก้ `main`, สร้าง tag/release หรือเผยแพร่ APK โดยไม่มี Owner approval
+- ห้ามลบ source branches หรือหลักฐานต้นฉบับ
+- ห้ามนำ third-party source/dependencies มาใช้โดยไม่ตรวจ license, provenance, dependency closure และ security

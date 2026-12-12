@@ -1,0 +1,72 @@
+# RAIN Player และ Offline — ข้อกำหนดกลาง
+
+## 1. เป้าหมาย
+
+มี Player กลางหนึ่งชุดสำหรับ Online และ Offline playback และมี Offline module จัดการการเก็บสื่อ/เนื้อหาที่ได้รับอนุญาตให้ดูภายหลัง โดย Browser, Downloader, Player และ Offline ติดต่อกันผ่าน Core contracts ไม่เรียกกันโดยตรง
+
+## 2. Player behavior
+
+- ใช้ shared Player เดียว ไม่สร้าง Player UI, playback engine, Video Library, repository หรือ download manager คู่ขนาน
+- Online takeover ทำเฉพาะเมื่อ candidate ผูกกับ active video/session, ผ่าน source validation และพิสูจน์ actual playback ได้
+- เมื่อ native playback สำเร็จ ต้อง pause website player เพื่อป้องกันเสียง/ภาพซ้ำ
+- หาก handoff ไม่สำเร็จ ให้คืนการควบคุม website player อย่างปลอดภัย
+- Fullscreen-first และ controls เรียบง่ายตาม owner direction; Online/Offline ใช้ประสบการณ์เดียวกัน
+- รองรับ track selection เมื่อ Engine เปิดเผยข้อมูลจริง
+- ห้ามกล่าวอ้างรองรับ format หรือ source ที่ยังไม่ผ่าน test
+
+## 3. Eight-method sequential detection reference
+
+ลำดับ pipeline ที่บันทึกใน legacy Player spec:
+1. HTML5 Video Detection
+2. HLS Streaming
+3. Network Video Detection
+4. HTTP Headers / Referer / Cookies — ใช้ policy แบบจำกัดและ fail-closed
+5. External Players — เฉพาะ adapter ที่ผ่าน review
+6. Iframe Detection — same-origin เป็นหลัก
+7. Reviewed Player Adapters / extension techniques — ไม่รับ arbitrary userscripts
+8. Blob / Media Source Extensions — ต้องพิสูจน์ source mapping; opaque MSE ที่สร้างกลับไม่ได้ให้ fail closed
+
+ผู้ใช้ไม่ต้องเลือกวิธีตรวจเอง ระบบทำตามลำดับและหยุดเมื่อ shared Player มีหลักฐานว่าเล่นได้จริง วิธีที่ไม่ปลอดภัยหรือพิสูจน์ไม่ได้ต้องไม่ถูกใช้
+
+## 4. Offline Save
+
+- การ Save Offline เป็นงานแยกจาก playback; เมื่อผู้ใช้เลือกแล้วให้ทำต่อใน background เท่าที่ Android และ source อนุญาต
+- Buffer ของ Player ไม่ใช่ Offline Save และไม่รับประกันการเก็บหลังปิด Player
+- ต้องแสดงสถานะ Save Offline แยกจาก playback/buffer
+- เก็บทั้ง source ที่ได้รับอนุญาตและ package metadata ที่จำเป็นต่อการเปิดเล่น
+- ตรวจรายการซ้ำ, ชื่อไฟล์, พื้นที่ว่าง, integrity และสถานะก่อนประกาศ READY
+- Retry/recovery ต้องจำกัดและตรวจสอบได้
+- Retention ล่าสุด: ล้างข้อมูล Offline ที่เข้าเงื่อนไขหลังประมาณ 24 ชั่วโมงตามนโยบาย; ข้อกำหนดเก่า 30 วันถูกแทนที่
+- ห้ามเก็บ token/URL credentials ในชื่อไฟล์, UI, notification หรือ log
+
+## 5. Security
+
+- ไม่ bypass DRM, paywall, authentication หรือ access control
+- ไม่ใช้ Cookie/Authorization ข้าม Origin โดยไม่มี authorization policy
+- same-origin context และ source provenance ต้องชัดเจน
+- Protected / unsupported / expired / unauthorized ต้องแสดงสถานะตรงตามจริง
+- ไฟล์ต้องผ่าน validator ก่อน READY และก่อนส่งเข้า Player
+- Private session ต้องไม่ทิ้งข้อมูลใน persistent profile
+
+## 6. Data ownership / contracts
+
+- Player เป็นเจ้าของ playback state และ session
+- Offline เป็นเจ้าของ saved-item metadata และ retention lifecycle
+- Downloader เป็นเจ้าของ transfer task
+- Core ส่งเฉพาะ typed events/contracts; ไม่ส่ง credentials หรือ raw request headers
+- ห้าม module อ่าน database ของอีก module โดยตรง
+
+## 7. สถานะปัจจุบัน
+
+เอกสารและโค้ดจาก legacy Player/Offline workstreams มีประโยชน์เป็น reference (เช่น shared Player, HLS package, eight-method pipeline และ lifecycle handling) แต่ยังไม่ใช่หลักฐานว่า Player/Offline modules ถูกสร้างและเชื่อมกับ Greenfield RAIN Core แล้ว การพัฒนาจริงต้องทำหลัง Core/Browser/Downloader ตามลำดับและผ่าน spec/acceptance ใหม่
+
+
+## 8. Pipeline method names and Offline capture rules
+
+Method 5 is External Player integration; method 7 is Browser Extensions / Userscript techniques. Both require explicit review and must not execute arbitrary userscripts or take over playback without a validated source. Method 8 is Blob / Media Source Extensions; opaque MSE that cannot be safely mapped to a retrievable source remains unsupported.
+
+Offline capture must acquire the complete authorized source/package, not merely copy the current playback buffer. For HLS, retain the selected playlist/variant and the required audio/subtitle/segment graph with integrity metadata. Playback buffer and persistent Offline Save are separate state machines.
+
+## 9. Source lineage
+
+Legacy Player/Offline specifications and implementation reports include PR #83, #87 and #93, plus the eight-method pipeline and HLS package work. These are legacy app references and do not establish Greenfield Core module integration.
