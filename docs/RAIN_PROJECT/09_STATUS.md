@@ -203,3 +203,30 @@ B6 ห้ามเริ่มก่อน N9 ผ่านและ Owner ยอ
 - `feature/core-build` (#105) and other open-PR source branches were not modified.
 
 **สถานะ:** งานเปลี่ยนเอกสารเก่าที่ตรวจพบใน 59 Branch เสร็จแล้วตามขอบเขตข้างต้น แต่ยังไม่ถือว่าลบ Branch หรือปิด PR เสร็จ และ Branch ที่ระบุใน 9.2 ยังคงเป็นข้อยกเว้นโดยเจตนา
+
+
+## 10. Browser Roadmap expansion — 2026-12-12
+
+Owner approved the expansion of the Browser Module roadmap and acceptance criteria. Canonical documents were updated directly on main; no source code, Core, branch, PR, workflow, signing, updater or release configuration was changed by this documentation task.
+
+### 10.1 Canonical document revisions
+
+| Document | Update | Commit |
+|---|---|---|
+| 04_BROWSER.md | Expanded product goal, INSEE/SINGTO ownership, Firefox ZIP study policy, security invariants, full product feature inventory and B0–B14 roadmap | 386fccc0264ba5d0282d10a329eafe5b7dbe4b81 |
+| 10_QUALITY.md | Added Firefox ZIP study acceptance, detailed Engine/product test criteria, compatibility/performance criteria and B14 final acceptance | 48ea427ee33db74ecd0d41184290d8d3b1155b60 |
+
+### 10.2 Roadmap interpretation
+
+- B0–B5 historical DONE statuses remain limited to their original direction/research/architecture/prototype scopes.
+- B6 remains the mandatory Native Runtime Readiness gate; N4 and N6 are not passed in the last documented evidence and N9 remains blocked until refreshed evidence and Owner acceptance.
+- B7–B14 now explicitly cover integrated Web Platform, Network/Resource Loading, Navigation/Tabs, Storage/Profiles/Security, Browser UI, Media/Input/Accessibility, Compatibility/Stability/Performance and final Browser Product Acceptance.
+- Earlier B7–B10 labels are superseded by the expanded phase mapping in 04_BROWSER.md. Historical evidence is retained; no prior prototype is promoted to production acceptance.
+- Firefox ZIP study is explicitly part of B1 and requires inventory, traceable findings, coverage matrix and source/license disposition. Study does not authorize source import.
+- Browser Product Acceptance requires real-site tests inside RAIN, exact-commit evidence, mandatory physical-device smoke, security/regression results and explicit Owner acceptance.
+
+### 10.3 Execution boundary
+
+This approval authorized documentation updates only. It did not authorize implementation changes, source/dependency import, native toolchain changes, Core contract changes, B6 gate bypass, PR merge/close, branch deletion, APK creation, signing/updater changes or release actions.
+
+Next execution entry condition: prepare a task-level plan for the currently blocked B6 Native Runtime Readiness work, refresh exact branch/commit/CI evidence for N4 and N6, and obtain any required implementation-scope approval before changing source.
