@@ -1,5 +1,20 @@
 # Archive and Historical Project Documents
 
-This folder preserves source documents from earlier phases and open documentation branches. Files are copied without rewriting their content. The branch and source path are recorded in `../14_SOURCE_DOCUMENT_REGISTER.md`.
+This folder preserves source documents from earlier phases, historical branches and superseded options. Files are copied without rewriting their original content. Source branch, source path and blob SHA are recorded in ../14_SOURCE_DOCUMENT_REGISTER.md.
 
 Historical or draft documents are retained for traceability. They do not override current owner decisions or automatically authorize implementation. Do not delete or overwrite archive documents during future consolidation.
+
+## Recovered legacy reference documents
+
+- LEGACY_CURRENT_PROJECT_HANDOFF_2026-12-01.md — historical handoff snapshot.
+- LEGACY_FFMPEG_SOURCE_RELINK_GUIDE.md — historical FFmpeg source/relink guide; not legal advice or compliance certification.
+- LEGACY_PHASE2_VIDEO_OFFLINE_DOWNLOAD_ADDENDUM.md — historical Phase 2 addendum.
+- LEGACY_CORE_PLAN_TEARDOWN_DRAFT.md — historical Core teardown proposal.
+- LEGACY_DOWNLOADER_REFERENCE_ANALYSIS.md and LEGACY_DOWNLOADER_REFERENCE_README.md — static research from a third-party reference APK.
+- LEGACY_BROWSERACTIVITY_REPORT.txt and LEGACY_THEMABLE_BROWSERACTIVITY_REPORT.txt — decompilation reports; reference only.
+- LEGACY_RAIN_WORKING_RULES_AND_TRACKING.md — prior project tracking/rules snapshot.
+- HISTORICAL_GECKOVIEW_RESEARCH_20261209.md — explicitly superseded GeckoView option research; the current direction is a RAIN-owned Engine.
+
+## Historical version policy
+
+Exact duplicate blobs are not copied repeatedly. Distinct revisions are preserved only where they add historical evidence or context, with clear historical/revision names. Current project status and approval authority remain in the Master Index, Owner Decisions, Work Status and subject README files.

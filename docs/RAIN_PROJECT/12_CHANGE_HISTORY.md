@@ -4,23 +4,16 @@ This log records changes to the consolidated documentation hub. It does not repl
 
 | Date | Change | Source / evidence | Result |
 |---|---|---|---|
-| 2026-12-12 | Approved Option A: central `docs/RAIN_PROJECT/` folder with separate responsibility-based documents and a Master Index | Owner approval in ChatGPT conversation | Approved scope |
-| 2026-12-12 | Created documentation consolidation branch from `main` | `docs/rain-project-hub-20261212` | Branch created; no main changes |
-| 2026-12-12 | Added 80 documentation files, including Master Index, area READMEs, project overview, decisions, work status, CI register, handoff and source register | Commit `15d2d0c6741ed6cec117f85b664f3bbdb8ed128b` | Initial consolidation committed |
-| 2026-12-12 | Added README link to the documentation hub | Commit `b4d6854a76caadc256c3b9fc6dfee489353b519a` | Repository entry point updated on feature branch |
-| 2026-12-12 | Opened Draft PR #109 to `main` | https://github.com/phukthaisongp1-collab/Rain/pull/109 | Open, unmerged; owner review required |
-| 2026-12-12 | Audited current branch heads, open PRs and exact Actions jobs; refreshed work status, CI evidence and handoff | Main `9acdc8d...`; Browser `840faa7...`; Native `fd25dc7...`; INSEE run 48873988533; SINGTO run 48877274815; DOM/parser run 48874151382 | Documentation-only status refresh; no application or workflow changes; PR #109 remains open Draft |
+| 2026-12-12 | Approved central docs/RAIN_PROJECT/ folder with a Master Index and responsibility-based documents | Owner approval in conversation | Approved scope |
+| 2026-12-12 | Created documentation consolidation branch and Draft PR #109 | docs/rain-project-hub-20261212; PR #109 | Open Draft, unmerged |
+| 2026-12-12 | Consolidated Core, Browser, Downloader, Player/Offline, UI, release/security, handoff and archive records | Source branch register | Documentation-only; main unchanged |
+| 2026-12-12 | Enumerated all 131 repository branches and inspected recursive documentation trees | GitHub branch and tree API inventory | Branch/path inventory complete at snapshot |
+| 2026-12-12 | Reconciled latest Browser B0–B5 audit snapshots and current N4/N6/N9 gate boundaries | audit/browser-b0-b5-20261212, HEAD 07587b8a8586b7a6c7723d2358debeb2748cbd4c | B0–B5 bounded scopes; B6 remains blocked |
+| 2026-12-12 | Updated Firefox Engine Research and Mozilla Source Reuse Manifest to latest audited status | Audit blobs 44d6dc266a9b266d2f315adbab81215e4e8f8cc9 and e8c67e30d65d70370d1081c475feb5e7a9eb547d | B1 research/disposition and B2 architecture-spec status clarified; runtime gates remain separate |
+| 2026-12-12 | Added missing Browser research, older manifest/research snapshots, Downloader QA revision and recovered legacy reference documents | Branch blobs listed in 14_SOURCE_DOCUMENT_REGISTER.md | Unique records centralized; historical versions labeled |
+| 2026-12-12 | Audited pull-request pagination | 109 PRs returned across two pages; 8 open | No PR state changed |
+| 2026-12-12 | Updated current Work Status and Handoff to remove stale B1/B2 and native-gate statements | Latest Browser audit and owner context | One current status authority; no application or workflow changes |
 
-| 2026-12-12 | Reconciled B1 candidate build/test evidence and inspected the INSEE N3 artifact source-license summary | N3 Run 48873988533 / artifact 16569532821; N5 Run 48867354212 / artifact 16567210247; N7 Run 48874151382 / artifact 16569467984 | B1 remains DOING because INSEE has 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries requiring underlying-source/generator provenance; N4/N6 remain separate runtime gates. Updated the native Browser plan and research record; no application code or workflows changed. |
+## Scope note
 
-| 2026-12-12 | Extended INSEE manifest generation to expand generated Unity files into exact included source paths, hash each source and apply explicit source/license policy classifications; began a new N3 run | Native branch commit `cdb85bda96ee11dfb48f3bad3992939d41e86020`; run 48890000698 | Audit rerun in progress; B1 remains DOING. Preliminary generated Intl provenance is recorded; ISO 4217 List One remains excluded from reuse because no clear redistribution license was established. |
-
-
-
-## 2026-12-12 — Browser B0–B5 audit consolidation refresh
-
-- Added four latest Browser audit source snapshots from `audit/browser-b0-b5-20261212` to `04_BROWSER/` and a Browser-specific audit handoff snapshot.
-- Updated the Master Index, Browser README, Work Status, Handoff, Source Document Register and CI Evidence Register.
-- Recorded the audit commit SHA and explicit limitations: CSS test fix not CI-validated; N4 SIGSEGV unresolved; N6 Android PFD round trip not passed; N9/B6 blocked.
-- This is a documentation-only refresh on `docs/rain-project-hub-20261212`; no merge, main update, app source, CI workflow, signing, keystore or release change.
-- Repository-wide migration remains incomplete pending branch-by-branch inventory and deduplication.
+This is a documentation-only change on docs/rain-project-hub-20261212. It does not merge PRs, update main, change source branches, modify application code, CI or Release workflows, signing, keystore, package identity, release configuration, APK publication or tags.

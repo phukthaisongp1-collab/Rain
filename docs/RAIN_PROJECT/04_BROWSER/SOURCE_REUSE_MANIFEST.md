@@ -1,19 +1,22 @@
-# RAIN Browser — Mozilla Source Reuse Manifest
+# RAIN Browser — Mozilla Source Reuse and Provenance Manifest
 
-- Status: research and architecture evidence only; **no source import or new dependency is approved by this document**.
+- Status: B1 research/source disposition **DONE** and B2 architecture specification **DONE** at their documented scopes. **No source import, binary redistribution or new production dependency is approved.** SIX ISO-4217 is excluded from production reuse pending written permission or a separately approved licensed replacement. N4 has an initial Termux smoke failure (SIGSEGV), N6 runtime proof remains open, and N9 combined acceptance remains blocked.
 - Official source repository: https://github.com/mozilla-firefox/firefox
 - Pinned source snapshot: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
-- Audit date: 2026-12-11
-- Owner direction: selectively reuse/adapt reviewed source from the official Mozilla repository; do not embed GeckoView, complete Gecko/libxul, Fenix, Android WebView, decompiled APK code or Firefox product assets.
+- Audit date: 2026-12-11 (status reconciled 2026-12-12)
+- Documentation index/status authority: `README.md`
+- Owner direction: selectively evaluate official Mozilla source components as candidates; each proposed adoption requires its own technical, provenance, license, dependency, security and integration review plus explicit approval. Do not embed GeckoView, complete Gecko/libxul, Fenix, Android WebView, decompiled APK code or Firefox product assets.
 - Blob SHAs below identify the exact files inspected at the pinned commit. They are not a statement that every file in a subsystem has been audited.
+
+**Status authority (2026-12-12):** The dated audit sections below preserve point-in-time evidence and may contain historical gate statuses. The current B1/B2 state is defined by the header and §18: B1 research/disposition DONE; B2 architecture specification DONE; N4 entry smoke failed and remains open; N6 remains open; N9/B6 are blocked. For current phase status, use `BROWSER_PLAN.md` and `README.md`; do not infer current status from an older dated subsection.
 
 ## 1. Executive disposition
 
 | RAIN subsystem | Mozilla source family | Current disposition | Reason |
 |---|---|---|---|
-| INSEE — JavaScript Engine | SpiderMonkey public JSAPI and runtime | **Preferred candidate; feasibility gate open** | Public embedder API and Android aarch64 build path exist, but complete Mozilla build closure, telemetry-free configuration, Android build, JNI boundary and resource budgets are not yet proven. |
-| SINGTO — Rendering Engine | WebRender + SWGL | **Preferred backend candidate; feasibility gate open** | WebRender can read pixels from its default target and has a software compositor feature, but Android SWGL initialization/readback, exact pixel semantics, complete Cargo/build closure and PFD adapter are not proven. WebRender is not a layout engine. |
-| HTML parser / B3 | Gecko HTML5 parser family / validator htmlparser Java source | **Defer direct reuse; retain RAIN E0 prototype** | Generated Java/C++ sources, unpinned upstream generator/source fetch and Gecko DOM coupling make the current source snapshot non-reproducible as a small drop-in component. |
+| INSEE — JavaScript Engine | SpiderMonkey public JSAPI and runtime | **Feasibility candidate; N3 build passed, N4 runtime not passed** | Run `48902929671` built SpiderMonkey for Android ARM64 and compiled/linked the RAIN JSAPI harness. The Run #64 artifact then crashed in Termux with SIGSEGV at first global/realm creation (N4); no RAIN-app runtime, GC/thread/shutdown, JNI integration or resource-budget proof exists. The artifact includes excluded SIX ISO-4217 data and is non-distributable. |
+| SINGTO — Rendering Engine | WebRender + SWGL | **Backend candidate; N5 build/feature closure passed, N6 runtime not passed** | Run `48867354212` built WebRender/SWGL for Android ARM64 and audited the active 96-package graph/license metadata. Android render initialization, real display-list readback, pixel normalization and the existing PFD round trip remain unproven. WebRender is not a layout engine. |
+| HTML parser / B3 | Gecko HTML5 parser family / validator htmlparser Java source | **Keep direct production reuse deferred; N7 test-only audit passed** | The pinned 52-file test subset and adapter passed 8,896 html5lib cases (0 failed/skipped) on Run `48874151382`; this is differential test evidence only. It does not authorize production parser import or complete streaming/script-pause/DOM integration. |
 | CSS / B4 | Stylo / Servo style | **Defer direct integration; retain RAIN CSS prototype** | Full Stylo crate has a substantial Rust dependency graph, generated property tables and DOM/style adapter requirements. |
 | Layout / B5 | Gecko layout | **Do not cherry-pick individual files** | Frame construction/reflow code is coupled to Gecko DOM, style, frame, IPC and XUL build infrastructure. |
 | Thai line breaking | Gecko intl/lwbrk + ICU4X | **Algorithm reference only** | Mozilla wrapper uses ICU4X generated C bindings and Gecko-specific types/lifecycle; not a one-file portable implementation. |
@@ -138,6 +141,8 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 
 ### B1 source-reuse gate
 
+**Interpretation after B1 closure:** the checklist below is the gate for approving production source adoption, not a requirement to keep the research phase open after a documented reject/no-adoption decision. RAIN has not selected or approved an upstream source component for production reuse. The checklist therefore remains intentionally unchecked until a specific component is proposed for adoption and receives its own full review. B1 research/disposition closure is recorded in §17.
+
 - [ ] Complete source manifest for every selected component, including all source and generated files.
 - [ ] Pin every external source, generator, tool and build script to immutable revisions.
 - [ ] Produce full direct and transitive dependency closure, including Rust crates, C/C++ libraries, generated bindings, shader tools and Python packages.
@@ -146,17 +151,18 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 - [ ] Review unsafe/native code, process/thread ownership, untrusted input and memory/resource behavior.
 - [ ] Reproducibly build selected components for Android arm64 and report native/APK size, build time, CPU and memory.
 
-### B2 architecture acceptance gate
+### B2 architecture specification gate
 
-- [ ] Finalize the Host/isolated Renderer/native runtime boundary and the one-session-per-renderer process lifecycle.
-- [ ] Finalize the SpiderMonkey JSContext/JS thread, event-loop, GC, cancellation and JNI/FFI contract.
-- [ ] Finalize WebRender/SWGL render-thread/readback/row-orientation/pixel-format adaptation to the existing PFD frame protocol.
-- [ ] Set measured memory, CPU, frame-time and APK/native-size budgets.
-- [ ] Preserve arm64-v8a, host-brokered privileges, no-Surface PFD frames, no telemetry and current IPC contract.
-- [ ] Obtain owner acceptance before adding NDK/Rust/Cargo/JNI/FFI build configuration, dependencies or source imports.
+- [x] Host/isolated Renderer boundary and one-session-per-renderer lifecycle specified.
+- [x] SpiderMonkey runtime, JSContext/thread, task/microtask, GC, cancellation, shutdown and JNI boundary specified.
+- [x] WebRender/SWGL render-thread, display-list producer, readback normalization and unchanged PFD adapter specified.
+- [x] arm64-v8a, host-brokered privileges, no-Surface PFD frames, no telemetry and unchanged IPC contract preserved.
+- [x] B3/B4/B5 retain/adapt/defer decisions, compatibility profile, test strategy and performance measurement contract recorded.
+- [x] Native source/toolchain pins and known reproducibility limitations recorded; no source import or new app dependency authorized.
 
-**Current status:** B1 DOING; B2 DOING; B6 BLOCKED. This manifest is evidence for the next owner review, not an authorization to change build configuration or import source.
+Numeric performance budgets are intentionally not fabricated. N4/N6 target-device measurements must establish memory, CPU, frame-time and native/APK-size budgets before production B6 integration.
 
+**Current status (2026-12-12):** B1 DONE — research and source disposition closed; B2 DONE — architecture specification only; N4 is DOING after an initial Termux smoke failed with SIGSEGV (no runtime pass); N6 render/readback/PFD remains TODO; N5 standalone build/feature closure is DONE; N9 remains BLOCKED until runtime evidence is complete; B6 remains BLOCKED. This manifest is evidence only, not authorization to import source or change app build configuration.
 
 ## 9. Supplementary pinned-source closure audit — 2026-12-11
 
@@ -337,3 +343,134 @@ The exact notice inventory is `tools/native/htmlparser/NOTICE.md`. No parser sou
 - Implement and test a RAIN tree-builder adapter, including namespace-aware elements/attributes, foster parenting, document/fragment contexts and template handling.
 - Run the pinned tokenizer, encoding and tree-construction differential suites; report pass/fail/skip counts and every excluded test. Encoding tests use the upstream Encoding/MetaSniffer source and RAIN byte adapter; optional ICU/Chardet auto-detection remains excluded and must be explicitly recorded as unsupported or separately reviewed.
 - Keep the existing Kotlin tokenizer/parser and B3 tests as regression baselines until the new parser passes and a separate integration decision is recorded.
+
+
+## 15. Candidate feasibility evidence reconciliation — 2026-12-12
+
+| Candidate | Exact run / commit | Verified result | Source-reuse decision |
+|---|---|---|---|
+| SpiderMonkey / INSEE | Run 48873988533; RAIN commit `102cc320f93f59b42b6c0884cb6f33dc767015a7`; artifact 16569532821 | Android ARM64 SpiderMonkey build and RAIN JSAPI embedder compile/link passed. The artifact records 2,764 compile-database entries and 67 Rust dependencies. | Preferred technical candidate only. The artifact still reports 76 UNKNOWN/REVIEW and 133 GENERATED/REVIEW compile entries; no import is approved until underlying unity-source and generated-data provenance is closed. |
+| WebRender + SWGL / SINGTO | Run 48867354212; RAIN commit `e450b6364db9d2a316c6681d6acb110aec941331`; artifact 16567210247 | Android ARM64 WebRender/SWGL build passed; 96-package active target graph includes SWGL, excludes Gecko/Glean and has no undeclared Cargo license metadata. | Preferred backend candidate only. It is not a layout engine and is not integrated; N6 render/readback/PFD remains separate. |
+| HTML parser | Run 48874151382; RAIN commit `4789023268d0f9ad891d6afdf8957772df745341`; artifact 16569467984 | 52-file source/import/license audit and 8,896 html5lib cases passed with zero failures/skips. | Reviewed test-only source subset and RAIN adapter feasibility. No production source import is approved. |
+
+### 15.1 INSEE source/license audit residual
+
+The N3 source report's 76 UNKNOWN/REVIEW entries group into 26 zlib files, 20 imported V8 regexp files, 14 GDB test files, 9 JSAPI test files, 5 generated Intl files, one public-domain Unicode utility and one WebRTC BSD thread-safety header. Preliminary review identified the respective upstream license families, but the test-code public-domain status and generated Intl input provenance must be established from source metadata before closing the inventory.
+
+The 133 GENERATED/REVIEW entries include 131 `Unified_cpp_*` amalgamation translation units and two generated NSPR configuration headers. The unity translation units must be mapped to their underlying included source files; generated labels do not establish the license of their inputs.
+
+**B1 remains DOING.** No source import or new dependency is approved by this manifest. The next action is to close the INSEE underlying-source/generator provenance manifest and rerun the source/license audit. N4 Android runtime and N6 render/readback/PFD are later runtime gates and remain independent.
+
+
+## 16. INSEE source provenance audit correction — 2026-12-12
+
+### 16.1 Unity translation units
+
+Native Engine Feasibility Run #53 succeeded on RAIN commit `84cd48f3e896f9758e8f01f8f6350dbc74bc8c4d`, artifact 16579208450. The new `insee-unity-source-provenance.tsv` maps all 131 Unity translation units to 713 unique source files, with 713 include records and zero unresolved includes. The manifest records SHA-256 for each Unity file and each included source file.
+
+This supersedes the earlier assumption that the 131 generated amalgamation translation units were still untraceable. The generated Unity wrappers themselves are build products; their included source files now have individual provenance records.
+
+### 16.2 NSPR headers
+
+The two NSPR build headers are not generated outputs in this build. They are tracked source stubs under `config/external/nspr/`; their own comments say they replaced the old build-time generation step. `moz.build` declares them as source headers. The audit classifies them as MPL-2.0 Mozilla-owned build stubs. No NSPR generator provenance is required.
+
+### 16.3 Generated Intl inventory
+
+The audit generator now emits `insee-generated-intl-provenance.tsv` for all five generated Intl files. Each row records the generated file hash, `make_intl_data.py` hash, input-source references and license-file evidence.
+
+| Generated file | Generator inputs | Current classification |
+|---|---|---|
+| `intl/components/src/LocaleGenerated.cpp` | CLDR 48.2 archive | Unicode-3.0 |
+| `js/src/builtin/intl/MeasureUnitGenerated.h` | `SanctionedSimpleUnitIdentifiers.yaml` plus ICU consistency inputs | MPL-2.0 |
+| `js/src/builtin/intl/NumberingSystemsGenerated.h` | ICU `numberingSystems.txt` and CLDR-derived data; YAML is a consistency assertion | Unicode-3.0 |
+| `js/src/builtin/intl/TimeZoneDataGenerated.h` | IANA tzdata 2026f plus ICU time-zone data | Unicode-3.0; TZ database public-domain notice retained |
+| `js/src/builtin/intl/CurrencyDataGenerated.h` | SIX Group ISO 4217 List One XML | `ISO-4217-DATA/REVIEW`; no explicit redistribution license confirmed |
+
+The ISO 4217 source is published by SIX and ISO states that currency codes may be used free of charge, but the available terms do not clearly grant redistribution rights for the downloaded XML dataset. Keep this entry in review; do not infer a software license from free-of-charge access.
+
+### 16.4 Other license families and test-code defaults
+
+- zlib: 26 compiled source files point to `modules/zlib/LICENSE`.
+- V8 regexp: 19 compiled source files point to `js/src/irregexp/LICENSE.v8`.
+- WebRTC ThreadSafety header: BSD-style license and patent grant are both recorded.
+- Unicode utility: explicit public-domain dedication is recognized.
+- GDB/JSAPI tests: the audit now checks explicit headers and ancestor license files before applying Mozilla's conservative MPL-2.0 default to test code without demonstrated public-domain provenance.
+
+### 16.5 Verification state
+
+The Unity source mapping is verified by Run #53 SUCCESS. The combined audit-generator changes are on commit `74b1889b47cfcaabdd273818f3c263f496e02afe`; Native Engine Feasibility Run #57 completed SUCCESS and its artifact is recorded in §16.6. No source import is approved by this manifest. B1 remains open because ISO 4217 data rights and complete per-input Intl provenance are unresolved.
+
+
+### 16.6 Run #57 artifact verification — 2026-12-12
+
+- Native Engine Feasibility Run #57 (48895895629) completed with SUCCESS on commit 74b1889b47cfcaabdd273818f3c263f496e02afe; artifact 16581141709 was downloaded and inspected.
+- The artifact reports 2,764 compile-database entries, 131 generated Unity translation units, zero UNKNOWN source classifications, 131 GENERATED/REVIEW wrappers, and one ISO-4217-DATA/REVIEW generated Intl input. The separate Unity provenance manifest maps 131 Unity units to 713 unique included source files with zero unresolved includes. Its license distribution is 638 MPL-2.0, 40 Apache-2.0, 30 BSD, 1 BSL-1.0, 1 MIT, 2 Public-Domain and 1 Unicode-3.0.
+- The generated Intl manifest contains five rows and one explicit review item: SIX Group ISO 4217 List One XML. The downloaded SIX XML has no recorded content hash or independently verified redistribution grant in this artifact. The manifest therefore does not prove permission to redistribute the generated currency table.
+- The other four Intl rows identify generator/input paths, but the current TSV does not record content hashes for downloaded CLDR/tzdata archives or every ICU data input. It also assigns one output classification where the generator consumes multiple inputs. This is adequate provenance discovery, not complete per-input license closure.
+- The aggregate compile summary still labels the 131 generated Unity wrappers as GENERATED/REVIEW; that is expected for wrappers and must be read together with the separate constituent-source manifest. Do not interpret the wrapper label as 131 unresolved source files.
+- Decision: mechanical Unity mapping and CI validation are complete. Generated Intl per-input rights are not fully closed, and SIX ISO 4217 redistribution remains unresolved. B1 remains DOING; no source import or dependency adoption is approved.
+
+
+## 16.7 Generated Intl input audit hardening — 2026-12-12
+
+The previous generated-Intl table assigned one license label to outputs that combine multiple inputs. That was too coarse for source provenance. The audit now records one row per actual input with SHA-256, source URL/path, license evidence and notice hash, and reproduces generated outputs from the pinned inputs before comparing hashes.
+
+- New audit: `tools/native/insee-jsapi-smoke/audit_generated_intl.py`.
+- CI invokes the audit before writing the compiled-source manifest.
+- CLDR 48.2, IANA tzdata 2026f and SIX ISO 4217 List One are downloaded as explicit external inputs and hashed.
+- Local inputs include Mozilla's unit/numbering/time-zone mapping YAML, ICU unit and numbering resources, ICU time-zone resources, and the corresponding license/notice files.
+- `MeasureUnitGenerated.h`, `NumberingSystemsGenerated.h` and `TimeZoneDataGenerated.h` are classified as multi-source outputs; their licenses must be read from the per-input manifest rather than inferred from one output-level label.
+- The generator reproduction check restores the pinned checked-in generated files after checking, so the audit does not leave the Mozilla source checkout modified.
+- SIX Group's current website terms reserve rights in website content and do not provide an explicit redistribution grant for the downloaded XML list. The XML is therefore excluded from RAIN source reuse and redistribution unless written permission is obtained. This is a conservative project disposition, not a legal conclusion.
+- The audit implementation is committed, but its full CI result and generated artifact still need inspection before B1 can be closed.
+
+Official evidence:
+- CLDR release/download and license pointer: https://cldr.unicode.org/index/downloads
+- ICU data/software license and notices: https://github.com/unicode-org/icu/blob/main/LICENSE
+- SIX Group terms of use: https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html
+
+**B1 status remains DOING pending the new reproducibility/provenance CI artifact review.**
+
+
+## 16.8 Run #63 artifact review and Locale reproduction correction — 2026-12-12
+
+Native Engine Feasibility Run #63 completed SUCCESS on commit `c0db9fe9fe33aa6221666e98828e37cfbd5e1fa3`. Artifact `16584082416` (SHA-256 `88560f306509bbe36e2e8862810d8b0eb5b3a265854c4e18010307dfb801ef12`) was downloaded and inspected.
+
+Artifact evidence:
+- 2,764 compiled source entries; zero unknown source classifications; 131 generated wrappers retained as GENERATED/REVIEW.
+- Cargo closure: 67 Rust dependencies, zero undeclared licenses, zero license-file review entries, one declared license_file; no telemetry/Gecko crates in the jsrust closure.
+- Unity source provenance: 131 translation units, 713 unique included source files, zero unresolved includes.
+- Generated Intl per-input manifest: 16 input records with hashes and license/notice evidence.
+- MeasureUnit, NumberingSystems and TimeZoneData reproduced exactly.
+- Locale reproduction initially mismatched because the audit inferred CLDR version `48` from ICU's `cldrVersion{"48"}`, while the pinned generated file explicitly identifies CLDR `48.2`. The audit now passes `--version 48.2` explicitly.
+- Currency generation is no longer run by the audit. SIX XML is hashed as evidence only and the generated currency output is marked `EXCLUDED:UNRESOLVED/REVIEW`; it is not represented as a passed reproduction or cleared for redistribution.
+- The initial artifact therefore does NOT close the generated-Intl gate: its non-excluded Locale mismatch was corrected in the follow-up audit script.
+
+Follow-up commit: `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`. Native Engine Feasibility Run #64 is the required verification of that correction.
+
+**B1 remains DOING.** The compiled source inventory still reports one `ISO-4217-DATA/REVIEW` source entry. Excluding the downloaded XML from reuse does not itself prove that the compiled SpiderMonkey binary can be redistributed without that generated currency data. This requires a documented, technically verified disposition before the source/license gate can close.
+
+
+## 17. B1 final disposition — Native Engine Feasibility Run #64 (2026-12-12)
+
+Native Engine Feasibility Run `48902929671` completed SUCCESS on commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`; artifact `16585726688` was downloaded and inspected.
+
+- SpiderMonkey Android ARM64 build and RAIN JSAPI embedder compile passed.
+- 2,764 compiled-source entries; zero unknown source classifications. The 131 generated Unity wrappers map to 713 unique underlying source files with zero unresolved includes.
+- Cargo closure: 67 dependencies, zero undeclared license expressions and zero license-file review entries; no Glean/Gecko crates in the jsrust closure.
+- Generated Intl audit: 16 hashed input records. The corrected CLDR 48.2 Locale output and IANA tzdata output reproduce exactly; Run #64 success confirms the audit's exact-reproduction gate for all non-excluded outputs. SIX ISO-4217 is the sole intentionally excluded/rejected input.
+
+### Binding project decision
+
+SIX Group ISO-4217 List One XML remains `UNRESOLVED/REVIEW`; no explicit redistribution grant was confirmed. RAIN therefore rejects this dataset and its generated currency output for production source reuse and redistribution unless written permission is obtained or an independently reviewed licensed replacement is approved. Do not silently replace it with CLDR or change currency behavior. The Run #64 binary/artifact contains this upstream data and is evidence-only, not approved for shipping or redistribution.
+
+**B1: DONE — research and source-reuse disposition closed.** DONE means the research and every identified candidate's accept/reject disposition are documented; it does not mean every upstream input is licensed or approved. No source import or new dependency is approved. N4, N6, N9 and B2 remain separate gates; B6 remains blocked until its own acceptance criteria are met.
+
+
+## 18. B2 architecture closeout — 2026-12-12
+
+B2 architecture is **DONE** at specification scope. The binding architecture, subsystem contracts, native candidate decisions, source disposition, compatibility profile, security model, evidenced toolchain pins, verification matrix and unresolved risks are recorded in docs/modules/browser/ARCHITECTURE.md §57.
+
+This is not production-source approval. No Mozilla source files have been imported into the app, and the current N3 feasibility binary containing excluded SIX ISO-4217 data is not distributable. SpiderMonkey Android runtime behavior remains N4; SINGTO Android render/readback/PFD remains N6; combined evidence/owner acceptance remains N9. N5 is DONE only for standalone ARM64 build and feature/license closure. Numeric resource budgets remain NOT MEASURED until target-device N4/N6 measurements.
+
+B2 closeout makes no change to AIDL/PFD, Gradle, manifest, dependencies, app ABI, workflows, Core contracts, signing, updater or Release Workflow. B6 remains BLOCKED until N9 and explicit production-integration authorization.

@@ -19,13 +19,13 @@
 | Area | Entry |
 |---|---|
 | Core architecture and work order | [Core documents](03_CORE/README.md) |
-| Browser roadmap and engine architecture | [Browser documents](04_BROWSER/README.md) — current audit snapshot: [B0–B5 plan](04_BROWSER/BROWSER_PLAN_AUDIT_20261212.md), [engine architecture](04_BROWSER/ENGINE_ARCHITECTURE_AUDIT_20261212.md) |
+| Browser roadmap and engine architecture | [Browser documents](04_BROWSER/README.md) — current audit snapshot: [B0–B5 plan](04_BROWSER/BROWSER_PLAN_AUDIT_20261212.md), [engine architecture](04_BROWSER/ENGINE_ARCHITECTURE_AUDIT_20261212.md), [Engine Research](04_BROWSER/ENGINE_RESEARCH.md), [Source Reuse Manifest](04_BROWSER/SOURCE_REUSE_MANIFEST.md) |
 | Firefox research and source reuse | [Research and source audit](04_BROWSER/README.md) |
 | Downloader architecture and specifications | [Downloader documents](05_DOWNLOADER/README.md), including recovered branch research and phase acceptance records |
 | Player and Offline | [Player / Offline documents](06_PLAYER_OFFLINE/README.md), including recovered Phase 2 branch records |
 | Product UI / UX | [UI / UX documents](07_PRODUCT_UI/README.md), including homepage research and technical specification |
 | Release, update, privacy and security constraints | [Release and security documents](08_RELEASE_SECURITY/README.md) |
-| Phase requirements and legacy records | [History and archive](90_ARCHIVE/README.md) |
+| Phase requirements and legacy records | [History and archive](90_ARCHIVE/README.md), including recovered branch-specific reference documents and revision snapshots |
 
 ## Evidence and governance
 

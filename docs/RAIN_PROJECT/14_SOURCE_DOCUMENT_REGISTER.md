@@ -220,7 +220,43 @@ The following table records every branch returned by GitHub at the inventory tim
 
 - Verified commit/tree: `69724878a0dc48798d03bb9684a9463bbbb34e41` (subsequent documentation commits may advance this SHA).
 - Recursive tree was not truncated.
-- 105 Markdown-family documents are under `docs/RAIN_PROJECT/`.
+- 117 Markdown-family documents and 2 TXT reference reports are under `docs/RAIN_PROJECT/`.
 - Five legacy documentation paths remain outside the hub as short redirect/pointer files only: `docs/CORE_PLAN.md`, `docs/RAIN_BROWSER_MASTER_PLAN.md`, `docs/WORK_ORDER_5.md`, `docs/modules/BROWSER_PLAN.md`, `docs/modules/browser/ARCHITECTURE.md`. Their full content is copied into the hub; the root `README.md` links to the Master Index and is intentionally retained.
 - Branch enumeration: 131 refs; recursive trees were enumerated for all 131. Unique dated Downloader and Player/Offline records plus Homepage research/spec were recovered into the hub.
 - Important limitation: enumeration is complete at the branch/path level, but a full semantic/byte-for-byte comparison of every same-path file version across every historical branch has not yet been completed. The register preserves all branch names and HEAD SHAs so any remaining version conflict can be traced. Do not call this semantic deduplication fully closed yet.
+
+
+## Additional unique documents centralized — 2026-12-12
+
+The following distinct source documents/revisions were added to the hub. Exact blob content is preserved; the destination names identify their current or historical role.
+
+| Central path | Source branch / path | Source blob SHA | Treatment |
+|---|---|---|---|
+| 04_BROWSER/ENGINE_RESEARCH.md | audit/browser-b0-b5-20261212: docs/modules/browser/ENGINE_RESEARCH.md | 44d6dc266a9b266d2f315adbab81215e4e8f8cc9 | Current B1 research snapshot |
+| 04_BROWSER/SOURCE_REUSE_MANIFEST.md | audit/browser-b0-b5-20261212: docs/modules/browser/SOURCE_REUSE_MANIFEST.md | e8c67e30d65d70370d1081c475feb5e7a9eb547d | Current source disposition/gate snapshot |
+| 90_ARCHIVE/HISTORICAL_GECKOVIEW_RESEARCH_20261209.md | audit/browser-b0-b5-20261212: docs/modules/browser/RESEARCH.md | 469c31a8798a452f8f0f86214439125ce0cd42fe | Explicitly superseded GeckoView option research |
+| 04_BROWSER/INSEE_JSAPI_SMOKE_README_AUDIT_20261212.md | audit/browser-b0-b5-20261212: tools/native/insee-jsapi-smoke/README.md | 1747bde721c9b3e2edf86a6c326d2283bc77b403 | Native harness documentation |
+| 04_BROWSER/ENGINE_RESEARCH_PRE_AUDIT_20261211.md | Pre-refresh hub snapshot: 04_BROWSER/ENGINE_RESEARCH.md | c5f6c33a822bc57222076e528381b1739f8c63ba | Historical prior version |
+| 04_BROWSER/SOURCE_REUSE_MANIFEST_PRE_AUDIT_20261211.md | Pre-refresh hub snapshot: 04_BROWSER/SOURCE_REUSE_MANIFEST.md | 844729ac0da961865a4ff291774e09cbc6425663 | Historical prior version |
+| 05_DOWNLOADER/BRANCH_RESEARCH/PHASE-6-INTEGRATION-QA-PLAN-OPAQUE-ORIGIN-REVISION.md | feature/DEV-04-opaque-origin-mutation-20261208: docs/research/PHASE-6-INTEGRATION-QA-PLAN-2026-12-08.md | 665bc29749b5088bb943100a96c3e65db3493ff1 | Later QA-plan revision; not evidence that Phase 6 passed |
+| 90_ARCHIVE/LEGACY_FFMPEG_SOURCE_RELINK_GUIDE.md | docs/all-video-downloader-reference: docs/FFMPEG_SOURCE_RELINK_GUIDE.md | 3102a346784f9724e9fafc944d627e980926ffc1 | Historical build/licensing reference |
+| 90_ARCHIVE/LEGACY_PHASE2_VIDEO_OFFLINE_DOWNLOAD_ADDENDUM.md | docs/phase2-video-offline-download: docs/PHASE2_VIDEO_OFFLINE_DOWNLOAD_ADDENDUM.md | 0b4d01f06417936d45ac85a42a80ed231bdd34c0 | Historical Phase 2 addendum |
+| 90_ARCHIVE/LEGACY_CORE_PLAN_TEARDOWN_DRAFT.md | feature/core-s05-teardown: docs/CORE_PLAN.md | 510e14561ad6c59e962fb23f8ff5d3dbe590eaf5 | Historical Core teardown draft |
+| 90_ARCHIVE/LEGACY_DOWNLOADER_REFERENCE_ANALYSIS.md | docs/all-video-downloader-reference: docs/research/all-video-downloader-reference/ANALYSIS.md | faa238174ebacc0480564e944863d476efbc914c | Historical static analysis |
+| 90_ARCHIVE/LEGACY_DOWNLOADER_REFERENCE_README.md | docs/all-video-downloader-reference: docs/research/all-video-downloader-reference/README.md | 69c0c61beef1e46bac1aeb230faf3e1c8a9c39ff | Historical research index |
+| 90_ARCHIVE/LEGACY_BROWSERACTIVITY_REPORT.txt | docs/all-video-downloader-reference: docs/research/all-video-downloader-reference/BrowserActivity-Report.txt | 1eb0fccfbe7e075945d2f03658b68b0ce17c9603 | Historical static report |
+| 90_ARCHIVE/LEGACY_THEMABLE_BROWSERACTIVITY_REPORT.txt | docs/all-video-downloader-reference: docs/research/all-video-downloader-reference/ThemableBrowserActivity-Report.txt | ba713ccce8533ed260b03455c129ad2b3e4b8c64 | Historical static report |
+| 90_ARCHIVE/LEGACY_RAIN_WORKING_RULES_AND_TRACKING.md | docs/all-video-downloader-reference: docs/RAIN_WORKING_RULES_AND_TRACKING.md | babbdbb654d3115b28d925ebf9cfae2bf3f053d4 | Historical project rules snapshot |
+| 90_ARCHIVE/LEGACY_CURRENT_PROJECT_HANDOFF_2026-12-01.md | docs/rain-player-maximum-native-playback-plan-2026-12-03: docs/CURRENT_PROJECT_HANDOFF_2026-12-01.md | 7bb26bcb8c0e3493720967f1b3816c714c3ae874 | Historical handoff snapshot |
+
+## PR inventory verification
+
+The PR listing was checked across both pagination pages: 109 PRs total, 8 open at the time of the check (#109, #106, #105, #104, #103, #102, #99, #96). The second page contained no open PRs. No PR state was changed.
+
+## Documentation file-type coverage
+
+The 131 recursive branch trees were filtered for docs/ plus Markdown, MDX, RST, AsciiDoc, TXT, HTML, PDF, DOC, DOCX, ODT and RTF documents, and root README files. Two distinct TXT decompilation reports were recovered and centralized. No non-Markdown office/PDF documents were identified by this filter at the inventory snapshot.
+
+## Version reconciliation status
+
+Branch/path enumeration is complete. Exact blob IDs were used to avoid recopying byte-identical copies; the latest Browser B1/B2 research and manifest snapshots now replace stale current versions, with previous versions retained under explicit historical names. Additional unique legacy and Phase 6 revision documents are now centralized. A complete semantic diff of every distinct same-path revision in every historical branch is still not complete; do not claim the entire historical version-conflict audit is closed.

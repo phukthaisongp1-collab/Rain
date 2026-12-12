@@ -1,16 +1,17 @@
 # RAIN Browser Engine — Firefox Full-System Research
 
 - Project: RAIN Browser
-- Research branch: `feature/browser-firefox-parity`
-- Status: DOING — archive-wide audit completed; subsystem source study remains in progress
-- Owner direction (2026-12-10): build a RAIN-owned Browser Engine with selectively reused and adapted source components from the official Mozilla Firefox repository; do not embed GeckoView or the complete Gecko engine.
+- Documentation index/status authority: `README.md`
+- Research evidence branch: `feature/browser-native-feasibility` (older research sessions may reference the historical `feature/browser-firefox-parity` branch)
+- Status: B1 DONE — representative research matrix and source-reuse disposition closed; this does not mean every ZIP entry or every Mozilla native source file was semantically reviewed. Implementation/runtime gates remain separate.
+- Owner direction (2026-12-10): build a RAIN-owned Browser Engine informed by Firefox behavior and architecture. Official Mozilla source components are candidates for individual review only; no source import or production dependency is approved by this research. Do not embed GeckoView or the complete Gecko engine.
 - Runtime target: on-device Android execution. RAIN does not require its own server; online pages still communicate with their origin servers.
 - No application code, Gradle files, manifest, workflows, scripts, signing, updater, or release configuration changed by this research.
 
 ## 1. Research rules
 
 1. Study Firefox's product behavior, architecture, interfaces, source organization, tests, and relevant standards.
-2. Selective source reuse from the official Mozilla repository is now owner-approved (2026-12-10), subject to per-file license, dependency, security and integration review. Decompiled APK code and Mozilla product/UI assets remain prohibited.
+2. The owner approved considering selective source reuse from the official Mozilla repository (2026-12-10), not blanket reuse. Every proposed component still requires its own file-level provenance, license/notice, generator, dependency, security and integration review plus explicit adoption approval. Decompiled APK code and Mozilla product/UI assets remain prohibited.
 3. Treat the supplied archive as a static, decompiled APK snapshot. It is not the original Mozilla source checkout and does not prove runtime behavior.
 4. Use official Mozilla source documentation and the corresponding public source tree to understand native engine internals that are absent from the APK decompilation.
 5. Record facts, hypotheses, and unknowns separately. Do not claim complete understanding or Firefox parity without evidence.
@@ -726,7 +727,7 @@ This pass moved from storage to the document-to-screen pipeline, using Mozilla's
 
 ## 31. Cross-subsystem research baseline — 2026-12-09
 
-This section consolidates the nine subsystem passes and records the initial Firefox research inventory at the documented research/architecture-input level. It was previously treated as a B1 closeout, but the owner's later 2026-12-10 approval to copy/adapt selected official Mozilla source reopened B1 for source-family, generator, file-level license and transitive dependency review. Section 31 is therefore a research baseline, not final B1 completion. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
+This section consolidates the nine subsystem passes and records the initial Firefox research inventory at the documented research/architecture-input level. It was previously treated as a B1 closeout, but the owner's 2026-12-10 decision to evaluate selected official Mozilla source components reopened B1 for source-family, generator, file-level license and transitive dependency review. Section 31 is therefore a research baseline, not final B1 completion. It does NOT mean every line of Mozilla's source tree has been read, that the supplied APK contains Gecko source, or that RAIN has Firefox parity.
 
 ### 31.1 HTML parsing and encoding
 
@@ -1532,3 +1533,84 @@ Source pin: `mozilla-firefox/firefox` commit `931381b1133c7a436c9a9c63fb8d6fd100
 - This survey did not inspect every source file, license, test or platform backend in these large subsystems. These areas are reference-only/deferred and are not represented as fully audited or approved for source reuse.
 
 **B1 scope result:** The source-family survey now covers the selected Engine candidates and adjacent Firefox platform families that materially affect browser capability. B1 remains DOING because source survey coverage does not replace complete candidate-specific dependency/license closure, build reproduction and runtime proof.
+
+
+## 48. Final B1 evidence reconciliation and source-license audit — 2026-12-12
+
+### 48.1 Exact candidate build/test evidence
+
+- INSEE: Native Engine Feasibility Run 48873988533 on RAIN commit `102cc320f93f59b42b6c0884cb6f33dc767015a7` completed successfully. Its artifact 16569532821 contains the Android ARM64 SpiderMonkey output, RAIN JSAPI embedder compile/link output, ELF/dynamic-section reports, toolchain manifest and source/dependency summary. This is a native build/compile result, not Android runtime acceptance.
+- SINGTO: WebRender/SWGL Run 48867354212 on RAIN commit `e450b6364db9d2a316c6681d6acb110aec941331` completed successfully. Artifact 16567210247 contains WebRender/SWGL AArch64 outputs and the target-specific 96-package dependency/license inventory. No Gecko/Glean package/feature was enabled and no active package had undeclared Cargo license metadata. This is not render/readback/PFD runtime acceptance.
+- HTML parser: RAIN DOM Validation Run 48874151382 on RAIN commit `4789023268d0f9ad891d6afdf8957772df745341` completed successfully. Artifact 16569467984 records the 52-file source subset, 48 MIT / 2 WHATWG / 2 BSD-3-Clause notices, 136 import edges (74 parser-internal, 62 JDK/SAX, zero unreviewed external imports), and 8,896 html5lib cases passed with zero failures and zero skips across 73 corpus files. This remains a test-only parser source/adapter result, not production Browser integration.
+
+### 48.2 INSEE source/dependency artifact audit
+
+The N3 artifact summary reports 2,764 compile-database source entries, 67 Rust dependencies, zero undeclared Cargo license expressions, one declared Cargo `license_file`, no Glean/Gecko crates in the JS Rust closure, 76 `UNKNOWN/REVIEW` source entries and 133 `GENERATED/REVIEW` entries.
+
+The 133 generated/review entries comprise 131 generated `Unified_cpp_*` amalgamation translation units and two generated NSPR configuration headers. A unity translation unit contains multiple underlying source files, so its generated label is not a substitute for licensing the included source files. The five generated Intl files also need their individual generator/input-data provenance recorded.
+
+The 76 unknown/review source paths group into 26 zlib files, 20 imported V8 regexp files, 14 GDB test files, 9 JSAPI test files, 5 generated Intl files, one Unicode utility source and one imported WebRTC thread-safety header. Preliminary source inspection identifies the zlib notice, V8 BSD-style notice, public-domain Unicode dedication and WebRTC BSD-style/PATENTS notice. The test-only files without explicit headers must conservatively be treated as MPL-2.0 unless Mozilla's public-domain test-code provenance is demonstrated. This classification is a triage result, not final license clearance.
+
+Mozilla's official source-code license policy states that Firefox source defaults to MPL-2.0, with third-party code retaining its own license, and that test code without a demonstrated public-domain basis should be treated as MPL-2.0. The official Firefox license linter and Mozilla license policy are referenced below. CLDR 48.2 release data is governed by Unicode terms; Unicode data/software is generally under Unicode License V3, but each generated file's actual input source still needs to be traced before attributing that license.
+
+### 48.3 B1 status decision
+
+B1's archive inventory, Android frontend review, native subsystem research, Firefox capability/RAIN ownership map and B3–B5 disposition research are complete to the representative-source scope recorded in this document. The selected candidate build evidence for SpiderMonkey, WebRender/SWGL and the HTML parser now exists on the exact commits listed above.
+
+**B1 remains DOING, not DONE.** The INSEE build artifact still contains unresolved underlying-source provenance for the 131 unity translation units, generated NSPR configuration and five generated Intl data sources. The source/license audit must map the unity translation units back to their included source files and identify each generated data input/generator before the work plan's source/generator/notice/dependency closure criterion is satisfied.
+
+No Mozilla source has been imported into production RAIN code and no new dependency is approved. N4 Android runtime and N6 render/readback/PFD remain separate runtime feasibility gates; they are not passed by these build results.
+
+### 48.4 Official licensing references
+
+- Mozilla Source Code License Policy: https://www.mozilla.org/en-US/MPL/license-policy/
+- Firefox source license linter: https://source.firefox.dev/docs/code-quality/lint/linters/license.html
+- Unicode CLDR 48.2 release: https://cldr.unicode.org/index/downloads
+- Unicode licensing policy: https://unicode.org/policies/licensing_policy.html
+
+
+### 48.5 Run #63 source audit correction — supersedes stale counts in §§48.2–48.3
+
+Native Engine Feasibility Run #63 (48900659012) completed SUCCESS on commit c0db9fe9fe33aa6221666e98828e37cfbd5e1fa3; artifact 16584082416 was downloaded and inspected.
+
+- Compile inventory: 2,764 source entries, zero UNKNOWN/REVIEW source classifications, 131 GENERATED/REVIEW Unity wrappers, 67 Cargo dependencies, zero undeclared Cargo licenses and zero Cargo license-file review entries.
+- Unity provenance maps 131 translation units to 713 unique underlying source files with SHA-256 hashes and zero unresolved includes. The two NSPR configuration headers are checked-in Mozilla source stubs, not generated headers.
+- Generated Intl now has 16 per-input records with SHA-256, source path/URL and license/notice evidence. MeasureUnit, NumberingSystems and TimeZoneData reproduced exactly in Run #63.
+- Locale did not reproduce in Run #63 because the audit inferred CLDR major version 48 from ICU metadata while the pinned generated file specifies CLDR 48.2. The audit script now passes CLDR 48.2 explicitly; Run #64 is verifying this correction.
+- SIX ISO 4217 XML remains UNRESOLVED/REVIEW and is explicitly excluded from RAIN production source reuse and redistribution. The feasibility build is not approved for distribution. The generated currency output is not reproduced by the audit and must not be treated as licensed. This remains a known exclusion for future production adoption, not a cleared license.
+- The earlier 76 unknown / 133 generated count in §48.2 is superseded by Run #63; the 131 Unity wrappers are now mapped to their constituent source files.
+
+**B1 status remains DOING pending Run #64 verification and the final documented disposition of the excluded currency data.** N4, N6 and N9 remain separate gates; no production source import or B6 implementation is authorized.
+
+
+## 49. B1 final closure — Native Engine Feasibility Run #64 (2026-12-12)
+
+**B1 status: DONE — research matrix and source-reuse disposition closed.**
+
+### 49.1 Run #64 verified evidence
+
+Native Engine Feasibility Run `48902929671` completed SUCCESS on commit `a4ec3f1cfcc6a6c03d870b81f03d28e0835bd4a1`; artifact `16585726688` was downloaded and inspected.
+
+- Android ARM64 SpiderMonkey build and RAIN-owned JSAPI embedder compile passed. No Android device runtime test is claimed.
+- 2,764 compiled-source entries; zero unknown source classifications. 131 generated Unity translation units map to 713 unique underlying source files with SHA-256 provenance and zero unresolved includes.
+- The 67-crate Rust closure has zero undeclared license expressions and zero license-file review entries; no Glean/Gecko crates are in the jsrust closure.
+- Generated Intl provenance has 16 hashed input records. The corrected CLDR 48.2 Locale and IANA tzdata outputs reproduce exactly. Run #64 SUCCESS confirms the audit's fail-on-mismatch rule passed for every non-excluded generated output.
+- SIX ISO-4217 is the single intentionally excluded input, not a successful reproduction or cleared license.
+
+### 49.2 Binding source-reuse disposition
+
+SIX Group ISO-4217 List One XML has no confirmed explicit redistribution grant in the reviewed evidence. RAIN rejects this input and its generated currency output for production source reuse and redistribution unless written permission is obtained or a separately researched and approved licensed replacement is provided. Do not silently substitute CLDR or change currency semantics. The Run #64 feasibility binary/artifact contains the upstream generated currency data and is evidence-only; it must not be shipped, published or redistributed.
+
+This is a completed accept/reject decision, not a legal clearance. No Mozilla source or third-party dependency is imported/approved by B1.
+
+### 49.3 B1 completion checklist
+
+- [x] Archive/container inventory and Android frontend/native-engine separation documented.
+- [x] All 14 research-matrix subsystem areas have representative source/test references, official documentation, RAIN ownership decisions and explicit residual unknowns.
+- [x] Firefox feature inventory and module ownership classification recorded.
+- [x] Candidate source/dependency/build/license evidence reviewed to the documented representative scope.
+- [x] Unity amalgamation source provenance and generated Intl per-input provenance audited.
+- [x] Every identified source-reuse issue has a disposition; SIX ISO-4217 is rejected/excluded rather than treated as licensed.
+- [x] No decompiled APK source or Firefox product asset copied into RAIN.
+
+B1 DONE closes research and source disposition only. N4 Android runtime, N6 render/readback/PFD, N9 combined B1/B2 review, B2 architecture acceptance and B6 production integration remain separate gates. No claim of production readiness or Firefox parity is made.

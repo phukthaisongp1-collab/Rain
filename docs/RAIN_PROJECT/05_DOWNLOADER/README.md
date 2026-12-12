@@ -22,3 +22,13 @@ The following records were recovered from the active DEV-04 download queue branc
 - `BRANCH_RESEARCH/SPEC-05B-MPEG-DASH-OFFLINE-IMPLEMENTATION-2026-12-08.md`
 
 Source branch: `feature/DEV-04-central-download-queue-uidt-20261207` (with common DEV-01/02/03 ancestry). Original branches and PR history remain unchanged.
+
+
+## Additional revision and legacy reference records
+
+- BRANCH_RESEARCH/PHASE-6-INTEGRATION-QA-PLAN-OPAQUE-ORIGIN-REVISION.md — later Phase 6 QA plan revision from feature/DEV-04-opaque-origin-mutation-20261208. Preserve alongside the earlier baseline; it does not imply Phase 6 passed.
+- ../90_ARCHIVE/LEGACY_PHASE2_VIDEO_OFFLINE_DOWNLOAD_ADDENDUM.md — historical Phase 2 offline/download addendum.
+- ../90_ARCHIVE/LEGACY_FFMPEG_SOURCE_RELINK_GUIDE.md — historical FFmpeg source relink/licensing workflow reference.
+- ../90_ARCHIVE/LEGACY_DOWNLOADER_REFERENCE_ANALYSIS.md and related TXT reports — static legacy reference material only.
+
+All these records are historical/research evidence. They do not authorize legacy code reuse or change the current Greenfield Core/module boundaries.
