@@ -68,3 +68,14 @@ Do not claim the handoff is current after later code/plan/CI changes until this 
 - Next action: inspect run 48890000698, download its artifact, verify Unity count/source include count/unresolved paths/license distribution, and reconcile any residuals. Do not mark B1 DONE until this evidence is complete.
 - B1/B2 final gate N9 remains blocked; N4 runtime and N6 render/readback/PFD are separate outstanding gates. B6 remains BLOCKED.
 
+
+
+## Latest Browser documentation audit — 2026-12-12
+
+- The current Browser B0–B5 audit snapshot is stored centrally in `04_BROWSER/BROWSER_PLAN_AUDIT_20261212.md`; read the adjacent Browser README for document precedence.
+- Audit source: `audit/browser-b0-b5-20261212`, HEAD `07587b8a8586b7a6c7723d2358debeb2748cbd4c`.
+- B0–B5 are DONE only for their bounded historical/prototype deliverables. Do not label the Browser Engine production-ready.
+- The malformed-CSS test now catches only `CssParseException`, but this audit-branch test correction has not yet been run through CI.
+- N4 remains failed/unresolved on Termux Android 16 (SIGSEGV; root cause not proven); N6 has no successful Android SINGTO render/readback/PFD evidence; N9 and B6 remain blocked.
+- The audit was targeted, not a full repository-wide character-by-character audit. Continue repository-wide document inventory using `14_SOURCE_DOCUMENT_REGISTER.md`; preserve branch/PR history and never force-update/reset branches.
+- PR #109 remains open Draft and unmerged. This refresh updates only its documentation branch; no merge, main update, application source, CI workflow, signing, keystore or release configuration change is authorized or performed.
