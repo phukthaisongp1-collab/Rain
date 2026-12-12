@@ -36,3 +36,12 @@ After a controlled ARM64 Android environment has the diagnostic binary and its m
 The script records ABI, API level, device model/build fingerprint, per-probe stage logs and exit codes. It starts the legacy and corrected probes as separate processes because SpiderMonkey cannot be initialized repeatedly in one process. The corrected sequence must pass; the legacy sequence result is recorded independently as PASS_NO_CRASH_REPRODUCED, SIGSEGV or FAILED_NONZERO.
 
 The current public CI workflow intentionally does not upload the executable or shared libraries. It only builds them in the ephemeral runner and prints hashes/ELF metadata. Therefore no physical-device result is claimed by a CI build alone.
+
+
+## Provenance evidence collection
+
+After the harness is built, the diagnostic-only workflow invokes `collect-provenance.sh`. It attempts to generate the configured Mozilla license disclosure and strict CycloneDX SBOM, records the pinned source tree, inventories NDK license/notice file hashes, hashes the exact NDK libc++ runtime, and captures ELF dependency tables for the executable and matching libraries.
+
+The collector is evidence-only. It does not upload or publish binaries, source, SBOM or license bundles. Its output remains in the ephemeral GitHub Actions runner; only a compact summary is written to the workflow step summary. A successful script commit is not evidence that the collector has run successfully. Check the workflow result for the exact commit before relying on its output.
+
+The generated report set is not yet a retained compliance package. License/provenance clearance and artifact transfer remain blocked until the generated evidence is reviewed, complete notices are retained through an approved route, and separate Owner approval is obtained.
