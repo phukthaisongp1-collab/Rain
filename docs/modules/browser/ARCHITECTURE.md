@@ -2,7 +2,7 @@
 
 - Document: `docs/modules/browser/ARCHITECTURE.md`
 - Status: B2 architecture specification DONE as recorded in §57 (2026-12-12). This closes design only. N3 is build/compile-only DONE; N4 is DOING after the initial Termux smoke failed with SIGSEGV (see `BROWSER_PLAN.md` §109); N5 is build-only DONE; N6 remains TODO; N9 and B6 remain BLOCKED. B3/B4/B5 remain scoped prototypes.
-- Owner decision: 2026-12-10 — RAIN will build its own Browser Engine while selectively reusing audited source components from the official Mozilla Firefox repository; no GeckoView or whole-Gecko embedding.
+- Owner decision: 2026-12-10 — RAIN will build its own Browser Engine. Individually reviewed official Mozilla source components may be evaluated as candidates, but no blanket source import or production dependency is approved; no GeckoView or whole-Gecko embedding.
 - Documentation index/status authority: `README.md`.
 - Related research: `ENGINE_RESEARCH.md` and `SOURCE_REUSE_MANIFEST.md`.
 - Current B3–B5 code is limited to the accepted bootstrap, custom E0/CSS profiles and first static-renderer prototype. No Mozilla source has been imported; these are not claims of Firefox parity.
