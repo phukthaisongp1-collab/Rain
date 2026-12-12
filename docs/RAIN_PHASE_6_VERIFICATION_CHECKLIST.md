@@ -1,88 +1,10 @@
-# RAIN Browser — Phase 6 Consolidated Verification Checklist
+# Document moved to main
 
-- **Branch under test:** `feature/chrome-like-menu-implementation`
-- **Source commit:** `7f55a22f27f9ffd2bb14bc4dc17bff9fc4df448a`
-- **Latest automated CI:** Android Build #702 — PASS (`46339866982`)
-- **Target:** Physical Android device; perform one consolidated acceptance pass after implementation is complete.
-- **Status:** Prepared; physical-device execution has not started.
-- **Rule:** Record actual result, device/OS/WebView version, evidence, and defect ID. Never mark a test passed based on source review or CI alone.
+This file is a historical branch copy and is no longer maintained here.
 
-## Parallel test batches
+The current, authoritative RAIN project documentation is maintained only on the `main` branch.
 
-Run independent batches in parallel where the device and test data permit. Keep destructive/data-clearing tests isolated from session-restoration and saved-content tests.
+Start here:
+https://github.com/phukthaisongp1-collab/Rain/blob/main/docs/RAIN_PROJECT/00_MASTER_INDEX.md
 
-### Batch A — Browser shell, Neon UI, accessibility and responsive layout
-- [ ] A01 Main browser screen matches the approved Neon Kawaii direction; no clipped controls.
-- [ ] A02 Bottom-sheet menu opens/closes, scrolls, and retains approved item order.
-- [ ] A03 Quick Actions enable/disable correctly for navigation state.
-- [ ] A04 Tab overview, Recently Closed Tabs, Tab Groups and all app-owned dialogs use the same visual language.
-- [ ] A05 Bookmarks, History, Downloads, Saved Pages, Settings, Protection, Site Information and Site Permissions surfaces are themed and readable.
-- [ ] A06 Private Browsing, Video Library, Video Player and Update Gate app-owned controls are themed.
-- [ ] A07 Check normal and large system font scale, narrow screen, landscape, scrolling and 48dp minimum touch targets.
-- [ ] A08 TalkBack announces each action once with meaningful labels; focus order is logical; focus/pressed/disabled states remain legible.
-- [ ] A09 Android-owned permission dialogs and website-rendered content remain platform/site controlled (not expected to use RAIN theme).
-
-### Batch B — Navigation, redirects, popups and security
-- [ ] B01 Open a normal HTTPS page; address bar and displayed page URL agree.
-- [ ] B02 Trigger a cross-origin redirect/navigation; inspect confirmation prompt.
-- [ ] B03 Choose Stay/Cancel; original page remains visible and address bar remains the last committed URL.
-- [ ] B04 Choose Continue; destination loads and address bar updates only after commit.
-- [ ] B05 Exercise popup/new-window and ad skip flows; ensure blocked destinations do not replace committed URL or session snapshot.
-- [ ] B06 Verify same-origin navigation and normal links are not incorrectly blocked.
-- [ ] B07 Verify HTTPS certificate/site information reflects the current committed page and does not overstate site safety.
-- [ ] B08 Verify supported Camera/Microphone/Location permission grant/revoke and unsupported notifications state.
-- [ ] B09 Check back/forward/reload, malformed URLs, failed loads, offline transition and rapid repeated navigation.
-
-### Batch C — Tabs, session restore, Recently Closed and Tab Groups
-- [ ] C01 Create multiple normal tabs, switch between them, and verify active tab.
-- [ ] C02 Close one tab explicitly; it appears once in Recently Closed and does not reopen in the active session.
-- [ ] C03 Close all unwanted tabs; restart process and verify only the exact still-open tab snapshot returns.
-- [ ] C04 Swipe app from Recents / force-stop and relaunch; verify session restoration and no stale/closed tabs reappear.
-- [ ] C05 Verify active tab, Desktop Mode, and WebView Back/Forward history restore where supported; URL fallback is acceptable when serialized state is rejected.
-- [ ] C06 Verify Private Browsing tabs never enter normal session or Recently Closed.
-- [ ] C07 Create, rename, add/move, remove, ungroup and close a Tab Group.
-- [ ] C08 Close a group; normal tabs are recorded in Recently Closed and empty group metadata is pruned.
-- [ ] C09 Verify group membership survives Activity/process restoration.
-- [ ] C10 Verify Recently Closed cap (10), expiry (30 days), reopen, individual delete and clear actions.
-
-### Batch D — Saved Pages, Downloads, bookmarks, history and clear data
-- [ ] D01 Save an eligible web page; entry appears in Saved Pages and opens offline.
-- [ ] D02 Verify archive embedded resources/rendering on target WebView.
-- [ ] D03 Verify Saved Page viewer cannot navigate away, load network resources, execute JavaScript, or access arbitrary file paths.
-- [ ] D04 Verify ContentProvider is not exported and rejects unknown IDs/paths, non-read modes, query/fragment and directory/mutation access.
-- [ ] D05 Download a file; status/progress/source/type and open action work.
-- [ ] D06 Remove Entry hides only the DownloadManager entry from RAIN list while preserving the file.
-- [ ] D07 Delete File requires confirmation and removes the actual downloaded file.
-- [ ] D08 Cancel an active download requires confirmation and handles partial file cleanup.
-- [ ] D09 Missing/inaccessible completed file state is clear and open/delete actions are safely disabled/handled.
-- [ ] D10 Edit bookmark, rename/create/move folders; verify persistence and duplicate/default-folder protections.
-- [ ] D11 Verify History view and clear history behavior.
-- [ ] D12 Clear selected History/Cache/Cookies/Website Storage categories; confirm cookie warning and verify scope. Keep this batch separate because it destroys test state.
-
-### Batch E — RAIN integrations and platform actions
-- [ ] E01 Share Page opens Android Sharesheet with correct title/URL.
-- [ ] E02 Find in Page counts matches, navigates previous/next and clears highlights on dismissal.
-- [ ] E03 Print Page opens Android print flow or reports unavailable service cleanly.
-- [ ] E04 Verify video detection, Video Downloads, Video Library and playback remain functional.
-- [ ] E05 Verify app update gate and existing settings/search-engine controls still work.
-- [ ] E06 Verify system permission dialogs remain native and app resumes correctly after permission changes.
-
-## Execution record
-
-| Batch | Result | Device / OS / WebView | Evidence / defect IDs | Tester / date |
-|---|---|---|---|---|
-| A — UI/accessibility | Not run | — | — | — |
-| B — Navigation/security | Not run | — | — | — |
-| C — Tabs/session | Not run | — | — | — |
-| D — Data/storage | Not run | — | — | — |
-| E — RAIN integrations | Not run | — | — | — |
-
-## Acceptance and release gate
-
-- [ ] All required cases pass, or each failure has an approved disposition and focused re-check.
-- [ ] No regression in existing security boundaries or data-retention rules.
-- [ ] All high-impact defects fixed and rechecked.
-- [ ] Final verification report attached to project tracker.
-- [ ] CEO explicitly authorizes any PR merge or Official APK/release action separately.
-
-**Constraints:** This checklist does not authorize PR merge, Official APK creation/publication, keystore/signing changes, release workflow changes, or edits to `main`. Translate Page and Reading Mode remain deferred.
+Do not use this branch copy as a current specification, plan, decision, or status source.
