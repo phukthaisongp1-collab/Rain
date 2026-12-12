@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 80 files are present under `docs/RAIN_PROJECT/`.
+- 105 Markdown/MDX/RST/AsciiDoc files are present under `docs/RAIN_PROJECT/` at the latest verified tree snapshot.
 
 ## Important status distinctions
 
@@ -214,3 +214,13 @@ The following table records every branch returned by GitHub at the inventory tim
 | `test/web-message-listener-invalid-origin-regression` | `656e1ecdf6d8f06bf7765a86c0d65a467cb59e44` |
 | `tests/network-policy-regressions` | `9d5636589934a7b96dfa63b789fba0d298baac28` |
 | `work/reenable-auto-update-0.1.6-20261129` | `70cec7ccc0bf8dca0d8531103f04b1e6d9e8a99a` |
+
+
+## Centralization verification — latest tree snapshot
+
+- Verified commit/tree: `69724878a0dc48798d03bb9684a9463bbbb34e41` (subsequent documentation commits may advance this SHA).
+- Recursive tree was not truncated.
+- 105 Markdown-family documents are under `docs/RAIN_PROJECT/`.
+- Five legacy documentation paths remain outside the hub as short redirect/pointer files only: `docs/CORE_PLAN.md`, `docs/RAIN_BROWSER_MASTER_PLAN.md`, `docs/WORK_ORDER_5.md`, `docs/modules/BROWSER_PLAN.md`, `docs/modules/browser/ARCHITECTURE.md`. Their full content is copied into the hub; the root `README.md` links to the Master Index and is intentionally retained.
+- Branch enumeration: 131 refs; recursive trees were enumerated for all 131. Unique dated Downloader and Player/Offline records plus Homepage research/spec were recovered into the hub.
+- Important limitation: enumeration is complete at the branch/path level, but a full semantic/byte-for-byte comparison of every same-path file version across every historical branch has not yet been completed. The register preserves all branch names and HEAD SHAs so any remaining version conflict can be traced. Do not call this semantic deduplication fully closed yet.
