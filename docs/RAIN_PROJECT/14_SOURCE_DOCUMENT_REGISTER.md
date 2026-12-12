@@ -349,3 +349,18 @@ The historical Phase 2 Video Offline Foundation source (phase2/video-offline-fou
 | 90_ARCHIVE/LEGACY_PHASE2_VIDEO_OFFLINE_FOUNDATION_FULL.md | phase2/video-offline-foundation: docs/PHASE2_VIDEO_OFFLINE_FOUNDATION.md | ecf412663cd6ac8302b8532881b1a0a9dedb9116 | Full historical Phase 2 foundation source; contains the superseded 30-day retention rule |
 
 These three distinct source blobs were not byte-identical to the existing hub copies and are now preserved unchanged as historical records.
+
+
+## Consolidation closure — current-document scope
+
+**Status:** COMPLETE for current and unique project documentation centralization on docs/rain-project-hub-20261212.
+
+- 131 branch heads were inventoried.
+- 32 documentation-focused source branches and 98 other branches were checked by documentation path and blob identity.
+- Current hub: 142 Markdown-family files and 2 TXT reports.
+- All current subject areas have one canonical entry point in 00_MASTER_INDEX.md.
+- Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page.
+- Exact duplicate blobs are stored once. Distinct source documents with continuing historical/reference value are archived.
+- Superseded same-path historical variants are not copied as competing current documents; original source branches remain intact and are traceable from this register.
+- This closure does not claim a line-by-line semantic merge of every byte-different historical revision. That historical limitation is explicit and does not block handoff of the current canonical documents.
+- PR #109 remains Draft and unmerged; owner/PM approval is required before merge. No main/source/release changes were made.

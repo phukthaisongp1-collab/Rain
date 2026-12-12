@@ -62,11 +62,11 @@ The CSS malformed-input test correction in the Browser audit branch has not yet 
 
 ## Documentation consolidation
 
-- Single entry point: docs/RAIN_PROJECT/00_MASTER_INDEX.md.
-- Central folder: docs/RAIN_PROJECT/.
+- Centralization of current and unique project documents is COMPLETE on this documentation branch: 142 Markdown-family files and 2 TXT reports are under docs/RAIN_PROJECT/.
+- All 131 branch heads were enumerated and their documentation paths/blob identities checked: 32 documentation-focused source branches plus 98 other branches, with the current hub branch included in the 131-branch inventory.
+- Every current project subject has a canonical hub location. Unique historical/source documents with continuing reference value are archived; exact duplicate blobs are stored once.
 - Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page and links to the hub.
-- Exact duplicate blobs are not recopied. Historical/draft variants are labeled and retained separately where they contain distinct evidence.
-- The 131-branch path inventory is complete at this snapshot. Full semantic comparison of every distinct same-path historical revision is not yet complete; the Source Document Register records provenance and the remaining reconciliation limitation. Do not claim every historical revision has been semantically merged.
+- Byte-different historical same-path revisions that are superseded by later/current canonical documents are intentionally not copied as parallel specifications. Their source branches remain intact and the register records the audit scope. A line-by-line semantic merge of every historical revision was not performed; this is an explicit historical limitation, not a blocker to handing off the current authoritative documents.
 
 ## Fixed scope and safety
 

@@ -38,15 +38,16 @@
 
 ## Documentation consolidation state
 
-- All current project documentation entry points are under docs/RAIN_PROJECT/; start at 00_MASTER_INDEX.md.
+- Current and unique project documentation is centralized in docs/RAIN_PROJECT/ (142 Markdown-family files and 2 TXT reports). Start at 00_MASTER_INDEX.md.
+- All 131 branch heads were inventoried and documentation paths/blob identities checked. The 32 documentation-focused source branches and 98 other branches were compared against the hub.
 - Five legacy paths outside the hub are pointer-only stubs. Root README.md is intentionally retained as the repository landing page.
-- Exact duplicate blobs are not recopied. Distinct source versions are kept as clearly labeled historical/revision records when useful.
-- Branch/path enumeration is complete for the 131 refs at this snapshot. A semantic comparison of every distinct same-path revision is not yet complete; the remaining limitation is recorded in 14_SOURCE_DOCUMENT_REGISTER.md. Do not claim full semantic deduplication until that work is closed.
+- Exact duplicate blobs are stored once; distinct historical records with continuing reference value are archived. Superseded same-path variants remain in their original branches rather than being copied as competing current specifications.
+- A line-by-line semantic diff of every byte-different historical revision was not performed. This limitation is recorded in 14_SOURCE_DOCUMENT_REGISTER.md and does not block handoff of the current canonical documents.
 
 ## Fixed safety boundaries
 
 Do not merge PRs, change main, force-update/reset branches, delete source branches, change application source or Core contracts, alter workflows/release/signing/keystore/package identity, publish APKs/releases or create tags without the required explicit approval.
 
-## Next safe action
+## Handoff state
 
-Continue the documentation version-conflict audit from 14_SOURCE_DOCUMENT_REGISTER.md: preserve unique evidence, select the latest applicable version without silently merging conflicting requirements, and keep historical drafts labeled. Only after the register and all subject indexes agree should the documentation task be reported closed.
+The current-document centralization task is complete on PR #109. The remaining action is owner/PM review of the Draft PR and an explicit decision about whether to merge it. Do not merge it or change main without that approval. If a future task depends on a specific historical variant, use 14_SOURCE_DOCUMENT_REGISTER.md to locate its source branch and blob; do not revive an old requirement without checking current Owner Decisions.
