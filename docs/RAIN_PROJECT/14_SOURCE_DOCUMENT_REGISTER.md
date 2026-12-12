@@ -29,7 +29,7 @@ This register records the source branches used for the initial consolidation. A 
 - Branch: `docs/rain-project-hub-20261212`
 - Base: `main`
 - Status at this snapshot: open Draft, not merged.
-- 142 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the current archive refresh.
+- 157 Markdown-family files and 2 TXT reference reports are present under `docs/RAIN_PROJECT/` after the branch-version archive refresh.
 
 ## Important status distinctions
 
@@ -356,7 +356,7 @@ These three distinct source blobs were not byte-identical to the existing hub co
 **Status:** COMPLETE for current and unique project documentation centralization on docs/rain-project-hub-20261212.
 
 - 131 branch heads were inventoried.
-- 32 documentation-focused source branches and 98 other branches were checked by documentation path and blob identity.
+- 33 documentation-focused source branches and 98 other branches were checked by documentation path and blob identity.
 - Current hub: 142 Markdown-family files and 2 TXT reports.
 - All current subject areas have one canonical entry point in 00_MASTER_INDEX.md.
 - Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page.
@@ -364,3 +364,39 @@ These three distinct source blobs were not byte-identical to the existing hub co
 - Superseded same-path historical variants are not copied as competing current documents; original source branches remain intact and are traceable from this register.
 - This closure does not claim a line-by-line semantic merge of every byte-different historical revision. That historical limitation is explicit and does not block handoff of the current canonical documents.
 - PR #109 remains Draft and unmerged; owner/PM approval is required before merge. No main/source/release changes were made.
+
+
+## Focused document-version comparison — 2026-12-12
+
+The complete branch/path inventory identified **33 documentation-focused branches** within the 131-branch repository inventory. A second content-addressed comparison was run against the current hub tree for all 33 of those branches:
+
+- Documentation-path occurrences compared: **421**.
+- Exact source-blob matches already present in the hub: **322**.
+- Byte-different source occurrences: **99**. These are historical revisions, not 99 separate current requirements.
+- **15 distinct historical/source documents** with continuing reference value were copied unchanged into `90_ARCHIVE/BRANCH_VARIANTS/`. The archive now contains 30 branch-variant snapshots in total.
+- Older same-path variants that are superseded by a later snapshot are not promoted to current specifications. Their source branches and exact HEAD SHAs remain in the complete branch inventory above.
+- The focused comparison is content-addressed/path-level reconciliation. It is not a line-by-line semantic merge of all 99 byte-different occurrences. No historical revision is allowed to override current Owner Decisions or the current Greenfield module plans.
+
+### 15 additional archived source documents
+
+| Central archive path | Source branch | Source path | Source blob SHA | Disposition |
+|---|---|---|---|---|
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN__e3a66f28.md` | `docs/rain-player-maximum-native-playback-plan-2026-12-03` | `docs/RAIN_BROWSER_CHROME_LIKE_MENU_PLAN.md` | `e3a66f280262671596aa630babae53ca57aa369a` | Historical 0.1.7 menu tracker |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC__d2a13cdb.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_BROWSER_CHROME_LIKE_MENU_TECHNICAL_SPEC_DRAFT.md` | `d2a13cdb356d61999c0de1ccbf60498024b71146` | Historical approved-scope technical spec |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_UPDATE_RULES__aa97a523.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_BROWSER_UPDATE_RULES_SIMPLE.md` | `aa97a5231a03c7cf6496f3bfaa5cf6e8d408b4b5` | Historical updater policy; fixed constraints remain in Owner Decisions |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_NEON_CYBERPUNK_UI_SPEC__3e744c35.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_NEON_CYBERPUNK_UI_SPEC.md` | `3e744c35d427de0c938b868ee4e7b9ec080812e3` | Historical UI specification |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_OFFLINE_VIDEO_PLAN__a1f5fa56.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_OFFLINE_VIDEO_PLAN.md` | `a1f5fa567bf17a823c9d113c678ca118c3941dfc` | Historical Offline Video tracker |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC__ff81b476.md` | `docs/rain-player-maximum-native-playback-plan-2026-12-03` | `docs/RAIN_PLAYER_EIGHT_METHOD_PIPELINE_SPEC.md` | `ff81b476b1c44a7f88c75e84e261a096415950a6` | Historical Player pipeline proposal |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_SEARCH_HOMEPAGE_SPEC__0b16f792.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_SEARCH_HOMEPAGE_SPEC.md` | `0b16f792b9424dcaac5aa2d4d132db06ec4c1bec` | Superseded homepage specification |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_VIDEO_PLAYER_SPEC__58bf0e1f.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_VIDEO_PLAYER_SPEC.md` | `58bf0e1f35874f9fb5cd9d4505cdb479f3bae8cd` | Historical Player specification |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_WORKING_RULES_AND_TRACKING__17628d11.md` | `docs/update-approval-and-0.1.8-handoff` | `docs/RAIN_WORKING_RULES_AND_TRACKING.md` | `17628d1119dfa985fd6dd766946e143c620508eb` | Historical working agreement |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_PLAYER_MAXIMUM_NATIVE_PLAYBACK_TRACKER__0c7e4f25.md` | `docs/rain-player-maximum-native-playback-plan-2026-12-03` | `docs/RAIN_PLAYER_MAXIMUM_NATIVE_PLAYBACK_TRACKER.md` | `0c7e4f251b9cfd2593a40fad280e8e994d849602` | Historical Player progress tracker |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_PHASE6_VERIFICATION_CHECKLIST__6105cbd0.md` | `docs/ui-0.1.8-merge-status-2026-12-01` | `docs/RAIN_PHASE_6_VERIFICATION_CHECKLIST.md` | `6105cbd01daf819ad09773c5b1bfbb4b571e2fea` | Historical physical-device acceptance checklist |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_PLAN_V3__80215b5f.md` | `docs/tracker-browser-tabs-pass-20261129` | `docs/RAIN_BROWSER_PLAN_V3.md` | `80215b5f0a0ee2871395eab16a75637315e0b16a` | Superseded legacy product plan |
+| `90_ARCHIVE/BRANCH_VARIANTS/ANDROID_RELEASE_SOURCE_ASSETS_IMPACT_REPORT__678e2bd4.md` | `docs/post-pr87-merge-license-audit-2026-12-02` | `docs/ANDROID_RELEASE_SOURCE_ASSETS_IMPACT_REPORT_2026-12-02.md` | `678e2bd4197fef9019cfd2a9cfd46ad6bf4d35eb` | Historical release/source-assets impact assessment |
+| `90_ARCHIVE/BRANCH_VARIANTS/PHASE2_VIDEO_OFFLINE_DOWNLOAD_EXECUTION__94c45fb0.md` | `docs/replace-main-plan-with-approved-baseline` | `docs/PHASE2_VIDEO_OFFLINE_DOWNLOAD_EXECUTION.md` | `94c45fb03edb3b47ab874230b8b83de9efd9b872` | Historical Phase 2 execution plan |
+| `90_ARCHIVE/BRANCH_VARIANTS/RAIN_BROWSER_PLAN_V3_2__d8792da1.md` | `docs/phase-1-6-replan` | `docs/RAIN_BROWSER_PLAN_V3.md` | `d8792da1d79ab9b94e4cb203b60a33abb46dd919` | Superseded v3.2 product plan |
+
+### Current Browser document precedence
+
+The `docs/browser-documentation-realignment-20261212` branch was also compared. Its Browser plan, Browser README and project handoff are earlier snapshots than the corresponding `audit/browser-b0-b5-20261212` documents. The audit branch commit is dated 2026-12-12 06:12:00Z, after the alignment branch's 06:10:05Z handoff update, and contains the additional malformed-CSS test correction note. The hub therefore retains the audit-branch Browser plan/handoff/index snapshots as the later source. The CSS test correction remains explicitly unvalidated by CI.
