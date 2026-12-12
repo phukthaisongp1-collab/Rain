@@ -454,3 +454,5 @@ Accepted decisions:
 **Implementation status: NOT STARTED.** No Browser/Downloader source implementation, byte transport implementation, runtime test, native dependency integration or production acceptance is claimed. Numeric resource and retry/concurrency limits remain engineering measurement tasks. B6 N4/N6/N9 gates remain mandatory for native runtime work.
 
 No PR was merged or closed. No source/build/manifest/workflow/signing/updater/release change was made as part of this B2 closeout.
+
+**Historical note:** Sections 14.1–14.4 record the sequence of B2 work before Owner approval. Their earlier ACTIVE / decision-review wording is historical and is superseded by the final acceptance in §14.5.
