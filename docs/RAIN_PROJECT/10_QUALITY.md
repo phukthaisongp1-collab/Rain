@@ -392,3 +392,57 @@ The following stable test IDs are proposed so later implementation evidence can 
 | B2-CONTRACT-020 | Android transport | Actual selected same/cross-process transport passes cancellation, backpressure, process-death and leak tests on Android |
 
 Tests B2-CONTRACT-015 and -020 require Android runtime evidence; JVM mocks alone are insufficient. These IDs are proposed test names and are not evidence of implementation or passing status.
+
+### 14.5 B2 contract-to-test traceability matrix
+
+The contract definitions and ownership matrix are in `04_BROWSER.md` §§16.18–16.22. The following IDs extend the proposed B2-CONTRACT catalog with stable threat-test IDs. These IDs define required tests; they are not evidence that tests have been implemented or passed.
+
+**Security / abuse test IDs**
+
+| Test ID | Threat area | Minimum assertion |
+|---|---|---|
+| B2-SEC-001 | Forged/replayed handle | Guessed, replayed or wrong-caller handle is rejected; no bytes or authority returned |
+| B2-SEC-002 | Stale page/navigation | Navigation, tab close, page teardown, permission revoke or renderer restart invalidates old handles and late callbacks |
+| B2-SEC-003 | Redirect/origin boundary | Every redirect hop is checked; cross-origin credentials are never forwarded; default-denied redirect is rejected |
+| B2-SEC-004 | SSRF/private destination | Loopback, private, link-local, disallowed schemes and DNS-rebinding destinations are blocked by Browser network authority |
+| B2-SEC-005 | Manifest child abuse | Cross-origin/private, cyclic, malformed, excessive-depth/count or oversized child resources are rejected within bounded work |
+| B2-SEC-006 | Secret leakage | Sentinel URL query, Cookie, Authorization, Token, Referer and raw headers are absent from Core payloads, logs, errors, notifications and crash metadata |
+| B2-SEC-007 | Renderer-forged observation | Renderer cannot mint arbitrary authorized source handles or bypass Host provenance checks |
+| B2-SEC-008 | Contract/IPC abuse | Wrong version, unknown operation/enum, malformed/oversized payload, event flood and slow consumer fail closed with bounded resources |
+| B2-SEC-009 | Range/resume substitution | Wrong validator, changed source, invalid 206/Content-Range, unexpected 200 or truncated response never appends unverified bytes |
+| B2-SEC-010 | Queue race/duplicate | Duplicate enqueue is idempotent; stale callbacks and pause/cancel/complete races cannot overwrite newer intent |
+| B2-SEC-011 | Storage path safety | Traversal, encoded separators, collision and symlink substitution cannot escape app-owned storage |
+| B2-SEC-012 | Content validation | MIME spoof, malformed container, truncated file, digest mismatch and parser exhaustion never produce READY |
+| B2-SEC-013 | Storage exhaustion | Disk-full/quota failure at write/commit boundaries leaves no READY asset and recovers without corrupt append |
+| B2-SEC-014 | Asset authorization | Guessed ID, non-READY asset, revoked provider or unauthorized consumer cannot obtain asset bytes |
+| B2-SEC-015 | Lease/resource lifecycle | Cancellation, repeated close, consumer/provider death and timeout close streams/descriptors without leaks |
+
+**Contract-family coverage**
+
+| Contract family | Required contract tests | Required security tests | Evidence scope |
+|---|---|---|---|
+| `MediaCandidateObservedV1` | B2-CONTRACT-003, -004, -005, -006, -010, -014 | B2-SEC-001, -002, -006, -007, -008 | Schema/serialization and Browser navigation/renderer lifecycle tests |
+| Core generic capability registry/invocation | B2-CONTRACT-001, -002, -006, -008, -009, -014, -019 | B2-SEC-006, -008 | Provider compatibility, correlation, deadline, cancellation and replacement tests |
+| `inspectSource` | B2-CONTRACT-002, -003, -004, -005, -010, -013, -014 | B2-SEC-001, -002, -006, -007 | Browser authority and handle-scope tests |
+| `openSource` / ByteSourceLease | B2-CONTRACT-003, -008, -009, -011, -012, -015, -016, -020 | B2-SEC-003, -004, -006, -009, -015 | Provider + actual Android byte-transport lifecycle/integrity tests |
+| `revalidateSource` | B2-CONTRACT-004, -005, -011, -012, -013 | B2-SEC-001, -002, -003, -009 | Source-generation, permission, validator and resume tests |
+| `enumerateChildSources` | B2-CONTRACT-003, -004, -005, -017 | B2-SEC-004, -005, -006 | Approved manifest subset only; no support claim before end-to-end evidence |
+| `releaseSource` / lease close | B2-CONTRACT-008, -009, -015, -020 | B2-SEC-015 | Idempotent close, cancellation, provider/consumer death and leak tests |
+| Candidate aggregation / selection / confirmation | B2-CONTRACT-006, -007, -008 | B2-SEC-002, -010 | User-action and repository idempotency; no enqueue before confirmation |
+| Queue / transfer / staging / validation | B2-CONTRACT-007, -008, -011, -012, -013, -015, -016 | B2-SEC-009, -010, -011, -012, -013 | Transactional state machine, range integrity, crash recovery and storage tests |
+| Validated asset provider / Player access | B2-CONTRACT-009, -015, -018, -020 | B2-SEC-014, -015 | READY atomicity, caller authorization, read-only lease and deletion coordination |
+| Offline explicit-save handoff | B2-CONTRACT-003, -008, -018 | B2-SEC-006, -014, -015 | Explicit action, ownership, retention and lease tests |
+
+**Evidence bundle required for B2 implementation authorization**
+
+- Accepted architecture/ownership decisions and exact contract version/schema.
+- Process map identifying Browser Host, Renderer, Core and Downloader process placement.
+- Selected byte transport with Android lifecycle/backpressure/cancellation/death tests.
+- Private-browsing persistence decision and asset repository/Player/Offline ownership decision.
+- Approved retry/concurrency bounds and explicit manifest/HLS scope or deferral.
+- Threat-to-test mapping, test implementation references, exact source SHA, environment/device, command, result and retained artifacts.
+- Security review confirming no secrets or raw request metadata cross Core/logging boundaries.
+
+JVM unit tests and mocks can establish pure schema/state-machine rules, but cannot replace Android evidence for the selected Binder/PFD or in-process transport lifecycle. No B2 test is marked PASS by this catalog alone.
+
+**B2 gate interpretation:** documentation and traceability artifacts may be prepared while B2 is ACTIVE. B2 COMPLETE requires explicit Owner resolution of the six decisions in `04_BROWSER.md` §16.17 and acceptance of the architecture. Implementation remains NOT STARTED until that gate is satisfied.
