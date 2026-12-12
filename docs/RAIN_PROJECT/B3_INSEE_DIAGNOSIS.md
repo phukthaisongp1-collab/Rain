@@ -55,7 +55,7 @@ Every major operation emits a flushed stage marker. Context/global/realm work is
 |---|---|---|
 | B3-NATIVE-001 | PARTIAL | Exact source revision and toolchain pins are in workflow; tested runtime device remains unknown |
 | B3-NATIVE-002 | OPEN | Build scope excludes SIX data; complete source/license/notice closure is still required |
-| B3-NATIVE-003 | PENDING | Exact-commit ARM64 build workflow started |
+| B3-NATIVE-003 | QUEUED | Workflow run 49025351602 at source SHA 138114eef05544d9f825945df3a96a3c06a3c220 is queued |
 | B3-NATIVE-004 | PENDING | Link and ELF metadata are emitted only after successful build |
 | B3-INSEE-001 | IMPLEMENTED / NOT RUN | Dedicated owner thread and same-thread context lifecycle in harness |
 | B3-INSEE-002 | NOT RUN | Physical Android runtime not executed |
@@ -63,7 +63,7 @@ Every major operation emits a flushed stage marker. Context/global/realm work is
 | B3-INSEE-004 | NOT RUN | Fixed local script awaits device execution |
 | B3-INSEE-007 | OPEN | Root-cause hypothesis identified; symbolized Android crash stack and runtime comparison not yet captured |
 
-The latest GitHub Actions build run is linked from the branch's workflow history. Its compile result must be recorded against the exact head SHA before B3-NATIVE-003 can be marked PASS.
+GitHub Actions run 49025351602 is queued at source SHA 138114eef05544d9f825945df3a96a3c06a3c220: https://github.com/phukthaisongp1-collab/Rain/actions/runs/49025351602. The build result must be recorded against this exact SHA before B3-NATIVE-003 can be marked PASS.
 
 ## 5. Runtime execution boundary
 
