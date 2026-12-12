@@ -1,27 +1,10 @@
-# RAIN Browser
+# Document moved to main
 
-## เอกสารหลักของโครงการ
+This file is a historical branch copy and is no longer maintained here.
 
-[RAIN Browser 1.0.0 — แผนพัฒนาโครงการ](docs/RAIN_BROWSER_MASTER_PLAN.md)
+The current, authoritative RAIN project documentation is maintained only on the `main` branch.
 
-เอกสารนี้เป็นแผนหลักฉบับย่อของ RAIN Greenfield Rewrite โดยมีเป้าหมายสร้าง RAIN HUB เพื่อเชื่อมต่อและจัดการโมดูลทั้งหมด
+Start here:
+https://github.com/phukthaisongp1-collab/Rain/blob/main/docs/RAIN_PROJECT/00_MASTER_INDEX.md
 
-**สถานะโครงการ:** Phase 3 — กำลังสร้าง HUB Foundation  
-**เป้าหมาย:** RAIN 1.0.0
-
-## หลักการทำงาน
-
-- Developer ตัดสินใจรายละเอียดทางเทคนิคและดำเนินงานตามเป้าหมายของโครงการ
-- สร้าง HUB และ Core ให้เป็นศูนย์กลางเชื่อมต่อโมดูล
-- แต่ละโมดูลแยกความรับผิดชอบและสื่อสารผ่าน Contracts
-- แต่ละโมดูลดูแลข้อมูลและไฟล์ของตัวเอง โดยไม่ต้องพึ่งคลังข้อมูลกลาง
-- จัดทำเอกสารเฉพาะที่จำเป็นต่อการพัฒนางานถัดไป ไม่สร้างขั้นตอนเอกสารเกินจำเป็น
-- รักษาความสามารถในการติดตั้งอัปเดตทับแอปเดิม
-
-## ข้อกำหนดที่ต้องรักษา
-
-- ห้ามเปลี่ยน Application ID, Android Keystore, Signing Certificate หรือ Release Workflow
-- ห้าม Merge PR เอง
-- ห้ามเผยแพร่ Official APK เอง
-- ห้ามลบหรือ Reset ข้อมูลผู้ใช้โดยไม่ได้รับอนุญาต
-- ต้องเก็บรักษา License และ Copyright Notices ของ Third-party dependencies
+Do not use this branch copy as a current specification, plan, decision, or status source.
