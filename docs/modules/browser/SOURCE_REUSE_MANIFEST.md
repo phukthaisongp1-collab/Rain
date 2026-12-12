@@ -5,7 +5,7 @@
 - Pinned source snapshot: `931381b1133c7a436c9a9c63fb8d6fd100f65b51`
 - Audit date: 2026-12-11 (status reconciled 2026-12-12)
 - Documentation index/status authority: `README.md`
-- Owner direction: selectively reuse/adapt reviewed source from the official Mozilla repository; do not embed GeckoView, complete Gecko/libxul, Fenix, Android WebView, decompiled APK code or Firefox product assets.
+- Owner direction: selectively evaluate official Mozilla source components as candidates; each proposed adoption requires its own technical, provenance, license, dependency, security and integration review plus explicit approval. Do not embed GeckoView, complete Gecko/libxul, Fenix, Android WebView, decompiled APK code or Firefox product assets.
 - Blob SHAs below identify the exact files inspected at the pinned commit. They are not a statement that every file in a subsystem has been audited.
 
 **Status authority (2026-12-12):** The dated audit sections below preserve point-in-time evidence and may contain historical gate statuses. The current B1/B2 state is defined by the header and §18: B1 research/disposition DONE; B2 architecture specification DONE; N4 entry smoke failed and remains open; N6 remains open; N9/B6 are blocked. For current phase status, use `BROWSER_PLAN.md` and `README.md`; do not infer current status from an older dated subsection.
