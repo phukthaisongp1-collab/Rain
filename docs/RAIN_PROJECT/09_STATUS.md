@@ -187,3 +187,60 @@ B6 ห้ามเริ่มก่อน N9 ผ่านและ Owner ยอ
 
 ### Safety
 ไม่มีการ merge/close PR, delete branch, force-push, reset หรือเปลี่ยน release/signing configuration ในการ cleanup รอบนี้
+
+
+## 9. Final update — legacy branch document pointers, 2026-12-12
+
+ผลการเก็บกวาดรอบนี้ขยายจากเอกสาร Branch โดยตรงไปยังเอกสารที่อยู่ใน Feature/Legacy branches ด้วย โดยแก้เฉพาะไฟล์ Markdown/README ที่ตรวจพบจาก diff เท่านั้น:
+
+- เปลี่ยนเนื้อหาเอกสารเก่าเป็นข้อความชี้ทางไปยัง `main/docs/RAIN_PROJECT/00_MASTER_INDEX.md` จำนวน **227 ไฟล์**
+- ครอบคลุม **59 Branch**: กลุ่ม `docs/` 26 Branch และกลุ่มชื่ออื่นที่มี docs/README changes 33 Branch
+- เนื้อหาเดิมยังอยู่ใน Git history ของแต่ละ Branch; ไม่มีการ rewrite history
+- ไม่มี Source Code, Gradle, Manifest, Workflow, CI Script, Signing, Keystore, Updater หรือ Release configuration ถูกแก้ไขในงาน pointer cleanup นี้
+
+### 9.1 Non-`docs/` branches ที่เปลี่ยนเอกสารเป็น pointer แล้ว
+
+- `audit/browser-b0-b5-20261212`
+- `ci/native-feasibility-validation`
+- `feature/browser-css-engine`
+- `feature/browser-css-engine-attempt-log`
+- `feature/browser-firefox-parity`
+- `feature/browser-layout-renderer`
+- `feature/browser-native-feasibility`
+- `adhoc/phase4-instrumentation-20261207`
+- `feature/DEV-01-detection-download-integration-20261206-v2`
+- `feature/DEV-01-detection-download-integration-20261206`
+- `feature/DEV-03-hls-engine-improvements-20261207`
+- `feature/DEV-04-central-download-queue-uidt-20261207`
+- `feature/DEV-04-opaque-origin-mutation-20261208`
+- `backup/rain-search-homepage-before-base-sync`
+- `design/neon-kawaii-visual-refresh-0.1.7`
+- `feature/day40-45-network-controls`
+- `feature/ui-reference-match-0.1.8`
+- `fix/android16-smoke-process-detection-20261201`
+- `fix/google-search-homepage-0.1.7-20261201`
+- `fix/player-fullscreen-handoff-0.1.8`
+- `fix/private-multiprocess-instrumentation`
+- `phase1/product-requirements-draft-20261208`
+- `phase2/day8-real-site-feasibility-probe`
+- `phase2/day19-30-video-library`
+- `phase2/download-manager-emulator-probe`
+- `phase2/download-manager-emulator-probe-final`
+- `phase2/video-foundation-clean`
+- `phase2/video-library-persistence`
+- `phase2/video-library-ui`
+- `phase2/video-offline-day17`
+- `phase2/video-offline-foundation`
+- `phase2/video-offline-preparation`
+- `plan/phase1-days32-60-schedule`
+
+### 9.2 Branches intentionally not changed
+
+- Open PR heads remain untouched: #96, #99, #102, #103, #104, #105, #106.
+- `docs/all-video-downloader-reference` (#96) and `docs/download-system-repair-roadmap-20261206` (#99) remain unchanged while their PRs are open.
+- `phase0/initialization-audit-20261208` (#102) remains unchanged while its PR is open.
+- `docs/browser-documentation-realignment-20261212` and `docs/project-continuity-system-20261211` remain unchanged because they contain mixed source/build/workflow and continuity/research content that needs separate review.
+- `docs/new-master-plan-and-update-process`, `docs/plan-supplement-project-overview`, and `docs/pre-update-readiness-2026-12-04` are behind main with zero commits ahead; no new commit was created on these stale refs.
+- `feature/core-build` (#105) and other open-PR source branches were not modified.
+
+**สถานะ:** งานเปลี่ยนเอกสารเก่าที่ตรวจพบใน 59 Branch เสร็จแล้วตามขอบเขตข้างต้น แต่ยังไม่ถือว่าลบ Branch หรือปิด PR เสร็จ และ Branch ที่ระบุใน 9.2 ยังคงเป็นข้อยกเว้นโดยเจตนา
