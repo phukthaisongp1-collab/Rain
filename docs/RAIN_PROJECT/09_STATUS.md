@@ -1,28 +1,108 @@
-# RAIN — สถานะงานปัจจุบัน
+# RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
-**Snapshot:** 2026-12-12  
-สถานะนี้แยก research, prototype, build, runtime, integration และ physical-device acceptance ออกจากกัน
+**ตรวจสอบล่าสุด:** 2026-12-12  
+**Main HEAD:** `e7b52aeec26a75fa71d400a8c9fc36aeec05b912`  
+**Repository:** `phukthaisongp1-collab/Rain`
 
-## 1. Project overview
+เอกสารนี้เป็นสถานะปัจจุบันที่ตรวจจาก GitHub จริง แยกเอกสารหลัก, Branch, PR, source code, CI และ acceptance ออกจากกัน
+
+## 1. สถานะเอกสารหลักบน main
+
+<badge>CANONICAL DOCS — MAIN</badge>
+
+| รายการ | สถานะ | หลักฐาน |
+|---|---|---|
+| เอกสารหลัก | COMPLETE | `docs/RAIN_PROJECT/` มี 11 ไฟล์ |
+| README | COMPLETE | ชี้ไป Master Index |
+| Owner Decisions | COMPLETE | บันทึก MAIN ONLY และข้อห้าม |
+| Compatibility pointers | COMPLETE | 5 ไฟล์เดิมชี้กลับเอกสารหลัก |
+| Internal links | PASS (ก่อน merge #109) | ตรวจลิงก์ Markdown 17 ไฟล์ ไม่มี broken internal links |
+| PR #109 | MERGED | Main commit `e7b52aeec26a75fa71d400a8c9fc36aeec05b912` |
+| Source/build/release files | UNCHANGED BY DOCS PR #109 | PR #109 เป็นเอกสารเท่านั้น |
+
+ไฟล์หลัก 11 ไฟล์:
+- `00_MASTER_INDEX.md`
+- `01_PROJECT.md`
+- `02_DECISIONS.md`
+- `03_CORE.md`
+- `04_BROWSER.md`
+- `05_DOWNLOADER.md`
+- `06_PLAYER_OFFLINE.md`
+- `07_UI_UX.md`
+- `08_RELEASE_SECURITY.md`
+- `09_STATUS.md`
+- `10_QUALITY.md`
+
+Compatibility pointers 5 ไฟล์:
+- `docs/CORE_PLAN.md`
+- `docs/WORK_ORDER_5.md`
+- `docs/RAIN_BROWSER_MASTER_PLAN.md`
+- `docs/modules/BROWSER_PLAN.md`
+- `docs/modules/browser/ARCHITECTURE.md`
+
+## 2. ผลตรวจ Branch ทั้ง Repository
+
+ตรวจ Branch ได้ 131 รายการจาก GitHub branch search: หน้าแรก 100 และหน้าถัดไป 31 รายการ พบ Branch prefix `docs/` จำนวน 33 รายการ
+
+### 2.1 Documentation-prefixed branches
+
+| กลุ่ม | Branch | ผลตรวจ / การจัดการ |
+|---|---|---|
+| Hub ที่ merge แล้ว | `docs/rain-project-hub-20261212` | เนื้อหาถูกรวมเข้า main ผ่าน PR #109 แล้ว; ref ยังอยู่; ห้ามถือเป็นแหล่งเอกสารปัจจุบัน |
+| มี source/build/workflow ปะปน | `docs/browser-documentation-realignment-20261212`, `docs/project-continuity-system-20261211` | ไม่ใช่ documentation-only; พบการเปลี่ยน Android source, tests, Gradle/manifest และ workflow; ห้ามลบเหมารวม |
+| ไม่มี commit ใหม่เหนือ main | `docs/new-master-plan-and-update-process`, `docs/plan-supplement-project-overview`, `docs/pre-update-readiness-2026-12-04` | Git compare รายงาน ahead 0; stale/behind |
+| เอกสาร legacy/แผนเดิม | `docs/align-video-improvements-and-release-mode-20261129`, `docs/chrome-like-menu-project-plan`, `docs/explicit-post-update-device-acceptance`, `docs/fix-day34-day39-schedule`, `docs/improvement-1-video-fit-fill`, `docs/phase1-final-review-and-device-checklist`, `docs/phase2-video-offline-download`, `docs/phase-1-6-replan`, `docs/private-browsing-phase2-m0-m4-plan`, `docs/private-browsing-phase2-plan`, `docs/private-browsing-rebuild-plan`, `docs/project-handoff-status-0.1.7-2026-12-01`, `docs/rain-homepage-redesign-spec`, `docs/rain-player-eight-method-pipeline`, `docs/rain-player-maximum-native-playback-plan-2026-12-03`, `docs/record-pr79-build874-20261201`, `docs/replace-main-plan-with-approved-baseline`, `docs/report-pr85-ui-2026-12-01`, `docs/tracker-browser-tabs-pass-20261129`, `docs/ui-0.1.8-merge-status-2026-12-01`, `docs/update-approval-and-0.1.8-handoff`, `docs/update-policy-auto-update-20261129`, `docs/full-potential-download-master-plan`, `docs/download-system-repair-roadmap-20261206`, `docs/all-video-downloader-reference`, `docs/post-pr87-merge-license-audit-2026-12-02`, `docs/record-pr78-build874-20261201` | มีเอกสารเก่าหรือ revision ที่ diverge จาก main; ไม่ใช่ source of truth ปัจจุบัน; ใช้เป็น historical evidence เท่านั้นเมื่อมีเหตุผล |
+ 
+### 2.2 ข้อสรุปเรื่อง Branch
+
+- การมี prefix `docs/` ไม่ได้พิสูจน์ว่า Branch นั้นมีแต่เอกสาร; ต้องดู changed files ก่อนทุกครั้ง
+- Branch ที่มี source, tests, build หรือ workflow ห้ามลบในงานจัดเอกสาร
+- Branch ที่มี PR เปิดอยู่ต้องเก็บไว้จนกว่าจะตัดสินใจ PR นั้นโดยเฉพาะ
+- Branch ที่ merge แล้วหรือ stale อาจเก็บเป็น Git history ได้ แต่ห้ามใช้อ้างอิง requirement ปัจจุบัน
+- เครื่องมือ GitHub ที่ใช้ตรวจรอบนี้ไม่มี branch/ref delete operation จึงยังไม่ได้ลบ Branch ใด; ห้ามรายงานว่าลบแล้ว
+- ไม่ force-push, reset, rewrite หรือย้าย ref เพื่อทำให้ Branch ดูเหมือนสะอาด
+
+## 3. Pull Requests ที่ตรวจพบ
+
+### 3.1 Open PR — คงไว้ ไม่ปิดหรือ merge อัตโนมัติ
+
+| PR | หัวข้อ | ประเภท | สถานะ/การดำเนินการ |
+|---|---|---|---|
+| #96 | All Video Downloader reference research | Research docs | Open; ต้องพิจารณาความเป็น legacy ก่อนปิด |
+| #99 | Download repair roadmap, architecture and phase specs | Legacy download plan/specs | Open; แยกจาก Greenfield Downloader ปัจจุบัน |
+| #102 | Phase 0 initialization and legacy baseline audit | Baseline docs | Open; เก็บเป็นหลักฐาน baseline จนกว่าจะยืนยันว่าถูกย้ายสาระครบ |
+| #103 | RAIN HUB and module contracts | Source + docs | Open; ห้ามปิด/merge โดยงานเอกสาร |
+| #104 | Remove legacy feature implementation | Source | Open Draft; fixed constraints และ CI ต้องตรวจแยก |
+| #105 | Core build S1–S9 | Source/build/workflow | Open Draft; ห้าม merge โดยงานเอกสาร |
+| #106 | Integrate Core S1–S9 | Source/build/workflow | Open Draft; ห้าม merge โดยงานเอกสาร |
+
+### 3.2 Merged PR
+
+- PR #109 — `docs: rebuild RAIN project documentation into concise canonical set`
+- สถานะ: MERGED
+- Main commit: `e7b52aeec26a75fa71d400a8c9fc36aeec05b912`
+- เอกสารหลัก 11 ไฟล์และ pointer files อยู่บน main แล้ว
+- PR นี้ไม่ได้แก้ application source, build, signing, updater หรือ release workflow
+
+## 4. สถานะระบบพัฒนา
 
 | Workstream | สถานะ | ข้อเท็จจริง |
 |---|---|---|
-| Documentation rebuild | COMPLETE ON DOCUMENTATION BRANCH | สร้างเอกสารหลัก 11 ฉบับและนำเอกสาร/สำเนาส่วนเกิน 158 ไฟล์ออกจาก Hub แล้ว; PR #109 ยัง Draft/Unmerged |
-| Core | S1–S9 reported DONE on feature/integration branches | PR #105/#106 ยัง Draft/Unmerged; ไม่ถือว่าเข้า main |
+| Core | S1–S9 reported DONE on feature/integration branches | PR #105/#106 ยัง Open Draft; ไม่ถือว่าเข้า main |
 | Browser B0–B2 | DONE ตาม scope | Research และ architecture specification |
-| Browser B3–B5 | DONE — prototype only | ไม่ใช่ production browser engine |
+| Browser B3–B5 | Prototype only | ยังไม่ใช่ production browser engine |
 | INSEE N3 | PASS — build/compile only | ARM64 SpiderMonkey + JSAPI harness compile/link |
-| INSEE N4 | FAILED / OPEN | Termux Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
+| INSEE N4 | FAILED / OPEN | Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
 | SINGTO N5 | PASS — build only | WebRender/SWGL ARM64 build/feature closure |
 | SINGTO N6 | NOT PASSED | ยังไม่มี Android render/readback/PFD round-trip ที่ผ่าน |
 | HTML parser N7 | PASS — test only | 8,896 html5lib cases; ไม่ใช่ production integration |
 | Browser N9 / B6 | BLOCKED | ต้องแก้ N4 และผ่าน N6 ก่อน |
 | Downloader | SPEC / RESEARCH | Greenfield implementation ยังไม่เสร็จ |
-| Player / Offline | LEGACY REFERENCE | ยังไม่ยืนยัน Greenfield module integration |
+| Player / Offline | LEGACY REFERENCE | Greenfield module integration ยังไม่ยืนยัน |
 | Homepage / UI | SPEC / LEGACY IMPLEMENTATION REFERENCE | ต้องผูกกับ Greenfield UI; device acceptance แยก |
 | Release / Update | FIXED CONSTRAINTS | ไม่มีการอนุมัติเปลี่ยน signing/release จากงานเอกสาร |
 
-## 2. Browser — next critical path
+## 5. Browser — critical path
 
 1. Root-cause analysis และแก้ N4
 2. ทำ N6 Android render/readback/PFD integration
@@ -31,28 +111,20 @@
 5. ขอ Owner acceptance
 6. จึงพิจารณาเปิด B6
 
-B6 ยังห้ามเริ่มก่อน N9 ผ่านและ Owner ยอมรับ
+B6 ห้ามเริ่มก่อน N9 ผ่านและ Owner ยอมรับ
 
-## 3. Core branches / PR
+## 6. Known limitations / งานค้าง
 
-- PR #105 — Core build branch, Draft / Unmerged
-- PR #106 — Core integration branch, Draft / Unmerged
-- Debug modules A–D เป็น test scaffolding เท่านั้น
-- ห้ามสรุปว่า Core implementation รวมเข้า main แล้วโดยไม่มีการตรวจ main ปัจจุบัน
-
-## 4. Documentation PR
-
-- PR #109 — Draft / Open / Unmerged; latest documentation commit must be reviewed before any merge
-- Branch: `docs/rain-project-hub-20261212`
-- Base: `main`
-- เอกสารชุดใหม่กำลังแทนที่สำเนาเดิมใน branch นี้เท่านั้น
-- ไม่มีการ merge หรือแก้ main ในงานนี้
-
-## 5. Known limitations
-
+- ยังไม่ได้ลบ Branch ใดจาก GitHub
+- ยังไม่ได้ปิด PR #96/#99/#102; ต้องจัดการเนื้อหาและหลักฐานก่อน
+- Branch docs prefix ที่มี source/build/workflow ยังต้องเก็บไว้ตามขอบเขตงาน
 - N4 root cause ยังไม่ทราบ
 - N6 ยังไม่มี pass evidence
 - CSS malformed-input test correction ยังไม่มี CI validation
 - Website acceptance และ physical-device acceptance ไม่ได้อนุมานจาก CI
 - Greenfield Downloader / Player / Offline ยังไม่ถือว่าเสร็จ
 - Public distribution licensing review ยังมี gate ค้าง
+
+## 7. กฎการอัปเดตสถานะ
+
+ทุกครั้งที่เปลี่ยนสถานะ ให้ตรวจ GitHub main, PR, branch head และ CI run ล่าสุดก่อนแก้เอกสารนี้ ระบุ SHA และหลักฐานที่ตรงกับสถานะ ห้ามใช้ snapshot เก่าหรือข้อความใน branch อื่นแทนสถานะจริง
