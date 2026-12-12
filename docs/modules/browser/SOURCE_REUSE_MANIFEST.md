@@ -155,7 +155,7 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 - [ ] Preserve arm64-v8a, host-brokered privileges, no-Surface PFD frames, no telemetry and current IPC contract.
 - [ ] Obtain owner acceptance before adding NDK/Rust/Cargo/JNI/FFI build configuration, dependencies or source imports.
 
-**Current status:** B1 DOING; B2 DOING; B6 BLOCKED. This manifest is evidence for the next owner review, not an authorization to change build configuration or import source.
+**Current status (2026-12-12):** B1 DONE — research and accept/reject source disposition closed; B2 DOING; B6 BLOCKED. This manifest is evidence only, not an authorization to change build configuration or import source.
 
 
 ## 9. Supplementary pinned-source closure audit — 2026-12-11
