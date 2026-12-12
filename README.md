@@ -10,9 +10,9 @@
 
 ## Master Plan เดิม
 
-[RAIN Browser — Master Development Plan v1.0.0 (Revised Edition)](docs/RAIN_BROWSER_MASTER_PLAN.md)
+[RAIN Browser — Master Development Plan v1.0.0 (Pending CEO Approval)](docs/RAIN_PROJECT/04_BROWSER/RAIN_BROWSER_MASTER_PLAN_PENDING_APPROVAL.md)
 
-เอกสารนี้ยังคงมีสถานะ **Pending CEO Approval** ตามที่ระบุไว้เดิม การเพิ่ม Documentation Hub ไม่ถือเป็นการอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase หรือเริ่มพัฒนา
+เอกสารนี้ยังคงมีสถานะ **Pending CEO Approval** ตามที่ระบุไว้เดิม การเพิ่มเอกสารทั้งหมดให้รวมอยู่ใน `docs/RAIN_PROJECT/` และใช้ `00_MASTER_INDEX.md` เป็นจุดเริ่มต้น การเพิ่ม Documentation Hub ไม่ถือเป็นการอนุมัติ Master Plan และไม่ใช่คำสั่งเริ่ม Phase หรือเริ่มพัฒนา
 
 ## ข้อกำหนดสำคัญ
 
