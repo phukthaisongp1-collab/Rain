@@ -106,7 +106,7 @@ Branch เหล่านี้เป็น Branch สำหรับงาน s
 | Browser B0 | COMPLETE | Product direction และ baseline audit ผ่านการตรวจรับ |
 | Browser B1 | COMPLETE | Dual-reference study ผ่าน Owner acceptance เมื่อ 2026-12-13; static research เท่านั้น |
 | Browser B2 | COMPLETE — architecture/specification | Owner accepted all six architecture decisions on 2026-12-13; implementation NOT STARTED |
-| Browser B3 | ACTIVE — B3-01 static baseline/provenance audit recorded; implementation not started | PR #110 B3 specification and PR #111 baseline evidence are Draft; no source/dependency changes |
+| Browser B3 | ACTIVE — B3-01 audit recorded; B3-02 INSEE diagnostic harness implemented; CI build pending | PR #110/#111 and B3 implementation PR are Draft; Android runtime not yet tested |
 | Browser B4–B5 | Prototype only | ยังไม่ใช่ production browser engine |
 | INSEE N3 | PASS — build/compile only | ARM64 SpiderMonkey + JSAPI harness compile/link |
 | INSEE N4 | FAILED / OPEN | Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
@@ -471,3 +471,14 @@ No PR was merged or closed. No source/build/manifest/workflow/signing/updater/re
 - PR #110 and #111 are Draft and unmerged. #111 is stacked on the B3 specification branch; both remain for review. No PR merge/close, APK, signing, updater or release action was performed.
 
 **Next work boundary:** continue B3 tasks that do not import/link unapproved native source or dependencies. B6 N4/N6/N9 remain independent mandatory gates; B3 activity does not close or bypass them.
+
+
+## 16. B3-02 INSEE diagnostic implementation — 2026-12-13
+
+- Added a RAIN-owned JSAPI diagnostic harness on feature/browser-b3-insee-diagnostics.
+- Pinned-source inspection found that the prior harness omitted JS::InitSelfHostedCode(cx), which the exact Mozilla revision requires once per runtime/context before the first JS_NewGlobalObject. This is a confirmed API-contract omission and a strong SIGSEGV hypothesis, not yet a runtime-confirmed root cause.
+- Added a negative-control sequence matching the old call order and a corrected sequence with JS::InitSelfHostedCode. Each operation emits flushed stage markers; context/global/realm operations run on one dedicated owner thread.
+- Added an isolated CI workflow using the same pinned Mozilla revision and NDK r30. The standalone JS build disables Intl API to exclude the unresolved SIX ISO-4217 data from this diagnostic build.
+- CI is configured not to upload or publish the executable or native shared libraries. Mozilla source is checked out only into the ephemeral runner workspace and is not committed.
+- Physical Android ARM64 execution, SIGSEGV reproduction, symbolized stack and corrected-sequence runtime result remain NOT RUN / OPEN. Build-only CI cannot close N4 or N9.
+- No application source, Gradle dependency, manifest, app build configuration, native library in the APK, signing, updater or release workflow was changed.
