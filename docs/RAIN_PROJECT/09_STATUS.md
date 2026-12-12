@@ -456,3 +456,20 @@ Accepted decisions:
 No PR was merged or closed. No source/build/manifest/workflow/signing/updater/release change was made as part of this B2 closeout.
 
 **Historical note:** Sections 14.1–14.4 record the sequence of B2 work before Owner approval. Their earlier ACTIVE / decision-review wording is historical and is superseded by the final acceptance in §14.5.
+
+## 15. Owner-confirmed development equipment constraint — 2026-12-13
+
+**Current environment**
+- Available device: one Android phone.
+- Android terminal environment: Termux on that same phone.
+- Computer/laptop: not available.
+- Second Android test device: not available.
+
+**Project execution impact**
+- Development and device-side diagnostics must be planned for the phone + Termux environment where possible.
+- GitHub Actions may provide remote build/test execution, but CI evidence must remain distinct from on-device runtime evidence.
+- No desktop-only workflow, computer-based build step, desktop emulator, or second-device test may be assumed.
+- Native binaries built remotely still need an approved and license-compliant delivery path before they can be tested on the phone. No such path is established or authorized by this status entry.
+- Required tests that cannot currently be executed must remain BLOCKED / NOT RUN; this constraint does not waive or reduce any approved Quality Gate, Native Gate or physical-device acceptance criterion.
+
+This is an environment constraint, not an architecture change or approval to publish/download native artifacts. The Owner may revise it if the available equipment changes.
