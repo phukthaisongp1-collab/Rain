@@ -230,3 +230,52 @@ Owner approved the expansion of the Browser Module roadmap and acceptance criter
 This approval authorized documentation updates only. It did not authorize implementation changes, source/dependency import, native toolchain changes, Core contract changes, B6 gate bypass, PR merge/close, branch deletion, APK creation, signing/updater changes or release actions.
 
 Next execution entry condition: prepare a task-level plan for the currently blocked B6 Native Runtime Readiness work, refresh exact branch/commit/CI evidence for N4 and N6, and obtain any required implementation-scope approval before changing source.
+
+
+## 4. Roadmap revision — Browser + Downloader (2026-12-12)
+
+Owner approved revising the canonical B0–B14 roadmap to study and develop the RAIN Browser and Downloader together. The previous Chrome comparative-study scope and Browser-first/Downloader-later sequencing are superseded by this revision.
+
+### 4.1 Current roadmap
+
+- B0 — Product Direction & Baseline
+- B1 — Dual Reference Study: Firefox ZIP + RAIN-Research-Full.zip
+- B2 — Integrated System Architecture
+- B3 — Engine & Android Runtime Foundation
+- B4 — Web Platform Foundation
+- B5 — Layout & Rendering Foundation
+- B6 — Native Runtime Readiness
+- B7 — Integrated Browser Runtime & Network
+- B8 — Background Media Detection
+- B9 — Media Extraction & User Selection
+- B10 — Downloader Engine & Queue
+- B11 — Browser Product UI & Controls
+- B12 — Player & Offline Integration
+- B13 — Compatibility, Stability, Security & Performance
+- B14 — RAIN Browser + Downloader Product Acceptance
+
+### 4.2 UX and architecture invariants
+
+- Media detection runs in the background and must not interrupt normal browsing.
+- The media selection panel appears only after explicit user action on the download entry point.
+- No download is enqueued until the user selects and confirms candidate(s).
+- Browser, Downloader, Player and Offline remain separate feature responsibilities connected only through Core contracts/events.
+- Core remains a thin contract/event hub and must not contain downloader logic or a hard-coded module list.
+- No DRM, paywall, authentication or access-control bypass is allowed.
+- B0–B14 remains the bounded high-level roadmap; detailed planning proceeds one phase at a time (B0 plans B1 through B13 plans B14).
+
+### 4.3 Canonical documentation commits
+
+| Document | Revision | Commit |
+|---|---|---|
+| 01_PROJECT.md | Browser and Downloader concurrent workstreams; user-confirmed selection behavior | cc5bbb05575e25e1bd14e9212c2083d66cd0ae6b |
+| 04_BROWSER.md | Revised B0–B14, dual-reference study, integrated Browser/Downloader gates | b11157b66cfdd8370b5d123d15280dbecfd3fefc |
+| 05_DOWNLOADER.md | Downloader phase mapping aligned to B1/B2/B8/B9/B10/B12–B14 | aae50b3ef53145c9ce4b892e2bbecf87db9c56b1 |
+| 06_PLAYER_OFFLINE.md | Player/Offline integration aligned to B12 | 3f90b79377657c4542bae5f6869d1cc152b94ac2 |
+| 10_QUALITY.md | Dual-reference study, detection/selection/transfer acceptance and combined B14 gates | 34fca0c59dfe55dc2747f5528775ec4d00fef5af |
+
+A follow-up wording correction in 04_BROWSER.md aligns the progressive B1 plan with the two approved reference ZIPs; its latest commit is recorded in Git history.
+
+### 4.4 Change boundary
+
+This was a documentation-only update on main. No application source, Core contracts, build configuration, dependencies, branches, pull requests, CI workflows, signing, updater or release configuration were changed. No PR was merged or closed. Existing phase completion statuses and historical evidence are not promoted to the revised roadmap; each new phase must pass its own acceptance criteria.
