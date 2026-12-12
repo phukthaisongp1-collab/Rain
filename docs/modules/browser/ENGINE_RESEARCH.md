@@ -11,7 +11,7 @@
 ## 1. Research rules
 
 1. Study Firefox's product behavior, architecture, interfaces, source organization, tests, and relevant standards.
-2. Selective source reuse from the official Mozilla repository is now owner-approved (2026-12-10), subject to per-file license, dependency, security and integration review. Decompiled APK code and Mozilla product/UI assets remain prohibited.
+2. The owner approved considering selective source reuse from the official Mozilla repository (2026-12-10), not blanket reuse. Every proposed component still requires its own file-level provenance, license/notice, generator, dependency, security and integration review plus explicit adoption approval. Decompiled APK code and Mozilla product/UI assets remain prohibited.
 3. Treat the supplied archive as a static, decompiled APK snapshot. It is not the original Mozilla source checkout and does not prove runtime behavior.
 4. Use official Mozilla source documentation and the corresponding public source tree to understand native engine internals that are absent from the APK decompilation.
 5. Record facts, hypotheses, and unknowns separately. Do not claim complete understanding or Firefox parity without evidence.
