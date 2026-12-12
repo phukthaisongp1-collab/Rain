@@ -2314,15 +2314,16 @@ Do not merge or accept these as Browser phase work without the separate owner di
 
 ### 112.4 B0–B5 source-delta result
 
-Compared with the exact accepted B5 code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`, the native branch is 273 commits ahead, 0 behind, with 32 changed paths. The application source/test delta after B5 acceptance is:
+Compared with the exact accepted B5 code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517`, the native branch is 273 commits ahead, 0 behind, with 32 changed paths. The native-branch application source/test delta after B5 acceptance is limited to:
 
 - `HtmlNode.kt` and `HtmlParserTest.kt`: additive namespace/template/document-mode model support and corresponding N7 DOM tests. The E0 `HtmlParser.kt` and `HtmlTokenizer.kt` remain the bounded B3 prototype.
 - `SingtoPfdIntegrationTest.kt`: a new N6 test harness, not a passing N6 result.
-- `CssEngineTest.kt`: this audit found that the malformed-CSS robustness test used `runCatching`, which swallowed every `Throwable` and could let unexpected programming errors pass. The audit branch now catches only the expected `CssParseException`; unexpected exceptions fail the test. This is a test-only correction; `CssEngine.kt` production behavior is unchanged. The correction has not yet been run through CI.
 
-The B4 exact acceptance test commit `4c6281388a3d18db9b7129889adb8e5bde430c46` contains 56 CSS `@Test` methods; the accepted B5 snapshot contains 57. The historical B4 count of 56 is therefore correct for its own tested commit.
+The B4 exact acceptance test commit `4c6281388a3d18db9b7129889adb8e5bde430c46` contains 56 CSS `@Test` methods; the accepted B5 snapshot contains 57. The historical B4 count of 56 is correct for its own tested commit.
 
-The B4 `CssEngine.kt`, B5 `LayoutEngine.kt`, `RendererService.kt`, `RendererProcessManager.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, AIDL v1 contracts and existing B5 regression tests are unchanged in the post-B5 comparison.
+The separate audit branch `audit/browser-b0-b5-20261212` adds one test-only correction to `CssEngineTest.kt`: the malformed-CSS robustness test previously used `runCatching`, which swallowed every `Throwable` and could let unexpected programming errors pass. The audit branch now catches only the expected `CssParseException`; unexpected exceptions fail the test. `CssEngine.kt` production behavior is unchanged. This correction has not yet been run through CI.
+
+Within the native-branch comparison, B4 `CssEngine.kt`, B5 `LayoutEngine.kt`, `RendererService.kt`, `RendererProcessManager.kt`, `RendererFrameTransport.kt`, `RendererFramePresenter.kt`, AIDL v1 contracts and existing B5 regression tests are unchanged.
 
 ### 112.5 Acceptance and change boundary
 
