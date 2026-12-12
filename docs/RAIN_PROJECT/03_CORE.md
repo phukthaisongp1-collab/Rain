@@ -99,3 +99,12 @@ The detailed Browser/Downloader contract proposal is maintained in `04_BROWSER.m
 - Core error envelopes expose only stable contract-level codes and bounded safe diagnostics. Provider-specific exceptions are mapped before crossing the boundary.
 - Large byte streams are not event payloads. Core may broker a capability/lease request, while byte transport is handled by the provider contract selected after process-topology review.
 - Exact serialized size limits, timeout budgets, provider cardinality and retry policy remain OPEN until measured and Owner-reviewed.
+
+## 12. Owner-approved B2 capability invocation decision
+
+Owner approved the generic typed capability registry/invocation model on 2026-12-13:
+- Resolve providers by stable contract ID and version, never by a hard-coded feature/module name.
+- Keep Core generic: no Browser/Downloader business logic, source authorization, transfer state, file ownership or byte-stream handling.
+- Preserve typed request/result envelopes, correlation, deadlines, cancellation, idempotency where applicable, provider generation and sanitized stable errors.
+- ByteSourceLease bytes do not travel through Core events. The initial approved topology places Browser Host and Downloader in the same app process and uses a bounded same-process pull stream; Renderer remains isolated in a separate process.
+- Exact payload/read/time limits and timeout budgets are engineering values to measure and test; this does not reopen the approved generic invocation architecture.
