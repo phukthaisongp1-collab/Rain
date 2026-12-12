@@ -138,6 +138,8 @@ No B3–B5 code or historical CI evidence is deleted or rewritten by this manife
 
 ### B1 source-reuse gate
 
+**Interpretation after B1 closure:** the checklist below is the gate for approving production source adoption, not a requirement to keep the research phase open after a documented reject/no-adoption decision. RAIN has not selected or approved an upstream source component for production reuse. The checklist therefore remains intentionally unchecked until a specific component is proposed for adoption and receives its own full review. B1 research/disposition closure is recorded in §17.
+
 - [ ] Complete source manifest for every selected component, including all source and generated files.
 - [ ] Pin every external source, generator, tool and build script to immutable revisions.
 - [ ] Produce full direct and transitive dependency closure, including Rust crates, C/C++ libraries, generated bindings, shader tools and Python packages.
