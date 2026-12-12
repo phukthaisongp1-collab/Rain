@@ -218,3 +218,34 @@ Queue state is repository-owned. Transfer engines report typed outcomes and neve
 - Browser Host and Downloader initially share the app process. Byte access uses a bounded same-process pull stream; Renderer remains isolated.
 - Retry is finite and bounded. Numeric retry/backoff/concurrency values require measurement; security/permission denials are not auto-retried.
 - HLS/manifest child enumeration is deferred and excluded from initial scope.
+
+## 17. Single-phone Downloader execution plan — 2026-12-13
+
+Downloader implementation and acceptance must be executable with the Owner's Android phone + Termux environment, supported remote CI, and that same physical Android device. This section does not change Downloader ownership, Browser/Core contracts, B8–B10 scope, security rules or acceptance requirements.
+
+### 17.1 Execution responsibilities
+- Termux: repository operations, supported Kotlin/Gradle or native tooling, local scripts, device diagnostics, test-data preparation and inspection of generated output where supported.
+- GitHub Actions: reproducible build, static analysis, JVM/unit/contract/state-machine tests, host-side integration tests and failure-injection tests that do not require Android runtime.
+- Physical Android phone: Android service/process lifecycle, network transfer, storage permission/space behavior, cancellation, pause/resume, app/process death recovery, file validation and Player/Offline handoff runtime tests.
+- CI evidence and physical-device evidence must be recorded separately with source SHA, environment, commands/workflow IDs, logs and test results.
+
+### 17.2 Phase mapping
+| Roadmap phase | Downloader work | Required evidence |
+|---|---|---|
+| B1–B2 | Research and architecture/contract specifications | Static source evidence, approved decisions and traceable contract/test catalog; no implementation PASS implied |
+| B8 | Consume Browser media observations and aggregate safe candidates | CI contract/dedup/origin/stale-candidate tests plus device evidence that detection is background-only |
+| B9 | Candidate panel, selection and explicit confirmation | State-machine and negative tests; device evidence that no task is enqueued before confirmation |
+| B10 | Durable queue, transfer, staging, resume/cancel, validation and asset publication | CI queue/range/integrity/recovery tests plus real Android network/storage/lifecycle tests |
+| B12 | Player/Offline capability handoff | Contract/authorization tests plus physical-device playback, explicit save, retention and teardown evidence |
+| B13–B14 | Compatibility, security, performance and end-to-end acceptance | Complete CI matrix plus real-device end-to-end Browser-to-Downloader evidence |
+
+### 17.3 Transfer and test-data constraints
+- Use test URLs/content that the project is authorized to access; do not bypass DRM, paywalls, authentication or access controls.
+- Do not copy Browser cookies, credentials, Authorization, Token, Referer or raw request headers into Downloader or Core for testing.
+- Use bounded test files and record expected size/hash so transfer, resume and validation outcomes are independently checkable.
+- Exercise cancellation, network loss, process death, storage exhaustion, stale source, range mismatch and corrupt content with deterministic CI fixtures where possible; Android-specific outcomes still require device tests.
+- Test outputs must remain in controlled staging until validation passes. Only READY assets may be exposed through the approved capability lease.
+- Do not use an unapproved CI artifact upload as a shortcut for native/device testing. Any binary transfer requires prior applicable approval, license/provenance closure and SHA-256 verification.
+
+### 17.4 Blocked-test handling
+If no approved way exists to execute a mandatory test on the phone, record BLOCKED / NOT RUN with the exact missing tool, artifact, permission or transfer prerequisite. Keep the relevant acceptance gate OPEN. A mocked transfer, JVM test, CI build or static code inspection cannot replace mandatory Android network/storage/lifecycle evidence.
