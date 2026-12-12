@@ -421,3 +421,8 @@ A structured trust-boundary/threat proposal and negative-test matrix are now rec
 ### 14.2 B2 typed-contract progress
 
 Typed invocation envelopes, AuthorizedSourceProvider operation payloads, stable error taxonomy, Downloader error mapping and provider lifecycle/versioning rules are now documented as review proposals in 03_CORE.md §11, 04_BROWSER.md §§16.18–16.20 and 05_DOWNLOADER.md §14. Matching acceptance checks are recorded in 10_QUALITY.md §14.3. B2 remains ACTIVE; implementation remains NOT STARTED and all unresolved Owner decisions remain OPEN.
+
+
+### 14.3 B2 typed schema progress
+
+The language-neutral data catalog and 20 proposed contract test IDs are now recorded in 04_BROWSER.md §16.21 and 10_QUALITY.md §14.4. These remain design/test specifications only; no test implementation or pass result is claimed. B2 remains ACTIVE and Owner review is still required.
