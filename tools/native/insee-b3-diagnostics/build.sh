@@ -43,7 +43,7 @@ mkdir -p "${OUTPUT_DIR}"
 "${CLANG}" \
   --target=aarch64-linux-android26 \
   -std=c++20 -DXP_UNIX=1 -O1 -g -fno-omit-frame-pointer \
-  -fno-exceptions -fno-rtti -pthread \
+  -fno-rtti -pthread \
   -I"${DIST_DIR}/include" "${SOURCE_FILE}" "${MOZJS_LIBRARY}" \
   -Wl,-rpath-link,"${DIST_BIN}" -Wl,--no-undefined \
   -landroid -llog -ldl -lm -lz \
