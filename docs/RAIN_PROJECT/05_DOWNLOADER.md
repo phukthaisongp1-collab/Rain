@@ -126,3 +126,51 @@ The earlier static-research note that mentioned HLS playlist/segment transfer mu
 - B10 HLS scope remains conditional on feasibility, licensing/provenance, security review and end-to-end tests.
 - This correction does not change the existing prohibition on DRM, paywall, authentication or access-control bypass.
 
+
+
+## 13. B2 queue-state reconciliation — proposal for review
+
+This section reconciles §6 with the Browser architecture draft. It is a proposal, not an approved implementation contract.
+
+### 13.1 Candidate lifecycle is not a queue state
+
+A candidate is an observation bound to a page/navigation generation and may be observed, deduplicated, selected, expired or invalidated. A queue task exists only after the user explicitly confirms a selection. Candidate expiry does not automatically cancel an already-created task; the task must independently revalidate its Browser-owned source capability before transfer or resume.
+
+### 13.2 Proposed canonical durable queue states
+
+| State | Meaning |
+|---|---|
+| QUEUED | User-confirmed task accepted and waiting for scheduling |
+| WAITING_FOR_NETWORK | Network unavailable; retry after connectivity restoration and source revalidation |
+| NEEDS_AUTHORIZATION | Browser-owned capability needs explicit revalidation/permission action; Downloader never collects or stores credentials |
+| RUNNING | Active transfer attempt writing only to private staging |
+| PAUSED | User-paused task |
+| PAUSED_STORAGE | Storage space/access blocks safe progress |
+| RETRY_WAIT | Transient failure with a retry deadline |
+| RECOVERY_REQUIRED | Process death/restart left staging or attempt outcome uncertain |
+| VERIFYING | Transfer complete; content/container/integrity checks are running |
+| READY | Validation passed and an opaque validated asset identity was committed |
+| FAILED | Terminal non-integrity failure pending explicit retry decision |
+| FAILED_CORRUPTED | Validation failed; staging is not exposed and retry must use a clean generation |
+| CANCELED | User/owner canceled; all active resources are closed |
+
+### 13.3 Reconciliation of the previous state list
+
+- PAUSING becomes transient PAUSE_REQUESTED; it is not persisted.
+- SCHEDULED is omitted unless a separately approved scheduled-download feature is specified.
+- PENDING_PLAYER_VALIDATION is removed from the queue lifecycle. Downloader READY means download integrity/container validation passed; Player codec/compatibility checks happen at playback time.
+- RECOVERY_REQUIRED is added for crash/process-death reconciliation.
+- PREPARING, PAUSE_REQUESTED and CANCEL_REQUESTED are transient operation markers, not durable task states.
+
+### 13.4 Transition and persistence invariants
+
+1. A task enters QUEUED only after explicit user confirmation.
+2. Each attempt has a unique generation ID and private staging generation; stale callbacks are rejected.
+3. Only a completed and closed transfer writer may move a task to VERIFYING.
+4. READY and its opaque validated asset record are committed atomically after all required checks pass.
+5. Resume always revalidates source freshness and Range/Content-Range/validator semantics. Never append when continuity is uncertain.
+6. CANCELED, FAILED and FAILED_CORRUPTED never expose staging bytes as a valid asset.
+7. Retry is an explicit action. Corrupt output requires a clean staging generation.
+8. Queue repository is the single source of truth; engines report results and never mutate persistent state directly.
+
+The transition diagram and detailed provider/asset boundary are in 04_BROWSER.md §§16.12–16.15. Exact retry/backoff limits, concurrency and process topology remain OPEN. HLS child-resource support remains conditional on separate feasibility and end-to-end acceptance.
