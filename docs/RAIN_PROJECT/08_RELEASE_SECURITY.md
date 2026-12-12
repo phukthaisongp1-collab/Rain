@@ -58,3 +58,13 @@ Mozilla source reuse ต้องตรวจเป็นราย component แ
 ## 6. Release status
 
 เอกสารนี้ไม่สั่งให้เพิ่ม versionCode, เปลี่ยน workflow, สร้าง APK หรือเผยแพร่ release การดำเนินการดังกล่าวต้องผ่าน approval และ gate แยกตาม Owner Decisions
+
+
+## 7. Pinned release / licensing evidence
+
+เอกสาร pre-update audit ระบุ expected signing-certificate SHA-256:
+`d1b9587fd636c1e0e92a5718576381aadbc72190f5c927f45e7d4ebe0eadb592`
+
+ค่านี้เป็น fingerprint ที่บันทึกใน CI/reference audit ไม่ใช่หลักฐานว่าได้อ่าน certificate จาก APK ที่ติดตั้งบนอุปกรณ์จริงแล้ว ต้องตรวจเทียบกับ installed app ใน acceptance gate
+
+Media3/FFmpeg audio dependency มี pinned artifact/source/build evidence และ notice แต่ LGPL 2.1 Section 6 corresponding-source/relinking adequacy และ codec patent obligations ยังเป็น public-distribution gate ในเอกสารที่ตรวจพบ ไม่ถือว่าได้รับ legal clearance
