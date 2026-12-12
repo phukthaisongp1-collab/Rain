@@ -630,3 +630,107 @@ The following are intentionally not decided by implementation convenience:
 6. **Manifest subset:** HLS child-resource enumeration and supported formats remain conditional on feasibility, licensing/provenance, security and end-to-end evidence.
 
 These decisions remain OPEN. B2 cannot be marked COMPLETE or implementation-started by treating this proposal as implicit Owner approval.
+
+
+### 16.18 Typed request/response contract — proposal for review
+
+This proposal defines the shape and semantics of cross-feature calls without selecting Kotlin declarations, serialization library, Binder topology or final byte transport.
+
+**Generic invocation envelope**
+
+| Field | Direction | Rule |
+|---|---|---|
+| contractId / contractVersion | Both | Stable contract identity and explicit major-compatible version; unsupported versions fail before operation |
+| operationId | Request | Closed enum/operation type; unknown operation is rejected |
+| correlationId | Both | Opaque identifier for one invocation; echoed unchanged in the result |
+| idempotencyKey | Request, where applicable | Opaque key scoped to caller + operation + entity; prevents duplicate enqueue/release side effects |
+| issuedAt / deadlineAt | Request | Monotonic deadline semantics within the process/IPC contract; expired requests are rejected |
+| cancellationId | Request | Explicit cancellation channel/token; cancellation is idempotent |
+| entityHandle | Request | Typed opaque handle only; no URL/path/credential encoded inside |
+| payload | Both | Operation-specific typed payload with schema and size/count bounds |
+| result | Response | Exactly one typed success payload or typed error; never both |
+| providerGeneration | Response | Opaque generation for detecting provider replacement/stale completion |
+
+Wall-clock timestamps may be included for audit/display, but timeout enforcement must use a monotonic clock within the executing boundary. Correlation and idempotency identifiers are not authorization by themselves.
+
+**AuthorizedSourceProviderV1 operation shapes**
+
+| Operation | Request (safe fields only) | Success response |
+|---|---|---|
+| inspectSource | SourceHandle | SourceStatus, allowed operation set, expiry, safe media metadata and capability generation |
+| openSource | SourceHandle, optional ByteRange, optional opaque ValidatorToken, deadline and cancellation | SourceResponseInfo + ByteSourceLease |
+| enumerateChildSources | SourceHandle, approved ManifestProfile, bounded page/cursor request | Bounded list of opaque ChildSourceHandle + safe rendition/sequence metadata |
+| revalidateSource | SourceHandle + optional ResumeDescriptor (opaque validator, expected offset, prior safe length) | Fresh SourceStatus and opaque ValidatorToken, or typed stale/denied error |
+| releaseSource | SourceHandle / LeaseId | Idempotent release acknowledgement |
+
+No operation accepts an arbitrary URL, arbitrary header map, Cookie, Authorization, Referer, user-supplied filesystem path or serialized Browser session. Range values must be non-negative and bounded; integer overflow and invalid range ordering are rejected. A validator is opaque and scoped to the source handle/generation; Downloader cannot interpret it as an HTTP header.
+
+**Safe response payloads**
+
+- SourceResponseInfo: status classification, bounded expected byte length when known, normalized media kind/container, range capability, validated returned range, opaque validator token, and whether the response is complete.
+- SourceStatus: ACTIVE / EXPIRED / STALE / REVALIDATION_REQUIRED / DENIED / UNSUPPORTED.
+- ByteSourceLease: opaque lease ID, declared ownership/close semantics, bounded read interface and expiry. It is not serialized as an ordinary event or persisted in the queue database.
+- ChildSourceDescriptor: opaque child handle and bounded safe rendition/sequence attributes only. Raw playlist lines, child URLs, signed queries and response headers are excluded.
+
+**Result and error envelope**
+
+A response is exactly one of:
+- `Success<T>(correlationId, providerGeneration, payload)`
+- `Failure(correlationId, providerGeneration?, error)`
+
+The stable error object contains:
+- `code`: closed `SourceErrorCode` enum
+- `retryDisposition`: NEVER / AFTER_CONDITION / EXPLICIT_RETRY
+- `safeMessageKey`: localization key, not server-provided text
+- `operationId`: operation that failed
+- `correlationId`: matching request
+- optional `retryAfterMillis`: bounded, advisory delay only
+- optional `safeDiagnosticId`: opaque reference to redacted local diagnostics
+
+It must not contain Throwable, stack trace, raw HTTP body, URL, header values, signed query, credential, file path or arbitrary server message.
+
+### 16.19 Error taxonomy and mapping — proposal
+
+| Stable code | Provider meaning | Downloader response |
+|---|---|---|
+| CONTRACT_VERSION_UNSUPPORTED | Contract major/version not supported | Fail closed; mark task FAILED with non-retryable contract error; report compatibility defect |
+| OPERATION_UNSUPPORTED | Provider does not support requested operation/profile | FAILED; no automatic retry |
+| PROVIDER_UNAVAILABLE | No live provider registered or provider is stopping | RETRY_WAIT only if provider recovery is expected; otherwise FAILED after bounded policy |
+| PROVIDER_REPLACED | Provider generation changed during operation | Discard stale callback; re-inspect/revalidate before retry |
+| INVALID_HANDLE | Handle malformed, unknown or not owned by caller | FAILED; security diagnostic; never guess/reconstruct a handle |
+| HANDLE_EXPIRED | Handle lifetime ended | NEEDS_AUTHORIZATION or FAILED according to whether explicit Browser revalidation is possible |
+| SOURCE_STALE | Tab/page/navigation/source generation changed | NEEDS_AUTHORIZATION; require fresh observation/selection where identity cannot be proven |
+| PERMISSION_DENIED | User/site/profile policy denies operation | FAILED; no retry until permission state changes |
+| ORIGIN_DENIED | Origin/redirect/child origin violates policy | FAILED; no automatic cross-origin fallback |
+| DESTINATION_BLOCKED | Private, loopback, link-local or otherwise disallowed destination | FAILED; security event, no retry |
+| REDIRECT_REJECTED | Redirect chain failed policy validation | FAILED; do not forward credentials or follow alternate URL |
+| CHILD_SOURCE_REJECTED | Manifest child is unsupported or violates policy | Fail that child/package according to approved manifest policy; do not fetch raw URL |
+| RANGE_UNSUPPORTED | Source cannot satisfy requested range safely | Restart from byte zero only when policy and storage permit; otherwise FAILED |
+| RANGE_MISMATCH | Status/Content-Range/validator does not match expected continuation | Discard unsafe append; RECOVERY_REQUIRED then clean restart or FAILED |
+| SOURCE_CHANGED | Validator indicates resource identity/content changed | Discard partial bytes unless independently verified; queue returns to QUEUED for clean attempt or FAILED |
+| RESOURCE_LIMIT_EXCEEDED | Size/count/depth/concurrency/read limit exceeded | FAILED; no automatic retry with relaxed limits |
+| TIMEOUT | Operation exceeded deadline/idle timeout | RETRY_WAIT for safe transient cases; close lease and reject late result |
+| CANCELED | Caller or owner canceled operation | Commit PAUSED or CANCELED according to the explicit user action; close lease |
+| IO_UNAVAILABLE | Temporary stream/descriptor/storage I/O failure | WAITING_FOR_NETWORK, PAUSED_STORAGE or RETRY_WAIT according to classified cause |
+| INTEGRITY_FAILED | Staged bytes failed declared validation | FAILED_CORRUPTED; quarantine/delete staging; never publish asset |
+| INTERNAL_FAILURE | Unexpected provider failure after sanitization | Fail closed; bounded retry only when classified transient; retain redacted diagnostic ID |
+
+**Mapping rules**
+1. Error mapping is performed at the provider/contract boundary; raw platform/HTTP exceptions do not cross Core.
+2. Downloader queue state is derived from both error code and current task/user intent. An error alone must not override a user pause/cancel.
+3. Late results are ignored when correlation ID, task attempt generation or provider generation no longer matches.
+4. Retry disposition is advisory and bounded by Downloader policy; no infinite retry loops.
+5. Authorization errors never trigger credential collection by Downloader. User-facing action, if any, is routed to Browser's permission UI.
+6. Security-policy denials are not retried automatically and never fall back to a less restrictive origin policy.
+
+### 16.20 Contract lifecycle and compatibility rules — proposal
+
+- Provider registration advertises exact contract IDs/versions and a provider generation. Core resolves only a compatible registered capability.
+- Missing provider, provider shutdown or version mismatch returns a typed failure immediately; no indefinite wait.
+- Each request has a deadline and cancellation. Provider teardown cancels in-flight work, closes leases and invalidates provider-generation-bound handles.
+- Release is idempotent. Duplicate release returns success if the lease is already closed; it must not reopen a resource.
+- Enqueue idempotency is enforced by Downloader's repository, not by Core event deduplication.
+- Core event delivery is not a substitute for request/response authorization. Possession of an opaque ID alone never grants access.
+- Contract evolution is additive within a compatible major version. Breaking field/semantic changes require a new major contract version and explicit compatibility tests.
+- Unknown enum values, oversized payloads and malformed handles fail closed; parsers must not silently coerce unknown security-relevant values.
+- Exact numeric payload/read/child-count limits, timeout budgets and supported version policy remain OPEN for benchmark and Owner review.
