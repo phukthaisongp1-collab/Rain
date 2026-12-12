@@ -39,13 +39,13 @@
 
 ## การจัดระเบียบและการลบ
 
-ชุดเอกสารใหม่ประกอบด้วย 11 ไฟล์หลักในโฟลเดอร์นี้ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จะถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญและตรวจสอบ links แล้ว
+ชุดเอกสารใหม่ประกอบด้วย 11 ไฟล์หลักในโฟลเดอร์นี้ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จำนวน 158 ไฟล์ถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญแล้ว ตรวจ local links ของเอกสารหลักทั้ง 11 ไฟล์ ไม่พบลิงก์เสีย
 
 การลบจำกัดเฉพาะสำเนาใน `docs/RAIN_PROJECT/` บน Branch เอกสารนี้ ไม่ลบ Branch ต้นทาง, PR, commit history หรือหลักฐานต้นฉบับใน Git history
 
 ## สถานะการส่งมอบ
 
-- การเขียนเอกสารใหม่: DRAFT / กำลังตรวจสอบ
+- การเขียนและจัดระเบียบเอกสารใหม่: COMPLETE ON DOCUMENTATION BRANCH (11 ไฟล์หลัก; นำเอกสารส่วนเกินออก 158 ไฟล์); รอ review PR #109
 - PR #109: Draft / Open / Unmerged
 - Branch: `docs/rain-project-hub-20261212`
 - `main`: ไม่แก้ไข
