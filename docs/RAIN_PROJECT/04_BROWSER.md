@@ -391,16 +391,16 @@ Large byte payloads should use a bounded streaming/descriptor transport with exp
 
 A source handle is bound to candidate fingerprint, tab, page, navigation generation, origin identity, capability set and expiry. It becomes invalid or requires revalidation on navigation, tab close, page/session teardown, permission revocation, origin change, source expiry or renderer crash/restart. Stale events and replayed handles must fail closed. Candidate aggregation must not merge entries across different origins or page generations.
 
-### 16.7 Queue-state reconciliation — OPEN
+### 16.7 Queue-state reconciliation — proposal prepared; Owner review OPEN
 
-`04_BROWSER.md` currently describes a concise conceptual state machine, while `05_DOWNLOADER.md` contains a more detailed legacy-derived state set (`SCHEDULED`, `PAUSING`, `WAITING_FOR_NETWORK`, `NEEDS_AUTHORIZATION`, `VERIFYING`, `PENDING_PLAYER_VALIDATION`, `FAILED_CORRUPTED`, `PAUSED_STORAGE`, etc.). B2 must reconcile these into one canonical Greenfield state machine, distinguishing durable states from transient UI/worker states. No state names or transition behavior are approved by this draft.
+The detailed proposed Greenfield queue model is now recorded in §16.12 and mapped into `05_DOWNLOADER.md` §13. It separates durable task states from transient worker/UI operation markers and adds process-death recovery. This resolves the documentation-level reconciliation draft; state names, transitions and retry semantics remain unapproved until Owner review.
 
 ### 16.8 Open architecture decisions
 
 - Choose the byte transport after confirming whether Browser and Downloader run in the same or separate Android process; compare bounded Kotlin Flow/stream with `ParcelFileDescriptor` lifecycle and backpressure.
 - Finalize generic Core capability registration/invocation shape without module-name lookup or feature dependency.
 - Define source-handle persistence policy: preferred default is process/session-scoped and non-persistent; resume after process death must reacquire and revalidate through Browser rather than persist credentials/context.
-- Reconcile Downloader durable/transient states and define queue recovery semantics.
+- Review/accept the proposed durable/transient queue states and process-death recovery semantics in §16.12.
 - Define validated asset ownership and opaque asset access for Player/Offline without exposing filesystem paths.
 - Define supported child-resource enumeration policy for HLS/manifest formats; HLS remains conditional on separate feasibility and end-to-end acceptance.
 
