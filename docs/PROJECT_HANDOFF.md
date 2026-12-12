@@ -3,7 +3,8 @@
 - Snapshot date: 2026-12-12
 - Repository: `phukthaisongp1-collab/Rain`
 - Active work branch: `feature/browser-native-feasibility`
-- Latest reconciled Browser plan commit: `e88b05d0f2c4018c22bbd218681c96b7ea310341`
+- Browser documentation alignment branch: `docs/browser-documentation-realignment-20261212`
+- Latest reconciled Browser plan commit: `99022bccc4365f951b5c57d6422ef2b2a68b118b`
 - Base Browser implementation snapshot: `feature/browser-layout-renderer` at `840faa7dadbd035c3c9fc00c4ecfa32fca35c4dc`
 - Purpose: preserve a GitHub-verifiable continuation point across chat interruptions.
 - Authority: current repository state and explicit owner-approved decisions; this file is a status snapshot, not a substitute for test evidence. Browser status authority map: [docs/modules/browser/README.md](modules/browser/README.md).
