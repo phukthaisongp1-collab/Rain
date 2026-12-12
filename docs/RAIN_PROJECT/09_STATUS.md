@@ -509,3 +509,21 @@ The required SpiderMonkey JSAPI headers and runtime libraries were not present u
 5. Record physical Android logs and exit codes. Until then, Android runtime remains NOT RUN/BLOCKED, SIGSEGV root cause remains OPEN, and N4/N9 remain OPEN.
 
 No packages were installed, no source/build/workflow files were changed, no artifact was uploaded, and no Mozilla source was checked out on the phone. No APK/app integration, release, signing or Quality Gate change is authorized by this status update.
+
+## 18. INSEE B3 License and Provenance audit — 2026-12-13
+
+A static audit was completed against Mozilla revision `931381b1133c7a436c9a9c63fb8d6fd100f65b51`, the current RAIN B3 diagnostic workflow and harness, and official Mozilla/Android licensing documentation. The detailed report is `docs/RAIN_PROJECT/B3_INSEE_LICENSE_AUDIT.md` on the B3 diagnostic branch / PR #112.
+
+**Result: BLOCKED — NOT CLEARED FOR ARTIFACT TRANSFER OR REDISTRIBUTION.**
+
+Key findings:
+- Mozilla root `LICENSE` points to `toolkit/content/license.html` for the actual copyright/licensing disclosures. At the pinned revision, `toolkit/content/moz.build` generates that page from `license.html.mako` and `licenses.json`.
+- The pinned JSAPI source/header inspected carries MPL 2.0 notices, but this does not establish the complete license closure for every file linked into `libmozjs` and `libmozglue`.
+- The current diagnostic workflow does not retain the generated Mozilla license page, complete source-file license inventory, CycloneDX SBOM, full notice texts or exact ELF dependency closure. It intentionally does not upload binaries.
+- The workflow pins Android NDK r30 and its archive checksum. Official Android documentation identifies `libc++_shared.so` as the NDK shared libc++ runtime and describes LLVM libc++ licensing, but the exact r30 runtime license/notice bundle has not yet been extracted and recorded.
+- `--without-intl-api` excludes the Intl build path; it is not proof that all other generated/third-party components have been audited.
+- Historical native artifact inventories contain unresolved generated/unknown license classifications; these are treated as historical warning evidence, not as an exact inventory of current Run #8.
+
+**Required next evidence:** exact-build source/license manifest, generated Mozilla license disclosure and SBOM, active Rust dependency notices, exact NDK libc++ license/notice, ELF dependency closure, MPL executable/source compliance package, RAIN harness license status and build-patch provenance.
+
+No legal clearance is claimed. No binary upload/transfer, Mozilla source checkout on the phone, APK packaging, app integration, workflow modification, signing/release change or Quality Gate reduction was performed. Physical Android runtime remains NOT RUN; SIGSEGV root cause and N4/N9 remain OPEN.
