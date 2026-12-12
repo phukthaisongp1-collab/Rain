@@ -1,7 +1,7 @@
 # RAIN Browser Engine — Firefox Full-System Research
 
 - Project: RAIN Browser
-- Research branch: `feature/browser-firefox-parity`
+- Research evidence branch: `feature/browser-native-feasibility` (older research sessions may reference the historical `feature/browser-firefox-parity` branch)
 - Status: B1 DONE — research matrix, candidate evidence and source-reuse disposition closed; implementation/runtime gates remain separate
 - Owner direction (2026-12-10): build a RAIN-owned Browser Engine with selectively reused and adapted source components from the official Mozilla Firefox repository; do not embed GeckoView or the complete Gecko engine.
 - Runtime target: on-device Android execution. RAIN does not require its own server; online pages still communicate with their origin servers.
