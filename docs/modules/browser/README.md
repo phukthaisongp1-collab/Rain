@@ -87,6 +87,8 @@ When an older dated section says DOING/TODO but a later closeout section records
 
 Comparison of the exact accepted B5 code HEAD `3856245f434e4e08d34bbd5bf5d9f5e4cbf02517` with `feature/browser-native-feasibility` records 273 commits ahead, 0 behind and 32 changed paths. The application-source/test delta after B5 acceptance is limited to:
 
+The current native branch comparison against `integration/core-s1-s9` is 549 commits ahead, 0 behind, merge base `1c8115651981df68c10b7d2bb68b36bea884c8cd`, and 71 changed paths. `BROWSER_PLAN.md` §69 is the historical 45-path snapshot of the earlier `feature/browser-layout-renderer` branch; §112 is the current native-branch inventory.
+
 - `HtmlNode.kt` and `HtmlParserTest.kt`: additive namespace/template/document-mode model support and matching DOM tests for N7 adapter readiness. The E0 `HtmlParser.kt` / `HtmlTokenizer.kt` implementation remains a bounded prototype.
 - `SingtoPfdIntegrationTest.kt`: a new N6 instrumentation harness; it is not evidence of a completed N6 run.
 
@@ -94,7 +96,7 @@ Within that post-B5 comparison, `CssEngine.kt`, `LayoutEngine.kt`, `RendererServ
 
 B3/B4/B5 acceptance remains scoped to their exact successful commits and test runs. The later N7 DOM-model update has JVM and Android test-source compilation evidence, but the recorded N7 workflow does not execute Android 16 instrumentation or install/launch smoke. Do not describe the later integrated branch as having a fresh full B5 Android regression pass.
 
-The separate out-of-phase change groups already identified in `BROWSER_PLAN.md` §69 (Core Message Bus/debug demo, Android Build workflow allow-list, existing video probe test and `CORE_PLAN.md`) remain excluded from B0–B5 Browser acceptance and are not changed by this audit.
+The five out-of-phase change groups itemized in `BROWSER_PLAN.md` §112.3 (Android Build workflow allow-list, Core Message Bus/test, debug demo/resources, `CORE_PLAN.md` and existing video probe test) remain excluded from B0–B5 Browser acceptance and are not changed by this audit.
 
 ## 5. Fixed Browser boundaries
 
