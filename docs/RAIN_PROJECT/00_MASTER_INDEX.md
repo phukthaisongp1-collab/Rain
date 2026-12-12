@@ -1,59 +1,52 @@
-# RAIN Project Documentation Hub
+# RAIN — เอกสารโครงการฉบับหลัก
 
-**Current status:** Current and unique project documentation centralization is complete on Draft PR #109. The hub contains 157 Markdown-family files and 2 TXT reports. All 131 branches were inventoried; 33 documentation-focused branches received a focused blob-version comparison. See 10_WORK_STATUS.md and 14_SOURCE_DOCUMENT_REGISTER.md for scope and historical limitations. PR #109 is not merged.
+**สถานะเอกสาร:** Rebuild draft สำหรับตรวจรับ  
+**ข้อมูลอ้างอิง ณ:** 12 ธันวาคม 2026  
+**Repository:** phukthaisongp1-collab/Rain  
+**Application ID:** `com.rain.browser`
 
-**Snapshot:** 2026-12-12  
-**Repository:** [phukthaisongp1-collab/Rain](https://github.com/phukthaisongp1-collab/Rain)  
-**Purpose:** Single entry point for project decisions, architecture, specifications, research, evidence and handoff.
+เอกสารชุดนี้เป็นแหล่งอ้างอิงกลางเพียงชุดเดียวของโครงการ RAIN เขียนใหม่จากข้อมูลเดิมที่ตรวจสอบแล้ว โดยรวมเนื้อหาซ้ำ ตัดประวัติการทำงานที่ไม่จำเป็น และเก็บข้อกำหนดที่มีผลต่อการพัฒนาไว้ครบตามขอบเขตที่ตรวจสอบได้
 
-> This hub is a documentation consolidation. It does not approve implementation, merge existing PRs, change the application, or supersede explicit owner decisions. Original source documents are preserved in this folder and labeled by provenance/status.
+## เปิดอ่านตามลำดับ
 
-## Start here
+1. [ภาพรวมโครงการและขอบเขตผลิตภัณฑ์](01_PROJECT.md)
+2. [คำตัดสิน Owner และข้อกำหนดห้ามเปลี่ยน](02_DECISIONS.md)
+3. [RAIN Core และสัญญาโมดูล](03_CORE.md)
+4. [Browser Engine — INSEE / SINGTO](04_BROWSER.md)
+5. [Downloader](05_DOWNLOADER.md)
+6. [Player และ Offline](06_PLAYER_OFFLINE.md)
+7. [Homepage และ UI/UX](07_UI_UX.md)
+8. [Release, Update และ Security](08_RELEASE_SECURITY.md)
+9. [สถานะงานปัจจุบัน](09_STATUS.md)
+10. [การทดสอบ เกณฑ์ตรวจรับ และหลักฐาน](10_QUALITY.md)
 
-1. [Project overview](01_PROJECT_OVERVIEW.md)
-2. [Owner decisions, precedence rules and fixed constraints](02_OWNER_DECISIONS.md)
-3. [Current work status](10_WORK_STATUS.md)
-4. [Handoff / next safe action](13_HANDOFF.md)
-5. [Source document register](14_SOURCE_DOCUMENT_REGISTER.md)
+## วิธีอ่านเอกสาร
 
-## Canonical project documents
+- `01_PROJECT.md` อธิบายเป้าหมายและขอบเขตผลิตภัณฑ์
+- `02_DECISIONS.md` เป็น authority ของคำตัดสินและข้อห้าม
+- `03_CORE.md` ถึง `08_RELEASE_SECURITY.md` เป็นข้อกำหนดรายระบบ
+- `09_STATUS.md` แสดงสถานะล่าสุดที่ตรวจสอบได้
+- `10_QUALITY.md` กำหนด test gates และหลักฐานที่ต้องใช้ปิดงาน
 
-| Area | Entry |
-|---|---|
-| Core architecture and work order | [Core documents](03_CORE/README.md) |
-| Browser roadmap and engine architecture | [Browser documents](04_BROWSER/README.md) — current audit snapshot: [B0–B5 plan](04_BROWSER/BROWSER_PLAN_AUDIT_20261212.md), [engine architecture](04_BROWSER/ENGINE_ARCHITECTURE_AUDIT_20261212.md), [Engine Research](04_BROWSER/ENGINE_RESEARCH.md), [Source Reuse Manifest](04_BROWSER/SOURCE_REUSE_MANIFEST.md) |
-| Firefox research and source reuse | [Research and source audit](04_BROWSER/README.md) |
-| Downloader architecture and specifications | [Downloader documents](05_DOWNLOADER/README.md), including recovered branch research and phase acceptance records |
-| Player and Offline | [Player / Offline documents](06_PLAYER_OFFLINE/README.md), including recovered Phase 2 branch records |
-| Product UI / UX | [UI / UX documents](07_PRODUCT_UI/README.md), including homepage research and technical specification |
-| Release, update, privacy and security constraints | [Release and security documents](08_RELEASE_SECURITY/README.md) |
-| Phase requirements and legacy records | [History and archive](90_ARCHIVE/README.md), including recovered branch-specific reference documents and revision snapshots |
+## กฎการเลือกข้อมูล
 
-## Evidence and governance
+- เมื่อข้อมูลขัดแย้งกัน ให้คำตัดสิน Owner ล่าสุดที่ยืนยันแล้วเป็นหลัก
+- เมื่อเป็น revision ของเรื่องเดียวกัน ให้ใช้ฉบับล่าสุดที่ตรวจสอบ commit/date ได้
+- ฉบับร่างใหม่ยังคงเป็น DRAFT ไม่ได้กลายเป็นการอนุมัติ implementation เพียงเพราะใหม่กว่า
+- ข้อมูลที่ไม่แน่ชัดต้องระบุ UNKNOWN / NOT VERIFIED ห้ามเดา
+- เอกสารหลักต้องไม่ซ้ำซ้อนกัน: รายละเอียดเชิงลึกอยู่ในเอกสารเจ้าของเรื่อง และเอกสารอื่นลิงก์มาแทนการคัดลอก
+- เก็บเฉพาะประวัติที่จำเป็นต่อ audit หรืออธิบายเหตุผลทางเทคนิค สำเนาซ้ำและ log รายวันไม่ใช่เอกสารหลัก
 
-- [Test and CI evidence register](11_TEST_CI_EVIDENCE.md)
-- [Change history for this documentation hub](12_CHANGE_HISTORY.md)
-- [Source document register and provenance](14_SOURCE_DOCUMENT_REGISTER.md)
+## การจัดระเบียบและการลบ
 
-## Status labels
+ชุดเอกสารใหม่ประกอบด้วย 11 ไฟล์หลักในโฟลเดอร์นี้ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จะถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญและตรวจสอบ links แล้ว
 
-- **CURRENT** — latest applicable revision for its subject area; approval gates still apply.
-- **APPROVED** — explicit owner-approved decision or specification.
-- **DRAFT / PENDING** — present in an open Draft PR or otherwise not accepted as implementation authorization.
-- **REFERENCE** — research or supporting material, not implementation authorization.
-- **HISTORICAL / SUPERSEDED** — retained to preserve context; not a current source of truth.
-- **UNVERIFIED** — reported status/evidence not independently re-checked in this consolidation.
+การลบจำกัดเฉพาะสำเนาใน `docs/RAIN_PROJECT/` บน Branch เอกสารนี้ ไม่ลบ Branch ต้นทาง, PR, commit history หรือหลักฐานต้นฉบับใน Git history
 
-## Project-wide conflict and version precedence
+## สถานะการส่งมอบ
 
-The controlling rule is: **when documents conflict, the latest applicable, explicitly stated owner decision wins; among revisions for the same subject, the latest verifiable revision is the current reference.**
-
-1. Apply the latest explicit owner decision first.
-2. Keep fixed constraints in force unless the owner explicitly changes them.
-3. For same-subject document revisions, select the latest verifiable commit/update chronology as CURRENT; do not retain an older conflicting revision as a competing current specification.
-4. A newer draft remains labeled DRAFT. Recency identifies the latest revision but does not itself approve implementation, merge a PR, pass a test gate or authorize a release.
-5. Preserve superseded material in the Archive/source register when it has historical or audit value, with provenance and a pointer to the current document.
-6. Update dependent module READMEs, indexes, work status and handoff whenever a current document is superseded.
-7. Ask the owner only if chronology/provenance cannot establish precedence, the latest owner decision is genuinely ambiguous, or a fixed constraint would need to change.
-
-See [02_OWNER_DECISIONS.md](02_OWNER_DECISIONS.md) for the complete project-wide policy and protected boundaries.
+- การเขียนเอกสารใหม่: DRAFT / กำลังตรวจสอบ
+- PR #109: Draft / Open / Unmerged
+- Branch: `docs/rain-project-hub-20261212`
+- `main`: ไม่แก้ไข
+- ไม่มีการเปลี่ยน Source Code, Core contracts, Keystore, Signing หรือ Release Workflow
