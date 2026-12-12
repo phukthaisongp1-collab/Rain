@@ -7,7 +7,7 @@
 - Related research: `ENGINE_RESEARCH.md` and `SOURCE_REUSE_MANIFEST.md`.
 - Current B3–B5 code is limited to the accepted bootstrap, custom E0/CSS profiles and first static-renderer prototype. No Mozilla source has been imported; these are not claims of Firefox parity.
 
-Current-status note (2026-12-12): B2 current architecture decisions and closure are governed by §57, which supersedes open-gate/status wording in §§18, 30 and 56.5–56.7. N4/N6/N9 are downstream feasibility/acceptance gates, not reasons to keep the architecture specification in DOING. The first N4 Termux smoke failed at global/realm creation; see `BROWSER_PLAN.md` §109. No native source import, production dependency, JNI/FFI integration or build configuration change is authorized by B2 closure. The document index at `README.md` defines the current Browser document map and conflict rules.
+Current-status note (2026-12-12): B2 current architecture decisions and closure are governed by §57, which supersedes open-gate/status wording in §§18, 30 and 56A.5–56A.7. N4/N6/N9 are downstream feasibility/acceptance gates, not reasons to keep the architecture specification in DOING. The first N4 Termux smoke failed at global/realm creation; see `BROWSER_PLAN.md` §109. No native source import, production dependency, JNI/FFI integration or build configuration change is authorized by B2 closure. The document index at `README.md` defines the current Browser document map and conflict rules.
 
 ## 1. Objective
 
@@ -1196,9 +1196,9 @@ Before B6, B1/B2 must explicitly decide whether each current prototype is retain
 
 B6 remains blocked until the revised B1/B2 gates are complete and accepted. This audit does not authorize source imports, toolchain/dependency/JNI/FFI changes, IPC/PFD changes, workflow edits, Core changes, PR merges or releases.
 
-## 56. B1/B2 source-level decisions and integration gates — 2026-12-11
+## 56A. B1/B2 source-level decisions and integration gates — 2026-12-11
 
-### 56.1 Host and process ownership
+### 56A.1 Host and process ownership
 
 - Keep Kotlin/Android as the Host/Product/Core implementation baseline. Host remains the authority for network access, permissions, application storage, download/media services and other privileged capabilities.
 - Keep untrusted page parsing, DOM, script execution, style/layout and rendering inside the isolated Renderer process. Native runtime libraries, if later approved, load only in that process; no JSContext, DOM pointer, native pointer or renderer-owned descriptor is shared as an unvalidated object across Binder.
@@ -1206,7 +1206,7 @@ B6 remains blocked until the revised B1/B2 gates are complete and accepted. This
 - Promise jobs/microtasks must be connected to a RAIN-owned event loop. SpiderMonkey's embedding hooks do not replace RAIN's DOM event loop, timers, task sources, navigation lifecycle, WebIDL or origin policy.
 - Do not change AIDL, PFD frame format, process manifest, Gradle/NDK/Rust/Cargo/JNI configuration or ABI in this audit. Any later integration must preserve arm64-v8a only and the existing 32 MiB frame/viewport bounds unless a separate owner-approved spec changes them.
 
-### 56.2 INSEE — SpiderMonkey source candidate
+### 56A.2 INSEE — SpiderMonkey source candidate
 
 - Candidate source pin: Mozilla Firefox commit `931381b1133c7a436c9a9c63fb8d6fd100f65b51`; representative files include `js/src/moz.build` (`d03a55327d189fbe8d54db33ab92fbc6f7ac9cdf`), `js/public/Initialization.h` (`26578b6efd93302376c40430d01646e694880e5e`), `js/public/Context.h` (`2f2f0f202bea2ea0475ac0c8550fd89c4d95dda6`) and `js/public/Promise.h` (`564dee8caebec4a42f2d510c1e08aa8c822a23e3`). These files carry MPL-2.0 notices.
 - The public API exposes initialization/shutdown, contexts and Promise job/event-loop hooks; it is a C++ embedding API, not a Java/Kotlin library.
@@ -1214,33 +1214,33 @@ B6 remains blocked until the revised B1/B2 gates are complete and accepted. This
 - Upstream documents an Android aarch64 target, but the documented path uses Mozilla `mach bootstrap`, Mozilla's Android NDK/toolchain setup and `--target=aarch64-linux-android`. This is not evidence of a standalone Gradle/NDK drop-in library.
 - Decision: retain SpiderMonkey as the preferred INSEE source candidate, but mark build integration NOT ACCEPTED until a minimal telemetry-free arm64 build, exact link closure, JNI boundary, runtime-thread ownership, GC/memory limits and reproducible test suite are demonstrated. No import or build-system change is authorized yet.
 
-### 56.3 SINGTO — WebRender/SWGL source candidate
+### 56A.3 SINGTO — WebRender/SWGL source candidate
 
 - Candidate source pin is the same Mozilla commit. `gfx/wr/Cargo.toml` is a workspace containing WebRender, API and developer/test members; `gfx/wr/webrender/Cargo.toml` has its own Rust dependencies and build script. `gfx/wr/swgl/Cargo.toml` builds SWGL through `build.rs`, `cc`, `glsl-to-cxx` and `webrender_build`; shader generation is part of the build.
 - Gecko's `gfx/webrender_bindings/RenderThread.cpp` and `WebRenderAPI.cpp` are not standalone bindings: they depend on Gecko `nsIThread`, compositor/layers, SharedSurfaces, GLContext, Gecko profiler/crash reporting and Android surface integrations. They must not be copied as the RAIN adapter.
 - SWGL is a software OpenGL implementation used by WebRender; it is not a DOM/layout engine. The pinned WebRender `Renderer` exposes `read_pixels_into` and `read_pixels_rgba8` against `ReadTarget::Default` in RGBA8, but this API alone does not prove that Android SWGL can initialize and read the final composed target without a hardware Surface.
 - Decision: retain WebRender/SWGL as a SINGTO backend candidate only. Before adoption, isolate the minimum Cargo workspace, build scripts/shader generator and transitive licenses, then prove Android arm64 SWGL initialization and final-target readback, stride/orientation/channel order/alpha and bounded RGBA transfer into the existing PFD contract without Gecko Surface bindings. The renderer-thread readback API is confirmed in source; the Android SWGL-to-PFD proof is still open. No import or dependency change is authorized yet.
 
-### 56.4 HTML parser source candidate
+### 56A.4 HTML parser source candidate
 
 - Mozilla's `parser/html/javasrc` contains a snapshot of Java sources for the HTML parser. Its README explicitly says the snapshot was produced by Mozilla's Java-to-C++ translator and points to `parser/html/java/README.txt` for generation.
 - The tokenizer/tree-builder Java source headers use the MIT license notice. The generated C++ build target in `parser/html/moz.build` is compiled into Gecko's `xul` library and uses Gecko DOM/atom/tree-operation glue; generated C++ is therefore not a standalone parser drop-in.
 - The generation instructions fetch upstream validator/htmlparser and javaparser sources, run a Java-to-C++ translator, and generate named-character tables. The generator, fetched source revisions, all Java support classes and exact license closure are not pinned by the snapshot alone.
 - Decision: investigate direct use/adaptation of the Java source snapshot as the most plausible standalone HTML parser reuse candidate. Do not import yet: first enumerate all required Java classes/resources, pin upstream source and generator revisions, confirm Android API compatibility, verify licenses for every fetched/generated file, and run HTML5 tree-construction differential tests against the existing RAIN parser.
 
-### 56.5 CSS, layout and text source families
+### 56A.5 CSS, layout and text source families
 
 - Stylo's `servo/components/style/Cargo.toml` is MPL-2.0 and uses Rust edition 2024. Its build script runs Python property generation. The crate depends on Mozilla DOM Rust, static preferences, Servo support crates and, for Gecko mode, XPCOM/nsstring, mozbuild, bindgen and Gecko profiler. `servo/ports/geckolib/Cargo.toml` confirms additional DOM, IPDL, XPCOM and profiler dependencies.
 - Gecko layout build files place layout sources in `xul` and include DOM, XUL and style internals. This is not a small independent layout library that can be copied into the current Kotlin Renderer.
 - Gecko line-breaking sources are C++/ICU/Intl-integrated. The current B5 Android `BreakIterator`/grapheme fallback is not equivalent to Gecko line breaking; any reuse needs separate ICU/data/build/license review and Thai differential tests.
 - Decision: do not import Stylo, Gecko layout or Gecko line-breaking files as isolated components. Keep B4/B5 prototypes while evaluating either a much larger native dependency closure or smaller standards-focused components. No source import/toolchain change is authorized.
 
-### 56.6 Networking
+### 56A.6 Networking
 
 - Firefox's Necko is integrated with Gecko/XPCOM and NSS/NSPR. RAIN's accepted architecture keeps privileged HTTP(S), TLS validation and network permission decisions in the Host.
 - Decision: do not port Necko as part of B1/B2. Preserve host-brokered networking and define a bounded resource request/response protocol in a future approved integration spec. No network capability is added to the isolated Renderer by this audit.
 
-### 56.7 B2 acceptance gates
+### 56A.7 B2 acceptance gates
 
 B2 cannot close until all of the following are evidenced and owner-reviewed:
 
@@ -1305,7 +1305,7 @@ This §56.5 gate list is superseded by §57. B1 and B2 are DONE at their documen
 
 ## 57. B2 architecture specification — final decisions and closure (2026-12-12)
 
-**Status: B2 DONE — architecture specification and implementation plan closed.** This is not a production-readiness declaration, source-import approval, native runtime pass or B6 authorization. This section supersedes conflicting open-gate/status wording in §§18, 30 and 56.5–56.7.
+**Status: B2 DONE — architecture specification and implementation plan closed.** This is not a production-readiness declaration, source-import approval, native runtime pass or B6 authorization. This section supersedes conflicting open-gate/status wording in §§18, 30 and 56A.5–56A.7.
 
 ### 57.1 Product and process architecture
 
