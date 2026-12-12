@@ -545,3 +545,18 @@ A B3 evidence bundle must contain:
 The exact pinned API contract requires JS::InitSelfHostedCode(cx) exactly once per runtime/context before the first JS_NewGlobalObject. The previous feasibility harness omitted this call. This establishes a real API-contract defect, but the causal link to the previously observed SIGSEGV remains a hypothesis until the negative-control and corrected probes are executed on Android ARM64.
 
 The public CI workflow intentionally does not upload native binaries or shared libraries. A compile-only workflow result is not Android runtime evidence and cannot close N4/N9.
+
+
+### 15.7 INSEE provenance collector trace — 2026-12-13
+
+| Evidence item | Implementation | Validation state |
+|---|---|---|
+| Exact Mozilla revision/tree | `git rev-parse` and `git ls-tree` at pinned revision | Implemented; CI pending |
+| Mozilla license disclosure | `./mach licenses` from configured checkout | Implemented; CI pending |
+| CycloneDX SBOM | `./mach sbom --strict` | Implemented; CI pending |
+| NDK license/notice inventory | SHA-256 of NDK files named LICENSE/NOTICE/COPYRIGHT | Implemented; CI pending; completeness not yet assessed |
+| libc++ runtime identity | SHA-256 of exact NDK r30 `libc++_shared.so` | Implemented; CI pending |
+| ELF dependencies | `llvm-readelf -h/-d` for executable and matching libraries | Implemented; CI pending |
+| Evidence retention | Compact summary only; detailed reports stay in ephemeral runner | Not sufficient for final license clearance |
+
+The collector is not evidence of its own successful execution. The latest PR #112 workflow run `49039048185` is queued at head `d2c5099f83d5182c8761bdae366b22b554588a41`. B3-NATIVE-002 remains OPEN until output is reviewed, notice coverage is complete, and detailed evidence has an approved retention path. No binary upload or transfer is enabled.
