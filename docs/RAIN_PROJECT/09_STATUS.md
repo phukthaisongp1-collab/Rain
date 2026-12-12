@@ -411,3 +411,8 @@ B2 remains ACTIVE; implementation has not started. The following architecture-re
 - HLS child-source handling remains conditional on feasibility and end-to-end evidence.
 
 Owner review is still required for queue semantics, Core capability invocation, process topology/byte transport, validated asset ownership and Player/Offline handoff. No source code, dependency, build, manifest, workflow, PR, signing, updater or release changes were made. B6 N4/N6/N9 remain mandatory.
+
+
+### 14.1 B2 threat-model progress
+
+A structured trust-boundary/threat proposal and negative-test matrix are now recorded in 04_BROWSER.md §16.16 and 10_QUALITY.md §14.1. Private-browsing download persistence has been identified as an explicit Owner decision; it is not silently assumed. B2 remains ACTIVE and implementation remains NOT STARTED.
