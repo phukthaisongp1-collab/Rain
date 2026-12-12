@@ -344,3 +344,28 @@ B0 ผ่านตามขอบเขต Product Direction & Baseline เพ�
 - จัดทำ detailed B1 plan สำหรับศึกษา `Firefox-Research-Full.zip` และ `RAIN-Research-Full.zip` ตาม dual-reference study acceptance ใน `10_QUALITY.md`
 
 **B1 ยังไม่เริ่มและยังไม่ถือว่าเสร็จ**; B0 closeout ไม่อนุมัติ source import, implementation, dependency/toolchain changes, PR merge/close, branch deletion, APK, signing, updater หรือ release changes. งานนี้แก้เฉพาะเอกสารที่ได้รับอนุมัติสองไฟล์บน main เท่านั้น.
+
+## 12. B1 dual-reference study and B2 preparation update (2026-12-13)
+
+### 12.1 B1 research status
+
+B1 static research work has been performed for both supplied archives and its findings/dispositions are recorded in `04_BROWSER.md`:
+
+- ZIP CRC, byte size, entry count and SHA-256 recorded for both archives.
+- Firefox package/version, decompiled inventory and Browser state/engine/download/permission/media-session paths inspected.
+- RAIN sample package/version, decompiled inventory, WebView/tab/resource interception/candidate selection/download/player paths inspected.
+- Cross-archive subsystem coverage, evidence limits, source/license provenance gaps and reuse dispositions recorded.
+- No source code, dependency, native binary, manifest, Gradle, workflow or PR changes were made.
+
+**Phase state: B1 research findings documented; formal B1 closeout remains pending review/acceptance.** Static inspection does not prove runtime behavior. No original application test suite was found in either archive; complete license/provenance closure is not established; HLS segment downloading and offline web-page capture remain NOT VERIFIED.
+
+### 12.2 B2 planning status
+
+A detailed B2 Browser + Downloader architecture plan is recorded in `04_BROWSER.md`. It covers module ownership, Core contracts/events, Browser-owned authorization context, opaque candidate/source handles, user selection/confirmation, Downloader queue/state machine, Player/Offline handoff, threat model and test work packages.
+
+**B2 state: PLAN PREPARED; implementation NOT STARTED.** B2 must pass architecture review before implementation. B6 Native Runtime Readiness remains a mandatory gate; N4/N6/N9 remain unresolved as recorded above.
+
+### 12.3 Change boundary
+
+This update records research and planning only. It does not authorize source import, dependency/native-library reuse, implementation, PR merge/close, branch deletion, APK creation, signing/updater/release changes or workflow changes.
+
