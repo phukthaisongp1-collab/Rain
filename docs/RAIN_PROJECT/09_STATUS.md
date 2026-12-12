@@ -482,3 +482,12 @@ No PR was merged or closed. No source/build/manifest/workflow/signing/updater/re
 - CI is configured not to upload or publish the executable or native shared libraries. Mozilla source is checked out only into the ephemeral runner workspace and is not committed.
 - Physical Android ARM64 execution, SIGSEGV reproduction, symbolized stack and corrected-sequence runtime result remain NOT RUN / OPEN. Build-only CI cannot close N4 or N9.
 - No application source, Gradle dependency, manifest, app build configuration, native library in the APK, signing, updater or release workflow was changed.
+
+## 17. INSEE B3 Run #8 and phone execution blocker — 2026-12-13
+
+- Run #8 (`49032792307`) at RAIN SHA `e3d014a966387ceef447871f1e010937fa3140c1` completed successfully: ARM64 SpiderMonkey build, harness compile/link, allocator-symbol guard and ELF metadata checks PASS.
+- The run's GitHub Actions artifact endpoint reports zero artifacts. The executable and matching libraries are not downloadable from that run.
+- `build.sh` currently targets the NDK `linux-x86_64` host toolchain path; it is not directly compatible with Termux as currently written. This does not yet prove that an adapted on-device build is impossible.
+- No binary upload/distribution or Mozilla source checkout on the phone is authorized by the current record. Mozilla source/license/notice closure remains open.
+- Physical Android probes, SIGSEGV root-cause confirmation and corrected-sequence runtime remain NOT RUN / OPEN. N4/N9 remain open.
+- Next investigation is a Termux capability/resource inventory and a safe local-build feasibility assessment. No workflow artifact publishing, app integration or quality-gate reduction is authorized.
