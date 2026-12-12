@@ -59,3 +59,14 @@
 ## 7. สถานะปัจจุบัน
 
 เอกสารและโค้ดจาก legacy Player/Offline workstreams มีประโยชน์เป็น reference (เช่น shared Player, HLS package, eight-method pipeline และ lifecycle handling) แต่ยังไม่ใช่หลักฐานว่า Player/Offline modules ถูกสร้างและเชื่อมกับ Greenfield RAIN Core แล้ว การพัฒนาจริงต้องทำหลัง Core/Browser/Downloader ตามลำดับและผ่าน spec/acceptance ใหม่
+
+
+## 8. Pipeline method names and Offline capture rules
+
+Method 5 is External Player integration; method 7 is Browser Extensions / Userscript techniques. Both require explicit review and must not execute arbitrary userscripts or take over playback without a validated source. Method 8 is Blob / Media Source Extensions; opaque MSE that cannot be safely mapped to a retrievable source remains unsupported.
+
+Offline capture must acquire the complete authorized source/package, not merely copy the current playback buffer. For HLS, retain the selected playlist/variant and the required audio/subtitle/segment graph with integrity metadata. Playback buffer and persistent Offline Save are separate state machines.
+
+## 9. Source lineage
+
+Legacy Player/Offline specifications and implementation reports include PR #83, #87 and #93, plus the eight-method pipeline and HLS package work. These are legacy app references and do not establish Greenfield Core module integration.
