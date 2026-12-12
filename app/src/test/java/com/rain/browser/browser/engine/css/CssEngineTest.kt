@@ -605,7 +605,11 @@ class CssEngineTest {
             "a { background: url('x;y'); }", "@supports (x:y) { a { color:red } }"
         )
         samples.forEach { sample ->
-            runCatching { parser.parseStylesheet(sample) }
+            try {
+                parser.parseStylesheet(sample)
+            } catch (_: CssParseException) {
+                // A bounded parser rejection is allowed for malformed CSS samples.
+            }
         }
     }
 
