@@ -4,9 +4,9 @@
 
 [เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)
 
-เอกสารโครงการฉบับปัจจุบันจัดใหม่ไว้ใน `docs/RAIN_PROJECT/` จำนวน 11 ไฟล์ ครอบคลุมภาพรวม, Owner Decisions, Core, Browser Engine, Downloader, Player/Offline, UI/UX, Release/Security, สถานะงาน และเกณฑ์ตรวจรับ
+เอกสารโครงการฉบับปัจจุบันจัดไว้ใน `docs/RAIN_PROJECT/` จำนวน 11 ไฟล์ ครอบคลุมภาพรวม, Owner Decisions, Core, Browser Engine, Downloader, Player/Offline, UI/UX, Release/Security, สถานะงาน และเกณฑ์ตรวจรับ
 
-ใช้ Master Index เป็นจุดเริ่มต้นเพียงแห่งเดียว เอกสารเก่าและสำเนาซ้ำถูกนำออกจาก Hub ใหม่แล้ว โดยไม่ลบ source branches, PRs หรือ Git history
+**กฎเอกสาร MAIN ONLY:** เอกสารโครงการฉบับจริงต้องอยู่บน Branch `main` เท่านั้น ห้ามสร้างชุดเอกสารซ้ำบน feature/documentation branches; Branch สำหรับพัฒนาโค้ดต้องลิงก์มายังเอกสารบน `main` ดูกฎฉบับเต็มใน [Owner Decisions](docs/RAIN_PROJECT/02_DECISIONS.md)
 
 ## ข้อกำหนดที่ห้ามเปลี่ยนโดยไม่มีอนุมัติ
 
