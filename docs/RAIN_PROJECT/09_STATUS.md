@@ -491,3 +491,14 @@ No PR was merged or closed. No source/build/manifest/workflow/signing/updater/re
 - No binary upload/distribution or Mozilla source checkout on the phone is authorized by the current record. Mozilla source/license/notice closure remains open.
 - Physical Android probes, SIGSEGV root-cause confirmation and corrected-sequence runtime remain NOT RUN / OPEN. N4/N9 remain open.
 - Next investigation is a Termux capability/resource inventory and a safe local-build feasibility assessment. No workflow artifact publishing, app integration or quality-gate reduction is authorized.
+
+
+## 18. INSEE provenance collector added; validation pending — 2026-12-13
+
+- Added `tools/native/insee-b3-diagnostics/collect-provenance.sh` and invoked it from the diagnostic-only workflow after the native harness build.
+- The collector attempts to generate the configured Mozilla license disclosure and strict CycloneDX SBOM, record the exact Mozilla source tree, hash NDK license/notice-named files and the exact libc++ runtime, and capture ELF dependency tables for the executable and matching native libraries.
+- The workflow remains non-publishing: no binary, source, SBOM or license bundle upload step was added. Generated detailed files remain in the ephemeral runner; the workflow summary contains only compact counts/metadata.
+- Latest PR #112 head: `d2c5099f83d5182c8761bdae366b22b554588a41`. Diagnostic workflow run `49039048185` is queued; no result is claimed yet.
+- Collector implementation is committed but its execution is NOT RUN / UNVERIFIED. B3-NATIVE-002 remains OPEN until the actual output is reviewed and the complete license/notice package is retained through an approved route.
+- No artifact transfer approval is implied. INSEE physical runtime, SIGSEGV root-cause confirmation, SINGTO smoke, Renderer/IPC/lifecycle tests remain NOT RUN or OPEN. N4/N6/N9 remain mandatory.
+- No app source, Gradle dependency, manifest, app build, signing, updater, release workflow or Quality Gate was changed.
