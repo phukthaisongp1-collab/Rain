@@ -559,16 +559,16 @@ Every request carries contract version, correlation ID, deadline and cancellatio
 
 **Manifest ownership proposal:** Browser owns URL resolution, origin policy and opaque child-handle issuance. Downloader owns transfer scheduling, package assembly and task progress. For HLS, Browser may parse only the approved manifest subset needed to issue safe child handles and variant/rendition metadata; Downloader never receives raw playlist URLs or signed query strings. This split is conditional on B10 feasibility/tests; no HLS implementation is approved here.
 
-### 16.14 Byte transport and process boundary — unresolved selection
+### 16.14 Byte transport and process boundary — Owner-approved initial selection
 
-The Android process topology between Browser Host and Downloader has not been accepted. Renderer isolation does not prove Browser Host and Downloader are separate processes.
+Owner approved the initial topology on 2026-12-13: Browser Host and Downloader share the application process; Renderer runs in a separate isolated process. This is the initial implementation baseline.
 
 The provider API must hide transport behind a ByteSourceLease abstraction:
 - Same-process candidate: bounded pull-based stream on an IO dispatcher, with explicit close, cancellation, backpressure and read limits. Avoid unbounded Flow<ByteArray> buffering.
 - Cross-process candidate: Binder-mediated ParcelFileDescriptor pipe (or equivalent descriptor transport) with explicit ownership transfer, close-on-cancel, bounded buffering, death-recipient/reconnection handling and no descriptor reuse after process death.
 - Both implementations expose identical typed response semantics and are tested for truncation, cancellation races, timeout, backpressure, stream/descriptor leaks, process death and stale-generation rejection.
 
-Do not choose transport based only on convenience. First record the actual process map and IPC boundary, then benchmark memory/copy overhead and lifecycle behavior. Byte payloads must not be routed through generic Core event broadcasting.
+Initial transport selection: bounded same-process pull-based stream on an IO dispatcher, with explicit close, cancellation, backpressure and bounded read/size/idle-time/total-time limits. Do not use unbounded Flow<ByteArray> buffering. Benchmark memory/copy overhead and test lifecycle behavior before finalizing numeric limits. Byte payloads must never pass through generic Core event broadcasting.
 
 ### 16.15 Validated asset ownership and Player/Offline handoff — proposal
 
@@ -579,7 +579,7 @@ Do not choose transport based only on convenience. First record the actual proce
 - Player and Offline must not query Downloader's database or read private file paths. Cross-module access is capability-based and revocable.
 - Asset deletion accounts for active read leases: storage owner may mark pending deletion, reject new leases and delete bytes after existing leases close; this lifecycle requires tests.
 
-**Still OPEN:** whether downloaded media's long-term Library owner remains Downloader or a separately approved app-level asset repository; exact Player asset lease contract; and whether Offline needs explicit import/promote. Do not create a Store module to solve this question.
+**Owner decision (2026-12-13):** Downloader owns downloaded media, task/staging/validation records and validated asset identity. Offline separately owns saved-page/content records and its ~24-hour retention/cleanup lifecycle. No Store module is introduced. Player receives validated assets only through an authorized read-only capability/lease. Exact Kotlin/API declarations and numeric lease limits remain implementation details; any Offline import/promote flow requires a future explicit contract and user action.
 
 
 ### 16.16 B2 threat model — proposal for review
