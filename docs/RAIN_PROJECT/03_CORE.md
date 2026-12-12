@@ -108,3 +108,15 @@ Owner approved the generic typed capability registry/invocation model on 2026-12
 - Preserve typed request/result envelopes, correlation, deadlines, cancellation, idempotency where applicable, provider generation and sanitized stable errors.
 - ByteSourceLease bytes do not travel through Core events. The initial approved topology places Browser Host and Downloader in the same app process and uses a bounded same-process pull stream; Renderer remains isolated in a separate process.
 - Exact payload/read/time limits and timeout budgets are engineering values to measure and test; this does not reopen the approved generic invocation architecture.
+
+## 13. B2 Core architecture closeout — 2026-12-13
+
+**B2 Core architecture contribution: COMPLETE — SPECIFICATION ONLY.** The Owner-approved generic typed provider registry/invocation model in §12 is the accepted Core-side architecture for Browser + Downloader.
+
+Accepted invariants:
+- Resolve capabilities by contract ID and version; Core does not know feature names or contain Browser/Downloader behavior.
+- Preserve typed request/result, correlation, deadline, cancellation, idempotency where applicable, provider generation and sanitized errors.
+- Core does not own source authorization, transfer/task state, file/asset ownership or byte streams.
+- Browser Host and Downloader initially share the app process; the Renderer remains isolated; bounded same-process ByteSourceLease bytes do not pass through Core events.
+
+Implementation status remains **NOT STARTED**. Exact payload/read/time limits, timeout budgets and provider cardinality are measured engineering parameters for later implementation and tests; they do not reopen the accepted B2 architecture. No Core source implementation, build change, dependency change or runtime PASS is claimed here.
