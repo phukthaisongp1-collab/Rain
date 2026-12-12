@@ -887,3 +887,26 @@ The INSEE diagnostic harness CI build/link and ELF inspection passed in Run #8 (
 
 ### 18.4 Phase execution checklist
 Before starting each phase, prepare a phase-specific checklist containing: source SHA, Termux commands and supported packages, CI workflow/toolchain, device ABI/API, required runtime tests, artifact provenance/transfer requirements, exact evidence locations, and BLOCKED criteria. Detailed planning remains progressive: prepare the next phase only after the current phase's acceptance/closeout.
+
+## 18.5 INSEE B3 Termux feasibility result and controlled runtime route — 2026-12-13
+
+The Owner supplied Termux diagnostics from the sole Android device (TECNO LK7):
+
+- Android 16 / API 36, ABI `arm64-v8a`; Clang 21.1.8 targets `aarch64-unknown-linux-android24`.
+- Git, Python, Clang/Clang++ and Make are present. Rust/Cargo, CMake and Ninja were not present at inspection time.
+- Reported available memory was approximately 1.47 GiB and free storage approximately 158 GB at inspection time.
+- No SpiderMonkey JSAPI headers (`js/Initialization.h`, `jsapi.h`, or `mozjs` include directory) and no `libmozjs*.so` / `libmozglue.so` were found under the Termux prefix.
+- `pkg search mozjs` returned no package results on the selected Termux repository mirror. Clang rejected `-print-sysroot`; its target triple was reported successfully.
+
+**Finding:** the current Termux environment does not contain the SpiderMonkey headers/libraries required to compile or execute the existing INSEE B3 harness. This does not prove that every possible on-device build route is impossible; it means local build is not a viable next step with the inspected environment. Do not install unrelated tools or modify the pinned build configuration as a speculative workaround.
+
+**Approved execution direction:** retain GitHub Actions as the reproducible ARM64 build environment and use the Owner's phone only for physical runtime validation after a controlled, license-compliant delivery route is separately reviewed and approved. This is an execution-plan clarification, not approval to upload/distribute artifacts or integrate Mozilla code into the RAIN app.
+
+Required sequence:
+1. Complete source, dependency, binary and notice provenance/license inventory for the exact pinned revision and produced runtime libraries; do not assume one license covers every component.
+2. Review the permitted form, access scope and retention of any diagnostic artifact transfer; obtain the separate required approval before enabling upload or distribution.
+3. If approved, transfer only the exact diagnostic executable and matching runtime libraries, with source SHA, workflow/run identity, toolchain metadata and SHA-256 manifest.
+4. Verify hashes on Termux before execution; capture device identity, probe stage logs and exit codes for the separate legacy and corrected processes.
+5. Keep Android runtime tests NOT RUN/BLOCKED until the physical-device evidence exists. Keep N4/N9 and all existing Native/Quality Gates open until their full acceptance criteria pass.
+
+No Mozilla source checkout on the phone, APK packaging, app integration, release workflow modification, Quality Gate reduction or automatic artifact publication is authorized by this plan.
