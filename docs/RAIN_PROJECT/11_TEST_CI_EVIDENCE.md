@@ -97,3 +97,11 @@ Pinned upstream metadata reviewed at Mozilla commit `931381b1133c7a436c9a9c63fb8
 
 These are source/configuration findings, not N4 runtime, GC/thread/shutdown, or N9 acceptance evidence.
 
+
+
+## Browser audit branch validation note — 2026-12-12
+
+- Audit source commit: `07587b8a8586b7a6c7723d2358debeb2748cbd4c` on `audit/browser-b0-b5-20261212`.
+- The audit-branch CSS malformed-input test change is documentation-recorded but **not CI-tested**. No pass/fail result is claimed for that change.
+- Historical B3/B4/B5 runs remain valid only for their exact tested commits and bounded prototype scopes as listed above. They do not validate the audit branch HEAD.
+- N4 Android runtime remains failed/unresolved (Termux SIGSEGV); N6 SINGTO Android render/readback/PFD remains unpassed; N9/B6 remain blocked.
