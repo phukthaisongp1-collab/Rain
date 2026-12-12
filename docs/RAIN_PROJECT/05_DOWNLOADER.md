@@ -249,3 +249,18 @@ Downloader implementation and acceptance must be executable with the Owner's And
 
 ### 17.4 Blocked-test handling
 If no approved way exists to execute a mandatory test on the phone, record BLOCKED / NOT RUN with the exact missing tool, artifact, permission or transfer prerequisite. Keep the relevant acceptance gate OPEN. A mocked transfer, JVM test, CI build or static code inspection cannot replace mandatory Android network/storage/lifecycle evidence.
+
+## 18. B2 Downloader architecture closeout — 2026-12-13
+
+**B2 Downloader architecture/specification: COMPLETE.** The Owner accepted all six integrated Browser + Downloader decisions recorded in `02_DECISIONS.md` §3.1 and `04_BROWSER.md` §16.24. Downloader's accepted responsibility boundary is summarized in §§15–16 above.
+
+B2 deliverables accepted:
+- Downloader owns candidate aggregation/deduplication, selection/confirmation state, queue/task persistence, transfer staging, validation and validated downloaded-asset identity.
+- Browser remains the only authority for source authorization, origin/page context and network access; Downloader receives opaque handles and bounded byte leases, never raw credentials or arbitrary authenticated request authority.
+- Queue creation requires explicit user confirmation; private-session context is torn down at private-session close while a user-requested output may remain as a normal download.
+- Offline separately owns explicit saved-page/content records and the approximately 24-hour retention policy; there is no Store module.
+- Browser Host + Downloader initially share the app process; Renderer remains isolated; byte access uses a bounded same-process pull stream.
+- Retry is finite/bounded; numeric retry/backoff/concurrency limits are measured before transfer implementation; security/permission denials are not automatically retried.
+- HLS/manifest child enumeration is deferred and excluded from initial scope.
+
+**Implementation/runtime status: NOT STARTED / NOT PASSED.** This closeout does not authorize or claim Downloader source implementation, Browser-to-Downloader transport implementation, Android runtime tests, transfer/queue acceptance, or HLS support. Those activities belong to their mapped roadmap phases and must retain all existing quality/security gates. Numeric resource bounds remain engineering measurements, not unresolved Owner architecture decisions.
