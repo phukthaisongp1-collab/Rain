@@ -580,3 +580,53 @@ Do not choose transport based only on convenience. First record the actual proce
 - Asset deletion accounts for active read leases: storage owner may mark pending deletion, reject new leases and delete bytes after existing leases close; this lifecycle requires tests.
 
 **Still OPEN:** whether downloaded media's long-term Library owner remains Downloader or a separately approved app-level asset repository; exact Player asset lease contract; and whether Offline needs explicit import/promote. Do not create a Store module to solve this question.
+
+
+### 16.16 B2 threat model — proposal for review
+
+**Trust boundaries**
+1. Web page/script and all network responses are untrusted input.
+2. Renderer is treated as potentially compromised; it has no direct network, credential, Core-registry or persistent-storage authority.
+3. Browser Host is the authority for navigation identity, origin policy, permission decisions, network access and source-handle resolution.
+4. Core transports typed, bounded contracts only; it is not a security decision-maker and must not store secrets.
+5. Downloader treats candidate metadata, source handles, stream results and downloaded bytes as untrusted until validated.
+6. Player/Offline are separate consumers; an opaque asset ID is not sufficient authorization by itself.
+
+| Threat / abuse case | Required control (proposal) | Negative evidence required |
+|---|---|---|
+| Forged, guessed or replayed candidate/source handle | High-entropy opaque IDs; bind to tab/page/navigation generation, origin, capability set and expiry; verify on every operation | Forged ID, replay, cross-tab reuse, old-generation and expired-handle tests are denied |
+| Stale candidate after navigation/tab close | Invalidate handle generation; reject stale event/callback; require fresh observation/revalidation | Navigation, close, renderer restart and delayed callback race tests |
+| Cross-origin redirect credential leakage | Browser validates every hop; no credential forwarding across origins; default deny cross-origin redirect | Redirect chain tests prove credentials never leave original authorized origin |
+| SSRF, DNS rebinding, local-network access | Browser Host resolves and validates destination policy at connection time; block loopback, link-local, private and disallowed schemes; bind checks to actual connected address | IPv4/IPv6 private ranges, DNS answer change, redirect-to-private and alternate encoding tests |
+| Unauthorized HLS/manifest child fetch | Browser issues only individually validated opaque child handles; bounded child count/depth/size; no raw child URL in Core/Downloader | Playlist with cross-origin, private-IP, oversized, cyclic and malicious child references is rejected |
+| Credential/source metadata leakage | Allowlisted safe metadata only; no URL/query/header/cookie/token/referrer in Core events, logs, errors, notifications or crash reports | Structured payload/log scanning with sentinel secrets and signed query strings |
+| Renderer compromise or forged observations | Host independently validates page/session/origin and resource provenance; renderer cannot mint arbitrary authorized handles | Renderer-originated forged candidate and unauthorized IPC calls are rejected |
+| Oversized/flooded IPC or event abuse | Typed schemas, strict byte/count limits, quotas, backpressure, deadlines and cancellation | Fuzzed malformed/oversized payload, event flood and slow-consumer tests |
+| Range/resume confusion or response substitution | Opaque validator, status/Content-Range/length checks; never append unless byte continuity is proven | Wrong ETag/validator, mismatched range, 200 instead of expected 206, truncated body and changed resource tests |
+| Queue duplication, stale worker callback or cancellation race | Idempotency key scoped to selected candidate/fingerprint; attempt generation IDs; repository-owned atomic transitions | Duplicate enqueue, old attempt callback, pause/cancel/complete interleavings and process-death tests |
+| Path traversal, symlink or staging substitution | Storage owner generates paths; no user-controlled path concatenation; private staging generation; canonical/sandbox checks | ../, encoded traversal, separator variants, symlink substitution and filename collision tests |
+| MIME/container spoofing or corrupt payload | Treat server metadata as hints; inspect bytes/container structure and configured validation profile; READY only after validation | MIME mismatch, truncated container, malformed index, digest mismatch and parser resource-exhaustion tests |
+| Disk exhaustion or unbounded transfer | Quota, bounded staging, free-space checks, maximum size policy, cleanup of abandoned attempts | Disk-full at each write/commit boundary; quota and cleanup recovery tests |
+| Asset ID disclosure or unauthorized Player access | Asset provider checks caller capability, READY status, lease and deletion state; ID alone grants no access | Guessed ID, revoked capability, deleted asset and cross-feature unauthorized access tests |
+| Stream/descriptor leak or provider process death | Explicit lease ownership, idempotent close, cancellation propagation, death handling and bounded pipe buffers | Repeated open/close, consumer crash, provider death, cancellation and leak-count tests |
+
+**Security invariants**
+- Fail closed when origin, source identity, permission, redirect target, validator or byte integrity cannot be established.
+- Never downgrade TLS validation or accept trust-all certificates.
+- No DRM, paywall, login, entitlement or other access-control bypass.
+- Browser is the sole network authority for page-authorized resources; Downloader cannot construct arbitrary authenticated requests.
+- Core and cross-feature contracts carry no secrets or raw request metadata.
+- A downloaded file is not a validated asset until its staging generation passes the declared validation profile.
+- A validated asset reference is not a bearer authorization token; every open is checked by its owner.
+
+### 16.17 Remaining B2 owner decisions
+
+The following are intentionally not decided by implementation convenience:
+1. **Private browsing and downloads:** whether a user may explicitly download from a private tab, and which task metadata/file records may persist after the private session closes. The default privacy-safe proposal is to prevent private browsing identifiers, source context and history from persisting; whether the user-confirmed downloaded file itself may persist requires explicit product policy.
+2. **Asset repository ownership:** Downloader-owned storage versus a separately approved app-level asset repository; no Store module is assumed.
+3. **Process topology and byte transport:** confirm whether Browser Host and Downloader share a process before choosing stream or descriptor transport.
+4. **Core capability invocation:** finalize generic typed provider lookup/invocation without feature-name routing or direct feature dependency.
+5. **Retry policy and concurrency:** thresholds/backoff/global concurrency require measured evidence and approval; the legacy proposal of concurrency 2 is not accepted as a default.
+6. **Manifest subset:** HLS child-resource enumeration and supported formats remain conditional on feasibility, licensing/provenance, security and end-to-end evidence.
+
+These decisions remain OPEN. B2 cannot be marked COMPLETE or implementation-started by treating this proposal as implicit Owner approval.
