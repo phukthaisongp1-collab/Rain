@@ -217,10 +217,10 @@ Historical B2 revision 1.0 decisions: Kotlin/JVM 17 + Android SDK as the initial
 
 ## 10. Current status
 
-- The original B2 architecture baseline was accepted on 2026-12-09. The source-reuse integration revision is reopened as DOING under §§51–52.
+- Historical snapshot (2026-12-11): the original B2 baseline was accepted and the source-reuse revision was then reopened. Superseded by the B2 closure in §57.
 - No GeckoView, complete Gecko/libxul or complete browser-engine dependency has been added. SpiderMonkey and WebRender/SWGL remain source candidates; no Mozilla source has been imported.
 - B3–B5 prototypes exist and passed their scoped CI gates; they are not the final Firefox-aligned Engine implementation.
-- B1/B2 remain DOING. Production source integration remains blocked pending source/license/dependency closure and owner acceptance of the revised architecture.
+- Historical snapshot (2026-12-11): B1/B2 were still DOING at that checkpoint. Current B1/B2 status is governed by §57; production source integration remains blocked by N4/N6/N9 and separate authorization.
 - Firefox archive and pinned-source research are tracked in `ENGINE_RESEARCH.md`.
 
 
@@ -1121,7 +1121,7 @@ This section supplements §51 with constraints found by inspecting the pinned Mo
 
 ### 52.3 Gate
 
-B1 remains DOING until the source-family and license/dependency audit is complete. B2 remains DOING until the exact native build, source pin, JNI/FFI, thread/event-loop lifecycle, SWGL output path, PFD compatibility, telemetry-free configuration and resource budgets are documented and accepted. No source import, NDK/Rust/Gradle configuration, JNI code, or workflow/script change is made before that gate.
+Historical B2/B1 open-gate note from the source-reuse review checkpoint. Superseded by B1 closure in ENGINE_RESEARCH.md §49 and B2 architecture closure in §57. Runtime N4/N6/N9 and production-source authorization remain separate.
 
 
 
@@ -1184,7 +1184,7 @@ The owner's 2026-12-10 approval to copy/adapt selected source code from the offi
 |---|---|---|
 | B0 | Browser branch merge-base is integration/core-s1-s9 at 1c8115651981df68c10b7d2bb68b36bea884c8cd; Browser branch is 292 commits ahead, 0 behind at the 2026-12-11 comparison snapshot. PR #106 is still Draft/Open/Unmerged with integration/core-s1-s9 as head and main as base. PR #105 is also Draft/Open/Unmerged. | B0 DONE for branch/gate setup only. Core is not merged into main. |
 | B1 | Full archive/14-area research baseline exists; source audit currently covers initial SpiderMonkey, WebRender/SWGL and selected HTML parser files. | DOING. Per-file source/license/generator/transitive dependency closure and source-family review are incomplete. |
-| B2 | Architecture revision 1.0 established the RAIN Host/isolated Renderer/IPC/PFD baseline. | DOING. Reconcile all legacy Kotlin-only and independent-engine assumptions; finalize source/toolchain/JNI/event-loop/SWGL/PFD/resource architecture. |
+| B2 | Architecture revision 1.0 established the RAIN Host/isolated Renderer/IPC/PFD baseline. | Historical checkpoint: DOING. Current revised architecture specification is DONE in §57; N4/N6/N9 remain separate gates. |
 | B3 | Isolated Renderer bootstrap, IPC v1 skeleton and custom E0 parser/DOM proof-of-concept passed CI. | DONE as bootstrap prototype only; not final Firefox-aligned HTML parser. |
 | B4 | Custom scoped CSS profile passed its CI acceptance gate. | DONE as initial CSS prototype only; not Stylo or Firefox CSS parity. |
 | B5 | Custom bounded static renderer, software raster, PFD transport and Host Compose presentation passed CI Run #1791. | DONE as first static-renderer prototype only; not Gecko layout or WebRender/SWGL. |
