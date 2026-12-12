@@ -52,3 +52,16 @@ Additional unique branch documents must be added to this register and the approp
 4. Add the source branch, source path and source SHA to this register.
 5. Add it to `00_MASTER_INDEX.md` or the relevant subject README.
 6. Preserve the original branch and PR; do not merge/delete as part of documentation consolidation.
+
+
+## Browser documentation audit refresh — 2026-12-12
+
+| Branch | HEAD | Source documents copied into this hub | Treatment |
+|---|---|---|---|
+| `audit/browser-b0-b5-20261212` | `07587b8a8586b7a6c7723d2358debeb2748cbd4c` | `docs/modules/BROWSER_PLAN.md`, `docs/modules/browser/ARCHITECTURE.md`, `docs/modules/browser/README.md`, `docs/PROJECT_HANDOFF.md` | Latest targeted B0–B5 audit snapshot; copied to `04_BROWSER/*AUDIT_20261212.md` and `13_HANDOFF_BROWSER_AUDIT_20261212.md`. CSS test fix is not CI-validated. |
+
+The audit branch is not merged into the hub branch. Only the four named documentation snapshots and the corresponding status/index updates are copied. No source-code or workflow changes are included in this documentation hub refresh.
+
+## Consolidation completeness update
+
+The central hub now contains the current Browser B0–B5 audit snapshot and a refreshed Browser status addendum. The repository-wide migration is **not yet complete**: the initial hub inventory was selective, and the remaining source branches/documents still require branch-by-branch inventory and deduplication. Keep the source register as the authoritative migration checklist; do not describe the hub as exhaustive until every relevant document branch has been accounted for.
