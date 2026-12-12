@@ -62,12 +62,22 @@ The CSS malformed-input test correction in the Browser audit branch has not yet 
 
 ## Documentation consolidation
 
-- Centralization of current and unique project documents is COMPLETE on this documentation branch: 157 Markdown-family files and 2 TXT reports are under docs/RAIN_PROJECT/. The archive now contains 30 branch-variant snapshots.
+- Centralization of current and unique project documents is COMPLETE on this documentation branch: 157 Markdown-family files and 2 TXT reports are under docs/RAIN_PROJECT/. The archive contains 30 branch-variant snapshots.
 - All 131 branch heads were enumerated and their documentation paths/blob identities checked: 33 documentation-focused source branches plus 98 other branches, with the current hub branch included in the 131-branch inventory. A focused comparison of the 33 documentation-focused branches covered 421 documentation-path occurrences; 322 occurrences were exact blob matches already present in the hub. The remaining 99 occurrences were byte-different revisions; 15 distinct source documents with continuing historical value were added to the archive, while older same-path revisions superseded by later snapshots remain traceable on their original branches.
 - Every current project subject has a canonical hub location. Unique historical/source documents with continuing reference value are archived; exact duplicate blobs are stored once.
 - Five old documentation paths outside the hub are pointer-only stubs; root README.md remains the repository landing page and links to the hub.
 - Final PR file-list verification: 165 changed paths; zero non-documentation paths. The 157 Markdown-family files and 2 TXT reports are inside the hub; the other six paths are five pointer stubs and root README.md.
-- Byte-different historical same-path revisions that are superseded by later/current canonical documents are intentionally not copied as parallel specifications. Their source branches remain intact and the register records the audit scope. A line-by-line semantic merge of every historical revision was not performed; this is an explicit historical limitation, not a blocker to handing off the current authoritative documents.
+- Byte-different historical same-path revisions that are superseded by later/current canonical documents are intentionally not copied as parallel specifications. Their source branches remain intact and the register records the audit scope.
+- A line-by-line semantic comparison of every byte-different historical revision (99 occurrences) has not been completed. This is a known historical-audit limitation; do not claim that every historical semantic conflict has been reviewed.
+
+## Project-wide document precedence
+
+- The latest applicable explicit owner decision wins over earlier decisions and documents.
+- For competing revisions of the same subject, the latest verifiable commit/update chronology is the current reference. Older conflicting revisions must not remain presented as current requirements.
+- Newer drafts remain labeled DRAFT; recency does not grant implementation approval, pass acceptance gates, merge PRs or authorize releases.
+- Preserve useful superseded versions as HISTORICAL / SUPERSEDED with source provenance and a pointer to the current document.
+- Keep fixed constraints unchanged unless the owner explicitly changes them.
+- The complete rule is defined in 02_OWNER_DECISIONS.md and summarized in 00_MASTER_INDEX.md.
 
 ## Fixed scope and safety
 
