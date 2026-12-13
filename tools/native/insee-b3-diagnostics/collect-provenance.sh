@@ -72,6 +72,12 @@ PY
 echo "MOZILLA_LICENSE_DISCLOSURE_BYTES=$(wc -c < "$EVIDENCE/mozilla-license.html")" | tee -a "$EVIDENCE/sbom-summary.txt"
 echo "NDK_LICENSE_NOTICE_HASH_COUNT=$(wc -l < "$EVIDENCE/ndk-license-notice-hashes.txt")" | tee -a "$EVIDENCE/sbom-summary.txt"
 sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
+for dependency_file in "$EVIDENCE"/*.dynamic-dependencies.txt; do
+  dependency_name="$(basename "$dependency_file" .dynamic-dependencies.txt)"
+  needed="$(grep '(NEEDED)' "$dependency_file" | sed -E 's/.*Shared library: \\[(.*)\\].*/\\1/' | paste -sd ';' - || true)"
+  echo "ELF_NEEDED_DEPENDENCIES_${dependency_name}=${needed:-none}" | tee -a "$EVIDENCE/elf-dependency-summary.txt"
+done
+sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
 cat "$EVIDENCE/sbom-summary.txt" | tee -a "$GITHUB_STEP_SUMMARY"
 echo "PROVENANCE_EVIDENCE_GENERATION=PASS" | tee -a "$GITHUB_STEP_SUMMARY"
 echo "BINARY_UPLOAD=DISABLED; EVIDENCE_RETENTION=EPHEMERAL_RUNNER_ONLY" | tee -a "$GITHUB_STEP_SUMMARY"
