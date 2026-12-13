@@ -18,6 +18,7 @@ import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -188,20 +189,23 @@ class RendererServiceInstrumentationTest {
     }
 
     @Test
-    fun frameEnvelopeRejectsMalformedBoundsAndCloseIsIdempotent() {
+    fun frameEnvelopeRejectsMismatchedByteLength() {
         val pipe = android.os.ParcelFileDescriptor.createPipe()
-        val frame = RendererFrameEnvelope(
-            byteLength = 4L,
-            width = 1,
-            height = 1,
-            strideBytes = 4,
-            pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
-            sequence = 1L,
-            rendererGeneration = 1L,
-            descriptorLease = RendererDescriptorLease(pipe[0])
-        )
+        val frame = frame(pipe[0], byteLength = 3L)
         try {
             assertEquals(RendererFrameError.INVALID_LENGTH, frame.validate())
+        } finally {
+            frame.close()
+            pipe[1].close()
+        }
+    }
+
+    @Test
+    fun frameEnvelopeCloseIsIdempotent() {
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        val frame = frame(pipe[0], byteLength = 4L)
+        try {
+            assertNull(frame.validate())
             frame.close()
             frame.close()
             assertEquals(RendererFrameError.DESCRIPTOR_CLOSED, frame.validate())
@@ -295,6 +299,20 @@ class RendererServiceInstrumentationTest {
             }
         }
     }
+
+    private fun frame(
+        descriptor: android.os.ParcelFileDescriptor,
+        byteLength: Long
+    ): RendererFrameEnvelope = RendererFrameEnvelope(
+        byteLength = byteLength,
+        width = 1,
+        height = 1,
+        strideBytes = 4,
+        pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
+        sequence = 1L,
+        rendererGeneration = 1L,
+        descriptorLease = RendererDescriptorLease(descriptor)
+    )
 
     private fun send(
         target: Messenger,
