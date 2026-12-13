@@ -31,7 +31,7 @@ adb logcat -c
   -PrainIpcDiagnostics=true \
   -PrainIpcReleaseDelayMs=500 \
   :app:connectedN6DiagnosticAndroidTest \
-  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#delayedRenderReleaseProducesFrameBusyDiagnostic" \
+  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#delayedRenderReleaseProducesFrameBusyDiagnostic" 
 delay_experiment_status=$?
 cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/delay-500ms-30-runs
