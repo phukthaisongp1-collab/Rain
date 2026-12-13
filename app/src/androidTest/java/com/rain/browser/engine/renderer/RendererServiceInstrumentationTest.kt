@@ -100,6 +100,62 @@ class RendererServiceInstrumentationTest {
     }
 
     @Test
+    fun isolatedRendererAcknowledgesCancellationAndRejectsOldSession() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val replies = LinkedBlockingQueue<RendererEnvelope>()
+        val replyMessenger = Messenger(
+            Handler(Looper.getMainLooper()) { message ->
+                val envelope = message.data
+                    .apply { classLoader = RendererEnvelope::class.java.classLoader }
+                    .getParcelable(RendererProtocol.ENVELOPE_KEY, RendererEnvelope::class.java)
+                if (envelope != null) replies.offer(envelope)
+                true
+            }
+        )
+        val connected = java.util.concurrent.CountDownLatch(1)
+        var remote: Messenger? = null
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                remote = binder?.let(::Messenger)
+                connected.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                remote = null
+            }
+        }
+        assertTrue(context.bindService(
+            Intent(context, RendererService::class.java),
+            connection,
+            Context.BIND_AUTO_CREATE
+        ))
+        try {
+            assertTrue(connected.await(10, TimeUnit.SECONDS))
+            val renderer = requireNotNull(remote)
+            val sessionId = UUID.randomUUID().toString()
+            send(renderer, replyMessenger, RendererProtocol.create(
+                RendererMessageType.HELLO, sessionId, 2L, "hello", 1L
+            ))
+            assertEquals(RendererMessageType.HELLO_ACK.wireValue, nextReply(replies).messageType)
+
+            send(renderer, replyMessenger, RendererProtocol.create(
+                RendererMessageType.CANCEL, sessionId, 2L, "cancel-1", 2L
+            ))
+            val cancelled = nextReply(replies)
+            assertEquals(RendererMessageType.CANCEL_ACK.wireValue, cancelled.messageType)
+            assertEquals("cancel-1", cancelled.correlationId)
+
+            send(renderer, replyMessenger, RendererProtocol.create(
+                RendererMessageType.PING, sessionId, 1L, "stale", 3L
+            ))
+            val stale = nextReply(replies)
+            assertEquals(RendererMessageType.ERROR.wireValue, stale.messageType)
+        } finally {
+            context.unbindService(connection)
+        }
+    }
+
+    @Test
     fun frameDescriptorParcelTransferRetainsIndependentOwnership() {
         val pipe = android.os.ParcelFileDescriptor.createPipe()
         val frame = RendererFrameEnvelope(
