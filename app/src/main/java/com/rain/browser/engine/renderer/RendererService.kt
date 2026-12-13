@@ -9,13 +9,27 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
+import java.io.IOException
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Isolated B3 Renderer process endpoint. It accepts only bounded synthetic control messages;
- * no page content, network access, credentials, storage or native rendering is implemented here.
+ * Isolated B3 Renderer process endpoint.
+ *
+ * The control plane carries only bounded commands and frame metadata. Rendered pixel bytes travel
+ * out-of-band through an independently owned PFD pipe.
  */
 class RendererService : Service() {
     private val sessionGuard = RendererSessionGuard()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val renderExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "rain-singto-renderer").apply { isDaemon = true }
+    }
+    private val frameTransport = RasterFramePfdTransport()
+    private val renderInFlight = AtomicBoolean(false)
+
     private var replyMessenger: Messenger? = null
     private var outboundSequence = 0L
 
@@ -24,6 +38,12 @@ class RendererService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder = incomingMessenger.binder
+
+    override fun onDestroy() {
+        renderExecutor.shutdownNow()
+        frameTransport.close()
+        super.onDestroy()
+    }
 
     private fun handleMessage(message: Message): Boolean {
         val envelope = message.data
@@ -65,11 +85,12 @@ class RendererService : Service() {
                 if (error != null) {
                     reply(message, envelope, RendererMessageType.ERROR, error.name)
                 } else {
-                    // The B3 skeleton has no asynchronous page work to interrupt yet.
-                    // Acknowledge cancellation so the protocol is ready for later work units.
+                    // There is no cancellable page-load work yet. Render work is bounded separately.
                     reply(message, envelope, RendererMessageType.CANCEL_ACK, "CANCELLED")
                 }
             }
+
+            RendererMessageType.RENDER_FRAME -> handleRenderFrame(message, envelope)
 
             RendererMessageType.SHUTDOWN -> {
                 val error = sessionGuard.validate(envelope)
@@ -88,13 +109,134 @@ class RendererService : Service() {
         return true
     }
 
+    private fun handleRenderFrame(request: Message, source: RendererEnvelope) {
+        val sessionError = sessionGuard.validate(source)
+        if (sessionError != null) {
+            reply(request, source, RendererMessageType.ERROR, sessionError.name)
+            return
+        }
+        if (!renderInFlight.compareAndSet(false, true)) {
+            reply(request, source, RendererMessageType.ERROR, "FRAME_BUSY")
+            return
+        }
+
+        val renderRequest = try {
+            RendererDisplayListCodec.decode(source.payload)
+        } catch (_: IllegalArgumentException) {
+            renderInFlight.set(false)
+            reply(request, source, RendererMessageType.ERROR, "INVALID_RENDER_REQUEST")
+            return
+        }
+
+        val target = request.replyTo ?: replyMessenger
+        if (target == null) {
+            renderInFlight.set(false)
+            return
+        }
+
+        try {
+            renderExecutor.execute {
+                try {
+                    val frame = CpuSoftwareRasterizer().rasterize(
+                        width = renderRequest.width,
+                        height = renderRequest.height,
+                        displayList = renderRequest.displayList
+                    )
+                    mainHandler.post {
+                        sendFrame(target, source, frame)
+                    }
+                } catch (_: Exception) {
+                    mainHandler.post {
+                        renderInFlight.set(false)
+                        reply(request, source, RendererMessageType.ERROR, "RENDER_FAILED")
+                    }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            renderInFlight.set(false)
+            reply(request, source, RendererMessageType.ERROR, "RENDER_EXECUTOR_UNAVAILABLE")
+        }
+    }
+
+    private fun sendFrame(
+        target: Messenger,
+        source: RendererEnvelope,
+        frame: com.rain.browser.engine.renderer.singto.RasterFrame
+    ) {
+        val responseSequence = ++outboundSequence
+        val transfer = try {
+            frameTransport.createTransfer(
+                frame = frame,
+                sequence = responseSequence,
+                rendererGeneration = source.rendererGeneration
+            )
+        } catch (_: Exception) {
+            renderInFlight.set(false)
+            reply(null, source, RendererMessageType.ERROR, "FRAME_TRANSPORT_UNAVAILABLE")
+            return
+        }
+
+        val transferredEnvelope = try {
+            transfer.envelope.duplicateForTransfer()
+        } catch (_: Exception) {
+            transfer.close()
+            renderInFlight.set(false)
+            reply(null, source, RendererMessageType.ERROR, "FRAME_DESCRIPTOR_UNAVAILABLE")
+            return
+        }
+
+        val response = RendererProtocol.create(
+            type = RendererMessageType.FRAME_READY,
+            sessionId = source.sessionId,
+            generation = source.rendererGeneration,
+            correlationId = source.correlationId,
+            sequence = responseSequence
+        )
+        val data = Bundle().apply {
+            putParcelable(RendererProtocol.ENVELOPE_KEY, response)
+            putParcelable(FRAME_KEY, transferredEnvelope)
+        }
+
+        try {
+            target.send(Message.obtain(null, 0).apply { this.data = data })
+        } catch (_: RemoteException) {
+            transferredEnvelope.close()
+            transfer.close()
+            renderInFlight.set(false)
+            return
+        } finally {
+            transferredEnvelope.close()
+        }
+
+        try {
+            renderExecutor.execute {
+                try {
+                    transfer.awaitWrite(FRAME_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                } catch (_: IOException) {
+                    // The receiver closed early or the pipe failed; release both owned endpoints.
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } finally {
+                    try {
+                        transfer.close()
+                    } finally {
+                        mainHandler.post { renderInFlight.set(false) }
+                    }
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            transfer.close()
+            renderInFlight.set(false)
+        }
+    }
+
     private fun reply(
-        request: Message,
+        request: Message?,
         source: RendererEnvelope,
         type: RendererMessageType,
         result: String
     ) {
-        val target = request.replyTo ?: replyMessenger ?: return
+        val target = request?.replyTo ?: replyMessenger ?: return
         val response = RendererProtocol.create(
             type = type,
             sessionId = source.sessionId,
@@ -112,5 +254,10 @@ class RendererService : Service() {
             sessionGuard.reset()
             replyMessenger = null
         }
+    }
+
+    companion object {
+        const val FRAME_KEY = "com.rain.browser.renderer.FRAME"
+        private const val FRAME_WRITE_TIMEOUT_MS = 10_000L
     }
 }
