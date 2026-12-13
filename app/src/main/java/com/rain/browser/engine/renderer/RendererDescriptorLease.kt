@@ -25,7 +25,7 @@ class RendererDescriptorLease(
     @Synchronized
     internal fun writeToParcel(destination: android.os.Parcel, flags: Int) {
         check(!closed.get()) { "Renderer descriptor lease is already closed" }
-        parcelFileDescriptor.writeToParcel(destination, flags)
+        destination.writeParcelable(parcelFileDescriptor, flags)
     }
 
     @Synchronized
