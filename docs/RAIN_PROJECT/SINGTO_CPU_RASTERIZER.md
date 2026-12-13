@@ -2,21 +2,23 @@
 
 **Implementation branch:** `feature/browser-b3-singto-cpu-rasterizer`  
 **Base:** `feature/browser-b3-renderer-ipc`  
-**Status:** CPU rasterizer v0 implemented; targeted JVM pixel-test CI passed on implementation SHA `ee177e0f90f39d674e9809725d1aa1c1419b6631`; PR review and N6 Android integration remain pending.  
+**Status:** CPU rasterizer v0 and bounded PFD frame readback implemented; targeted JVM and Android instrumentation CI evidence pending for the latest head. Physical-device N6 acceptance remains open.  
 **Owner decision:** CPU Software Rasterizer first; Android OpenGL ES is deferred as a future accelerated backend.
 
 ## 1. Scope
 
 This work implements a RAIN-owned deterministic CPU rasterizer as the first SINGTO backend. It does not import or depend on Firefox, GeckoView, WebRender, SWGL, SpiderMonkey, or external rendering libraries.
 
-Included in v0:
+Included:
 - Backend-neutral immutable Display List.
 - RGBA8888 sRGB frame output with premultiplied alpha.
-- Solid rectangle fill.
-- Surface clipping and one active rectangular clip, with explicit reset.
+- Solid rectangle fill, rectangular clipping and explicit clip reset.
 - Deterministic integer alpha compositing.
-- Bounded frame dimensions and allocation size.
-- Pixel-level unit tests suitable for headless CI.
+- Bounded dimensions and frame allocation.
+- Pixel-level golden-buffer JVM tests.
+- Bounded PFD pipe transport for frame bytes, separate from the control-plane payload.
+- Independent descriptor ownership, exact metadata validation, readback stream and deterministic cleanup.
+- Android instrumentation tests for PFD Parcel transfer, byte-for-byte readback and ownership cleanup.
 
 Deferred:
 - Text shaping/font rendering and Thai glyph layout.
@@ -25,7 +27,6 @@ Deferred:
 - Layout, DOM, CSS and HTML parsing.
 - Scrolling, animation, dirty rectangles, tile rasterization and SIMD.
 - Android OpenGL ES backend.
-- Android Frame Readback / PFD transport integration.
 
 ## 2. Pixel contract
 
@@ -36,54 +37,54 @@ Deferred:
 - Pixel stride: tightly packed, `width * 4` bytes.
 - Row order: top to bottom.
 - Rectangles: integer device-pixel coordinates; right and bottom are exclusive.
-- Alpha compositing: source-over with integer round-to-nearest arithmetic; no floating-point operations in the raster loop.
+- Alpha compositing: source-over with integer round-to-nearest arithmetic.
 - Initial framebuffer: transparent black.
 
-This contract is internal to SINGTO v0. The existing B3 `RendererFrameEnvelope` declares RGBA8888 but does not yet carry the alpha/color-space metadata; the frame bridge must explicitly map and validate this contract before PFD transport is enabled.
+The B3 frame envelope uses the RGBA8888 wire format identifier. For SINGTO v0, that identifier is defined as premultiplied RGBA8888 in sRGB channel space. Consumers must not reinterpret it as straight alpha.
 
-## 3. Resource bounds
+## 3. Resource bounds and ownership
 
-- Maximum width: 4096 pixels.
-- Maximum height: 4096 pixels.
+- Maximum width and height: 4096 pixels.
 - Maximum framebuffer allocation: 32 MiB.
-- Stride: exactly `width * 4`.
-- Dimensions and allocation are validated before allocation.
-- Frame pixel access returns defensive copies; the frame does not expose its mutable backing array.
+- PFD transport defaults to at most two concurrent transfers; hard configured maximum is four.
+- Frame dimensions, pixel format, stride and byte length are validated before pipe creation.
+- The frame envelope owns the read descriptor.
+- The writer thread owns the write descriptor and closes it after writing.
+- Parcel transfer creates an independently owned descriptor at the receiver.
+- Read streams duplicate the receiver descriptor and own their duplicate.
+- Closing a transport closes all outstanding transfer endpoints.
+- Callers must close the received envelope and input stream after consumption.
 
-## 4. Rendering model
+## 4. Transport contract
 
-The Display List is an immutable ordered sequence of:
-- `FillRect(rect, color)`
-- `SetClip(rect)`
-- `ClearClip`
+`RasterFramePfdTransport` creates an Android pipe and writes immutable raster bytes on a dedicated daemon thread. The control Messenger remains bounded and does not carry frame bytes. `RendererFrameEnvelope` carries dimensions, stride, pixel format, sequence, generation, exact byte length and the PFD.
 
-The CPU backend executes commands in order. Each clip is intersected with surface bounds and applies to following draw commands until replaced or cleared. Rectangle edges are half-open to avoid ambiguity at adjacent pixel boundaries.
+`FrameTransfer.awaitWrite` allows a producer to observe completion or write failure without blocking the UI thread. The receiver validates metadata and reads until EOF; it must also verify that the number of bytes read equals `byteLength`.
 
-The design keeps the Display List independent of the rasterizer implementation so a future GLES backend can consume the same scene commands. GLES is not implemented or selected as a dependency in v0.
+This implementation verifies CPU framebuffer-to-PFD transport and Android Parcelable descriptor ownership. It does not yet wire the frame envelope into a production Messenger render response or cause the isolated Renderer service to produce HTML/CSS frames. It is therefore not full Browser rendering or service-level render command integration.
 
 ## 5. Tests
 
-The v0 unit suite checks:
-- Exact solid-fill pixel values and row/stride layout.
-- Clip behavior and clip reset.
-- Deterministic source-over alpha blending.
-- Out-of-surface drawing.
-- Frame immutability/defensive copies.
-- Invalid dimensions and allocation bounds.
-- Pixel-content equality.
+JVM pixel tests cover exact fill, golden buffer, clipping, clip reset, alpha compositing, out-of-bounds drawing, immutability and allocation limits.
 
-Targeted CI evidence: workflow run `49115094223` / job `151083452015` completed successfully on implementation SHA `ee177e0f90f39d674e9809725d1aa1c1419b6631` using `:app:testDebugUnitTest --tests com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest`. The first attempt exposed an incorrect expected byte-length value in the test (12 instead of 24); the fixture expectation was corrected, and the succeeding run passed.
+Android instrumentation tests cover:
+- CPU frame bytes transferred through a PFD embedded in a Parcelable envelope.
+- Sender descriptor close does not invalidate the receiver descriptor.
+- Exact byte-for-byte readback, metadata, stride and sequence/generation.
+- Transport close closes outstanding descriptors and terminates a blocked writer.
+- Invalid sequence and generation are rejected.
+- Configured concurrent-transfer limits are enforced.
 
-These host/JVM tests establish deterministic CPU output only. They do not establish Android rendering, PFD descriptor lifecycle, Renderer process transport, device performance, or physical-device acceptance.
+CI emulator results are supporting evidence only. They do not replace physical TECNO LK7 acceptance.
 
-## 6. Remaining N6 work
+## 6. Remaining N6 acceptance
 
-N6 remains OPEN until the implementation is integrated with Android frame readback and PFD transport, and the required physical-device tests pass:
-- Renderer Frame Envelope mapping including pixel-format/alpha semantics.
-- Bounded producer/consumer framing and exact byte-length validation.
-- Descriptor ownership, cancellation, close, process death and leak behavior.
-- Pixel correctness after Android transport.
-- Resize/viewport lifecycle.
-- TECNO LK7 physical runtime evidence.
+N6 remains OPEN until:
+- The isolated Renderer process is wired to a production render request/response path.
+- Frame transport is exercised through actual Messenger/Binder process communication, not only Parcelable/PFD instrumentation.
+- Descriptor ownership, cancellation, process death and leak behavior pass on device.
+- Resize/viewport lifecycle is covered.
+- Pixel correctness after the full Android transport path is verified.
+- TECNO LK7 physical runtime evidence is recorded.
 
-CI PASS or emulator PASS cannot replace the physical-device N6 evidence. No native binaries are published or uploaded by this work.
+No APK/native binary is published by this work.
