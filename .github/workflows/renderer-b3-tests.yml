@@ -9,6 +9,7 @@ on:
       - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
+      - docs/RAIN_PROJECT/B3_RENDERER_IMPLEMENTATION.md
       - app/build.gradle.kts
       - .github/workflows/renderer-b3-tests.yml
   pull_request:
