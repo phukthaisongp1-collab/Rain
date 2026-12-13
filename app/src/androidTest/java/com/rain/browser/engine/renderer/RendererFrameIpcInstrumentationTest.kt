@@ -196,55 +196,57 @@ class RendererFrameIpcInstrumentationTest {
     fun delayedRenderReleaseProducesFrameBusyDiagnostic() {
         assumeTrue("Requires diagnostic build with 500ms release delay",
             BuildConfig.RAIN_IPC_DIAGNOSTICS && BuildConfig.RAIN_IPC_RELEASE_DELAY_MS == 500L)
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val ready = CountDownLatch(1)
-        val frameRead = CountDownLatch(1)
-        val failures = LinkedBlockingQueue<String>()
-        val list = DisplayList.Builder().fillRect(RasterRect(0, 0, 3, 2), RgbaColor(31, 63, 95)).build()
-        val supervisor = RendererSupervisor(instrumentation.targetContext, object : RendererListener {
-            override fun onReady(generation: Long) { ready.countDown() }
-            override fun onPong(generation: Long) = Unit
-            override fun onUnavailable(generation: Long, reason: String) {
-                Log.d(DIAGNOSTIC_TAG, "client_unavailable reason=$reason")
-                failures.offer(reason)
-            }
-            override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
-                Log.d(DIAGNOSTIC_TAG, "client_pfd_read_start requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration}")
-                try {
-                    val byteCount = frame.openInputStream().use { input ->
-                        ByteArrayOutputStream().use { output -> input.copyTo(output); output.size() }
-                    }
-                    Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=$byteCount")
-                } catch (error: Exception) {
-                    failures.offer(error.javaClass.simpleName + ":" + error.message)
-                } finally {
-                    frame.close()
-                    frameRead.countDown()
+        repeat(30) { iteration ->
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val ready = CountDownLatch(1)
+            val frameRead = CountDownLatch(1)
+            val failures = LinkedBlockingQueue<String>()
+            val list = DisplayList.Builder().fillRect(RasterRect(0, 0, 3, 2), RgbaColor(31, 63, 95)).build()
+            val supervisor = RendererSupervisor(instrumentation.targetContext, object : RendererListener {
+                override fun onReady(generation: Long) { ready.countDown() }
+                override fun onPong(generation: Long) = Unit
+                override fun onUnavailable(generation: Long, reason: String) {
+                    Log.d(DIAGNOSTIC_TAG, "client_unavailable reason=$reason")
+                    failures.offer(reason)
                 }
+                override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+                    Log.d(DIAGNOSTIC_TAG, "client_pfd_read_start requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration}")
+                    try {
+                        val byteCount = frame.openInputStream().use { input ->
+                            ByteArrayOutputStream().use { output -> input.copyTo(output); output.size() }
+                        }
+                        Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=$byteCount")
+                    } catch (error: Exception) {
+                        failures.offer(error.javaClass.simpleName + ":" + error.message)
+                    } finally {
+                        frame.close()
+                        frameRead.countDown()
+                    }
+                }
+            })
+            instrumentation.runOnMainSync { assertTrue(supervisor.bind()) }
+            try {
+                assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
+                instrumentation.runOnMainSync { assertTrue(supervisor.renderFrame(3, 2, list)) }
+                assertTrue("First frame timed out; failures=${failures.toList()}", frameRead.await(15, TimeUnit.SECONDS))
+                instrumentation.runOnMainSync {
+                    assertTrue("Second request was rejected by client", supervisor.renderFrame(3, 2, list))
+                }
+                val rendererError = failures.poll(5, TimeUnit.SECONDS)
+                assertEquals("Expected FRAME_BUSY on forced-delay iteration ${iteration + 1}; failures=${failures.toList()}",
+                    "FRAME_BUSY", rendererError)
+                val releaseWindowElapsed = CountDownLatch(1)
+                Handler(Looper.getMainLooper()).postDelayed(
+                    { releaseWindowElapsed.countDown() },
+                    650L
+                )
+                assertTrue(
+                    "Timed out waiting for the delayed renderInFlight release window",
+                    releaseWindowElapsed.await(1, TimeUnit.SECONDS)
+                )
+            } finally {
+                instrumentation.runOnMainSync { supervisor.close() }
             }
-        })
-        instrumentation.runOnMainSync { assertTrue(supervisor.bind()) }
-        try {
-            assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
-            instrumentation.runOnMainSync { assertTrue(supervisor.renderFrame(3, 2, list)) }
-            assertTrue("First frame timed out; failures=${failures.toList()}", frameRead.await(15, TimeUnit.SECONDS))
-            instrumentation.runOnMainSync {
-                assertTrue("Second request was rejected by client", supervisor.renderFrame(3, 2, list))
-            }
-            val rendererError = failures.poll(5, TimeUnit.SECONDS)
-            assertEquals("Expected FRAME_BUSY from forced 500ms release delay; failures=${failures.toList()}",
-                "FRAME_BUSY", rendererError)
-            val releaseWindowElapsed = CountDownLatch(1)
-            Handler(Looper.getMainLooper()).postDelayed(
-                { releaseWindowElapsed.countDown() },
-                650L
-            )
-            assertTrue(
-                "Timed out waiting for the delayed renderInFlight release window",
-                releaseWindowElapsed.await(1, TimeUnit.SECONDS)
-            )
-        } finally {
-            instrumentation.runOnMainSync { supervisor.close() }
         }
     }
 

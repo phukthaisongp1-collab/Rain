@@ -32,7 +32,6 @@ adb logcat -c
   -PrainIpcReleaseDelayMs=500 \
   :app:connectedN6DiagnosticAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#delayedRenderReleaseProducesFrameBusyDiagnostic" \
-  "-Pandroid.testInstrumentationRunnerArguments.numIterations=30"
 delay_experiment_status=$?
 cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/delay-500ms-30-runs
@@ -44,6 +43,9 @@ baseline_frame_busy=$(grep -c 'service_reply type=ERROR .*result=FRAME_BUSY' app
 baseline_releases=$(grep -c 'service_release .*released=true' app/build/n6-device-test/rain-ipc-diag-baseline.log || true)
 delay_frame_busy=$(grep -c 'service_reply type=ERROR .*result=FRAME_BUSY' app/build/n6-device-test/rain-ipc-diag-delay-500ms.log || true)
 delay_releases=$(grep -c 'service_release .*released=true' app/build/n6-device-test/rain-ipc-diag-delay-500ms.log || true)
+if [[ "$delay_frame_busy" -ne 30 || "$delay_releases" -ne 30 ]]; then
+  delay_experiment_status=1
+fi
 
 printf 'baseline_suite_exit=%s\nbaseline_resize_30_cycles_exit=%s\nbaseline_client_sends=%s\nbaseline_pfd_reads=%s\nbaseline_frame_busy=%s\nbaseline_render_releases=%s\ndelay_experiment_30_runs_exit=%s\ndelay_frame_busy=%s\ndelay_render_releases=%s\n' \
   "$baseline_suite_status" "$baseline_resize_status" "$baseline_client_sends" \
