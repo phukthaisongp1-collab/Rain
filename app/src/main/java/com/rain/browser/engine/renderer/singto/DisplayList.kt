@@ -1,5 +1,7 @@
 package com.rain.browser.engine.renderer.singto
 
+import java.util.Collections
+
 /**
  * Backend-neutral drawing instructions. Coordinates are integer device pixels and rectangles
  * use exclusive right/bottom edges.
@@ -20,7 +22,7 @@ sealed interface RasterCommand {
 class DisplayList private constructor(
     commands: List<RasterCommand>
 ) {
-    val commands: List<RasterCommand> = commands.toList()
+    val commands: List<RasterCommand> = Collections.unmodifiableList(commands.toList())
 
     class Builder {
         private val commands = mutableListOf<RasterCommand>()
