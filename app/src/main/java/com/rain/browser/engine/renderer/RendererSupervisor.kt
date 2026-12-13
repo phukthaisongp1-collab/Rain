@@ -31,6 +31,7 @@ class RendererSupervisor(
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val inboundGuard = RendererSessionGuard()
+    private val requestWindow = RendererRequestWindow()
 
     private var serviceMessenger: Messenger? = null
     private var isBound = false
@@ -95,7 +96,13 @@ class RendererSupervisor(
     fun ping(): Boolean {
         checkMainThread()
         if (!isReady) return false
-        return send(RendererMessageType.PING, "ping")
+        val correlationId = UUID.randomUUID().toString()
+        if (!requestWindow.register(correlationId)) return false
+        if (!send(RendererMessageType.PING, correlationId)) {
+            requestWindow.cancel(correlationId)
+            return false
+        }
+        return true
     }
 
     /**
@@ -184,9 +191,19 @@ class RendererSupervisor(
         }
 
         when (type) {
-            RendererMessageType.PONG -> listener.onPong(generation)
-            RendererMessageType.ERROR -> fail(envelope.payload.toString(Charsets.UTF_8))
+            RendererMessageType.PONG -> {
+                if (!requestWindow.complete(envelope.correlationId)) {
+                    fail("UNMATCHED_RENDERER_RESPONSE")
+                } else {
+                    listener.onPong(generation)
+                }
+            }
+            RendererMessageType.ERROR -> {
+                requestWindow.complete(envelope.correlationId)
+                fail(envelope.payload.toString(Charsets.UTF_8))
+            }
             RendererMessageType.SHUTDOWN_ACK -> {
+                requestWindow.complete(envelope.correlationId)
                 isReady = false
                 unbindInternal()
                 inboundGuard.reset()
@@ -198,12 +215,14 @@ class RendererSupervisor(
 
     private fun fail(reason: String) {
         isReady = false
+        requestWindow.clear()
         listener.onUnavailable(generation, reason)
     }
 
     private fun unbindInternal() {
         serviceMessenger = null
         isReady = false
+        requestWindow.clear()
         if (isBound) {
             try {
                 appContext.unbindService(connection)
