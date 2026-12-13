@@ -17,8 +17,10 @@ git -C "$MOZ_SRC" ls-tree -r --full-tree "$MOZILLA_REVISION" > "$EVIDENCE/mozill
 git -C "$MOZ_SRC" rev-parse "$MOZILLA_REVISION" > "$EVIDENCE/mozilla-source-revision.txt"
 (cd "$MOZ_SRC" && ./mach licenses -o "$EVIDENCE/mozilla-license.html")
 (cd "$MOZ_SRC" && ./mach sbom --strict -o "$EVIDENCE/mozilla-sbom.cdx.json")
+(cd "$MOZ_SRC" && ./mach sbom --strict --build-tooling -o "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json")
 test -s "$EVIDENCE/mozilla-license.html"
 test -s "$EVIDENCE/mozilla-sbom.cdx.json"
+test -s "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json"
 find "$NDK" -type f -iname "license*" -print0 > "$RUNNER_TEMP/ndk-notices"
 find "$NDK" -type f -iname "notice*" -print0 >> "$RUNNER_TEMP/ndk-notices"
 find "$NDK" -type f -iname "copyright*" -print0 >> "$RUNNER_TEMP/ndk-notices"
@@ -33,7 +35,40 @@ for binary in "$ARTIFACT_DIR/insee-b3-diagnostics" "$DIST_BIN"/libmozjs-*.so "$D
   "$NDK_BIN/llvm-readelf" -h "$binary" > "$EVIDENCE/$name.elf-header.txt"
   "$NDK_BIN/llvm-readelf" -d "$binary" > "$EVIDENCE/$name.dynamic-dependencies.txt"
 done
-python3 -c 'import json,sys; b=json.load(open(sys.argv[1])); c=b.get("components",[]); print("SBOM_COMPONENT_COUNT="+str(len(c))); print("SBOM_LICENSES="+";".join(sorted({x.get("license",{}).get("expression") or x.get("license",{}).get("id") or x.get("license",{}).get("name") for p in c for x in p.get("licenses",[]) if x.get("license",{}).get("expression") or x.get("license",{}).get("id") or x.get("license",{}).get("name")})))' "$EVIDENCE/mozilla-sbom.cdx.json" | tee "$EVIDENCE/sbom-summary.txt"
+python3 - "$EVIDENCE/mozilla-sbom.cdx.json" "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json" <<'PY'
+import json
+import sys
+
+def summarize(path):
+    with open(path, encoding="utf-8") as source:
+        bom = json.load(source)
+    components = bom.get("components", [])
+    licenses = set()
+    missing = []
+    for component in components:
+        component_licenses = component.get("licenses", [])
+        if not component_licenses:
+            missing.append(component.get("name", "<unnamed>"))
+        for item in component_licenses:
+            license_data = item.get("license", {})
+            value = (
+                license_data.get("expression")
+                or license_data.get("id")
+                or license_data.get("name")
+            )
+            if value:
+                licenses.add(value)
+    return len(components), sorted(licenses), sorted(missing)
+
+for label, path in (("PRODUCT", sys.argv[1]), ("BUILD_TOOLING", sys.argv[2])):
+    count, licenses, missing = summarize(path)
+    print(f"{label}_SBOM_COMPONENT_COUNT={count}")
+    print(f"{label}_SBOM_LICENSE_VALUES=" + ";".join(licenses))
+    print(f"{label}_SBOM_COMPONENTS_WITHOUT_LICENSE={len(missing)}")
+    if missing:
+        print(f"{label}_SBOM_UNLICENSED_COMPONENT_NAMES=" + ";".join(missing))
+PY
+ | tee "$EVIDENCE/sbom-summary.txt"
 echo "MOZILLA_LICENSE_DISCLOSURE_BYTES=$(wc -c < "$EVIDENCE/mozilla-license.html")" | tee -a "$EVIDENCE/sbom-summary.txt"
 echo "NDK_LICENSE_NOTICE_HASH_COUNT=$(wc -l < "$EVIDENCE/ndk-license-notice-hashes.txt")" | tee -a "$EVIDENCE/sbom-summary.txt"
 sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
