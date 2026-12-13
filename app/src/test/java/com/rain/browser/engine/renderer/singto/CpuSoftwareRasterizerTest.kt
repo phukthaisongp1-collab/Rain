@@ -25,7 +25,7 @@ class CpuSoftwareRasterizerTest {
         assertEquals(255, frame.pixelAt(1, 0)[3])
         assertArrayEquals(intArrayOf(0, 0, 0, 0), frame.pixelAt(0, 0))
         assertArrayEquals(intArrayOf(12, 34, 56, 255), frame.pixelAt(2, 1))
-        assertEquals(12L, frame.byteLength)
+        assertEquals(24L, frame.byteLength)
     }
 
     @Test
