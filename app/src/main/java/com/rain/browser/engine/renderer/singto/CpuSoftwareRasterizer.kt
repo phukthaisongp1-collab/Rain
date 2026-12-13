@@ -1,5 +1,7 @@
 package com.rain.browser.engine.renderer.singto
 
+import java.io.OutputStream
+
 /**
  * RAIN-owned deterministic CPU rasterizer.
  *
@@ -118,6 +120,11 @@ class RasterFrame internal constructor(
         get() = pixelData.size.toLong()
 
     fun copyPixels(): ByteArray = pixelData.copyOf()
+
+    /** Writes immutable framebuffer bytes without allocating another full-frame copy. */
+    fun writePixelsTo(output: OutputStream) {
+        output.write(pixelData)
+    }
 
     fun pixelAt(x: Int, y: Int): IntArray {
         require(x in 0 until width) { "x is outside the frame" }
