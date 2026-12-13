@@ -175,19 +175,38 @@ class RendererProtocolTest {
 
     @Test
     fun oversizedPayloadIsRejected() {
-        val envelope = RendererProtocol.create(
-            RendererMessageType.PING,
-            "session-1",
-            1L,
-            "request-1",
-            1L,
-            ByteArray(RendererProtocol.MAX_PAYLOAD_BYTES + 1)
+        val envelope = RendererEnvelope(
+            protocolMajor = RendererProtocol.CURRENT_MAJOR,
+            protocolMinor = RendererProtocol.CURRENT_MINOR,
+            messageType = RendererMessageType.PING.wireValue,
+            sessionId = "session-1",
+            rendererGeneration = 1L,
+            correlationId = "request-1",
+            sequence = 1L,
+            payload = ByteArray(RendererProtocol.MAX_PAYLOAD_BYTES + 1)
         )
 
         assertEquals(
             RendererProtocolError.PAYLOAD_TOO_LARGE,
             RendererProtocol.validate(envelope)
         )
+    }
+
+    @Test
+    fun protocolFactoryRejectsOversizedPayloadBeforeCopy() {
+        try {
+            RendererProtocol.create(
+                RendererMessageType.PING,
+                "session-1",
+                1L,
+                "request-1",
+                1L,
+                ByteArray(RendererProtocol.MAX_PAYLOAD_BYTES + 1)
+            )
+            throw AssertionError("Expected oversized payload to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: reject before creating the envelope copy.
+        }
     }
 
     @Test
