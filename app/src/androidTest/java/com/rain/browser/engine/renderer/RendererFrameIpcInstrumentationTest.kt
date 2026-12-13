@@ -1,5 +1,7 @@
 package com.rain.browser.engine.renderer
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -232,6 +234,15 @@ class RendererFrameIpcInstrumentationTest {
             val rendererError = failures.poll(5, TimeUnit.SECONDS)
             assertEquals("Expected FRAME_BUSY from forced 500ms release delay; failures=${failures.toList()}",
                 "FRAME_BUSY", rendererError)
+            val releaseWindowElapsed = CountDownLatch(1)
+            Handler(Looper.getMainLooper()).postDelayed(
+                { releaseWindowElapsed.countDown() },
+                650L
+            )
+            assertTrue(
+                "Timed out waiting for the delayed renderInFlight release window",
+                releaseWindowElapsed.await(1, TimeUnit.SECONDS)
+            )
         } finally {
             instrumentation.runOnMainSync { supervisor.close() }
         }
