@@ -9,6 +9,7 @@ import com.rain.browser.engine.renderer.singto.RgbaColor
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -102,6 +103,41 @@ class RasterFramePfdTransportInstrumentationTest {
                 transport.createTransfer(frame, sequence = 1L, rendererGeneration = 0L)
             }
         } finally {
+            transport.close()
+        }
+    }
+
+    @Test
+    fun writerReleasesRenderSlotBeforeReceiverObservesEof() {
+        val frame = CpuSoftwareRasterizer().rasterize(
+            width = 2,
+            height = 1,
+            displayList = DisplayList.Builder()
+                .fillRect(RasterRect(0, 0, 2, 1), RgbaColor(7, 11, 13))
+                .build()
+        )
+        val released = AtomicBoolean(false)
+        val transport = RasterFramePfdTransport()
+        val transfer = transport.createTransfer(
+            frame = frame,
+            sequence = 1L,
+            rendererGeneration = 1L,
+            onWriterFinishing = { released.set(true) }
+        )
+
+        try {
+            val actual = transfer.envelope.openInputStream().use { input ->
+                ByteArrayOutputStream().use { output ->
+                    input.copyTo(output)
+                    output.toByteArray()
+                }
+            }
+
+            assertArrayEquals(frame.copyPixels(), actual)
+            assertTrue("Render slot must be released before pipe EOF", released.get())
+            assertTrue(transfer.awaitWrite(5, TimeUnit.SECONDS))
+        } finally {
+            transfer.close()
             transport.close()
         }
     }
