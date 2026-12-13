@@ -80,7 +80,7 @@ jobs:
           heap-size: 1024M
           disk-size: 6G
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest
+          script: ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest"
 
       - name: Publish test reports
         if: always()
