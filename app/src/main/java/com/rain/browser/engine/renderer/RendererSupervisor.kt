@@ -61,15 +61,19 @@ class RendererSupervisor(
         override fun onServiceDisconnected(name: ComponentName?) {
             serviceMessenger = null
             isReady = false
-            listener.onUnavailable(generation, "RENDERER_PROCESS_DIED")
-            restartWithinLimit()
+            if (!isClosed) {
+                listener.onUnavailable(generation, "RENDERER_PROCESS_DIED")
+                restartWithinLimit()
+            }
         }
 
         override fun onBindingDied(name: ComponentName?) {
             serviceMessenger = null
             isReady = false
-            listener.onUnavailable(generation, "RENDERER_BINDING_DIED")
-            restartWithinLimit()
+            if (!isClosed) {
+                listener.onUnavailable(generation, "RENDERER_BINDING_DIED")
+                restartWithinLimit()
+            }
         }
 
         override fun onNullBinding(name: ComponentName?) {
@@ -199,7 +203,9 @@ class RendererSupervisor(
         }
 
         if (type == RendererMessageType.HELLO_ACK) {
-            if (!inboundGuard.begin(sessionId, generation) ||
+            if (envelope.correlationId != "handshake" ||
+                envelope.sequence != 1L ||
+                !inboundGuard.begin(sessionId, generation) ||
                 inboundGuard.validate(envelope) != null
             ) {
                 fail("INVALID_RENDERER_HANDSHAKE")
