@@ -9,8 +9,10 @@ on:
       - synchronize
       - reopened
     paths:
+      - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
       - app/src/test/java/com/rain/browser/engine/renderer/singto/**
+      - app/src/androidTest/java/com/rain/browser/engine/renderer/**
       - docs/RAIN_PROJECT/SINGTO_CPU_RASTERIZER.md
       - .github/workflows/singto-cpu-rasterizer.yml
 
@@ -22,10 +24,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cpu-rasterizer-tests:
-    name: SINGTO deterministic CPU pixel tests
+  singto-tests:
+    name: SINGTO CPU pixel and PFD tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -43,7 +45,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install pinned Android SDK packages
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "emulator"
 
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v4
@@ -51,5 +53,43 @@ jobs:
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Run CPU rasterizer unit tests
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest"
+      - name: Run SINGTO unit tests and assemble Android targets
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Verify KVM acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
+
+      - name: Run SINGTO PFD Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: true
+          cores: 2
+          ram-size: 4096M
+          heap-size: 1024M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          script: ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest
+
+      - name: Publish test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: singto-cpu-rasterizer-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
+          if-no-files-found: warn
+          retention-days: 14
