@@ -28,6 +28,8 @@ android {
     namespace = "com.rain.browser"
     compileSdk = 36
 
+    testBuildType = "n6Diagnostic"
+
     defaultConfig {
         applicationId = "com.rain.browser"
         minSdk = 36
