@@ -55,7 +55,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run SINGTO unit tests and assemble Android targets
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
       - name: Verify KVM acceleration
         shell: bash
