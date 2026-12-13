@@ -91,8 +91,14 @@ class RasterFramePfdTransport(
                 throw IllegalStateException("Maximum concurrent frame transfers reached")
             }
             activeTransfers += transfer
+            try {
+                transfer.start()
+            } catch (error: Throwable) {
+                activeTransfers.remove(transfer)
+                transfer.close()
+                throw error
+            }
         }
-        transfer.start()
         return transfer
     }
 
@@ -102,7 +108,13 @@ class RasterFramePfdTransport(
             closed = true
             activeTransfers.toList().also { activeTransfers.clear() }
         }
-        transfers.forEach(FrameTransfer::close)
+        transfers.forEach { transfer ->
+            try {
+                transfer.close()
+            } catch (_: IOException) {
+                // Continue closing the remaining transfers even if one descriptor close fails.
+            }
+        }
     }
 
     companion object {
