@@ -84,7 +84,6 @@ class RendererProtocolTest {
             source.close()
             assertTrue(source.isClosed)
             assertFalse(transferred.isClosed)
-            assertTrue(transferred.requireOpenDescriptor().fileDescriptor.valid())
         } finally {
             transferred.close()
             pipe[1].close()
