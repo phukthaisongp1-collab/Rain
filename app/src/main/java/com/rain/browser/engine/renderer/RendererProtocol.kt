@@ -76,14 +76,14 @@ object RendererProtocol {
             "Renderer payload exceeds the protocol limit"
         }
         return RendererEnvelope(
-        protocolMajor = CURRENT_MAJOR,
-        protocolMinor = CURRENT_MINOR,
-        messageType = type.wireValue,
-        sessionId = sessionId,
-        rendererGeneration = generation,
-        correlationId = correlationId,
-        sequence = sequence,
-        payload = payload.copyOf()
+            protocolMajor = CURRENT_MAJOR,
+            protocolMinor = CURRENT_MINOR,
+            messageType = type.wireValue,
+            sessionId = sessionId,
+            rendererGeneration = generation,
+            correlationId = correlationId,
+            sequence = sequence,
+            payload = payload.copyOf()
         )
     }
 }
