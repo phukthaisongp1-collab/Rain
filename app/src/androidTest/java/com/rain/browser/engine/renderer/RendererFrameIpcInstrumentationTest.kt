@@ -1,7 +1,9 @@
 package com.rain.browser.engine.renderer
 
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
 import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.RasterRect
@@ -13,6 +15,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -108,6 +111,7 @@ class RendererFrameIpcInstrumentationTest {
                 }
 
                 override fun onFrame(frame: RendererFrameEnvelope) {
+                    Log.d(DIAGNOSTIC_TAG, "client_frame_received requestId=resize sequence=${frame.sequence} generation=${frame.rendererGeneration}")
                     try {
                         val bytes = frame.openInputStream().use { input ->
                             ByteArrayOutputStream().use { output ->
@@ -115,6 +119,7 @@ class RendererFrameIpcInstrumentationTest {
                                 output.toByteArray()
                             }
                         }
+                        Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=resize sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${bytes.size}")
                         frames.offer(
                             FrameSnapshot(
                                 width = frame.width,
@@ -146,7 +151,8 @@ class RendererFrameIpcInstrumentationTest {
                 Triple(2, 3, RgbaColor(87, 65, 43))
             )
             var previousSequence = 0L
-            viewportCases.forEach { (width, height, color) ->
+            repeat(30) { iteration ->
+                viewportCases.forEach { (width, height, color) ->
                 val displayList = DisplayList.Builder()
                     .fillRect(RasterRect(0, 0, width, height), color)
                     .build()
@@ -161,8 +167,8 @@ class RendererFrameIpcInstrumentationTest {
                     )
                 }
 
-                val actual = frames.poll(15, TimeUnit.SECONDS)
-                assertTrue("Renderer frame response timed out", actual != null)
+                val actual = awaitFrameOrFailure(frames, failures, 15_000L)
+                assertTrue("Renderer frame response timed out; iteration=${iteration + 1}; failures=${failures.toList()}", actual != null)
                 actual ?: throw AssertionError("Missing Renderer frame")
                 assertEquals(width, actual.width)
                 assertEquals(height, actual.height)
@@ -172,13 +178,75 @@ class RendererFrameIpcInstrumentationTest {
                 assertTrue("Renderer generation must be positive", actual.rendererGeneration > 0L)
                 assertArrayEquals(expected, actual.pixels)
                 previousSequence = actual.sequence
+                }
             }
-            assertTrue("Unexpected Renderer failure: " + failures.peek(), failures.isEmpty())
+            assertTrue("Unexpected Renderer failure: " + failures.toList(), failures.isEmpty())
         } finally {
             instrumentation.runOnMainSync {
                 supervisor.close()
             }
         }
+    }
+
+
+    @Test
+    fun delayedRenderReleaseProducesFrameBusyDiagnostic() {
+        assumeTrue("Requires diagnostic build with 500ms release delay",
+            BuildConfig.RAIN_IPC_DIAGNOSTICS && BuildConfig.RAIN_IPC_RELEASE_DELAY_MS == 500L)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ready = CountDownLatch(1)
+        val frameRead = CountDownLatch(1)
+        val failures = LinkedBlockingQueue<String>()
+        val list = DisplayList.Builder().fillRect(RasterRect(0, 0, 3, 2), RgbaColor(31, 63, 95)).build()
+        val supervisor = RendererSupervisor(instrumentation.targetContext, object : RendererListener {
+            override fun onReady(generation: Long) { ready.countDown() }
+            override fun onPong(generation: Long) = Unit
+            override fun onUnavailable(generation: Long, reason: String) {
+                Log.d(DIAGNOSTIC_TAG, "client_unavailable reason=$reason")
+                failures.offer(reason)
+            }
+            override fun onFrame(frame: RendererFrameEnvelope) {
+                Log.d(DIAGNOSTIC_TAG, "client_frame_received requestId=delayed-release sequence=${frame.sequence} generation=${frame.rendererGeneration}")
+                try {
+                    val byteCount = frame.openInputStream().use { input ->
+                        ByteArrayOutputStream().use { output -> input.copyTo(output); output.size() }
+                    }
+                    Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=delayed-release sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=$byteCount")
+                } catch (error: Exception) {
+                    failures.offer(error.javaClass.simpleName + ":" + error.message)
+                } finally {
+                    frame.close()
+                    frameRead.countDown()
+                }
+            }
+        })
+        instrumentation.runOnMainSync { assertTrue(supervisor.bind()) }
+        try {
+            assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync { assertTrue(supervisor.renderFrame(3, 2, list)) }
+            assertTrue("First frame timed out; failures=${failures.toList()}", frameRead.await(15, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertTrue("Second request was rejected by client", supervisor.renderFrame(3, 2, list))
+            }
+            val rendererError = failures.poll(5, TimeUnit.SECONDS)
+            assertEquals("Expected FRAME_BUSY from forced 500ms release delay; failures=${failures.toList()}",
+                "FRAME_BUSY", rendererError)
+        } finally {
+            instrumentation.runOnMainSync { supervisor.close() }
+        }
+    }
+
+    private fun awaitFrameOrFailure(
+        frames: LinkedBlockingQueue<FrameSnapshot>,
+        failures: LinkedBlockingQueue<String>,
+        timeoutMs: Long
+    ): FrameSnapshot? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        while (System.nanoTime() < deadline) {
+            frames.poll(100, TimeUnit.MILLISECONDS)?.let { return it }
+            if (failures.isNotEmpty()) return null
+        }
+        return frames.poll()
     }
 
     private data class FrameSnapshot(

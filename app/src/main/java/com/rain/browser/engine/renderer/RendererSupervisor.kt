@@ -12,6 +12,8 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
+import android.util.Log
+import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.DisplayList
 import java.io.Closeable
 import java.util.UUID
@@ -197,6 +199,9 @@ class RendererSupervisor(
             sequence = ++outboundSequence,
             payload = payload
         )
+        if (type == RendererMessageType.RENDER_FRAME) {
+            diag("client_send requestId=$correlationId sequence=${envelope.sequence} generation=$generation")
+        }
         val data = Bundle().apply {
             putParcelable(RendererProtocol.ENVELOPE_KEY, envelope)
         }
@@ -258,6 +263,7 @@ class RendererSupervisor(
                 }
             }
             RendererMessageType.FRAME_READY -> {
+                diag("client_frame_reply requestId=${envelope.correlationId} replySequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
                 val frame = message.data
                     .apply { classLoader = RendererFrameEnvelope::class.java.classLoader }
                     .getParcelable(RendererService.FRAME_KEY, RendererFrameEnvelope::class.java)
@@ -274,6 +280,7 @@ class RendererSupervisor(
                     cancelRequestTimeout(envelope.correlationId)
                     fail("INVALID_RENDERER_FRAME")
                 } else {
+                    diag("client_frame_received requestId=${envelope.correlationId} frameSequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${frame.byteLength}")
                     if (activeRenderCorrelationId == envelope.correlationId) {
                         activeRenderCorrelationId = null
                     }
@@ -287,12 +294,14 @@ class RendererSupervisor(
                 }
             }
             RendererMessageType.ERROR -> {
+                val errorCode = envelope.payload.toString(Charsets.UTF_8)
+                diag("client_error requestId=${envelope.correlationId} replySequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=$errorCode")
                 requestWindow.complete(envelope.correlationId)
                 if (activeRenderCorrelationId == envelope.correlationId) {
                     activeRenderCorrelationId = null
                 }
                 cancelRequestTimeout(envelope.correlationId)
-                fail(envelope.payload.toString(Charsets.UTF_8))
+                fail(errorCode)
             }
             RendererMessageType.CANCEL_ACK -> Unit
             RendererMessageType.SHUTDOWN_ACK -> {
@@ -307,6 +316,10 @@ class RendererSupervisor(
             }
         }
         return true
+    }
+
+    private fun diag(message: String) {
+        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) Log.d(DIAGNOSTIC_TAG, message)
     }
 
     private fun closeFrameFrom(message: Message) {
@@ -361,6 +374,7 @@ class RendererSupervisor(
     companion object {
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 2_000L
         private const val REQUEST_TIMEOUT_MS = 10_000L
+        private const val DIAGNOSTIC_TAG = "RainIpcDiag"
     }
 
     private fun checkMainThread() {

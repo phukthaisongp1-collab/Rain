@@ -9,6 +9,8 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import android.util.Log
+import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
 import java.io.IOException
 import java.util.concurrent.RejectedExecutionException
@@ -56,6 +58,10 @@ class RendererService : Service() {
         if (structuralError != null || type == null) {
             reply(message, envelope, RendererMessageType.ERROR, structuralError?.name ?: "UNKNOWN_TYPE")
             return true
+        }
+
+        if (type == RendererMessageType.RENDER_FRAME) {
+            diag("service_receive requestId=${envelope.correlationId} sequence=${envelope.sequence} generation=${envelope.rendererGeneration} renderInFlight=${renderInFlight.get()}")
         }
 
         when (type) {
@@ -123,14 +129,14 @@ class RendererService : Service() {
         val renderRequest = try {
             RendererDisplayListCodec.decode(source.payload)
         } catch (_: IllegalArgumentException) {
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "invalid_render_request")
             reply(request, source, RendererMessageType.ERROR, "INVALID_RENDER_REQUEST")
             return
         }
 
         val target = request.replyTo ?: replyMessenger
         if (target == null) {
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "missing_reply_target")
             return
         }
 
@@ -147,13 +153,13 @@ class RendererService : Service() {
                     }
                 } catch (_: Exception) {
                     mainHandler.post {
-                        renderInFlight.set(false)
+                        releaseRenderInFlight(source, "render_failed")
                         replyTo(target, source, RendererMessageType.ERROR, "RENDER_FAILED")
                     }
                 }
             }
         } catch (_: RejectedExecutionException) {
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "render_executor_unavailable")
             reply(request, source, RendererMessageType.ERROR, "RENDER_EXECUTOR_UNAVAILABLE")
         }
     }
@@ -168,10 +174,11 @@ class RendererService : Service() {
             frameTransport.createTransfer(
                 frame = frame,
                 sequence = responseSequence,
-                rendererGeneration = source.rendererGeneration
+                rendererGeneration = source.rendererGeneration,
+                requestId = source.correlationId
             )
         } catch (_: Exception) {
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "frame_transport_unavailable")
             replyTo(target, source, RendererMessageType.ERROR, "FRAME_TRANSPORT_UNAVAILABLE")
             return
         }
@@ -180,7 +187,7 @@ class RendererService : Service() {
             transfer.envelope.duplicateForTransfer()
         } catch (_: Exception) {
             transfer.close()
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "frame_descriptor_unavailable")
             replyTo(target, source, RendererMessageType.ERROR, "FRAME_DESCRIPTOR_UNAVAILABLE")
             return
         }
@@ -197,12 +204,13 @@ class RendererService : Service() {
             putParcelable(FRAME_KEY, transferredEnvelope)
         }
 
+        diag("service_reply type=FRAME_READY requestId=${source.correlationId} requestSequence=${source.sequence} replySequence=$responseSequence generation=${source.rendererGeneration}")
         try {
             target.send(Message.obtain(null, 0).apply { this.data = data })
         } catch (_: RemoteException) {
             transferredEnvelope.close()
             transfer.close()
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "frame_reply_remote_exception")
             return
         } finally {
             transferredEnvelope.close()
@@ -220,14 +228,32 @@ class RendererService : Service() {
                     try {
                         transfer.close()
                     } finally {
-                        mainHandler.post { renderInFlight.set(false) }
+                        releaseRenderInFlight(source, "writer_complete")
                     }
                 }
             }
         } catch (_: RejectedExecutionException) {
             transfer.close()
-            renderInFlight.set(false)
+            releaseRenderInFlight(source, "writer_executor_unavailable")
         }
+    }
+
+    private fun releaseRenderInFlight(source: RendererEnvelope, reason: String) {
+        val delayMs = BuildConfig.RAIN_IPC_RELEASE_DELAY_MS
+        val release = Runnable {
+            val released = renderInFlight.compareAndSet(true, false)
+            diag("service_release requestId=${source.correlationId} requestSequence=${source.sequence} generation=${source.rendererGeneration} released=$released reason=$reason")
+        }
+        if (delayMs > 0L) {
+            diag("service_release_scheduled requestId=${source.correlationId} requestSequence=${source.sequence} generation=${source.rendererGeneration} delayMs=$delayMs reason=$reason")
+            mainHandler.postDelayed(release, delayMs)
+        } else {
+            release.run()
+        }
+    }
+
+    private fun diag(message: String) {
+        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) Log.d(DIAGNOSTIC_TAG, message)
     }
 
     private fun reply(
@@ -257,6 +283,7 @@ class RendererService : Service() {
         val data = Bundle().apply {
             putParcelable(RendererProtocol.ENVELOPE_KEY, response)
         }
+        diag("service_reply type=$type requestId=${source.correlationId} requestSequence=${source.sequence} replySequence=${response.sequence} generation=${source.rendererGeneration} result=$result")
         try {
             destination.send(Message.obtain(null, 0).apply { this.data = data })
         } catch (_: RemoteException) {
@@ -268,5 +295,6 @@ class RendererService : Service() {
     companion object {
         const val FRAME_KEY = "com.rain.browser.renderer.FRAME"
         private const val FRAME_WRITE_TIMEOUT_MS = 10_000L
+        private const val DIAGNOSTIC_TAG = "RainIpcDiag"
     }
 }

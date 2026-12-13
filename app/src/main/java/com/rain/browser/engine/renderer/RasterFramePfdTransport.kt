@@ -1,6 +1,8 @@
 package com.rain.browser.engine.renderer
 
 import android.os.ParcelFileDescriptor
+import android.util.Log
+import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
 import com.rain.browser.engine.renderer.singto.RasterFrame
 import java.io.Closeable
@@ -34,7 +36,8 @@ class RasterFramePfdTransport(
     fun createTransfer(
         frame: RasterFrame,
         sequence: Long,
-        rendererGeneration: Long
+        rendererGeneration: Long,
+        requestId: String = "unknown"
     ): FrameTransfer {
         require(sequence > 0L) { "sequence must be positive" }
         require(rendererGeneration > 0L) { "rendererGeneration must be positive" }
@@ -74,7 +77,8 @@ class RasterFramePfdTransport(
         val transfer = FrameTransfer(
             envelope = envelope,
             writeDescriptor = pipe[1],
-            frame = frame
+            frame = frame,
+            requestId = requestId
         ) { completed ->
             synchronized(lock) {
                 activeTransfers.remove(completed)
@@ -129,13 +133,19 @@ class FrameTransfer internal constructor(
     val envelope: RendererFrameEnvelope,
     private val writeDescriptor: ParcelFileDescriptor,
     private val frame: RasterFrame,
+    private val requestId: String,
     private val onClosed: (FrameTransfer) -> Unit
 ) : Closeable {
     private val closed = AtomicBoolean(false)
     private val finished = CountDownLatch(1)
     private val failure = AtomicReference<IOException?>(null)
 
+    private fun diag(message: String) {
+        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) Log.d(DIAGNOSTIC_TAG, message)
+    }
+
     private val writer = Thread({
+        diag("writer_start requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
         try {
             ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor).use { output ->
                 frame.writePixelsTo(output)
@@ -143,7 +153,9 @@ class FrameTransfer internal constructor(
             }
         } catch (error: IOException) {
             failure.set(error)
+            diag("writer_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}:${error.message}")
         } finally {
+            diag("writer_pipe_closed requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
             finished.countDown()
         }
     }, "singto-frame-pfd-writer").apply {
@@ -187,5 +199,6 @@ class FrameTransfer internal constructor(
 
     companion object {
         private const val CLOSE_JOIN_TIMEOUT_MS = 2_000L
+        private const val DIAGNOSTIC_TAG = "RainIpcDiag"
     }
 }

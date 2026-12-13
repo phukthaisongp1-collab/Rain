@@ -90,7 +90,24 @@ jobs:
           heap-size: 1024M
           disk-size: 6G
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest"
+          script: |
+            set -uo pipefail
+            mkdir -p app/build/n6-device-test
+            adb logcat -c
+            ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsCpuRasterizedPixelsThroughMessengerAndPfd"
+            baseline_suite_status=$?
+            ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsCorrectFramesAcrossViewportResize"
+            baseline_resize_status=$?
+            adb logcat -d -s RainIpcDiag:D > app/build/n6-device-test/rain-ipc-diag-baseline.log
+            printf 'baseline_suite=%s\\nbaseline_resize_30_cycles=%s\\n' "$baseline_suite_status" "$baseline_resize_status" > app/build/n6-device-test/rain-ipc-diag-status.txt
+            adb logcat -c
+            ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=500 :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#delayedRenderReleaseProducesFrameBusyDiagnostic"
+            delay_experiment_status=$?
+            adb logcat -d -s RainIpcDiag:D > app/build/n6-device-test/rain-ipc-diag-delay-500ms.log
+            printf 'delay_500ms_experiment=%s\\n' "$delay_experiment_status" >> app/build/n6-device-test/rain-ipc-diag-status.txt
+            if [ "$baseline_suite_status" -ne 0 ] || [ "$baseline_resize_status" -ne 0 ] || [ "$delay_experiment_status" -ne 0 ]; then
+              exit 1
+            fi
 
 
       - name: Prepare isolated N6 device-test APKs
@@ -121,5 +138,7 @@ jobs:
             app/build/test-results/testDebugUnitTest/**
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
+            app/build/n6-device-test/rain-ipc-diag-*.log
+            app/build/n6-device-test/rain-ipc-diag-status.txt
           if-no-files-found: warn
           retention-days: 14
