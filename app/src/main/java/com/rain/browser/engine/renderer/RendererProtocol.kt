@@ -7,7 +7,9 @@ enum class RendererMessageType(val wireValue: Int) {
     PONG(4),
     SHUTDOWN(5),
     SHUTDOWN_ACK(6),
-    ERROR(7);
+    ERROR(7),
+    CANCEL(8),
+    CANCEL_ACK(9);
 
     companion object {
         fun fromWireValue(value: Int): RendererMessageType? =
