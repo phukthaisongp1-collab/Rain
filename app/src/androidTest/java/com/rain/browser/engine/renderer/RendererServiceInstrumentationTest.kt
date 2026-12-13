@@ -100,6 +100,37 @@ class RendererServiceInstrumentationTest {
     }
 
     @Test
+    fun frameDescriptorParcelTransferRetainsIndependentOwnership() {
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        val frame = RendererFrameEnvelope(
+            byteLength = 32L * 32L * 4L,
+            width = 32,
+            height = 32,
+            strideBytes = 32 * 4,
+            pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
+            sequence = 1L,
+            rendererGeneration = 1L,
+            descriptorLease = RendererDescriptorLease(pipe[0])
+        )
+        val parcel = android.os.Parcel.obtain()
+        var received: RendererFrameEnvelope? = null
+        try {
+            assertEquals(null, frame.validate())
+            frame.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            received = RendererFrameEnvelope.CREATOR.createFromParcel(parcel)
+            assertEquals(null, received.validate())
+            frame.close()
+            assertEquals(null, received.validate())
+        } finally {
+            received?.close()
+            frame.close()
+            parcel.recycle()
+            pipe[1].close()
+        }
+    }
+
+    @Test
     fun hostSupervisorBindsPingsAndClosesRenderer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
