@@ -33,7 +33,7 @@ Parcelable decoding checks the declared payload length before allocating the pay
 
 ### Tests added
 - Unit tests cover structural validation, unknown message type, unsupported protocol major, exact payload boundary, oversized payload, parcel round-trip, stale session/generation and replay/out-of-order sequence.
-- Android instrumentation tests check the manifest's isolated-process declaration, exercise HELLO → PING → SHUTDOWN and CANCEL/CANCEL_ACK/stale-generation rejection directly, exercise PFD parcel transfer with independent sender/receiver close ownership, reject malformed frame bounds and duplicate close, and exercise the Host supervisor bind → handshake → ping → pong → close path.
+- Android instrumentation tests check the manifest's isolated-process declaration, exercise HELLO → PING → SHUTDOWN and CANCEL/CANCEL_ACK/stale-generation rejection directly, exercise PFD parcel transfer with independent sender/receiver close ownership, reject malformed frame bounds and duplicate close, exercise the Host supervisor bind → handshake → ping → pong → close path, and verify a bounded manual restart advances generation and rejects further restart attempts.
 
 ## 2. Validation state
 
@@ -44,7 +44,7 @@ Parcelable decoding checks the declared payload length before allocating the pay
 | Isolated service declaration | ADDED / CI PENDING | Android package metadata assertion |
 | HELLO/PING/SHUTDOWN round-trip | ADDED / CI PENDING | Android instrumentation result |
 | Actual process UID/isolation behavior | NOT RUN | Android runtime evidence |
-| Process death and bounded rebind | PARTIAL | Kill/restart instrumentation and repeated-cycle evidence |
+| Process death and bounded rebind | PARTIAL | Manual bounded restart/new-generation test added; actual OS-level isolated-process kill and automatic recovery test still required |
 | Outstanding request/backpressure cap | IMPLEMENTED / CI PENDING | Request-window unit test and supervisor correlation test |
 | Request timeout | IMPLEMENTED for PING / CI PENDING | Monotonic deadline expiry test and emulator round-trip |
 | Cancellation protocol | IMPLEMENTED for control skeleton / CI PENDING | CANCEL/CANCEL_ACK instrumentation; asynchronous work interruption remains unimplemented because no asynchronous page work exists yet |
