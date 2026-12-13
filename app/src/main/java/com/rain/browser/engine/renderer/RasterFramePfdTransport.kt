@@ -74,7 +74,7 @@ class RasterFramePfdTransport(
         val transfer = FrameTransfer(
             envelope = envelope,
             writeDescriptor = pipe[1],
-            pixelBytes = frame.copyPixels()
+            frame = frame
         ) { completed ->
             synchronized(lock) {
                 activeTransfers.remove(completed)
@@ -106,8 +106,9 @@ class RasterFramePfdTransport(
     }
 
     companion object {
-        const val DEFAULT_MAX_CONCURRENT_TRANSFERS = 2
-        const val MAX_ALLOWED_CONCURRENT_TRANSFERS = 4
+        // Conservative provisional cap; revisit only after device memory/throughput measurements.
+        const val DEFAULT_MAX_CONCURRENT_TRANSFERS = 1
+        const val MAX_ALLOWED_CONCURRENT_TRANSFERS = 1
     }
 }
 
@@ -115,7 +116,7 @@ class RasterFramePfdTransport(
 class FrameTransfer internal constructor(
     val envelope: RendererFrameEnvelope,
     private val writeDescriptor: ParcelFileDescriptor,
-    private val pixelBytes: ByteArray,
+    private val frame: RasterFrame,
     private val onClosed: (FrameTransfer) -> Unit
 ) : Closeable {
     private val closed = AtomicBoolean(false)
@@ -125,7 +126,7 @@ class FrameTransfer internal constructor(
     private val writer = Thread({
         try {
             ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor).use { output ->
-                output.write(pixelBytes)
+                frame.writePixelsTo(output)
                 output.flush()
             }
         } catch (error: IOException) {
