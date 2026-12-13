@@ -502,3 +502,14 @@ No PR was merged or closed. No source/build/manifest/workflow/signing/updater/re
 - Collector implementation is committed but its execution is NOT RUN / UNVERIFIED. B3-NATIVE-002 remains OPEN until the actual output is reviewed and the complete license/notice package is retained through an approved route.
 - No artifact transfer approval is implied. INSEE physical runtime, SIGSEGV root-cause confirmation, SINGTO smoke, Renderer/IPC/lifecycle tests remain NOT RUN or OPEN. N4/N6/N9 remain mandatory.
 - No app source, Gradle dependency, manifest, app build, signing, updater, release workflow or Quality Gate was changed.
+
+
+
+## 19. INSEE provenance first run and build-tooling coverage correction — 2026-12-13
+
+- Run #49039048185 at RAIN SHA `d2c5099f83d5182c8761bdae366b22b554588a41` completed SUCCESS. The collector generated a 10,411-byte configured Mozilla license disclosure (4 notices), a 163-component product SBOM and hashed 13 NDK LICENSE/NOTICE/COPYRIGHT-named files.
+- The build log explicitly reports 469 build/test/tooling crates left to a separate SBOM. Two license values were free text ("Unicode") and require manual review.
+- Harness and shared-library hashes were emitted; the harness NEEDED list included libmozjs, libmozglue, Android system libraries and libc++_shared. No workflow artifacts were uploaded.
+- The collector was extended to generate the separate strict build-tooling SBOM, count components without license declarations and summarize ELF dependencies. New head `aaef738c77485317a650bf4389c144fcd2bf9a20`; Run #49045664339 is queued.
+- First-run evidence generation PASS does not close LIC-01..LIC-08. License/provenance remains PARTIAL/BLOCKED; no artifact transfer, source/binary upload, app integration or N4/N9 gate closure is authorized.
+- Physical Android runtime, SINGTO Android smoke and Renderer/IPC/lifecycle implementation/tests remain outstanding. No B3 COMPLETE claim is made.
