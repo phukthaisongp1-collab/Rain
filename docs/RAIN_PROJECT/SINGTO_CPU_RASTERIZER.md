@@ -2,7 +2,7 @@
 
 **Implementation branch:** `feature/browser-b3-singto-cpu-rasterizer`  
 **Base:** `feature/browser-b3-renderer-ipc`  
-**Status:** CPU rasterizer v0 and bounded PFD frame readback implemented; targeted JVM and Android instrumentation CI evidence pending for the latest head. Physical-device N6 acceptance remains open.  
+**Status:** CPU rasterizer v0 and bounded PFD frame readback implemented. CI Run `49117261677` passed on code SHA `0d74f92cab47ace87f24c1eb93112a4b1e82cd50`: 10 JVM pixel tests and 4 Android 16 emulator PFD instrumentation tests passed; Android build/assemble and KVM checks passed. Physical-device N6 acceptance remains open.  
 **Owner decision:** CPU Software Rasterizer first; Android OpenGL ES is deferred as a future accelerated backend.
 
 ## 1. Scope
@@ -75,7 +75,7 @@ Android instrumentation tests cover:
 - Invalid sequence and generation are rejected.
 - The provisional one-frame in-flight cap is enforced.
 
-CI emulator results are supporting evidence only. They do not replace physical TECNO LK7 acceptance.
+CI evidence: Run `49117261677`, Job `151090364105`, tested SHA `0d74f92cab47ace87f24c1eb93112a4b1e82cd50`; JVM suite 10/10 passed and Android 16 emulator instrumentation 4/4 passed with zero failures/errors/skips. Android debug/test-target assembly and KVM acceleration checks also passed. Emulator results are supporting evidence only; they do not replace physical TECNO LK7 acceptance.
 
 ## 6. Remaining N6 acceptance
 
