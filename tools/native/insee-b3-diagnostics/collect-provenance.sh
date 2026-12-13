@@ -35,7 +35,7 @@ for binary in "$ARTIFACT_DIR/insee-b3-diagnostics" "$DIST_BIN"/libmozjs-*.so "$D
   "$NDK_BIN/llvm-readelf" -h "$binary" > "$EVIDENCE/$name.elf-header.txt"
   "$NDK_BIN/llvm-readelf" -d "$binary" > "$EVIDENCE/$name.dynamic-dependencies.txt"
 done
-python3 - "$EVIDENCE/mozilla-sbom.cdx.json" "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json" <<'PY'
+python3 - "$EVIDENCE/mozilla-sbom.cdx.json" "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json" <<'PY' | tee "$EVIDENCE/sbom-summary.txt"
 import json
 import sys
 
@@ -68,13 +68,11 @@ for label, path in (("PRODUCT", sys.argv[1]), ("BUILD_TOOLING", sys.argv[2])):
     if missing:
         print(f"{label}_SBOM_UNLICENSED_COMPONENT_NAMES=" + ";".join(missing))
 PY
- | tee "$EVIDENCE/sbom-summary.txt"
 echo "MOZILLA_LICENSE_DISCLOSURE_BYTES=$(wc -c < "$EVIDENCE/mozilla-license.html")" | tee -a "$EVIDENCE/sbom-summary.txt"
 echo "NDK_LICENSE_NOTICE_HASH_COUNT=$(wc -l < "$EVIDENCE/ndk-license-notice-hashes.txt")" | tee -a "$EVIDENCE/sbom-summary.txt"
-sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
 for dependency_file in "$EVIDENCE"/*.dynamic-dependencies.txt; do
   dependency_name="$(basename "$dependency_file" .dynamic-dependencies.txt)"
-  needed="$(grep '(NEEDED)' "$dependency_file" | sed -E 's/.*Shared library: \\[(.*)\\].*/\\1/' | paste -sd ';' - || true)"
+  needed="$(grep '(NEEDED)' "$dependency_file" | grep -oE '\\[[^]]+\\]' | tr -d '[]' | paste -sd ';' - || true)"
   echo "ELF_NEEDED_DEPENDENCIES_${dependency_name}=${needed:-none}" | tee -a "$EVIDENCE/elf-dependency-summary.txt"
 done
 sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
