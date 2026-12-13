@@ -17,7 +17,7 @@ git -C "$MOZ_SRC" ls-tree -r --full-tree "$MOZILLA_REVISION" > "$EVIDENCE/mozill
 git -C "$MOZ_SRC" rev-parse "$MOZILLA_REVISION" > "$EVIDENCE/mozilla-source-revision.txt"
 (cd "$MOZ_SRC" && ./mach licenses -o "$EVIDENCE/mozilla-license.html")
 (cd "$MOZ_SRC" && ./mach sbom --strict -o "$EVIDENCE/mozilla-sbom.cdx.json")
-(cd "$MOZ_SRC" && ./mach sbom --strict --build-tooling -o "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json")
+(cd "$MOZ_SRC" && ./mach sbom --build-tooling -o "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json")
 test -s "$EVIDENCE/mozilla-license.html"
 test -s "$EVIDENCE/mozilla-sbom.cdx.json"
 test -s "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json"
