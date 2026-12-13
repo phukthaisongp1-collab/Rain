@@ -23,7 +23,7 @@
 - Monotonic sequence.
 - Payload capped at 64 KiB.
 
-Parcelable decoding checks the declared payload length before allocating the payload array. Structural validation rejects unsupported versions/types, blank or oversized identifiers, invalid generations/sequences and oversized payloads.
+Parcelable decoding checks identifier byte lengths (maximum 512 UTF-8 bytes each) and payload length before allocating their buffers; malformed UTF-8 is rejected. The factory also checks identifier character lengths and payload size before copying. Structural validation rejects unsupported versions/types, blank or oversized identifiers, invalid generations/sequences and oversized payloads.
 
 ### Session and replay guard
 `RendererSessionGuard` binds one session ID and generation, enforces strictly increasing sequence values, and rejects stale sessions/generations and replayed/out-of-order messages.
@@ -32,7 +32,7 @@ Parcelable decoding checks the declared payload length before allocating the pay
 `RendererSupervisor` owns bind, HELLO handshake, PING/PONG, CANCEL/CANCEL_ACK, SHUTDOWN, unbind and one bounded restart attempt after process/binding death. PING requests have a 10-second monotonic deadline; outstanding requests are capped at 16. Cancellation is idempotent and removes the local correlation before sending CANCEL, so a late response is rejected. Shutdown waits for acknowledgement up to two seconds before forced unbind. Public operations are main-thread confined.
 
 ### Tests added
-- Unit tests cover structural validation, unknown message type, unsupported protocol major, exact payload boundary, oversized payload, parcel round-trip, stale session/generation and replay/out-of-order sequence.
+- Unit tests cover structural validation, unknown message type, unsupported major/minor versions, oversized identifiers before parcel allocation, exact payload boundary, oversized payload rejection before copy, parcel round-trip, request cap/deadline/cancellation, descriptor lease duplication/close, frame metadata bounds, stale session/generation and replay/out-of-order sequence.
 - Android instrumentation tests check the manifest's isolated-process declaration, exercise HELLO → PING → SHUTDOWN and CANCEL/CANCEL_ACK/stale-generation rejection directly, exercise PFD parcel transfer with independent sender/receiver close ownership, reject malformed frame bounds and duplicate close, exercise the Host supervisor bind → handshake → ping → pong → close path, and verify a bounded manual restart advances generation and rejects further restart attempts.
 
 ## 2. Validation state
