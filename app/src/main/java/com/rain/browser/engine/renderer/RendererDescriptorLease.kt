@@ -28,6 +28,7 @@ class RendererDescriptorLease(
         return parcelFileDescriptor
     }
 
+    @Synchronized
     override fun close() {
         if (closed.compareAndSet(false, true)) {
             parcelFileDescriptor.close()
