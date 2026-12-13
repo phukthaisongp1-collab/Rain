@@ -252,6 +252,50 @@ class RendererServiceInstrumentationTest {
         }
     }
 
+    @Test
+    fun hostSupervisorRestartIsBoundedAndAdvancesGeneration() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val readyGenerations = LinkedBlockingQueue<Long>()
+        val unavailable = LinkedBlockingQueue<String>()
+        val supervisor = RendererSupervisor(
+            context,
+            object : RendererListener {
+                override fun onReady(generation: Long) {
+                    readyGenerations.offer(generation)
+                }
+
+                override fun onPong(generation: Long) = Unit
+
+                override fun onUnavailable(generation: Long, reason: String) {
+                    unavailable.offer(reason)
+                }
+            }
+        )
+
+        instrumentation.runOnMainSync {
+            assertTrue(supervisor.bind())
+        }
+        try {
+            val firstGeneration = readyGenerations.poll(10, TimeUnit.SECONDS)
+                ?: throw AssertionError("Initial Renderer did not become ready")
+            instrumentation.runOnMainSync {
+                assertTrue(supervisor.restartWithinLimit())
+            }
+            val secondGeneration = readyGenerations.poll(10, TimeUnit.SECONDS)
+                ?: throw AssertionError("Renderer did not become ready after bounded restart")
+            assertTrue(secondGeneration > firstGeneration)
+            instrumentation.runOnMainSync {
+                assertTrue(!supervisor.restartWithinLimit())
+            }
+            assertTrue(unavailable.contains("RESTART_LIMIT_REACHED"))
+        } finally {
+            instrumentation.runOnMainSync {
+                supervisor.close()
+            }
+        }
+    }
+
     private fun send(
         target: Messenger,
         replyTo: Messenger,
