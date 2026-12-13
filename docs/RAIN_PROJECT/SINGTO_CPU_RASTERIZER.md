@@ -124,3 +124,21 @@ GitHub Actions Run [#44](https://github.com/phukthaisongp1-collab/Rain/actions/r
 The run verifies the race fix that releases the render slot from the writer-finishing path before the receiver observes EOF. The baseline repeated-resize path completed without `FRAME_BUSY`; the deliberate delay experiment reproduced the expected busy response.
 
 **Acceptance boundary:** CI #44 is emulator/JVM evidence only. It does not pass N6 Physical Device Acceptance. TECNO LK7 still requires physical-device verification of frame readback, resize/viewport lifecycle, cancellation, renderer process death, descriptor cleanup/leak behavior, and memory/throughput measurements. N9 remains BLOCKED until the native/runtime acceptance requirements are independently met.
+
+
+## 9. N6 diagnostic package preparation — CI #44
+
+CI Run #44 also successfully produced the isolated N6 device-test package artifact:
+
+- Artifact: `singto-n6-device-test-apks`
+- Artifact ID: `16698850903`
+- GitHub artifact SHA-256: `eed67d3f8c26ae2d0dc660a078d5a0c63ac7d48148ff1ab107b83f68791f13c7`
+- Retention expiry: 2026-12-20 21:39 UTC (GitHub Actions artifact retention: 7 days).
+- Package contains the N6 diagnostic app APK and its matching Android instrumentation-test APK, plus `SHA256SUMS.txt`.
+
+After downloading the artifact ZIP, its SHA-256 matched the GitHub artifact digest. Both embedded APK checksums were independently recomputed and matched `SHA256SUMS.txt`:
+
+- `rain-n6-diagnostic.apk`: `4f74ff5cb65e14cd6810616b5cb2c3f43ca8e5cf98ea8fd7d517f365ab9d4113`
+- `rain-n6-diagnostic-androidTest.apk`: `17c34a6a248ee9837001288c1f40ea525db39f25002ca17edad86c80dd72d994`
+
+This establishes artifact integrity in the current verification environment only. It does **not** establish that either APK has been transferred to, installed on, or executed by the TECNO LK7. No physical-device acceptance result is claimed. The diagnostic application uses the dedicated `n6Diagnostic` build type and application ID suffix `.n6test`; it is not an update to or replacement for the production RAIN package.
