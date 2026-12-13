@@ -89,3 +89,21 @@ N6 remains OPEN until:
 - TECNO LK7 physical runtime evidence is recorded.
 
 No APK/native binary is published by this work.
+
+
+## 7. CI verification update — Run #24 (2026-12-13)
+
+The documentation-updated PR head `88e3221f496dd1929c4d329290aa91fd42570caa` was verified by GitHub Actions Run [#24](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49118972572), Job `151095650307`.
+
+- Workflow conclusion: SUCCESS.
+- PR head SHA: `88e3221f496dd1929c4d329290aa91fd42570caa`.
+- CI checkout/merge SHA from job log: `be2d02a5262b0d78fe48dfd6b2199e2eb496ab15` (PR #114 head merged for testing with base `5d8301c7e420eec62736e7a3a7157b3f8a75aea5`).
+- CPU rasterizer JVM tests: 10/10 passed.
+- Display List codec JVM tests: 4/4 passed.
+- Android 16 emulator PFD transport instrumentation: 4/4 passed.
+- Android 16 emulator isolated Renderer Messenger/PFD end-to-end instrumentation: 1/1 passed.
+- Total: 14 JVM + 5 Android instrumentation tests; zero failures, errors or skips.
+- Debug/test-target assembly, KVM acceleration check and report publication completed successfully.
+- Retained report artifact: `singto-cpu-rasterizer-test-reports`, artifact ID `16678257741`, SHA-256 `b9cb8f35e1ce243daabdb3d37c2729d59f0a2b8145f7bfffd38f28f3af487e49`.
+
+This run confirms the PR head's emulator/JVM test scope. It does not establish physical TECNO LK7 acceptance. N6 remains OPEN pending device-side render/readback, resize/viewport lifecycle, cancellation/process-death and descriptor-leak evidence plus resource measurements. N9 remains BLOCKED.
