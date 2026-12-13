@@ -1,7 +1,6 @@
 package com.rain.browser.engine.renderer
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -103,8 +102,16 @@ class RendererProtocolTest {
     }
 
     @Test
-    fun restartPolicyIsFinite() {
+    fun maximumPayloadBoundaryIsAccepted() {
+        val envelope = RendererProtocol.create(
+            RendererMessageType.PING,
+            "session-1",
+            1L,
+            "request-1",
+            1L,
+            ByteArray(RendererProtocol.MAX_PAYLOAD_BYTES)
+        )
+        assertNull(RendererProtocol.validate(envelope))
         assertEquals(1, RendererProtocol.MAX_RESTART_ATTEMPTS)
-        assertFalse(RendererProtocol.MAX_PAYLOAD_BYTES <= 0)
     }
 }
