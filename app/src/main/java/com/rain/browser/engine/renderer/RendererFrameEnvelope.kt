@@ -80,7 +80,7 @@ class RendererFrameEnvelope(
         destination.writeInt(pixelFormat)
         destination.writeLong(sequence)
         destination.writeLong(rendererGeneration)
-        destination.writeParcelable(descriptorLease.requireOpenDescriptor(), flags)
+        descriptorLease.writeToParcel(destination, flags)
     }
 
     override fun describeContents(): Int = Parcelable.CONTENTS_FILE_DESCRIPTOR
