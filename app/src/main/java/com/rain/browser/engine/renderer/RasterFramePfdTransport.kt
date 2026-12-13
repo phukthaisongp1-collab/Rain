@@ -151,9 +151,10 @@ class FrameTransfer internal constructor(
         diag("writer_start requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
         var output: ParcelFileDescriptor.AutoCloseOutputStream? = null
         try {
-            output = ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor)
-            frame.writePixelsTo(output)
-            output.flush()
+            val writerOutput = ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor)
+            output = writerOutput
+            frame.writePixelsTo(writerOutput)
+            writerOutput.flush()
         } catch (error: Exception) {
             val ioError = error as? IOException ?: IOException("Frame writer failed", error)
             failure.compareAndSet(null, ioError)
