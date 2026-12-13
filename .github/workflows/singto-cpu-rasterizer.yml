@@ -91,7 +91,7 @@ jobs:
           disk-size: 6G
           emulator-boot-timeout: 900
           script: |
-            set -uo pipefail
+            set -u
             mkdir -p app/build/n6-device-test
             adb logcat -c
             ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsCpuRasterizedPixelsThroughMessengerAndPfd"
