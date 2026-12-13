@@ -72,6 +72,13 @@ object RendererProtocol {
         sequence: Long,
         payload: ByteArray = byteArrayOf()
     ): RendererEnvelope {
+        require(sessionId.isNotBlank() &&
+            sessionId.length <= MAX_IDENTIFIER_LENGTH &&
+            correlationId.isNotBlank() &&
+            correlationId.length <= MAX_IDENTIFIER_LENGTH
+        ) {
+            "Renderer identifiers exceed the protocol limit"
+        }
         require(payload.size <= MAX_PAYLOAD_BYTES) {
             "Renderer payload exceeds the protocol limit"
         }
