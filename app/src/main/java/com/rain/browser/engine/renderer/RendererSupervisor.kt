@@ -114,10 +114,16 @@ class RendererSupervisor(
     override fun close() {
         checkMainThread()
         if (isClosed) return
-        if (isReady) send(RendererMessageType.SHUTDOWN, "shutdown")
         isClosed = true
-        unbindInternal()
-        inboundGuard.reset()
+        if (isReady && send(RendererMessageType.SHUTDOWN, "shutdown")) {
+            mainHandler.postDelayed({
+                unbindInternal()
+                inboundGuard.reset()
+            }, SHUTDOWN_ACK_TIMEOUT_MS)
+        } else {
+            unbindInternal()
+            inboundGuard.reset()
+        }
     }
 
     private fun send(type: RendererMessageType, correlationId: String): Boolean {
@@ -179,7 +185,11 @@ class RendererSupervisor(
         when (type) {
             RendererMessageType.PONG -> listener.onPong(generation)
             RendererMessageType.ERROR -> fail(envelope.payload.toString(Charsets.UTF_8))
-            RendererMessageType.SHUTDOWN_ACK -> isReady = false
+            RendererMessageType.SHUTDOWN_ACK -> {
+                isReady = false
+                unbindInternal()
+                inboundGuard.reset()
+            }
             else -> fail("UNEXPECTED_RENDERER_RESPONSE")
         }
         return true
@@ -201,6 +211,10 @@ class RendererSupervisor(
             }
             isBound = false
         }
+    }
+
+    companion object {
+        private const val SHUTDOWN_ACK_TIMEOUT_MS = 2_000L
     }
 
     private fun checkMainThread() {
