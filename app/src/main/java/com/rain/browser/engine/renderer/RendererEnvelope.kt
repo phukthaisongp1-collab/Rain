@@ -84,7 +84,11 @@ data class RendererEnvelope(
 
         private fun writeBoundedIdentifier(parcel: Parcel, value: String) {
             val bytes = value.toByteArray(Charsets.UTF_8)
-            if (bytes.isEmpty() || bytes.size > MAX_IDENTIFIER_UTF8_BYTES) {
+            if (value.isBlank() ||
+                value.length > RendererProtocol.MAX_IDENTIFIER_LENGTH ||
+                bytes.isEmpty() ||
+                bytes.size > MAX_IDENTIFIER_UTF8_BYTES
+            ) {
                 throw BadParcelableException("Renderer identifier length exceeds protocol limit")
             }
             parcel.writeInt(bytes.size)
@@ -110,6 +114,15 @@ data class RendererEnvelope(
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(bytes))
                     .toString()
+                    .also { value ->
+                        if (value.isBlank() ||
+                            value.length > RendererProtocol.MAX_IDENTIFIER_LENGTH
+                        ) {
+                            throw BadParcelableException(
+                                "Renderer identifier exceeds protocol limit"
+                            )
+                        }
+                    }
             } catch (error: CharacterCodingException) {
                 throw BadParcelableException("Malformed Renderer identifier encoding").apply {
                     initCause(error)
