@@ -59,6 +59,7 @@ class RendererSupervisor(
             serviceMessenger = null
             isReady = false
             listener.onUnavailable(generation, "RENDERER_PROCESS_DIED")
+            restartWithinLimit()
         }
 
         override fun onBindingDied(name: ComponentName?) {
