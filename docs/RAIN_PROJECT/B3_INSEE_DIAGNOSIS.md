@@ -143,3 +143,28 @@ The collector does not upload or publish the executable, shared libraries, Mozil
 **Validation state:** implementation committed, but no workflow run for the new head has been observed yet. Therefore collector execution, command compatibility, completeness of the SBOM/license output and NDK notice inventory are **NOT RUN / UNVERIFIED**. Do not mark LIC-01..LIC-07 complete from the presence of the script alone. Full evidence retention and any artifact transfer remain blocked pending review and separate approval.
 
 This diagnostic workflow change does not alter the app build, Gradle dependencies, manifest, signing, updater, release workflow, or any acceptance threshold.
+
+
+
+## 9. Provenance collector Run #49039048185 — 2026-12-13
+
+The workflow at RAIN commit `d2c5099f83d5182c8761bdae366b22b554588a41` completed successfully (Run #49039048185). The job built the Android ARM64 diagnostic harness and executed the first provenance collector revision.
+
+Observed output:
+- `./mach licenses` generated a 10,411-byte license disclosure and reported 4 configured license notices.
+- Product CycloneDX SBOM generated successfully with 163 components; reported license values: Apache-2.0, BSD-2-Clause, BSD-3-Clause, BSL-1.0, ISC, MIT, MPL-2.0, Unicode, Unicode-3.0 and Zlib.
+- NDK-wide filename inventory found 13 LICENSE/NOTICE/COPYRIGHT-named files and hashed them.
+- SHA-256 values emitted by the build for this run:
+  - Harness: `6527cedf98b126f89dd1e6b32145ee4464e52f8ac66b04cc0013b24431730db6`
+  - `libmozjs-164a1.so`: `05d2c7a2ad348feedb1c0e9a3c3b2a33b8b3721bb540dee8366e1244c780a51a`
+  - `libmozglue.so`: `858b0f56da45ad8399015937c484435f41db8b007fe0100f86cca72a6009b335`
+  - `libc++_shared.so`: `7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df`
+- The harness ELF dependency table includes `libmozjs-164a1.so`, `libmozglue.so`, Android system libraries and `libc++_shared.so`.
+- Workflow result: SUCCESS; no artifacts were uploaded; physical Android execution remains NOT RUN.
+
+Important limitation found in Mozilla's command output: the product SBOM reported 163 components while explicitly leaving 469 build/test/tooling crates to the separate build-tooling SBOM. Two license values were free text ("Unicode"), not SPDX identifiers. The initial collector did not yet generate the separate build-tooling SBOM.
+
+### Follow-up correction
+The collector was extended to also generate `./mach sbom --strict --build-tooling`, report component counts and components without declared license data for both SBOMs, and summarize each ELF's NEEDED dependencies. This follow-up is committed at head `aaef738c77485317a650bf4389c144fcd2bf9a20`; workflow Run #49045664339 is queued. Do not treat the follow-up as validated until that exact run completes and its output is reviewed.
+
+**Current conclusion:** provenance collection is operational for the first revision, but license/provenance clearance remains PARTIAL/BLOCKED. The 163-component product SBOM is not a complete build-input SBOM; build-tooling coverage and review of free-text/unlicensed components remain necessary. Detailed generated evidence is ephemeral and no redistribution route is approved.
