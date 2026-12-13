@@ -75,6 +75,89 @@ class RendererProtocolTest {
     }
 
     @Test
+    fun descriptorLeaseClosesExactlyOnceAndTransferOwnsDuplicate() {
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        val source = RendererDescriptorLease(pipe[0])
+        val transferred = source.duplicateForTransfer()
+        try {
+            source.close()
+            source.close()
+            assertTrue(source.isClosed)
+            assertFalse(transferred.isClosed)
+            assertTrue(transferred.requireOpenDescriptor().fileDescriptor.valid())
+        } finally {
+            transferred.close()
+            pipe[1].close()
+        }
+        assertTrue(transferred.isClosed)
+    }
+
+    @Test
+    fun frameEnvelopeValidatesMetadataAndIndependentDescriptorOwnership() {
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        val frame = RendererFrameEnvelope(
+            byteLength = 64L * 64L * 4L,
+            width = 64,
+            height = 64,
+            strideBytes = 64 * 4,
+            pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
+            sequence = 1L,
+            rendererGeneration = 3L,
+            descriptorLease = RendererDescriptorLease(pipe[0])
+        )
+        val transferred = frame.duplicateForTransfer()
+        try {
+            assertNull(frame.validate())
+            assertNull(transferred.validate())
+            frame.close()
+            assertTrue(frame.validate() == RendererFrameError.DESCRIPTOR_CLOSED)
+            assertNull(transferred.validate())
+        } finally {
+            transferred.close()
+            pipe[1].close()
+        }
+    }
+
+    @Test
+    fun frameEnvelopeRejectsInvalidStrideAndOversizedFrame() {
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        val invalidStride = RendererFrameEnvelope(
+            byteLength = 64L * 64L * 4L,
+            width = 64,
+            height = 64,
+            strideBytes = 64,
+            pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
+            sequence = 1L,
+            rendererGeneration = 1L,
+            descriptorLease = RendererDescriptorLease(pipe[0])
+        )
+        try {
+            assertEquals(RendererFrameError.INVALID_STRIDE, invalidStride.validate())
+        } finally {
+            invalidStride.close()
+            pipe[1].close()
+        }
+
+        val secondPipe = android.os.ParcelFileDescriptor.createPipe()
+        val oversized = RendererFrameEnvelope(
+            byteLength = RendererFrameEnvelope.MAX_FRAME_BYTES + 1L,
+            width = 4096,
+            height = 4096,
+            strideBytes = 4096 * 4,
+            pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
+            sequence = 2L,
+            rendererGeneration = 1L,
+            descriptorLease = RendererDescriptorLease(secondPipe[0])
+        )
+        try {
+            assertEquals(RendererFrameError.INVALID_LENGTH, oversized.validate())
+        } finally {
+            oversized.close()
+            secondPipe[1].close()
+        }
+    }
+
+    @Test
     fun validEnvelopePassesStructuralValidation() {
         val envelope = RendererProtocol.create(
             RendererMessageType.PING,
