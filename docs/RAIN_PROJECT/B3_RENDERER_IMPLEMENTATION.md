@@ -33,7 +33,7 @@ Parcelable decoding checks the declared payload length before allocating the pay
 
 ### Tests added
 - Unit tests cover structural validation, unknown message type, unsupported protocol major, exact payload boundary, oversized payload, parcel round-trip, stale session/generation and replay/out-of-order sequence.
-- Android instrumentation test checks the manifest's isolated-process declaration and exercises HELLO → PING → SHUTDOWN against the service.
+- Android instrumentation tests check the manifest's isolated-process declaration, exercise HELLO → PING → SHUTDOWN directly, and exercise the Host supervisor bind → handshake → ping → pong → close path.
 
 ## 2. Validation state
 
@@ -45,6 +45,7 @@ Parcelable decoding checks the declared payload length before allocating the pay
 | HELLO/PING/SHUTDOWN round-trip | ADDED / CI PENDING | Android instrumentation result |
 | Actual process UID/isolation behavior | NOT RUN | Android runtime evidence |
 | Process death and bounded rebind | PARTIAL | Kill/restart instrumentation and repeated-cycle evidence |
+| Outstanding request/backpressure cap | IMPLEMENTED / CI PENDING | Request-window unit test and supervisor correlation test |
 | Cancellation/deadline and backpressure | NOT IMPLEMENTED | B3-IPC-006/007 tests |
 | Frame/descriptor transport and exactly-once close | NOT IMPLEMENTED | B3-IPC-009 lifecycle tests |
 | Secret exclusion sentinel scan | NOT IMPLEMENTED | B3-IPC-010 test |
