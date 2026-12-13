@@ -37,7 +37,8 @@ class RasterFramePfdTransport(
         frame: RasterFrame,
         sequence: Long,
         rendererGeneration: Long,
-        requestId: String = "unknown"
+        requestId: String = "unknown",
+        onWriterFinishing: () -> Unit = {}
     ): FrameTransfer {
         require(sequence > 0L) { "sequence must be positive" }
         require(rendererGeneration > 0L) { "rendererGeneration must be positive" }
@@ -78,7 +79,8 @@ class RasterFramePfdTransport(
             envelope = envelope,
             writeDescriptor = pipe[1],
             frame = frame,
-            requestId = requestId
+            requestId = requestId,
+            onWriterFinishing = onWriterFinishing
         ) { completed ->
             synchronized(lock) {
                 activeTransfers.remove(completed)
@@ -134,6 +136,7 @@ class FrameTransfer internal constructor(
     private val writeDescriptor: ParcelFileDescriptor,
     private val frame: RasterFrame,
     private val requestId: String,
+    private val onWriterFinishing: () -> Unit,
     private val onClosed: (FrameTransfer) -> Unit
 ) : Closeable {
     private val closed = AtomicBoolean(false)
@@ -146,17 +149,30 @@ class FrameTransfer internal constructor(
 
     private val writer = Thread({
         diag("writer_start requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
+        val output = ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor)
         try {
-            ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor).use { output ->
-                frame.writePixelsTo(output)
-                output.flush()
-            }
+            frame.writePixelsTo(output)
+            output.flush()
         } catch (error: IOException) {
             failure.set(error)
             diag("writer_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}:${error.message}")
         } finally {
-            diag("writer_pipe_closed requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
-            finished.countDown()
+            try {
+                // Release renderer admission before closing the pipe, so EOF means the next
+                // render request can already be accepted.
+                onWriterFinishing()
+            } catch (error: Exception) {
+                diag("writer_release_callback_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}")
+            } finally {
+                try {
+                    output.close()
+                } catch (error: IOException) {
+                    failure.compareAndSet(null, error)
+                    diag("writer_close_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}:${error.message}")
+                }
+                diag("writer_pipe_closed requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
+                finished.countDown()
+            }
         }
     }, "singto-frame-pfd-writer").apply {
         isDaemon = true
