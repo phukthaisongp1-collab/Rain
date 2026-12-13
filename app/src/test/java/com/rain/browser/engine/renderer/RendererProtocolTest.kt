@@ -1,5 +1,6 @@
 package com.rain.browser.engine.renderer
 
+import android.os.BadParcelableException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +29,42 @@ class RendererProtocolTest {
             assertEquals(original, restored)
         } finally {
             parcel.recycle()
+        }
+    }
+
+    @Test
+    fun parcelRejectsOversizedIdentifierBeforeAllocatingString() {
+        val parcel = android.os.Parcel.obtain()
+        try {
+            parcel.writeInt(RendererProtocol.CURRENT_MAJOR)
+            parcel.writeInt(RendererProtocol.CURRENT_MINOR)
+            parcel.writeInt(RendererMessageType.PING.wireValue)
+            parcel.writeInt(RendererProtocol.MAX_IDENTIFIER_LENGTH * 4 + 1)
+            parcel.setDataPosition(0)
+            try {
+                RendererEnvelope.CREATOR.createFromParcel(parcel)
+                throw AssertionError("Expected oversized identifier to be rejected")
+            } catch (_: BadParcelableException) {
+                // Expected: reject the declared length before allocating identifier bytes.
+            }
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
+    fun protocolFactoryRejectsOversizedIdentifiers() {
+        try {
+            RendererProtocol.create(
+                RendererMessageType.PING,
+                "s".repeat(RendererProtocol.MAX_IDENTIFIER_LENGTH + 1),
+                1L,
+                "request-1",
+                1L
+            )
+            throw AssertionError("Expected oversized identifier to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: validate identifier bounds before creating the envelope.
         }
     }
 
