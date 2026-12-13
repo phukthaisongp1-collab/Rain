@@ -27,6 +27,11 @@ interface RendererListener {
     fun onFrame(frame: RendererFrameEnvelope) {
         frame.close()
     }
+
+    /** Correlation-aware callback; the default preserves existing listener implementations. */
+    fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+        onFrame(frame)
+    }
 }
 
 /**
@@ -286,7 +291,7 @@ class RendererSupervisor(
                     }
                     cancelRequestTimeout(envelope.correlationId)
                     try {
-                        listener.onFrame(frame)
+                        listener.onFrame(envelope.correlationId, frame)
                     } catch (_: Exception) {
                         frame.close()
                         fail("RENDERER_FRAME_LISTENER_FAILED")

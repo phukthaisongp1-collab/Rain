@@ -48,7 +48,7 @@ class RendererFrameIpcInstrumentationTest {
                     failures.offer(reason)
                 }
 
-                override fun onFrame(frame: RendererFrameEnvelope) {
+                override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
                     Thread({
                         try {
                             val bytes = frame.openInputStream().use { input ->
@@ -57,6 +57,7 @@ class RendererFrameIpcInstrumentationTest {
                                     output.toByteArray()
                                 }
                             }
+                            Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${bytes.size}")
                             frameBytes.offer(bytes)
                         } catch (error: Exception) {
                             failures.offer(error.javaClass.simpleName + ":" + error.message)
@@ -110,8 +111,8 @@ class RendererFrameIpcInstrumentationTest {
                     failures.offer(reason)
                 }
 
-                override fun onFrame(frame: RendererFrameEnvelope) {
-                    Log.d(DIAGNOSTIC_TAG, "client_frame_received requestId=resize sequence=${frame.sequence} generation=${frame.rendererGeneration}")
+                override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+                    Log.d(DIAGNOSTIC_TAG, "client_pfd_read_start requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration}")
                     try {
                         val bytes = frame.openInputStream().use { input ->
                             ByteArrayOutputStream().use { output ->
@@ -119,7 +120,7 @@ class RendererFrameIpcInstrumentationTest {
                                 output.toByteArray()
                             }
                         }
-                        Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=resize sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${bytes.size}")
+                        Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${bytes.size}")
                         frames.offer(
                             FrameSnapshot(
                                 width = frame.width,
@@ -205,13 +206,13 @@ class RendererFrameIpcInstrumentationTest {
                 Log.d(DIAGNOSTIC_TAG, "client_unavailable reason=$reason")
                 failures.offer(reason)
             }
-            override fun onFrame(frame: RendererFrameEnvelope) {
-                Log.d(DIAGNOSTIC_TAG, "client_frame_received requestId=delayed-release sequence=${frame.sequence} generation=${frame.rendererGeneration}")
+            override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+                Log.d(DIAGNOSTIC_TAG, "client_pfd_read_start requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration}")
                 try {
                     val byteCount = frame.openInputStream().use { input ->
                         ByteArrayOutputStream().use { output -> input.copyTo(output); output.size() }
                     }
-                    Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=delayed-release sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=$byteCount")
+                    Log.d(DIAGNOSTIC_TAG, "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=$byteCount")
                 } catch (error: Exception) {
                     failures.offer(error.javaClass.simpleName + ":" + error.message)
                 } finally {
