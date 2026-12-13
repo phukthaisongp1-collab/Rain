@@ -49,6 +49,13 @@ android {
     }
 
     buildTypes {
+        create("n6Diagnostic") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".n6test"
+            versionNameSuffix = "-n6"
+            matchingFallbacks += listOf("debug")
+        }
+
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
         }
