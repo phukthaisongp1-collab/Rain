@@ -3,7 +3,7 @@
 **Branch:** `feature/browser-b3-renderer-ipc`  
 **Parent:** `feature/browser-b3-foundation`  
 **Status:** Implementation added; CI and Android runtime validation pending.  
-**Scope:** B3-05, initial B3-06, partial B3-08.
+**Scope:** B3-05, B3-06, partial B3-07, partial B3-08.
 
 ## 1. Implemented
 
@@ -29,11 +29,11 @@ Parcelable decoding checks the declared payload length before allocating the pay
 `RendererSessionGuard` binds one session ID and generation, enforces strictly increasing sequence values, and rejects stale sessions/generations and replayed/out-of-order messages.
 
 ### Host supervisor
-`RendererSupervisor` owns bind, HELLO handshake, PING/PONG, SHUTDOWN, unbind and one bounded restart attempt after process/binding death. Shutdown waits for acknowledgement up to two seconds before forced unbind. Public operations are main-thread confined.
+`RendererSupervisor` owns bind, HELLO handshake, PING/PONG, CANCEL/CANCEL_ACK, SHUTDOWN, unbind and one bounded restart attempt after process/binding death. PING requests have a 10-second monotonic deadline; outstanding requests are capped at 16. Cancellation is idempotent and removes the local correlation before sending CANCEL, so a late response is rejected. Shutdown waits for acknowledgement up to two seconds before forced unbind. Public operations are main-thread confined.
 
 ### Tests added
 - Unit tests cover structural validation, unknown message type, unsupported protocol major, exact payload boundary, oversized payload, parcel round-trip, stale session/generation and replay/out-of-order sequence.
-- Android instrumentation tests check the manifest's isolated-process declaration, exercise HELLO → PING → SHUTDOWN directly, and exercise the Host supervisor bind → handshake → ping → pong → close path.
+- Android instrumentation tests check the manifest's isolated-process declaration, exercise HELLO → PING → SHUTDOWN and CANCEL/CANCEL_ACK/stale-generation rejection directly, exercise PFD parcel transfer with independent sender/receiver close ownership, reject malformed frame bounds and duplicate close, and exercise the Host supervisor bind → handshake → ping → pong → close path.
 
 ## 2. Validation state
 
@@ -47,10 +47,9 @@ Parcelable decoding checks the declared payload length before allocating the pay
 | Process death and bounded rebind | PARTIAL | Kill/restart instrumentation and repeated-cycle evidence |
 | Outstanding request/backpressure cap | IMPLEMENTED / CI PENDING | Request-window unit test and supervisor correlation test |
 | Request timeout | IMPLEMENTED for PING / CI PENDING | Monotonic deadline expiry test and emulator round-trip |
-| General operation cancellation | NOT IMPLEMENTED | Add typed cancel/cancel-ack semantics before asynchronous Renderer work |
-| Frame bounds and PFD ownership model | IMPLEMENTED / CI PENDING | 4096 dimension / 32 MiB / RGBA8888 validation and PFD duplication/close tests |
-| Cancellation/deadline and backpressure | NOT IMPLEMENTED | B3-IPC-006/007 tests |
-| Frame/descriptor transport and exactly-once close | PARTIAL / CI PENDING | PFD duplicate/close unit tests and Android Parcel transfer test; not yet wired into Messenger frame transport |
+| Cancellation protocol | IMPLEMENTED for control skeleton / CI PENDING | CANCEL/CANCEL_ACK instrumentation; asynchronous work interruption remains unimplemented because no asynchronous page work exists yet |
+| Frame bounds and PFD ownership model | IMPLEMENTED / CI PENDING | 4096 dimension / 32 MiB / RGBA8888 validation, PFD duplication/parcel transfer and idempotent close tests |
+| Frame/descriptor transport and exactly-once close | PARTIAL / CI PENDING | PFD duplicate/close and Android Parcel transfer tests; frame descriptor is not yet wired into Messenger frame messages |
 | Secret exclusion sentinel scan | NOT IMPLEMENTED | B3-IPC-010 test |
 | SINGTO Android smoke | BLOCKED | Separate authorization/provenance and physical runtime |
 | INSEE physical runtime / SIGSEGV diagnosis | BLOCKED | Approved delivery route and device execution |
