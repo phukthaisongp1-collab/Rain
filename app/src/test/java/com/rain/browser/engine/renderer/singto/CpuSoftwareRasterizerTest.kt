@@ -117,6 +117,35 @@ class CpuSoftwareRasterizerTest {
     }
 
     @Test
+    fun outputMatchesGoldenPixelBufferExactly() {
+        val frame = rasterizer.rasterize(
+            width = 2,
+            height = 1,
+            displayList = DisplayList.Builder()
+                .fillRect(RasterRect(0, 0, 1, 1), RgbaColor(10, 20, 30))
+                .fillRect(RasterRect(1, 0, 2, 1), RgbaColor(40, 50, 60))
+                .build()
+        )
+
+        val golden = byteArrayOf(
+            10, 20, 30, 0xff.toByte(),
+            40, 50, 60, 0xff.toByte()
+        )
+        assertArrayEquals(golden, frame.copyPixels())
+    }
+
+    @Test
+    fun displayListCommandsCannotBeMutatedAfterBuild() {
+        val displayList = DisplayList.Builder()
+            .fillRect(RasterRect(0, 0, 1, 1), RgbaColor(1, 2, 3))
+            .build()
+
+        assertThrows(UnsupportedOperationException::class.java) {
+            (displayList.commands as MutableList<RasterCommand>).clear()
+        }
+    }
+
+    @Test
     fun frameEqualityComparesPixelContent() {
         val displayList = DisplayList.Builder()
             .fillRect(RasterRect(0, 0, 1, 1), RgbaColor(5, 6, 7))
