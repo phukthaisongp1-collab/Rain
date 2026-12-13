@@ -99,6 +99,47 @@ class RendererServiceInstrumentationTest {
         }
     }
 
+    @Test
+    fun hostSupervisorBindsPingsAndClosesRenderer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val pong = java.util.concurrent.CountDownLatch(1)
+        val unavailable = LinkedBlockingQueue<String>()
+        val supervisor = RendererSupervisor(
+            context,
+            object : RendererListener {
+                override fun onReady(generation: Long) {
+                    ready.countDown()
+                }
+
+                override fun onPong(generation: Long) {
+                    pong.countDown()
+                }
+
+                override fun onUnavailable(generation: Long, reason: String) {
+                    unavailable.offer(reason)
+                }
+            }
+        )
+
+        instrumentation.runOnMainSync {
+            assertTrue(supervisor.bind())
+        }
+        try {
+            assertTrue(ready.await(10, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertTrue(supervisor.ping())
+            }
+            assertTrue(pong.await(10, TimeUnit.SECONDS))
+            assertTrue(unavailable.isEmpty())
+        } finally {
+            instrumentation.runOnMainSync {
+                supervisor.close()
+            }
+        }
+    }
+
     private fun send(
         target: Messenger,
         replyTo: Messenger,
