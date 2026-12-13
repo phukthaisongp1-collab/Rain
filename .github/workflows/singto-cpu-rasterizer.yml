@@ -11,7 +11,7 @@ on:
     paths:
       - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
-      - app/src/test/java/com/rain/browser/engine/renderer/singto/**
+      - app/src/test/java/com/rain/browser/engine/renderer/**
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
       - docs/RAIN_PROJECT/SINGTO_CPU_RASTERIZER.md
       - .github/workflows/singto-cpu-rasterizer.yml
@@ -54,7 +54,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run SINGTO unit tests and assemble Android targets
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Verify KVM acceleration
         shell: bash
