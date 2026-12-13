@@ -148,7 +148,7 @@ class RendererService : Service() {
                 } catch (_: Exception) {
                     mainHandler.post {
                         renderInFlight.set(false)
-                        reply(request, source, RendererMessageType.ERROR, "RENDER_FAILED")
+                        replyTo(target, source, RendererMessageType.ERROR, "RENDER_FAILED")
                     }
                 }
             }
@@ -172,7 +172,7 @@ class RendererService : Service() {
             )
         } catch (_: Exception) {
             renderInFlight.set(false)
-            reply(null, source, RendererMessageType.ERROR, "FRAME_TRANSPORT_UNAVAILABLE")
+            replyTo(target, source, RendererMessageType.ERROR, "FRAME_TRANSPORT_UNAVAILABLE")
             return
         }
 
@@ -181,7 +181,7 @@ class RendererService : Service() {
         } catch (_: Exception) {
             transfer.close()
             renderInFlight.set(false)
-            reply(null, source, RendererMessageType.ERROR, "FRAME_DESCRIPTOR_UNAVAILABLE")
+            replyTo(target, source, RendererMessageType.ERROR, "FRAME_DESCRIPTOR_UNAVAILABLE")
             return
         }
 
@@ -231,12 +231,21 @@ class RendererService : Service() {
     }
 
     private fun reply(
-        request: Message?,
+        request: Message,
         source: RendererEnvelope,
         type: RendererMessageType,
         result: String
     ) {
-        val target = request?.replyTo ?: replyMessenger ?: return
+        replyTo(request.replyTo ?: replyMessenger, source, type, result)
+    }
+
+    private fun replyTo(
+        target: Messenger?,
+        source: RendererEnvelope,
+        type: RendererMessageType,
+        result: String
+    ) {
+        val destination = target ?: return
         val response = RendererProtocol.create(
             type = type,
             sessionId = source.sessionId,
@@ -249,7 +258,7 @@ class RendererService : Service() {
             putParcelable(RendererProtocol.ENVELOPE_KEY, response)
         }
         try {
-            target.send(Message.obtain(null, 0).apply { this.data = data })
+            destination.send(Message.obtain(null, 0).apply { this.data = data })
         } catch (_: RemoteException) {
             sessionGuard.reset()
             replyMessenger = null
