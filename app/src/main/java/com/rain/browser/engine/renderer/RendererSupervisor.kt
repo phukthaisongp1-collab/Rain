@@ -120,6 +120,18 @@ class RendererSupervisor(
     }
 
     /**
+     * Cancels one outstanding request. Repeated cancellation is a no-op and returns false.
+     * A late response for the cancelled correlation is rejected by the request window.
+     */
+    fun cancelRequest(correlationId: String): Boolean {
+        checkMainThread()
+        if (!requestWindow.cancel(correlationId)) return false
+        cancelRequestTimeout(correlationId)
+        if (isReady) send(RendererMessageType.CANCEL, correlationId)
+        return true
+    }
+
+    /**
      * At most one explicit automatic recovery attempt is permitted for this supervisor instance.
      */
     fun restartWithinLimit(): Boolean {
@@ -218,6 +230,7 @@ class RendererSupervisor(
                 cancelRequestTimeout(envelope.correlationId)
                 fail(envelope.payload.toString(Charsets.UTF_8))
             }
+            RendererMessageType.CANCEL_ACK -> Unit
             RendererMessageType.SHUTDOWN_ACK -> {
                 requestWindow.complete(envelope.correlationId)
                 isReady = false
