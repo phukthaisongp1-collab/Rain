@@ -48,8 +48,9 @@ Parcelable decoding checks the declared payload length before allocating the pay
 | Outstanding request/backpressure cap | IMPLEMENTED / CI PENDING | Request-window unit test and supervisor correlation test |
 | Request timeout | IMPLEMENTED for PING / CI PENDING | Monotonic deadline expiry test and emulator round-trip |
 | General operation cancellation | NOT IMPLEMENTED | Add typed cancel/cancel-ack semantics before asynchronous Renderer work |
+| Frame bounds and PFD ownership model | IMPLEMENTED / CI PENDING | 4096 dimension / 32 MiB / RGBA8888 validation and PFD duplication/close tests |
 | Cancellation/deadline and backpressure | NOT IMPLEMENTED | B3-IPC-006/007 tests |
-| Frame/descriptor transport and exactly-once close | NOT IMPLEMENTED | B3-IPC-009 lifecycle tests |
+| Frame/descriptor transport and exactly-once close | PARTIAL / CI PENDING | PFD duplicate/close unit tests and Android Parcel transfer test; not yet wired into Messenger frame transport |
 | Secret exclusion sentinel scan | NOT IMPLEMENTED | B3-IPC-010 test |
 | SINGTO Android smoke | BLOCKED | Separate authorization/provenance and physical runtime |
 | INSEE physical runtime / SIGSEGV diagnosis | BLOCKED | Approved delivery route and device execution |
