@@ -7,6 +7,45 @@ import org.junit.Test
 
 class RendererProtocolTest {
     @Test
+    fun parcelRoundTripPreservesEnvelopeAndPayload() {
+        val original = RendererProtocol.create(
+            RendererMessageType.PING,
+            "session-parcel",
+            4L,
+            "correlation-parcel",
+            9L,
+            byteArrayOf(1, 2, 3, 4)
+        )
+        val parcel = android.os.Parcel.obtain()
+        try {
+            original.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val restored = RendererEnvelope.CREATOR.createFromParcel(parcel)
+            assertEquals(original, restored)
+        } finally {
+            parcel.recycle()
+        }
+    }
+
+    @Test
+    fun unsupportedProtocolMajorIsRejected() {
+        val envelope = RendererEnvelope(
+            protocolMajor = RendererProtocol.CURRENT_MAJOR + 1,
+            protocolMinor = 0,
+            messageType = RendererMessageType.PING.wireValue,
+            sessionId = "session-1",
+            rendererGeneration = 1L,
+            correlationId = "request-1",
+            sequence = 1L,
+            payload = byteArrayOf()
+        )
+        assertEquals(
+            RendererProtocolError.INVALID_VERSION,
+            RendererProtocol.validate(envelope)
+        )
+    }
+
+    @Test
     fun validEnvelopePassesStructuralValidation() {
         val envelope = RendererProtocol.create(
             RendererMessageType.PING,
