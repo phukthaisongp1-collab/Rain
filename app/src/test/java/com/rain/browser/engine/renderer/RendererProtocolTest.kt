@@ -46,6 +46,24 @@ class RendererProtocolTest {
     }
 
     @Test
+    fun requestWindowEnforcesOutstandingLimitAndIdempotentCompletion() {
+        val window = RendererRequestWindow(maximumOutstanding = 2)
+        assertTrue(window.register("request-1"))
+        assertTrue(window.register("request-2"))
+        assertFalse(window.register("request-3"))
+        assertFalse(window.register("request-2"))
+        assertEquals(2, window.outstandingCount())
+        assertTrue(window.complete("request-1"))
+        assertFalse(window.complete("request-1"))
+        assertTrue(window.register("request-3"))
+        assertTrue(window.cancel("request-2"))
+        assertFalse(window.cancel("request-2"))
+        assertEquals(1, window.outstandingCount())
+        window.clear()
+        assertEquals(0, window.outstandingCount())
+    }
+
+    @Test
     fun validEnvelopePassesStructuralValidation() {
         val envelope = RendererProtocol.create(
             RendererMessageType.PING,
