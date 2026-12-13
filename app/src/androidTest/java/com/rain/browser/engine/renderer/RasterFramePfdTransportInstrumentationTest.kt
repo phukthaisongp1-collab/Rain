@@ -75,11 +75,18 @@ class RasterFramePfdTransportInstrumentationTest {
                 .fillRect(RasterRect(0, 0, 1024, 1024), RgbaColor(1, 2, 3))
                 .build()
         )
+        val released = AtomicBoolean(false)
         val transport = RasterFramePfdTransport()
-        val transfer = transport.createTransfer(frame, sequence = 1L, rendererGeneration = 1L)
+        val transfer = transport.createTransfer(
+            frame = frame,
+            sequence = 1L,
+            rendererGeneration = 1L,
+            onWriterFinishing = { released.set(true) }
+        )
 
         transport.close()
 
+        assertTrue("Render slot must be released when transport is cancelled", released.get())
         assertEquals(RendererFrameError.DESCRIPTOR_CLOSED, transfer.envelope.validate())
         assertThrows(IOException::class.java) {
             transfer.awaitWrite(5, TimeUnit.SECONDS)
