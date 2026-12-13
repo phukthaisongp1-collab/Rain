@@ -188,6 +188,30 @@ class RendererServiceInstrumentationTest {
     }
 
     @Test
+    fun frameEnvelopeRejectsMalformedBoundsAndCloseIsIdempotent() {
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        val frame = RendererFrameEnvelope(
+            byteLength = 4L,
+            width = 1,
+            height = 1,
+            strideBytes = 4,
+            pixelFormat = RendererFrameEnvelope.PIXEL_FORMAT_RGBA_8888,
+            sequence = 1L,
+            rendererGeneration = 1L,
+            descriptorLease = RendererDescriptorLease(pipe[0])
+        )
+        try {
+            assertEquals(RendererFrameError.INVALID_LENGTH, frame.validate())
+            frame.close()
+            frame.close()
+            assertEquals(RendererFrameError.DESCRIPTOR_CLOSED, frame.validate())
+        } finally {
+            frame.close()
+            pipe[1].close()
+        }
+    }
+
+    @Test
     fun hostSupervisorBindsPingsAndClosesRenderer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
