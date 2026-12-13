@@ -49,6 +49,7 @@ class RendererSupervisor(
     private var generation = 0L
     private var outboundSequence = 0L
     private var restartAttempts = 0
+    private var activeRenderCorrelationId: String? = null
 
     private val hostMessenger = Messenger(
         Handler(Looper.getMainLooper()) { message -> handleReply(message) }
@@ -125,7 +126,7 @@ class RendererSupervisor(
     /** Sends a bounded Display List and asynchronously receives a PFD-backed frame. */
     fun renderFrame(width: Int, height: Int, displayList: DisplayList): Boolean {
         checkMainThread()
-        if (!isReady) return false
+        if (!isReady || activeRenderCorrelationId != null) return false
         val payload = RendererDisplayListCodec.encode(width, height, displayList)
         val correlationId = UUID.randomUUID().toString()
         if (!requestWindow.register(
@@ -137,6 +138,7 @@ class RendererSupervisor(
             requestWindow.cancel(correlationId)
             return false
         }
+        activeRenderCorrelationId = correlationId
         scheduleRequestTimeout(correlationId)
         return true
     }
@@ -148,6 +150,7 @@ class RendererSupervisor(
     fun cancelRequest(correlationId: String): Boolean {
         checkMainThread()
         if (!requestWindow.cancel(correlationId)) return false
+        if (activeRenderCorrelationId == correlationId) activeRenderCorrelationId = null
         cancelRequestTimeout(correlationId)
         if (isReady) send(RendererMessageType.CANCEL, correlationId)
         return true
@@ -271,6 +274,9 @@ class RendererSupervisor(
                     cancelRequestTimeout(envelope.correlationId)
                     fail("INVALID_RENDERER_FRAME")
                 } else {
+                    if (activeRenderCorrelationId == envelope.correlationId) {
+                        activeRenderCorrelationId = null
+                    }
                     cancelRequestTimeout(envelope.correlationId)
                     try {
                         listener.onFrame(frame)
@@ -282,6 +288,9 @@ class RendererSupervisor(
             }
             RendererMessageType.ERROR -> {
                 requestWindow.complete(envelope.correlationId)
+                if (activeRenderCorrelationId == envelope.correlationId) {
+                    activeRenderCorrelationId = null
+                }
                 cancelRequestTimeout(envelope.correlationId)
                 fail(envelope.payload.toString(Charsets.UTF_8))
             }
@@ -332,6 +341,7 @@ class RendererSupervisor(
         requestTimeouts.values.forEach(mainHandler::removeCallbacks)
         requestTimeouts.clear()
         requestWindow.clear()
+        activeRenderCorrelationId = null
     }
 
     private fun unbindInternal() {
