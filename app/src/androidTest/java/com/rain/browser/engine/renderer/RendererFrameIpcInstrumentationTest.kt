@@ -260,4 +260,7 @@ class RendererFrameIpcInstrumentationTest {
         val pixels: ByteArray
     )
 
+    companion object {
+        private const val DIAGNOSTIC_TAG = "RainIpcDiag"
+    }
 }
