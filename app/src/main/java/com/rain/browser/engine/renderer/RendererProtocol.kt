@@ -71,7 +71,11 @@ object RendererProtocol {
         correlationId: String,
         sequence: Long,
         payload: ByteArray = byteArrayOf()
-    ): RendererEnvelope = RendererEnvelope(
+    ): RendererEnvelope {
+        require(payload.size <= MAX_PAYLOAD_BYTES) {
+            "Renderer payload exceeds the protocol limit"
+        }
+        return RendererEnvelope(
         protocolMajor = CURRENT_MAJOR,
         protocolMinor = CURRENT_MINOR,
         messageType = type.wireValue,
@@ -80,5 +84,6 @@ object RendererProtocol {
         correlationId = correlationId,
         sequence = sequence,
         payload = payload.copyOf()
-    )
+        )
+    }
 }
