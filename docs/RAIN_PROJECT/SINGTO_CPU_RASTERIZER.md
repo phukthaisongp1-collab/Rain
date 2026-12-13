@@ -2,7 +2,7 @@
 
 **Implementation branch:** `feature/browser-b3-singto-cpu-rasterizer`  
 **Base:** `feature/browser-b3-renderer-ipc`  
-**Status:** Initial CPU rasterizer implementation; CI and review pending.  
+**Status:** CPU rasterizer v0 implemented; targeted JVM pixel-test CI passed on implementation SHA `ee177e0f90f39d674e9809725d1aa1c1419b6631`; PR review and N6 Android integration remain pending.  
 **Owner decision:** CPU Software Rasterizer first; Android OpenGL ES is deferred as a future accelerated backend.
 
 ## 1. Scope
@@ -71,6 +71,8 @@ The v0 unit suite checks:
 - Frame immutability/defensive copies.
 - Invalid dimensions and allocation bounds.
 - Pixel-content equality.
+
+Targeted CI evidence: workflow run `49115094223` / job `151083452015` completed successfully on implementation SHA `ee177e0f90f39d674e9809725d1aa1c1419b6631` using `:app:testDebugUnitTest --tests com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest`. The first attempt exposed an incorrect expected byte-length value in the test (12 instead of 24); the fixture expectation was corrected, and the succeeding run passed.
 
 These host/JVM tests establish deterministic CPU output only. They do not establish Android rendering, PFD descriptor lifecycle, Renderer process transport, device performance, or physical-device acceptance.
 
