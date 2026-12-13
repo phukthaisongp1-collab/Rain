@@ -1,9 +1,13 @@
 name: Renderer B3 IPC Tests
 
 on:
-  push:
+  pull_request:
     branches:
-      - feature/browser-b3-renderer-ipc
+      - feature/browser-b3-foundation
+    types:
+      - opened
+      - synchronize
+      - reopened
     paths:
       - app/src/main/AndroidManifest.xml
       - app/src/main/java/com/rain/browser/engine/renderer/**
@@ -12,6 +16,7 @@ on:
       - docs/RAIN_PROJECT/B3_RENDERER_IMPLEMENTATION.md
       - app/build.gradle.kts
       - .github/workflows/renderer-b3-tests.yml
+
 permissions:
   contents: read
 
