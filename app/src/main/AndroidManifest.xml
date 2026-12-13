@@ -27,6 +27,11 @@
             android:process=":private"
             android:launchMode="singleTask" />
         <service
+            android:name=".engine.renderer.RendererService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":renderer" />
+        <service
             android:name=".downloads.HlsDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
