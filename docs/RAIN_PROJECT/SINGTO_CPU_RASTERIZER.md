@@ -2,7 +2,7 @@
 
 **Implementation branch:** `feature/browser-b3-singto-cpu-rasterizer`  
 **Base:** `feature/browser-b3-renderer-ipc`  
-**Status:** CPU rasterizer v0, bounded display-list Messenger request/response, and PFD frame readback through the isolated Renderer service are implemented. JVM and PFD-only emulator tests passed in CI Run `49117261677`; the new isolated-service end-to-end frame test is included in the current CI run and awaits evidence. Physical-device N6 acceptance remains open.  
+**Status:** CPU rasterizer v0, bounded display-list Messenger request/response, and PFD frame readback through the isolated Renderer service are implemented. CI Run `49118478793` passed on tested code SHA `bb6a4e204490d2e31b72e6f61e4c0e2945233c27`: 14 JVM tests and 5 Android 16 emulator instrumentation tests passed with zero failures/errors/skips. Physical-device N6 acceptance remains open.  
 **Owner decision:** CPU Software Rasterizer first; Android OpenGL ES is deferred as a future accelerated backend.
 
 ## 1. Scope
@@ -76,9 +76,9 @@ Android instrumentation tests cover:
 - Transport close closes outstanding descriptors and terminates a blocked writer.
 - Invalid sequence and generation are rejected.
 - The provisional one-frame in-flight cap is enforced.
-- The isolated Renderer service receives a bounded render request over Messenger and returns the CPU frame through a PFD-backed Parcelable envelope; end-to-end test is pending current CI.
+- The isolated Renderer service receives a bounded render request over Messenger and returns the CPU frame through a PFD-backed Parcelable envelope; end-to-end instrumentation test passed.
 
-Prior CI evidence: Run `49117261677`, Job `151090364105`, tested SHA `0d74f92cab47ace87f24c1eb93112a4b1e82cd50`; JVM suite 10/10 passed and PFD-only Android 16 emulator instrumentation 4/4 passed with zero failures/errors/skips. Android debug/test-target assembly and KVM acceleration checks also passed. The new Messenger/Binder end-to-end test is added after that run and is not yet claimed PASS. Emulator results are supporting evidence only; they do not replace physical TECNO LK7 acceptance.
+CI evidence: Run `49118478793`, Job `151094176804`, tested SHA `bb6a4e204490d2e31b72e6f61e4c0e2945233c27`. JVM: CPU rasterizer 10/10 and display-list codec 4/4 passed. Android 16 emulator: PFD transport 4/4 and isolated Renderer Messenger/PFD end-to-end 1/1 passed. Total 14 JVM + 5 instrumentation tests, zero failures/errors/skips. Android debug/test-target assembly and KVM acceleration checks passed. Emulator results are supporting evidence only; they do not replace physical TECNO LK7 acceptance.
 
 ## 6. Remaining N6 acceptance
 
