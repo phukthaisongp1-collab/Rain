@@ -118,10 +118,11 @@ class RendererServiceInstrumentationTest {
             assertEquals(null, frame.validate())
             frame.writeToParcel(parcel, 0)
             parcel.setDataPosition(0)
-            received = RendererFrameEnvelope.CREATOR.createFromParcel(parcel)
-            assertEquals(null, received.validate())
+            val restored = RendererFrameEnvelope.CREATOR.createFromParcel(parcel)
+            received = restored
+            assertEquals(null, restored.validate())
             frame.close()
-            assertEquals(null, received.validate())
+            assertEquals(null, restored.validate())
         } finally {
             received?.close()
             frame.close()
