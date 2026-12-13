@@ -82,3 +82,15 @@ The official Mozilla licensing references explain that MPL executable distributi
 ## 7. Next permitted action
 
 Prepare a reviewed, non-publishing CI evidence-only change that emits the exact build's source/license inventory, generated Mozilla license disclosure, dependency SBOM, NDK libc++ license/notice evidence, ELF dependency closure, and hashes. Before implementing that workflow change, review its exact outputs and ensure it does not upload or distribute binaries. A separate approval is still required before enabling any artifact upload or transfer.
+
+
+
+## 8. First exact-build evidence and remaining closure — 2026-12-13
+
+Run #49039048185 completed successfully for RAIN commit `d2c5099f83d5182c8761bdae366b22b554588a41`. It generated a configured Mozilla license disclosure (10,411 bytes; 4 notices), a product CycloneDX SBOM (163 components), and hashes for 13 NDK LICENSE/NOTICE/COPYRIGHT-named files. The build emitted hashes for the harness, `libmozjs-164a1.so`, `libmozglue.so` and `libc++_shared.so`; see B3_INSEE_DIAGNOSIS.md §9.
+
+The SBOM output explicitly reported 469 build/test/tooling crates left for a separate build-tooling SBOM. Two license values were free text ("Unicode"), so they require human/source-level review and must not be silently normalized to SPDX identifiers. The first collector did not produce the build-tooling SBOM.
+
+The collector has therefore been extended to generate both product and build-tooling CycloneDX SBOMs, count components without license declarations, and summarize ELF NEEDED entries. This correction is committed at `aaef738c77485317a650bf4389c144fcd2bf9a20`; Run #49045664339 is queued and its result is pending.
+
+**Disposition:** the first collector run is a successful evidence-generation test, not license clearance. Full source-to-binary mapping, build-tooling closure, exact relevant NDK notices, free-text/unknown license review, complete notice retention and MPL compliance package remain OPEN. Binary/source upload, phone transfer and app integration remain unauthorized. No artifacts were uploaded in Run #49039048185.
