@@ -9,6 +9,7 @@ on:
       - synchronize
       - reopened
     paths:
+      - app/build.gradle.kts
       - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
@@ -54,7 +55,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run SINGTO unit tests and assemble Android targets
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
       - name: Verify KVM acceleration
         shell: bash
@@ -80,7 +81,27 @@ jobs:
           heap-size: 1024M
           disk-size: 6G
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest"
+          script: ./gradlew --no-daemon --stacktrace :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest"
+
+
+      - name: Prepare isolated N6 device-test APKs
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/n6-device-test
+          cp app/build/outputs/apk/n6Diagnostic/app-n6Diagnostic.apk app/build/n6-device-test/rain-n6-diagnostic.apk
+          cp app/build/outputs/apk/androidTest/n6Diagnostic/app-n6Diagnostic-androidTest.apk app/build/n6-device-test/rain-n6-diagnostic-androidTest.apk
+          (cd app/build/n6-device-test && sha256sum *.apk > SHA256SUMS.txt)
+
+      - name: Publish isolated N6 device-test APKs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: singto-n6-device-test-apks
+          path: app/build/n6-device-test/*
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publish test reports
         if: always()
