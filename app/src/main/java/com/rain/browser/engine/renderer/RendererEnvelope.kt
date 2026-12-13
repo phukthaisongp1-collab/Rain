@@ -3,6 +3,9 @@ package com.rain.browser.engine.renderer
 import android.os.BadParcelableException
 import android.os.Parcel
 import android.os.Parcelable
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 /**
  * Bounded control-plane envelope exchanged between Browser Host and the isolated Renderer.
@@ -23,9 +26,9 @@ data class RendererEnvelope(
         protocolMajor = parcel.readInt(),
         protocolMinor = parcel.readInt(),
         messageType = parcel.readInt(),
-        sessionId = parcel.readString().orEmpty(),
+        sessionId = readBoundedIdentifier(parcel),
         rendererGeneration = parcel.readLong(),
-        correlationId = parcel.readString().orEmpty(),
+        correlationId = readBoundedIdentifier(parcel),
         sequence = parcel.readLong(),
         payload = readBoundedPayload(parcel)
     )
@@ -34,10 +37,13 @@ data class RendererEnvelope(
         destination.writeInt(protocolMajor)
         destination.writeInt(protocolMinor)
         destination.writeInt(messageType)
-        destination.writeString(sessionId)
+        writeBoundedIdentifier(destination, sessionId)
         destination.writeLong(rendererGeneration)
-        destination.writeString(correlationId)
+        writeBoundedIdentifier(destination, correlationId)
         destination.writeLong(sequence)
+        if (payload.size > RendererProtocol.MAX_PAYLOAD_BYTES) {
+            throw BadParcelableException("Renderer payload length exceeds protocol limit")
+        }
         destination.writeInt(payload.size)
         destination.writeByteArray(payload)
     }
@@ -72,6 +78,44 @@ data class RendererEnvelope(
     companion object CREATOR : Parcelable.Creator<RendererEnvelope> {
         override fun createFromParcel(parcel: Parcel): RendererEnvelope = RendererEnvelope(parcel)
         override fun newArray(size: Int): Array<RendererEnvelope?> = arrayOfNulls(size)
+
+        private const val MAX_IDENTIFIER_UTF8_BYTES =
+            RendererProtocol.MAX_IDENTIFIER_LENGTH * 4
+
+        private fun writeBoundedIdentifier(parcel: Parcel, value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            if (bytes.isEmpty() || bytes.size > MAX_IDENTIFIER_UTF8_BYTES) {
+                throw BadParcelableException("Renderer identifier length exceeds protocol limit")
+            }
+            parcel.writeInt(bytes.size)
+            parcel.writeByteArray(bytes)
+        }
+
+        private fun readBoundedIdentifier(parcel: Parcel): String {
+            val declaredLength = parcel.readInt()
+            if (declaredLength !in 1..MAX_IDENTIFIER_UTF8_BYTES) {
+                throw BadParcelableException("Renderer identifier length exceeds protocol limit")
+            }
+            val bytes = ByteArray(declaredLength)
+            try {
+                parcel.readByteArray(bytes)
+            } catch (error: RuntimeException) {
+                throw BadParcelableException("Malformed Renderer identifier").apply {
+                    initCause(error)
+                }
+            }
+            return try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString()
+            } catch (error: CharacterCodingException) {
+                throw BadParcelableException("Malformed Renderer identifier encoding").apply {
+                    initCause(error)
+                }
+            }
+        }
 
         private fun readBoundedPayload(parcel: Parcel): ByteArray {
             val declaredLength = parcel.readInt()
