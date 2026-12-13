@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import android.os.SystemClock
 import java.io.Closeable
 import java.util.UUID
 
@@ -32,6 +33,7 @@ class RendererSupervisor(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val inboundGuard = RendererSessionGuard()
     private val requestWindow = RendererRequestWindow()
+    private val requestTimeouts = LinkedHashMap<String, Runnable>()
 
     private var serviceMessenger: Messenger? = null
     private var isBound = false
@@ -97,11 +99,23 @@ class RendererSupervisor(
         checkMainThread()
         if (!isReady) return false
         val correlationId = UUID.randomUUID().toString()
-        if (!requestWindow.register(correlationId)) return false
+        if (!requestWindow.register(
+                correlationId,
+                SystemClock.elapsedRealtime() + REQUEST_TIMEOUT_MS
+            )
+        ) return false
         if (!send(RendererMessageType.PING, correlationId)) {
             requestWindow.cancel(correlationId)
             return false
         }
+        val timeout = Runnable {
+            if (requestWindow.expire(correlationId, SystemClock.elapsedRealtime())) {
+                requestTimeouts.remove(correlationId)
+                fail("RENDERER_REQUEST_TIMEOUT")
+            }
+        }
+        requestTimeouts[correlationId] = timeout
+        mainHandler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
         return true
     }
 
@@ -195,11 +209,13 @@ class RendererSupervisor(
                 if (!requestWindow.complete(envelope.correlationId)) {
                     fail("UNMATCHED_RENDERER_RESPONSE")
                 } else {
+                    cancelRequestTimeout(envelope.correlationId)
                     listener.onPong(generation)
                 }
             }
             RendererMessageType.ERROR -> {
                 requestWindow.complete(envelope.correlationId)
+                cancelRequestTimeout(envelope.correlationId)
                 fail(envelope.payload.toString(Charsets.UTF_8))
             }
             RendererMessageType.SHUTDOWN_ACK -> {
@@ -215,14 +231,24 @@ class RendererSupervisor(
 
     private fun fail(reason: String) {
         isReady = false
-        requestWindow.clear()
+        clearPendingRequests()
         listener.onUnavailable(generation, reason)
+    }
+
+    private fun cancelRequestTimeout(correlationId: String) {
+        requestTimeouts.remove(correlationId)?.let(mainHandler::removeCallbacks)
+    }
+
+    private fun clearPendingRequests() {
+        requestTimeouts.values.forEach(mainHandler::removeCallbacks)
+        requestTimeouts.clear()
+        requestWindow.clear()
     }
 
     private fun unbindInternal() {
         serviceMessenger = null
         isReady = false
-        requestWindow.clear()
+        clearPendingRequests()
         if (isBound) {
             try {
                 appContext.unbindService(connection)
@@ -235,6 +261,7 @@ class RendererSupervisor(
 
     companion object {
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 2_000L
+        private const val REQUEST_TIMEOUT_MS = 10_000L
     }
 
     private fun checkMainThread() {
