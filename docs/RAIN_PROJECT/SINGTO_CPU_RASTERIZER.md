@@ -46,7 +46,7 @@ The B3 frame envelope uses the RGBA8888 wire format identifier. For SINGTO v0, t
 
 - Maximum width and height: 4096 pixels.
 - Maximum framebuffer allocation: 32 MiB.
-- PFD transport defaults to at most two concurrent transfers; hard configured maximum is four.
+- PFD transport currently allows one in-flight frame as a conservative provisional memory-safety cap. Final concurrency and throughput limits remain unapproved until measured on TECNO LK7.
 - Frame dimensions, pixel format, stride and byte length are validated before pipe creation.
 - The frame envelope owns the read descriptor.
 - The writer thread owns the write descriptor and closes it after writing.
@@ -57,7 +57,7 @@ The B3 frame envelope uses the RGBA8888 wire format identifier. For SINGTO v0, t
 
 ## 4. Transport contract
 
-`RasterFramePfdTransport` creates an Android pipe and writes immutable raster bytes on a dedicated daemon thread. The control Messenger remains bounded and does not carry frame bytes. `RendererFrameEnvelope` carries dimensions, stride, pixel format, sequence, generation, exact byte length and the PFD.
+`RasterFramePfdTransport` creates an Android pipe and writes immutable raster bytes directly from the frame backing buffer on a dedicated daemon thread, avoiding a second full-frame allocation. The control Messenger remains bounded and does not carry frame bytes. `RendererFrameEnvelope` carries dimensions, stride, pixel format, sequence, generation, exact byte length and the PFD.
 
 `FrameTransfer.awaitWrite` allows a producer to observe completion or write failure without blocking the UI thread. The receiver validates metadata and reads until EOF; it must also verify that the number of bytes read equals `byteLength`.
 
@@ -73,7 +73,7 @@ Android instrumentation tests cover:
 - Exact byte-for-byte readback, metadata, stride and sequence/generation.
 - Transport close closes outstanding descriptors and terminates a blocked writer.
 - Invalid sequence and generation are rejected.
-- Configured concurrent-transfer limits are enforced.
+- The provisional one-frame in-flight cap is enforced.
 
 CI emulator results are supporting evidence only. They do not replace physical TECNO LK7 acceptance.
 
