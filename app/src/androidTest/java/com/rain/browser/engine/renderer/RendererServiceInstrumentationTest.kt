@@ -191,7 +191,7 @@ class RendererServiceInstrumentationTest {
     fun frameEnvelopeRejectsMalformedBoundsAndCloseIsIdempotent() {
         val pipe = android.os.ParcelFileDescriptor.createPipe()
         val frame = RendererFrameEnvelope(
-            byteLength = 8L,
+            byteLength = 4L,
             width = 1,
             height = 1,
             strideBytes = 4,
