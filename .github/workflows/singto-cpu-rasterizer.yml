@@ -54,8 +54,17 @@ jobs:
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Run SINGTO unit tests and assemble Android targets
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
+      - name: Validate Debug task graph
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebugAndroidTest --dry-run
+
+      - name: Validate N6 Diagnostic task graph
+        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest --dry-run
+
+      - name: Run SINGTO unit tests and assemble Debug targets
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Assemble N6 Diagnostic targets
+        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
       - name: Verify KVM acceleration
         shell: bash
@@ -81,7 +90,7 @@ jobs:
           heap-size: 1024M
           disk-size: 6G
           emulator-boot-timeout: 900
-          script: ./gradlew --no-daemon --stacktrace :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest"
+          script: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:connectedN6DiagnosticAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest"
 
 
       - name: Prepare isolated N6 device-test APKs
