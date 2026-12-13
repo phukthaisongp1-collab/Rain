@@ -50,6 +50,24 @@ class RendererProtocolTest {
     }
 
     @Test
+    fun unsupportedFutureMinorVersionIsRejected() {
+        val envelope = RendererEnvelope(
+            protocolMajor = RendererProtocol.CURRENT_MAJOR,
+            protocolMinor = RendererProtocol.CURRENT_MINOR + 1,
+            messageType = RendererMessageType.PING.wireValue,
+            sessionId = "session-1",
+            rendererGeneration = 1L,
+            correlationId = "request-1",
+            sequence = 1L,
+            payload = byteArrayOf()
+        )
+        assertEquals(
+            RendererProtocolError.INVALID_VERSION,
+            RendererProtocol.validate(envelope)
+        )
+    }
+
+    @Test
     fun requestWindowEnforcesOutstandingLimitAndIdempotentCompletion() {
         val window = RendererRequestWindow(maximumOutstanding = 2)
         assertTrue(window.register("request-1", 100L))
