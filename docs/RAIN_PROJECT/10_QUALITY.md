@@ -560,3 +560,13 @@ The public CI workflow intentionally does not upload native binaries or shared l
 | Evidence retention | Compact summary only; detailed reports stay in ephemeral runner | Not sufficient for final license clearance |
 
 The collector is not evidence of its own successful execution. The latest PR #112 workflow run `49039048185` is queued at head `d2c5099f83d5182c8761bdae366b22b554588a41`. B3-NATIVE-002 remains OPEN until output is reviewed, notice coverage is complete, and detailed evidence has an approved retention path. No binary upload or transfer is enabled.
+
+
+
+### 15.8 First INSEE provenance run and follow-up
+
+Run #49039048185 at RAIN commit `d2c5099f83d5182c8761bdae366b22b554588a41` completed successfully. The configured Mozilla product SBOM contained 163 components and the license disclosure contained 4 configured notices. The command output separately identified 469 build/test/tooling crates for a build-tooling SBOM; those are not covered by the product SBOM. The output also included free-text "Unicode" license values requiring manual review.
+
+The collector was extended at head `aaef738c77485317a650bf4389c144fcd2bf9a20` to generate the separate build-tooling SBOM, count components lacking license declarations and report ELF NEEDED dependencies. Run #49045664339 is queued; these additions remain NOT RUN until that run completes.
+
+B3-NATIVE-002 remains PARTIAL/BLOCKED until product and build-tooling SBOMs, source mapping, notices, free-text/unknown entries and exact runtime dependencies are reviewed and retained through an approved route. A successful evidence-generation step alone is not legal clearance.
