@@ -1,0 +1,36 @@
+package com.rain.browser.engine.renderer
+
+import android.os.ParcelFileDescriptor
+import java.io.Closeable
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Single-owner wrapper for a Binder-transferred file descriptor.
+ * A transfer uses dup(), so sender and receiver have distinct close ownership.
+ */
+class RendererDescriptorLease(
+    private val parcelFileDescriptor: ParcelFileDescriptor
+) : Closeable {
+    private val closed = AtomicBoolean(false)
+
+    val isClosed: Boolean
+        get() = closed.get()
+
+    @Synchronized
+    fun duplicateForTransfer(): RendererDescriptorLease {
+        check(!closed.get()) { "Renderer descriptor lease is already closed" }
+        return RendererDescriptorLease(parcelFileDescriptor.dup())
+    }
+
+    @Synchronized
+    internal fun requireOpenDescriptor(): ParcelFileDescriptor {
+        check(!closed.get()) { "Renderer descriptor lease is already closed" }
+        return parcelFileDescriptor
+    }
+
+    override fun close() {
+        if (closed.compareAndSet(false, true)) {
+            parcelFileDescriptor.close()
+        }
+    }
+}
