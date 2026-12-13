@@ -11,6 +11,10 @@ val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").o
 val releaseTaskRequested = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true)
 }
+val ipcDiagnosticsEnabled = providers.gradleProperty("rainIpcDiagnostics").map { it.toBooleanStrict() }.getOrElse(false)
+val ipcReleaseDelayMs = providers.gradleProperty("rainIpcReleaseDelayMs").map { it.toLong() }.getOrElse(0L)
+check(ipcReleaseDelayMs == 0L || ipcReleaseDelayMs == 500L) { "rainIpcReleaseDelayMs must be 0 or 500" }
+check(ipcReleaseDelayMs == 0L || ipcDiagnosticsEnabled) { "IPC release delay requires rainIpcDiagnostics=true" }
 
 if (releaseTaskRequested) {
     val missingSigningValues = buildList {
@@ -28,6 +32,14 @@ android {
     namespace = "com.rain.browser"
     compileSdk = 36
 
+    buildFeatures {
+        buildConfig = true
+    }
+
+    testBuildType = providers
+        .gradleProperty("rainTestBuildType")
+        .getOrElse("debug")
+
     defaultConfig {
         applicationId = "com.rain.browser"
         minSdk = 36
@@ -35,6 +47,8 @@ android {
         versionCode = 10
         versionName = "0.1.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", "false")
+        buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "0L")
     }
 
     signingConfigs {
@@ -49,7 +63,23 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", ipcDiagnosticsEnabled.toString())
+            buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "${ipcReleaseDelayMs}L")
+        }
+
+        create("n6Diagnostic") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".n6test"
+            versionNameSuffix = "-n6"
+            matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", ipcDiagnosticsEnabled.toString())
+            buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "${ipcReleaseDelayMs}L")
+        }
+
         getByName("release") {
+            buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", "false")
+            buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "0L")
             signingConfig = signingConfigs.getByName("release")
         }
     }

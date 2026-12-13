@@ -4,10 +4,11 @@ import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.os.Parcelable
 import java.io.Closeable
+import java.io.InputStream
 
 /**
- * Bounded metadata for a synthetic RGBA frame carried out-of-band through a PFD.
- * It is not yet connected to a rendering backend or the control Messenger.
+ * Bounded metadata for a frame carried out-of-band through a PFD.
+ * Pixel bytes are read through an independently owned stream; the control Messenger stays small.
  */
 class RendererFrameEnvelope(
     val byteLength: Long,
@@ -58,6 +59,12 @@ class RendererFrameEnvelope(
         if (rendererGeneration <= 0L) return RendererFrameError.INVALID_GENERATION
         if (descriptorLease.isClosed) return RendererFrameError.DESCRIPTOR_CLOSED
         return null
+    }
+
+    /** Opens a read stream with independent close ownership. The caller must close the stream. */
+    fun openInputStream(): InputStream {
+        check(validate() == null) { "Cannot read an invalid or closed frame envelope" }
+        return descriptorLease.openInputStream()
     }
 
     fun duplicateForTransfer(): RendererFrameEnvelope =

@@ -2,6 +2,7 @@ package com.rain.browser.engine.renderer
 
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
+import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -20,6 +21,13 @@ class RendererDescriptorLease(
     fun duplicateForTransfer(): RendererDescriptorLease {
         check(!closed.get()) { "Renderer descriptor lease is already closed" }
         return RendererDescriptorLease(parcelFileDescriptor.dup())
+    }
+
+    /** Opens an independently owned read stream without exposing the raw descriptor. */
+    @Synchronized
+    fun openInputStream(): InputStream {
+        check(!closed.get()) { "Renderer descriptor lease is already closed" }
+        return ParcelFileDescriptor.AutoCloseInputStream(parcelFileDescriptor.dup())
     }
 
     @Synchronized

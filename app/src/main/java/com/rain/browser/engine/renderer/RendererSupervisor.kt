@@ -12,6 +12,9 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
+import android.util.Log
+import com.rain.browser.BuildConfig
+import com.rain.browser.engine.renderer.singto.DisplayList
 import java.io.Closeable
 import java.util.UUID
 
@@ -19,11 +22,21 @@ interface RendererListener {
     fun onReady(generation: Long)
     fun onPong(generation: Long)
     fun onUnavailable(generation: Long, reason: String)
+
+    /** Ownership of the frame envelope transfers to the listener, which must close it. */
+    fun onFrame(frame: RendererFrameEnvelope) {
+        frame.close()
+    }
+
+    /** Correlation-aware callback; the default preserves existing listener implementations. */
+    fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+        onFrame(frame)
+    }
 }
 
 /**
  * Browser Host supervisor for the isolated Renderer process.
- * All public methods and callbacks are confined to the main thread in this B3 skeleton.
+ * All public methods and callbacks are confined to the main thread in this B3 implementation.
  */
 class RendererSupervisor(
     context: Context,
@@ -43,6 +56,7 @@ class RendererSupervisor(
     private var generation = 0L
     private var outboundSequence = 0L
     private var restartAttempts = 0
+    private var activeRenderCorrelationId: String? = null
 
     private val hostMessenger = Messenger(
         Handler(Looper.getMainLooper()) { message -> handleReply(message) }
@@ -112,32 +126,44 @@ class RendererSupervisor(
             requestWindow.cancel(correlationId)
             return false
         }
-        val timeout = Runnable {
-            if (requestWindow.expire(correlationId, SystemClock.elapsedRealtime())) {
-                requestTimeouts.remove(correlationId)
-                fail("RENDERER_REQUEST_TIMEOUT")
-            }
+        scheduleRequestTimeout(correlationId)
+        return true
+    }
+
+    /** Sends a bounded Display List and asynchronously receives a PFD-backed frame. */
+    fun renderFrame(width: Int, height: Int, displayList: DisplayList): Boolean {
+        checkMainThread()
+        if (!isReady || activeRenderCorrelationId != null) return false
+        val payload = RendererDisplayListCodec.encode(width, height, displayList)
+        val correlationId = UUID.randomUUID().toString()
+        if (!requestWindow.register(
+                correlationId,
+                SystemClock.elapsedRealtime() + REQUEST_TIMEOUT_MS
+            )
+        ) return false
+        if (!send(RendererMessageType.RENDER_FRAME, correlationId, payload)) {
+            requestWindow.cancel(correlationId)
+            return false
         }
-        requestTimeouts[correlationId] = timeout
-        mainHandler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
+        activeRenderCorrelationId = correlationId
+        scheduleRequestTimeout(correlationId)
         return true
     }
 
     /**
      * Cancels one outstanding request. Repeated cancellation is a no-op and returns false.
-     * A late response for the cancelled correlation is rejected by the request window.
+     * A late frame response is closed and rejected by the request window.
      */
     fun cancelRequest(correlationId: String): Boolean {
         checkMainThread()
         if (!requestWindow.cancel(correlationId)) return false
+        if (activeRenderCorrelationId == correlationId) activeRenderCorrelationId = null
         cancelRequestTimeout(correlationId)
         if (isReady) send(RendererMessageType.CANCEL, correlationId)
         return true
     }
 
-    /**
-     * At most one explicit automatic recovery attempt is permitted for this supervisor instance.
-     */
+    /** At most one explicit automatic recovery attempt is permitted for this supervisor instance. */
     fun restartWithinLimit(): Boolean {
         checkMainThread()
         if (isClosed || restartAttempts >= RendererProtocol.MAX_RESTART_ATTEMPTS) {
@@ -164,15 +190,23 @@ class RendererSupervisor(
         }
     }
 
-    private fun send(type: RendererMessageType, correlationId: String): Boolean {
+    private fun send(
+        type: RendererMessageType,
+        correlationId: String,
+        payload: ByteArray = byteArrayOf()
+    ): Boolean {
         val target = serviceMessenger ?: return false
         val envelope = RendererProtocol.create(
             type = type,
             sessionId = sessionId,
             generation = generation,
             correlationId = correlationId,
-            sequence = ++outboundSequence
+            sequence = ++outboundSequence,
+            payload = payload
         )
+        if (type == RendererMessageType.RENDER_FRAME) {
+            diag("client_send requestId=$correlationId sequence=${envelope.sequence} generation=$generation")
+        }
         val data = Bundle().apply {
             putParcelable(RendererProtocol.ENVELOPE_KEY, envelope)
         }
@@ -198,6 +232,7 @@ class RendererSupervisor(
         if (type == null || envelope.sessionId != sessionId ||
             envelope.rendererGeneration != generation
         ) {
+            closeFrameFrom(message)
             fail("INVALID_RENDERER_RESPONSE")
             return true
         }
@@ -218,6 +253,7 @@ class RendererSupervisor(
 
         val error = inboundGuard.validate(envelope)
         if (error != null) {
+            closeFrameFrom(message)
             fail(error.name)
             return true
         }
@@ -231,10 +267,46 @@ class RendererSupervisor(
                     listener.onPong(generation)
                 }
             }
+            RendererMessageType.FRAME_READY -> {
+                diag("client_frame_reply requestId=${envelope.correlationId} replySequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
+                val frame = message.data
+                    .apply { classLoader = RendererFrameEnvelope::class.java.classLoader }
+                    .getParcelable(RendererService.FRAME_KEY, RendererFrameEnvelope::class.java)
+                if (frame == null) {
+                    fail("MISSING_RENDERER_FRAME")
+                } else if (!requestWindow.complete(envelope.correlationId)) {
+                    frame.close()
+                    fail("UNMATCHED_RENDERER_FRAME")
+                } else if (frame.validate() != null ||
+                    frame.sequence != envelope.sequence ||
+                    frame.rendererGeneration != generation
+                ) {
+                    frame.close()
+                    cancelRequestTimeout(envelope.correlationId)
+                    fail("INVALID_RENDERER_FRAME")
+                } else {
+                    diag("client_frame_received requestId=${envelope.correlationId} frameSequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${frame.byteLength}")
+                    if (activeRenderCorrelationId == envelope.correlationId) {
+                        activeRenderCorrelationId = null
+                    }
+                    cancelRequestTimeout(envelope.correlationId)
+                    try {
+                        listener.onFrame(envelope.correlationId, frame)
+                    } catch (_: Exception) {
+                        frame.close()
+                        fail("RENDERER_FRAME_LISTENER_FAILED")
+                    }
+                }
+            }
             RendererMessageType.ERROR -> {
+                val errorCode = envelope.payload.toString(Charsets.UTF_8)
+                diag("client_error requestId=${envelope.correlationId} replySequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=$errorCode")
                 requestWindow.complete(envelope.correlationId)
+                if (activeRenderCorrelationId == envelope.correlationId) {
+                    activeRenderCorrelationId = null
+                }
                 cancelRequestTimeout(envelope.correlationId)
-                fail(envelope.payload.toString(Charsets.UTF_8))
+                fail(errorCode)
             }
             RendererMessageType.CANCEL_ACK -> Unit
             RendererMessageType.SHUTDOWN_ACK -> {
@@ -243,9 +315,34 @@ class RendererSupervisor(
                 unbindInternal()
                 inboundGuard.reset()
             }
-            else -> fail("UNEXPECTED_RENDERER_RESPONSE")
+            else -> {
+                closeFrameFrom(message)
+                fail("UNEXPECTED_RENDERER_RESPONSE")
+            }
         }
         return true
+    }
+
+    private fun diag(message: String) {
+        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) Log.d(DIAGNOSTIC_TAG, message)
+    }
+
+    private fun closeFrameFrom(message: Message) {
+        val frame = message.data
+            .apply { classLoader = RendererFrameEnvelope::class.java.classLoader }
+            .getParcelable(RendererService.FRAME_KEY, RendererFrameEnvelope::class.java)
+        frame?.close()
+    }
+
+    private fun scheduleRequestTimeout(correlationId: String) {
+        val timeout = Runnable {
+            if (requestWindow.expire(correlationId, SystemClock.elapsedRealtime())) {
+                requestTimeouts.remove(correlationId)
+                fail("RENDERER_REQUEST_TIMEOUT")
+            }
+        }
+        requestTimeouts[correlationId] = timeout
+        mainHandler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
     }
 
     private fun fail(reason: String) {
@@ -262,6 +359,7 @@ class RendererSupervisor(
         requestTimeouts.values.forEach(mainHandler::removeCallbacks)
         requestTimeouts.clear()
         requestWindow.clear()
+        activeRenderCorrelationId = null
     }
 
     private fun unbindInternal() {
@@ -281,6 +379,7 @@ class RendererSupervisor(
     companion object {
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 2_000L
         private const val REQUEST_TIMEOUT_MS = 10_000L
+        private const val DIAGNOSTIC_TAG = "RainIpcDiag"
     }
 
     private fun checkMainThread() {
