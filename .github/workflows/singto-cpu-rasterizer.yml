@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feature/browser-b3-renderer-ipc
+      - feature/browser-b3-singto-cpu-rasterizer
     types:
       - opened
       - synchronize
@@ -14,6 +15,7 @@ on:
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
+      - app/src/n6Diagnostic/**
       - .github/scripts/run-singto-ipc-diagnostics.sh
       - docs/RAIN_PROJECT/SINGTO_CPU_RASTERIZER.md
       - .github/workflows/singto-cpu-rasterizer.yml
@@ -65,7 +67,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Assemble N6 Diagnostic targets
-        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
+        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
       - name: Verify KVM acceleration
         shell: bash
