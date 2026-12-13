@@ -46,6 +46,8 @@ Parcelable decoding checks the declared payload length before allocating the pay
 | Actual process UID/isolation behavior | NOT RUN | Android runtime evidence |
 | Process death and bounded rebind | PARTIAL | Kill/restart instrumentation and repeated-cycle evidence |
 | Outstanding request/backpressure cap | IMPLEMENTED / CI PENDING | Request-window unit test and supervisor correlation test |
+| Request timeout | IMPLEMENTED for PING / CI PENDING | Monotonic deadline expiry test and emulator round-trip |
+| General operation cancellation | NOT IMPLEMENTED | Add typed cancel/cancel-ack semantics before asynchronous Renderer work |
 | Cancellation/deadline and backpressure | NOT IMPLEMENTED | B3-IPC-006/007 tests |
 | Frame/descriptor transport and exactly-once close | NOT IMPLEMENTED | B3-IPC-009 lifecycle tests |
 | Secret exclusion sentinel scan | NOT IMPLEMENTED | B3-IPC-010 test |
