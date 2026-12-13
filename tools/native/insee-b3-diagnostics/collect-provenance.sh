@@ -52,7 +52,8 @@ def summarize(path):
         for item in component_licenses:
             license_data = item.get("license", {})
             value = (
-                license_data.get("expression")
+                item.get("expression")
+                or license_data.get("expression")
                 or license_data.get("id")
                 or license_data.get("name")
             )
@@ -72,7 +73,7 @@ echo "MOZILLA_LICENSE_DISCLOSURE_BYTES=$(wc -c < "$EVIDENCE/mozilla-license.html
 echo "NDK_LICENSE_NOTICE_HASH_COUNT=$(wc -l < "$EVIDENCE/ndk-license-notice-hashes.txt")" | tee -a "$EVIDENCE/sbom-summary.txt"
 for dependency_file in "$EVIDENCE"/*.dynamic-dependencies.txt; do
   dependency_name="$(basename "$dependency_file" .dynamic-dependencies.txt)"
-  needed="$(grep '(NEEDED)' "$dependency_file" | grep -oE '\\[[^]]+\\]' | tr -d '[]' | paste -sd ';' - || true)"
+  needed="$(grep '(NEEDED)' "$dependency_file" | grep -oE '\[[^]]+\]' | tr -d '[]' | paste -sd ';' - || true)"
   echo "ELF_NEEDED_DEPENDENCIES_${dependency_name}=${needed:-none}" | tee -a "$EVIDENCE/elf-dependency-summary.txt"
 done
 sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
