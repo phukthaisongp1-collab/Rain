@@ -1,0 +1,211 @@
+package com.rain.browser.engine.renderer
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
+import java.io.Closeable
+import java.util.UUID
+
+interface RendererListener {
+    fun onReady(generation: Long)
+    fun onPong(generation: Long)
+    fun onUnavailable(generation: Long, reason: String)
+}
+
+/**
+ * Browser Host supervisor for the isolated Renderer process.
+ * All public methods and callbacks are confined to the main thread in this B3 skeleton.
+ */
+class RendererSupervisor(
+    context: Context,
+    private val listener: RendererListener
+) : Closeable {
+    private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val inboundGuard = RendererSessionGuard()
+
+    private var serviceMessenger: Messenger? = null
+    private var isBound = false
+    private var isReady = false
+    private var isClosed = false
+    private var sessionId = ""
+    private var generation = 0L
+    private var outboundSequence = 0L
+    private var restartAttempts = 0
+
+    private val hostMessenger = Messenger(
+        Handler(Looper.getMainLooper()) { message -> handleReply(message) }
+    )
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            serviceMessenger = binder?.let(::Messenger)
+            if (serviceMessenger == null) {
+                fail("INVALID_RENDERER_BINDER")
+                return
+            }
+            send(RendererMessageType.HELLO, "handshake")
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            serviceMessenger = null
+            isReady = false
+            listener.onUnavailable(generation, "RENDERER_PROCESS_DIED")
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            serviceMessenger = null
+            isReady = false
+            listener.onUnavailable(generation, "RENDERER_BINDING_DIED")
+            restartWithinLimit()
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            fail("RENDERER_NULL_BINDING")
+        }
+    }
+
+    fun bind(): Boolean {
+        checkMainThread()
+        if (isClosed || isBound) return false
+        generation += 1L
+        sessionId = UUID.randomUUID().toString()
+        outboundSequence = 0L
+        inboundGuard.reset()
+        isReady = false
+        val intent = Intent(appContext, RendererService::class.java)
+        return try {
+            isBound = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            isBound
+        } catch (_: SecurityException) {
+            fail("RENDERER_BIND_DENIED")
+            false
+        }
+    }
+
+    fun ping(): Boolean {
+        checkMainThread()
+        if (!isReady) return false
+        return send(RendererMessageType.PING, "ping")
+    }
+
+    /**
+     * At most one explicit automatic recovery attempt is permitted for this supervisor instance.
+     */
+    fun restartWithinLimit(): Boolean {
+        checkMainThread()
+        if (isClosed || restartAttempts >= RendererProtocol.MAX_RESTART_ATTEMPTS) {
+            listener.onUnavailable(generation, "RESTART_LIMIT_REACHED")
+            return false
+        }
+        restartAttempts += 1
+        unbindInternal()
+        return bind()
+    }
+
+    override fun close() {
+        checkMainThread()
+        if (isClosed) return
+        if (isReady) send(RendererMessageType.SHUTDOWN, "shutdown")
+        isClosed = true
+        unbindInternal()
+        inboundGuard.reset()
+    }
+
+    private fun send(type: RendererMessageType, correlationId: String): Boolean {
+        val target = serviceMessenger ?: return false
+        val envelope = RendererProtocol.create(
+            type = type,
+            sessionId = sessionId,
+            generation = generation,
+            correlationId = correlationId,
+            sequence = ++outboundSequence
+        )
+        val data = Bundle().apply {
+            putParcelable(RendererProtocol.ENVELOPE_KEY, envelope)
+        }
+        return try {
+            target.send(Message.obtain(null, 0).apply {
+                this.data = data
+                replyTo = hostMessenger
+            })
+            true
+        } catch (_: RemoteException) {
+            fail("RENDERER_TRANSACTION_FAILED")
+            false
+        }
+    }
+
+    private fun handleReply(message: Message): Boolean {
+        val envelope = message.data
+            .apply { classLoader = RendererEnvelope::class.java.classLoader }
+            .getParcelable(RendererProtocol.ENVELOPE_KEY, RendererEnvelope::class.java)
+            ?: return true
+
+        val type = RendererMessageType.fromWireValue(envelope.messageType)
+        if (type == null || envelope.sessionId != sessionId ||
+            envelope.rendererGeneration != generation
+        ) {
+            fail("INVALID_RENDERER_RESPONSE")
+            return true
+        }
+
+        if (type == RendererMessageType.HELLO_ACK) {
+            if (!inboundGuard.begin(sessionId, generation) ||
+                inboundGuard.validate(envelope) != null
+            ) {
+                fail("INVALID_RENDERER_HANDSHAKE")
+                return true
+            }
+            isReady = true
+            listener.onReady(generation)
+            return true
+        }
+
+        val error = inboundGuard.validate(envelope)
+        if (error != null) {
+            fail(error.name)
+            return true
+        }
+
+        when (type) {
+            RendererMessageType.PONG -> listener.onPong(generation)
+            RendererMessageType.ERROR -> fail(envelope.payload.toString(Charsets.UTF_8))
+            RendererMessageType.SHUTDOWN_ACK -> isReady = false
+            else -> fail("UNEXPECTED_RENDERER_RESPONSE")
+        }
+        return true
+    }
+
+    private fun fail(reason: String) {
+        isReady = false
+        listener.onUnavailable(generation, reason)
+    }
+
+    private fun unbindInternal() {
+        serviceMessenger = null
+        isReady = false
+        if (isBound) {
+            try {
+                appContext.unbindService(connection)
+            } catch (_: IllegalArgumentException) {
+                // Already unbound by Android after process death.
+            }
+            isBound = false
+        }
+    }
+
+    private fun checkMainThread() {
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "RendererSupervisor must be called from the main thread"
+        }
+    }
+}
