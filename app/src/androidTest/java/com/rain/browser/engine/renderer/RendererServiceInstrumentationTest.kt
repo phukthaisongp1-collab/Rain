@@ -18,7 +18,6 @@ import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,10 +69,9 @@ class RendererServiceInstrumentationTest {
         val generation = 1L
         try {
             assertTrue(connected.await(10, TimeUnit.SECONDS))
-            val renderer = remote
-            assertNotNull(renderer)
+            val renderer = requireNotNull(remote)
 
-            send(renderer!!, replyMessenger, RendererProtocol.create(
+            send(renderer, replyMessenger, RendererProtocol.create(
                 RendererMessageType.HELLO, sessionId, generation, "hello", 1L
             ))
             assertEquals(
