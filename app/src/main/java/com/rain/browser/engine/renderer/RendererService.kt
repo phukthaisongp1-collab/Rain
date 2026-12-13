@@ -60,6 +60,17 @@ class RendererService : Service() {
                 }
             }
 
+            RendererMessageType.CANCEL -> {
+                val error = sessionGuard.validate(envelope)
+                if (error != null) {
+                    reply(message, envelope, RendererMessageType.ERROR, error.name)
+                } else {
+                    // The B3 skeleton has no asynchronous page work to interrupt yet.
+                    // Acknowledge cancellation so the protocol is ready for later work units.
+                    reply(message, envelope, RendererMessageType.CANCEL_ACK, "CANCELLED")
+                }
+            }
+
             RendererMessageType.SHUTDOWN -> {
                 val error = sessionGuard.validate(envelope)
                 if (error != null) {
