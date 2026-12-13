@@ -2,7 +2,7 @@
 
 **Implementation branch:** `feature/browser-b3-singto-cpu-rasterizer`  
 **Base:** `feature/browser-b3-renderer-ipc`  
-**Status:** CPU rasterizer v0 and bounded PFD frame readback implemented. CI Run `49117261677` passed on code SHA `0d74f92cab47ace87f24c1eb93112a4b1e82cd50`: 10 JVM pixel tests and 4 Android 16 emulator PFD instrumentation tests passed; Android build/assemble and KVM checks passed. Physical-device N6 acceptance remains open.  
+**Status:** CPU rasterizer v0, bounded display-list Messenger request/response, and PFD frame readback through the isolated Renderer service are implemented. JVM and PFD-only emulator tests passed in CI Run `49117261677`; the new isolated-service end-to-end frame test is included in the current CI run and awaits evidence. Physical-device N6 acceptance remains open.  
 **Owner decision:** CPU Software Rasterizer first; Android OpenGL ES is deferred as a future accelerated backend.
 
 ## 1. Scope
@@ -18,7 +18,7 @@ Included:
 - Pixel-level golden-buffer JVM tests.
 - Bounded PFD pipe transport for frame bytes, separate from the control-plane payload.
 - Independent descriptor ownership, exact metadata validation, readback stream and deterministic cleanup.
-- Android instrumentation tests for PFD Parcel transfer, byte-for-byte readback and ownership cleanup.
+- Android instrumentation tests for PFD Parcel transfer, byte-for-byte readback, ownership cleanup and isolated-service Messenger/Binder frame delivery.
 
 Deferred:
 - Text shaping/font rendering and Thai glyph layout.
@@ -55,13 +55,15 @@ The B3 frame envelope uses the RGBA8888 wire format identifier. For SINGTO v0, t
 - Closing a transport closes all outstanding transfer endpoints.
 - Callers must close the received envelope and input stream after consumption.
 
-## 4. Transport contract
+## 4. Renderer IPC and transport contract
 
-`RasterFramePfdTransport` creates an Android pipe and writes immutable raster bytes directly from the frame backing buffer on a dedicated daemon thread, avoiding a second full-frame allocation. The control Messenger remains bounded and does not carry frame bytes. `RendererFrameEnvelope` carries dimensions, stride, pixel format, sequence, generation, exact byte length and the PFD.
+`RendererDisplayListCodec` encodes a bounded display-list request in the existing 64 KiB control payload. It supports only solid rectangle fill, rectangular clip, and clip reset, with at most 256 commands. The isolated `RendererService` validates the session and request, executes the RAIN-owned CPU rasterizer on its dedicated worker, and responds with `FRAME_READY` plus a `RendererFrameEnvelope`.
 
-`FrameTransfer.awaitWrite` allows a producer to observe completion or write failure without blocking the UI thread. The receiver validates metadata and reads until EOF; it must also verify that the number of bytes read equals `byteLength`.
+`RasterFramePfdTransport` creates an Android pipe and writes immutable raster bytes directly from the frame backing buffer on a dedicated daemon thread, avoiding a second full-frame allocation. The Messenger control envelope carries no pixel bytes. `RendererFrameEnvelope` carries dimensions, stride, pixel format, sequence, generation, exact byte length and the PFD.
 
-This implementation verifies CPU framebuffer-to-PFD transport and Android Parcelable descriptor ownership. It does not yet wire the frame envelope into a production Messenger render response or cause the isolated Renderer service to produce HTML/CSS frames. It is therefore not full Browser rendering or service-level render command integration.
+`RendererSupervisor.renderFrame` permits one in-flight render request and delivers the received frame envelope to `RendererListener.onFrame`. Frame ownership transfers to the listener, which must close the envelope and read stream. `FrameTransfer.awaitWrite` allows the producer to observe completion or write failure without blocking the UI thread. The receiver validates metadata and reads until EOF; it must also verify that the number of bytes read equals `byteLength`.
+
+This is an end-to-end diagnostic render path for the supported v0 display-list commands. It is not HTML/CSS/DOM rendering or a complete Browser page renderer.
 
 ## 5. Tests
 
@@ -74,14 +76,13 @@ Android instrumentation tests cover:
 - Transport close closes outstanding descriptors and terminates a blocked writer.
 - Invalid sequence and generation are rejected.
 - The provisional one-frame in-flight cap is enforced.
+- The isolated Renderer service receives a bounded render request over Messenger and returns the CPU frame through a PFD-backed Parcelable envelope; end-to-end test is pending current CI.
 
-CI evidence: Run `49117261677`, Job `151090364105`, tested SHA `0d74f92cab47ace87f24c1eb93112a4b1e82cd50`; JVM suite 10/10 passed and Android 16 emulator instrumentation 4/4 passed with zero failures/errors/skips. Android debug/test-target assembly and KVM acceleration checks also passed. Emulator results are supporting evidence only; they do not replace physical TECNO LK7 acceptance.
+Prior CI evidence: Run `49117261677`, Job `151090364105`, tested SHA `0d74f92cab47ace87f24c1eb93112a4b1e82cd50`; JVM suite 10/10 passed and PFD-only Android 16 emulator instrumentation 4/4 passed with zero failures/errors/skips. Android debug/test-target assembly and KVM acceleration checks also passed. The new Messenger/Binder end-to-end test is added after that run and is not yet claimed PASS. Emulator results are supporting evidence only; they do not replace physical TECNO LK7 acceptance.
 
 ## 6. Remaining N6 acceptance
 
 N6 remains OPEN until:
-- The isolated Renderer process is wired to a production render request/response path.
-- Frame transport is exercised through actual Messenger/Binder process communication, not only Parcelable/PFD instrumentation.
 - Descriptor ownership, cancellation, process death and leak behavior pass on device.
 - Resize/viewport lifecycle is covered.
 - Pixel correctness after the full Android transport path is verified.
