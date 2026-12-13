@@ -107,3 +107,20 @@ The documentation-updated PR head `88e3221f496dd1929c4d329290aa91fd42570caa` was
 - Retained report artifact: `singto-cpu-rasterizer-test-reports`, artifact ID `16678257741`, SHA-256 `b9cb8f35e1ce243daabdb3d37c2729d59f0a2b8145f7bfffd38f28f3af487e49`.
 
 This run confirms the PR head's emulator/JVM test scope. It does not establish physical TECNO LK7 acceptance. N6 remains OPEN pending device-side render/readback, resize/viewport lifecycle, cancellation/process-death and descriptor-leak evidence plus resource measurements. N9 remains BLOCKED.
+
+
+## 8. CI verification update — Run #44 (2026-12-14)
+
+GitHub Actions Run [#44](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49166738903) completed with **SUCCESS** for the SINGTO CPU rasterizer workflow.
+
+- CPU software rasterizer JVM tests: 10/10 passed.
+- Display List codec JVM tests: 4/4 passed.
+- Android instrumentation baseline: 6/6 passed, including PFD transport ownership/cancellation and isolated Renderer Messenger/PFD frame readback.
+- Resize/no-delay stress: 30 cycles passed.
+- Baseline diagnostic counters: 61 client sends, 61 PFD reads, 61 render releases, and 0 `FRAME_BUSY` responses.
+- Deliberate 500 ms writer-delay experiment: 30/30 runs returned the expected `FRAME_BUSY` result and recorded 30 render-slot releases. This is a forced contention diagnostic, not a baseline failure.
+- Workflow jobs for Gradle task graph, Debug/N6 assembly, KVM, SINGTO JVM tests and Android instrumentation all passed.
+
+The run verifies the race fix that releases the render slot from the writer-finishing path before the receiver observes EOF. The baseline repeated-resize path completed without `FRAME_BUSY`; the deliberate delay experiment reproduced the expected busy response.
+
+**Acceptance boundary:** CI #44 is emulator/JVM evidence only. It does not pass N6 Physical Device Acceptance. TECNO LK7 still requires physical-device verification of frame readback, resize/viewport lifecycle, cancellation, renderer process death, descriptor cleanup/leak behavior, and memory/throughput measurements. N9 remains BLOCKED until the native/runtime acceptance requirements are independently met.
