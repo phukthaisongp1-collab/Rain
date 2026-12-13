@@ -28,7 +28,9 @@ android {
     namespace = "com.rain.browser"
     compileSdk = 36
 
-    testBuildType = "n6Diagnostic"
+    testBuildType = providers
+        .gradleProperty("rainTestBuildType")
+        .getOrElse("debug")
 
     defaultConfig {
         applicationId = "com.rain.browser"
