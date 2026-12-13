@@ -173,8 +173,9 @@ class FrameTransfer internal constructor(
                     } else {
                         writeDescriptor.close()
                     }
-                } catch (error: IOException) {
-                    failure.compareAndSet(null, error)
+                } catch (error: Exception) {
+                    val ioError = error as? IOException ?: IOException("Frame writer close failed", error)
+                    failure.compareAndSet(null, ioError)
                     diag("writer_close_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}:${error.message}")
                 }
                 diag("writer_pipe_closed requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
