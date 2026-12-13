@@ -175,7 +175,10 @@ class RendererService : Service() {
                 frame = frame,
                 sequence = responseSequence,
                 rendererGeneration = source.rendererGeneration,
-                requestId = source.correlationId
+                requestId = source.correlationId,
+                onWriterFinishing = {
+                    releaseRenderInFlight(source, "writer_finishing")
+                }
             )
         } catch (_: Exception) {
             releaseRenderInFlight(source, "frame_transport_unavailable")
@@ -225,11 +228,7 @@ class RendererService : Service() {
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 } finally {
-                    try {
-                        transfer.close()
-                    } finally {
-                        releaseRenderInFlight(source, "writer_complete")
-                    }
+                    transfer.close()
                 }
             }
         } catch (_: RejectedExecutionException) {
