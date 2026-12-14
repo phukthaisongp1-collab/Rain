@@ -32,6 +32,7 @@ class N6DiagnosticActivity : Activity() {
 
     private lateinit var statusView: TextView
     private lateinit var runButton: Button
+    private lateinit var resultScrollView: ScrollView
     private var supervisor: RendererSupervisor? = null
     private var iteration = 0
     private var previousSequence = 0L
@@ -43,6 +44,9 @@ class N6DiagnosticActivity : Activity() {
 
         statusView = TextView(this).apply {
             textSize = 14f
+            setTextColor(resources.getColor(com.rain.browser.R.color.rain_neon_text, theme))
+            setBackgroundColor(resources.getColor(com.rain.browser.R.color.rain_neon_surface, theme))
+            setPadding(16, 16, 16, 16)
             setTextIsSelectable(true)
             text = "N6 SINGTO Diagnostic\nReady. Press Run device test."
         }
@@ -63,7 +67,10 @@ class N6DiagnosticActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ))
         }
-        setContentView(ScrollView(this).apply { addView(content) })
+        resultScrollView = ScrollView(this).apply {
+            addView(content)
+        }
+        setContentView(resultScrollView)
     }
 
     private fun startDiagnostic() {
@@ -180,6 +187,7 @@ class N6DiagnosticActivity : Activity() {
 
     private fun append(message: String) {
         statusView.append("\n$message")
+        resultScrollView.post { resultScrollView.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     private fun fail(message: String) {
