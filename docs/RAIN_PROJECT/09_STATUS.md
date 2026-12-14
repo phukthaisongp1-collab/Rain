@@ -527,3 +527,52 @@ Key findings:
 **Required next evidence:** exact-build source/license manifest, generated Mozilla license disclosure and SBOM, active Rust dependency notices, exact NDK libc++ license/notice, ELF dependency closure, MPL executable/source compliance package, RAIN harness license status and build-patch provenance.
 
 No legal clearance is claimed. No binary upload/transfer, Mozilla source checkout on the phone, APK packaging, app integration, workflow modification, signing/release change or Quality Gate reduction was performed. Physical Android runtime remains NOT RUN; SIGSEGV root cause and N4/N9 remain OPEN.
+
+
+## 19. Owner-requested project pause and resume checkpoint — 2026-12-14
+
+**PROJECT STATUS: PAUSED.** The Owner explicitly requested that the RAIN project be put on hold and that work resume from this recorded point. No further implementation, branch changes, PR merges, releases or device-test instructions are to be initiated until the Owner resumes the project.
+
+### 19.1 Exact resume point — B3 / SINGTO N6 diagnostic
+
+- PR #114 — `feature/browser-b3-singto-cpu-rasterizer`, Draft / Open / Unmerged.
+- PR #115 — `feature/browser-b3-n6-standalone-diagnostic`, Draft / Open / Unmerged; base is the PR #114 branch.
+- PR #115 latest verified head: `29b7e9901c9b5a4cc3af6a2d622b469e9a92972c`.
+- CI Run #48: `49186420826`, workflow `SINGTO CPU Rasterizer Tests`, conclusion SUCCESS for the above head.
+- Latest diagnostic APK artifact: `singto-n6-device-test-apks`, artifact ID `16706064533`, size 8,902,215 bytes, expires 2026-12-21T00:45:09Z.
+- Artifact ZIP SHA-256: `e25e7a499edc4d563edcc5de78d05fed4cf890004f0bb640436b061d984e1630`.
+- CI report artifact: `singto-cpu-rasterizer-test-reports`, artifact ID `16707115261`.
+- PR #113 remains untouched; do not alter its state.
+
+### 19.2 Verified versus unverified
+
+| Item | State | Evidence boundary |
+|---|---|---|
+| CPU Software Rasterizer CI / emulator checks | PASS | CI #44 and inherited test coverage; emulator evidence only |
+| Standalone N6 Diagnostic build | PASS | CI #48 produced the diagnostic APK |
+| Diagnostic UI fix (visible text styling / scrolling) | BUILT; DEVICE RESULT NOT RUN | CI proves build, not phone display behavior |
+| Latest APK execution on TECNO LK7 | NOT RUN | No result from the corrected CI #48 APK |
+| B3 N6 physical-device acceptance | NOT ACCEPTED | Must not be marked PASS until required physical-device evidence is captured |
+| Full N6 coverage beyond this smoke diagnostic | NOT RUN / OPEN | FRAME_BUSY, cancellation races, process death/restart, descriptor leak counts, long-duration memory and throughput are not covered by this launcher diagnostic |
+
+The earlier phone attempt with the previous diagnostic build showed the Run again button but no visible result text. The UI was subsequently adjusted in commit `29b7e990`; that adjustment has not yet been verified on the physical device. Do not infer PASS or FAIL from the earlier UI symptom.
+
+### 19.3 First actions when the Owner resumes
+
+1. Re-check PR #115 head, PR state and CI #48 artifact availability/expiry.
+2. If the artifact is still available, use only the CI #48 APK and verify its SHA-256 before installation.
+3. Test the diagnostic UI and Renderer readback on the Owner's TECNO LK7 using the supported on-device installation path; no ADB/USB/Wireless Debugging workaround.
+4. Capture the displayed diagnostic result and classify each required item PASS / FAIL / NOT RUN / BLOCKED.
+5. Resolve all required B3/N6 physical-device gates before starting B4.
+
+### 19.4 Constraints preserved during pause and resume
+
+- Keep PR #114 and #115 Draft / Open / Unmerged; keep PR #113 unchanged.
+- Do not merge PRs, publish Official APKs, create releases, or alter Keystore, signing, updater or release workflow without explicit approval.
+- Do not force-push, reset or rewrite Git history.
+- Do not uninstall or clear data from the existing RAIN app.
+- The available environment remains one TECNO LK7 Android 16 / API 36 / arm64-v8a phone with Termux; no PC or second Android device is available.
+- Wireless debugging is locked on the device; do not attempt to bypass device/security restrictions or suggest ADB, USB or wireless-debugging paths.
+- CI/emulator evidence must remain separate from physical-device evidence.
+
+This checkpoint records the resume position only. It does not approve a merge, release, scope change, architecture change or waiver of any acceptance gate.
