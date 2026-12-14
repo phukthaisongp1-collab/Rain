@@ -9,6 +9,10 @@
 
 <escape>**กฎสำคัญ: เอกสารโครงการต้องอยู่บน `main` เท่านั้น**</escape> ห้ามมีชุดเอกสารฉบับจริงบน Branch อื่น; Branch สำหรับพัฒนาโค้ดต้องลิงก์กลับมายังเอกสารใน `main` เท่านั้น ดูกฎฉบับเต็มใน [02_DECISIONS.md](02_DECISIONS.md)
 
+## Current project checkpoint — 2026-12-14
+
+**RAIN Browser development is PAUSED by Owner.** Resume from the exact B3 / SINGTO checkpoint recorded in [09_STATUS.md](09_STATUS.md) §19 and [04_BROWSER.md](04_BROWSER.md) §19. Do not restart earlier phases or treat emulator CI as physical-device acceptance.
+
 ## เปิดอ่านตามลำดับ
 
 1. [ภาพรวมโครงการและขอบเขตผลิตภัณฑ์](01_PROJECT.md)
