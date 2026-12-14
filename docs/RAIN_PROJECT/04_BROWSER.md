@@ -910,3 +910,16 @@ Required sequence:
 5. Keep Android runtime tests NOT RUN/BLOCKED until the physical-device evidence exists. Keep N4/N9 and all existing Native/Quality Gates open until their full acceptance criteria pass.
 
 No Mozilla source checkout on the phone, APK packaging, app integration, release workflow modification, Quality Gate reduction or automatic artifact publication is authorized by this plan.
+
+
+## 19. Owner pause checkpoint — 2026-12-14
+
+**Browser roadmap execution is PAUSED.** The current resume point is B3 / SINGTO N6 physical-device validation, not B4.
+
+- CPU Software Rasterizer implementation and CI/emulator checks have passed their recorded CI gates (CI #44); this is not physical-device acceptance.
+- Standalone N6 Diagnostic is available through PR #115, latest head `29b7e9901c9b5a4cc3af6a2d622b469e9a92972c`.
+- CI #48 (`49186420826`) passed and produced artifact `singto-n6-device-test-apks` (artifact ID `16706064533`; ZIP SHA-256 `e25e7a499edc4d563edcc5de78d05fed4cf890004f0bb640436b061d984e1630`).
+- The latest diagnostic UI visibility fix is build-verified only. Its behavior and renderer readback have **not** yet been verified on the TECNO LK7.
+- B3 N6 physical-device acceptance remains **NOT ACCEPTED**. B4 must not start until the required physical-device gates pass.
+
+On resume, first re-check PR #115 and artifact availability, then test only the CI #48 diagnostic APK and record evidence. Preserve PR #114 and #115 as Draft / Open / Unmerged; do not change PR #113. All existing device, signing, release, history and security constraints remain in force. See [09_STATUS.md §19](09_STATUS.md) for the complete checkpoint and evidence boundary.
