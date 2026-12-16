@@ -1,6 +1,7 @@
 package com.rain.browser.engine.renderer
 
 import android.os.Debug
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -85,6 +86,8 @@ class RendererDescriptorLeakInstrumentationTest {
             Thread.sleep(500)
             val finalDescriptors = openDescriptorCount()
             val finalNativeHeap = Debug.getNativeHeapAllocatedSize()
+            val stressDurationMs = (SystemClock.elapsedRealtime() - stressStartedAt).coerceAtLeast(1L)
+            val framesPerSecond = FRAME_CYCLES * 1_000.0 / stressDurationMs
             assertTrue(
                 "Host file descriptors grew from $baselineDescriptors to $finalDescriptors",
                 finalDescriptors <= baselineDescriptors + MAX_DESCRIPTOR_GROWTH
