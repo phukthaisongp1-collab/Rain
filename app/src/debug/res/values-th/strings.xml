@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_a_name">โมดูลทดลอง A</string>
+    <string name="demo_a_entry_first">A: ส่งข้อความจากจุดเข้า 1</string>
+    <string name="demo_a_entry_second">A: ส่งข้อความจากจุดเข้า 2</string>
+    <string name="demo_b_name">โมดูลทดลอง B</string>
+    <string name="demo_b_entry_inbox">B: กล่องข้อความ</string>
+    <string name="demo_a_title">โมดูล A</string>
+    <string name="demo_b_title">โมดูล B</string>
+    <string name="demo_send_button">ส่งข้อความทดสอบ</string>
+    <string name="demo_message_sent">ส่งข้อความทดสอบแล้ว</string>
+    <string name="demo_waiting_message">กำลังรอข้อความจากโมดูล A</string>
+    <string name="demo_received_message">ได้รับข้อความ: %1$s</string>
+    <string name="demo_sender_missing">ไม่พบผู้ส่งในทะเบียนโมดูล</string>
+    <string name="demo_message_type_missing">ไม่ได้ประกาศชนิดข้อความ</string>
+    <string name="demo_c_name">โมดูลทดลอง C</string>
+    <string name="demo_c_entry_start">C: ทดสอบการเริ่มต้นที่ล้มเหลว</string>
+    <string name="demo_d_name">โมดูลทดลอง D</string>
+    <string name="demo_d_entry_overview">D: ภาพรวม</string>
+</resources>

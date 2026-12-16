@@ -31,7 +31,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - name: Install pinned Android SDK packages
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "emulator"
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v4
       - name: Make Gradle Wrapper executable
@@ -99,20 +99,8 @@ jobs:
           fi
           "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
       - name: Run Android 16 instrumentation and install-launch smoke tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
-          disable-animations: true
-          cores: 2
-          ram-size: 4096M
-          heap-size: 1024M
-          disk-size: 6G
-          emulator-boot-timeout: 900
-          script: bash .github/scripts/android16-smoke-test.sh
+        shell: bash
+        run: bash .github/scripts/run-android16-emulator.sh
       - name: Upload build, test, ADB, and logcat diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -128,5 +116,6 @@ jobs:
             ${{ runner.temp }}/rain-android16-webview-provider.txt
             ${{ runner.temp }}/rain-android16-process-timeline.txt
             ${{ runner.temp }}/rain-android16-smoke-result.txt
+            ${{ runner.temp }}/rain-android16-emulator.log
           if-no-files-found: warn
           retention-days: 14
