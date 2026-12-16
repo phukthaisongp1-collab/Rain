@@ -52,10 +52,13 @@ jobs:
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "emulator"
 
       - name: Validate Gradle Wrapper
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebugAndroidTest --dry-run
+        uses: gradle/actions/wrapper-validation@v4
 
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
+
+      - name: Validate Debug task graph
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebugAndroidTest --dry-run
 
       - name: Validate N6 Diagnostic task graph
         run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest --dry-run
