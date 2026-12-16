@@ -161,4 +161,4 @@ A follow-up implementation on `feature/browser-b3-n6-cancellation-race` hardens 
 - A listener acknowledgement callback and `cancelActiveRender()` expose the cancellation path to tests.
 - `RendererCancellationInstrumentationTest` covers cancellation of a large in-flight render, absence of a late frame, and a successful PING on the same session.
 
-This follow-up is pending CI execution and review. It is not yet accepted. Process death/restart and descriptor leak/resource profiling remain open.
+PR #116 cancellation follow-up CI completed successfully on head `90cfbd0e1690cef65049d6c699bd153924489a76` (Run #49920975009): 14/14 JVM tests and 7/7 Android instrumentation tests passed, including `RendererCancellationInstrumentationTest`. This is emulator/CI evidence only; physical-device cancellation remains NOT RUN. Process death/restart is being addressed separately in PR #117 (exact-head CI pending), and descriptor leak/resource profiling remain open.
