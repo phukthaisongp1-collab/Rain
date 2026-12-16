@@ -31,6 +31,10 @@ class RendererService : Service() {
     }
     private val frameTransport = RasterFramePfdTransport()
     private val renderInFlight = AtomicBoolean(false)
+    private val cancelledRenderRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile
+    private var activeRenderCorrelationId: String? = null
 
     private var replyMessenger: Messenger? = null
     private var outboundSequence = 0L
@@ -91,7 +95,9 @@ class RendererService : Service() {
                 if (error != null) {
                     reply(message, envelope, RendererMessageType.ERROR, error.name)
                 } else {
-                    // There is no cancellable page-load work yet. Render work is bounded separately.
+                    if (activeRenderCorrelationId == envelope.correlationId) {
+                        cancelledRenderRequests.add(envelope.correlationId)
+                    }
                     reply(message, envelope, RendererMessageType.CANCEL_ACK, "CANCELLED")
                 }
             }
@@ -134,6 +140,7 @@ class RendererService : Service() {
             return
         }
 
+        activeRenderCorrelationId = source.correlationId
         val target = request.replyTo ?: replyMessenger
         if (target == null) {
             releaseRenderInFlight(source, "missing_reply_target")
@@ -149,7 +156,11 @@ class RendererService : Service() {
                         displayList = renderRequest.displayList
                     )
                     mainHandler.post {
-                        sendFrame(target, source, frame)
+                        if (cancelledRenderRequests.remove(source.correlationId)) {
+                            releaseRenderInFlight(source, "render_cancelled")
+                        } else {
+                            sendFrame(target, source, frame)
+                        }
                     }
                 } catch (_: Exception) {
                     mainHandler.post {
@@ -241,6 +252,10 @@ class RendererService : Service() {
         val delayMs = BuildConfig.RAIN_IPC_RELEASE_DELAY_MS
         val release = Runnable {
             val released = renderInFlight.compareAndSet(true, false)
+            if (activeRenderCorrelationId == source.correlationId) {
+                activeRenderCorrelationId = null
+            }
+            cancelledRenderRequests.remove(source.correlationId)
             diag("service_release requestId=${source.correlationId} requestSequence=${source.sequence} generation=${source.rendererGeneration} released=$released reason=$reason")
         }
         if (delayMs > 0L) {
