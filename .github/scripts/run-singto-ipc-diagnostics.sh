@@ -9,7 +9,7 @@ adb logcat -c
   -PrainIpcDiagnostics=true \
   -PrainIpcReleaseDelayMs=0 \
   :app:connectedN6DiagnosticAndroidTest \
-  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsCpuRasterizedPixelsThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererCancellationInstrumentationTest,com.rain.browser.engine.renderer.RendererProcessDeathInstrumentationTest"
+  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsCpuRasterizedPixelsThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererCancellationInstrumentationTest,com.rain.browser.engine.renderer.RendererProcessDeathInstrumentationTest,com.rain.browser.engine.renderer.RendererDescriptorLeakInstrumentationTest"
 baseline_suite_status=$?
 cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/baseline-suite
