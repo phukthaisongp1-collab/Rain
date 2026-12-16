@@ -60,6 +60,7 @@ class RendererDescriptorLeakInstrumentationTest {
             Thread.sleep(250)
             val baselineDescriptors = openDescriptorCount()
             val baselineNativeHeap = Debug.getNativeHeapAllocatedSize()
+            val stressStartedAt = SystemClock.elapsedRealtime()
 
             repeat(FRAME_CYCLES) { index ->
                 val expectedFrameCount = index + 1
@@ -90,7 +91,7 @@ class RendererDescriptorLeakInstrumentationTest {
             )
             Log.d(
                 "RainIpcDiag",
-                "descriptor_stress cycles=$FRAME_CYCLES baseline_fd=$baselineDescriptors final_fd=$finalDescriptors baseline_native_heap=$baselineNativeHeap final_native_heap=$finalNativeHeap"
+                "descriptor_stress cycles=$FRAME_CYCLES duration_ms=$stressDurationMs frames_per_second=$framesPerSecond baseline_fd=$baselineDescriptors final_fd=$finalDescriptors baseline_native_heap=$baselineNativeHeap final_native_heap=$finalNativeHeap"
             )
             assertEquals(FRAME_CYCLES, completedFrames.get())
             assertTrue("Unexpected Renderer failure after stress: ${failures.peek()}", failures.isEmpty())
