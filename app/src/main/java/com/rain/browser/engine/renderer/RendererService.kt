@@ -32,6 +32,7 @@ class RendererService : Service() {
     private val frameTransport = RasterFramePfdTransport()
     private val renderInFlight = AtomicBoolean(false)
     private val cancelledRenderRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val pendingCancellationAcks = java.util.concurrent.ConcurrentHashMap<String, PendingCancellationAck>()
 
     @Volatile
     private var activeRenderCorrelationId: String? = null
@@ -97,8 +98,13 @@ class RendererService : Service() {
                 } else {
                     if (activeRenderCorrelationId == envelope.correlationId) {
                         cancelledRenderRequests.add(envelope.correlationId)
+                        pendingCancellationAcks[envelope.correlationId] = PendingCancellationAck(
+                            target = message.replyTo ?: replyMessenger,
+                            source = envelope
+                        )
+                    } else {
+                        reply(message, envelope, RendererMessageType.CANCEL_ACK, "CANCELLED")
                     }
-                    reply(message, envelope, RendererMessageType.CANCEL_ACK, "CANCELLED")
                 }
             }
 
@@ -157,15 +163,23 @@ class RendererService : Service() {
                     )
                     mainHandler.post {
                         if (cancelledRenderRequests.remove(source.correlationId)) {
-                            releaseRenderInFlight(source, "render_cancelled")
+                            releaseRenderInFlight(source, "render_cancelled") {
+                                acknowledgeCancellation(source.correlationId)
+                            }
                         } else {
                             sendFrame(target, source, frame)
                         }
                     }
                 } catch (_: Exception) {
                     mainHandler.post {
-                        releaseRenderInFlight(source, "render_failed")
-                        replyTo(target, source, RendererMessageType.ERROR, "RENDER_FAILED")
+                        if (cancelledRenderRequests.remove(source.correlationId)) {
+                            releaseRenderInFlight(source, "render_cancelled_after_failure") {
+                                acknowledgeCancellation(source.correlationId)
+                            }
+                        } else {
+                            releaseRenderInFlight(source, "render_failed")
+                            replyTo(target, source, RendererMessageType.ERROR, "RENDER_FAILED")
+                        }
                     }
                 }
             }
@@ -248,7 +262,11 @@ class RendererService : Service() {
         }
     }
 
-    private fun releaseRenderInFlight(source: RendererEnvelope, reason: String) {
+    private fun releaseRenderInFlight(
+        source: RendererEnvelope,
+        reason: String,
+        afterRelease: (() -> Unit)? = null
+    ) {
         val delayMs = BuildConfig.RAIN_IPC_RELEASE_DELAY_MS
         val release = Runnable {
             val released = renderInFlight.compareAndSet(true, false)
@@ -257,6 +275,7 @@ class RendererService : Service() {
             }
             cancelledRenderRequests.remove(source.correlationId)
             diag("service_release requestId=${source.correlationId} requestSequence=${source.sequence} generation=${source.rendererGeneration} released=$released reason=$reason")
+            afterRelease?.invoke()
         }
         if (delayMs > 0L) {
             diag("service_release_scheduled requestId=${source.correlationId} requestSequence=${source.sequence} generation=${source.rendererGeneration} delayMs=$delayMs reason=$reason")
@@ -265,6 +284,16 @@ class RendererService : Service() {
             release.run()
         }
     }
+
+    private fun acknowledgeCancellation(correlationId: String) {
+        val pending = pendingCancellationAcks.remove(correlationId) ?: return
+        replyTo(pending.target, pending.source, RendererMessageType.CANCEL_ACK, "CANCELLED")
+    }
+
+    private data class PendingCancellationAck(
+        val target: Messenger?,
+        val source: RendererEnvelope
+    )
 
     private fun diag(message: String) {
         if (BuildConfig.RAIN_IPC_DIAGNOSTICS) Log.d(DIAGNOSTIC_TAG, message)
