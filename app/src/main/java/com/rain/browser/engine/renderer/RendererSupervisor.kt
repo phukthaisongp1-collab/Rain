@@ -331,7 +331,7 @@ class RendererSupervisor(
                 }
             }
             RendererMessageType.CANCEL_ACK -> {
-                if (consumeCancelledRequest(envelope.correlationId)) {
+                if (envelope.correlationId in cancelledRequestTimeouts) {
                     if (activeRenderCorrelationId == envelope.correlationId) {
                         activeRenderCorrelationId = null
                     }
