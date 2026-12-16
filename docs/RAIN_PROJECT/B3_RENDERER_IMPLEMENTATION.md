@@ -50,7 +50,7 @@ Parcelable decoding checks identifier byte lengths (maximum 512 UTF-8 bytes each
 | Cancellation protocol | PASS — control CANCEL/CANCEL_ACK and stale-session instrumentation; asynchronous SINGTO render cancellation is implemented in PR #116 and CI passed 14/14 JVM + 7/7 Android instrumentation | CI Run #49920975009; PR #116 |
 | Frame bounds and PFD ownership model | PASS — bounds, PFD duplication/parcel transfer and idempotent close tests | CI Run #49089910106 |
 | Frame/descriptor transport and exactly-once close | PARTIAL — PR #113 verifies ownership/parcel transfer; PR #114 adds Messenger/PFD frame delivery and cleanup tests | CI Run #49089910106 and #49169486234 |
-| Secret exclusion sentinel scan | NOT IMPLEMENTED | B3-IPC-010 test |
+| Secret exclusion sentinel scan | SOURCE SENTINEL STEP PASS / FULL CI PENDING | PR #117 run #49927379970; scans Renderer Kotlin source for Cookie, Authorization, Token, Referer and raw request-header identifiers |
 | SINGTO CPU/PFD device smoke | PASS — user-reported TECNO LK7 diagnostic 30/30 frames; physical cancellation/process-death/leak/resource profiling remain open | Physical-device diagnostic result reported 2026-12-17; PR #116 CI Run #49920975009 |
 | INSEE physical runtime / SIGSEGV diagnosis | BLOCKED | Approved delivery route and device execution |
 
@@ -96,3 +96,13 @@ This is emulator/CI evidence, not physical-device cancellation acceptance.
 ### OS-level process death follow-up — PR #117
 
 PR [#117](https://github.com/phukthaisongp1-collab/Rain/pull/117) adds an instrumentation test that kills the isolated `:renderer` OS process, then asserts Host notification, bounded automatic rebind, generation advancement and successful PING on the new generation. Exact-head CI is pending. No process-death PASS is claimed yet.
+
+
+### B3 lifecycle/resource/security follow-up — PR #117
+
+PR [#117](https://github.com/phukthaisongp1-collab/Rain/pull/117) adds:
+- `RendererProcessDeathInstrumentationTest`: OS-level kill of the isolated `:renderer` process, Host death notification, bounded automatic rebind, new generation and successful PING.
+- `RendererDescriptorLeakInstrumentationTest`: 50 sequential PFD frame transfers, Host `/proc/self/fd` count before/after, Native Heap readings and measured frame throughput. The test asserts bounded Host descriptor growth; heap/throughput are recorded without an unapproved performance threshold.
+- `.github/scripts/check-renderer-secret-exclusion.sh`: source sentinel for forbidden credential/request-header identifiers in Renderer Kotlin files.
+
+Exact-head CI Run [#49927379970](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49927379970) is in progress on `c0464eaf70f8a254e72a92ff13493b6b0d1fdbcf`. The secret-exclusion sentinel step passed. Android instrumentation, process death and descriptor stress have not yet passed; no acceptance is claimed from a partial workflow.
