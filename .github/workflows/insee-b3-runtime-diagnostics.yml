@@ -314,6 +314,14 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/native/insee-b3-diagnostics/collect-provenance.sh
+      - name: Retain non-binary provenance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: insee-b3-provenance-evidence
+          path: artifacts/insee-b3-diagnostics/provenance/**
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Print diagnostic build evidence without publishing binaries
         shell: bash
         run: |
