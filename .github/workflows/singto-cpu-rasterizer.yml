@@ -5,6 +5,7 @@ on:
     branches:
       - feature/browser-b3-renderer-ipc
       - feature/browser-b3-singto-cpu-rasterizer
+      - feature/browser-b3-n6-standalone-diagnostic
     types:
       - opened
       - synchronize
