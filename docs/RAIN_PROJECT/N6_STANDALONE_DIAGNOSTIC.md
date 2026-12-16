@@ -28,3 +28,26 @@ Build only the diagnostic variant; do not build or publish a release:
 ```
 
 The diagnostic launcher is included only by `app/src/n6Diagnostic/AndroidManifest.xml` and its Activity source set. The production application ID and signing configuration are unchanged.
+
+## Follow-up — cancellation race hardening
+
+Branch: `feature/browser-b3-n6-cancellation-race`
+
+The cancellation path now:
+- Records cancelled request IDs for a bounded 10-second late-response window.
+- Drops and closes a PFD frame that arrives after its request was cancelled instead of treating that expected race as a renderer protocol failure.
+- Marks an active render request as cancelled in the isolated service and discards the rasterized result before PFD transfer when cancellation wins the race.
+- Exposes `cancelActiveRender()` for the current single in-flight render and reports the cancellation acknowledgement to listeners.
+- Adds `RendererCancellationInstrumentationTest`, which cancels a large in-flight render, asserts no late frame is delivered, and verifies the renderer session still answers PING.
+
+The test is included in the SINGTO CI instrumentation suite. Until the corresponding workflow run completes successfully, this change is **implemented but unverified**. Emulator instrumentation is not physical-device acceptance.
+
+## Physical-device evidence — 2026-12-17
+
+The user ran the N6 standalone diagnostic on the TECNO LK7 and reported:
+- Isolated Renderer handshake: PASS.
+- Alternating 2x2 and 3x1 frame requests: 30/30 PASS.
+- PFD frame transfers: PASS.
+- Frame metadata, RGBA pixel bytes and monotonically increasing sequence: PASS.
+
+This closes the reported physical-device smoke/readback run. The diagnostic itself explicitly excludes cancellation, process death/restart, descriptor leak counts, long-duration memory and throughput profiling. Those remain open until separately tested.

@@ -142,3 +142,23 @@ After downloading the artifact ZIP, its SHA-256 matched the GitHub artifact dige
 - `rain-n6-diagnostic-androidTest.apk`: `17c34a6a248ee9837001288c1f40ea525db39f25002ca17edad86c80dd72d994`
 
 This establishes artifact integrity in the current verification environment only. It does **not** establish that either APK has been transferred to, installed on, or executed by the TECNO LK7. No physical-device acceptance result is claimed. The diagnostic application uses the dedicated `n6Diagnostic` build type and application ID suffix `.n6test`; it is not an update to or replacement for the production RAIN package.
+
+## 10. Physical TECNO LK7 N6 smoke result — 2026-12-17
+
+User-reported standalone diagnostic output on the physical device:
+- Isolated Renderer handshake: PASS.
+- 30/30 alternating 2x2 and 3x1 frame requests: PASS.
+- PFD frame transfers: PASS.
+- Frame metadata, exact RGBA pixel bytes and monotonically increasing sequence: PASS.
+
+This is physical-device smoke/readback evidence for the tested diagnostic build. It does not cover cancellation races, process death/restart, descriptor leak counts, long-duration memory or throughput profiling. The diagnostic output itself explicitly notes these exclusions.
+
+## 11. Cancellation race follow-up
+
+A follow-up implementation on `feature/browser-b3-n6-cancellation-race` hardens cancellation across Host and isolated Renderer:
+- The Host retains a bounded cancellation marker so late PFD frames are closed and dropped without incorrectly invalidating the session.
+- The isolated Renderer marks the active correlation ID cancelled and discards the rasterized result before PFD transfer when cancellation wins the race.
+- A listener acknowledgement callback and `cancelActiveRender()` expose the cancellation path to tests.
+- `RendererCancellationInstrumentationTest` covers cancellation of a large in-flight render, absence of a late frame, and a successful PING on the same session.
+
+This follow-up is pending CI execution and review. It is not yet accepted. Process death/restart and descriptor leak/resource profiling remain open.

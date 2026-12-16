@@ -22,6 +22,7 @@ interface RendererListener {
     fun onReady(generation: Long)
     fun onPong(generation: Long)
     fun onUnavailable(generation: Long, reason: String)
+    fun onCancelAcknowledged(correlationId: String) = Unit
 
     /** Ownership of the frame envelope transfers to the listener, which must close it. */
     fun onFrame(frame: RendererFrameEnvelope) {
@@ -47,6 +48,7 @@ class RendererSupervisor(
     private val inboundGuard = RendererSessionGuard()
     private val requestWindow = RendererRequestWindow()
     private val requestTimeouts = LinkedHashMap<String, Runnable>()
+    private val cancelledRequestTimeouts = LinkedHashMap<String, Runnable>()
 
     private var serviceMessenger: Messenger? = null
     private var isBound = false
@@ -157,10 +159,17 @@ class RendererSupervisor(
     fun cancelRequest(correlationId: String): Boolean {
         checkMainThread()
         if (!requestWindow.cancel(correlationId)) return false
-        if (activeRenderCorrelationId == correlationId) activeRenderCorrelationId = null
+        rememberCancelledRequest(correlationId)
         cancelRequestTimeout(correlationId)
         if (isReady) send(RendererMessageType.CANCEL, correlationId)
         return true
+    }
+
+    /** Cancels the current render request, if one is outstanding. */
+    fun cancelActiveRender(): Boolean {
+        checkMainThread()
+        val correlationId = activeRenderCorrelationId ?: return false
+        return cancelRequest(correlationId)
     }
 
     /** At most one explicit automatic recovery attempt is permitted for this supervisor instance. */
@@ -261,7 +270,9 @@ class RendererSupervisor(
         when (type) {
             RendererMessageType.PONG -> {
                 if (!requestWindow.complete(envelope.correlationId)) {
-                    fail("UNMATCHED_RENDERER_RESPONSE")
+                    if (!consumeCancelledRequest(envelope.correlationId)) {
+                        fail("UNMATCHED_RENDERER_RESPONSE")
+                    }
                 } else {
                     cancelRequestTimeout(envelope.correlationId)
                     listener.onPong(generation)
@@ -276,7 +287,11 @@ class RendererSupervisor(
                     fail("MISSING_RENDERER_FRAME")
                 } else if (!requestWindow.complete(envelope.correlationId)) {
                     frame.close()
-                    fail("UNMATCHED_RENDERER_FRAME")
+                    if (envelope.correlationId in cancelledRequestTimeouts) {
+                        diag("client_cancelled_late_frame_dropped requestId=${envelope.correlationId}")
+                    } else {
+                        fail("UNMATCHED_RENDERER_FRAME")
+                    }
                 } else if (frame.validate() != null ||
                     frame.sequence != envelope.sequence ||
                     frame.rendererGeneration != generation
@@ -301,14 +316,28 @@ class RendererSupervisor(
             RendererMessageType.ERROR -> {
                 val errorCode = envelope.payload.toString(Charsets.UTF_8)
                 diag("client_error requestId=${envelope.correlationId} replySequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=$errorCode")
-                requestWindow.complete(envelope.correlationId)
+                val completed = requestWindow.complete(envelope.correlationId)
                 if (activeRenderCorrelationId == envelope.correlationId) {
                     activeRenderCorrelationId = null
                 }
                 cancelRequestTimeout(envelope.correlationId)
-                fail(errorCode)
+                if (!completed && consumeCancelledRequest(envelope.correlationId)) {
+                    if (activeRenderCorrelationId == envelope.correlationId) {
+                        activeRenderCorrelationId = null
+                    }
+                    diag("client_cancelled_error_ignored requestId=${envelope.correlationId} error=$errorCode")
+                } else {
+                    fail(errorCode)
+                }
             }
-            RendererMessageType.CANCEL_ACK -> Unit
+            RendererMessageType.CANCEL_ACK -> {
+                if (envelope.correlationId in cancelledRequestTimeouts) {
+                    if (activeRenderCorrelationId == envelope.correlationId) {
+                        activeRenderCorrelationId = null
+                    }
+                    listener.onCancelAcknowledged(envelope.correlationId)
+                }
+            }
             RendererMessageType.SHUTDOWN_ACK -> {
                 requestWindow.complete(envelope.correlationId)
                 isReady = false
@@ -355,9 +384,30 @@ class RendererSupervisor(
         requestTimeouts.remove(correlationId)?.let(mainHandler::removeCallbacks)
     }
 
+    private fun rememberCancelledRequest(correlationId: String) {
+        cancelledRequestTimeouts.remove(correlationId)?.let(mainHandler::removeCallbacks)
+        val timeout = Runnable {
+            cancelledRequestTimeouts.remove(correlationId)
+            if (activeRenderCorrelationId == correlationId) {
+                activeRenderCorrelationId = null
+                fail("RENDERER_CANCEL_TIMEOUT")
+            }
+        }
+        cancelledRequestTimeouts[correlationId] = timeout
+        mainHandler.postDelayed(timeout, REQUEST_TIMEOUT_MS)
+    }
+
+    private fun consumeCancelledRequest(correlationId: String): Boolean {
+        val timeout = cancelledRequestTimeouts.remove(correlationId) ?: return false
+        mainHandler.removeCallbacks(timeout)
+        return true
+    }
+
     private fun clearPendingRequests() {
         requestTimeouts.values.forEach(mainHandler::removeCallbacks)
         requestTimeouts.clear()
+        cancelledRequestTimeouts.values.forEach(mainHandler::removeCallbacks)
+        cancelledRequestTimeouts.clear()
         requestWindow.clear()
         activeRenderCorrelationId = null
     }

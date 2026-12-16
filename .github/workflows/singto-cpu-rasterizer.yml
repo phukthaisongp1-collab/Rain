@@ -5,6 +5,8 @@ on:
     branches:
       - feature/browser-b3-renderer-ipc
       - feature/browser-b3-singto-cpu-rasterizer
+      - feature/browser-b3-n6-standalone-diagnostic
+      - feature/browser-b3-n6-cancellation-race
     types:
       - opened
       - synchronize
@@ -17,6 +19,7 @@ on:
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
       - app/src/n6Diagnostic/**
       - .github/scripts/run-singto-ipc-diagnostics.sh
+      - .github/scripts/check-renderer-secret-exclusion.sh
       - docs/RAIN_PROJECT/SINGTO_CPU_RASTERIZER.md
       - .github/workflows/singto-cpu-rasterizer.yml
 
@@ -37,6 +40,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: Check Renderer secret exclusion sentinel
+        run: bash .github/scripts/check-renderer-secret-exclusion.sh
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
