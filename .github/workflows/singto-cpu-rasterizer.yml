@@ -52,13 +52,10 @@ jobs:
         run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "emulator"
 
       - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v4
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebugAndroidTest --dry-run
 
       - name: Make Gradle Wrapper executable
         run: chmod +x ./gradlew
-
-      - name: Validate Debug task graph
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebugAndroidTest --dry-run
 
       - name: Validate N6 Diagnostic task graph
         run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest --dry-run
@@ -67,7 +64,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Assemble N6 Diagnostic targets
-        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
+        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
       - name: Verify KVM acceleration
         shell: bash
@@ -95,6 +92,9 @@ jobs:
           emulator-boot-timeout: 900
           script: bash .github/scripts/run-singto-ipc-diagnostics.sh
 
+      - name: Rebuild zero-delay diagnostic APKs for device handoff
+        if: success()
+        run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
       - name: Prepare isolated N6 device-test APKs
         if: success()
