@@ -3,7 +3,7 @@ name: INSEE B3 Runtime Diagnostics
 on:
   push:
     branches:
-      - feature/browser-b3-insee-diagnostics
+      - feature/browser-b3-foundation
     paths:
       - tools/native/insee-b3-diagnostics/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
