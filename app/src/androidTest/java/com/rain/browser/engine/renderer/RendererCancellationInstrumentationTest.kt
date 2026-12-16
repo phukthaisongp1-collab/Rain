@@ -55,7 +55,6 @@ class RendererCancellationInstrumentationTest {
         val largeDisplayList = DisplayList.Builder()
             .fillRect(RasterRect(0, 0, 2048, 2048), RgbaColor(17, 29, 43))
             .build()
-        val pingReady = CountDownLatch(1)
 
         instrumentation.runOnMainSync {
             assertTrue(supervisor.bind())
