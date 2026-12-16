@@ -44,14 +44,14 @@ Parcelable decoding checks identifier byte lengths (maximum 512 UTF-8 bytes each
 | Isolated service declaration | PASS — manifest process name and isolated-process flag asserted | CI Run #49089910106, Android instrumentation |
 | HELLO/PING/SHUTDOWN round-trip | PASS | CI Run #49089910106, Android instrumentation |
 | Actual process UID/isolation behavior | NOT RUN | Android runtime evidence |
-| Process death and bounded rebind | PARTIAL | Manual bounded restart/new-generation test added; actual OS-level isolated-process kill and automatic recovery test still required |
+| Process death and bounded rebind | PARTIAL | Manual bounded restart/new-generation test added; PR #117 adds an OS-level isolated-process kill/automatic recovery instrumentation test; exact-head CI pending and physical-device verification still required |
 | Outstanding request/backpressure cap | PASS — unit-test coverage; physical load limit still unmeasured | CI Run #49089910106 |
 | Request timeout | PASS — monotonic request-window deadline unit coverage; end-to-end timeout under process stall remains unverified | CI Run #49089910106 |
-| Cancellation protocol | PASS — control CANCEL/CANCEL_ACK and stale-session instrumentation; asynchronous SINGTO render cancellation is handled separately by follow-up PR #116 and is pending CI | CI Run #49089910106; PR #116 |
+| Cancellation protocol | PASS — control CANCEL/CANCEL_ACK and stale-session instrumentation; asynchronous SINGTO render cancellation is implemented in PR #116 and CI passed 14/14 JVM + 7/7 Android instrumentation | CI Run #49920975009; PR #116 |
 | Frame bounds and PFD ownership model | PASS — bounds, PFD duplication/parcel transfer and idempotent close tests | CI Run #49089910106 |
 | Frame/descriptor transport and exactly-once close | PARTIAL — PR #113 verifies ownership/parcel transfer; PR #114 adds Messenger/PFD frame delivery and cleanup tests | CI Run #49089910106 and #49169486234 |
 | Secret exclusion sentinel scan | NOT IMPLEMENTED | B3-IPC-010 test |
-| SINGTO CPU/PFD device smoke | PASS — user-reported TECNO LK7 diagnostic 30/30 frames; cancellation/process-death/leak/resource profiling remain open | Physical-device diagnostic result reported 2026-12-17; PR #116 cancellation CI pending |
+| SINGTO CPU/PFD device smoke | PASS — user-reported TECNO LK7 diagnostic 30/30 frames; physical cancellation/process-death/leak/resource profiling remain open | Physical-device diagnostic result reported 2026-12-17; PR #116 CI Run #49920975009 |
 | INSEE physical runtime / SIGSEGV diagnosis | BLOCKED | Approved delivery route and device execution |
 
 ## 3. Explicit boundaries
@@ -81,3 +81,18 @@ This evidence does not establish the actual isolated process UID at runtime or a
 ### Physical SINGTO smoke evidence — 2026-12-17
 
 The user reported the N6 standalone diagnostic on TECNO LK7 passed isolated Renderer handshake and 30/30 alternating 2x2 / 3x1 PFD frame transfers, including metadata, RGBA bytes and increasing sequence. This closes the physical smoke/readback scope of that diagnostic only; it does not close cancellation, process death, descriptor leak, long-duration memory or throughput acceptance.
+
+
+### Cancellation CI evidence — PR #116
+
+GitHub Actions Run [#49920975009](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49920975009) tested PR #116 head `90cfbd0e1690cef65049d6c699bd153924489a76` and completed SUCCESS:
+- JVM tests: 14/14 passed.
+- Android instrumentation baseline: 7/7 passed, including `RendererCancellationInstrumentationTest`.
+- Resize 30-cycle and deliberate 500 ms delay diagnostic tasks passed.
+- Baseline diagnostic: 0 FRAME_BUSY; all recorded task exit codes were 0.
+
+This is emulator/CI evidence, not physical-device cancellation acceptance.
+
+### OS-level process death follow-up — PR #117
+
+PR [#117](https://github.com/phukthaisongp1-collab/Rain/pull/117) adds an instrumentation test that kills the isolated `:renderer` OS process, then asserts Host notification, bounded automatic rebind, generation advancement and successful PING on the new generation. Exact-head CI is pending. No process-death PASS is claimed yet.
