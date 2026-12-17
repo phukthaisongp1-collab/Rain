@@ -62,7 +62,7 @@ class RendererProcessDeathInstrumentationTest {
 
             val killOutput = executeShellCommand(
                 instrumentation,
-                "kill -9 $rendererPid; kill_status=$?; echo KILL_EXIT_CODE=$kill_status"
+                "kill -9 $rendererPid; kill_status=$?; echo KILL_EXIT_CODE=\$kill_status"
             )
             assertTrue(
                 "Renderer OS process kill failed: $killOutput",
