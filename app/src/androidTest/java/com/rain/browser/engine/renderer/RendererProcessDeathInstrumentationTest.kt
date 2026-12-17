@@ -1,6 +1,5 @@
 package com.rain.browser.engine.renderer
 
-import android.app.ActivityManager
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,7 +46,7 @@ class RendererProcessDeathInstrumentationTest {
             val firstGeneration = readyGenerations.poll(15, TimeUnit.SECONDS)
                 ?: throw AssertionError("Initial isolated Renderer handshake timed out")
 
-            val rendererPid = awaitRendererPid(activityManager, context.packageName)
+            val rendererPid = awaitRendererPid(instrumentation, context.packageName)
             assertNotEquals("Renderer must run in a separate process", Process.myPid(), rendererPid)
 
             val killOutput = executeShellCommand(
@@ -91,18 +90,34 @@ class RendererProcessDeathInstrumentationTest {
     }
 
     private fun awaitRendererPid(
-        activityManager: ActivityManager,
+        instrumentation: android.app.Instrumentation,
         packageName: String
     ): Int {
+        val processName = "$packageName:renderer"
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
         while (System.nanoTime() < deadline) {
-            val pid = activityManager.runningAppProcesses
-                ?.firstOrNull { it.processName == "$packageName:renderer" }
-                ?.pid
+            val pidOutput = executeShellCommand(instrumentation, "pidof $processName")
+            val pid = pidOutput.trim()
+                .split(Regex("\\s+"))
+                .firstOrNull()
+                ?.toIntOrNull()
             if (pid != null && pid > 0) return pid
+
+            val processList = executeShellCommand(instrumentation, "ps -A")
+            val matchingPid = processList.lineSequence()
+                .mapNotNull { line ->
+                    val columns = line.trim().split(Regex("\\s+"))
+                    if (columns.lastOrNull() == processName) {
+                        columns.getOrNull(1)?.toIntOrNull()
+                    } else {
+                        null
+                    }
+                }
+                .firstOrNull()
+            if (matchingPid != null && matchingPid > 0) return matchingPid
             Thread.sleep(100)
         }
-        throw AssertionError("Isolated Renderer process was not visible to ActivityManager")
+        throw AssertionError("Isolated Renderer process was not visible in shell process listing")
     }
 
     private fun executeShellCommand(
