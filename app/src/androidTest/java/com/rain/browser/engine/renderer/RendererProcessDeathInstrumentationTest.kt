@@ -185,8 +185,8 @@ class RendererProcessDeathInstrumentationTest {
         val relevant = dumpLines.subList(
             (processLineIndex - 1).coerceAtLeast(0),
             (processLineIndex + 2).coerceAtMost(dumpLines.size)
-        ).joinToString("\\n")
-        return Regex("""\\bUID\\s+(\\d+)\\b""")
+        ).joinToString("\n")
+        return Regex("""\bUID\s+(\d+)\b""")
             .find(relevant)
             ?.groupValues
             ?.getOrNull(1)
