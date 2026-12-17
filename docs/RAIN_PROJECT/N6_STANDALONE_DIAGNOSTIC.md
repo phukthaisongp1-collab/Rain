@@ -46,7 +46,7 @@ The test is included in the SINGTO CI instrumentation suite. Until the correspon
 
 The user ran the N6 standalone diagnostic on the TECNO LK7 and reported:
 - Isolated Renderer handshake: PASS.
-- Alternating 2x2 and 3x1 frame requests: 30/30 PASS.
+- PFD frame transfers: 30/30 PASS. The pasted per-frame output includes two consecutive 2x2 frames (26 and 27); strict 2x2/3x1 alternation is not claimed.
 - PFD frame transfers: PASS.
 - Frame metadata, RGBA pixel bytes and monotonically increasing sequence: PASS.
 
