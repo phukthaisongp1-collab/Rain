@@ -17,7 +17,6 @@ class RendererProcessDeathInstrumentationTest {
     fun isolatedRendererOsProcessDeathTriggersBoundedRebindAndNewGeneration() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val activityManager = context.getSystemService(ActivityManager::class.java)
         val readyGenerations = LinkedBlockingQueue<Long>()
         val pongGenerations = LinkedBlockingQueue<Long>()
         val unavailableReasons = LinkedBlockingQueue<String>()
@@ -51,11 +50,12 @@ class RendererProcessDeathInstrumentationTest {
 
             val killOutput = executeShellCommand(
                 instrumentation,
-                "kill -9 $rendererPid"
+                "kill -9 $rendererPid; kill_status=$?; echo KILL_EXIT_CODE=$kill_status"
             )
             assertTrue(
-                "Renderer kill command reported an error: $killOutput",
-                !killOutput.contains("Operation not permitted", ignoreCase = true)
+                "Renderer OS process kill failed: $killOutput",
+                killOutput.contains("KILL_EXIT_CODE=0") &&
+                    !killOutput.contains("Operation not permitted", ignoreCase = true)
             )
 
             val recoveredGeneration = readyGenerations.poll(20, TimeUnit.SECONDS)
