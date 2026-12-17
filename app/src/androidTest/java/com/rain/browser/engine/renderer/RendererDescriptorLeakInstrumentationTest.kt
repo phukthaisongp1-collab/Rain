@@ -42,6 +42,7 @@ class RendererDescriptorLeakInstrumentationTest {
                 override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
                     try {
                         frame.close()
+                        Thread.sleep(RENDER_RELEASE_SETTLE_MS)
                     } finally {
                         completedFrames.incrementAndGet()
                     }
@@ -112,5 +113,6 @@ class RendererDescriptorLeakInstrumentationTest {
     companion object {
         private const val FRAME_CYCLES = 50
         private const val MAX_DESCRIPTOR_GROWTH = 2
+        private const val RENDER_RELEASE_SETTLE_MS = 50L
     }
 }
