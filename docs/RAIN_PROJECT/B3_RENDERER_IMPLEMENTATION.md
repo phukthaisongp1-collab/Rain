@@ -80,7 +80,7 @@ This evidence does not establish the actual isolated process UID at runtime or a
 
 ### Physical SINGTO smoke evidence — 2026-12-17
 
-The user reported the N6 standalone diagnostic on TECNO LK7 passed isolated Renderer handshake and 30/30 alternating 2x2 / 3x1 PFD frame transfers, including metadata, RGBA bytes and increasing sequence. This closes the physical smoke/readback scope of that diagnostic only; it does not close cancellation, process death, descriptor leak, long-duration memory or throughput acceptance.
+The user reported the N6 standalone diagnostic on TECNO LK7 passed the isolated Renderer handshake and 30/30 PFD frame transfers, including metadata, RGBA bytes and increasing sequence. The pasted per-frame log contains two consecutive 2x2 frames (26 and 27), so strict 2x2/3x1 alternation is NOT claimed. This closes the physical smoke/readback scope of that diagnostic only; it does not close cancellation, process death, descriptor leak, long-duration memory or throughput acceptance.
 
 
 ### Cancellation CI evidence — PR #116
