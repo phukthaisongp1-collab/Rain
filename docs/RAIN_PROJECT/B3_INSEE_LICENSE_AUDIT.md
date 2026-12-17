@@ -94,3 +94,37 @@ The SBOM output explicitly reported 469 build/test/tooling crates left for a sep
 The collector has therefore been extended to generate both product and build-tooling CycloneDX SBOMs, count components without license declarations, and summarize ELF NEEDED entries. This correction is committed at `aaef738c77485317a650bf4389c144fcd2bf9a20`; Run #49045664339 is queued and its result is pending.
 
 **Disposition:** the first collector run is a successful evidence-generation test, not license clearance. Full source-to-binary mapping, build-tooling closure, exact relevant NDK notices, free-text/unknown license review, complete notice retention and MPL compliance package remain OPEN. Binary/source upload, phone transfer and app integration remain unauthorized. No artifacts were uploaded in Run #49039048185.
+
+## 7. Exact-build provenance evidence update — 2026-12-17
+
+**Exact RAIN commit:** `73a16e0e5ace649d66c0bac880454304262dfa68`  
+**Pinned Mozilla revision:** `931381b1133c7a436c9a9c63fb8d6fd100f65b51`  
+**CI:** [Run #49939265258](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49939265258) — SUCCESS  
+**Non-binary evidence artifact:** [#17064908889](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49939265258), retained until 2026-12-31.
+
+The exact-build provenance collector now retains:
+- Generated Mozilla license disclosure (`mozilla-license.html`, 10,411 bytes).
+- Product CycloneDX SBOM: 163 components, 0 missing license declarations.
+- Build-tooling CycloneDX SBOM: 1,263 components. Nine components lack a license declaration; all nine are marked `scope=excluded` in the SBOM: ansicon, diskarzhan, glean-parser, gyp, karma-sinon, memorystream, requests-unixsocket, tv4 and zerofrom-derive.
+- GPL-labelled tooling components dlmanager, pylru and yamllint are also marked `scope=excluded`; they are not product/runtime components in this SBOM. Their tooling disposition still requires review.
+- The complete 13 NDK license/notice/copyright-named files, copied with relative paths under `ndk-notices/`, plus SHA-256 hashes.
+- Exact NDK `libc++_shared.so` SHA-256: `7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df`.
+- ELF headers and dependency summaries for the diagnostic executable, `libmozjs-164a1.so`, `libmozglue.so` and `libc++_shared.so`.
+- A recursive SHA-256 manifest covering the complete retained evidence tree.
+
+The executable and shared libraries are deliberately **not** included in the artifact. The workflow performs build/link/provenance checks only; it does not run the Android ARM64 harness on the Owner's phone.
+
+### Updated disposition
+
+| Audit item | Updated status | Evidence / remaining condition |
+|---|---|---|
+| LIC-01 exact pinned source revision and source-tree inventory | EVIDENCE RETAINED | Pinned Mozilla revision and source-tree manifest in artifact #17064908889 |
+| LIC-02 generated Mozilla disclosure and product/tooling SBOM | EVIDENCE RETAINED / REVIEW | Product SBOM has no missing license declarations; excluded build-tooling entries still need documented disposition |
+| LIC-03 Rust/build-tooling dependency inventory | PARTIAL | Build-tooling SBOM retained; 9 excluded components have no license declaration; review required |
+| LIC-04 NDK runtime provenance and notices | EVIDENCE RETAINED / REVIEW | Exact libc++ hash and all 13 notice texts retained; verify applicable notice mapping before redistribution |
+| LIC-05 ELF dependency closure | EVIDENCE RETAINED | All recorded NEEDED entries are identified; Android system libraries are distinguished from bundled Mozilla/NDK libraries |
+| LIC-06 MPL executable/source compliance package | OPEN | Source availability, recipient notice and modification-disclosure requirements still need an approved distribution decision |
+| LIC-07 RAIN harness license and ephemeral build-patch provenance | PARTIAL | Harness source and ephemeral patch are identifiable; RAIN-owned licensing disposition still needs explicit review |
+| LIC-08 transfer approval | NOT APPROVED | Requires separate explicit Owner approval after this evidence review |
+
+**Audit decision remains: NOT CLEARED FOR NATIVE BINARY TRANSFER OR APP INTEGRATION.** The exact-build provenance gap is substantially reduced, but technical evidence is not legal clearance. Physical Android ARM64 execution of both legacy and corrected probes remains NOT RUN; N4/N9 remain OPEN. No native binary was uploaded or distributed, no source was checked out on the phone, and no app integration or release/signing change was made.
