@@ -109,9 +109,9 @@ class RendererProcessDeathInstrumentationTest {
                 .split(Regex("\\s+"))
                 .firstOrNull()
                 ?.toIntOrNull()
-            if (pidFromPid != null && pidFromPid > 0) {
-                val uid = readProcessUid(instrumentation, pidFromPid, processName)
-                if (uid != null) return RendererProcessInfo(pidFromPid, uid)
+            if (pidFromPidof != null && pidFromPidof > 0) {
+                val uid = readProcessUid(instrumentation, pidFromPidof, processName)
+                if (uid != null) return RendererProcessInfo(pidFromPidof, uid)
             }
 
             val processList = executeShellCommand(instrumentation, "ps -A")
