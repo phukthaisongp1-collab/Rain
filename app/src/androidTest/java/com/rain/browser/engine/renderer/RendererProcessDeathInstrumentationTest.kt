@@ -140,14 +140,14 @@ class RendererProcessDeathInstrumentationTest {
                         (processLineIndex - 1).coerceAtLeast(0),
                         (processLineIndex + 2).coerceAtMost(dumpLines.size)
                     )
-                    .joinToString("\\n")
+                    .joinToString("\n")
                 val marker = ":$processName/"
                 val pidFromDump = processLine.substringBefore(marker)
                     .trim()
                     .split(Regex("\\s+"))
                     .lastOrNull()
                     ?.toIntOrNull()
-                val uidFromDump = Regex("""\\bUID\\s+(\\d+)\\b""")
+                val uidFromDump = Regex("""\bUID\s+(\d+)\b""")
                     .find(matchingDumpLines)
                     ?.groupValues
                     ?.getOrNull(1)
@@ -173,7 +173,7 @@ class RendererProcessDeathInstrumentationTest {
     ): Int? {
         val uidOutput = executeShellCommand(
             instrumentation,
-            "awk '/^Uid:/ { print \\$2; exit }' /proc/$pid/status"
+            "awk '/^Uid:/ { print \$2; exit }' /proc/$pid/status"
         )
         val uidFromProc = uidOutput.trim().toIntOrNull()
         if (uidFromProc != null) return uidFromProc
