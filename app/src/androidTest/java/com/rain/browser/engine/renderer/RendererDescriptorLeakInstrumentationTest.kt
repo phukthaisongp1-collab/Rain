@@ -41,9 +41,9 @@ class RendererDescriptorLeakInstrumentationTest {
 
                 override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
                     try {
-                        completedFrames.incrementAndGet()
-                    } finally {
                         frame.close()
+                    } finally {
+                        completedFrames.incrementAndGet()
                     }
                 }
             }

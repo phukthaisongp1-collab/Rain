@@ -45,15 +45,15 @@ class RendererProcessDeathInstrumentationTest {
             val firstGeneration = readyGenerations.poll(15, TimeUnit.SECONDS)
                 ?: throw AssertionError("Initial isolated Renderer handshake timed out")
 
-            val rendererPid = awaitRendererPid(instrumentation, context.packageName)
+            val processInfo = awaitRendererProcessInfo(instrumentation, context.packageName)
+            val rendererPid = processInfo.pid
+            val rendererUid = processInfo.uid
             assertNotEquals("Renderer must run in a separate process", Process.myPid(), rendererPid)
-
-            val rendererUidOutput = executeShellCommand(
-                instrumentation,
-                "awk '/^Uid:/ { print \$2; exit }' /proc/$rendererPid/status"
+            assertNotEquals(
+                "Renderer must run under an isolated UID",
+                Process.myUid(),
+                rendererUid
             )
-            val rendererUid = rendererUidOutput.trim().toIntOrNull()
-                ?: throw AssertionError("Unable to read isolated Renderer UID: $rendererUidOutput")
             assertNotEquals(
                 "Renderer must run under an isolated UID",
                 Process.myUid(),
@@ -101,22 +101,27 @@ class RendererProcessDeathInstrumentationTest {
         }
     }
 
-    private fun awaitRendererPid(
+    private fun awaitRendererProcessInfo(
         instrumentation: android.app.Instrumentation,
         packageName: String
-    ): Int {
+    ): RendererProcessInfo {
         val processName = "$packageName:renderer"
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+        var matchingDumpLines = ""
+
         while (System.nanoTime() < deadline) {
             val pidOutput = executeShellCommand(instrumentation, "pidof $processName")
-            val pid = pidOutput.trim()
+            val pidFromPidof = pidOutput.trim()
                 .split(Regex("\\s+"))
                 .firstOrNull()
                 ?.toIntOrNull()
-            if (pid != null && pid > 0) return pid
+            if (pidFromPid != null && pidFromPid > 0) {
+                val uid = readProcessUid(instrumentation, pidFromPid, processName)
+                if (uid != null) return RendererProcessInfo(pidFromPid, uid)
+            }
 
             val processList = executeShellCommand(instrumentation, "ps -A")
-            val matchingPid = processList.lineSequence()
+            val pidFromPs = processList.lineSequence()
                 .mapNotNull { line ->
                     val columns = line.trim().split(Regex("\\s+"))
                     if (columns.lastOrNull() == processName) {
@@ -126,11 +131,74 @@ class RendererProcessDeathInstrumentationTest {
                     }
                 }
                 .firstOrNull()
-            if (matchingPid != null && matchingPid > 0) return matchingPid
+            if (pidFromPs != null && pidFromPs > 0) {
+                val uid = readProcessUid(instrumentation, pidFromPs, processName)
+                if (uid != null) return RendererProcessInfo(pidFromPs, uid)
+            }
+
+            val activityDump = executeShellCommand(instrumentation, "dumpsys activity processes")
+            val dumpLines = activityDump.lineSequence().toList()
+            val processLineIndex = dumpLines.indexOfFirst { it.contains(processName) }
+            if (processLineIndex >= 0) {
+                val processLine = dumpLines[processLineIndex]
+                matchingDumpLines = dumpLines
+                    .subList((processLineIndex - 1).coerceAtLeast(0), (processLineIndex + 2).coerceAtMost(dumpLines.size))
+                    .joinToString("\\n")
+                val marker = ":$processName/"
+                val pidFromDump = processLine.substringBefore(marker)
+                    .trim()
+                    .split(Regex("\\s+"))
+                    .lastOrNull()
+                    ?.toIntOrNull()
+                val uidFromDump = Regex("""\\bUID\\s+(\\d+)\\b""")
+                    .find(matchingDumpLines)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.toIntOrNull()
+                if (pidFromDump != null && pidFromDump > 0 && uidFromDump != null) {
+                    return RendererProcessInfo(pidFromDump, uidFromDump)
+                }
+                if (pidFromDump != null && pidFromDump > 0) {
+                    val uid = readProcessUid(instrumentation, pidFromDump, processName)
+                    if (uid != null) return RendererProcessInfo(pidFromDump, uid)
+                }
+            }
             Thread.sleep(100)
         }
-        throw AssertionError("Isolated Renderer process was not visible in shell process listing")
+        throw AssertionError(
+            "Unable to resolve isolated Renderer PID/UID from pidof, ps or dumpsys. " +
+                "Matching dumpsys lines: $matchingDumpLines"
+        )
     }
+
+    private fun readProcessUid(
+        instrumentation: android.app.Instrumentation,
+        pid: Int,
+        processName: String
+    ): Int? {
+        val uidOutput = executeShellCommand(
+            instrumentation,
+            "awk '/^Uid:/ { print \\$2; exit }' /proc/$pid/status"
+        )
+        val uidFromProc = uidOutput.trim().toIntOrNull()
+        if (uidFromProc != null) return uidFromProc
+
+        val activityDump = executeShellCommand(instrumentation, "dumpsys activity processes")
+        val processLineIndex = activityDump.lineSequence().indexOfFirst { it.contains(processName) }
+        if (processLineIndex < 0) return null
+        val lines = activityDump.lines()
+        val relevant = lines.subList(
+            (processLineIndex - 1).coerceAtLeast(0),
+            (processLineIndex + 2).coerceAtMost(lines.size)
+        ).joinToString("\\n")
+        return Regex("""\\bUID\\s+(\\d+)\\b""")
+            .find(relevant)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+    }
+
+    private data class RendererProcessInfo(val pid: Int, val uid: Int)
 
     private fun executeShellCommand(
         instrumentation: android.app.Instrumentation,
