@@ -48,6 +48,18 @@ class RendererProcessDeathInstrumentationTest {
             val rendererPid = awaitRendererPid(instrumentation, context.packageName)
             assertNotEquals("Renderer must run in a separate process", Process.myPid(), rendererPid)
 
+            val rendererUidOutput = executeShellCommand(
+                instrumentation,
+                "awk '/^Uid:/ { print \\$2; exit }' /proc/$rendererPid/status"
+            )
+            val rendererUid = rendererUidOutput.trim().toIntOrNull()
+                ?: throw AssertionError("Unable to read isolated Renderer UID: $rendererUidOutput")
+            assertNotEquals(
+                "Renderer must run under an isolated UID",
+                Process.myUid(),
+                rendererUid
+            )
+
             val killOutput = executeShellCommand(
                 instrumentation,
                 "kill -9 $rendererPid; kill_status=$?; echo KILL_EXIT_CODE=$kill_status"
