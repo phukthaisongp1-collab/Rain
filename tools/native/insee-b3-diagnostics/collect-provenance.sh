@@ -28,7 +28,7 @@ while IFS= read -r -d '' notice_file; do
   mkdir -p "$(dirname "$destination")"
   cp -p "$notice_file" "$destination"
 done < <(
-  find "$NDK" -type f \\( -iname "license*" -o -iname "notice*" -o -iname "copyright*" \\) -print0
+  find "$NDK" -type f \( -iname "license*" -o -iname "notice*" -o -iname "copyright*" \) -print0
 )
 find "$EVIDENCE/ndk-notices" -type f -print0 | sort -z | xargs -0 -r sha256sum > "$EVIDENCE/ndk-license-notice-hashes.txt"
 test -s "$EVIDENCE/ndk-license-notice-hashes.txt"
