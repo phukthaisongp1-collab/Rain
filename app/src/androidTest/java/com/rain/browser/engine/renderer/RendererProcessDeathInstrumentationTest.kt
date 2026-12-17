@@ -141,11 +141,12 @@ class RendererProcessDeathInstrumentationTest {
                         (processLineIndex + 2).coerceAtMost(dumpLines.size)
                     )
                     .joinToString("\n")
-                val marker = ":$processName/"
-                val pidFromDump = processLine.substringBefore(marker)
-                    .trim()
-                    .split(Regex("\\s+"))
-                    .lastOrNull()
+                val pidFromDump = Regex(
+                    """ProcessRecord\\{[^}]*\\s(\\d+):${Regex.escape(processName)}(?=[:/])"""
+                )
+                    .find(processLine)
+                    ?.groupValues
+                    ?.getOrNull(1)
                     ?.toIntOrNull()
                 val uidFromDump = Regex("""\bUID\s+(\d+)\b""")
                     .find(matchingDumpLines)
