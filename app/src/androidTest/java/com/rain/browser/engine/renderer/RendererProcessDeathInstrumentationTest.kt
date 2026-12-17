@@ -54,11 +54,6 @@ class RendererProcessDeathInstrumentationTest {
                 Process.myUid(),
                 rendererUid
             )
-            assertNotEquals(
-                "Renderer must run under an isolated UID",
-                Process.myUid(),
-                rendererUid
-            )
 
             val killOutput = executeShellCommand(
                 instrumentation,
@@ -106,10 +101,9 @@ class RendererProcessDeathInstrumentationTest {
         packageName: String
     ): RendererProcessInfo {
         val processName = "$packageName:renderer"
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
         var matchingDumpLines = ""
 
-        while (System.nanoTime() < deadline) {
+        repeat(5) {
             val pidOutput = executeShellCommand(instrumentation, "pidof $processName")
             val pidFromPidof = pidOutput.trim()
                 .split(Regex("\\s+"))
@@ -142,7 +136,10 @@ class RendererProcessDeathInstrumentationTest {
             if (processLineIndex >= 0) {
                 val processLine = dumpLines[processLineIndex]
                 matchingDumpLines = dumpLines
-                    .subList((processLineIndex - 1).coerceAtLeast(0), (processLineIndex + 2).coerceAtMost(dumpLines.size))
+                    .subList(
+                        (processLineIndex - 1).coerceAtLeast(0),
+                        (processLineIndex + 2).coerceAtMost(dumpLines.size)
+                    )
                     .joinToString("\\n")
                 val marker = ":$processName/"
                 val pidFromDump = processLine.substringBefore(marker)
@@ -155,16 +152,14 @@ class RendererProcessDeathInstrumentationTest {
                     ?.groupValues
                     ?.getOrNull(1)
                     ?.toIntOrNull()
-                if (pidFromDump != null && pidFromDump > 0 && uidFromDump != null) {
-                    return RendererProcessInfo(pidFromDump, uidFromDump)
-                }
                 if (pidFromDump != null && pidFromDump > 0) {
-                    val uid = readProcessUid(instrumentation, pidFromDump, processName)
+                    val uid = uidFromDump ?: readProcessUid(instrumentation, pidFromDump, processName)
                     if (uid != null) return RendererProcessInfo(pidFromDump, uid)
                 }
             }
-            Thread.sleep(100)
+            Thread.sleep(250)
         }
+
         throw AssertionError(
             "Unable to resolve isolated Renderer PID/UID from pidof, ps or dumpsys. " +
                 "Matching dumpsys lines: $matchingDumpLines"
@@ -184,12 +179,12 @@ class RendererProcessDeathInstrumentationTest {
         if (uidFromProc != null) return uidFromProc
 
         val activityDump = executeShellCommand(instrumentation, "dumpsys activity processes")
-        val processLineIndex = activityDump.lineSequence().indexOfFirst { it.contains(processName) }
+        val dumpLines = activityDump.lineSequence().toList()
+        val processLineIndex = dumpLines.indexOfFirst { it.contains(processName) }
         if (processLineIndex < 0) return null
-        val lines = activityDump.lines()
-        val relevant = lines.subList(
+        val relevant = dumpLines.subList(
             (processLineIndex - 1).coerceAtLeast(0),
-            (processLineIndex + 2).coerceAtMost(lines.size)
+            (processLineIndex + 2).coerceAtMost(dumpLines.size)
         ).joinToString("\\n")
         return Regex("""\\bUID\\s+(\\d+)\\b""")
             .find(relevant)
