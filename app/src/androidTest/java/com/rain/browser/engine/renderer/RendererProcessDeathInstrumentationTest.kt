@@ -142,7 +142,7 @@ class RendererProcessDeathInstrumentationTest {
                     )
                     .joinToString("\n")
                 val pidFromDump = Regex(
-                    """ProcessRecord\\{[^}]*\\s(\\d+):${Regex.escape(processName)}(?=[:/])"""
+                    """ProcessRecord\{[^}]*\s(\d+):${Regex.escape(processName)}(?=[:/])"""
                 )
                     .find(processLine)
                     ?.groupValues
