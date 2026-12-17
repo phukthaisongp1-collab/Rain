@@ -50,7 +50,7 @@ class RendererProcessDeathInstrumentationTest {
 
             val rendererUidOutput = executeShellCommand(
                 instrumentation,
-                "awk '/^Uid:/ { print \\$2; exit }' /proc/$rendererPid/status"
+                "awk '/^Uid:/ { print \$2; exit }' /proc/$rendererPid/status"
             )
             val rendererUid = rendererUidOutput.trim().toIntOrNull()
                 ?: throw AssertionError("Unable to read isolated Renderer UID: $rendererUidOutput")
