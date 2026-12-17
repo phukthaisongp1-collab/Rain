@@ -21,10 +21,16 @@ git -C "$MOZ_SRC" rev-parse "$MOZILLA_REVISION" > "$EVIDENCE/mozilla-source-revi
 test -s "$EVIDENCE/mozilla-license.html"
 test -s "$EVIDENCE/mozilla-sbom.cdx.json"
 test -s "$EVIDENCE/mozilla-build-tooling-sbom.cdx.json"
-find "$NDK" -type f -iname "license*" -print0 > "$RUNNER_TEMP/ndk-notices"
-find "$NDK" -type f -iname "notice*" -print0 >> "$RUNNER_TEMP/ndk-notices"
-find "$NDK" -type f -iname "copyright*" -print0 >> "$RUNNER_TEMP/ndk-notices"
-sort -zu "$RUNNER_TEMP/ndk-notices" | xargs -0 -r sha256sum > "$EVIDENCE/ndk-license-notice-hashes.txt"
+mkdir -p "$EVIDENCE/ndk-notices"
+while IFS= read -r -d '' notice_file; do
+  relative_path="${notice_file#"$NDK"/}"
+  destination="$EVIDENCE/ndk-notices/$relative_path"
+  mkdir -p "$(dirname "$destination")"
+  cp -p "$notice_file" "$destination"
+done < <(
+  find "$NDK" -type f \\( -iname "license*" -o -iname "notice*" -o -iname "copyright*" \\) -print0
+)
+find "$EVIDENCE/ndk-notices" -type f -print0 | sort -z | xargs -0 -r sha256sum > "$EVIDENCE/ndk-license-notice-hashes.txt"
 test -s "$EVIDENCE/ndk-license-notice-hashes.txt"
 LIBCXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 test -f "$LIBCXX"
@@ -76,7 +82,7 @@ for dependency_file in "$EVIDENCE"/*.dynamic-dependencies.txt; do
   needed="$(grep '(NEEDED)' "$dependency_file" | grep -oE '\[[^]]+\]' | tr -d '[]' | paste -sd ';' - || true)"
   echo "ELF_NEEDED_DEPENDENCIES_${dependency_name}=${needed:-none}" | tee -a "$EVIDENCE/elf-dependency-summary.txt"
 done
-sha256sum "$EVIDENCE"/* > "$EVIDENCE/evidence-sha256.txt"
+find "$EVIDENCE" -type f ! -name "evidence-sha256.txt" -print0 | sort -z | xargs -0 -r sha256sum > "$EVIDENCE/evidence-sha256.txt"
 cat "$EVIDENCE/sbom-summary.txt" | tee -a "$GITHUB_STEP_SUMMARY"
 echo "PROVENANCE_EVIDENCE_GENERATION=PASS" | tee -a "$GITHUB_STEP_SUMMARY"
 echo "BINARY_UPLOAD=DISABLED; EVIDENCE_RETENTION=EPHEMERAL_RUNNER_ONLY" | tee -a "$GITHUB_STEP_SUMMARY"
