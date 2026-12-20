@@ -66,6 +66,7 @@ class RendererSupervisor(
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            lifecycleDiag("onServiceConnected", "component=$name binderPresent=${binder != null}")
             serviceMessenger = binder?.let(::Messenger)
             if (serviceMessenger == null) {
                 fail("INVALID_RENDERER_BINDER")
@@ -75,6 +76,7 @@ class RendererSupervisor(
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            lifecycleDiag("onServiceDisconnected", "component=$name")
             serviceMessenger = null
             isReady = false
             if (!isClosed) {
@@ -84,6 +86,7 @@ class RendererSupervisor(
         }
 
         override fun onBindingDied(name: ComponentName?) {
+            lifecycleDiag("onBindingDied", "component=$name apiLevel=${android.os.Build.VERSION.SDK_INT}")
             serviceMessenger = null
             isReady = false
             if (!isClosed) {
@@ -93,13 +96,18 @@ class RendererSupervisor(
         }
 
         override fun onNullBinding(name: ComponentName?) {
+            lifecycleDiag("onNullBinding", "component=$name")
             fail("RENDERER_NULL_BINDING")
         }
     }
 
     fun bind(): Boolean {
         checkMainThread()
-        if (isClosed || isBound) return false
+        lifecycleDiag("bind_requested")
+        if (isClosed || isBound) {
+            lifecycleDiag("bind_skipped", "reason=closed_or_already_bound")
+            return false
+        }
         generation += 1L
         sessionId = UUID.randomUUID().toString()
         outboundSequence = 0L
@@ -108,8 +116,10 @@ class RendererSupervisor(
         val intent = Intent(appContext, RendererService::class.java)
         return try {
             isBound = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            lifecycleDiag("bindService_return", "result=$isBound")
             isBound
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            lifecycleDiag("bindService_security_exception", "error=${error.javaClass.simpleName}:${error.message}")
             fail("RENDERER_BIND_DENIED")
             false
         }
@@ -175,13 +185,17 @@ class RendererSupervisor(
     /** At most one explicit automatic recovery attempt is permitted for this supervisor instance. */
     fun restartWithinLimit(): Boolean {
         checkMainThread()
+        lifecycleDiag("restart_requested", "attempts=$restartAttempts max=${RendererProtocol.MAX_RESTART_ATTEMPTS}")
         if (isClosed || restartAttempts >= RendererProtocol.MAX_RESTART_ATTEMPTS) {
             listener.onUnavailable(generation, "RESTART_LIMIT_REACHED")
             return false
         }
         restartAttempts += 1
+        lifecycleDiag("restart_attempt", "attempts=$restartAttempts")
         unbindInternal()
-        return bind()
+        val rebound = bind()
+        lifecycleDiag("restart_bind_result", "result=$rebound attempts=$restartAttempts")
+        return rebound
     }
 
     override fun close() {
@@ -352,6 +366,14 @@ class RendererSupervisor(
         return true
     }
 
+    private fun lifecycleDiag(event: String, detail: String = "") {
+        diag(
+            "supervisor_event=$event timestamp_ms=${SystemClock.elapsedRealtime()} " +
+                "thread=${Thread.currentThread().name} generation=$generation bound=$isBound " +
+                "ready=$isReady closed=$isClosed $detail"
+        )
+    }
+
     private fun diag(message: String) {
         if (BuildConfig.RAIN_IPC_DIAGNOSTICS) Log.d(DIAGNOSTIC_TAG, message)
     }
@@ -413,6 +435,7 @@ class RendererSupervisor(
     }
 
     private fun unbindInternal() {
+        lifecycleDiag("unbind_requested")
         serviceMessenger = null
         isReady = false
         clearPendingRequests()
@@ -424,6 +447,7 @@ class RendererSupervisor(
             }
             isBound = false
         }
+        lifecycleDiag("unbind_complete")
     }
 
     companion object {
