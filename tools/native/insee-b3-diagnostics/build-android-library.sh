@@ -6,6 +6,7 @@ set -euo pipefail
 
 OBJDIR="${MOZ_OBJDIR:-${MOZ_SRC}/obj-rain-insee}"
 DIST_BIN="${OBJDIR}/dist/bin"
+JS_CONFDEFS="${OBJDIR}/js/src/js-confdefs.h"
 OUTPUT_DIR="${ARTIFACT_DIR:-${PWD}/artifacts/insee-b3-diagnostics}/android-jni"
 SOURCE_FILE="${PWD}/tools/native/insee-b3-diagnostics/insee_jni.cpp"
 NDK_HOST_TAG="${NDK_HOST_TAG:-linux-x86_64}"
@@ -27,6 +28,16 @@ if [[ ! -f "${SOURCE_FILE}" ]]; then
   echo "INSEE JNI source was not found: ${SOURCE_FILE}" >&2
   exit 2
 fi
+if [[ ! -s "${JS_CONFDEFS}" ]]; then
+  echo "Generated SpiderMonkey configuration header is missing: ${JS_CONFDEFS}" >&2
+  exit 2
+fi
+for required_define in XP_UNIX XP_LINUX ANDROID JS_STANDALONE MOZ_MEMORY; do
+  if ! grep -Eq "^#define ${required_define}([[:space:]]+1)?$" "${JS_CONFDEFS}"; then
+    echo "Expected Android SpiderMonkey configuration macro is missing: ${required_define}" >&2
+    exit 2
+  fi
+done
 
 shopt -s nullglob
 MOZJS_LIBRARIES=("${DIST_BIN}"/libmozjs-*.so)
@@ -53,6 +64,7 @@ mkdir -p "${OUTPUT_DIR}"
   --target=aarch64-linux-android26 \
   -shared -std=c++20 -O1 -g -fPIC -fvisibility=hidden -pthread \
   -I"${OBJDIR}/dist/include" \
+  -include "${JS_CONFDEFS}" \
   "${SOURCE_FILE}" "${MOZJS_LIBRARY}" "${MOZGLUE_LIBRARY}" \
   -Wl,-soname,libinsee_runtime.so \
   -Wl,-rpath-link,"${DIST_BIN}" -Wl,--no-undefined \
