@@ -7,11 +7,14 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.rain.browser.engine.renderer.diagnostic.N6RendererProcessDeathTestCommand
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +28,7 @@ class RendererProcessDeathInstrumentationTest {
         val readyGenerations = LinkedBlockingQueue<Long>()
         val pongGenerations = LinkedBlockingQueue<Long>()
         val unavailableReasons = LinkedBlockingQueue<String>()
+        val readyCallbackCount = AtomicInteger()
         logDeviceEnvironment(context.packageName)
         val processName = "${context.packageName}:renderer"
         var rendererPidForDiagnostics: Int? = null
@@ -32,6 +36,7 @@ class RendererProcessDeathInstrumentationTest {
             context,
             object : RendererListener {
                 override fun onReady(generation: Long) {
+                    readyCallbackCount.incrementAndGet()
                     Log.i(DIAGNOSTIC_TAG, "listener_callback=onReady timestamp_ms=${SystemClock.elapsedRealtime()} thread=${Thread.currentThread().name} generation=$generation")
                     readyGenerations.offer(generation)
                 }
@@ -78,7 +83,7 @@ class RendererProcessDeathInstrumentationTest {
                 ISOLATED_UID_PATTERN.matches(processInfo.user)
             )
 
-            val crashCommandSent = sendN6ProcessDeathCommand(supervisor)
+            val crashCommandSent = N6RendererProcessDeathTestCommand.send(supervisor)
             Log.i(
                 DIAGNOSTIC_TAG,
                 "renderer_test_process_death_command_sent=$crashCommandSent targetPid=$rendererPid"
@@ -89,7 +94,7 @@ class RendererProcessDeathInstrumentationTest {
             )
 
             logProcessSnapshot(instrumentation, processName, rendererPid, "immediately_after_kill")
-            val oldPidGone = awaitRendererProcessExit(instrumentation, processName, rendererPid)
+            val oldPidGone = awaitRendererProcessExit(instrumentation, processName, rendererPid, rendererUid)
             logProcessSnapshot(instrumentation, processName, rendererPid, "after_kill_wait")
             runCatching { dumpRelevantLogcat(instrumentation, processName) }
                 .onFailure { error -> Log.e(DIAGNOSTIC_TAG, "post_kill_logcat_capture_failed error=${error.message}") }
@@ -105,6 +110,7 @@ class RendererProcessDeathInstrumentationTest {
                         "unavailable=${unavailableReasons.toList()}"
                 )
             val recovered = awaitRendererProcessInfo(instrumentation, context.packageName)
+            rendererPidForDiagnostics = recovered.pid
             Log.i(
                 DIAGNOSTIC_TAG,
                 "recovered_renderer_identity oldPid=$rendererPid newPid=${recovered.pid} " +
@@ -138,6 +144,28 @@ class RendererProcessDeathInstrumentationTest {
                 unavailableReasons.contains("RENDERER_PROCESS_DIED") ||
                     unavailableReasons.contains("RENDERER_BINDING_DIED")
             )
+
+            logProcessSnapshot(instrumentation, processName, recovered.pid, "before_restart_limit_probe")
+            val secondCrashCommandSent = N6RendererProcessDeathTestCommand.send(supervisor)
+            assertTrue("Second isolated Renderer self-termination command was not sent", secondCrashCommandSent)
+            val recoveredPidGone = awaitRendererProcessExit(
+                instrumentation,
+                processName,
+                recovered.pid,
+                recovered.uid
+            )
+            logProcessSnapshot(instrumentation, processName, recovered.pid, "after_restart_limit_probe")
+            assertTrue("Second Renderer PID ${recovered.pid} remained alive after self-termination", recoveredPidGone)
+            assertTrue(
+                "Supervisor did not report the configured restart limit",
+                awaitUnavailableReason(unavailableReasons, "RESTART_LIMIT_REACHED", 10_000L)
+            )
+            assertNull(
+                "Supervisor unexpectedly created a third Renderer generation",
+                readyGenerations.poll(2, TimeUnit.SECONDS)
+            )
+            assertEquals("Duplicate or unexpected Renderer ready callbacks were observed", 2, readyCallbackCount.get())
+            assertTrue("Unexpected stale PONG callback after the second process death", pongGenerations.isEmpty())
         } finally {
             rendererPidForDiagnostics?.let { pid ->
                 runCatching {
@@ -161,20 +189,93 @@ class RendererProcessDeathInstrumentationTest {
         }
     }
 
-    private fun sendN6ProcessDeathCommand(supervisor: RendererSupervisor): Boolean {
-        val sendMethod = RendererSupervisor::class.java.getDeclaredMethod(
-            "send",
-            RendererMessageType::class.java,
-            String::class.java,
-            ByteArray::class.java
+    @Test
+    fun isolatedRendererCrashTriggersBinderDeathAndAutomaticRebind() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val readyGenerations = LinkedBlockingQueue<Long>()
+        val pongGenerations = LinkedBlockingQueue<Long>()
+        val unavailableReasons = LinkedBlockingQueue<String>()
+        val processName = "${context.packageName}:renderer"
+        var rendererPidForDiagnostics: Int? = null
+        var rendererUidForDiagnostics: Int? = null
+        val supervisor = RendererSupervisor(
+            context,
+            object : RendererListener {
+                override fun onReady(generation: Long) {
+                    readyGenerations.offer(generation)
+                    Log.i(DIAGNOSTIC_TAG, "crash_test_onReady generation=$generation")
+                }
+
+                override fun onPong(generation: Long) {
+                    pongGenerations.offer(generation)
+                }
+
+                override fun onUnavailable(generation: Long, reason: String) {
+                    unavailableReasons.offer(reason)
+                    Log.i(DIAGNOSTIC_TAG, "crash_test_onUnavailable generation=$generation reason=$reason")
+                }
+            }
         )
-        sendMethod.isAccessible = true
-        return sendMethod.invoke(
-            supervisor,
-            RendererMessageType.PING,
-            "n6-process-death-${java.util.UUID.randomUUID()}",
-            N6RendererProcessDeathTestCommand.PAYLOAD.toByteArray(Charsets.UTF_8)
-        ) as? Boolean ?: false
+
+        instrumentation.runOnMainSync {
+            assertTrue("Initial Renderer bind failed for Binder-death test", supervisor.bind())
+        }
+        try {
+            val firstGeneration = readyGenerations.poll(15, TimeUnit.SECONDS)
+                ?: throw AssertionError("Initial Renderer handshake timed out for Binder-death test")
+            val firstProcess = awaitRendererProcessInfo(instrumentation, context.packageName)
+            rendererPidForDiagnostics = firstProcess.pid
+            rendererUidForDiagnostics = firstProcess.uid
+            assertNotEquals("Renderer must remain isolated before crash", Process.myUid(), firstProcess.uid)
+            assertTrue("Renderer UID is not isolated: ${firstProcess.user}", ISOLATED_UID_PATTERN.matches(firstProcess.user))
+            logProcessSnapshot(instrumentation, processName, firstProcess.pid, "before_debug_crash")
+
+            assertTrue(
+                "N6 debug crash command was not sent",
+                N6RendererProcessDeathTestCommand.send(
+                    supervisor,
+                    N6RendererProcessDeathTestCommand.CRASH_PAYLOAD
+                )
+            )
+            assertTrue(
+                "Uncaught Renderer crash did not remove the old isolated PID",
+                awaitRendererProcessExit(instrumentation, processName, firstProcess.pid, firstProcess.uid)
+            )
+            logProcessSnapshot(instrumentation, processName, firstProcess.pid, "after_debug_crash")
+            assertTrue(
+                "Host did not receive Binder/process death callback",
+                awaitUnavailableReason(unavailableReasons, "RENDERER_PROCESS_DIED", 10_000L) ||
+                    unavailableReasons.contains("RENDERER_BINDING_DIED")
+            )
+
+            val recoveredGeneration = readyGenerations.poll(20, TimeUnit.SECONDS)
+                ?: throw AssertionError("Supervisor did not rebind after the debug Renderer crash")
+            val recovered = awaitRendererProcessInfo(instrumentation, context.packageName)
+            rendererPidForDiagnostics = recovered.pid
+            rendererUidForDiagnostics = recovered.uid
+            assertNotEquals("Crash recovery must create a new Renderer PID", firstProcess.pid, recovered.pid)
+            assertNotEquals("Recovered Renderer must remain isolated", Process.myUid(), recovered.uid)
+            assertTrue("Recovered Renderer UID is not isolated: ${recovered.user}", ISOLATED_UID_PATTERN.matches(recovered.user))
+            assertEquals("Crash recovery must advance generation exactly once", firstGeneration + 1L, recoveredGeneration)
+            instrumentation.runOnMainSync {
+                assertTrue("Recovered Renderer did not accept PING after Binder death", supervisor.ping())
+            }
+            val pongGeneration = pongGenerations.poll(10, TimeUnit.SECONDS)
+                ?: throw AssertionError("Recovered Renderer did not answer PING after Binder death")
+            assertEquals("PING response came from stale generation", recoveredGeneration, pongGeneration)
+        } finally {
+            rendererPidForDiagnostics?.let { pid ->
+                runCatching {
+                    logProcessSnapshot(instrumentation, processName, pid, "crash_test_finally")
+                }.onFailure { error ->
+                    Log.e(DIAGNOSTIC_TAG, "crash_test_final_snapshot_failed error=${error.message}")
+                }
+            }
+            runCatching { dumpRelevantLogcat(instrumentation, processName) }
+                .onFailure { error -> Log.e(DIAGNOSTIC_TAG, "crash_test_logcat_failed error=${error.message}") }
+            instrumentation.runOnMainSync { supervisor.close() }
+        }
     }
 
     private fun awaitRendererProcessInfo(
@@ -334,22 +435,56 @@ class RendererProcessDeathInstrumentationTest {
     private fun awaitRendererProcessExit(
         instrumentation: android.app.Instrumentation,
         processName: String,
-        pid: Int
+        pid: Int,
+        uid: Int
     ): Boolean {
         repeat(PROCESS_EXIT_ATTEMPTS) { attempt ->
             val result = executeShellCommandResult(
                 instrumentation,
                 "ps -A -o PID,UID,USER,NAME"
             )
-            val info = parseRendererProcessInfo(result.stdout, processName)
-            val pidStillPresent = info?.pid == pid
+            if (result.exitCode != 0) {
+                throw AssertionError(
+                    "Unable to verify Renderer PID exit: ps exitCode=${result.exitCode} " +
+                        "stderr=${compact(result.stderr)}"
+                )
+            }
+            val header = result.stdout.lineSequence().firstOrNull()?.trim()?.split(Regex("\\s+"))
+                ?: throw AssertionError("ps returned no header while verifying Renderer PID exit")
+            if (!header.containsAll(listOf("PID", "UID", "USER", "NAME"))) {
+                throw AssertionError("ps returned an unexpected header: ${compact(result.stdout)}")
+            }
+            val matchingRow = result.stdout.lineSequence().drop(1).firstOrNull { line ->
+                val columns = line.trim().split(Regex("\\s+"))
+                val rowPid = columns.getOrNull(0)?.toIntOrNull()
+                val rowUid = columns.getOrNull(1)?.toIntOrNull()
+                val rowName = columns.drop(3).joinToString(" ")
+                rowPid == pid && rowUid == uid &&
+                    (rowName == processName || rowName.startsWith("$processName:"))
+            }
+            val pidStillPresent = matchingRow != null
             Log.i(
                 DIAGNOSTIC_TAG,
-                "old_pid_poll attempt=${attempt + 1} pid=$pid stillPresent=$pidStillPresent " +
-                    "exitCode=${result.exitCode} match=$info ps=${compact(result.stdout)} stderr=${compact(result.stderr)}"
+                "old_pid_poll attempt=${attempt + 1} pid=$pid uid=$uid stillPresent=$pidStillPresent " +
+                    "processName=$processName row=${compact(matchingRow.orEmpty())} " +
+                    "exitCode=${result.exitCode} stderr=${compact(result.stderr)}"
             )
             if (!pidStillPresent) return true
             Thread.sleep(PROCESS_EXIT_INTERVAL_MS)
+        }
+        return false
+    }
+
+    private fun awaitUnavailableReason(
+        reasons: LinkedBlockingQueue<String>,
+        expected: String,
+        timeoutMs: Long
+    ): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
+            val reason = reasons.poll(remaining.coerceAtMost(250L), TimeUnit.MILLISECONDS)
+            if (reason == expected) return true
         }
         return false
     }

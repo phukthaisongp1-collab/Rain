@@ -66,7 +66,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest --dry-run
 
       - name: Run SINGTO unit tests and assemble Debug targets
-        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest --tests "com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizerTest" --tests "com.rain.browser.engine.renderer.RendererDisplayListCodecTest" --tests "com.rain.browser.engine.renderer.RendererSupervisorStateMachineTest" :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Assemble N6 Diagnostic targets
         run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest

@@ -12,6 +12,7 @@ import android.widget.TextView
 import com.rain.browser.engine.renderer.RendererFrameEnvelope
 import com.rain.browser.engine.renderer.RendererListener
 import com.rain.browser.engine.renderer.RendererSupervisor
+import com.rain.browser.engine.renderer.diagnostic.N6RendererProcessDeathTestCommand
 import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.RasterRect
 import com.rain.browser.engine.renderer.singto.RgbaColor
@@ -37,6 +38,11 @@ class N6DiagnosticActivity : Activity() {
     private var iteration = 0
     private var previousSequence = 0L
     private var active = false
+    private var initialGeneration: Long? = null
+    private var expectedRebind = false
+    private var expectedPingGeneration: Long? = null
+    private var awaitingRestartLimit = false
+    private var processDeathTimeout: Runnable? = null
     private val totalFrames = 30
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,13 +89,69 @@ class N6DiagnosticActivity : Activity() {
 
         val listener = object : RendererListener {
             override fun onReady(generation: Long) {
-                append("PASS: isolated Renderer handshake (generation=$generation)")
-                renderNextFrame()
+                val firstGeneration = initialGeneration
+                if (firstGeneration == null) {
+                    initialGeneration = generation
+                    append("PASS: isolated Renderer handshake (generation=$generation)")
+                    renderNextFrame()
+                    return
+                }
+
+                if (!expectedRebind) {
+                    fail("Unexpected duplicate Renderer ready callback (generation=$generation)")
+                    return
+                }
+                clearProcessDeathTimeout()
+                expectedRebind = false
+                val expectedGeneration = firstGeneration + 1L
+                if (generation != expectedGeneration) {
+                    fail("Renderer generation mismatch after process death: expected=$expectedGeneration actual=$generation")
+                    return
+                }
+                append("PASS: automatic Renderer rebind (generation=$generation)")
+                expectedPingGeneration = generation
+                if (supervisor?.ping() != true) {
+                    fail("Recovered Renderer rejected PING")
+                }
             }
 
-            override fun onPong(generation: Long) = Unit
+            override fun onPong(generation: Long) {
+                val expectedGeneration = expectedPingGeneration ?: return
+                if (generation != expectedGeneration) {
+                    fail("PING response came from stale generation: expected=$expectedGeneration actual=$generation")
+                    return
+                }
+                expectedPingGeneration = null
+                append("PASS: PING after automatic rebind (generation=$generation)")
+                awaitingRestartLimit = true
+                scheduleProcessDeathTimeout("Renderer restart-limit callback timed out")
+                val currentSupervisor = supervisor ?: run {
+                    fail("Renderer supervisor was released before restart-limit probe")
+                    return
+                }
+                if (!N6RendererProcessDeathTestCommand.send(currentSupervisor)) {
+                    fail("Second isolated Renderer process-death command was not sent")
+                }
+            }
 
             override fun onUnavailable(generation: Long, reason: String) {
+                if (expectedRebind &&
+                    (reason == "RENDERER_PROCESS_DIED" || reason == "RENDERER_BINDING_DIED")
+                ) {
+                    append("PASS: isolated Renderer death callback ($reason)")
+                    scheduleProcessDeathTimeout("Renderer did not automatically rebind")
+                    return
+                }
+                if (awaitingRestartLimit && reason == "RENDERER_PROCESS_DIED") {
+                    append("PASS: second isolated Renderer death observed")
+                    return
+                }
+                if (awaitingRestartLimit && reason == "RESTART_LIMIT_REACHED") {
+                    clearProcessDeathTimeout()
+                    append("PASS: automatic restart stayed within configured limit")
+                    finish("PASS")
+                    return
+                }
                 fail("Renderer unavailable: $reason")
             }
 
@@ -135,8 +197,16 @@ class N6DiagnosticActivity : Activity() {
         if (iteration >= totalFrames) {
             append("PASS: $totalFrames PFD frame transfers across alternating viewport sizes")
             append("PASS: frame metadata, RGBA pixel bytes, and monotonically increasing sequence")
-            append("NOTE: cancellation/process-death/leak profiling remain outside this standalone run.")
-            finish("PASS")
+            append("Starting isolated Renderer process-death / automatic-rebind probe…")
+            expectedRebind = true
+            scheduleProcessDeathTimeout("Renderer process-death callback timed out")
+            val currentSupervisor = supervisor ?: run {
+                fail("Renderer supervisor is unavailable for process-death probe")
+                return
+            }
+            if (!N6RendererProcessDeathTestCommand.send(currentSupervisor)) {
+                fail("N6 diagnostic process-death command was not sent")
+            }
             return
         }
 
@@ -185,6 +255,20 @@ class N6DiagnosticActivity : Activity() {
         renderNextFrame()
     }
 
+    private fun scheduleProcessDeathTimeout(message: String) {
+        clearProcessDeathTimeout()
+        val timeout = Runnable {
+            if (active) fail(message)
+        }
+        processDeathTimeout = timeout
+        mainHandler.postDelayed(timeout, 15_000L)
+    }
+
+    private fun clearProcessDeathTimeout() {
+        processDeathTimeout?.let(mainHandler::removeCallbacks)
+        processDeathTimeout = null
+    }
+
     private fun append(message: String) {
         statusView.append("\n$message")
         resultScrollView.post { resultScrollView.fullScroll(ScrollView.FOCUS_DOWN) }
@@ -197,6 +281,7 @@ class N6DiagnosticActivity : Activity() {
     }
 
     private fun finish(result: String) {
+        clearProcessDeathTimeout()
         active = false
         supervisor?.close()
         supervisor = null
@@ -206,6 +291,7 @@ class N6DiagnosticActivity : Activity() {
     }
 
     override fun onDestroy() {
+        clearProcessDeathTimeout()
         active = false
         supervisor?.close()
         supervisor = null

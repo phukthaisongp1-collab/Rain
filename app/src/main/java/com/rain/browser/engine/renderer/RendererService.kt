@@ -145,6 +145,14 @@ class RendererService : Service() {
             handler.invoke(null, envelope) as? Boolean ?: false
         } catch (_: ClassNotFoundException) {
             false
+        } catch (error: java.lang.reflect.InvocationTargetException) {
+            val cause = error.targetException
+            diag("n6_diagnostic_command_failed type=${cause.javaClass.simpleName}")
+            when (cause) {
+                is RuntimeException -> throw cause
+                is Error -> throw cause
+                else -> throw IllegalStateException("N6 diagnostic command failed", cause)
+            }
         } catch (error: ReflectiveOperationException) {
             diag("n6_diagnostic_command_dispatch_failed type=${error.javaClass.simpleName}")
             false

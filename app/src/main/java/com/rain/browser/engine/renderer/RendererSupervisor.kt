@@ -18,6 +18,20 @@ import com.rain.browser.engine.renderer.singto.DisplayList
 import java.io.Closeable
 import java.util.UUID
 
+internal interface RendererServiceBinding {
+    fun bind(context: Context, intent: Intent, connection: ServiceConnection): Boolean
+    fun unbind(context: Context, connection: ServiceConnection)
+}
+
+private object AndroidRendererServiceBinding : RendererServiceBinding {
+    override fun bind(context: Context, intent: Intent, connection: ServiceConnection): Boolean =
+        context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+
+    override fun unbind(context: Context, connection: ServiceConnection) {
+        context.unbindService(connection)
+    }
+}
+
 interface RendererListener {
     fun onReady(generation: Long)
     fun onPong(generation: Long)
@@ -43,6 +57,15 @@ class RendererSupervisor(
     context: Context,
     private val listener: RendererListener
 ) : Closeable {
+    internal constructor(
+        context: Context,
+        listener: RendererListener,
+        serviceBinding: RendererServiceBinding
+    ) : this(context, listener) {
+        this.serviceBinding = serviceBinding
+    }
+
+    private var serviceBinding: RendererServiceBinding = AndroidRendererServiceBinding
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val inboundGuard = RendererSessionGuard()
@@ -115,7 +138,7 @@ class RendererSupervisor(
         isReady = false
         val intent = Intent(appContext, RendererService::class.java)
         return try {
-            isBound = appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            isBound = serviceBinding.bind(appContext, intent, connection)
             lifecycleDiag("bindService_return", "result=$isBound")
             isBound
         } catch (error: SecurityException) {
@@ -441,7 +464,7 @@ class RendererSupervisor(
         clearPendingRequests()
         if (isBound) {
             try {
-                appContext.unbindService(connection)
+                serviceBinding.unbind(appContext, connection)
             } catch (_: IllegalArgumentException) {
                 // Already unbound by Android after process death.
             }
