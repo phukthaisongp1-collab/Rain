@@ -954,3 +954,60 @@ On resume, first re-check PR #115 and artifact availability, then test only the 
 The Owner has resumed RAIN development from the pause checkpoint. Browser work is **ACTIVE at B3**, not restarted from B0/B1/B2. Section 19 remains the historical pause record; the current verified PR/CI continuation, process-death blocker, N6 artifact identities and next execution order are maintained in [09_STATUS.md §20](09_STATUS.md).
 
 **B3 remains NOT ACCEPTED; B4 remains BLOCKED.** PRs #114–#117 remain Draft / Open / Unmerged. The latest PR #117 Run #96 failed in instrumentation shell diagnostics before establishing an actual Renderer process kill/rebind. Do not infer a production Supervisor defect or acceptance result from that run. Preserve all security, process-isolation, PFD/Cancellation, physical-device, branch-history and release constraints recorded in this document.
+
+
+## 21. Renderer process lifecycle reference study — 2026-12-20
+
+**Onboarding baseline:** The 11 canonical documents in `00_MASTER_INDEX.md` were read from `main` at `6a01877f080da3f05a0ceffbb76ffcaa0e52f127` before this subsystem review.
+
+### 21.1 Reference archive identity
+
+| Archive | SHA-256 | Inspection boundary |
+|---|---|---|
+| `Firefox-Research-Full.zip` | `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1` | Decompiled APK classes/resources; static inspection only |
+| `RAIN-Research-Full.zip` | `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0` | Decompiled APK classes/resources; static inspection only |
+
+### 21.2 Firefox process and service lifecycle findings
+
+Inspected paths:
+
+- `Firefox-Research/Decompiled/sources/org/mozilla/gecko/process/GeckoProcessManager.java`
+- `Firefox-Research/Decompiled/sources/org/mozilla/gecko/process/ServiceAllocator.java`
+- `Firefox-Research/Decompiled/sources/org/mozilla/gecko/process/GeckoServiceChildProcess.java`
+- `Firefox-Research/Decompiled/sources/org/mozilla/gecko/process/GeckoChildProcessServices.java`
+- `Firefox-Research/Decompiled/resources/AndroidManifest.xml`
+
+Static observations:
+
+- `ServiceAllocator.InstanceInfo.Binding` treats connection callbacks as one-shot: it tracks whether connected/lost callbacks have already been delivered. On `onServiceDisconnected`, it unbinds the binding set, marks the instance defunct and releases the allocation instead of reusing the lost connection.
+- `GeckoProcessManager.ChildConnection` handles `DeadObjectException` during Binder connection/PID acquisition by unbinding and completing the pending connection result exceptionally.
+- `GeckoServiceChildProcess` has explicit service lifecycle states, returns its Binder from `onBind`, and terminates its child process during destruction.
+- The manifest declares dedicated Gecko child-process services, including isolated-process service declarations. This is an engine-owned process boundary rather than a WebView renderer callback.
+
+### 21.3 RAIN reference-app process recovery findings
+
+Inspected paths:
+
+- `RAIN-Research/Decompiled/sources/videoplayer/videodownloader/downloader/activity/BrowserActivity.java`
+- `RAIN-Research/Decompiled/sources/defpackage/te5.java`
+- `RAIN-Research/Decompiled/sources/defpackage/ug3.java`
+- `RAIN-Research/Decompiled/sources/defpackage/qg3.java`
+- `RAIN-Research/Decompiled/sources/defpackage/q42.java`
+- `RAIN-Research/Decompiled/resources/AndroidManifest.xml`
+
+Static observations:
+
+- The reference browser is based on Android WebView. Its app-specific WebView client `ug3` overrides `onRenderProcessGone`.
+- The recovery path is configuration-gated. When enabled, the callback logs the affected URL, posts a `q42` event when the renderer reports a crash, and returns the handled result. The BrowserActivity event handler then performs its cleanup path and starts `MainActivity`; this is an app-level browser restart path, not an isolated custom-renderer Binder rebind.
+- The inspected manifest shows a separate `:filedownloader` process for the download service, but no app-owned isolated renderer service comparable to Firefox's Gecko child-process services.
+
+### 21.4 RAIN-specific engineering decision
+
+The two applications provide different comparative patterns, not implementation source to copy:
+
+- Firefox demonstrates defunct-instance handling, callback deduplication and releasing a lost service allocation.
+- The RAIN reference demonstrates a WebView renderer-gone callback and a coarse browser restart fallback.
+- RAIN's custom SINGTO renderer must retain its own isolated service and Core/Renderer protocol. The accepted Supervisor approach is a distinct `ServiceConnection` per generation, generation/identity checks for callbacks, one connection-loss transition per generation, main-Handler unbind/rebind, and terminal unbind at the restart limit. Responses from older generations are discarded and any attached frame descriptor is closed.
+- No decompiled code, assets, binaries or dependencies were copied from either archive.
+
+**Evidence limitation:** Both archives are decompiled APK research material. These observations do not prove runtime behavior on Android 16, do not expose the complete native Gecko implementation, and do not establish the default value of the RAIN reference app's recovery flag. Runtime and acceptance evidence must come from RAIN's own tests and the Owner's device.

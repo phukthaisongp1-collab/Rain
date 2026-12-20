@@ -658,3 +658,54 @@ The Owner directed that RAIN reduce the **number of CI runs without reducing the
 - Record exact SHA and run/job evidence; CI PASS remains separate from product and physical-device acceptance.
 
 **Implementation boundary:** This change establishes the project operating standard and does not modify any workflow file, source code, PR state, branch protection, release workflow, signing, keystore, updater or artifact distribution. Existing workflow behavior remains unchanged. PR #117 and B3 acceptance status are unaffected.
+
+
+## 23. B3 process-death acceptance evidence refresh — 2026-12-20
+
+### 23.1 PR #117 implementation and exact-head CI
+
+- PR [#117](https://github.com/phukthaisongp1-collab/Rain/pull/117) remains **Draft / Open / Unmerged**.
+- Latest tested head: `3fbc83bea80c6f19dd3fca33bba1c53594eec403`.
+- Exact-head CI: [Run #50637090844](https://github.com/actions/runs/50637090844), conclusion **SUCCESS**.
+- The change set adds a generation-scoped Renderer connection, deduplicates connection-loss callbacks, ignores stale callbacks/responses, posts unbind/rebind through the main Handler, and unbinds the terminal connection when the configured restart limit is reached.
+- The process-death instrumentation now waits for the exact old PID and isolated UID to disappear, even when Android temporarily renames the dying process to `[RendererService]`. The restart-limit check also checks known renderer PIDs and ActivityManager process state.
+- The test-only process-death command implementation exists only in `debug` and `n6Diagnostic` source sets. The main service dispatcher is gated by both `BuildConfig.DEBUG` and `BuildConfig.RAIN_IPC_DIAGNOSTICS`; the release variant does not contain the command implementation.
+
+### 23.2 CI evidence — evidence class C (emulator/host)
+
+Run #50637090844 validated the exact head above:
+
+- JVM unit tests: 15 passed — `RendererSupervisorStateMachineTest` (1), `CpuSoftwareRasterizerTest` (10), and `RendererDisplayListCodecTest` (4).
+- Baseline Android instrumentation: 10 passed — PFD transport (5), Renderer IPC (1), Cancellation (1), process death/rebind (2), and descriptor leak (1).
+- Resize stress: 30 cycles passed.
+- Delayed-frame stress: 30 runs passed; all 30 expected `FRAME_BUSY` outcomes were observed and all 30 frames were released.
+- Process-death evidence: first isolated Renderer PID `3781` / UID `99001` / user `u0_i9001` was replaced by PID `4109` / UID `99002` / user `u0_i9002`; the generation advanced from 1 to 2 and PING/PONG worked after rebind. The test observed the dying PID under the temporary name `[RendererService]` and waited until the PID/UID row disappeared.
+- After the second process death, the configured restart limit was reached, the exact PID was reaped, no third generation was created, no Renderer process row or ActivityManager ProcessRecord remained, and no `REPLAYED_OR_OUT_OF_ORDER` / `INVALID_RENDERER_HANDSHAKE` event was observed.
+- Binder-crash rebind, PFD lifecycle, Cancellation and descriptor-leak checks passed.
+
+Artifacts:
+- Device-test APK bundle: artifact ID `17371131246`, digest `sha256:640f8c006a25171fa2bb6918dc94bc67e473917760ec22de6014ac4b4d1f8e10`, expires `2026-12-27T14:32:23Z`.
+- Test reports: artifact ID `17370797262`, digest `sha256:11028b59da6e4d012dd59cae344b54cf9d735cd168180d14b58045ee69dcefc0`, expires `2027-01-03T14:32:25Z`.
+- Diagnostic APK SHA-256: `514ea55827c276adff14eb9e7c403b2c510c0ad801f1e1ec5be6cafbed16619a`.
+
+This is CI/emulator evidence only. It does not replace physical-device acceptance on the Owner's TECNO LK7.
+
+### 23.3 INSEE and SINGTO native gate status
+
+- SINGTO native build/rasterizer evidence: PR #114 head `e0eef2abbc3ddfa75d6ce15f3e39b585af3d8e47`, Run [#49169486234](https://github.com/actions/runs/49169486234), SUCCESS.
+- INSEE build/provenance evidence: PR #112 head `1dd644e373081a886d9be353aa6f8c831ee0f450`, Run [#49941119803](https://github.com/actions/runs/49941119803), SUCCESS. The retained provenance archive SHA-256 is `38ee488467a20a8e7da4083fb90405deeb51f641abe167a21c85decc7d6b3b78`. It contains SBOM, license/notices, toolchain and ELF/dependency metadata, but no harness executable or runtime `.so` binaries. Therefore it does not establish INSEE Android runtime execution.
+
+### 23.4 Physical-device blockers and signing boundary
+
+- **N4 / INSEE:** physical Termux runtime remains **NOT RUN / BLOCKED**. The current provenance artifact contains no executable or matching runtime libraries. A binary diagnostic bundle must not be uploaded/transferred until the Owner explicitly approves after the existing license/provenance review.
+- **N6 / SINGTO:** emulator instrumentation is PASS; physical-device runtime remains **NOT RUN**. The currently installed diagnostic package is `com.rain.browser.n6test`, installed from the earlier Run #48 APK (SHA-256 `40aeaba9e36b40785a39b8628a42617debe97b4bc301d8d8e4053f359dc4ece1`, signing certificate SHA-256 `3d3a261cf4ec6103759535a04d1c092f203db6d0d593d3d807570dc120963916`). The Run #50637090844 APK uses the same package ID but a different signing certificate SHA-256 `58d33197cb970a1108c173825f92e57335ff5c7a67d8e680f77042a0303c558d`. It cannot update the installed diagnostic app without uninstalling, which is not permitted. No installation was attempted.
+- A safe physical N6 route requires separate Owner approval to use a stable **test-only** debug signing key and a new diagnostic package suffix such as `.n6test2`, allowing side-by-side installation without touching the official `com.rain.browser` package, production keystore or signing certificate.
+- **N9:** combined INSEE/SINGTO physical smoke test remains **NOT RUN** until N4 and N6 device tests are completed.
+
+### 23.5 Current phase decision
+
+- PR #117's process-death/rebind CI acceptance is PASS at evidence class C.
+- Overall B3 remains **NOT ACCEPTED / BLOCKED** by physical N4, N6 and N9 gates under `04_BROWSER.md §18.2`.
+- B4 remains BLOCKED. Do not begin B4 implementation before B3 acceptance.
+- PRs #112 and #114–#117 remain Draft / Open / Unmerged. No PR was merged, no Official APK was published, and no production signing, keystore, updater or release workflow was changed.
+- The renderer lifecycle reference-app study and archive checksums are recorded in `04_BROWSER.md §21`.
