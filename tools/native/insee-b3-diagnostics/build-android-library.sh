@@ -51,7 +51,7 @@ fi
 mkdir -p "${OUTPUT_DIR}"
 "${CLANGXX}" \
   --target=aarch64-linux-android26 \
-  -std=c++20 -O1 -g -fPIC -fvisibility=hidden -pthread \
+  -shared -std=c++20 -O1 -g -fPIC -fvisibility=hidden -pthread \
   -I"${OBJDIR}/dist/include" \
   "${SOURCE_FILE}" "${MOZJS_LIBRARY}" "${MOZGLUE_LIBRARY}" \
   -Wl,-soname,libinsee_runtime.so \
