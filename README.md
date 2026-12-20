@@ -9,6 +9,10 @@
 
 **กฎเอกสาร MAIN ONLY:** เอกสารโครงการฉบับจริงต้องอยู่บน Branch `main` เท่านั้น ห้ามสร้างชุดเอกสารซ้ำบน feature/documentation branches; Branch สำหรับพัฒนาโค้ดต้องลิงก์มายังเอกสารบน `main` ดูกฎฉบับเต็มใน [Owner Decisions](docs/RAIN_PROJECT/02_DECISIONS.md)
 
+## ข้อบังคับก่อนเริ่มงาน
+
+ผู้รับช่วงงานทุกคนต้องอ่านเอกสารโครงการ RAIN ทั้ง 11 ฉบับจาก `main` ให้ครบและเข้าใจ รวมถึงศึกษาชุดโค้ดแอปอ้างอิงทั้ง 2 ชุดที่ระบุใน [Browser Reference Study Policy](docs/RAIN_PROJECT/04_BROWSER.md) ก่อนเริ่มงานทุกครั้ง ห้ามเริ่มแก้ไขจากบริบทแชตหรือ branch เก่าเพียงอย่างเดียว ดูขั้นตอนและเกณฑ์ตรวจสอบใน [Owner Decisions](docs/RAIN_PROJECT/02_DECISIONS.md) และ [Quality](docs/RAIN_PROJECT/10_QUALITY.md)
+
 ## ข้อกำหนดที่ห้ามเปลี่ยนโดยไม่มีอนุมัติ
 
 - Application ID: `com.rain.browser`
