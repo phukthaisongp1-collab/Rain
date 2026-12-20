@@ -553,3 +553,36 @@ The Owner's Termux inspection establishes the following environment facts at the
 - Until physical execution is completed, B3-INSEE runtime cases remain NOT RUN/BLOCKED, the SIGSEGV root cause remains OPEN, and N4/N9 remain OPEN.
 
 Do not install tools or alter the pinned build/toolchain merely to work around the missing JSAPI dependency. Do not reduce existing quality, security, native or physical-device acceptance gates.
+
+## 19. Mandatory onboarding and reference-app investigation gate
+
+This gate applies to every new task, handover, resumed task and contributor before implementation or technical recommendations begin.
+
+### 19.1 Project-document comprehension
+- Read all 11 canonical project documents listed in `00_MASTER_INDEX.md` from the current `main` branch, in full.
+- Record the exact `main` commit SHA and confirm the current task/resume point in `09_STATUS.md`.
+- Identify the governing Owner decisions, relevant module ownership/contracts, roadmap dependencies, security/release constraints and acceptance criteria.
+- Do not treat chat summaries, old branches, old PR descriptions or stale handoff files as substitutes for current canonical documents.
+
+### 19.2 Required study of both reference applications
+- Study both `Firefox-Research-Full.zip` (`org.mozilla.firefox`) and `RAIN-Research-Full.zip` (`videoplayer.videodownloader.downloader`) as defined in `04_BROWSER.md §4`.
+- For a task involving a subsystem, inspect the corresponding code/decompiled paths in **both** archives before recommending or implementing a design/fix.
+- Record archive filename, available checksum/provenance, relevant paths/classes/methods, behavior inferred from static inspection, cross-app comparison, limitations and the resulting RAIN-specific decision.
+- If a reference app does not contain the relevant subsystem or the archive does not expose enough evidence, record that explicitly as `NOT FOUND` / `NOT VERIFIED`; do not infer behavior.
+
+### 19.3 Evidence limitations and prohibited conclusions
+- The two supplied archives are APK/decompiled inspection material, not original source repositories, complete Kotlin/Gradle projects or complete original test suites.
+- Static inspection does not prove runtime behavior, app behavior on current Android versions, or correctness of a proposed implementation.
+- Study does not authorize copying decompiled code, product assets/branding, dependencies or native binaries. Existing provenance, license, dependency-closure, security and Owner-approval gates remain unchanged.
+- Reference-app findings are comparative evidence only; the accepted RAIN architecture, Core boundaries, security policy and task acceptance criteria remain authoritative.
+
+### 19.4 Task-start evidence checklist
+A task may proceed to implementation only after its handoff/report records:
+1. All 11 canonical documents read and understood.
+2. Current `main` SHA and current status/resume point.
+3. Both reference archives inspected, with checksum/provenance where available.
+4. Relevant subsystem paths/classes from each archive and a comparison, or an explicit `NOT FOUND / NOT VERIFIED` explanation.
+5. Applicable RAIN spec, constraints, acceptance criteria and unresolved decisions.
+6. Any blocker that prevents the required inspection.
+
+If a required archive or project document cannot be accessed, mark the dependent work `BLOCKED` and notify the Owner. This gate adds no new feature scope and does not reduce or replace any existing quality, security, native or physical-device acceptance criterion.
