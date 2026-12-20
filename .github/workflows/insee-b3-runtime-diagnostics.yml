@@ -2,12 +2,20 @@ name: INSEE B3 Runtime Diagnostics
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     branches:
       - feature/browser-b3-foundation
+      - feature/browser-b3-insee-diagnostics
     paths:
       - tools/native/insee-b3-diagnostics/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
   workflow_dispatch:
+    inputs:
+      create_encrypted_bundle:
+        description: "Owner-authorized: create an age-encrypted INSEE N4 device bundle"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +27,7 @@ concurrency:
 jobs:
   insee-arm64-build:
     name: INSEE SpiderMonkey ARM64 diagnostic harness build
+    if: github.actor == 'phukthaisongp1-collab' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.user.login == 'phukthaisongp1-collab')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -316,6 +325,66 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Encrypt INSEE N4 device bundle for the device owner
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.actor == 'phukthaisongp1-collab' && github.event.pull_request.user.login == 'phukthaisongp1-collab' && contains(github.event.pull_request.labels.*.name, 'owner-approved-insee-device-bundle')) }}
+        shell: bash
+        env:
+          INSEE_AGE_RECIPIENT: ${{ vars.INSEE_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${INSEE_AGE_RECIPIENT}" ]]; then
+            echo "Repository variable INSEE_AGE_RECIPIENT is required; refusing to create a transferable bundle." >&2
+            exit 2
+          fi
+          if [[ ! "${INSEE_AGE_RECIPIENT}" =~ ^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$ ]]; then
+            echo "INSEE_AGE_RECIPIENT is not a valid age X25519 recipient." >&2
+            exit 2
+          fi
+
+          AGE_PACKAGE_VERSION="1.1.1-1ubuntu0.24.04.3"
+          sudo apt-get update
+          available_versions="$(apt-cache madison age | awk '{print $3}')"
+          if ! grep -Fxq "$AGE_PACKAGE_VERSION" <<< "$available_versions"; then
+            echo "Pinned age package version is unavailable: $AGE_PACKAGE_VERSION" >&2
+            printf '%s\n' "$available_versions" >&2
+            exit 2
+          fi
+          sudo apt-get install --yes "age=$AGE_PACKAGE_VERSION"
+          age --version | grep -F "v1.1.1"
+
+          shopt -s nullglob
+          mozjs_files=("$ARTIFACT_DIR"/libmozjs-*.so)
+          shopt -u nullglob
+          test "${#mozjs_files[@]}" -eq 1
+          test -s "$ARTIFACT_DIR/insee-b3-diagnostics"
+          test -s "$ARTIFACT_DIR/libmozglue.so"
+          test -s "$ARTIFACT_DIR/libc++_shared.so"
+          test -s "$ARTIFACT_DIR/sha256.txt"
+          test -s "$ARTIFACT_DIR/provenance/evidence-sha256.txt"
+
+          plain_archive="$RUNNER_TEMP/insee-n4-device-bundle.tar.gz"
+          encrypted_bundle="$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age"
+          (cd "$ARTIFACT_DIR" && tar -czf "$plain_archive" insee-b3-diagnostics libmozjs-*.so libmozglue.so libc++_shared.so sha256.txt elf-header.txt dynamic-section.txt provenance)
+          age --recipient "$INSEE_AGE_RECIPIENT" --output "$encrypted_bundle" "$plain_archive"
+          test -s "$encrypted_bundle"
+          sha256sum "$encrypted_bundle" > "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
+          rm -f "$plain_archive"
+          rm -f "$ARTIFACT_DIR/insee-b3-diagnostics" "$ARTIFACT_DIR"/libmozjs-*.so "$ARTIFACT_DIR/libmozglue.so" "$ARTIFACT_DIR/libc++_shared.so"
+          echo "ENCRYPTED_DEVICE_BUNDLE=CREATED"
+          echo "PLAINTEXT_BINARY_ARTIFACT=NOT_UPLOADED"
+          cat "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
+
+      - name: Retain encrypted INSEE N4 device bundle
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.actor == 'phukthaisongp1-collab' && github.event.pull_request.user.login == 'phukthaisongp1-collab' && contains(github.event.pull_request.labels.*.name, 'owner-approved-insee-device-bundle')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: insee-n4-encrypted-device-bundle
+          path: |
+            artifacts/insee-b3-diagnostics/insee-n4-device-bundle.tar.gz.age
+            artifacts/insee-b3-diagnostics/insee-n4-device-bundle.tar.gz.age.sha256
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Print diagnostic build evidence without publishing binaries
         shell: bash
         run: |
@@ -323,6 +392,7 @@ jobs:
           cat "$ARTIFACT_DIR/sha256.txt"
           cat "$ARTIFACT_DIR/elf-header.txt"
           cat "$ARTIFACT_DIR/dynamic-section.txt"
-          echo "BINARY_UPLOAD=DISABLED"
+          echo "PLAINTEXT_BINARY_UPLOAD=DISABLED"
+          echo "ENCRYPTED_DEVICE_BUNDLE=OWNER_DISPATCH_ONLY; AGE_RECIPIENT_REQUIRED"
           echo "RUNTIME_EXECUTION=NOT_RUN; physical Android ARM64 test required"
 
