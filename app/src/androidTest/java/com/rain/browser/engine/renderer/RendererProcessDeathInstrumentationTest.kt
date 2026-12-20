@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
-import android.os.UserHandle
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -189,7 +188,7 @@ class RendererProcessDeathInstrumentationTest {
                     return RendererProcessInfo(
                         pidFromPidof,
                         uid,
-                        UserHandle.formatUid(uid),
+                        readProcessUser(instrumentation, pidFromPidof) ?: "uid:$uid",
                         processName,
                         "pidof+/proc"
                     )
@@ -279,6 +278,28 @@ class RendererProcessDeathInstrumentationTest {
             val uid = columns.getOrNull(uidIndex)?.toIntOrNull() ?: return@firstNotNullOfOrNull null
             val user = columns.getOrNull(userIndex) ?: UserHandle.formatUid(uid)
             RendererProcessInfo(pid, uid, user, processName, "ps")
+        }
+    }
+
+    private fun readProcessUser(
+        instrumentation: android.app.Instrumentation,
+        pid: Int
+    ): String? {
+        val result = executeShellCommandResult(
+            instrumentation,
+            "ps -A -o PID,USER,NAME"
+        )
+        if (result.exitCode != 0) return null
+        val lines = result.stdout.lineSequence().toList()
+        val header = lines.firstOrNull()?.trim()?.split(Regex("\\\\s+")) ?: return null
+        val pidIndex = header.indexOf("PID")
+        val userIndex = header.indexOf("USER")
+        val nameIndex = header.indexOf("NAME")
+        if (pidIndex < 0 || userIndex < 0 || nameIndex < 0) return null
+        return lines.drop(1).firstNotNullOfOrNull { line ->
+            val columns = line.trim().split(Regex("\\\\s+"))
+            if (columns.getOrNull(pidIndex)?.toIntOrNull() != pid) return@firstNotNullOfOrNull null
+            columns.getOrNull(userIndex)
         }
     }
 
