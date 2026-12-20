@@ -759,3 +759,16 @@ No PR was merged, closed, retargeted or modified as part of this status refresh.
 ### 24.4 Preserved boundaries
 
 No official app uninstall/data clearing, production keystore/signing-certificate change, package-ID change, updater/release-workflow change, PR merge, force-push/reset, Official APK or release action is authorized by this diagnostic replacement decision. The existing CI quality standard and every B3/B6 acceptance requirement remain unchanged.
+
+
+## 25. Owner-approved phase test cadence — 2026-12-21
+
+The Owner approved a project-wide validation cadence change, documented authoritatively in `02_DECISIONS.md §8.4`, `01_PROJECT.md §8.4` and `10_QUALITY.md §20`.
+
+- Each Phase must complete its implementation before the consolidated validation cycle.
+- Every Phase must pass its required CI/build/static/unit/integration/instrumentation suites and Emulator validation before phase closeout.
+- Routine physical-device testing is deferred; mandatory device-specific cases are accumulated and executed during Final Integrated Acceptance after relevant implementations are integrated.
+- This changes execution timing only. It does not waive N4/N6/N9 or any other physical/native/security/performance criterion. Those remain OPEN / NOT RUN until actual device evidence passes.
+- Historical checkpoint statements in §§19–24 describe the decision and status at their recorded dates. Their routine per-Phase device-test timing is superseded by this Owner decision; historical results are not rewritten.
+
+**Current B3 status is not automatically promoted:** existing source/CI, Emulator, license/provenance and physical-device evidence must be reconciled against the new cadence. N4/N6/N9 remain open for final acceptance; B3 may close its phase-validation gate only after its required implementation, CI suites and Emulator validation pass on compatible exact heads. Do not infer B4 readiness solely from this policy update.

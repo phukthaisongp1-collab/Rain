@@ -621,3 +621,44 @@ A task may proceed to implementation only after its handoff/report records:
 6. Any blocker that prevents the required inspection.
 
 If a required archive or project document cannot be accessed, mark the dependent work `BLOCKED` and notify the Owner. This gate adds no new feature scope and does not reduce or replace any existing quality, security, native or physical-device acceptance criterion.
+
+
+## 20. Owner-approved phase validation cadence and final physical-device acceptance — 2026-12-21
+
+This section implements `02_DECISIONS.md §8.4`. It changes execution timing only; all existing test coverage, security controls, thresholds, Native Gates and Product Acceptance criteria remain mandatory.
+
+### 20.1 Required work sequence for every Phase
+
+1. Read canonical project documents and the Phase Spec; inspect the relevant subsystem in both required Android reference archives before implementation.
+2. Complete the Phase implementation as a coherent work unit. Do not trigger CI for every small edit unless a specific diagnostic, security or correctness need justifies an early run.
+3. Review the complete diff, interfaces, dependency boundaries, error handling, resource lifecycle, security and integration points.
+4. Once implementation is complete, run the required validation set in a consolidated cycle: build, static analysis/lint, unit, integration, instrumentation and all other suites required by the Phase Spec/workflows.
+5. Run Emulator validation in every Phase. Record emulator image/API/ABI/configuration, exact source SHA, commands/workflow/run/job IDs, logs, artifacts and per-criterion results.
+6. If a test fails, classify root cause, batch related corrections and rerun necessary checks. Before phase closeout, all required checks must pass on the final compatible SHA.
+7. Record physical-device-only cases as DEFERRED — FINAL INTEGRATED ACCEPTANCE, not PASS, with prerequisites, artifact/provenance needs and acceptance criteria.
+
+### 20.2 Emulator requirements
+
+- Emulator validation is mandatory for every Phase; CI build or JVM tests do not substitute for Emulator execution.
+- Record system image, Android API, ABI, configuration, exact tested SHA, test suite/command, result and retained logs/artifacts.
+- If required Emulator capability is unavailable, mark the case BLOCKED / NOT RUN; do not substitute another evidence class.
+- Emulator PASS proves only the behavior exercised in that configuration. It does not prove physical GPU/driver behavior, device-specific process/resource behavior, actual hardware performance or other unexercised characteristics.
+
+### 20.3 Physical-device testing is consolidated at the end
+
+- Do not perform routine physical-device testing during individual Phases. Execute mandatory physical-device cases together after relevant implementations are integrated, during Final Integrated Acceptance (currently B14 for Browser + Downloader).
+- Deferral is not waiver. Existing physical runtime, JNI/NDK, rendering/readback/PFD, lifecycle, network, storage, UI/touch, security, stability and performance criteria remain mandatory where applicable.
+- N4, N6 and N9 remain OPEN / NOT RUN until their exact final integrated tests pass on the actual Android device with complete evidence. Emulator, CI/host and Termux results cannot be relabeled as physical-device evidence.
+- Product Acceptance and Release remain blocked until required final physical-device tests, CI suites, Emulator regressions, security checks and Owner acceptance pass.
+- If a critical safety/correctness dependency cannot responsibly proceed without earlier device evidence, stop that dependency and request an explicit Owner decision.
+
+### 20.4 CI batching and closeout evidence
+
+- Follow §15.1: batch related implementation and test changes; retain existing workflow triggers and full required checks; do not remove tests, reduce coverage, weaken assertions/thresholds, suppress workflows or change release workflows.
+- Normal cadence is one complete validation cycle after each Phase implementation is ready, plus justified diagnostic reruns/corrections. Run count is an efficiency metric, never a pass criterion.
+- Phase closeout evidence includes final source SHA, branch/PR, CI workflow/run/job IDs and URLs, test scope, Emulator configuration/results, artifact hashes where relevant, deferred physical test register, limitations and blockers.
+- A Phase may be recorded as implementation-complete and phase-validation-passed only when required CI/test suites and Emulator checks pass. This does not imply final physical-device or Product Acceptance has passed.
+
+### 20.5 Relationship to earlier evidence matrices
+
+This Owner-approved cadence supersedes the execution timing in earlier per-Phase physical-device rows in §§16–18. Those rows remain catalogs of evidence types and mandatory physical test cases, but physical execution is deferred to Final Integrated Acceptance. No criterion is deleted or downgraded; historical results and historical pause records remain unchanged.

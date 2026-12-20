@@ -83,9 +83,10 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 1. STATIC / SOURCE: source inspection, formatting, lint, configuration และ license/provenance checks.
 2. CI / HOST: remote build, JVM/unit tests, host-side native compile/link และ automated tests ที่ไม่ต้องพึ่ง Android runtime.
 3. TERMUX / DEVICE: คำสั่งและ diagnostics ที่ทำงานบน Android เครื่องจริง.
-4. PHYSICAL RUNTIME: Android process, JNI/NDK, rendering/readback, lifecycle, network, storage, UI/touch และ behavior ที่ต้องพิสูจน์บนเครื่องจริง.
+4. EMULATOR RUNTIME: Android app/process behavior and Android-framework integration exercised on the approved emulator configuration. Emulator evidence is required for every Phase but cannot establish physical-device-specific behavior.
+5. PHYSICAL RUNTIME: Android process, JNI/NDK, rendering/readback, lifecycle, network, storage, UI/touch และ behavior ที่ต้องพิสูจน์บนเครื่องจริง; collect this evidence during Final Integrated Acceptance, not during individual Phases.
 
-ผลจากระดับหนึ่งห้ามนำไปอ้างแทนอีกระดับหนึ่ง เช่น CI build PASS ไม่ใช่ Android runtime PASS.
+ผลจากระดับหนึ่งห้ามนำไปอ้างแทนอีกระดับหนึ่ง เช่น CI build PASS ไม่ใช่ Android runtime PASS และ Emulator PASS ไม่ใช่ Physical Runtime PASS.
 
 ### 8.3 Artifact and native delivery control
 - Remote-built binaries/libraries ต้องมี provenance, license/notice closure และ artifact-handling approval ก่อนส่งออกจาก runner.
@@ -93,16 +94,16 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 - ก่อนทดสอบไฟล์บนโทรศัพท์ ต้องตรวจชื่อไฟล์, ABI, build/source identity และ SHA-256 ให้ตรงกับ build ที่ได้รับอนุมัติ.
 - หากไม่มี transfer path ที่ได้รับอนุมัติ ให้คงงานเป็น BLOCKED / NOT RUN และระบุ prerequisite; ห้ามสร้าง workaround ด้วยการลด gate.
 
-### 8.4 Phase planning rule
-ก่อนเริ่มแต่ละ Phase ให้ทำ execution checklist ที่ระบุ:
-- งานใดทำใน Termux, งานใดทำใน CI, งานใดต้องใช้ physical runtime.
-- Toolchain/SDK/NDK/ABI และ command ที่ pin หรือบันทึกได้.
-- Input/output และหลักฐานที่ต้องเก็บ.
-- Artifact/provenance/license/transfer requirements.
-- ข้อจำกัดที่ทำให้ test อาจ BLOCKED.
-- Acceptance criteria เดิมที่ต้องคงไว้.
+### 8.4 Phase planning and execution rule — Owner decision, 2026-12-21
+ก่อนเริ่มแต่ละ Phase ให้ทำ execution checklist ระบุ implementation scope, CI/host/static/unit/integration/instrumentation suites, Emulator tests, toolchain/SDK/NDK/ABI, commands, outputs/evidence, artifact provenance/license/transfer needs, blockers และ physical-device cases ที่ต้องเก็บไว้ทดสอบช่วงท้าย
 
-วางแผนละเอียดครั้งละหนึ่ง Phase ตาม progressive planning rule; ห้ามตีความข้อกำหนดนี้เป็นการอนุมัติเปลี่ยนลำดับหรือ scope ของ Roadmap.
+**Execution cadence:** ศึกษา Spec/เอกสาร/reference archives → พัฒนาโค้ดให้ครบทั้ง Phase → review diff/interfaces/security/integration → เมื่อโค้ดพร้อมให้รัน CI/test suites ที่จำเป็นและ Emulator validation ครบใน validation cycle ของ Phase → แก้ root cause และทดสอบซ้ำตามจำเป็นจนผ่านบน exact final SHA → บันทึกหลักฐานและปิด Phase
+
+Emulator validation เป็นข้อบังคับทุก Phase ต้องบันทึก image/API/ABI/configuration, exact SHA, test command/run, logs และผลรายเกณฑ์ หาก Emulator ไม่พร้อมให้ระบุ BLOCKED/NOT RUN ห้ามใช้ CI แทน Emulator
+
+ห้ามทดสอบบนโทรศัพท์จริงเป็นกิจวัตรระหว่าง Phase ให้รวบรวม mandatory physical-device tests ทุกระบบไว้ทำใน Final Integrated Acceptance หลัง implementation ที่เกี่ยวข้องรวมครบแล้ว การเลื่อนเวลาไม่ใช่การยกเว้น: ทุก physical/native/security/performance criterion ยังคง mandatory และต้องผ่านก่อน Product Acceptance/Release หากมี critical safety/correctness dependency ที่จำเป็นต้องพิสูจน์บนเครื่องจริงก่อน ให้หยุด dependency นั้นและขอ Owner decision
+
+ใช้การ batch ตาม `10_QUALITY.md §15.1`; ห้ามลด tests, coverage, assertions, thresholds, workflow triggers หรือ quality gates. วางแผนครั้งละหนึ่ง Phase ตาม progressive planning rule.
 
 ## 9. Mandatory onboarding standard — all contributors and handovers
 
