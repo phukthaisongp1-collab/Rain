@@ -11,6 +11,9 @@ OBJDIR="${MOZ_OBJDIR:-${MOZ_SRC}/obj-rain-insee}"
 DIST_BIN="$OBJDIR/dist/bin"
 EVIDENCE="$ARTIFACT_DIR/provenance"
 mkdir -p "$EVIDENCE"
+if [[ -s "$ARTIFACT_DIR/insee-diagnostic-apk-verification.txt" ]]; then
+  cp "$ARTIFACT_DIR/insee-diagnostic-apk-verification.txt" "$EVIDENCE/"
+fi
 test "$(git -C "$MOZ_SRC" rev-parse HEAD)" = "$MOZILLA_REVISION"
 test "$(grep "Pkg.Revision" "$NDK/source.properties" | cut -d= -f2 | xargs)" = "$ANDROID_NDK_VERSION"
 git -C "$MOZ_SRC" ls-tree -r --full-tree "$MOZILLA_REVISION" > "$EVIDENCE/mozilla-source-tree.txt"
@@ -35,7 +38,7 @@ test -s "$EVIDENCE/ndk-license-notice-hashes.txt"
 LIBCXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
 test -f "$LIBCXX"
 sha256sum "$LIBCXX" > "$EVIDENCE/libcxx-sha256.txt"
-for binary in "$ARTIFACT_DIR/insee-b3-diagnostics" "$DIST_BIN"/libmozjs-*.so "$DIST_BIN/libmozglue.so" "$LIBCXX"; do
+for binary in "$ARTIFACT_DIR/insee-b3-diagnostics" "$ARTIFACT_DIR/android-jni/libinsee_runtime.so" "$DIST_BIN"/libmozjs-*.so "$DIST_BIN/libmozglue.so" "$LIBCXX"; do
   test -f "$binary"
   name="$(basename "$binary")"
   "$NDK_BIN/llvm-readelf" -h "$binary" > "$EVIDENCE/$name.elf-header.txt"
