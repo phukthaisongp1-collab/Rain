@@ -3,11 +3,14 @@ package com.rain.browser.engine.renderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.UserHandle
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,7 +26,7 @@ class RendererProcessDeathInstrumentationTest {
         val pongGenerations = LinkedBlockingQueue<Long>()
         val unavailableReasons = LinkedBlockingQueue<String>()
         logDeviceEnvironment(context.packageName)
-        val processName = "${context.packageName}:renderer"
+        val processName = "\${context.packageName}:renderer"
         var rendererPidForDiagnostics: Int? = null
         val supervisor = RendererSupervisor(
             context,
@@ -55,37 +58,65 @@ class RendererProcessDeathInstrumentationTest {
             rendererPidForDiagnostics = rendererPid
             val rendererUid = processInfo.uid
             logProcessSnapshot(instrumentation, processName, rendererPid, "before_kill")
-            Log.i(DIAGNOSTIC_TAG, "renderer_identity pid=$rendererPid uid=$rendererUid process=$processName isolated_uid=${rendererUid != Process.myUid()}")
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "renderer_identity source=\${processInfo.source} pid=$rendererPid uid=$rendererUid " +
+                    "user=\${processInfo.user} process=$processName hostPid=\${Process.myPid()} " +
+                    "hostUid=\${Process.myUid()} isolated=\${rendererUid != Process.myUid()}"
+            )
             assertNotEquals("Renderer must run in a separate process", Process.myPid(), rendererPid)
             assertNotEquals(
                 "Renderer must run under an isolated UID",
                 Process.myUid(),
                 rendererUid
             )
+            assertTrue(
+                "Renderer UID must be formatted as an isolated Android UID (u0_iNNN): \${processInfo.user}",
+                ISOLATED_UID_PATTERN.matches(processInfo.user)
+            )
 
             val killResult = executeShellCommandResult(instrumentation, "kill -9 $rendererPid")
-            Log.i(DIAGNOSTIC_TAG, "kill_result pid=$rendererPid stdout=${killResult.stdout.trim().replace("\n", " | ")} stderr=${killResult.stderr.trim().replace("\n", " | ")} exitCode=${killResult.exitCode}")
-            val afterKillRows = logProcessSnapshot(instrumentation, processName, rendererPid, "after_kill")
-            val oldPidPresentAfterKill = afterKillRows.any { line ->
-                val columns = line.trim().split(Regex("\\s+"))
-                columns.getOrNull(1) == rendererPid.toString() && line.contains(processName)
-            }
-            Log.i(DIAGNOSTIC_TAG, "old_pid_state phase=after_kill pid=$rendererPid stillPresent=$oldPidPresentAfterKill")
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "kill_result pid=$rendererPid stdout=\${compact(killResult.stdout)} " +
+                    "stderr=\${compact(killResult.stderr)} exitCode=\${killResult.exitCode}"
+            )
+            assertEquals(
+                "OS-level kill command failed for the verified Renderer PID; " +
+                    "stdout=\${killResult.stdout} stderr=\${killResult.stderr}",
+                0,
+                killResult.exitCode
+            )
+
+            val oldPidGone = awaitRendererProcessExit(instrumentation, processName, rendererPid)
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "old_pid_state phase=after_kill pid=$rendererPid stillPresent=\${!oldPidGone}"
+            )
+            assertTrue("Old Renderer PID $rendererPid remained alive after kill -9", oldPidGone)
 
             val recoveredGeneration = readyGenerations.poll(20, TimeUnit.SECONDS)
                 ?: throw AssertionError(
                     "Supervisor did not rebind after OS-level Renderer process death; " +
-                        "unavailable=${unavailableReasons.toList()}"
+                        "unavailable=\${unavailableReasons.toList()}"
                 )
-            runCatching { awaitRendererProcessInfo(instrumentation, context.packageName) }
-                .onSuccess { recovered ->
-                    Log.i(DIAGNOSTIC_TAG, "recovered_renderer_identity oldPid=$rendererPid newPid=${recovered.pid} newUid=${recovered.uid} pidChanged=${recovered.pid != rendererPid} process=$processName")
-                    logProcessSnapshot(instrumentation, processName, recovered.pid, "after_rebind")
-                }
-                .onFailure { error -> Log.w(DIAGNOSTIC_TAG, "recovered_renderer_identity unavailable=${error.message}") }
+            val recovered = awaitRendererProcessInfo(instrumentation, context.packageName)
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "recovered_renderer_identity oldPid=$rendererPid newPid=\${recovered.pid} " +
+                    "newUid=\${recovered.uid} newUser=\${recovered.user} " +
+                    "pidChanged=\${recovered.pid != rendererPid} source=\${recovered.source}"
+            )
+            logProcessSnapshot(instrumentation, processName, recovered.pid, "after_rebind")
+            assertNotEquals("Rebound Renderer must have a new OS PID", rendererPid, recovered.pid)
             assertTrue(
-                "Rebound Renderer must use a new generation",
-                recoveredGeneration > firstGeneration
+                "Rebound Renderer must remain isolated: \${recovered.user}",
+                ISOLATED_UID_PATTERN.matches(recovered.user)
+            )
+            assertEquals(
+                "Renderer generation must advance exactly once after one process death",
+                firstGeneration + 1L,
+                recoveredGeneration
             )
 
             instrumentation.runOnMainSync {
@@ -93,9 +124,10 @@ class RendererProcessDeathInstrumentationTest {
             }
             val pongGeneration = pongGenerations.poll(10, TimeUnit.SECONDS)
                 ?: throw AssertionError("Rebound Renderer did not answer PING")
-            assertTrue(
+            assertEquals(
                 "PING response came from an obsolete generation",
-                pongGeneration == recoveredGeneration
+                recoveredGeneration,
+                pongGeneration
             )
             assertTrue(
                 "OS process death was not reported to the Host",
@@ -104,14 +136,21 @@ class RendererProcessDeathInstrumentationTest {
             )
         } finally {
             rendererPidForDiagnostics?.let { pid ->
-                val finalRows = logProcessSnapshot(instrumentation, processName, pid, "test_finally")
-                val oldPidStillPresent = finalRows.any { line ->
-                    val columns = line.trim().split(Regex("\\s+"))
-                    columns.getOrNull(1) == pid.toString() && line.contains(processName)
+                runCatching {
+                    val finalRows = logProcessSnapshot(instrumentation, processName, pid, "test_finally")
+                    val oldPidStillPresent = finalRows.any { row -> row.pid == pid }
+                    Log.i(
+                        DIAGNOSTIC_TAG,
+                        "old_pid_state phase=test_finally pid=$pid stillPresent=$oldPidStillPresent"
+                    )
+                }.onFailure { error ->
+                    Log.e(DIAGNOSTIC_TAG, "final_process_snapshot_failed error=\${error.message}")
                 }
-                Log.i(DIAGNOSTIC_TAG, "old_pid_state phase=test_finally pid=$pid stillPresent=$oldPidStillPresent")
             }
-            dumpRelevantLogcat(instrumentation, processName)
+            runCatching { dumpRelevantLogcat(instrumentation, processName) }
+                .onFailure { error ->
+                    Log.e(DIAGNOSTIC_TAG, "final_logcat_capture_failed error=\${error.message}")
+                }
             instrumentation.runOnMainSync {
                 supervisor.close()
             }
@@ -123,100 +162,160 @@ class RendererProcessDeathInstrumentationTest {
         packageName: String
     ): RendererProcessInfo {
         val processName = "$packageName:renderer"
-        var matchingDumpLines = ""
+        var matchingDumpLines = "not queried"
 
-        repeat(5) {
-            val pidOutput = executeShellCommand(instrumentation, "pidof $processName")
-            val pidFromPidof = pidOutput.trim()
+        repeat(PROCESS_LOOKUP_ATTEMPTS) { attempt ->
+            val pidResult = executeShellCommandResult(instrumentation, "pidof $processName")
+            val pidFromPidof = pidResult.stdout.trim()
                 .split(Regex("\\s+"))
                 .firstOrNull()
                 ?.toIntOrNull()
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "pid_lookup source=pidof attempt=\${attempt + 1} exitCode=\${pidResult.exitCode} " +
+                    "stdout=\${compact(pidResult.stdout)} stderr=\${compact(pidResult.stderr)}"
+            )
             if (pidFromPidof != null && pidFromPidof > 0) {
-                val uid = readProcessUid(instrumentation, pidFromPidof, processName)
-                if (uid != null) return RendererProcessInfo(pidFromPidof, uid)
-            }
-
-            val processList = executeShellCommand(instrumentation, "ps -A")
-            val pidFromPs = processList.lineSequence()
-                .mapNotNull { line ->
-                    val columns = line.trim().split(Regex("\\s+"))
-                    if (columns.lastOrNull() == processName) {
-                        columns.getOrNull(1)?.toIntOrNull()
-                    } else {
-                        null
-                    }
+                val uid = readProcessUid(instrumentation, pidFromPidof)
+                if (uid != null) {
+                    return RendererProcessInfo(
+                        pidFromPidof,
+                        uid,
+                        UserHandle.formatUid(uid),
+                        "pidof+/proc"
+                    )
                 }
-                .firstOrNull()
-            if (pidFromPs != null && pidFromPs > 0) {
-                val uid = readProcessUid(instrumentation, pidFromPs, processName)
-                if (uid != null) return RendererProcessInfo(pidFromPs, uid)
             }
 
-            val activityDump = executeShellCommand(instrumentation, "dumpsys activity processes")
-            val dumpLines = activityDump.lineSequence().toList()
+            val psResult = executeShellCommandResult(
+                instrumentation,
+                "ps -A -o PID,UID,USER,NAME"
+            )
+            val psInfo = parseRendererProcessInfo(psResult.stdout, processName)
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "pid_lookup source=ps attempt=\${attempt + 1} exitCode=\${psResult.exitCode} " +
+                    "match=$psInfo stdout=\${compact(psResult.stdout)} stderr=\${compact(psResult.stderr)}"
+            )
+            if (psInfo != null) return psInfo
+
+            val activityDump = executeShellCommandResult(
+                instrumentation,
+                "dumpsys activity processes"
+            )
+            val dumpLines = activityDump.stdout.lineSequence().toList()
             val processLineIndex = dumpLines.indexOfFirst { it.contains(processName) }
             if (processLineIndex >= 0) {
+                matchingDumpLines = dumpLines.subList(
+                    (processLineIndex - 1).coerceAtLeast(0),
+                    (processLineIndex + 3).coerceAtMost(dumpLines.size)
+                ).joinToString(" | ")
                 val processLine = dumpLines[processLineIndex]
-                matchingDumpLines = dumpLines
-                    .subList(
-                        (processLineIndex - 1).coerceAtLeast(0),
-                        (processLineIndex + 2).coerceAtMost(dumpLines.size)
-                    )
-                    .joinToString("\n")
                 val pidFromDump = Regex(
-                    """ProcessRecord\{[^}]*\s(\d+):${Regex.escape(processName)}(?=[:/])"""
+                    """ProcessRecord\{[^}]*\s(\d+):\${Regex.escape(processName)}(?=[:/])"""
+                ).find(processLine)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                val uidFromDump = Regex("""\b(?:UID|uid)\s*[=:]?\s*(\d+)\b""")
+                    .find(matchingDumpLines)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                Log.i(
+                    DIAGNOSTIC_TAG,
+                    "pid_lookup source=dumpsys attempt=\${attempt + 1} pid=$pidFromDump " +
+                        "uid=$uidFromDump details=\${compact(matchingDumpLines)}"
                 )
-                    .find(processLine)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.toIntOrNull()
-                val uidFromDump = Regex("""\bUID\s+(\d+)\b""")
-                    .find(matchingDumpLines)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.toIntOrNull()
                 if (pidFromDump != null && pidFromDump > 0) {
-                    val uid = uidFromDump ?: readProcessUid(instrumentation, pidFromDump, processName)
-                    if (uid != null) return RendererProcessInfo(pidFromDump, uid)
+                    val uid = uidFromDump ?: readProcessUid(instrumentation, pidFromDump)
+                    if (uid != null) {
+                        return RendererProcessInfo(
+                            pidFromDump,
+                            uid,
+                            UserHandle.formatUid(uid),
+                            "dumpsys+/proc"
+                        )
+                    }
                 }
+            } else {
+                matchingDumpLines = "no ProcessRecord containing $processName"
+                Log.i(
+                    DIAGNOSTIC_TAG,
+                    "pid_lookup source=dumpsys attempt=\${attempt + 1} process=$processName " +
+                        "result=no_match exitCode=\${activityDump.exitCode} " +
+                        "stderr=\${compact(activityDump.stderr)}"
+                )
             }
-            Thread.sleep(250)
+            Thread.sleep(PROCESS_LOOKUP_INTERVAL_MS)
         }
 
         throw AssertionError(
-            "Unable to resolve isolated Renderer PID/UID from pidof, ps or dumpsys. " +
-                "Matching dumpsys lines: $matchingDumpLines"
+            "Unable to resolve the connected isolated Renderer PID/UID. " +
+                "Expected process=$processName. Last dumpsys evidence: $matchingDumpLines"
         )
+    }
+
+    private fun parseRendererProcessInfo(
+        psOutput: String,
+        processName: String
+    ): RendererProcessInfo? {
+        val lines = psOutput.lineSequence().toList()
+        val header = lines.firstOrNull()?.trim()?.split(Regex("\\s+")) ?: return null
+        val pidIndex = header.indexOf("PID")
+        val uidIndex = header.indexOf("UID")
+        val userIndex = header.indexOf("USER")
+        val nameIndex = header.indexOf("NAME")
+        if (pidIndex < 0 || uidIndex < 0 || userIndex < 0 || nameIndex < 0) return null
+
+        return lines.drop(1).firstNotNullOfOrNull { line ->
+            val columns = line.trim().split(Regex("\\s+"))
+            if (columns.getOrNull(nameIndex) != processName) return@firstNotNullOfOrNull null
+            val pid = columns.getOrNull(pidIndex)?.toIntOrNull() ?: return@firstNotNullOfOrNull null
+            val uid = columns.getOrNull(uidIndex)?.toIntOrNull() ?: return@firstNotNullOfOrNull null
+            val user = columns.getOrNull(userIndex) ?: UserHandle.formatUid(uid)
+            RendererProcessInfo(pid, uid, user, "ps")
+        }
     }
 
     private fun readProcessUid(
         instrumentation: android.app.Instrumentation,
-        pid: Int,
-        processName: String
+        pid: Int
     ): Int? {
-        val uidOutput = executeShellCommand(
-            instrumentation,
-            "awk '/^Uid:/ { print \$2; exit }' /proc/$pid/status"
+        val result = executeShellCommandResult(instrumentation, "cat /proc/$pid/status")
+        val uid = Regex("""(?m)^Uid:\s+(\d+)""")
+            .find(result.stdout)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        Log.i(
+            DIAGNOSTIC_TAG,
+            "pid_uid_lookup pid=$pid exitCode=\${result.exitCode} uid=$uid " +
+                "stderr=\${compact(result.stderr)}"
         )
-        val uidFromProc = uidOutput.trim().toIntOrNull()
-        if (uidFromProc != null) return uidFromProc
-
-        val activityDump = executeShellCommand(instrumentation, "dumpsys activity processes")
-        val dumpLines = activityDump.lineSequence().toList()
-        val processLineIndex = dumpLines.indexOfFirst { it.contains(processName) }
-        if (processLineIndex < 0) return null
-        val relevant = dumpLines.subList(
-            (processLineIndex - 1).coerceAtLeast(0),
-            (processLineIndex + 2).coerceAtMost(dumpLines.size)
-        ).joinToString("\n")
-        return Regex("""\bUID\s+(\d+)\b""")
-            .find(relevant)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.toIntOrNull()
+        return uid
     }
 
-    private data class RendererProcessInfo(val pid: Int, val uid: Int)
+    private fun awaitRendererProcessExit(
+        instrumentation: android.app.Instrumentation,
+        processName: String,
+        pid: Int
+    ): Boolean {
+        repeat(PROCESS_EXIT_ATTEMPTS) { attempt ->
+            val result = executeShellCommandResult(
+                instrumentation,
+                "ps -A -o PID,UID,USER,NAME"
+            )
+            val info = parseRendererProcessInfo(result.stdout, processName)
+            val pidStillPresent = info?.pid == pid
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "old_pid_poll attempt=\${attempt + 1} pid=$pid stillPresent=$pidStillPresent " +
+                    "exitCode=\${result.exitCode} match=$info"
+            )
+            if (!pidStillPresent) return true
+            Thread.sleep(PROCESS_EXIT_INTERVAL_MS)
+        }
+        return false
+    }
+
+    private data class RendererProcessInfo(
+        val pid: Int,
+        val uid: Int,
+        val user: String,
+        val source: String
+    )
 
     private data class ShellCommandResult(
         val stdout: String,
@@ -227,9 +326,9 @@ class RendererProcessDeathInstrumentationTest {
     private fun logDeviceEnvironment(packageName: String) {
         Log.i(
             DIAGNOSTIC_TAG,
-            "device_environment package=$packageName manufacturer=${Build.MANUFACTURER} model=${Build.MODEL} " +
-                "device=${Build.DEVICE} product=${Build.PRODUCT} androidRelease=${Build.VERSION.RELEASE} " +
-                "apiLevel=${Build.VERSION.SDK_INT} fingerprint=${Build.FINGERPRINT}"
+            "device_environment package=$packageName manufacturer=\${Build.MANUFACTURER} model=\${Build.MODEL} " +
+                "device=\${Build.DEVICE} product=\${Build.PRODUCT} androidRelease=\${Build.VERSION.RELEASE} " +
+                "apiLevel=\${Build.VERSION.SDK_INT} fingerprint=\${Build.FINGERPRINT}"
         )
     }
 
@@ -238,18 +337,26 @@ class RendererProcessDeathInstrumentationTest {
         processName: String,
         expectedPid: Int,
         phase: String
-    ): List<String> {
-        val ps = executeShellCommandResult(instrumentation, "ps -A")
-        val lines = ps.stdout.lineSequence().toList()
-        val header = lines.firstOrNull().orEmpty()
-        val rendererRows = lines.filter { line ->
-            val columns = line.trim().split(Regex("\\s+"))
-            line.contains(processName) || columns.getOrNull(1) == expectedPid.toString()
-        }
+    ): List<RendererProcessInfo> {
+        val ps = executeShellCommandResult(
+            instrumentation,
+            "ps -A -o PID,UID,USER,NAME"
+        )
+        val rows = ps.stdout.lineSequence()
+            .drop(1)
+            .mapNotNull { line ->
+                val columns = line.trim().split(Regex("\\s+"))
+                if (columns.size < 4) return@mapNotNull null
+                val pid = columns[0].toIntOrNull() ?: return@mapNotNull null
+                val uid = columns[1].toIntOrNull() ?: return@mapNotNull null
+                RendererProcessInfo(pid, uid, columns[2], columns.drop(3).joinToString(" "), "ps")
+            }
+            .filter { it.pid == expectedPid || it.user.matches(ISOLATED_UID_PATTERN) }
+            .toList()
         Log.i(
             DIAGNOSTIC_TAG,
-            "ps_snapshot phase=$phase exitCode=${ps.exitCode} header=$header rendererRows=${rendererRows.joinToString(" || ")} " +
-                "stderr=${ps.stderr.trim().replace("\n", " | ")}"
+            "ps_snapshot phase=$phase command=ps_-A_-o_PID,UID,USER,NAME exitCode=\${ps.exitCode} " +
+                "expectedPid=$expectedPid rendererRows=$rows stderr=\${compact(ps.stderr)}"
         )
 
         val activity = executeShellCommandResult(instrumentation, "dumpsys activity processes")
@@ -258,31 +365,36 @@ class RendererProcessDeathInstrumentationTest {
         val processContext = if (processIndex >= 0) {
             activityLines.subList(
                 (processIndex - 1).coerceAtLeast(0),
-                (processIndex + 2).coerceAtMost(activityLines.size)
+                (processIndex + 3).coerceAtMost(activityLines.size)
             ).joinToString(" | ")
         } else {
             "no matching ProcessRecord"
         }
         Log.i(
             DIAGNOSTIC_TAG,
-            "activity_process_snapshot phase=$phase exitCode=${activity.exitCode} process=$processName details=$processContext"
+            "activity_process_snapshot phase=$phase exitCode=\${activity.exitCode} " +
+                "process=$processName details=\${compact(processContext)}"
         )
-        return rendererRows
+        return rows
     }
 
     private fun dumpRelevantLogcat(
         instrumentation: android.app.Instrumentation,
         processName: String
     ) {
-        val result = executeShellCommandResult(instrumentation, "logcat -d -v threadtime -t 1500")
+        val result = executeShellCommandResult(
+            instrumentation,
+            "logcat -d -v threadtime -t 1500"
+        )
         Log.i(
             DIAGNOSTIC_TAG,
-            "logcat_capture exitCode=${result.exitCode} stderr=${result.stderr.trim().replace("\n", " | ")}"
+            "logcat_capture exitCode=\${result.exitCode} stdoutBytes=\${result.stdout.length} " +
+                "stderr=\${compact(result.stderr)}"
         )
         result.stdout.lineSequence()
             .filter { line ->
                 line.contains("ActivityManager") ||
-                    line.contains("RainIpcDiag") ||
+                    line.contains(DIAGNOSTIC_TAG) ||
                     line.contains(processName) ||
                     (line.contains("Process") && line.contains("died"))
             }
@@ -291,37 +403,87 @@ class RendererProcessDeathInstrumentationTest {
             .forEach { line -> Log.i(DIAGNOSTIC_TAG, "logcat $line") }
     }
 
-    private fun executeShellCommand(
-        instrumentation: android.app.Instrumentation,
-        command: String
-    ): String = executeShellCommandResult(instrumentation, command).stdout
-
     private fun executeShellCommandResult(
         instrumentation: android.app.Instrumentation,
         command: String
     ): ShellCommandResult {
-        val wrappedCommand = "$command; __rain_exit_code=\$?; printf '\\n__RAIN_EXIT_CODE__=%s\\n' \"\$__rain_exit_code\""
-        val descriptors = instrumentation.uiAutomation.executeShellCommandRwe(wrappedCommand)
-        descriptors[2].close()
-        val stdout = ParcelFileDescriptor.AutoCloseInputStream(descriptors[0])
-            .bufferedReader()
-            .use { it.readText() }
-        val stderr = ParcelFileDescriptor.AutoCloseInputStream(descriptors[1])
-            .bufferedReader()
-            .use { it.readText() }
-        val exitCode = Regex("__RAIN_EXIT_CODE__=(\\d+)")
-            .find(stdout)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.toIntOrNull()
-        return ShellCommandResult(
-            stdout = stdout.replace(Regex("(?m)^__RAIN_EXIT_CODE__=\\d+\\s*$"), "").trimEnd(),
-            stderr = stderr,
-            exitCode = exitCode
+        val quotedCommand = "'" + command.replace("'", "'\\''") + "'"
+        val timedCommand = "timeout -k 2s \${SHELL_COMMAND_TIMEOUT_SECONDS}s sh -c $quotedCommand"
+        val wrappedCommand =
+            "$timedCommand; __rain_exit_code=\\$?; printf '\\\\n__RAIN_EXIT_CODE__=%s\\\\n' \\\"\\$__rain_exit_code\\\""
+        val startedAt = System.nanoTime()
+        Log.i(
+            DIAGNOSTIC_TAG,
+            "shell_command_start command=\${compact(command)} timeout_s=$SHELL_COMMAND_TIMEOUT_SECONDS"
         )
+
+        val descriptors = instrumentation.uiAutomation.executeShellCommandRwe(wrappedCommand)
+        val readerExecutor = Executors.newFixedThreadPool(2) { task ->
+            Thread(task, "rain-shell-output-reader").apply { isDaemon = true }
+        }
+        try {
+            val stdoutFuture = readerExecutor.submit<String> {
+                ParcelFileDescriptor.AutoCloseInputStream(descriptors[0])
+                    .bufferedReader()
+                    .use { it.readText() }
+            }
+            val stderrFuture = readerExecutor.submit<String> {
+                ParcelFileDescriptor.AutoCloseInputStream(descriptors[2])
+                    .bufferedReader()
+                    .use { it.readText() }
+            }
+
+            // UiAutomation returns [stdout, stdin, stderr]. Close stdin before waiting for EOF.
+            descriptors[1].close()
+
+            val deadline = System.nanoTime() +
+                TimeUnit.SECONDS.toNanos(SHELL_COMMAND_TIMEOUT_SECONDS + SHELL_READ_GRACE_SECONDS)
+            val stdout = stdoutFuture.get(
+                (deadline - System.nanoTime()).coerceAtLeast(1L),
+                TimeUnit.NANOSECONDS
+            )
+            val stderr = stderrFuture.get(
+                (deadline - System.nanoTime()).coerceAtLeast(1L),
+                TimeUnit.NANOSECONDS
+            )
+            val exitCode = Regex("__RAIN_EXIT_CODE__=(\\d+)")
+                .find(stdout)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val result = ShellCommandResult(
+                stdout.replace(Regex("(?m)^__RAIN_EXIT_CODE__=\\d+\\s*$"), "").trimEnd(),
+                stderr,
+                exitCode
+            )
+            val durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
+            Log.i(
+                DIAGNOSTIC_TAG,
+                "shell_command_complete command=\${compact(command)} duration_ms=$durationMs " +
+                    "exitCode=$exitCode stdoutBytes=\${result.stdout.length} stderrBytes=\${result.stderr.length}"
+            )
+            return result
+        } catch (error: java.util.concurrent.TimeoutException) {
+            descriptors.forEach { descriptor -> runCatching { descriptor.close() } }
+            throw AssertionError(
+                "Shell command did not finish within \${SHELL_COMMAND_TIMEOUT_SECONDS + SHELL_READ_GRACE_SECONDS}s: $command",
+                error
+            )
+        } finally {
+            descriptors.forEach { descriptor -> runCatching { descriptor.close() } }
+            readerExecutor.shutdownNow()
+        }
     }
+
+    private fun compact(value: String): String =
+        value.replace("\n", " | ").replace("\r", "").take(MAX_DIAGNOSTIC_TEXT_LENGTH)
 
     companion object {
         private const val DIAGNOSTIC_TAG = "RainIpcDiag"
+        private const val PROCESS_LOOKUP_ATTEMPTS = 5
+        private const val PROCESS_LOOKUP_INTERVAL_MS = 250L
+        private const val PROCESS_EXIT_ATTEMPTS = 20
+        private const val PROCESS_EXIT_INTERVAL_MS = 500L
+        private const val SHELL_COMMAND_TIMEOUT_SECONDS = 15
+        private const val SHELL_READ_GRACE_SECONDS = 5L
+        private const val MAX_DIAGNOSTIC_TEXT_LENGTH = 2_000
+        private val ISOLATED_UID_PATTERN = Regex("""u\d+_i\d+""")
     }
 }
