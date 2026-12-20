@@ -182,6 +182,7 @@ class RendererProcessDeathInstrumentationTest {
                         pidFromPidof,
                         uid,
                         UserHandle.formatUid(uid),
+                        processName,
                         "pidof+/proc"
                     )
                 }
@@ -228,6 +229,7 @@ class RendererProcessDeathInstrumentationTest {
                             pidFromDump,
                             uid,
                             UserHandle.formatUid(uid),
+                            processName,
                             "dumpsys+/proc"
                         )
                     }
