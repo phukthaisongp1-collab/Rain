@@ -948,3 +948,9 @@ No Mozilla source checkout on the phone, APK packaging, app integration, release
 - B3 N6 physical-device acceptance remains **NOT ACCEPTED**. B4 must not start until the required physical-device gates pass.
 
 On resume, first re-check PR #115 and artifact availability, then test only the CI #48 diagnostic APK and record evidence. Preserve PR #114 and #115 as Draft / Open / Unmerged; do not change PR #113. All existing device, signing, release, history and security constraints remain in force. See [09_STATUS.md §19](09_STATUS.md) for the complete checkpoint and evidence boundary.
+
+## 20. Browser execution resumed — 2026-12-20
+
+The Owner has resumed RAIN development from the pause checkpoint. Browser work is **ACTIVE at B3**, not restarted from B0/B1/B2. Section 19 remains the historical pause record; the current verified PR/CI continuation, process-death blocker, N6 artifact identities and next execution order are maintained in [09_STATUS.md §20](09_STATUS.md).
+
+**B3 remains NOT ACCEPTED; B4 remains BLOCKED.** PRs #114–#117 remain Draft / Open / Unmerged. The latest PR #117 Run #96 failed in instrumentation shell diagnostics before establishing an actual Renderer process kill/rebind. Do not infer a production Supervisor defect or acceptance result from that run. Preserve all security, process-isolation, PFD/Cancellation, physical-device, branch-history and release constraints recorded in this document.
