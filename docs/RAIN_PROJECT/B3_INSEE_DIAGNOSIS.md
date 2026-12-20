@@ -168,3 +168,19 @@ Important limitation found in Mozilla's command output: the product SBOM reporte
 The collector was extended to also generate `./mach sbom --strict --build-tooling`, report component counts and components without declared license data for both SBOMs, and summarize each ELF's NEEDED dependencies. This follow-up is committed at head `aaef738c77485317a650bf4389c144fcd2bf9a20`; workflow Run #49045664339 is queued. Do not treat the follow-up as validated until that exact run completes and its output is reviewed.
 
 **Current conclusion:** provenance collection is operational for the first revision, but license/provenance clearance remains PARTIAL/BLOCKED. The 163-component product SBOM is not a complete build-input SBOM; build-tooling coverage and review of free-text/unlicensed components remain necessary. Detailed generated evidence is ephemeral and no redistribution route is approved.
+
+
+## 10. Standalone Android diagnostic APK implementation — 2026-12-21
+
+A separate stacked implementation branch adds a launcher-startable Android diagnostic without integrating INSEE into the production Browser application:
+
+- Build type: `inseeDiagnostic`.
+- Application ID: `com.rain.browser.insee`; production `com.rain.browser` is unchanged.
+- Activity and launcher manifest exist only under `app/src/inseeDiagnostic`.
+- JNI entry point invokes the corrected SpiderMonkey sequence on a worker thread: `JS_Init`, `JS_NewContext`, `JS::InitSelfHostedCode`, global/realm initialization, local JavaScript evaluation, context destruction and `JS_ShutDown`.
+- The matching ARM64 `libmozjs`, `libmozglue` and NDK `libc++_shared` outputs are staged only in the ephemeral CI workspace for the diagnostic variant.
+- CI is extended to compile the JNI shared library, run the INSEE variant unit-test/lint/build tasks, and verify the APK package ID, launcher and native-library entries.
+
+The APK is built and inspected in the ephemeral runner only. No APK or native runtime binary is uploaded by this change. Existing provenance evidence retention remains non-binary. Artifact transfer, physical TECNO LK7 execution and license/provenance clearance remain separate pending gates.
+
+**Coverage limitation:** the launcher currently runs the corrected JSAPI probe. The existing command-line harness retains the legacy negative-control probe in a separate process. The Android launcher does not yet compare the legacy sequence and does not establish that the prior SIGSEGV has been reproduced or resolved. This diagnostic APK build does not close B3 Acceptance Gate, N4 or N9.
