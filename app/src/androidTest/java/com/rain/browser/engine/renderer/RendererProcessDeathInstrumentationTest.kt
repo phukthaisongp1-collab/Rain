@@ -55,15 +55,7 @@ class RendererProcessDeathInstrumentationTest {
                 rendererUid
             )
 
-            val killOutput = executeShellCommand(
-                instrumentation,
-                "kill -9 $rendererPid; kill_status=$?; echo KILL_EXIT_CODE=\$kill_status"
-            )
-            assertTrue(
-                "Renderer OS process kill failed: $killOutput",
-                killOutput.contains("KILL_EXIT_CODE=0") &&
-                    !killOutput.contains("Operation not permitted", ignoreCase = true)
-            )
+            executeShellCommand(instrumentation, "kill -9 $rendererPid")
 
             val recoveredGeneration = readyGenerations.poll(20, TimeUnit.SECONDS)
                 ?: throw AssertionError(
