@@ -141,3 +141,18 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 6. **Manifest/HLS scope:** Manifest/HLS child-resource enumeration is deferred and excluded from the initial B2 implementation scope. No HLS format support is claimed or implemented under this approval. Any future inclusion requires a separate feasibility, security and end-to-end acceptance review.
 
 This approval closes the B2 architecture decision gate. It does not claim that contracts, stream transport, Browser runtime or Downloader have been implemented or passed tests. Numeric resource limits and retry/concurrency values remain measurable implementation parameters, not unresolved Owner architecture decisions.
+
+
+## 8.4 Owner Decision — Phase implementation, Emulator validation and final physical-device acceptance (2026-12-21)
+
+Owner approved this project-wide execution cadence. It changes when validation runs, not what must pass.
+
+1. Complete each Phase implementation as a coherent work unit after studying its canonical Spec/documents and the relevant subsystems in both required Android reference archives.
+2. After implementation is complete, review the full diff, interfaces, integration, error handling, lifecycle and security; then run the Phase's required CI/build, static analysis/lint, unit, integration, instrumentation and other Spec-mandated tests in a consolidated validation cycle.
+3. Emulator validation is mandatory for every Phase. Record exact source SHA, emulator image/API/ABI/configuration, commands/workflow/run IDs, logs, artifacts and per-criterion results. Emulator PASS is not physical-device PASS.
+4. Do not perform routine physical-device testing during individual Phases. Accumulate mandatory device/runtime test cases and execute them together during Final Integrated Acceptance after the relevant implementation is integrated.
+5. Deferral is not a waiver. Physical/native/security/performance criteria remain mandatory and Product Acceptance/Release remain blocked until all required final physical-device tests and other gates pass with evidence.
+6. If a critical safety/correctness dependency cannot responsibly proceed without earlier device evidence, stop that dependency and request an Owner decision; do not silently break this cadence or bypass a gate.
+7. Batch related edits under `10_QUALITY.md §15.1`. Early CI runs are allowed only for justified diagnosis, security or correctness needs. Never suppress workflows, remove tests, weaken assertions, reduce coverage or lower thresholds to save runs.
+
+This decision supersedes earlier routine per-Phase physical-device execution timing statements. Historical evidence remains unchanged. Detailed execution rules are in `01_PROJECT.md §8.4`, `04_BROWSER.md` and `10_QUALITY.md §20.
