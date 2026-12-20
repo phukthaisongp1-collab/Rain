@@ -9,9 +9,9 @@
 
 <escape>**กฎสำคัญ: เอกสารโครงการต้องอยู่บน `main` เท่านั้น**</escape> ห้ามมีชุดเอกสารฉบับจริงบน Branch อื่น; Branch สำหรับพัฒนาโค้ดต้องลิงก์กลับมายังเอกสารใน `main` เท่านั้น ดูกฎฉบับเต็มใน [02_DECISIONS.md](02_DECISIONS.md)
 
-## Current project checkpoint — 2026-12-14
+## Current project checkpoint — 2026-12-20
 
-**RAIN Browser development is PAUSED by Owner.** Resume from the exact B3 / SINGTO checkpoint recorded in [09_STATUS.md](09_STATUS.md) §19 and [04_BROWSER.md](04_BROWSER.md) §19. Do not restart earlier phases or treat emulator CI as physical-device acceptance.
+**RAIN Browser development is ACTIVE / RESUMED by Owner.** Continue from B3 — Engine & Android Runtime Foundation, using the current verified continuation checkpoint in [09_STATUS.md](09_STATUS.md) §20 and [04_BROWSER.md](04_BROWSER.md) §20. This is a continuation from the 2026-12-14 pause, not a project restart. B3 remains NOT ACCEPTED and B4 remains BLOCKED; CI/emulator results are not physical-device acceptance.
 
 ## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
 
