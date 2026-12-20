@@ -35,7 +35,7 @@ Browser Candidate Event (Browser owns observation and source authorization)
 ```
 
 - Browser เป็นเจ้าของ page/DOM/resource observation, provenance, source authorization, source freshness และ network access; Downloader ห้าม scan DOM, อ่าน Browser internals หรือสร้าง authenticated source request เอง
-- Downloader เป็นเจ้าของ candidate aggregation/deduplication, candidate view/selection state, queue/task lifecycle, transfer, staging และ validation
+- Downloader เป็นเจ้าของ candidate aggregation/deduplication, candidate view model/selection state exposed to App UI, queue/task lifecycle, transfer, staging และ validation
 - การ inspect/revalidate/open source ทำผ่าน Browser AuthorizedSourceProvider capability ผ่าน Core; Downloader ได้เฉพาะ safe metadata, opaque handles และ bounded byte lease ตาม contract
 - Queue Manager เป็นเจ้าของ task lifecycle และ concurrency
 - Engine adapter รับ task ID, selection, authorized context handle, staging target และ cancellation token
@@ -82,7 +82,7 @@ State transitions ต้อง explicit, transactional, persisted และป�
 | B1 | ศึกษา detection/extraction/selection/queue/transfer/storage/Player จาก RAIN-Research-Full.zip | Source inventory, traceable findings, unknowns และ reuse disposition |
 | B2 | Candidate schema, provenance, authorized context, queue ownership, Core events/contracts | Architecture/security review; no feature-to-feature dependency |
 | B8 | Consume Browser `MediaCandidateObservedV1` และตรวจ contract compatibility เท่านั้น; ไม่ทำ page/DOM/resource detection หรือ candidate aggregation ซ้ำ | Contract/provenance/stale-handle tests; Browser เป็นเจ้าของ observation และ source lifecycle |
-| B9 | Downloader candidate aggregation/deduplication, safe metadata inspection ผ่าน Browser provider, candidate panel, selection และ explicit confirmation; ไม่ scan DOM หรือสร้าง source request เอง | Selection/confirmation และ stale/authorization negative tests; ไม่มี queue task ก่อน user confirmation; manifest child enumeration/HLS ยัง deferred |
+| B9 | Downloader candidate aggregation/deduplication, safe metadata inspection ผ่าน Browser provider, candidate view model ที่ App UI ใช้ render selection panel, selection และ explicit confirmation; ไม่ scan DOM หรือสร้าง source request เอง | Selection/confirmation และ stale/authorization negative tests; ไม่มี queue task ก่อน user confirmation; manifest child enumeration/HLS ยัง deferred |
 | B10 | Direct/HLS transfer, queue, pause/resume/retry/cancel, background recovery, validation | End-to-end transfer, lifecycle, integrity และ security tests |
 | B12 | Validated file handoff ไป shared Player และ Offline | Playback/file validation, recovery และ contract tests |
 | B13–B14 | Compatibility, security, performance และ integrated product acceptance | Matrix/evidence/device acceptance ตาม 10_QUALITY.md |
