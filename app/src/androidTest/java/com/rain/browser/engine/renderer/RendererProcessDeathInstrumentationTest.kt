@@ -314,6 +314,7 @@ class RendererProcessDeathInstrumentationTest {
         val pid: Int,
         val uid: Int,
         val user: String,
+        val process: String,
         val source: String
     )
 
@@ -349,9 +350,10 @@ class RendererProcessDeathInstrumentationTest {
                 if (columns.size < 4) return@mapNotNull null
                 val pid = columns[0].toIntOrNull() ?: return@mapNotNull null
                 val uid = columns[1].toIntOrNull() ?: return@mapNotNull null
-                RendererProcessInfo(pid, uid, columns[2], columns.drop(3).joinToString(" "), "ps")
+                val process = columns.drop(3).joinToString(" ")
+                if (pid != expectedPid && process != processName) return@mapNotNull null
+                RendererProcessInfo(pid, uid, columns[2], process, "ps")
             }
-            .filter { it.pid == expectedPid || it.user.matches(ISOLATED_UID_PATTERN) }
             .toList()
         Log.i(
             DIAGNOSTIC_TAG,
