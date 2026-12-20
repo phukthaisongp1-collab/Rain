@@ -167,7 +167,7 @@ class RendererProcessDeathInstrumentationTest {
             )
             assertTrue(
                 "Renderer process was automatically restarted after the configured restart limit",
-                awaitNoRendererProcess(instrumentation, processName, 5_000L)
+                awaitNoRendererProcess(instrumentation, processName, setOf(recovered.pid), 5_000L)
             )
             assertFalse(
                 "A stale reconnect produced a protocol error after restart limit",
@@ -471,9 +471,9 @@ class RendererProcessDeathInstrumentationTest {
                 val columns = line.trim().split(Regex("\\s+"))
                 val rowPid = columns.getOrNull(0)?.toIntOrNull()
                 val rowUid = columns.getOrNull(1)?.toIntOrNull()
-                val rowName = columns.drop(3).joinToString(" ")
-                rowPid == pid && rowUid == uid &&
-                    (rowName == processName || rowName.startsWith("$processName:"))
+                // Android may temporarily rename a dying process to [ServiceName].
+                // PID + isolated UID are the authoritative identity until the OS reaps it.
+                rowPid == pid && rowUid == uid
             }
             val pidStillPresent = matchingRow != null
             Log.i(
@@ -511,6 +511,7 @@ class RendererProcessDeathInstrumentationTest {
     private fun awaitNoRendererProcess(
         instrumentation: android.app.Instrumentation,
         processName: String,
+        expectedPids: Set<Int>,
         timeoutMs: Long
     ): Boolean {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
@@ -527,10 +528,21 @@ class RendererProcessDeathInstrumentationTest {
             }
             val rendererPresent = result.stdout.lineSequence().drop(1).any { line ->
                 val columns = line.trim().split(Regex("\\s+"))
+                val rowPid = columns.getOrNull(0)?.toIntOrNull()
                 val rowName = columns.drop(3).joinToString(" ")
-                rowName == processName || rowName.startsWith("$processName:")
+                rowPid in expectedPids ||
+                    rowName == processName ||
+                    rowName.startsWith("$processName:")
             }
-            if (!rendererPresent) return true
+            val activity = executeShellCommandResult(instrumentation, "dumpsys activity processes")
+            if (activity.exitCode != 0) {
+                throw AssertionError(
+                    "Unable to verify Renderer ActivityManager state: exitCode=${activity.exitCode} " +
+                        "stderr=${compact(activity.stderr)}"
+                )
+            }
+            val activityManagerHasRenderer = activity.stdout.contains(processName)
+            if (!rendererPresent && !activityManagerHasRenderer) return true
             Thread.sleep(PROCESS_EXIT_INTERVAL_MS)
         }
         return false
