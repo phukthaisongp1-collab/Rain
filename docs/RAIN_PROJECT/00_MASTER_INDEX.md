@@ -25,6 +25,7 @@
 8. [Release, Update และ Security](08_RELEASE_SECURITY.md)
 9. [สถานะงานปัจจุบัน](09_STATUS.md)
 10. [การทดสอบ เกณฑ์ตรวจรับ และหลักฐาน](10_QUALITY.md)
+11. [Media Extractor — แผนงานโมดูลในอนาคต](11_MEDIA_EXTRACTOR.md)
 
 ## วิธีอ่านเอกสาร
 
@@ -54,7 +55,7 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 
 ## สถานะการส่งมอบ
 
-- เอกสารหลัก 11 ไฟล์: จัดระเบียบและตรวจลิงก์แล้ว
+- เอกสารหลัก 12 ไฟล์: จัดระเบียบและตรวจลิงก์แล้ว
 - กฎ MAIN ONLY: บันทึกใน Master Index และ Owner Decisions
 - การอัปเดต `main`: ดำเนินการผ่าน PR #109 ตามการอนุมัติของ Owner
 - ไม่มีการเปลี่ยน Source Code, Core contracts, Keystore, Signing หรือ Release Workflow
