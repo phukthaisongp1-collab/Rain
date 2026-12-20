@@ -4,7 +4,7 @@
 
 Downloader รับ Media Candidate จาก Browser, ให้ผู้ใช้เลือกและยืนยัน, จัดการงานผ่าน Queue กลาง, ดาวน์โหลดด้วย Engine ที่เหมาะสม, ตรวจสอบไฟล์ และส่งต่อไป Library / Player / Offline ตาม contracts
 
-Downloader เป็น workstream คู่กับ Browser ตาม Roadmap B0–B14: B1 ศึกษาแอปตัวอย่างร่วมกับ Firefox, B2 ออกแบบ contracts/ownership, B8 ตรวจจับ candidate, B9 extraction/selection และ B10 transfer/queue โดยเริ่ม implementation ตาม dependency และ Native Runtime Readiness gate เท่านั้น เอกสาร/โค้ด Downloader จาก legacy branch เป็น research/reference ไม่ใช่ production implementation ของ Greenfield module
+Downloader เป็น workstream ที่เชื่อมกับ Browser ตาม Roadmap B0–B14 โดยแบ่ง ownership ชัดเจน: B8 เป็นงาน Browser สำหรับ observe media/resource และออก source capability; Downloader ใน B8 ทำเฉพาะ consumer-contract validation. B9 เป็นงาน Downloader สำหรับ aggregation/deduplication, safe metadata inspection ผ่าน Browser provider และ user selection/confirmation. B10 เป็นงาน Downloader สำหรับ queue/transfer/staging/validation. เริ่ม implementation ตาม dependency และ Native Runtime Readiness gate เท่านั้น เอกสาร/โค้ด Downloader จาก legacy branch เป็น research/reference ไม่ใช่ production implementation ของ Greenfield module
 
 ## 2. ขอบเขต
 
@@ -21,8 +21,8 @@ Downloader เป็น workstream คู่กับ Browser ตาม Roadmap 
 ## 3. Architecture
 
 ```text
-Browser Candidate Event
-  -> Candidate Aggregator / Deduplication
+Browser Candidate Event (Browser owns observation and source authorization)
+  -> Downloader Candidate Aggregator / Deduplication
   -> User Selection + Confirmation
   -> Download Queue Manager
   -> Engine Registry
@@ -34,6 +34,9 @@ Browser Candidate Event
   -> Library / Offline Player
 ```
 
+- Browser เป็นเจ้าของ page/DOM/resource observation, provenance, source authorization, source freshness และ network access; Downloader ห้าม scan DOM, อ่าน Browser internals หรือสร้าง authenticated source request เอง
+- Downloader เป็นเจ้าของ candidate aggregation/deduplication, candidate view/selection state, queue/task lifecycle, transfer, staging และ validation
+- การ inspect/revalidate/open source ทำผ่าน Browser AuthorizedSourceProvider capability ผ่าน Core; Downloader ได้เฉพาะ safe metadata, opaque handles และ bounded byte lease ตาม contract
 - Queue Manager เป็นเจ้าของ task lifecycle และ concurrency
 - Engine adapter รับ task ID, selection, authorized context handle, staging target และ cancellation token
 - Engine ส่ง progress/state กลับ Queue Manager; ไม่แก้ persistent state โดยตรง
@@ -78,8 +81,8 @@ State transitions ต้อง explicit, transactional, persisted และป�
 |---|---|---|
 | B1 | ศึกษา detection/extraction/selection/queue/transfer/storage/Player จาก RAIN-Research-Full.zip | Source inventory, traceable findings, unknowns และ reuse disposition |
 | B2 | Candidate schema, provenance, authorized context, queue ownership, Core events/contracts | Architecture/security review; no feature-to-feature dependency |
-| B8 | Background detection และ candidate lifecycle | No automatic UI/transfer; dedup, provenance, stale rejection |
-| B9 | Extraction, variants/metadata และ user selection panel | Explicit user selection/confirmation before enqueue |
+| B8 | Consume Browser `MediaCandidateObservedV1` และตรวจ contract compatibility เท่านั้น; ไม่ทำ page/DOM/resource detection หรือ candidate aggregation ซ้ำ | Contract/provenance/stale-handle tests; Browser เป็นเจ้าของ observation และ source lifecycle |
+| B9 | Downloader candidate aggregation/deduplication, safe metadata inspection ผ่าน Browser provider, candidate panel, selection และ explicit confirmation; ไม่ scan DOM หรือสร้าง source request เอง | Selection/confirmation และ stale/authorization negative tests; ไม่มี queue task ก่อน user confirmation; manifest child enumeration/HLS ยัง deferred |
 | B10 | Direct/HLS transfer, queue, pause/resume/retry/cancel, background recovery, validation | End-to-end transfer, lifecycle, integrity และ security tests |
 | B12 | Validated file handoff ไป shared Player และ Offline | Playback/file validation, recovery และ contract tests |
 | B13–B14 | Compatibility, security, performance และ integrated product acceptance | Matrix/evidence/device acceptance ตาม 10_QUALITY.md |
@@ -134,7 +137,7 @@ This section reconciles §6 with the Browser architecture draft. It is a proposa
 
 ### 13.1 Candidate lifecycle is not a queue state
 
-A candidate is an observation bound to a page/navigation generation and may be observed, deduplicated, selected, expired or invalidated. A queue task exists only after the user explicitly confirms a selection. Candidate expiry does not automatically cancel an already-created task; the task must independently revalidate its Browser-owned source capability before transfer or resume.
+A candidate is observed and bound to a page/navigation generation by Browser, then aggregated/deduplicated and presented for selection by Downloader; it may be selected, expired or invalidated. A queue task exists only after the user explicitly confirms a selection. Candidate expiry does not automatically cancel an already-created task; the task must independently revalidate its Browser-owned source capability before transfer or resume.
 
 ### 13.2 Proposed canonical durable queue states
 
@@ -233,8 +236,8 @@ Downloader implementation and acceptance must be executable with the Owner's And
 | Roadmap phase | Downloader work | Required evidence |
 |---|---|---|
 | B1–B2 | Research and architecture/contract specifications | Static source evidence, approved decisions and traceable contract/test catalog; no implementation PASS implied |
-| B8 | Consume Browser media observations and aggregate safe candidates | CI contract/dedup/origin/stale-candidate tests plus device evidence that detection is background-only |
-| B9 | Candidate panel, selection and explicit confirmation | State-machine and negative tests; device evidence that no task is enqueued before confirmation |
+| B8 | Validate Downloader's consumer contract for Browser observations; candidate aggregation remains out of scope until B9 | Contract/provenance/stale-handle tests; device evidence that Browser detection is background-only and does not enqueue |
+| B9 | Implement Downloader-owned candidate aggregation/deduplication, safe metadata inspection through Browser provider, candidate panel, selection and explicit confirmation | State-machine/authorization negative tests; device evidence that no task is created before confirmation and Browser remains source/network authority |
 | B10 | Durable queue, transfer, staging, resume/cancel, validation and asset publication | CI queue/range/integrity/recovery tests plus real Android network/storage/lifecycle tests |
 | B12 | Player/Offline capability handoff | Contract/authorization tests plus physical-device playback, explicit save, retention and teardown evidence |
 | B13–B14 | Compatibility, security, performance and end-to-end acceptance | Complete CI matrix plus real-device end-to-end Browser-to-Downloader evidence |
