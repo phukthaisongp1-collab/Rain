@@ -49,9 +49,20 @@ android {
     }
 
     buildTypes {
+        create("inseeDiagnostic") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".insee"
+            versionNameSuffix = "-insee"
+            matchingFallbacks += listOf("debug")
+        }
+
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
         }
+    }
+
+    sourceSets.getByName("inseeDiagnostic") {
+        jniLibs.srcDir(layout.buildDirectory.dir("generated/inseeDiagnostic/jniLibs"))
     }
 
     compileOptions {
