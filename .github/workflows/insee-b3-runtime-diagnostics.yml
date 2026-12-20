@@ -2,8 +2,10 @@ name: INSEE B3 Runtime Diagnostics
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     branches:
       - feature/browser-b3-foundation
+      - feature/browser-b3-insee-diagnostics
     paths:
       - tools/native/insee-b3-diagnostics/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
@@ -323,7 +325,7 @@ jobs:
           retention-days: 14
 
       - name: Encrypt INSEE N4 device bundle for the device owner
-        if: github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.actor == 'phukthaisongp1-collab' && github.event.pull_request.user.login == 'phukthaisongp1-collab' && contains(github.event.pull_request.labels.*.name, 'owner-approved-insee-device-bundle')) }}
         shell: bash
         env:
           INSEE_AGE_RECIPIENT: ${{ vars.INSEE_AGE_RECIPIENT }}
@@ -372,7 +374,7 @@ jobs:
           cat "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
 
       - name: Retain encrypted INSEE N4 device bundle
-        if: github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.actor == 'phukthaisongp1-collab' && github.event.pull_request.user.login == 'phukthaisongp1-collab' && contains(github.event.pull_request.labels.*.name, 'owner-approved-insee-device-bundle')) }}
         uses: actions/upload-artifact@v4
         with:
           name: insee-n4-encrypted-device-bundle
