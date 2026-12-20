@@ -109,7 +109,7 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 ข้อกำหนดนี้ใช้กับ Developer, reviewer, ผู้รับช่วงงาน และผู้ช่วยทุกคน โดยไม่มีข้อยกเว้นตามตำแหน่งหรือระยะเวลาของงาน
 
 ก่อนเริ่ม task, รับช่วงจากคนอื่น หรือกลับมาทำงานหลังเว้นช่วง ต้อง:
-1. อ่านเอกสารโครงการหลักทั้ง 11 ไฟล์ใน `docs/RAIN_PROJECT/` จาก `main` ให้ครบถ้วน ไม่ใช่อ่านเฉพาะเอกสารที่คิดว่าเกี่ยวข้อง
+1. อ่านเอกสาร canonical ทั้ง 12 ไฟล์ใน `docs/RAIN_PROJECT/` (Master Index และเอกสารเจ้าของเรื่อง 11 ไฟล์) จาก `main` ให้ครบถ้วน ไม่ใช่อ่านเฉพาะเอกสารที่คิดว่าเกี่ยวข้อง
 2. ทำความเข้าใจเป้าหมาย, Owner decisions, architecture/ownership, roadmap/dependencies, security/privacy, release constraints, quality gates และ exact current status/resume point
 3. ศึกษา reference app archives ทั้งสองชุดที่กำหนดใน `04_BROWSER.md §4` ได้แก่ `Firefox-Research-Full.zip` และ `RAIN-Research-Full.zip` ให้เข้าใจ directory/module map และ subsystem สำคัญ
 4. เมื่อ task เกี่ยวข้องกับ subsystem ใด ให้ตรวจ implementation/findings ของแอปตัวอย่างทั้งสองใน subsystem นั้นโดยตรงก่อนออกแบบหรือแก้ไข พร้อมบันทึก path/class/method ที่ตรวจ, สิ่งที่พบ, ความแตกต่าง, ข้อจำกัด และแนวทางที่เลือก/ไม่เลือก
