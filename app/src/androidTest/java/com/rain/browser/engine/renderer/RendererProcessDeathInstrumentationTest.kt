@@ -440,8 +440,8 @@ class RendererProcessDeathInstrumentationTest {
         instrumentation: android.app.Instrumentation,
         command: String
     ): ShellCommandResult {
-        val quotedCommand = "'" + command.replace("'", "'\\''") + "'"
-        val timedCommand = "timeout -k 2s ${SHELL_COMMAND_TIMEOUT_SECONDS}s sh -c $quotedCommand"
+        // UiAutomation already executes commands in a shell; avoid nested shell quoting.
+        val timedCommand = "timeout -k 2s ${SHELL_COMMAND_TIMEOUT_SECONDS}s $command"
         val wrappedCommand =
             "$timedCommand; __rain_exit_code=\$?; printf '\\n__RAIN_EXIT_CODE__=%s\\n' \"\$__rain_exit_code\""
         val startedAt = System.nanoTime()
