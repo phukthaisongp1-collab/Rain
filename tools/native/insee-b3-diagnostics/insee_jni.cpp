@@ -2,6 +2,7 @@
 #include <android/log.h>
 
 #include <atomic>
+#include <cstdint>
 #include <exception>
 #include <string>
 #include <thread>
@@ -139,7 +140,15 @@ std::string RunCorrectedProbe() {
   int result = 0;
   try {
     std::thread owner([&stages, &result]() {
-      result = RunOnOwnerThread(stages);
+      try {
+        result = RunOnOwnerThread(stages);
+      } catch (const std::exception& error) {
+        stages.emplace_back(std::string("OWNER_THREAD_EXCEPTION=") + error.what());
+        result = 5;
+      } catch (...) {
+        stages.emplace_back("OWNER_THREAD_EXCEPTION=unknown");
+        result = 6;
+      }
     });
     owner.join();
   } catch (const std::exception& error) {
