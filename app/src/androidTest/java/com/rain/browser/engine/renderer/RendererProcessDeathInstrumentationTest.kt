@@ -219,9 +219,9 @@ class RendererProcessDeathInstrumentationTest {
     private fun logDeviceEnvironment(packageName: String) {
         Log.i(
             DIAGNOSTIC_TAG,
-            "device_environment package=$packageName manufacturer=\${Build.MANUFACTURER} model=\${Build.MODEL} " +
-                "device=\${Build.DEVICE} product=\${Build.PRODUCT} androidRelease=\${Build.VERSION.RELEASE} " +
-                "apiLevel=\${Build.VERSION.SDK_INT} fingerprint=\${Build.FINGERPRINT}"
+            "device_environment package=$packageName manufacturer=${Build.MANUFACTURER} model=${Build.MODEL} " +
+                "device=${Build.DEVICE} product=${Build.PRODUCT} androidRelease=${Build.VERSION.RELEASE} " +
+                "apiLevel=${Build.VERSION.SDK_INT} fingerprint=${Build.FINGERPRINT}"
         )
     }
 
@@ -240,8 +240,8 @@ class RendererProcessDeathInstrumentationTest {
         }
         Log.i(
             DIAGNOSTIC_TAG,
-            "ps_snapshot phase=$phase exitCode=\${ps.exitCode} header=$header rendererRows=\${rendererRows.joinToString(" || ")} " +
-                "stderr=\${ps.stderr.trim().replace("\n", " | ")}"
+            "ps_snapshot phase=$phase exitCode=${ps.exitCode} header=$header rendererRows=${rendererRows.joinToString(" || ")} " +
+                "stderr=${ps.stderr.trim().replace("\n", " | ")}"
         )
 
         val activity = executeShellCommandResult(instrumentation, "dumpsys activity processes")
@@ -257,7 +257,7 @@ class RendererProcessDeathInstrumentationTest {
         }
         Log.i(
             DIAGNOSTIC_TAG,
-            "activity_process_snapshot phase=$phase exitCode=\${activity.exitCode} process=$processName details=$processContext"
+            "activity_process_snapshot phase=$phase exitCode=${activity.exitCode} process=$processName details=$processContext"
         )
         return rendererRows
     }
@@ -288,7 +288,7 @@ class RendererProcessDeathInstrumentationTest {
         val result = executeShellCommandResult(instrumentation, "logcat -d -v threadtime -t 1500")
         Log.i(
             DIAGNOSTIC_TAG,
-            "logcat_capture exitCode=\${result.exitCode} stderr=\${result.stderr.trim().replace("\n", " | ")}"
+            "logcat_capture exitCode=${result.exitCode} stderr=${result.stderr.trim().replace("\n", " | ")}"
         )
         result.stdout.lineSequence()
             .filter { line ->
