@@ -86,6 +86,8 @@ class RendererService : Service() {
                 val error = sessionGuard.validate(envelope)
                 if (error != null) {
                     reply(message, envelope, RendererMessageType.ERROR, error.name)
+                } else if (dispatchN6DiagnosticCommand(envelope)) {
+                    return true
                 } else {
                     reply(message, envelope, RendererMessageType.PONG, "OK")
                 }
@@ -125,6 +127,28 @@ class RendererService : Service() {
             else -> reply(message, envelope, RendererMessageType.ERROR, "UNSUPPORTED_DIRECTION")
         }
         return true
+    }
+
+    /**
+     * Loads test-only process controls only in an explicitly diagnostic debug build.
+     * The command implementation is supplied by the n6Diagnostic source set and is absent
+     * from ordinary debug and release variants.
+     */
+    private fun dispatchN6DiagnosticCommand(envelope: RendererEnvelope): Boolean {
+        if (!BuildConfig.DEBUG || !BuildConfig.RAIN_IPC_DIAGNOSTICS) return false
+
+        return try {
+            val commandClass = Class.forName(
+                "com.rain.browser.engine.renderer.diagnostic.N6RendererProcessDeathTestCommand"
+            )
+            val handler = commandClass.getMethod("handle", RendererEnvelope::class.java)
+            handler.invoke(null, envelope) as? Boolean ?: false
+        } catch (_: ClassNotFoundException) {
+            false
+        } catch (error: ReflectiveOperationException) {
+            diag("n6_diagnostic_command_dispatch_failed type=${error.javaClass.simpleName}")
+            false
+        }
     }
 
     private fun handleRenderFrame(request: Message, source: RendererEnvelope) {

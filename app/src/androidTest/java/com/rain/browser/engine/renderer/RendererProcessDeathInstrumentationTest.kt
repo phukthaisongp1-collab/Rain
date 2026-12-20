@@ -78,17 +78,14 @@ class RendererProcessDeathInstrumentationTest {
                 ISOLATED_UID_PATTERN.matches(processInfo.user)
             )
 
-            val killResult = executeShellCommandResult(instrumentation, "kill -9 $rendererPid")
+            val crashCommandSent = sendN6ProcessDeathCommand(supervisor)
             Log.i(
                 DIAGNOSTIC_TAG,
-                "kill_result pid=$rendererPid stdout=${compact(killResult.stdout)} " +
-                    "stderr=${compact(killResult.stderr)} exitCode=${killResult.exitCode}"
+                "renderer_test_process_death_command_sent=$crashCommandSent targetPid=$rendererPid"
             )
-            assertEquals(
-                "OS-level kill command failed for the verified Renderer PID; " +
-                    "stdout=${killResult.stdout} stderr=${killResult.stderr}",
-                0,
-                killResult.exitCode
+            assertTrue(
+                "N6 diagnostic self-termination command was not sent to the bound Renderer",
+                crashCommandSent
             )
 
             logProcessSnapshot(instrumentation, processName, rendererPid, "immediately_after_kill")
@@ -162,6 +159,22 @@ class RendererProcessDeathInstrumentationTest {
                 supervisor.close()
             }
         }
+    }
+
+    private fun sendN6ProcessDeathCommand(supervisor: RendererSupervisor): Boolean {
+        val sendMethod = RendererSupervisor::class.java.getDeclaredMethod(
+            "send",
+            RendererMessageType::class.java,
+            String::class.java,
+            ByteArray::class.java
+        )
+        sendMethod.isAccessible = true
+        return sendMethod.invoke(
+            supervisor,
+            RendererMessageType.PING,
+            "n6-process-death-${java.util.UUID.randomUUID()}",
+            N6RendererProcessDeathTestCommand.PAYLOAD.toByteArray(Charsets.UTF_8)
+        ) as? Boolean ?: false
     }
 
     private fun awaitRendererProcessInfo(
