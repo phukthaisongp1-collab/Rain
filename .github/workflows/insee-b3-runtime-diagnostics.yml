@@ -361,15 +361,12 @@ jobs:
 
           plain_archive="$RUNNER_TEMP/insee-n4-device-bundle.tar.gz"
           encrypted_bundle="$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age"
-          tar -C "$ARTIFACT_DIR" -czf "$plain_archive" \\
-            insee-b3-diagnostics libmozjs-*.so libmozglue.so libc++_shared.so \\
-            sha256.txt elf-header.txt dynamic-section.txt provenance
+          (cd "$ARTIFACT_DIR" && tar -czf "$plain_archive" insee-b3-diagnostics libmozjs-*.so libmozglue.so libc++_shared.so sha256.txt elf-header.txt dynamic-section.txt provenance)
           age --recipient "$INSEE_AGE_RECIPIENT" --output "$encrypted_bundle" "$plain_archive"
           test -s "$encrypted_bundle"
           sha256sum "$encrypted_bundle" > "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
           rm -f "$plain_archive"
-          rm -f "$ARTIFACT_DIR/insee-b3-diagnostics" "$ARTIFACT_DIR"/libmozjs-*.so \\
-            "$ARTIFACT_DIR/libmozglue.so" "$ARTIFACT_DIR/libc++_shared.so"
+          rm -f "$ARTIFACT_DIR/insee-b3-diagnostics" "$ARTIFACT_DIR"/libmozjs-*.so "$ARTIFACT_DIR/libmozglue.so" "$ARTIFACT_DIR/libc++_shared.so"
           echo "ENCRYPTED_DEVICE_BUNDLE=CREATED"
           echo "PLAINTEXT_BINARY_ARTIFACT=NOT_UPLOADED"
           cat "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
