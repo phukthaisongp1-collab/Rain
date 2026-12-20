@@ -628,3 +628,18 @@ PR #117 targets `feature/browser-b3-n6-cancellation-race`. Preserve the existing
 All existing project constraints remain unchanged: Hub & Spoke boundaries; Core must not know feature modules; no Browser/Downloader/Player logic in Core; no credential/header leakage into Renderer; isolated-process security and PFD/Cancellation lifecycle must remain; one TECNO LK7 Android 16/API 36/arm64-v8a device with Termux and no PC/second device; no ADB/USB/Wireless Debugging workaround; no uninstall or data clearing; no force-push/reset; no PR merge, Official APK, release, signing, keystore, updater or release-workflow changes without explicit approval.
 
 This entry records the Owner's resume instruction and the verified continuation checkpoint only. It does not claim B3 acceptance or authorize B4, PR merge or release.
+
+## 21. PR #117 shell-command harness correction — 2026-12-20
+
+The PR #117 instrumentation shell helper has been corrected on its existing branch after confirming the Android platform implementation:
+
+- Android API reference documents `executeShellCommandRwe()` descriptors as `[stdout, stdin, stderr]`.
+- AOSP `UiAutomationConnection.executeShellCommandWithStderr()` invokes `Runtime.getRuntime().exec(command)`; it does not implicitly parse shell operators or variable expansion. This explains Run #96's literal `$?` / semicolon arguments and malformed `logcat -t` argument.
+- The helper now starts the explicit executable `/system/bin/sh`, writes a bounded command script to descriptor index 1, closes stdin to deliver EOF, drains stdout and stderr concurrently from indices 0 and 2, and extracts the command exit code from the script's marker.
+- Existing process-death assertions, PID/UID checks, restart expectations and timeouts were not changed.
+
+**Implementation commit:** `6fb95bed016f7ec0730e5fb58c5b43e41e3f38f5` on `feature/browser-b3-process-death-acceptance`.
+
+**Exact-head CI:** Run [#50630619647](https://github.com/actions/runs/50630619647), head `6fb95bed016f7ec0730e5fb58c5b43e41e3f38f5`, was observed QUEUED at the time of this record. No compile, instrumentation, process-death or rebind PASS is claimed yet.
+
+The commit comparison against the prior PR #117 head `3474f002505944e5d3d9fb1dbd8eb9b8a99a5b1f` shows exactly one changed file: `RendererProcessDeathInstrumentationTest.kt`. No production source, manifest, release workflow, signing, updater or security configuration was changed. PR #117 remains Draft / Open / Unmerged. B3 remains NOT ACCEPTED and B4 remains BLOCKED.
