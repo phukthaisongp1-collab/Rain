@@ -1,7 +1,7 @@
 # RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
-**ตรวจสอบล่าสุด:** 2026-12-12  
-**Audit baseline main SHA:** `e7b52aeec26a75fa71d400a8c9fc36aeec05b912` (ก่อนบันทึกผล audit ชุดนี้; commit ที่อัปเดตรายงานตรวจสอบดูได้จาก Git history)  
+**ตรวจสอบล่าสุด:** 2026-12-21  
+**Audit baseline main SHA:** `42cb1ff978d3676ea918ff0539b4987dbe52ad77` (main ก่อนเริ่ม alignment update วันที่ 2026-12-21; commit ของการปรับเอกสารรอบนี้ตรวจได้จาก Git history)  
 **Repository:** `phukthaisongp1-collab/Rain`
 
 เอกสารนี้เป็นสถานะปัจจุบันที่ตรวจจาก GitHub จริง แยกเอกสารหลัก, Branch, PR, source code, CI และ acceptance ออกจากกัน
@@ -12,7 +12,7 @@
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
-| เอกสารหลัก | COMPLETE | `docs/RAIN_PROJECT/` มี 11 ไฟล์ |
+| เอกสารหลัก | COMPLETE | `docs/RAIN_PROJECT/` มี 12 ไฟล์ (Master Index 1 + เอกสารเจ้าของเรื่อง 11) |
 | README | COMPLETE | ชี้ไป Master Index |
 | Owner Decisions | COMPLETE | บันทึก MAIN ONLY และข้อห้าม |
 | Compatibility pointers | COMPLETE | 5 ไฟล์เดิมชี้กลับเอกสารหลัก |
@@ -20,7 +20,7 @@
 | PR #109 | MERGED | Main commit `e7b52aeec26a75fa71d400a8c9fc36aeec05b912` |
 | Source/build/release files | UNCHANGED BY DOCS PR #109 | PR #109 เป็นเอกสารเท่านั้น |
 
-ไฟล์หลัก 11 ไฟล์:
+ไฟล์ canonical 12 ไฟล์:
 - `00_MASTER_INDEX.md`
 - `01_PROJECT.md`
 - `02_DECISIONS.md`
@@ -32,6 +32,7 @@
 - `08_RELEASE_SECURITY.md`
 - `09_STATUS.md`
 - `10_QUALITY.md`
+- `11_MEDIA_EXTRACTOR.md`
 
 Compatibility pointers 5 ไฟล์:
 - `docs/CORE_PLAN.md`
@@ -95,7 +96,7 @@ Branch เหล่านี้เป็น Branch สำหรับงาน s
 - PR #109 — `docs: rebuild RAIN project documentation into concise canonical set`
 - สถานะ: MERGED
 - Main commit: `e7b52aeec26a75fa71d400a8c9fc36aeec05b912`
-- เอกสารหลัก 11 ไฟล์และ pointer files อยู่บน main แล้ว
+- เอกสาร canonical 12 ไฟล์ (Master Index + subject docs 11 ไฟล์) และ pointer files อยู่บน main แล้ว
 - PR นี้ไม่ได้แก้ application source, build, signing, updater หรือ release workflow
 
 ## 4. สถานะระบบพัฒนา
@@ -709,3 +710,52 @@ This is CI/emulator evidence only. It does not replace physical-device acceptanc
 - B4 remains BLOCKED. Do not begin B4 implementation before B3 acceptance.
 - PRs #112 and #114–#117 remain Draft / Open / Unmerged. No PR was merged, no Official APK was published, and no production signing, keystore, updater or release workflow was changed.
 - The renderer lifecycle reference-app study and archive checksums are recorded in `04_BROWSER.md §21`.
+
+
+## 24. Owner-approved N6 diagnostic replacement route and current GitHub snapshot — 2026-12-21
+
+### 24.1 N6 diagnostic installation decision
+
+- Owner approved uninstalling only the previous test-only diagnostic package `com.rain.browser.n6test` and installing the newer verified diagnostic APK. This approval does **not** apply to the official package `com.rain.browser`.
+- A new signing key and package suffix such as `.n6test2` are **not required** for this replacement route. Do not create or rotate a test key, rename the diagnostic package, or change production signing.
+- The earlier Run #48 diagnostic installation may be removed because it is a test-only package. Uninstalling it clears that diagnostic app's local data; this does not authorize uninstalling or clearing data from the official RAIN app.
+- Before installation, verify the selected APK belongs to the intended exact CI artifact/head, confirm its embedded package ID is `com.rain.browser.n6test`, and verify the APK SHA-256 against the artifact evidence. The Run #50637090844 diagnostic APK SHA-256 recorded in §23.2 is `514ea55827c276adff14eb9e7c403b2c510c0ad801f1e1ec5be6cafbed16619a`.
+- Physical N6 remains **NOT RUN** until the old test-only diagnostic is uninstalled, the verified APK is installed, and the full N6 render/readback/PFD test is executed on TECNO LK7. Capture the visible result, exact APK hash, device/runtime details and failure logs if any.
+- N4 remains **NOT RUN / BLOCKED** pending a binary diagnostic bundle and the separate Owner approval required after license/provenance review. N9 remains **NOT RUN** until N4 and N6 are complete on compatible evidence.
+
+### 24.2 Current open pull-request snapshot
+
+GitHub was queried on 2026-12-21. The following PRs were OPEN and UNMERGED at the time of the query; this is a point-in-time snapshot, not a statement that their source is integrated into `main`:
+
+| PR | Status at query | Current role |
+|---|---|---|
+| #117 | Draft / Open | Renderer process-death and automatic rebind |
+| #112 | Draft / Open | INSEE B3 runtime diagnostics and provenance |
+| #116 | Draft / Open | N6 cancellation-race hardening |
+| #115 | Draft / Open | Standalone SINGTO N6 device diagnostic |
+| #114 | Draft / Open | SINGTO CPU software rasterizer |
+| #113 | Draft / Open | Renderer IPC foundation |
+| #111 | Draft / Open | B3 baseline and native provenance audit |
+| #110 | Draft / Open | B3 engine/runtime foundation specification |
+| #103 | Draft / Open | RAIN Core HUB/module contracts |
+| #106 | Draft / Open | Core S1–S9 integration review |
+| #105 | Draft / Open | Core S1–S9 implementation |
+| #99 | Open (not Draft) | Legacy downloader roadmap/reference documentation |
+| #102 | Open (not Draft) | Phase 0 baseline audit documentation |
+| #104 | Draft / Open | Legacy feature teardown |
+| #96 | Open (not Draft) | All Video Downloader reference research |
+
+No PR was merged, closed, retargeted or modified as part of this status refresh.
+
+### 24.3 Current execution order
+
+1. Verify the exact N6 APK artifact, package ID and SHA-256 before installing.
+2. Uninstall only the old `com.rain.browser.n6test` diagnostic package; preserve official `com.rain.browser` and all of its data.
+3. Install and execute N6 on TECNO LK7; report PASS/FAIL/NOT RUN strictly from observed device evidence.
+4. Keep N4 blocked until its native diagnostic artifact transfer is separately approved after provenance review.
+5. Run N9 only after N4 and N6 are complete on compatible exact heads.
+6. B3 remains NOT ACCEPTED and B4 remains BLOCKED until all B3 acceptance criteria pass. B6 remains a separate integrated-runtime revalidation gate after B4/B5 as defined in `04_BROWSER.md §7` and `10_QUALITY.md §4`.
+
+### 24.4 Preserved boundaries
+
+No official app uninstall/data clearing, production keystore/signing-certificate change, package-ID change, updater/release-workflow change, PR merge, force-push/reset, Official APK or release action is authorized by this diagnostic replacement decision. The existing CI quality standard and every B3/B6 acceptance requirement remain unchanged.
