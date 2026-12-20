@@ -576,3 +576,55 @@ The earlier phone attempt with the previous diagnostic build showed the Run agai
 - CI/emulator evidence must remain separate from physical-device evidence.
 
 This checkpoint records the resume position only. It does not approve a merge, release, scope change, architecture change or waiver of any acceptance gate.
+
+## 20. Owner resumed project execution — 2026-12-20
+
+**PROJECT STATUS: ACTIVE / RESUMED.** The Owner has instructed that RAIN resume from the recorded pause checkpoint. The pause in §19 is retained as historical evidence; it is not the current project status. This is a continuation, not a restart: completed work and existing branches remain intact, and no earlier phase is to be repeated without evidence of a defect.
+
+### 20.1 Current phase and acceptance boundary
+
+- Browser roadmap is active at **B3 — Engine & Android Runtime Foundation**.
+- **B3 is NOT ACCEPTED. B4 remains BLOCKED** until every required B3 acceptance gate, including physical-device N6 and applicable INSEE/N4/N9 requirements, has passed with evidence.
+- CPU Software Rasterizer implementation and emulator/CI checks remain CI evidence only; they do not establish TECNO LK7 runtime acceptance.
+- The original pause checkpoint in §19 identified N6 physical-device validation as the resume task. Subsequent work added PRs #116 and #117; those later changes are included in the current continuation record below and must not be discarded or mistaken for a completed acceptance gate.
+
+### 20.2 Verified open PR state at resume
+
+The following PRs were checked on GitHub on 2026-12-20. All remain Draft / Open / Unmerged:
+
+| PR | Branch | Latest verified head | Current role |
+|---|---|---|---|
+| #114 | `feature/browser-b3-singto-cpu-rasterizer` | `e0eef2abbc3ddfa75d6ce15f3e39b585af3d8e47` | SINGTO CPU rasterizer |
+| #115 | `feature/browser-b3-n6-standalone-diagnostic` | `9cf83d529d0cbe4b8fd7a88689af8a13d36f44b0` | Standalone N6 device diagnostic |
+| #116 | `feature/browser-b3-n6-cancellation-race` | `3aebfd8f252f8d32a0f31ab294c58253f6114e40` | N6 cancellation-race coverage |
+| #117 | `feature/browser-b3-process-death-acceptance` | `3474f002505944e5d3d9fb1dbd8eb9b8a99a5b1f` | Isolated Renderer process-death / automatic-rebind acceptance |
+
+PR #117 targets `feature/browser-b3-n6-cancellation-race`. Preserve the existing PR stack and branch history. Do not merge, close, retarget, force-push or rewrite any of these branches without the required approval.
+
+### 20.3 Latest PR #117 evidence and blocker
+
+- Exact-head CI Run #96: [50620141719](https://github.com/actions/runs/50620141719), commit `3474f002505944e5d3d9fb1dbd8eb9b8a99a5b1f`, **FAILURE**.
+- SINGTO unit tests, PFD transport, Renderer IPC, Cancellation and Descriptor Leak checks passed in that run; the Process Death instrumentation test failed during shell-command diagnostics.
+- The captured `ps` invocation returned stderr `ps: bad __rain_exit_code=$?;`; the `logcat` invocation reported `-t '1500;' not in time format`. This demonstrates that the appended shell control syntax was passed as command arguments rather than interpreted by a shell.
+- **No actual Renderer OS-process kill/rebind attempt was established by Run #96.** Therefore this run does not prove or disprove whether the Supervisor receives process-death callbacks. Do not classify the production cause as A, B or C from this run.
+- Immediate technical task: verify the supported `UiAutomation.executeShellCommandRwe()` invocation contract and a safe way to execute a script through the returned stdin descriptor; correct the instrumentation helper, then obtain real PID/UID/kill/rebind evidence. Do not assume the API internally behaves like `Runtime.exec(String)` without source/API evidence.
+
+### 20.4 N6 device artifact status
+
+- Latest verified PR #115 head CI: Run `49915313591`, conclusion SUCCESS; artifact `singto-n6-device-test-apks`, ID `17054516795`, SHA-256 `49348f318fbe74dd7c37e41e55ffca72142de4e99f387f06223b578e1b98e8ad`, expiry `2026-12-23T22:07:58Z`.
+- Latest verified PR #116 head CI: Run `49927429349`, conclusion SUCCESS; artifact `singto-n6-device-test-apks`, ID `17059937203`, SHA-256 `b43bf8fcfa8d8fba18dbdd209a93cb0a6d5cdca76353759258ca5d73862ddd79`, expiry `2026-12-23T23:10:40Z`.
+- These artifacts belong to different PR heads and are not interchangeable. Select an APK only after verifying its source SHA, PR stack compatibility and embedded checksums. No claim is made that either artifact has been installed or executed on TECNO LK7.
+
+### 20.5 Next execution order
+
+1. Continue PR #117 from its current head; verify the Android API/AOSP contract for shell execution and repair only the instrumentation helper needed to obtain reliable command output and exit status.
+2. Rerun exact-head CI and require actual process-death evidence: correct isolated PID/UID, old PID gone, new PID different, generation increment exactly once, successful PING after rebind, bounded repeated restarts, no stale/duplicate binds, and no FD leak.
+3. In parallel with the approved B3 sequence, complete physical-device N6 validation using the exact verified diagnostic artifact selected from the current PR stack; capture displayed diagnostic result and Renderer readback on TECNO LK7.
+4. Reconcile INSEE/N4/N9 and all remaining B3 gates from their own evidence. Keep any unavailable runtime test BLOCKED / NOT RUN.
+5. Start B4 only after the complete B3 Acceptance Gate passes.
+
+### 20.6 Preserved constraints
+
+All existing project constraints remain unchanged: Hub & Spoke boundaries; Core must not know feature modules; no Browser/Downloader/Player logic in Core; no credential/header leakage into Renderer; isolated-process security and PFD/Cancellation lifecycle must remain; one TECNO LK7 Android 16/API 36/arm64-v8a device with Termux and no PC/second device; no ADB/USB/Wireless Debugging workaround; no uninstall or data clearing; no force-push/reset; no PR merge, Official APK, release, signing, keystore, updater or release-workflow changes without explicit approval.
+
+This entry records the Owner's resume instruction and the verified continuation checkpoint only. It does not claim B3 acceptance or authorize B4, PR merge or release.
