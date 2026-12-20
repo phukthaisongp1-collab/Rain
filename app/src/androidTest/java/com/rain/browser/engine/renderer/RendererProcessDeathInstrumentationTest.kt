@@ -276,7 +276,7 @@ class RendererProcessDeathInstrumentationTest {
             if (columns.getOrNull(nameIndex) != processName) return@firstNotNullOfOrNull null
             val pid = columns.getOrNull(pidIndex)?.toIntOrNull() ?: return@firstNotNullOfOrNull null
             val uid = columns.getOrNull(uidIndex)?.toIntOrNull() ?: return@firstNotNullOfOrNull null
-            val user = columns.getOrNull(userIndex) ?: UserHandle.formatUid(uid)
+            val user = columns.getOrNull(userIndex) ?: return@firstNotNullOfOrNull null
             RendererProcessInfo(pid, uid, user, processName, "ps")
         }
     }
