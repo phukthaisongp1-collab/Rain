@@ -13,6 +13,20 @@
 
 **RAIN Browser development is PAUSED by Owner.** Resume from the exact B3 / SINGTO checkpoint recorded in [09_STATUS.md](09_STATUS.md) §19 and [04_BROWSER.md](04_BROWSER.md) §19. Do not restart earlier phases or treat emulator CI as physical-device acceptance.
 
+## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
+
+ก่อนเริ่มงานใหม่ รับช่วงจากผู้อื่น หรือกลับมาทำงานหลังเว้นช่วง ผู้รับช่วงทุกคนต้อง:
+
+1. ตรวจสอบ `main` และอ่านเอกสารโครงการหลักทั้ง 11 ไฟล์ตามลำดับด้านล่างให้ครบ ไม่อ่านเฉพาะไฟล์ของงานที่ได้รับ
+2. ทำความเข้าใจ Product Goal, Owner Decisions, Core/Module boundaries, Roadmap, Security, Release constraints, Quality Gates และสถานะ/จุด resume ล่าสุด
+3. ศึกษาโค้ดแอปอ้างอิงทั้ง 2 ชุดที่กำหนดใน [04_BROWSER.md §4](04_BROWSER.md) ให้เข้าใจภาพรวมและโครงสร้างก่อนเริ่มงาน
+4. เมื่อวิเคราะห์ปัญหาหรือออกแบบ/แก้ไขส่วนใด ต้องตรวจโค้ดของแอปอ้างอิงทั้งสองใน subsystem ที่เกี่ยวข้อง เปรียบเทียบแนวทางและข้อจำกัด แล้วบันทึกสิ่งที่พบก่อนเลือกแนวทางของ RAIN
+5. ตรวจสอบผลการศึกษาเทียบกับเอกสารและสถาปัตยกรรม RAIN ปัจจุบัน ห้ามนำแนวทางหรือโค้ดจากแอปตัวอย่างมาใช้โดยอัตโนมัติ
+
+แอปอ้างอิงคือ `Firefox-Research-Full.zip` (แพ็กเกจ `org.mozilla.firefox`) และ `RAIN-Research-Full.zip` (แพ็กเกจ `videoplayer.videodownloader.downloader`) ตาม inventory ใน [04_BROWSER.md §14](04_BROWSER.md) และหลักฐานใน [09_STATUS.md](09_STATUS.md) ชุด ZIP เหล่านี้เป็น archive สำหรับ static research/decompiled inspection ไม่ใช่ original Kotlin/Gradle source projects; ต้องระบุข้อจำกัดนี้ทุกครั้งที่รายงาน และห้ามอ้างว่ามีหลักฐานต้นฉบับหรือ runtime behavior ที่ไม่ได้ตรวจจริง
+
+หากเข้าถึง archive/code ไม่ได้, checksum/provenance ไม่ตรง, หรือข้อมูลไม่พอ ให้หยุดเฉพาะงานที่ต้องพึ่งข้อมูลนั้น ระบุ `BLOCKED / NOT VERIFIED` และแจ้ง Owner ห้ามเดาชื่อไฟล์หรือวิธีทำงานแทนการตรวจสอบ
+
 ## เปิดอ่านตามลำดับ
 
 1. [ภาพรวมโครงการและขอบเขตผลิตภัณฑ์](01_PROJECT.md)
