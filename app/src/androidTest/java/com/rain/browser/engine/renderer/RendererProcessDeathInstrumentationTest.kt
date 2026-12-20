@@ -65,9 +65,12 @@ class RendererProcessDeathInstrumentationTest {
 
             val killResult = executeShellCommandResult(instrumentation, "kill -9 $rendererPid")
             Log.i(DIAGNOSTIC_TAG, "kill_result pid=$rendererPid stdout=${killResult.stdout.trim().replace("\n", " | ")} stderr=${killResult.stderr.trim().replace("\n", " | ")} exitCode=${killResult.exitCode}")
-            val oldPidGone = waitForPidToDisappear(instrumentation, processName, rendererPid, 5_000L)
-            Log.i(DIAGNOSTIC_TAG, "old_pid_state pid=$rendererPid gone=$oldPidGone")
-            logProcessSnapshot(instrumentation, processName, rendererPid, "after_kill")
+            val afterKillRows = logProcessSnapshot(instrumentation, processName, rendererPid, "after_kill")
+            val oldPidPresentAfterKill = afterKillRows.any { line ->
+                val columns = line.trim().split(Regex("\\s+"))
+                columns.getOrNull(1) == rendererPid.toString() && line.contains(processName)
+            }
+            Log.i(DIAGNOSTIC_TAG, "old_pid_state phase=after_kill pid=$rendererPid stillPresent=$oldPidPresentAfterKill")
 
             val recoveredGeneration = readyGenerations.poll(20, TimeUnit.SECONDS)
                 ?: throw AssertionError(
@@ -101,7 +104,12 @@ class RendererProcessDeathInstrumentationTest {
             )
         } finally {
             rendererPidForDiagnostics?.let { pid ->
-                logProcessSnapshot(instrumentation, processName, pid, "test_finally")
+                val finalRows = logProcessSnapshot(instrumentation, processName, pid, "test_finally")
+                val oldPidStillPresent = finalRows.any { line ->
+                    val columns = line.trim().split(Regex("\\s+"))
+                    columns.getOrNull(1) == pid.toString() && line.contains(processName)
+                }
+                Log.i(DIAGNOSTIC_TAG, "old_pid_state phase=test_finally pid=$pid stillPresent=$oldPidStillPresent")
             }
             dumpRelevantLogcat(instrumentation, processName)
             instrumentation.runOnMainSync {
@@ -260,25 +268,6 @@ class RendererProcessDeathInstrumentationTest {
             "activity_process_snapshot phase=$phase exitCode=${activity.exitCode} process=$processName details=$processContext"
         )
         return rendererRows
-    }
-
-    private fun waitForPidToDisappear(
-        instrumentation: android.app.Instrumentation,
-        processName: String,
-        pid: Int,
-        timeoutMs: Long
-    ): Boolean {
-        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
-            val ps = executeShellCommandResult(instrumentation, "ps -A")
-            val stillPresent = ps.stdout.lineSequence().any { line ->
-                val columns = line.trim().split(Regex("\\s+"))
-                columns.getOrNull(1) == pid.toString() && line.contains(processName)
-            }
-            if (!stillPresent) return true
-            Thread.sleep(200)
-        }
-        return false
     }
 
     private fun dumpRelevantLogcat(
