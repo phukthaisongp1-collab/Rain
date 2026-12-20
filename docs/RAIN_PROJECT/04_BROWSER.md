@@ -62,6 +62,27 @@ WebRender/SWGL หรือ backend อื่นเป็นเพียง cand
 
 ข้อห้าม: ห้ามคัดลอก Firefox ทั้งชุดหรือ embed GeckoView, complete Gecko/libxul หรือ Fenix; ห้ามนำ branding/logo/product assets หรือ decompiled APK code มาใช้; ห้าม cherry-pick/import source หรือ dependency โดยไม่มีการตรวจ pinned provenance, license/notices, generated sources, dependency/build closure, security, Android/ARM64 integration และ Owner approval แยก
 
+### 4.1 ตำแหน่งไฟล์อ้างอิงใน ChatGPT Library — ค้นหาให้พบได้ทันที
+
+ไฟล์ ZIP ต้นฉบับทั้งสองชุดถูกเก็บไว้ใน **ChatGPT Library ที่โฟลเดอร์ราก (Library root)** ไม่ใช่ path ใน GitHub Repository หรือ path บนเครื่อง Termux
+
+| ไฟล์ | ตำแหน่งใน Library | ขนาดที่ตรวจพบ | Package / หมายเหตุ |
+|---|---|---:|---|
+| `Firefox-Research-Full.zip` | `/Firefox-Research-Full.zip` | 179,759,155 bytes | Firefox reference archive; ตรวจ package identity จาก manifest ภายในก่อนอ้างเวอร์ชัน |
+| `RAIN-Research-Full.zip` | `/RAIN-Research-Full.zip` | 113,644,054 bytes | `videoplayer.videodownloader.downloader`; แอปดาวน์โหลดวิดีโอที่ Owner ระบุเป็นแอปตัวอย่าง |
+
+**วิธีค้นหาในครั้งถัดไป**
+1. เปิด ChatGPT **Library** จากเมนูแอป
+2. ค้นหาด้วยชื่อไฟล์แบบตรงตัว `Firefox-Research-Full.zip` หรือ `RAIN-Research-Full.zip`
+3. เปิดไฟล์ ZIP จากผลค้นหา แล้วใช้ Files/Library retrieval เพื่ออ่านหรือ materialize เมื่อจำเป็น
+4. หากค้นไม่พบ ให้ตรวจ Library search และสิทธิ์เข้าถึงก่อน ห้ามสรุปว่าไฟล์สูญหายจากการค้นหาใน Termux เพราะ Library ไม่ใช่พื้นที่จัดเก็บเดียวกับ `/storage/emulated/0/Download/`
+
+**ข้อควรระวัง**
+- path ที่ขึ้นต้นด้วย `/` ในตารางเป็น Library item path ไม่ใช่ URL และไม่ใช่ absolute filesystem path ที่นำไปรันใน Termux ได้
+- สำเนาที่พบใน Termux เช่น `/storage/emulated/0/Download/Firefox-Research/` และ `/storage/emulated/0/Download/RAIN-Research/` เป็นคนละตำแหน่งกับไฟล์ ZIP ใน Library; ตรวจ checksum ก่อนถือว่าเป็นสำเนาที่ตรงกัน
+- ขนาดไฟล์ข้างต้นเป็น metadata ที่ตรวจพบขณะเปิด Library เมื่อ 20 ธันวาคม 2026 ไม่ใช่ checksum หรือหลักฐาน provenance
+- ทั้งสอง archive เป็น APK/decompiled static-inspection material ไม่ใช่ original source projects; ข้อจำกัดด้าน provenance, license, security และการห้ามคัดลอกโค้ดยังคงมีผลตาม §4
+
 ## 5. Architecture และ Security invariants
 
 - Host เป็นผู้มีอำนาจด้าน network, permission และ storage; Renderer ไม่มี network authority อิสระ
