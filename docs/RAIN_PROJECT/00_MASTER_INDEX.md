@@ -11,7 +11,7 @@
 
 ## Current project checkpoint — 2026-12-21
 
-**RAIN Browser development is ACTIVE / RESUMED by Owner.** Continue from B3 — Engine & Android Runtime Foundation, using the current verified continuation checkpoint in [09_STATUS.md](09_STATUS.md) §24 and [04_BROWSER.md](04_BROWSER.md) §21. This is a continuation from the 2026-12-14 pause, not a project restart. B3 remains NOT ACCEPTED and B4 remains BLOCKED; CI/emulator results are not physical-device acceptance.
+**RAIN Browser development is ACTIVE / RESUMED by Owner.** Continue from B3 — Engine & Android Runtime Foundation, using the current verified continuation checkpoint in [09_STATUS.md](09_STATUS.md) §24 and [04_BROWSER.md](04_BROWSER.md) §21. This is a continuation from the 2026-12-14 pause, not a project restart. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
 
 ## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
 
@@ -57,6 +57,7 @@
 - `09_STATUS.md` แสดงสถานะล่าสุดที่ตรวจสอบได้
 - `10_QUALITY.md` กำหนด test gates และหลักฐานที่ต้องใช้ปิดงาน
 - กฎการลดจำนวน CI Run โดยไม่ลดมาตรฐานอยู่ใน `10_QUALITY.md` §15.1; ใช้การรวมชุดงาน/Commit และการนำผลตรวจเดิมที่ยังใช้ได้กลับมาอ้างอิง โดยคง Workflow triggers และ Quality Gates เดิม
+- กฎรอบการพัฒนาและทดสอบรายเฟสอยู่ใน `02_DECISIONS.md` §8.4 และ `10_QUALITY.md` §20: พัฒนาให้ครบเฟส → CI/test suites + Emulator → ปิดเฟส; ทดสอบอุปกรณ์จริงรวบยอดช่วง Final Integrated Acceptance
 
 ## กฎการเลือกข้อมูล
 
