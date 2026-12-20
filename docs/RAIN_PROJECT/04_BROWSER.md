@@ -37,7 +37,7 @@ SpiderMonkey เป็น candidate/reference ที่ผ่านการต�
 
 RAIN เป็นเจ้าของ HTML parsing/document construction, DOM tree/mutation/events, CSS parsing/cascade/computed style, supported layout, text shaping/font fallback, Thai/Unicode handling, layout, paint/display list, rasterization/compositing policy, viewport, scrolling, hit testing, input, invalidation และ frame lifecycle
 
-WebRender/SWGL หรือ backend อื่นเป็นเพียง candidate rendering backend ไม่ใช่สิ่งทดแทน RAIN-owned HTML/DOM/CSS/layout โดยอัตโนมัติ ต้องผ่าน Android render/readback, pixel correctness, PFD transport, license และ security gates ก่อนใช้จริง
+CPU Software Rasterizer v0 ใน PR #114 เป็น deterministic prototype/test backend สำหรับพิสูจน์ rasterization และ regression เท่านั้น ยังไม่ได้รับเลือกเป็น production backend. WebRender/SWGL หรือ backend อื่นยังเป็น candidate rendering backend ไม่ใช่สิ่งทดแทน RAIN-owned HTML/DOM/CSS/layout โดยอัตโนมัติ การเลือก production backend ต้องผ่านการวัด Android render/readback, pixel correctness, PFD transport, performance, license และ security พร้อม Owner acceptance ก่อนใช้จริง
 
 ## 4. Reference Study Policy — Firefox ZIP + RAIN-Research-Full.zip
 
