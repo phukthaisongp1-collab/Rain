@@ -12,6 +12,8 @@ import android.os.Messenger
 import androidx.test.core.app.ApplicationProvider
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,20 +58,36 @@ class RendererSupervisorStateMachineTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf(1L), pongGenerations)
 
-            binding.simulateProcessDeath()
+            binding.simulateProcessDeath(connectionIndex = 0)
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf(1L, 2L), readyGenerations)
             assertEquals(2, binding.bindCount)
+            assertNotSame(binding.connectionAt(0), binding.connectionAt(1))
+
+            binding.simulateStaleReconnect(connectionIndex = 0)
+            binding.simulateBindingDied(connectionIndex = 0)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(2, binding.bindCount)
+            assertEquals(1, binding.helloCount(0))
+            assertEquals(1, binding.helloCount(1))
+            assertFalse(unavailableReasons.contains("RESTART_LIMIT_REACHED"))
 
             assertTrue(supervisor.ping())
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf(1L, 2L), pongGenerations)
 
-            binding.simulateProcessDeath()
+            binding.simulateProcessDeath(connectionIndex = 1)
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(2, binding.bindCount)
+            assertEquals(2, binding.unbindCount)
             assertEquals(listOf(1L, 2L), readyGenerations)
             assertTrue(unavailableReasons.contains("RESTART_LIMIT_REACHED"))
+
+            binding.simulateStaleReconnect(connectionIndex = 1)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(2, binding.bindCount)
+            assertEquals(1, binding.helloCount(1))
+            assertEquals(listOf(1L, 2L), readyGenerations)
         } finally {
             supervisor.close()
             shadowOf(Looper.getMainLooper()).idle()
@@ -82,16 +100,22 @@ private class FakeRendererServiceBinding(
 ) : RendererServiceBinding {
     var bindCount: Int = 0
         private set
+    var unbindCount: Int = 0
+        private set
 
-    private var activeConnection: ServiceConnection? = null
+    private val connections = mutableListOf<ServiceConnection>()
+    private val binders = mutableListOf<android.os.IBinder>()
+    private val helloCounts = mutableListOf<Int>()
 
     override fun bind(
         context: Context,
         intent: Intent,
         connection: ServiceConnection
     ): Boolean {
+        val bindingIndex = connections.size
         bindCount += 1
-        activeConnection = connection
+        connections += connection
+        helloCounts += 0
         var outboundSequence = 0L
         val rendererMessenger = Messenger(
             Handler(Looper.getMainLooper()) { request ->
@@ -103,6 +127,7 @@ private class FakeRendererServiceBinding(
                     ?: return@Handler true
                 val responseType = when (requestType) {
                     RendererMessageType.HELLO -> {
+                        helloCounts[bindingIndex] += 1
                         outboundSequence = 1L
                         RendererMessageType.HELLO_ACK
                     }
@@ -135,6 +160,7 @@ private class FakeRendererServiceBinding(
                 true
             }
         )
+        binders += rendererMessenger.binder
         Handler(Looper.getMainLooper()).post {
             connection.onServiceConnected(
                 ComponentName(context, RendererService::class.java),
@@ -145,14 +171,28 @@ private class FakeRendererServiceBinding(
     }
 
     override fun unbind(context: Context, connection: ServiceConnection) {
-        if (activeConnection === connection) activeConnection = null
+        unbindCount += 1
     }
 
-    fun simulateProcessDeath() {
-        val connection = checkNotNull(activeConnection) {
-            "No active fake Renderer connection to disconnect"
-        }
-        connection.onServiceDisconnected(
+    fun connectionAt(index: Int): ServiceConnection = connections[index]
+
+    fun helloCount(index: Int): Int = helloCounts[index]
+
+    fun simulateProcessDeath(connectionIndex: Int) {
+        connections[connectionIndex].onServiceDisconnected(
+            ComponentName(context, RendererService::class.java)
+        )
+    }
+
+    fun simulateStaleReconnect(connectionIndex: Int) {
+        connections[connectionIndex].onServiceConnected(
+            ComponentName(context, RendererService::class.java),
+            binders[connectionIndex]
+        )
+    }
+
+    fun simulateBindingDied(connectionIndex: Int) {
+        connections[connectionIndex].onBindingDied(
             ComponentName(context, RendererService::class.java)
         )
     }

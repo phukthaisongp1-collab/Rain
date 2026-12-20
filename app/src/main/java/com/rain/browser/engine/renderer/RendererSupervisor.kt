@@ -87,41 +87,98 @@ class RendererSupervisor(
         Handler(Looper.getMainLooper()) { message -> handleReply(message) }
     )
 
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            lifecycleDiag("onServiceConnected", "component=$name binderPresent=${binder != null}")
-            serviceMessenger = binder?.let(::Messenger)
-            if (serviceMessenger == null) {
-                fail("INVALID_RENDERER_BINDER")
-                return
+    private var connection: ServiceConnection? = null
+    private var handledConnectionLossGeneration: Long = -1L
+
+    private fun createServiceConnection(bindingGeneration: Long): ServiceConnection =
+        object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                if (!isCurrentConnection(this, bindingGeneration) ||
+                    handledConnectionLossGeneration == bindingGeneration
+                ) {
+                    lifecycleDiag(
+                        "stale_onServiceConnected_ignored",
+                        "callbackGeneration=$bindingGeneration component=$name"
+                    )
+                    return
+                }
+                lifecycleDiag(
+                    "onServiceConnected",
+                    "callbackGeneration=$bindingGeneration component=$name binderPresent=${binder != null}"
+                )
+                serviceMessenger = binder?.let(::Messenger)
+                if (serviceMessenger == null) {
+                    fail("INVALID_RENDERER_BINDER")
+                    return
+                }
+                send(RendererMessageType.HELLO, "handshake")
             }
-            send(RendererMessageType.HELLO, "handshake")
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                handleConnectionLoss(this, bindingGeneration, "RENDERER_PROCESS_DIED", name)
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                lifecycleDiag(
+                    "onBindingDied",
+                    "callbackGeneration=$bindingGeneration component=$name apiLevel=${android.os.Build.VERSION.SDK_INT}"
+                )
+                handleConnectionLoss(this, bindingGeneration, "RENDERER_BINDING_DIED", name)
+            }
+
+            override fun onNullBinding(name: ComponentName?) {
+                if (!isCurrentConnection(this, bindingGeneration) ||
+                    handledConnectionLossGeneration == bindingGeneration
+                ) {
+                    lifecycleDiag(
+                        "stale_onNullBinding_ignored",
+                        "callbackGeneration=$bindingGeneration component=$name"
+                    )
+                    return
+                }
+                lifecycleDiag("onNullBinding", "callbackGeneration=$bindingGeneration component=$name")
+                fail("RENDERER_NULL_BINDING")
+            }
         }
 
-        override fun onServiceDisconnected(name: ComponentName?) {
-            lifecycleDiag("onServiceDisconnected", "component=$name")
-            serviceMessenger = null
-            isReady = false
-            if (!isClosed) {
-                listener.onUnavailable(generation, "RENDERER_PROCESS_DIED")
-                restartWithinLimit()
-            }
+    private fun isCurrentConnection(
+        callbackConnection: ServiceConnection,
+        callbackGeneration: Long
+    ): Boolean = !isClosed &&
+        callbackGeneration == generation &&
+        connection === callbackConnection
+
+    private fun handleConnectionLoss(
+        callbackConnection: ServiceConnection,
+        callbackGeneration: Long,
+        reason: String,
+        component: ComponentName?
+    ) {
+        if (!isCurrentConnection(callbackConnection, callbackGeneration)) {
+            lifecycleDiag(
+                "stale_connection_callback_ignored",
+                "callbackGeneration=$callbackGeneration currentGeneration=$generation reason=$reason component=$component"
+            )
+            return
+        }
+        if (handledConnectionLossGeneration == callbackGeneration) {
+            lifecycleDiag(
+                "duplicate_connection_loss_ignored",
+                "callbackGeneration=$callbackGeneration reason=$reason component=$component"
+            )
+            return
         }
 
-        override fun onBindingDied(name: ComponentName?) {
-            lifecycleDiag("onBindingDied", "component=$name apiLevel=${android.os.Build.VERSION.SDK_INT}")
-            serviceMessenger = null
-            isReady = false
-            if (!isClosed) {
-                listener.onUnavailable(generation, "RENDERER_BINDING_DIED")
-                restartWithinLimit()
-            }
-        }
-
-        override fun onNullBinding(name: ComponentName?) {
-            lifecycleDiag("onNullBinding", "component=$name")
-            fail("RENDERER_NULL_BINDING")
-        }
+        handledConnectionLossGeneration = callbackGeneration
+        lifecycleDiag(
+            "connection_lost",
+            "callbackGeneration=$callbackGeneration reason=$reason component=$component"
+        )
+        serviceMessenger = null
+        isReady = false
+        clearPendingRequests()
+        listener.onUnavailable(callbackGeneration, reason)
+        restartWithinLimit()
     }
 
     fun bind(): Boolean {
@@ -132,16 +189,26 @@ class RendererSupervisor(
             return false
         }
         generation += 1L
+        val bindingGeneration = generation
         sessionId = UUID.randomUUID().toString()
         outboundSequence = 0L
         inboundGuard.reset()
         isReady = false
+        handledConnectionLossGeneration = -1L
+
         val intent = Intent(appContext, RendererService::class.java)
+        val newConnection = createServiceConnection(bindingGeneration)
+        connection = newConnection
         return try {
-            isBound = serviceBinding.bind(appContext, intent, connection)
+            isBound = serviceBinding.bind(appContext, intent, newConnection)
+            if (!isBound && connection === newConnection) {
+                connection = null
+            }
             lifecycleDiag("bindService_return", "result=$isBound")
             isBound
         } catch (error: SecurityException) {
+            if (connection === newConnection) connection = null
+            isBound = false
             lifecycleDiag("bindService_security_exception", "error=${error.javaClass.simpleName}:${error.message}")
             fail("RENDERER_BIND_DENIED")
             false
@@ -209,16 +276,47 @@ class RendererSupervisor(
     fun restartWithinLimit(): Boolean {
         checkMainThread()
         lifecycleDiag("restart_requested", "attempts=$restartAttempts max=${RendererProtocol.MAX_RESTART_ATTEMPTS}")
-        if (isClosed || restartAttempts >= RendererProtocol.MAX_RESTART_ATTEMPTS) {
-            listener.onUnavailable(generation, "RESTART_LIMIT_REACHED")
+        if (isClosed) return false
+
+        val restartGeneration = generation
+        val connectionToUnbind = connection
+        handledConnectionLossGeneration = restartGeneration
+        serviceMessenger = null
+        isReady = false
+        clearPendingRequests()
+
+        if (restartAttempts >= RendererProtocol.MAX_RESTART_ATTEMPTS) {
+            lifecycleDiag("restart_limit_reached", "attempts=$restartAttempts")
+            listener.onUnavailable(restartGeneration, "RESTART_LIMIT_REACHED")
+            mainHandler.post {
+                if (generation != restartGeneration || connection !== connectionToUnbind) {
+                    lifecycleDiag(
+                        "restart_limit_unbind_skipped",
+                        "callbackGeneration=$restartGeneration currentGeneration=$generation"
+                    )
+                    return@post
+                }
+                unbindInternal()
+                inboundGuard.reset()
+            }
             return false
         }
+
         restartAttempts += 1
-        lifecycleDiag("restart_attempt", "attempts=$restartAttempts")
-        unbindInternal()
-        val rebound = bind()
-        lifecycleDiag("restart_bind_result", "result=$rebound attempts=$restartAttempts")
-        return rebound
+        lifecycleDiag("restart_attempt_scheduled", "attempts=$restartAttempts callbackGeneration=$restartGeneration")
+        mainHandler.post {
+            if (isClosed || generation != restartGeneration || connection !== connectionToUnbind) {
+                lifecycleDiag(
+                    "restart_skipped_stale",
+                    "callbackGeneration=$restartGeneration currentGeneration=$generation"
+                )
+                return@post
+            }
+            unbindInternal()
+            val rebound = bind()
+            lifecycleDiag("restart_bind_result", "result=$rebound attempts=$restartAttempts")
+        }
+        return true
     }
 
     override fun close() {
@@ -274,6 +372,14 @@ class RendererSupervisor(
             .getParcelable(RendererProtocol.ENVELOPE_KEY, RendererEnvelope::class.java)
             ?: return true
 
+        if (envelope.rendererGeneration < generation) {
+            closeFrameFrom(message)
+            lifecycleDiag(
+                "stale_renderer_response_ignored",
+                "replyGeneration=${envelope.rendererGeneration} currentGeneration=$generation"
+            )
+            return true
+        }
         val type = RendererMessageType.fromWireValue(envelope.messageType)
         if (type == null || envelope.sessionId != sessionId ||
             envelope.rendererGeneration != generation
@@ -462,14 +568,16 @@ class RendererSupervisor(
         serviceMessenger = null
         isReady = false
         clearPendingRequests()
-        if (isBound) {
+        val activeConnection = connection
+        if (isBound && activeConnection != null) {
             try {
-                serviceBinding.unbind(appContext, connection)
+                serviceBinding.unbind(appContext, activeConnection)
             } catch (_: IllegalArgumentException) {
-                // Already unbound by Android after process death.
+                // Android may already have removed the connection after process death.
             }
-            isBound = false
         }
+        connection = null
+        isBound = false
         lifecycleDiag("unbind_complete")
     }
 

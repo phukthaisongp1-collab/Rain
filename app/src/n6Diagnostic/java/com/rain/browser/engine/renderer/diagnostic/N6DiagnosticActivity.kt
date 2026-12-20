@@ -12,7 +12,6 @@ import android.widget.TextView
 import com.rain.browser.engine.renderer.RendererFrameEnvelope
 import com.rain.browser.engine.renderer.RendererListener
 import com.rain.browser.engine.renderer.RendererSupervisor
-import com.rain.browser.engine.renderer.diagnostic.N6RendererProcessDeathTestCommand
 import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.RasterRect
 import com.rain.browser.engine.renderer.singto.RgbaColor
@@ -81,6 +80,11 @@ class N6DiagnosticActivity : Activity() {
 
     private fun startDiagnostic() {
         if (active) return
+        clearProcessDeathTimeout()
+        initialGeneration = null
+        expectedRebind = false
+        expectedPingGeneration = null
+        awaitingRestartLimit = false
         active = true
         iteration = 0
         previousSequence = 0L

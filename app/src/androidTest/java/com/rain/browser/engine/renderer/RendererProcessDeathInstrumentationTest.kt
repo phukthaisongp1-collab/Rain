@@ -13,6 +13,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -164,6 +165,15 @@ class RendererProcessDeathInstrumentationTest {
                 "Supervisor unexpectedly created a third Renderer generation",
                 readyGenerations.poll(2, TimeUnit.SECONDS)
             )
+            assertTrue(
+                "Renderer process was automatically restarted after the configured restart limit",
+                awaitNoRendererProcess(instrumentation, processName, 5_000L)
+            )
+            assertFalse(
+                "A stale reconnect produced a protocol error after restart limit",
+                unavailableReasons.contains("REPLAYED_OR_OUT_OF_ORDER") ||
+                    unavailableReasons.contains("INVALID_RENDERER_HANDSHAKE")
+            )
             assertEquals("Duplicate or unexpected Renderer ready callbacks were observed", 2, readyCallbackCount.get())
             assertTrue("Unexpected stale PONG callback after the second process death", pongGenerations.isEmpty())
         } finally {
@@ -245,8 +255,11 @@ class RendererProcessDeathInstrumentationTest {
             logProcessSnapshot(instrumentation, processName, firstProcess.pid, "after_debug_crash")
             assertTrue(
                 "Host did not receive Binder/process death callback",
-                awaitUnavailableReason(unavailableReasons, "RENDERER_PROCESS_DIED", 10_000L) ||
-                    unavailableReasons.contains("RENDERER_BINDING_DIED")
+                awaitAnyUnavailableReason(
+                    unavailableReasons,
+                    setOf("RENDERER_PROCESS_DIED", "RENDERER_BINDING_DIED"),
+                    10_000L
+                ) != null
             )
 
             val recoveredGeneration = readyGenerations.poll(20, TimeUnit.SECONDS)
@@ -479,12 +492,46 @@ class RendererProcessDeathInstrumentationTest {
         reasons: LinkedBlockingQueue<String>,
         expected: String,
         timeoutMs: Long
-    ): Boolean {
+    ): Boolean = awaitAnyUnavailableReason(reasons, setOf(expected), timeoutMs) != null
+
+    private fun awaitAnyUnavailableReason(
+        reasons: LinkedBlockingQueue<String>,
+        expected: Set<String>,
+        timeoutMs: Long
+    ): String? {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {
             val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L)
             val reason = reasons.poll(remaining.coerceAtMost(250L), TimeUnit.MILLISECONDS)
-            if (reason == expected) return true
+            if (reason in expected) return reason
+        }
+        return null
+    }
+
+    private fun awaitNoRendererProcess(
+        instrumentation: android.app.Instrumentation,
+        processName: String,
+        timeoutMs: Long
+    ): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val result = executeShellCommandResult(
+                instrumentation,
+                "ps -A -o PID,UID,USER,NAME"
+            )
+            if (result.exitCode != 0) {
+                throw AssertionError(
+                    "Unable to verify Renderer auto-restart: ps exitCode=${result.exitCode} " +
+                        "stderr=${compact(result.stderr)}"
+                )
+            }
+            val rendererPresent = result.stdout.lineSequence().drop(1).any { line ->
+                val columns = line.trim().split(Regex("\\s+"))
+                val rowName = columns.drop(3).joinToString(" ")
+                rowName == processName || rowName.startsWith("$processName:")
+            }
+            if (!rendererPresent) return true
+            Thread.sleep(PROCESS_EXIT_INTERVAL_MS)
         }
         return false
     }
