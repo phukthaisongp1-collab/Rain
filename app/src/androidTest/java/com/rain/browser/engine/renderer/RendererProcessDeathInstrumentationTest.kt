@@ -440,17 +440,22 @@ class RendererProcessDeathInstrumentationTest {
         instrumentation: android.app.Instrumentation,
         command: String
     ): ShellCommandResult {
-        // UiAutomation already executes commands in a shell; avoid nested shell quoting.
-        val timedCommand = "timeout -k 2s ${SHELL_COMMAND_TIMEOUT_SECONDS}s $command"
-        val wrappedCommand =
-            "$timedCommand; __rain_exit_code=\$?; printf '\\n__RAIN_EXIT_CODE__=%s\\n' \"\$__rain_exit_code\""
+        // UiAutomationConnection uses Runtime.exec(String), not a shell parser.
+        // Start an explicit shell process and send the script through its stdin pipe.
+        val shellScript = buildString {
+            append("timeout -k 2s ${SHELL_COMMAND_TIMEOUT_SECONDS}s ")
+            append(command)
+            append('\\n')
+            append("__rain_exit_code=\$?\\n")
+            append("printf '\\n__RAIN_EXIT_CODE__=%s\\n' \"\$__rain_exit_code\"\\n")
+        }
         val startedAt = System.nanoTime()
         Log.i(
             DIAGNOSTIC_TAG,
             "shell_command_start command=${compact(command)} timeout_s=$SHELL_COMMAND_TIMEOUT_SECONDS"
         )
 
-        val descriptors = instrumentation.uiAutomation.executeShellCommandRwe(wrappedCommand)
+        val descriptors = instrumentation.uiAutomation.executeShellCommandRwe("/system/bin/sh")
         val readerExecutor = Executors.newFixedThreadPool(2) { task ->
             Thread(task, "rain-shell-output-reader").apply { isDaemon = true }
         }
@@ -466,8 +471,12 @@ class RendererProcessDeathInstrumentationTest {
                     .use { it.readText() }
             }
 
-            // UiAutomation returns [stdout, stdin, stderr]. Close stdin before waiting for EOF.
-            descriptors[1].close()
+            // UiAutomation returns [stdout, stdin, stderr]. Feed the shell script, then close stdin
+            // so the shell receives EOF and can finish after the command exits.
+            ParcelFileDescriptor.AutoCloseOutputStream(descriptors[1]).use { input ->
+                input.write(shellScript.toByteArray(Charsets.UTF_8))
+                input.flush()
+            }
 
             val deadline = System.nanoTime() +
                 TimeUnit.SECONDS.toNanos(SHELL_COMMAND_TIMEOUT_SECONDS + SHELL_READ_GRACE_SECONDS)
