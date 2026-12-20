@@ -3,6 +3,7 @@ package com.rain.browser.engine.renderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.SystemClock
 import android.os.UserHandle
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,14 +33,17 @@ class RendererProcessDeathInstrumentationTest {
             context,
             object : RendererListener {
                 override fun onReady(generation: Long) {
+                    Log.i(DIAGNOSTIC_TAG, "listener_callback=onReady timestamp_ms=${SystemClock.elapsedRealtime()} thread=${Thread.currentThread().name} generation=$generation")
                     readyGenerations.offer(generation)
                 }
 
                 override fun onPong(generation: Long) {
+                    Log.i(DIAGNOSTIC_TAG, "listener_callback=onPong timestamp_ms=${SystemClock.elapsedRealtime()} thread=${Thread.currentThread().name} generation=$generation")
                     pongGenerations.offer(generation)
                 }
 
                 override fun onUnavailable(generation: Long, reason: String) {
+                    Log.i(DIAGNOSTIC_TAG, "listener_callback=onUnavailable timestamp_ms=${SystemClock.elapsedRealtime()} thread=${Thread.currentThread().name} generation=$generation reason=$reason")
                     unavailableReasons.offer(reason)
                 }
             }
@@ -88,7 +92,11 @@ class RendererProcessDeathInstrumentationTest {
                 killResult.exitCode
             )
 
+            logProcessSnapshot(instrumentation, processName, rendererPid, "immediately_after_kill")
             val oldPidGone = awaitRendererProcessExit(instrumentation, processName, rendererPid)
+            logProcessSnapshot(instrumentation, processName, rendererPid, "after_kill_wait")
+            runCatching { dumpRelevantLogcat(instrumentation, processName) }
+                .onFailure { error -> Log.e(DIAGNOSTIC_TAG, "post_kill_logcat_capture_failed error=${error.message}") }
             Log.i(
                 DIAGNOSTIC_TAG,
                 "old_pid_state phase=after_kill pid=$rendererPid stillPresent=${!oldPidGone}"
@@ -304,7 +312,7 @@ class RendererProcessDeathInstrumentationTest {
             Log.i(
                 DIAGNOSTIC_TAG,
                 "old_pid_poll attempt=${attempt + 1} pid=$pid stillPresent=$pidStillPresent " +
-                    "exitCode=${result.exitCode} match=$info"
+                    "exitCode=${result.exitCode} match=$info ps=${compact(result.stdout)} stderr=${compact(result.stderr)}"
             )
             if (!pidStillPresent) return true
             Thread.sleep(PROCESS_EXIT_INTERVAL_MS)
