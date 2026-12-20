@@ -445,9 +445,9 @@ class RendererProcessDeathInstrumentationTest {
         val shellScript = buildString {
             append("timeout -k 2s ${SHELL_COMMAND_TIMEOUT_SECONDS}s ")
             append(command)
-            append('\\n')
-            append("__rain_exit_code=\$?\\n")
-            append("printf '\\n__RAIN_EXIT_CODE__=%s\\n' \"\$__rain_exit_code\"\\n")
+            append('\n')
+            append("__rain_exit_code=\$?\n")
+            append("printf '\\n__RAIN_EXIT_CODE__=%s\\n' \"\$__rain_exit_code\"\n")
         }
         val startedAt = System.nanoTime()
         Log.i(
