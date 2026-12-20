@@ -393,6 +393,6 @@ jobs:
           cat "$ARTIFACT_DIR/elf-header.txt"
           cat "$ARTIFACT_DIR/dynamic-section.txt"
           echo "PLAINTEXT_BINARY_UPLOAD=DISABLED"
-          echo "ENCRYPTED_DEVICE_BUNDLE=OWNER_DISPATCH_ONLY; AGE_RECIPIENT_REQUIRED"
+          echo "ENCRYPTED_DEVICE_BUNDLE=OWNER_APPROVAL_LABEL_OR_MANUAL_DISPATCH_ONLY; AGE_RECIPIENT_REQUIRED"
           echo "RUNTIME_EXECUTION=NOT_RUN; physical Android ARM64 test required"
 
