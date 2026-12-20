@@ -29,6 +29,23 @@
 13. สถานะ Branch/PR ล่าสุดให้ยึด `09_STATUS.md` ซึ่งต้องตรวจจาก GitHub ก่อนรายงาน
 14. **ห้ามแก้ไขเอกสาร RAIN ทุกประเภทก่อน Owner อนุมัติอย่างชัดเจนและล่วงหน้า** ครอบคลุม Spec, Architecture, Plan, Decision, Status, Quality, README, pointer และคู่มือทั้งหมด การอนุมัติต้องระบุเอกสารหรือขอบเขตการแก้ไขให้เข้าใจได้; คำสั่งทั่วไป เช่น “ทำงานต่อ” หรือ “ปิดงาน” ไม่ถือเป็นการอนุมัติแก้เอกสารโดยอัตโนมัติ ห้ามแก้ เพิ่ม ลบ ย้าย หรือปรับสถานะเอกสารก่อนมีอนุมัติ
 
+## 2.1 Mandatory onboarding before any project work — Owner decision
+
+**มีผลกับผู้รับช่วงงานทุกคน ทุก task และทุก workstream** รวมถึง Developer, reviewer และผู้ช่วยที่เข้ามารับช่วงต่อ
+
+1. ก่อนเริ่มงาน ต้องอ่านเอกสารโครงการหลักทั้ง 11 ไฟล์ใน `docs/RAIN_PROJECT/` จาก `main` ให้ครบถ้วนและเข้าใจ ห้ามเลือกอ่านเฉพาะเอกสารที่เกี่ยวข้องกับ task ตามความเข้าใจของตนเอง
+2. ต้องตรวจสอบ `main` และอ่าน current status/resume point จาก `09_STATUS.md` ก่อนใช้ข้อมูลจากแชต, branch หรือ handoff เก่า
+3. ต้องศึกษาแอปอ้างอิงทั้งสองชุดที่กำหนดใน `04_BROWSER.md §4`: `Firefox-Research-Full.zip` และ `RAIN-Research-Full.zip` ก่อนเริ่มงาน
+4. เมื่อพบปัญหา หรือจะออกแบบ/แก้ไข subsystem ใด ต้องตรวจโค้ด/ผล decompilation ของแอปอ้างอิงทั้งสองในส่วนที่เกี่ยวข้อง เปรียบเทียบ implementation, lifecycle, error handling, security และ tests เท่าที่หลักฐานมี ก่อนสรุปแนวทางแก้
+5. รายงานต้องระบุไฟล์/class/method หรือ subsystem ที่ตรวจจากแต่ละแอป, สิ่งที่พบ, ข้อจำกัดของหลักฐาน, แนวทางที่เลือก และเหตุผลที่ไม่เลือกทางเลือกอื่น
+6. ต้อง reconcile ผลศึกษากับ Owner decisions, RAIN architecture, contracts, security boundaries และ acceptance criteria ปัจจุบันก่อนลงมือ ห้ามคัดลอกแนวทางหรือ code โดยอัตโนมัติ
+
+**Evidence limitation:** reference archives เป็น APK/decompiled inspection archives ไม่ใช่ original source repositories หรือ complete Kotlin/Gradle source projects และไม่มี complete original test suites ตามข้อเท็จจริงใน `04_BROWSER.md §14` และ `10_QUALITY.md §12`. การศึกษา archive ไม่ได้พิสูจน์ runtime behavior และไม่อนุญาตให้นำ decompiled code, assets, dependencies หรือ native binaries มาใช้ใน RAIN
+
+หาก archive/code ไม่พร้อมหรือหลักฐานไม่พอ ให้ระบุ `BLOCKED / NOT VERIFIED` และแจ้ง Owner ก่อนเริ่มส่วนงานที่ต้องพึ่งข้อมูลนั้น ห้ามเดาหรือข้ามขั้นตอนเงียบ ๆ
+
+ข้อกำหนดนี้เป็น onboarding/work method ไม่ได้เปลี่ยน architecture, roadmap, scope, source reuse policy, license/security gates หรืออนุมัติ implementation/merge/release ใด ๆ
+
 ## 3. Product และ Architecture
 
 - ใช้ Greenfield Rewrite / RAIN Core เป็นฐาน ไม่ถือว่า legacy browser เป็นสถาปัตยกรรมปัจจุบัน
