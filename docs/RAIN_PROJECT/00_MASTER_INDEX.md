@@ -1,7 +1,7 @@
 # RAIN — เอกสารโครงการฉบับหลัก
 
 **สถานะเอกสาร:** ฉบับหลักสำหรับใช้งานบน `main`  
-**ข้อมูลอ้างอิง ณ:** 12 ธันวาคม 2026  
+**ข้อมูลอ้างอิง ณ:** 21 ธันวาคม 2026  
 **Repository:** phukthaisongp1-collab/Rain  
 **Application ID:** `com.rain.browser`
 
@@ -9,15 +9,15 @@
 
 <escape>**กฎสำคัญ: เอกสารโครงการต้องอยู่บน `main` เท่านั้น**</escape> ห้ามมีชุดเอกสารฉบับจริงบน Branch อื่น; Branch สำหรับพัฒนาโค้ดต้องลิงก์กลับมายังเอกสารใน `main` เท่านั้น ดูกฎฉบับเต็มใน [02_DECISIONS.md](02_DECISIONS.md)
 
-## Current project checkpoint — 2026-12-20
+## Current project checkpoint — 2026-12-21
 
-**RAIN Browser development is ACTIVE / RESUMED by Owner.** Continue from B3 — Engine & Android Runtime Foundation, using the current verified continuation checkpoint in [09_STATUS.md](09_STATUS.md) §20 and [04_BROWSER.md](04_BROWSER.md) §20. This is a continuation from the 2026-12-14 pause, not a project restart. B3 remains NOT ACCEPTED and B4 remains BLOCKED; CI/emulator results are not physical-device acceptance.
+**RAIN Browser development is ACTIVE / RESUMED by Owner.** Continue from B3 — Engine & Android Runtime Foundation, using the current verified continuation checkpoint in [09_STATUS.md](09_STATUS.md) §24 and [04_BROWSER.md](04_BROWSER.md) §21. This is a continuation from the 2026-12-14 pause, not a project restart. B3 remains NOT ACCEPTED and B4 remains BLOCKED; CI/emulator results are not physical-device acceptance.
 
 ## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
 
 ก่อนเริ่มงานใหม่ รับช่วงจากผู้อื่น หรือกลับมาทำงานหลังเว้นช่วง ผู้รับช่วงทุกคนต้อง:
 
-1. ตรวจสอบ `main` และอ่านเอกสารโครงการหลักทั้ง 11 ไฟล์ตามลำดับด้านล่างให้ครบ ไม่อ่านเฉพาะไฟล์ของงานที่ได้รับ
+1. ตรวจสอบ `main` และอ่านเอกสาร canonical ทั้ง 12 ไฟล์ (Master Index 1 ไฟล์และเอกสารเจ้าของเรื่อง 11 ไฟล์) ตามลำดับด้านล่างให้ครบ ไม่อ่านเฉพาะไฟล์ของงานที่ได้รับ
 2. ทำความเข้าใจ Product Goal, Owner Decisions, Core/Module boundaries, Roadmap, Security, Release constraints, Quality Gates และสถานะ/จุด resume ล่าสุด
 3. ศึกษาโค้ดแอปอ้างอิงทั้ง 2 ชุดที่กำหนดใน [04_BROWSER.md §4](04_BROWSER.md) ให้เข้าใจภาพรวมและโครงสร้างก่อนเริ่มงาน
 4. เมื่อวิเคราะห์ปัญหาหรือออกแบบ/แก้ไขส่วนใด ต้องตรวจโค้ดของแอปอ้างอิงทั้งสองใน subsystem ที่เกี่ยวข้อง เปรียบเทียบแนวทางและข้อจำกัด แล้วบันทึกสิ่งที่พบก่อนเลือกแนวทางของ RAIN
@@ -70,15 +70,15 @@
 
 ## การจัดระเบียบและการลบ
 
-ชุดเอกสารหลักประกอบด้วย 11 ไฟล์ในโฟลเดอร์นี้ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จำนวน 158 ไฟล์ถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญแล้ว ตรวจ local links ของเอกสารหลักทั้ง 11 ไฟล์ ไม่พบลิงก์เสีย
+ชุดเอกสาร canonical ประกอบด้วย 12 ไฟล์ในโฟลเดอร์นี้: Master Index 1 ไฟล์ และเอกสารเจ้าของเรื่อง 11 ไฟล์ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จำนวน 158 ไฟล์ถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญแล้ว ตรวจ local links ของเอกสาร canonical ทั้ง 12 ไฟล์ ไม่พบลิงก์เสีย
 
-ผลตรวจ Repository ล่าสุดและสถานะ Branch/PR อยู่ใน [09_STATUS.md](09_STATUS.md): ตรวจ Branch ทั้งหมด 131 รายการ, ตรวจ diff ของ Branch prefix `docs/` ทั้ง 33 รายการ และตรวจ diff ของ Branch ที่เหลืออีก 98 รายการ พบ 35 Branch นอก prefix `docs/` ที่ยังมีไฟล์เอกสารเปลี่ยนแปลง รวมทั้งตรวจ Open PR 7 รายการ
+ตัวเลขการตรวจ Branch 131 รายการ, diff ของ Branch prefix `docs/` 33 รายการ และ Open PR 7 รายการ เป็น snapshot จาก audit วันที่ 2026-12-12 เพื่อเก็บประวัติเท่านั้น ไม่ใช่สถานะปัจจุบัน; ให้ตรวจ GitHub และใช้ checkpoint ล่าสุดใน [09_STATUS.md](09_STATUS.md) §24 ก่อนรายงานสถานะทุกครั้ง
 
 Branch เก่าที่ยังมี snapshot เอกสารอยู่เป็น historical refs เท่านั้น ไม่ใช่เอกสารปัจจุบัน; ห้ามใช้อ้างอิง requirement หรือคัดลอกกลับมาโดยไม่ตรวจคำตัดสินล่าสุดบน `main` ก่อน การลบ Branch ต้องตรวจ PR และ source/evidence ก่อนเสมอ
 
 ## สถานะการส่งมอบ
 
-- เอกสารหลัก 12 ไฟล์: จัดระเบียบและตรวจลิงก์แล้ว
+- เอกสาร canonical 12 ไฟล์ (Master Index + เอกสารเจ้าของเรื่อง 11 ไฟล์): จัดระเบียบและตรวจลิงก์แล้ว
 - กฎ MAIN ONLY: บันทึกใน Master Index และ Owner Decisions
 - การอัปเดต `main`: ดำเนินการผ่าน PR #109 ตามการอนุมัติของ Owner
 - ไม่มีการเปลี่ยน Source Code, Core contracts, Keystore, Signing หรือ Release Workflow
