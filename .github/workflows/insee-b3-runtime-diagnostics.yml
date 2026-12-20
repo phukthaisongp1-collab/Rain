@@ -338,7 +338,7 @@ jobs:
             exit 2
           fi
 
-          AGE_PACKAGE_VERSION="1.1.1-1build1"
+          AGE_PACKAGE_VERSION="1.1.1-1ubuntu0.24.04.3"
           sudo apt-get update
           available_versions="$(apt-cache madison age | awk '{print $3}')"
           if ! grep -Fxq "$AGE_PACKAGE_VERSION" <<< "$available_versions"; then
