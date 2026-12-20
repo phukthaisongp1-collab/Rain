@@ -643,3 +643,18 @@ The PR #117 instrumentation shell helper has been corrected on its existing bran
 **Exact-head CI:** Run [#50630619647](https://github.com/actions/runs/50630619647), head `6fb95bed016f7ec0730e5fb58c5b43e41e3f38f5`, was observed QUEUED at the time of this record. No compile, instrumentation, process-death or rebind PASS is claimed yet.
 
 The commit comparison against the prior PR #117 head `3474f002505944e5d3d9fb1dbd8eb9b8a99a5b1f` shows exactly one changed file: `RendererProcessDeathInstrumentationTest.kt`. No production source, manifest, release workflow, signing, updater or security configuration was changed. PR #117 remains Draft / Open / Unmerged. B3 remains NOT ACCEPTED and B4 remains BLOCKED.
+
+
+## 22. Project-wide CI run-frequency standard — 2026-12-20
+
+The Owner directed that RAIN reduce the **number of CI runs without reducing the testing or acceptance standard**. This is now a project-wide operating rule in `10_QUALITY.md §15.1`, with a pointer from `00_MASTER_INDEX.md`.
+
+- Reduce redundant runs by batching related edits into one coherent validation commit/push.
+- Inspect existing results and reuse evidence only when the exact SHA, workflow revision, test scope and relevant inputs match.
+- Do not rerun an unchanged failing SHA without a specific diagnostic reason.
+- For code/test failures, consolidate root-cause fixes before validating the new SHA. For confirmed infrastructure-only failures, retry failed jobs rather than successful jobs when supported.
+- Preserve all existing CI triggers, configured jobs, test suites, assertions, timeouts, security checks, thresholds, Native Gates and physical-device acceptance requirements.
+- Keep early diagnostic runs when correctness, risk or troubleshooting requires them; run-count reduction never takes priority over a necessary check.
+- Record exact SHA and run/job evidence; CI PASS remains separate from product and physical-device acceptance.
+
+**Implementation boundary:** This change establishes the project operating standard and does not modify any workflow file, source code, PR state, branch protection, release workflow, signing, keystore, updater or artifact distribution. Existing workflow behavior remains unchanged. PR #117 and B3 acceptance status are unaffected.

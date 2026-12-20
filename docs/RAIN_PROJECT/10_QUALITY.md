@@ -476,6 +476,39 @@ These tests are NOT RUN by the act of Owner approval. B2 implementation may proc
 - การแก้ไขที่ทำให้การตรวจเข้มงวดขึ้นหรือแก้ false positive/ข้อผิดพลาดของเครื่องมือตรวจ โดยไม่ลดการคุ้มครองเดิม ไม่ถือเป็นการลดมาตรฐาน
 - ห้ามตีความ CI PASS ว่าเป็น Product Acceptance; ทุก Phase และ Native Gate ยังคงต้องผ่าน Acceptance Criteria และมี evidence ตามข้อกำหนดของตนเอง
 
+
+### 15.1 CI run-frequency and work-batching standard — Owner decision, 2026-12-20
+
+**Objective:** Reduce the number of redundant CI runs while preserving 100% of the currently approved test, security, quality and acceptance requirements. This section changes execution cadence only; it does not change what must pass.
+
+#### Mandatory operating rules
+
+1. **Batch one coherent work unit.** Complete related source, test and configuration edits before pushing the validation commit whenever an intermediate run is not needed for diagnosis or risk control. Prefer one consolidated commit/push for one completed work unit instead of pushing every small intermediate edit.
+2. **Do not weaken workflow triggers to save runs.** Keep existing CI workflow triggers, required checks, test selection, security checks, thresholds and acceptance criteria unchanged under this policy. Do not disable workflows, add broad path exclusions, skip jobs, or make checks optional as a run-count optimization.
+3. **Run against the completed change.** The normal target is one CI validation cycle for the latest commit of a completed work unit. If a task spans multiple commits, batch the remaining related fixes and validate the final exact SHA; do not create a new commit for every small edit merely to obtain another run.
+4. **Do not rerun unchanged failures.** When a test fails because of a code or test defect, inspect the evidence, fix the root cause, group related fixes, and push one consolidated correction. Do not repeatedly rerun the same failing SHA without a specific diagnostic reason.
+5. **Retry only what failed when the failure is infrastructure-only.** For a confirmed transient runner, network, service or infrastructure failure, use the platform's failed-job retry capability where available instead of rerunning successful jobs. Preserve the original failed run and its logs as evidence.
+6. **Avoid duplicate runs for the same inputs.** Before starting or requesting another run, check whether the same workflow has already completed for the exact commit SHA and equivalent workflow/configuration/dependency inputs. Reuse valid evidence instead of starting a duplicate run.
+7. **Evidence is SHA-bound.** A PASS applies only to the exact source SHA, workflow revision, test scope and relevant dependency/configuration inputs that were tested. Do not transfer PASS between different commits, PR heads, workflow definitions or incompatible PR-stack bases.
+8. **Final acceptance remains complete.** Before declaring a task, phase, PR or Native Gate ready for acceptance, all CI jobs and test suites required by its existing acceptance criteria must pass against the final compatible source state. Physical-device and other non-CI gates remain separately mandatory.
+9. **Early runs remain allowed when justified.** Run earlier when needed to isolate a risky change, diagnose a failure, validate a toolchain/workflow change, protect shared branches, or obtain evidence required before proceeding. Run-count reduction must never delay a necessary safety or correctness check.
+10. **Keep audit evidence.** Record the final SHA, workflow/run/job IDs and URLs, test scope, result, and any retry reason. Report the number of runs only as an efficiency metric; it is never a pass/fail criterion.
+
+#### Required developer workflow
+
+- Inspect existing CI results before starting another run.
+- Finish and review the related change set.
+- Commit/push the consolidated work unit once it is ready for validation.
+- Allow the existing CI triggers and full configured checks to run.
+- If it fails, classify the failure as code/test, infrastructure, or unknown before taking action.
+- For code/test failures, fix the cause in a consolidated follow-up change and validate the new SHA.
+- For infrastructure-only failures, retry only failed jobs when supported.
+- At closeout, verify that every required check passed on the final compatible SHA and retain all separate device/acceptance gates.
+
+**Explicit non-goals:** No test deletion, test-count reduction, coverage reduction, assertion weakening, timeout reduction, security-check bypass, acceptance waiver, workflow-trigger suppression, release-workflow modification, signing/keystore change, or release action is authorized by this policy.
+
+This policy supplements and must be read together with §15 (CI/CD Quality Gate Non-Downgrade Policy), §16–§18 (single-device and native evidence requirements), and the task-specific acceptance criteria. If batching conflicts with a required diagnostic checkpoint, run the necessary check; correctness and evidence take priority over run-count reduction.
+
 ## 16. Single-device development and test execution constraint — 2026-12-13
 
 The Owner has one Android phone with Termux and has no computer/laptop or second Android test device. Test planning and evidence collection must respect this fixed environment.
