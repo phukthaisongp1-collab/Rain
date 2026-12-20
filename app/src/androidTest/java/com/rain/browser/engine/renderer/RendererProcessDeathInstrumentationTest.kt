@@ -286,6 +286,7 @@ class RendererProcessDeathInstrumentationTest {
                     line.contains(processName) ||
                     (line.contains("Process") && line.contains("died"))
             }
+            .toList()
             .takeLast(250)
             .forEach { line -> Log.i(DIAGNOSTIC_TAG, "logcat $line") }
     }
