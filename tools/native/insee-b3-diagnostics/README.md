@@ -45,3 +45,18 @@ After the harness is built, the diagnostic-only workflow invokes `collect-proven
 The collector is evidence-only. It does not upload or publish binaries, source, SBOM or license bundles. Its output remains in the ephemeral GitHub Actions runner; only a compact summary is written to the workflow step summary. A successful script commit is not evidence that the collector has run successfully. Check the workflow result for the exact commit before relying on its output.
 
 The generated report set is not yet a retained compliance package. License/provenance clearance and artifact transfer remain blocked until the generated evidence is reviewed, complete notices are retained through an approved route, and separate Owner approval is obtained.
+
+
+## Standalone Android diagnostic APK
+
+The `inseeDiagnostic` Android build type mirrors the launcher-startable structure used by the N6 diagnostic while keeping a separate application ID:
+
+- Application ID: `com.rain.browser.insee`.
+- Launcher: `InseeDiagnosticActivity`, merged only from `app/src/inseeDiagnostic/AndroidManifest.xml`.
+- Native entry point: `libinsee_runtime.so`, linked against the exact SpiderMonkey, mozglue and NDK libc++ outputs from this workflow.
+- ABI: Android ARM64 (`arm64-v8a`), API 26 minimum for the native build.
+- Device action: open **RAIN INSEE Diagnostic** and press **Run device test**. The corrected JSAPI probe runs on a worker thread and reports each initialization, realm, evaluation and shutdown stage.
+
+The CI workflow compiles the JNI library, stages the matching shared libraries into the diagnostic variant, runs the variant unit-test/lint/build tasks, and verifies the APK package ID, launcher and native-library entries. The APK is built and inspected in the ephemeral runner only; it is not uploaded as an artifact while the license/provenance transfer gate remains open.
+
+This Android launcher currently exercises the corrected JSAPI sequence. The existing command-line harness continues to provide the legacy negative-control comparison as two separate processes. The launcher does not claim that the legacy crash was reproduced, and a device PASS does not close the full B3 acceptance gate.
