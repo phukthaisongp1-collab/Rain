@@ -11,7 +11,7 @@
 - มี Homepage, address/search UI, menus และ settings ที่ใช้งานได้จริง
 - รองรับภาษาไทย, Unicode, scrolling, touch, input และ accessibility
 - พัฒนา Media Detection และ Downloader ควบคู่กับ Browser ตาม dependency; เชื่อม Browser/Downloader/Player/Offline ผ่าน Core contracts/events เท่านั้น
-- ตรวจจับสื่อในเบื้องหลังโดยไม่รบกวนการท่องเว็บ; เปิด Media Selection Panel เฉพาะเมื่อผู้ใช้กดปุ่มดาวน์โหลด และต้องให้ผู้ใช้เลือก/ยืนยันก่อน enqueue
+- Browser ตรวจจับและผูก media/resource observations กับ tab/page/origin ในเบื้องหลัง; Downloader เป็นเจ้าของ candidate aggregation/deduplication, candidate panel, selection และ confirmation; Browser UI มีเพียง download entry point และไม่เป็นเจ้าของ queue/transfer logic
 - RAIN ไม่ต้องมี Web Server ของตนเอง; เว็บไซต์เชื่อมต่อ Origin Server ตามปกติ
 
 ## 2. ขอบเขตเจ้าของระบบ
@@ -117,8 +117,8 @@ Roadmap นี้เป็นกรอบระดับหลักร่วม
 | B5 — Layout & Rendering Foundation | Layout, text shaping, Thai/Unicode, viewport, paint/raster/frame output, resize/scroll/input baseline | Visual/readback/pixel tests ผ่านบน declared environments; prototype แยกจาก production acceptance |
 | B6 — Native Runtime Readiness | ปิด INSEE Android runtime และ SINGTO Android rendering/readback/PFD gates รวม N9 | N4, N6, required regression/security/resource tests และ N9 ผ่านบน compatible exact heads พร้อม Owner acceptance |
 | B7 — Integrated Browser Runtime & Network | รวม Engine กับ Browser Host, navigation/page lifecycle, HTTP(S), TLS, redirects, subresources, cancellation และ provenance | เปิดเว็บจริงใน RAIN ได้ตาม compatibility profile; network/security/lifecycle tests ผ่าน |
-| B8 — Background Media Detection | ตรวจจับ media/resource candidates ระหว่างใช้งานเว็บ, associate tab/page/origin, deduplicate, classify supported/protected/unknown และเก็บ candidate state โดยไม่รบกวน UI | Detection ไม่เปิด dialog เอง, ไม่มี duplicate/stale candidate, provenance/security tests ผ่าน และปุ่มเรียก panel ได้ |
-| B9 — Media Extraction & User Selection | วิเคราะห์ candidate/variants/quality/format/size/duration เมื่อทราบ; Media Selection Panel แสดงรายการ, thumbnail เมื่อมี, rename, select item/select all, close/download | Panel เปิดเฉพาะ user action; metadata ระบุ unknown เมื่อไม่มีหลักฐาน; user selection/confirmation ก่อน enqueue; stale/unsupported/protected candidates fail closed |
+| B8 — Browser Background Media Observation | Browser Host ตรวจจับ media/resource observations, ผูก tab/page/origin/navigation generation และ provenance, จัดการ source validity และออก opaque SourceHandle ผ่าน Core; Downloader ยังไม่ทำ candidate aggregation ใน B8 | Detection ไม่เปิด UI หรือ enqueue เอง; observation/source handle มี provenance และ lifecycle ถูกต้อง; contract/security tests ผ่าน |
+| B9 — Downloader Candidate Review & User Selection | Downloader รวม/ตัด candidate ซ้ำ, ขอ safe metadata/source inspection ผ่าน Browser capability, เป็นเจ้าของ candidate view และ selection panel, rename/select/select all และ explicit confirmation; Browser ยังคงเป็นเจ้าของ DOM/page observation, source authorization และ network access | Panel เปิดจาก user action; metadata มาจาก Browser provider และไม่แต่งข้อมูล; ไม่มี queue task ก่อน confirmation; stale/unsupported/protected candidates fail closed; manifest child enumeration/HLS ไม่อยู่ใน initial scope |
 | B10 — Downloader Engine & Queue | Direct transfer, authorized request context, HTTP Range/resume, HLS subset ที่ผ่าน feasibility, queue, progress, pause/resume/retry/cancel, background lifecycle, staging/validation/file management | State machine transactional; transfer/recovery/integrity/security tests ผ่าน; READY หลัง validation เท่านั้น; generic file/APK download ไม่ regression |
 | B11 — Browser Product UI & Controls | Homepage, address/search, tabs, navigation controls, history, bookmarks, settings, permissions, download entry point และ browser menus | UI actions ทำงานจริง, preferences/session persistence ตาม policy, accessibility/lifecycle tests ผ่าน |
 | B12 — Player & Offline Integration | Shared Player สำหรับ Online/Offline, validated handoff จาก Downloader, file library/offline save, retention policy และ Core event integration | Playback/first-frame, failed-handoff recovery, file validation, Offline lifecycle/retention และ cross-module contract tests ผ่าน |
@@ -128,7 +128,9 @@ Roadmap นี้เป็นกรอบระดับหลักร่วม
 **Dependency และ execution rules**
 - Browser, Detection และ Downloader ทำงานคู่ขนานได้ภายใน Phase เมื่อ interfaces/provenance/ownership พร้อม; ห้ามข้าม required dependency หรือ native readiness gate
 - B6 เป็น mandatory gate ก่อน production-directed integrated Engine runtime
-- Detection เป็น background-only; ห้ามเปิด selection panel หรือเริ่ม download อัตโนมัติ
+- Detection เป็น Browser-owned และ background-only; ห้ามเปิด selection panel หรือเริ่ม download อัตโนมัติ
+- B8 เป็นเจ้าของการ observe/source provenance/SourceHandle เท่านั้น; B9 เป็นเจ้าของ candidate aggregation/deduplication และ selection UI/state ใน Downloader; B10 เป็นเจ้าของ queue/transfer lifecycle ใน Downloader
+- Downloader ห้ามอ่าน DOM, scan page resources หรือสร้าง authenticated source request เอง; ต้องเรียก Browser source-provider capability ผ่าน Core สำหรับ inspect/revalidate/open; Browser ไม่สร้าง candidate catalog, selection state หรือ download queue
 - Downloader logic และ queue อยู่ใน Downloader feature เท่านั้น; Core เป็น thin contract/event hub และไม่รู้จัก module list
 - Browser/Downloader/Player/Offline ห้ามเรียกกันโดยตรง; ใช้ Core contracts/events และห้ามส่ง Cookie, Authorization, Token, Referer หรือ raw request headers ใน Core payload
 - ไม่ bypass DRM, paywall, authentication หรือ access control; protected/unsupported content ต้อง fail closed
