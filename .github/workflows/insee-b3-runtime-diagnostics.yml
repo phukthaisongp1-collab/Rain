@@ -343,7 +343,7 @@ jobs:
           available_versions="$(apt-cache madison age | awk '{print $3}')"
           if ! grep -Fxq "$AGE_PACKAGE_VERSION" <<< "$available_versions"; then
             echo "Pinned age package version is unavailable: $AGE_PACKAGE_VERSION" >&2
-            printf '%s\\n' "$available_versions" >&2
+            printf '%s\n' "$available_versions" >&2
             exit 2
           fi
           sudo apt-get install --yes "age=$AGE_PACKAGE_VERSION"
