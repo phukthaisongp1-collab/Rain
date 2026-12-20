@@ -1,6 +1,14 @@
 name: INSEE B3 Runtime Diagnostics
 
 on:
+  push:
+    branches:
+      - feature/browser-b3-insee-android-diagnostic
+    paths:
+      - tools/native/insee-b3-diagnostics/**
+      - app/build.gradle.kts
+      - app/src/inseeDiagnostic/**
+      - .github/workflows/insee-b3-runtime-diagnostics.yml
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     branches:
@@ -29,7 +37,7 @@ concurrency:
 jobs:
   insee-arm64-build:
     name: INSEE SpiderMonkey ARM64 diagnostic harness build
-    if: github.actor == 'phukthaisongp1-collab' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.user.login == 'phukthaisongp1-collab')
+    if: github.event_name == 'push' || (github.actor == 'phukthaisongp1-collab' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.user.login == 'phukthaisongp1-collab'))
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
