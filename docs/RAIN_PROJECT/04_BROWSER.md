@@ -41,7 +41,9 @@ WebRender/SWGL หรือ backend อื่นเป็นเพียง cand
 
 ## 4. Reference Study Policy — Firefox ZIP + RAIN-Research-Full.zip
 
-Firefox ZIP และ `RAIN-Research-Full.zip` ที่ Owner จัดเตรียมเป็นแหล่งอ้างอิงหลักสำหรับการศึกษา ต้องตรวจและบันทึกผลอย่างเป็นระบบ โดย Firefox ใช้ศึกษา Browser Engine/Web Platform/Architecture และ RAIN-Research-Full ใช้ศึกษาแอปตัวอย่างทั้ง Browser, Engine integration, Media Detection, Downloader, Player และการเชื่อมต่อ:
+แอปอ้างอิง 2 ชุดที่ Owner จัดเตรียมและผู้รับช่วงงานทุกคนต้องศึกษา คือ `Firefox-Research-Full.zip` (แพ็กเกจ `org.mozilla.firefox`) และ `RAIN-Research-Full.zip` (แพ็กเกจ `videoplayer.videodownloader.downloader`). ทั้งสองชุดเป็นแหล่งอ้างอิงหลักสำหรับ static inspection/decompiled-code study ไม่ใช่ original source repositories หรือ complete Kotlin/Gradle projects. Firefox ใช้ศึกษา Browser Engine/Web Platform/Architecture; RAIN-Research ใช้ศึกษาแอปตัวอย่างด้าน Browser, Engine integration, Media Detection, Downloader, Player และการเชื่อมต่อ:
+
+**ข้อบังคับการรับช่วงงาน:** อ่านเอกสารโครงการทั้ง 11 ไฟล์จาก `main` และศึกษา archive ทั้งสองก่อนเริ่มงานทุกครั้ง เมื่อพบปัญหาหรือแก้ไข subsystem ต้องตรวจ implementation ของทั้งสองแอปในส่วนที่เกี่ยวข้องและทำ comparative analysis ก่อนเสนอวิธีแก้ หากข้อมูลจาก archive ไม่เพียงพอให้ระบุ `NOT VERIFIED` ห้ามสรุปแทนหลักฐาน
 
 1. ZIP inventory, checksum, version/commit provenance และ directory/module map
 2. Browser UI: homepage, address bar, tabs, menus, settings, history, bookmarks, private mode
