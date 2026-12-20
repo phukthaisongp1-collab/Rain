@@ -57,7 +57,9 @@
 | N7 | Parser differential corpus, encoding/tree-construction correctness และ regression |
 | N9 | รวม N4 + N6 + required regression/security/resource/performance evidence บน exact compatible heads |
 
-N-gate PASS ต้องผูก exact source commit และ test environment; build-only pass ไม่ทดแทน runtime/render pass
+N-gate PASS ต้องผูก exact source commit และ test environment; build-only pass ไม่ทดแทน runtime/render pass.
+
+**Phase mapping:** B3 requires the initial physical N4/N6/N9 acceptance on the B3 foundation/prototype heads, in addition to its foundation IPC, PFD, cancellation and resource-lifecycle tests; B4 remains blocked until this B3 gate is accepted. B6 is a separate production-directed revalidation after B4/B5 on the final integrated engine heads, including N4/N6/N9 and the applicable regression/security/resource/performance suite. B3 evidence is not automatically reusable for B6; reuse requires an exact match of commit, workflow/test scope, environment and inputs.
 
 ## 4A. Downloader product acceptance — B8 to B10
 
