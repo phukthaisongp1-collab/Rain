@@ -43,7 +43,7 @@ WebRender/SWGL หรือ backend อื่นเป็นเพียง cand
 
 แอปอ้างอิง 2 ชุดที่ Owner จัดเตรียมและผู้รับช่วงงานทุกคนต้องศึกษา คือ `Firefox-Research-Full.zip` (แพ็กเกจ `org.mozilla.firefox`) และ `RAIN-Research-Full.zip` (แพ็กเกจ `videoplayer.videodownloader.downloader`). ทั้งสองชุดเป็นแหล่งอ้างอิงหลักสำหรับ static inspection/decompiled-code study ไม่ใช่ original source repositories หรือ complete Kotlin/Gradle projects. Firefox ใช้ศึกษา Browser Engine/Web Platform/Architecture; RAIN-Research ใช้ศึกษาแอปตัวอย่างด้าน Browser, Engine integration, Media Detection, Downloader, Player และการเชื่อมต่อ:
 
-**ข้อบังคับการรับช่วงงาน:** อ่านเอกสารโครงการทั้ง 11 ไฟล์จาก `main` และศึกษา archive ทั้งสองก่อนเริ่มงานทุกครั้ง เมื่อพบปัญหาหรือแก้ไข subsystem ต้องตรวจ implementation ของทั้งสองแอปในส่วนที่เกี่ยวข้องและทำ comparative analysis ก่อนเสนอวิธีแก้ หากข้อมูลจาก archive ไม่เพียงพอให้ระบุ `NOT VERIFIED` ห้ามสรุปแทนหลักฐาน
+**ข้อบังคับการรับช่วงงาน:** อ่านเอกสาร canonical ทั้ง 12 ไฟล์จาก `main` (Master Index และเอกสารเจ้าของเรื่อง 11 ไฟล์) และศึกษา archive ทั้งสองก่อนเริ่มงานทุกครั้ง เมื่อพบปัญหาหรือแก้ไข subsystem ต้องตรวจ implementation ของทั้งสองแอปในส่วนที่เกี่ยวข้องและทำ comparative analysis ก่อนเสนอวิธีแก้ หากข้อมูลจาก archive ไม่เพียงพอให้ระบุ `NOT VERIFIED` ห้ามสรุปแทนหลักฐาน
 
 1. ZIP inventory, checksum, version/commit provenance และ directory/module map
 2. Browser UI: homepage, address bar, tabs, menus, settings, history, bookmarks, private mode
@@ -135,10 +135,10 @@ Roadmap นี้เป็นกรอบระดับหลักร่วม
 | B0 — Product Direction & Baseline | ยืนยัน Browser + Downloader product goal, invariants, reference inputs, non-goals, dependency map และ detailed plan ของ B1 | Owner-confirmed scope; B1 study plan, inventory method และ evidence template พร้อม |
 | B1 — Dual Reference Study | ศึกษา Firefox ZIP และ RAIN-Research-Full.zip อย่างละเอียด: Browser/Engine, Android integration, media detection/extraction, selection UI, Downloader, Player, storage, tests และ security | Inventory/checksum/provenance, subsystem map, coverage matrix, source findings, unknowns, risks และ reuse disposition ครบทั้งสอง ZIP; B2 plan พร้อม |
 | B2 — Integrated System Architecture | ออกแบบ Browser Engine, Media Detection, Candidate model, Selection UI, Downloader queue/engines, Player handoff และ Core contracts/events; กำหนด ownership/security/data flow | Architecture/sequence/state diagrams, contracts, threat model, dependencies และ test strategy ผ่าน review; ไม่มี feature-to-feature direct dependency |
-| B3 — Engine & Android Runtime Foundation | วางรากฐาน INSEE JavaScript Engine, SINGTO Rendering Engine, Android host/renderer boundary, process/IPC และ resource lifecycle | Build/link/runtime harness และ IPC/lifecycle tests ผ่านตาม scope; unknowns และ native gates ระบุชัด |
+| B3 — Engine & Android Runtime Foundation | วางรากฐาน INSEE JavaScript Engine, SINGTO Rendering Engine, Android host/renderer boundary, process/IPC และ resource lifecycle | Foundation build/link/runtime harness, Renderer process/IPC/PFD/Cancellation/resource-lifecycle tests ผ่านบน exact compatible heads; initial physical N4/N6/N9 acceptance ผ่านตาม 10_QUALITY.md; unknowns/native risks ระบุชัด |
 | B4 — Web Platform Foundation | HTML parsing, DOM, CSS parsing/cascade, JavaScript event loop/Web APIs subset และ resource interfaces | Declared support profile, parser/DOM/CSS/JS regression suites ผ่านในขอบเขตที่ประกาศ |
 | B5 — Layout & Rendering Foundation | Layout, text shaping, Thai/Unicode, viewport, paint/raster/frame output, resize/scroll/input baseline | Visual/readback/pixel tests ผ่านบน declared environments; prototype แยกจาก production acceptance |
-| B6 — Native Runtime Readiness | ปิด INSEE Android runtime และ SINGTO Android rendering/readback/PFD gates รวม N9 | N4, N6, required regression/security/resource tests และ N9 ผ่านบน compatible exact heads พร้อม Owner acceptance |
+| B6 — Native Runtime Readiness | Revalidate production-directed INSEE Android runtime และ SINGTO Android rendering/readback/PFD บน final integrated engine heads หลัง B4/B5 รวม N9 | N4, N6, N9 และ required regression/security/resource/performance tests ผ่านบน compatible final integrated exact heads พร้อม Owner acceptance |
 | B7 — Integrated Browser Runtime & Network | รวม Engine กับ Browser Host, navigation/page lifecycle, HTTP(S), TLS, redirects, subresources, cancellation และ provenance | เปิดเว็บจริงใน RAIN ได้ตาม compatibility profile; network/security/lifecycle tests ผ่าน |
 | B8 — Browser Background Media Observation | Browser Host ตรวจจับ media/resource observations, ผูก tab/page/origin/navigation generation และ provenance, จัดการ source validity และออก opaque SourceHandle ผ่าน Core; Downloader ยังไม่ทำ candidate aggregation ใน B8 | Detection ไม่เปิด UI หรือ enqueue เอง; observation/source handle มี provenance และ lifecycle ถูกต้อง; contract/security tests ผ่าน |
 | B9 — Downloader Candidate Review & User Selection | Downloader รวม/ตัด candidate ซ้ำ, ขอ safe metadata/source inspection ผ่าน Browser capability, เป็นเจ้าของ candidate view model และ selection state, ส่งข้อมูลให้ App UI render selection panel, รองรับ rename/select/select all และ explicit confirmation; Browser ยังคงเป็นเจ้าของ DOM/page observation, source authorization และ network access | Panel เปิดจาก user action; metadata มาจาก Browser provider และไม่แต่งข้อมูล; ไม่มี queue task ก่อน confirmation; stale/unsupported/protected candidates fail closed; manifest child enumeration/HLS ไม่อยู่ใน initial scope |
@@ -147,6 +147,8 @@ Roadmap นี้เป็นกรอบระดับหลักร่วม
 | B12 — Player & Offline Integration | Shared Player สำหรับ Online/Offline, validated handoff จาก Downloader, file library/offline save, retention policy และ Core event integration | Playback/first-frame, failed-handoff recovery, file validation, Offline lifecycle/retention และ cross-module contract tests ผ่าน |
 | B13 — Compatibility, Stability, Security & Performance | Real-site matrix, media-source matrix, download format/protocol matrix, long session, crash/recovery, memory/CPU/frame/transfer performance และ security regression | Coverage และ known limitations วัดได้; critical security/data-isolation issues ไม่มี; performance thresholds ต้องมี Owner approval |
 | B14 — RAIN Browser + Downloader Product Acceptance | End-to-end Browser → Detection → Selection → Queue → Transfer → Validation → Player/Offline; physical Android acceptance, regression, security และ final report | Mandatory criteria ใน 10_QUALITY.md ผ่านบน integrated RAIN exact commit, physical-device smoke ผ่าน, evidence ครบ และ Owner acceptance |
+
+**B3/B6 gate separation (ไม่ลดเกณฑ์และไม่ใช้หลักฐานซ้ำโดยอัตโนมัติ):** B3 acceptance เป็น foundation gate ที่ต้องผ่านก่อน B4 และรวม initial physical N4/N6/N9 evidence บน B3 isolated runtime/prototype heads. B6 เป็น production-directed revalidation หลัง B4/B5 บน final integrated engine heads โดยรัน N4/N6/N9 ซ้ำพร้อม regression/security/resource/performance tests ที่เกี่ยวข้อง ผล B3 ไม่ถือว่าผ่าน B6 อัตโนมัติ เพราะ source head และ integration scope ต่างกัน; นำหลักฐานเดิมมาใช้ซ้ำได้เฉพาะเมื่อ exact commit, workflow/test scope, environment และ inputs ตรงกันเท่านั้น
 
 **Dependency และ execution rules**
 - Browser, Detection และ Downloader ทำงานคู่ขนานได้ภายใน Phase เมื่อ interfaces/provenance/ownership พร้อม; ห้ามข้าม required dependency หรือ native readiness gate
@@ -178,7 +180,7 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 ## 9. Existing phase/evidence disposition
 
 - B0–B2 DONE ตาม scope เดิม: direction, Firefox research/source disposition และ architecture specification
-- B3–B5 DONE — prototype ตามขอบเขตเดิมเท่านั้น
+- B3–B5 มี prototype/historical evidence ตามขอบเขตเดิมเท่านั้น; ไม่ถือเป็น Phase acceptance ตาม B0–B14. B3 current gate ยัง NOT ACCEPTED จนกว่า initial N4/N6/N9 จะผ่าน; B4 ยังคง BLOCKED
 - B6 เดิม BLOCKED; Roadmap ฉบับนี้กำหนดเป็น Native Runtime Readiness gate
 - B7–B10 เดิม NOT STARTED; ขอบเขตถูกแจกแจงใหม่ใน B7–B14 เพื่อไม่ให้ product requirements สูญหาย
 - Prototype evidence/historical commits ยังคงเป็นหลักฐานของงานเดิม ห้ามย้ายสถานะไปอ้างว่า Phase ใหม่ผ่านแล้ว
@@ -958,7 +960,7 @@ The Owner has resumed RAIN development from the pause checkpoint. Browser work i
 
 ## 21. Renderer process lifecycle reference study — 2026-12-20
 
-**Onboarding baseline:** The 11 canonical documents in `00_MASTER_INDEX.md` were read from `main` at `6a01877f080da3f05a0ceffbb76ffcaa0e52f127` before this subsystem review.
+**Onboarding baseline:** The 12 canonical documents (Master Index plus 11 subject documents) in `00_MASTER_INDEX.md` were read from `main` at `6a01877f080da3f05a0ceffbb76ffcaa0e52f127` before this subsystem review.
 
 ### 21.1 Reference archive identity
 
