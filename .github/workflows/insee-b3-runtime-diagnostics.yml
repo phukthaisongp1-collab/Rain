@@ -27,6 +27,7 @@ concurrency:
 jobs:
   insee-arm64-build:
     name: INSEE SpiderMonkey ARM64 diagnostic harness build
+    if: github.actor == 'phukthaisongp1-collab' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.user.login == 'phukthaisongp1-collab')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
