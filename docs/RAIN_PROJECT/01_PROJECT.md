@@ -103,3 +103,20 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 - Acceptance criteria เดิมที่ต้องคงไว้.
 
 วางแผนละเอียดครั้งละหนึ่ง Phase ตาม progressive planning rule; ห้ามตีความข้อกำหนดนี้เป็นการอนุมัติเปลี่ยนลำดับหรือ scope ของ Roadmap.
+
+## 9. Mandatory onboarding standard — all contributors and handovers
+
+ข้อกำหนดนี้ใช้กับ Developer, reviewer, ผู้รับช่วงงาน และผู้ช่วยทุกคน โดยไม่มีข้อยกเว้นตามตำแหน่งหรือระยะเวลาของงาน
+
+ก่อนเริ่ม task, รับช่วงจากคนอื่น หรือกลับมาทำงานหลังเว้นช่วง ต้อง:
+1. อ่านเอกสารโครงการหลักทั้ง 11 ไฟล์ใน `docs/RAIN_PROJECT/` จาก `main` ให้ครบถ้วน ไม่ใช่อ่านเฉพาะเอกสารที่คิดว่าเกี่ยวข้อง
+2. ทำความเข้าใจเป้าหมาย, Owner decisions, architecture/ownership, roadmap/dependencies, security/privacy, release constraints, quality gates และ exact current status/resume point
+3. ศึกษา reference app archives ทั้งสองชุดที่กำหนดใน `04_BROWSER.md §4` ได้แก่ `Firefox-Research-Full.zip` และ `RAIN-Research-Full.zip` ให้เข้าใจ directory/module map และ subsystem สำคัญ
+4. เมื่อ task เกี่ยวข้องกับ subsystem ใด ให้ตรวจ implementation/findings ของแอปตัวอย่างทั้งสองใน subsystem นั้นโดยตรงก่อนออกแบบหรือแก้ไข พร้อมบันทึก path/class/method ที่ตรวจ, สิ่งที่พบ, ความแตกต่าง, ข้อจำกัด และแนวทางที่เลือก/ไม่เลือก
+5. ทำ reconciliation กับเอกสารและ code baseline ปัจจุบันของ RAIN ก่อนลงมือ ห้ามใช้ legacy implementation หรือ reference app เป็นฐาน Greenfield โดยอัตโนมัติ
+
+ข้อจำกัดของหลักฐาน: ZIP ทั้งสองเป็น archive จาก APK/decompiled inspection ตามรายละเอียดใน `04_BROWSER.md §14` ไม่ใช่ original source repositories หรือ complete Kotlin/Gradle projects และไม่มี complete original test suites การศึกษาใช้เพื่อทำความเข้าใจ behavior/architecture และสร้าง comparative evidence เท่านั้น ไม่ใช่หลักฐาน runtime และไม่ใช่สิทธิ์นำ source/assets/dependencies มาใช้
+
+หากไฟล์อ้างอิงไม่พร้อม, เนื้อหาไม่ครบ, หรือ subsystem ที่ต้องตรวจไม่สามารถยืนยันได้ ให้รายงาน `BLOCKED / NOT VERIFIED` พร้อมระบุสิ่งที่ขาด ห้ามแต่งผลการศึกษา ห้ามข้ามขั้นตอนโดยไม่แจ้ง Owner
+
+หลักฐาน onboarding ขั้นต่ำต้องบันทึกใน task handoff/report: เอกสารทั้ง 11 ฉบับที่อ่าน, current `main` commit, archive filename/checksum ที่ตรวจ, subsystem ที่ศึกษาใน reference ทั้งสอง, findings และข้อจำกัด, และเอกสาร/Spec/acceptance criteria ที่ใช้กับ task นั้น
