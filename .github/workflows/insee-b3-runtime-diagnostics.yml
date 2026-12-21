@@ -411,8 +411,40 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             set -eu
+            mkdir -p "$ARTIFACT_DIR/android-test-evidence"
+            trap 'adb logcat -d -v threadtime -s RAIN_INSEE:V RAIN_INSEE_TEST:V AndroidRuntime:E DEBUG:E linker:E > "$ARTIFACT_DIR/android-test-evidence/emulator-logcat.txt" 2>&1 || true' EXIT
             ABI_LIST="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"; printf '%s\n' "$ABI_LIST" | grep -Eq '(^|,)arm64-v8a(,|$)' || { echo "Android 16 Google APIs Emulator does not advertise ARM64 native-bridge support: $ABI_LIST" >&2; exit 2; }
             ./gradlew --no-daemon --stacktrace -PrainTestBuildType=inseeDiagnostic :app:connectedInseeDiagnosticAndroidTest
+
+      - name: Capture INSEE Android test reports
+        if: always()
+        shell: bash
+        run: |
+          set -u
+          DEST="$ARTIFACT_DIR/android-test-evidence"
+          mkdir -p "$DEST"
+          for source in \
+            app/build/outputs/androidTest-results/connected/inseeDiagnostic \
+            app/build/reports/androidTests/connected/inseeDiagnostic; do
+            if [[ -d "$source" ]]; then
+              cp -R "$source" "$DEST/"
+            fi
+          done
+          echo "=== Retained INSEE Android test evidence ==="
+          find "$DEST" -type f -maxdepth 6 -print || true
+          while IFS= read -r report; do
+            echo "=== JUnit report: $report ==="
+            cat "$report"
+          done < <(find "$DEST" -type f -name '*.xml' -print)
+
+      - name: Upload INSEE Android test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: insee-b3-android-test-evidence
+          path: artifacts/insee-b3-diagnostics/android-test-evidence/**
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Run exact-build provenance collector
         shell: bash
