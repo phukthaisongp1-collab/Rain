@@ -234,7 +234,9 @@ class RendererService : Service() {
                 rendererGeneration = source.rendererGeneration,
                 requestId = source.correlationId,
                 onWriterFinishing = {
-                    releaseRenderInFlight(source, "writer_finishing")
+                    releaseRenderInFlight(source, "writer_finishing") {
+                        acknowledgeCancellation(source.correlationId)
+                    }
                 }
             )
         } catch (_: Exception) {
