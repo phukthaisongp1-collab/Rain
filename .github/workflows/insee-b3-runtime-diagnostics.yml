@@ -416,7 +416,7 @@ jobs:
             ABI_LIST="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"; printf '%s\n' "$ABI_LIST" | grep -Eq '(^|,)arm64-v8a(,|$)' || { echo "Android 16 Google APIs Emulator does not advertise ARM64 native-bridge support: $ABI_LIST" >&2; exit 2; }
             ./gradlew --no-daemon --stacktrace -PrainTestBuildType=inseeDiagnostic :app:connectedInseeDiagnosticAndroidTest
 
-      - name: Capture INSEE Android test reports
+      - name: Capture INSEE unit and Android test reports
         if: always()
         shell: bash
         run: |
@@ -424,13 +424,15 @@ jobs:
           DEST="$ARTIFACT_DIR/android-test-evidence"
           mkdir -p "$DEST"
           for source in \
+            app/build/test-results/testInseeDiagnosticUnitTest \
+            app/build/reports/tests/testInseeDiagnosticUnitTest \
             app/build/outputs/androidTest-results/connected/inseeDiagnostic \
             app/build/reports/androidTests/connected/inseeDiagnostic; do
             if [[ -d "$source" ]]; then
               cp -R "$source" "$DEST/"
             fi
           done
-          echo "=== Retained INSEE Android test evidence ==="
+          echo "=== Retained INSEE unit and Android test evidence ==="
           find "$DEST" -type f -maxdepth 6 -print || true
           while IFS= read -r report; do
             echo "=== JUnit report: $report ==="
