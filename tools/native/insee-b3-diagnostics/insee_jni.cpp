@@ -14,8 +14,10 @@
 #include "js/CompilationAndEvaluation.h"
 #include "js/CompileOptions.h"
 #include "js/Context.h"
+#include "js/GCAPI.h"
 #include "js/GlobalObject.h"
 #include "js/Initialization.h"
+#include "js/Interrupt.h"
 #include "js/Realm.h"
 #include "js/RealmOptions.h"
 #include "js/RootingAPI.h"
@@ -30,6 +32,12 @@ const JSClass kGlobalClass = {
     &JS::DefaultGlobalClassOps,
 };
 std::atomic_flag g_probe_started = ATOMIC_FLAG_INIT;
+std::atomic<bool> g_interrupt_callback_called{false};
+
+bool OnInterrupt(JSContext*) {
+  g_interrupt_callback_called.store(true, std::memory_order_release);
+  return true;
+}
 
 void Log(std::vector<std::string>& stages, const char* stage) {
   stages.emplace_back(stage);
@@ -107,6 +115,40 @@ int RunOnOwnerThread(std::vector<std::string>& stages) {
               result = 16;
             } else {
               Log(stages, "JS_EVALUATE_OK");
+            }
+          }
+        }
+
+        if (result == 0) {
+          Log(stages, "JS_GC_BEGIN");
+          const uint32_t majorGcBefore =
+              JS_GetGCParameter(cx, JSGC_MAJOR_GC_NUMBER);
+          JS_GC(cx, JS::GCReason::API);
+          const uint32_t majorGcAfter =
+              JS_GetGCParameter(cx, JSGC_MAJOR_GC_NUMBER);
+          if (majorGcAfter <= majorGcBefore) {
+            Log(stages, "JS_GC_FAILED");
+            result = 17;
+          } else {
+            Log(stages, "JS_GC_OK");
+          }
+        }
+
+        if (result == 0) {
+          Log(stages, "JS_INTERRUPT_CALLBACK_REGISTER_BEGIN");
+          g_interrupt_callback_called.store(false, std::memory_order_release);
+          if (!JS_AddInterruptCallback(cx, &OnInterrupt)) {
+            Log(stages, "JS_INTERRUPT_CALLBACK_REGISTER_FAILED");
+            result = 18;
+          } else {
+            std::thread requester([cx]() { JS_RequestInterruptCallback(cx); });
+            requester.join();
+            if (!JS_CheckForInterrupt(cx) ||
+                !g_interrupt_callback_called.load(std::memory_order_acquire)) {
+              Log(stages, "JS_INTERRUPT_CALLBACK_FAILED");
+              result = 19;
+            } else {
+              Log(stages, "JS_INTERRUPT_CALLBACK_OK");
             }
           }
         }
