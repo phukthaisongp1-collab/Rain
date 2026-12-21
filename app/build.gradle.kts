@@ -27,6 +27,7 @@ if (releaseTaskRequested) {
 android {
     namespace = "com.rain.browser"
     compileSdk = 36
+    testBuildType = "inseeDiagnostic"
 
     defaultConfig {
         applicationId = "com.rain.browser"
