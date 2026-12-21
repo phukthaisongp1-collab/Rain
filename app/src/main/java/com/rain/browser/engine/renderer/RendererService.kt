@@ -235,7 +235,9 @@ class RendererService : Service() {
                 requestId = source.correlationId,
                 onWriterFinishing = {
                     releaseRenderInFlight(source, "writer_finishing") {
-                        acknowledgeCancellation(source.correlationId)
+                        mainHandler.post {
+                            acknowledgeCancellation(source.correlationId)
+                        }
                     }
                 }
             )
