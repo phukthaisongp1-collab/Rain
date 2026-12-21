@@ -79,6 +79,9 @@ android {
 
         create("inseeDiagnostic") {
             initWith(getByName("debug"))
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             applicationIdSuffix = ".insee"
             versionNameSuffix = "-insee"
             matchingFallbacks += listOf("debug")
