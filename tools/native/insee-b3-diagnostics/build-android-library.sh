@@ -7,8 +7,9 @@ set -euo pipefail
 OBJDIR="${MOZ_OBJDIR:-${MOZ_SRC}/obj-rain-insee}"
 DIST_BIN="${OBJDIR}/dist/bin"
 JS_CONFDEFS="${OBJDIR}/js/src/js-confdefs.h"
-OUTPUT_DIR="${ARTIFACT_DIR:-${PWD}/artifacts/insee-b3-diagnostics}/android-jni"
-SOURCE_FILE="${PWD}/tools/native/insee-b3-diagnostics/insee_jni.cpp"
+REPO_ROOT="${GITHUB_WORKSPACE:-${PWD}}"
+OUTPUT_DIR="${ARTIFACT_DIR:-${REPO_ROOT}/artifacts/insee-b3-diagnostics}/android-jni"
+SOURCE_FILE="${REPO_ROOT}/tools/native/insee-b3-diagnostics/insee_jni.cpp"
 NDK_HOST_TAG="${NDK_HOST_TAG:-linux-x86_64}"
 NDK_BIN="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/${NDK_HOST_TAG}/bin"
 INSEE_TARGET_ABI="${INSEE_TARGET_ABI:-arm64-v8a}"
@@ -28,12 +29,13 @@ case "${INSEE_TARGET_ABI}" in
     exit 2
     ;;
 esac
+LIBCXX_SHARED="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/${NDK_HOST_TAG}/sysroot/usr/lib/${LIBCXX_ABI_DIR}/libc++_shared.so"
 CLANGXX="${NDK_BIN}/${ANDROID_TARGET}26-clang++"
 LLVM_READELF="${NDK_BIN}/llvm-readelf"
 LLVM_NM="${NDK_BIN}/llvm-nm"
 
 if [[ ! -x "${CLANGXX}" || ! -x "${LLVM_READELF}" || ! -x "${LLVM_NM}" ]]; then
-  echo "Pinned Android NDK ARM64 compiler/inspection tools are missing." >&2
+  echo "Pinned Android NDK ${INSEE_TARGET_ABI} compiler/inspection tools are missing." >&2
   exit 2
 fi
 if [[ ! -f "${ANDROID_NDK_HOME}/source.properties" ]] || \
