@@ -32,8 +32,7 @@ class InseeDiagnosticInstrumentationTest {
             while (SystemClock.elapsedRealtime() < deadline) {
                 scenario.onActivity { activity ->
                     output = findView(activity.window.decorView) {
-                        it is TextView &&
-                            it.text.toString().startsWith("INSEE Native Runtime Diagnostic")
+                        it is TextView && it.tag == "rain.insee.diagnostic.output"
                     }?.let { (it as TextView).text.toString() }.orEmpty()
                 }
 
