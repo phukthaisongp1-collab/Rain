@@ -22,6 +22,12 @@ grep -Fq "package: name='com.rain.browser.insee'" <<< "${BADGING}"
 grep -Fq "launchable-activity: name='com.rain.browser.engine.insee.diagnostic.InseeDiagnosticActivity'" <<< "${BADGING}"
 
 APK_ENTRIES="$(unzip -Z1 "${APK}")"
+NATIVE_ABIS="$(awk -F/ '/^lib\/[^/]+\/[^/]+\.so$/ { print $2 }' <<< "${APK_ENTRIES}" | sort -u)"
+if [[ "${NATIVE_ABIS}" != "arm64-v8a" ]]; then
+  echo "INSEE diagnostic APK must contain ARM64 native libraries only; found: ${NATIVE_ABIS:-none}" >&2
+  exit 3
+fi
+grep -Fxq "native-code: 'arm64-v8a'" <<< "${BADGING}"
 for required in \
   "lib/arm64-v8a/libinsee_runtime.so" \
   "lib/arm64-v8a/libmozglue.so" \
