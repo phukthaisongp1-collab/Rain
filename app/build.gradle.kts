@@ -61,8 +61,15 @@ android {
         }
     }
 
-    sourceSets.getByName("inseeDiagnostic") {
-        jniLibs.srcDir(layout.buildDirectory.dir("generated/inseeDiagnostic/jniLibs"))
+    // The CI workflow stages the verified native libraries before invoking Gradle.
+    // Register that pre-existing directory through the AGP Variant API; AGP 9 rejects
+    // Provider instances in the legacy Android SourceSet API.
+    androidComponents {
+        onVariants(selector().withBuildType("inseeDiagnostic")) { variant ->
+            variant.sources.jniLibs?.addStaticSourceDirectory(
+                "build/generated/inseeDiagnostic/jniLibs"
+            )
+        }
     }
 
     compileOptions {
