@@ -67,10 +67,19 @@ if [[ ${#MOZJS_LIBRARIES[@]} -ne 1 ]]; then
 fi
 MOZJS_LIBRARY="${MOZJS_LIBRARIES[0]}"
 MOZGLUE_LIBRARY="${DIST_BIN}/libmozglue.so"
-if [[ ! -s "${MOZGLUE_LIBRARY}" ]]; then
-  echo "Required Mozilla runtime library is missing: ${MOZGLUE_LIBRARY}" >&2
-  exit 3
-fi
+for required in "${MOZGLUE_LIBRARY}" "${LIBCXX_SHARED}"; do
+  if [[ ! -s "${required}" ]]; then
+    echo "Required runtime library is missing: ${required}" >&2
+    exit 3
+  fi
+done
+
+for library in "${MOZJS_LIBRARY}" "${MOZGLUE_LIBRARY}"; do
+  "${LLVM_READELF}" -h "${library}" | grep -Fq "${EXPECTED_ELF_MACHINE}" || {
+    echo "Runtime library ABI does not match ${INSEE_TARGET_ABI}: ${library}" >&2
+    exit 3
+  }
+done
 
 DYNAMIC_SYMBOLS="$("${LLVM_NM}" -D --defined-only "${MOZGLUE_LIBRARY}")"
 if ! awk '{ symbol = $NF; sub(/@.*/, "", symbol); if (symbol == "moz_xmalloc") found = 1 } END { exit !found }' <<< "${DYNAMIC_SYMBOLS}"; then
