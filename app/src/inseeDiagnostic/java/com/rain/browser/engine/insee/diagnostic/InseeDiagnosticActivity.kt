@@ -32,6 +32,7 @@ class InseeDiagnosticActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         statusView = TextView(this).apply {
+            tag = "rain.insee.diagnostic.output"
             textSize = 14f
             setTextColor(resources.getColor(com.rain.browser.R.color.rain_neon_text, theme))
             setBackgroundColor(resources.getColor(com.rain.browser.R.color.rain_neon_surface, theme))
