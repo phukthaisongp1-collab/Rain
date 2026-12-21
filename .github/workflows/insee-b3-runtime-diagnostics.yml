@@ -310,7 +310,7 @@ jobs:
           "$NDK_BIN/llvm-readelf" -h "$MOZ_OBJDIR/dist/bin/libmozglue.so" | grep -F "X86-64"
 
           INSEE_TARGET_ABI=x86_64 ARTIFACT_DIR="$ARTIFACT_DIR/x86_64" MOZ_OBJDIR="$MOZ_OBJDIR" \
-            bash tools/native/insee-b3-diagnostics/build-android-library.sh
+            bash "$GITHUB_WORKSPACE/tools/native/insee-b3-diagnostics/build-android-library.sh"
           echo "INSEE_X86_64_SPIDERMONKEY_AND_JNI_BUILD=PASS" | tee "$ARTIFACT_DIR/x86_64-build-status.txt"
 
       - name: Generate toolchain and dependency evidence
