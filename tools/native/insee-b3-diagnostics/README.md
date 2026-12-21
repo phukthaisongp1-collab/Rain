@@ -63,7 +63,7 @@ This Android launcher currently exercises the corrected JSAPI sequence. The exis
 
 ## Android Emulator validation
 
-The inseeDiagnosticAndroidTest source set contains an instrumentation test that launches the isolated diagnostic Activity, runs the ARM64 JNI probe, and requires the complete corrected JSAPI lifecycle to report RESULT: PASS. The test checks JS initialization, context creation, self-hosted code initialization, global/realm creation, standard classes, script evaluation, a forced major GC verified by the GC counter, a cross-thread interrupt request delivered to the owner-thread callback, context destruction, shutdown and the final pass marker.
+The androidTestInseeDiagnostic source set contains an instrumentation test that launches the isolated diagnostic Activity, runs the ARM64 JNI probe, and requires the complete corrected JSAPI lifecycle to report RESULT: PASS. The test checks JS initialization, context creation, self-hosted code initialization, global/realm creation, standard classes, script evaluation, a forced major GC verified by the GC counter, a cross-thread interrupt request delivered to the owner-thread callback, context destruction, shutdown and the final pass marker.
 
 The INSEE workflow builds the instrumentation APK and runs :app:connectedInseeDiagnosticAndroidTest on an Android 16 Google APIs x86_64 Emulator. Before execution, the workflow verifies that the system image advertises arm64-v8a through its native bridge. This Emulator result is a separate evidence class from physical TECNO LK7 acceptance; it does not reproduce the legacy negative-control process or close N4/N9.
 

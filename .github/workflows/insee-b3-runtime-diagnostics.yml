@@ -8,7 +8,7 @@ on:
       - tools/native/insee-b3-diagnostics/**
       - app/build.gradle.kts
       - app/src/inseeDiagnostic/**
-      - app/src/inseeDiagnosticAndroidTest/**
+      - app/src/androidTestInseeDiagnostic/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -19,7 +19,7 @@ on:
       - tools/native/insee-b3-diagnostics/**
       - app/build.gradle.kts
       - app/src/inseeDiagnostic/**
-      - app/src/inseeDiagnosticAndroidTest/**
+      - app/src/androidTestInseeDiagnostic/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
   workflow_dispatch:
     inputs:
