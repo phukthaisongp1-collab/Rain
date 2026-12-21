@@ -106,7 +106,7 @@ Branch เหล่านี้เป็น Branch สำหรับงาน s
 | Browser B0 | COMPLETE | Product direction และ baseline audit ผ่านการตรวจรับ |
 | Browser B1 | COMPLETE | Dual-reference study ผ่าน Owner acceptance เมื่อ 2026-12-13; static research เท่านั้น |
 | Browser B2 | COMPLETE — architecture/specification | Owner accepted all six architecture decisions on 2026-12-13; implementation NOT STARTED |
-| Browser B3 | ACTIVE — B3-01 static baseline/provenance audit recorded; implementation not started | PR #110 B3 specification and PR #111 baseline evidence are Draft; no source/dependency changes |
+| Browser B3 | ACTIVE — B3-01 audit recorded; B3-02 INSEE diagnostic harness implemented; CI build pending | PR #110/#111 and B3 implementation PR are Draft; Android runtime not yet tested |
 | Browser B4–B5 | Prototype only | ยังไม่ใช่ production browser engine |
 | INSEE N3 | PASS — build/compile only | ARM64 SpiderMonkey + JSAPI harness compile/link |
 | INSEE N4 | FAILED / OPEN | Android 16 SIGSEGV ขณะสร้าง global/realm; root cause unknown |
@@ -471,3 +471,45 @@ No PR was merged or closed. No source/build/manifest/workflow/signing/updater/re
 - PR #110 and #111 are Draft and unmerged. #111 is stacked on the B3 specification branch; both remain for review. No PR merge/close, APK, signing, updater or release action was performed.
 
 **Next work boundary:** continue B3 tasks that do not import/link unapproved native source or dependencies. B6 N4/N6/N9 remain independent mandatory gates; B3 activity does not close or bypass them.
+
+
+## 16. B3-02 INSEE diagnostic implementation — 2026-12-13
+
+- Added a RAIN-owned JSAPI diagnostic harness on feature/browser-b3-insee-diagnostics.
+- Pinned-source inspection found that the prior harness omitted JS::InitSelfHostedCode(cx), which the exact Mozilla revision requires once per runtime/context before the first JS_NewGlobalObject. This is a confirmed API-contract omission and a strong SIGSEGV hypothesis, not yet a runtime-confirmed root cause.
+- Added a negative-control sequence matching the old call order and a corrected sequence with JS::InitSelfHostedCode. Each operation emits flushed stage markers; context/global/realm operations run on one dedicated owner thread.
+- Added an isolated CI workflow using the same pinned Mozilla revision and NDK r30. The standalone JS build disables Intl API to exclude the unresolved SIX ISO-4217 data from this diagnostic build.
+- CI is configured not to upload or publish the executable or native shared libraries. Mozilla source is checked out only into the ephemeral runner workspace and is not committed.
+- Physical Android ARM64 execution, SIGSEGV reproduction, symbolized stack and corrected-sequence runtime result remain NOT RUN / OPEN. Build-only CI cannot close N4 or N9.
+- No application source, Gradle dependency, manifest, app build configuration, native library in the APK, signing, updater or release workflow was changed.
+
+## 17. INSEE B3 Run #8 and phone execution blocker — 2026-12-13
+
+- Run #8 (`49032792307`) at RAIN SHA `e3d014a966387ceef447871f1e010937fa3140c1` completed successfully: ARM64 SpiderMonkey build, harness compile/link, allocator-symbol guard and ELF metadata checks PASS.
+- The run's GitHub Actions artifact endpoint reports zero artifacts. The executable and matching libraries are not downloadable from that run.
+- `build.sh` currently targets the NDK `linux-x86_64` host toolchain path; it is not directly compatible with Termux as currently written. This does not yet prove that an adapted on-device build is impossible.
+- No binary upload/distribution or Mozilla source checkout on the phone is authorized by the current record. Mozilla source/license/notice closure remains open.
+- Physical Android probes, SIGSEGV root-cause confirmation and corrected-sequence runtime remain NOT RUN / OPEN. N4/N9 remain open.
+- Next investigation is a Termux capability/resource inventory and a safe local-build feasibility assessment. No workflow artifact publishing, app integration or quality-gate reduction is authorized.
+
+
+## 18. INSEE provenance collector added; validation pending — 2026-12-13
+
+- Added `tools/native/insee-b3-diagnostics/collect-provenance.sh` and invoked it from the diagnostic-only workflow after the native harness build.
+- The collector attempts to generate the configured Mozilla license disclosure and strict CycloneDX SBOM, record the exact Mozilla source tree, hash NDK license/notice-named files and the exact libc++ runtime, and capture ELF dependency tables for the executable and matching native libraries.
+- The workflow remains non-publishing: no binary, source, SBOM or license bundle upload step was added. Generated detailed files remain in the ephemeral runner; the workflow summary contains only compact counts/metadata.
+- Latest PR #112 head: `d2c5099f83d5182c8761bdae366b22b554588a41`. Diagnostic workflow run `49039048185` is queued; no result is claimed yet.
+- Collector implementation is committed but its execution is NOT RUN / UNVERIFIED. B3-NATIVE-002 remains OPEN until the actual output is reviewed and the complete license/notice package is retained through an approved route.
+- No artifact transfer approval is implied. INSEE physical runtime, SIGSEGV root-cause confirmation, SINGTO smoke, Renderer/IPC/lifecycle tests remain NOT RUN or OPEN. N4/N6/N9 remain mandatory.
+- No app source, Gradle dependency, manifest, app build, signing, updater, release workflow or Quality Gate was changed.
+
+
+
+## 19. INSEE provenance first run and build-tooling coverage correction — 2026-12-13
+
+- Run #49039048185 at RAIN SHA `d2c5099f83d5182c8761bdae366b22b554588a41` completed SUCCESS. The collector generated a 10,411-byte configured Mozilla license disclosure (4 notices), a 163-component product SBOM and hashed 13 NDK LICENSE/NOTICE/COPYRIGHT-named files.
+- The build log explicitly reports 469 build/test/tooling crates left to a separate SBOM. Two license values were free text ("Unicode") and require manual review.
+- Harness and shared-library hashes were emitted; the harness NEEDED list included libmozjs, libmozglue, Android system libraries and libc++_shared. No workflow artifacts were uploaded.
+- The collector was extended to generate the separate strict build-tooling SBOM, count components without license declarations and summarize ELF dependencies. New head `aaef738c77485317a650bf4389c144fcd2bf9a20`; Run #49045664339 is queued.
+- First-run evidence generation PASS does not close LIC-01..LIC-08. License/provenance remains PARTIAL/BLOCKED; no artifact transfer, source/binary upload, app integration or N4/N9 gate closure is authorized.
+- Physical Android runtime, SINGTO Android smoke and Renderer/IPC/lifecycle implementation/tests remain outstanding. No B3 COMPLETE claim is made.

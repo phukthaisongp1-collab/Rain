@@ -77,6 +77,13 @@ android {
             buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "${ipcReleaseDelayMs}L")
         }
 
+        create("inseeDiagnostic") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".insee"
+            versionNameSuffix = "-insee"
+            matchingFallbacks += listOf("debug")
+        }
+
         getByName("release") {
             buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", "false")
             buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "0L")
@@ -96,6 +103,14 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("inseeDiagnostic")) { variant ->
+        variant.sources.jniLibs?.addStaticSourceDirectory(
+            "build/generated/inseeDiagnostic/jniLibs"
+        )
     }
 }
 

@@ -526,3 +526,47 @@ A B3 evidence bundle must contain:
 - Explicit statement that B3 smoke does not close B6 N4/N6/N9 and does not establish production Browser compatibility.
 
 **Acceptance rule:** B3 cannot be marked COMPLETE while a required B3 runtime, process-isolation or Android lifecycle test is BLOCKED/NOT RUN. N4, N6 and N9 remain independent mandatory B6 gates; a B3 PASS never substitutes for them.
+
+
+### 15.6 INSEE diagnostic implementation trace — 2026-12-13
+
+| Test ID | Implementation | Execution state | Acceptance evidence still required |
+|---|---|---|---|
+| B3-NATIVE-001 | Workflow pins Mozilla revision, NDK r30, Rust and Clang; device metadata runner added | PARTIAL | Exact successful build SHA plus physical device manifest |
+| B3-NATIVE-002 | Standalone JS build uses --without-intl-api; no native binary is published | OPEN | Complete source/license/notice and transitive dependency closure |
+| B3-NATIVE-003 | ARM64 harness build workflow added | PENDING | Successful workflow run and exact artifact hashes |
+| B3-NATIVE-004 | ELF and dynamic-section metadata emitted after compile | PENDING | Successful link/load report and symbol closure |
+| B3-INSEE-001 | Dedicated owner thread implemented; JS_Init precedes thread creation; context/global/realm lifecycle stays on owner thread | NOT RUN | Android runtime thread trace |
+| B3-INSEE-002 | Stage markers around JS_Init, context, self-hosted initialization, global, realm and shutdown | NOT RUN | Physical Android ARM64 runtime logs |
+| B3-INSEE-003 | Legacy and corrected global/realm sequences implemented as separate-process probes | NOT RUN | Device comparison and repeatability |
+| B3-INSEE-004 | Fixed local 40 + 2 script implemented | NOT RUN | Corrected sequence evaluates to true on Android |
+| B3-INSEE-007 | API-contract omission identified in pinned source; diagnostic negative control added | OPEN | Reproduced SIGSEGV, symbolized stack, corrected run and root-cause confirmation |
+
+The exact pinned API contract requires JS::InitSelfHostedCode(cx) exactly once per runtime/context before the first JS_NewGlobalObject. The previous feasibility harness omitted this call. This establishes a real API-contract defect, but the causal link to the previously observed SIGSEGV remains a hypothesis until the negative-control and corrected probes are executed on Android ARM64.
+
+The public CI workflow intentionally does not upload native binaries or shared libraries. A compile-only workflow result is not Android runtime evidence and cannot close N4/N9.
+
+
+### 15.7 INSEE provenance collector trace — 2026-12-13
+
+| Evidence item | Implementation | Validation state |
+|---|---|---|
+| Exact Mozilla revision/tree | `git rev-parse` and `git ls-tree` at pinned revision | Implemented; CI pending |
+| Mozilla license disclosure | `./mach licenses` from configured checkout | Implemented; CI pending |
+| CycloneDX SBOM | `./mach sbom --strict` | Implemented; CI pending |
+| NDK license/notice inventory | SHA-256 of NDK files named LICENSE/NOTICE/COPYRIGHT | Implemented; CI pending; completeness not yet assessed |
+| libc++ runtime identity | SHA-256 of exact NDK r30 `libc++_shared.so` | Implemented; CI pending |
+| ELF dependencies | `llvm-readelf -h/-d` for executable and matching libraries | Implemented; CI pending |
+| Evidence retention | Compact summary only; detailed reports stay in ephemeral runner | Not sufficient for final license clearance |
+
+The collector is not evidence of its own successful execution. The latest PR #112 workflow run `49039048185` is queued at head `d2c5099f83d5182c8761bdae366b22b554588a41`. B3-NATIVE-002 remains OPEN until output is reviewed, notice coverage is complete, and detailed evidence has an approved retention path. No binary upload or transfer is enabled.
+
+
+
+### 15.8 First INSEE provenance run and follow-up
+
+Run #49039048185 at RAIN commit `d2c5099f83d5182c8761bdae366b22b554588a41` completed successfully. The configured Mozilla product SBOM contained 163 components and the license disclosure contained 4 configured notices. The command output separately identified 469 build/test/tooling crates for a build-tooling SBOM; those are not covered by the product SBOM. The output also included free-text "Unicode" license values requiring manual review.
+
+The collector was extended at head `aaef738c77485317a650bf4389c144fcd2bf9a20` to generate the separate build-tooling SBOM, count components lacking license declarations and report ELF NEEDED dependencies. Run #49045664339 is queued; these additions remain NOT RUN until that run completes.
+
+B3-NATIVE-002 remains PARTIAL/BLOCKED until product and build-tooling SBOMs, source mapping, notices, free-text/unknown entries and exact runtime dependencies are reviewed and retained through an approved route. A successful evidence-generation step alone is not legal clearance.

@@ -1,0 +1,493 @@
+name: INSEE B3 Runtime Diagnostics
+
+on:
+  push:
+    branches:
+      - feature/browser-b3-insee-android-diagnostic
+    paths:
+      - tools/native/insee-b3-diagnostics/**
+      - app/build.gradle.kts
+      - app/src/inseeDiagnostic/**
+      - app/src/androidTestInseeDiagnostic/**
+      - .github/workflows/insee-b3-runtime-diagnostics.yml
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    branches:
+      - feature/browser-b3-foundation
+      - feature/browser-b3-insee-diagnostics
+    paths:
+      - tools/native/insee-b3-diagnostics/**
+      - app/build.gradle.kts
+      - app/src/inseeDiagnostic/**
+      - app/src/androidTestInseeDiagnostic/**
+      - .github/workflows/insee-b3-runtime-diagnostics.yml
+  workflow_dispatch:
+    inputs:
+      create_encrypted_bundle:
+        description: "Owner-authorized: create an age-encrypted INSEE N4 device bundle"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: insee-b3-runtime-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  insee-arm64-build:
+    name: INSEE SpiderMonkey ARM64 diagnostic harness build
+    if: github.event_name == 'push' || (github.actor == 'phukthaisongp1-collab' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.user.login == 'phukthaisongp1-collab'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      MOZILLA_REVISION: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+      RAIN_RUST_VERSION: 1.100.1
+      ANDROID_NDK_VERSION: 30.0.16248370
+      ANDROID_NDK_SHA1: 5107f898313790e449e87eee2183d9a20602dee9
+      MOZ_SRC: ${{ github.workspace }}/.native/firefox
+      MOZ_OBJDIR: ${{ github.workspace }}/.native/firefox/obj-rain-insee
+      ARTIFACT_DIR: ${{ github.workspace }}/artifacts/insee-b3-diagnostics
+    steps:
+      - name: Check out RAIN
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned Mozilla source
+        uses: actions/checkout@v4
+        with:
+          repository: mozilla-firefox/firefox
+          ref: 931381b1133c7a436c9a9c63fb8d6fd100f65b51
+          path: .native/firefox
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Apply documented Android sdkmanager compatibility patch
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("python/mozboot/mozboot/android.py")
+          source = path.read_text(encoding="utf-8")
+          start_marker = "    # Android CLI 1.0.16406183 exits 0xC0000409 on Windows after a successful update.\n"
+          end_marker = "    missing = [p for p in packages if not (sdk_path / p.replace(\";\", \"/\")).exists()]\n"
+          if source.count(start_marker) != 1 or source.count(end_marker) != 1:
+              raise SystemExit("Pinned Mozilla Android bootstrap block changed; refusing an unreviewed patch.")
+          start = source.index(start_marker)
+          end = source.index(end_marker, start)
+          replacement = "\n".join([
+              "    # RAIN feasibility: use the bundled sdkmanager; the legacy android",
+              "    # executable was removed from current Android command-line tools.",
+              "    sdkmanager = (",
+              "        sdk_path",
+              "        / \"cmdline-tools\"",
+              "        / CMDLINE_TOOLS_VERSION_STRING",
+              "        / \"bin\"",
+              "        / \"sdkmanager\"",
+              "    )",
+              "    if not sdkmanager.is_file():",
+              "        raise FileNotFoundError(f\"Android sdkmanager not found: {sdkmanager}\")",
+              "    subprocess.check_call(",
+              "        [str(sdkmanager), f\"--sdk_root={sdk_path}\", \"--install\", *sorted(packages)]",
+              "    )",
+              "    if list_packages:",
+              "        subprocess.check_call(",
+              "            [str(sdkmanager), f\"--sdk_root={sdk_path}\", \"--list\"]",
+              "        )",
+          ]) + "\n"
+          path.write_text(source[:start] + replacement + source[end:], encoding="utf-8")
+          print("Applied RAIN-only bootstrap compatibility patch to the ephemeral Mozilla checkout.")
+          PY
+          git diff --check
+          git diff -- python/mozboot/mozboot/android.py > "$RUNNER_TEMP/mozilla-android-bootstrap-compat.patch"
+          cat "$RUNNER_TEMP/mozilla-android-bootstrap-compat.patch"
+
+      - name: Restore pinned toolchain download caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.mozbuild/mozboot
+            ~/.mozbuild/android-sdk-linux
+            ~/.mozbuild/jdk
+            ~/.mozbuild/bundletool.jar
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+          key: rain-native-mozboot-root-v2-${{ env.MOZILLA_REVISION }}-ndk-r30-rust-${{ env.RAIN_RUST_VERSION }}-arm64-${{ hashFiles('.native/firefox/Cargo.lock', '.native/firefox/gfx/wr/Cargo.lock') }}
+
+      - name: Verify and install the exact upstream NDK archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.mozbuild"
+          MOZBUILD_PATH="$HOME/.mozbuild/mozboot"
+          mkdir -p "$MOZBUILD_PATH"
+          ndk_properties="$MOZBUILD_PATH/android-ndk-r30/source.properties"
+          if [[ -f "$ndk_properties" ]] && grep -Fq "Pkg.Revision = 30.0.16248370" "$ndk_properties"; then
+            echo "Exact NDK r30 already present in the restored Mozilla bootstrap cache."
+          else
+            rm -rf "$MOZBUILD_PATH/android-ndk-r30"
+            archive="$RUNNER_TEMP/android-ndk-r30-linux.zip"
+            curl --fail --location --retry 3 --retry-all-errors \
+              "https://dl.google.com/android/repository/android-ndk-r30-linux.zip" \
+              --output "$archive"
+            echo "$ANDROID_NDK_SHA1  $archive" | sha1sum --check -
+            unzip -q "$archive" -d "$MOZBUILD_PATH"
+            rm -f "$archive"
+          fi
+          grep -F "Pkg.Revision = 30.0.16248370" "$ndk_properties"
+
+      - name: Bootstrap Mozilla Android build prerequisites
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$HOME/.mozbuild/mozboot/android-ndk-r30"
+          unset ANDROID_SDK_HOME
+          MOZ_AUTOMATION=1 ./mach --no-interactive bootstrap \
+            --application-choice="GeckoView/Firefox for Android"
+
+      - name: Install pinned Ubuntu host Clang 19 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          LLVM_PACKAGE_VERSION="1:19.1.1-1ubuntu1~24.04.2"
+          sudo apt-get update
+          for package in clang-19 clang-tools-19 llvm-19 llvm-19-tools; do
+            versions="$(apt-cache madison "$package" | awk '{print $3}')"
+            if ! grep -Fxq "$LLVM_PACKAGE_VERSION" <<< "$versions"; then
+              echo "Pinned Ubuntu package version missing: $package=$LLVM_PACKAGE_VERSION" >&2
+              printf '%s\n' "$versions" >&2
+              exit 1
+            fi
+          done
+          sudo apt-get install --yes \
+            "clang-19=$LLVM_PACKAGE_VERSION" \
+            "clang-tools-19=$LLVM_PACKAGE_VERSION" \
+            "llvm-19=$LLVM_PACKAGE_VERSION" \
+            "llvm-19-tools=$LLVM_PACKAGE_VERSION"
+
+          CLANG_BIN="$HOME/.mozbuild/clang/bin"
+          mkdir -p "$CLANG_BIN"
+          for tool in clang clang++ clang-cpp llvm-ar llvm-nm llvm-objdump llvm-ranlib \
+                      llvm-readelf llvm-strip llvm-profdata llvm-cov llvm-symbolizer; do
+            source="/usr/bin/$tool-19"
+            if [[ -x "$source" ]]; then
+              ln -sf "$source" "$CLANG_BIN/$tool"
+            fi
+          done
+          test -x "$CLANG_BIN/clang"
+          test -x "$CLANG_BIN/clang++"
+          "$CLANG_BIN/clang" --version | head -n 1
+          "$CLANG_BIN/clang++" --version | head -n 1
+          echo "$CLANG_BIN" >> "$GITHUB_PATH"
+
+      - name: Export the exact Mozilla Android toolchain paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          JDK="$HOME/.mozbuild/jdk/jdk-25.0.5.1+2"
+          NDK="$HOME/.mozbuild/mozboot/android-ndk-r30"
+          SDK="$HOME/.mozbuild/android-sdk-linux"
+          test -x "$JDK/bin/java"
+          test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+          test -x "$SDK/platform-tools/adb"
+          {
+            echo "JAVA_HOME=$JDK"
+            echo "ANDROID_NDK_HOME=$NDK"
+            echo "ANDROID_HOME=$SDK"
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "ANDROID_SDK_HOME=$SDK"
+          } >> "$GITHUB_ENV"
+          echo "$JDK/bin" >> "$GITHUB_PATH"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Pin Rust and Cargo for the native build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v rustup
+          rustup toolchain install "$RAIN_RUST_VERSION" \
+            --profile minimal \
+            --target aarch64-linux-android
+          rustup default "$RAIN_RUST_VERSION"
+          test "$(rustc --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          test "$(cargo --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
+          rustup target list --installed | grep -Fx aarch64-linux-android
+
+      - name: Configure and build SpiderMonkey only for Android ARM64
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$NDK_BIN/aarch64-linux-android26-clang"
+          export CXX="$NDK_BIN/aarch64-linux-android26-clang++"
+          export HOST_CC="$HOME/.mozbuild/clang/bin/clang"
+          export HOST_CXX="$HOME/.mozbuild/clang/bin/clang++"
+          export AR="$NDK_BIN/llvm-ar"
+
+          printf 'int main(void) { return 0; }\n' > "$RUNNER_TEMP/android-arm64-link-smoke.c"
+          "$CC" -fuse-ld=lld -o "$RUNNER_TEMP/android-arm64-link-smoke" \
+            "$RUNNER_TEMP/android-arm64-link-smoke.c"
+          "$NDK_BIN/llvm-readelf" -h "$RUNNER_TEMP/android-arm64-link-smoke" \
+            | grep -F "AArch64"
+
+          cat > mozconfig <<EOF
+          export CC="$CC"
+          export CXX="$CXX"
+          export HOST_CC="$HOST_CC"
+          export HOST_CXX="$HOST_CXX"
+          export AR="$AR"
+          ac_add_options --enable-project=js
+          ac_add_options --without-intl-api
+          ac_add_options --target=aarch64-linux-android
+          ac_add_options --with-android-version=26
+          ac_add_options --enable-optimize
+          ac_add_options --enable-bootstrap=no-update
+          mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rain-insee
+          EOF
+          export MOZCONFIG="$MOZ_SRC/mozconfig"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ./mach build 2>&1 | tee "$RUNNER_TEMP/insee-spidermonkey-build.log"
+          ./mach build-backend -b CompileDB
+
+      - name: Generate toolchain and dependency evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ARTIFACT_DIR"
+          NDK="$HOME/.mozbuild/mozboot/android-ndk-r30"
+          NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          SDK="$HOME/.mozbuild/android-sdk-linux"
+          {
+            echo "RAIN_COMMIT=$GITHUB_SHA"
+            echo "MOZILLA_COMMIT=$MOZILLA_REVISION"
+            echo "HOST=$(uname -a)"
+            echo "NDK_REVISION=$(grep 'Pkg.Revision' "$NDK/source.properties" | cut -d= -f2 | xargs)"
+            echo "NDK_SHA1=$ANDROID_NDK_SHA1"
+            echo "HOST_CLANG=$("$HOME/.mozbuild/clang/bin/clang" --version | head -n 1)"
+            echo "CLANG=$("$NDK_BIN/aarch64-linux-android26-clang++" --version | head -n 1)"
+            echo "LLD=$("$NDK_BIN/ld.lld" --version | head -n 1)"
+            echo "RUST=$(rustc --version)"
+            echo "CARGO=$(cargo --version)"
+            echo "RUST_TARGETS=$(rustup target list --installed | tr '\n' ' ')"
+            echo "JAVA=$(java -version 2>&1 | head -n 1)"
+            echo "SDK_CMDLINE_TOOLS=$(find "$SDK/cmdline-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
+            echo "SDK_BUILD_TOOLS=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
+            echo "SDK_PLATFORMS=$(find "$SDK/platforms" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null || true)"
+          } > "$ARTIFACT_DIR/toolchain-manifest.txt"
+
+          "$NDK_BIN/llvm-readelf" -h "$MOZ_SRC/obj-rain-insee/dist/bin/js" > "$ARTIFACT_DIR/js-shell-elf-header.txt"
+          find "$MOZ_SRC/obj-rain-insee/dist/bin" -maxdepth 1 \
+            -type f \( -name 'libmozjs-*.so' -o -name 'js' \) \
+            -exec file {} \; > "$ARTIFACT_DIR/spidermonkey-binaries.txt"
+
+      - name: Diagnose Mozilla allocator symbol and build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          OBJDIR="$MOZ_OBJDIR"
+          DIST_BIN="$OBJDIR/dist/bin"
+          echo "=== Relevant generated configuration macros ==="
+          while IFS= read -r config_file; do
+            echo "--- $config_file"
+            grep -nE '(^|[[:space:]])(JS_STANDALONE|MOZ_MEMORY|IMPL_MFBT|STATIC_JS_API|MOZ_GLUE_IN_PROGRAM)([[:space:]]|$)' "$config_file" || true
+          done < <(find "$OBJDIR" -type f \( -name 'js-confdefs.h' -o -name 'mozilla-config.h' -o -name 'mozconfig.h' \) -print)
+          echo "=== Dynamic symbol table: libmozglue.so ==="
+          "$NDK_BIN/llvm-readelf" --dyn-syms --wide "$DIST_BIN/libmozglue.so" | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== llvm-nm dynamic symbols: libmozglue.so ==="
+          "$NDK_BIN/llvm-nm" -D --defined-only "$DIST_BIN/libmozglue.so" | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== Defined symbol occurrences in generated objects and libraries ==="
+          find "$OBJDIR" -type f \( -name '*.o' -o -name '*.a' -o -name '*.so' \) -print0 \
+            | xargs -0 -r "$NDK_BIN/llvm-nm" --print-file-name --defined-only 2>/dev/null \
+            | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== Undefined symbol references in generated objects and libraries ==="
+          find "$OBJDIR" -type f \( -name '*.o' -o -name '*.a' -o -name '*.so' \) -print0 \
+            | xargs -0 -r "$NDK_BIN/llvm-nm" --print-file-name --undefined-only 2>/dev/null \
+            | grep -iE 'moz_xmalloc|mozalloc' || true
+          echo "=== mozalloc build source configuration ==="
+          sed -n '1,160p' "$MOZ_SRC/memory/mozalloc/moz.build"
+          echo "=== mozglue version script ==="
+          sed -n '1,120p' "$MOZ_SRC/mozglue/build/mozglue.ver"
+
+      - name: Compile RAIN-owned INSEE B3 diagnostic harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/native/insee-b3-diagnostics/build.sh
+
+      - name: Compile RAIN-owned INSEE Android JNI runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/native/insee-b3-diagnostics/build-android-library.sh
+
+      - name: Package isolated INSEE diagnostic APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          JNI_LIB_DIR="app/build/generated/inseeDiagnostic/jniLibs/arm64-v8a"
+          mkdir -p "$JNI_LIB_DIR"
+          cp "$ARTIFACT_DIR/android-jni/libinsee_runtime.so" "$JNI_LIB_DIR/"
+          shopt -s nullglob
+          mozjs_libraries=("$ARTIFACT_DIR"/libmozjs-*.so)
+          shopt -u nullglob
+          test "${#mozjs_libraries[@]}" -eq 1
+          cp "${mozjs_libraries[0]}" "$JNI_LIB_DIR/"
+          cp "$ARTIFACT_DIR/libmozglue.so" "$JNI_LIB_DIR/"
+          cp "$ARTIFACT_DIR/libc++_shared.so" "$JNI_LIB_DIR/"
+          ./gradlew --no-daemon \
+            -PrainTestBuildType=inseeDiagnostic \
+            :app:testInseeDiagnosticUnitTest \
+            :app:lintInseeDiagnostic \
+            :app:assembleInseeDiagnostic \
+            :app:assembleInseeDiagnosticAndroidTest
+          bash tools/native/insee-b3-diagnostics/verify-android-apk.sh \
+            | tee "$ARTIFACT_DIR/insee-diagnostic-apk-verification.txt"
+          echo "INSEE_DIAGNOSTIC_APK_BUILD=PASS; APK_UPLOAD=DISABLED_PENDING_LICENSE_REVIEW" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Android 16 Emulator image
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "Android SDK command-line sdkmanager was not found." >&2
+            exit 2
+          fi
+          "$SDKMANAGER" --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "emulator" \
+            "system-images;android-36;google_apis;x86_64"
+
+      - name: Verify KVM acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
+
+      - name: Run INSEE corrected JSAPI on Android 16 Emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: true
+          cores: 2
+          ram-size: 4096M
+          heap-size: 1024M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          script: |
+            set -euo pipefail
+            ABI_LIST="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
+            if ! grep -Eq '(^|,)arm64-v8a(,|$)' <<< "$ABI_LIST"; then
+              echo "Android 16 Google APIs Emulator does not advertise ARM64 native-bridge support: $ABI_LIST" >&2
+              exit 2
+            fi
+            ./gradlew --no-daemon --stacktrace -PrainTestBuildType=inseeDiagnostic :app:connectedInseeDiagnosticAndroidTest
+
+      - name: Run exact-build provenance collector
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/native/insee-b3-diagnostics/collect-provenance.sh
+      - name: Retain non-binary provenance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: insee-b3-provenance-evidence
+          path: artifacts/insee-b3-diagnostics/provenance/**
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Encrypt INSEE N4 device bundle for the device owner
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.actor == 'phukthaisongp1-collab' && github.event.pull_request.user.login == 'phukthaisongp1-collab' && contains(github.event.pull_request.labels.*.name, 'owner-approved-insee-device-bundle')) }}
+        shell: bash
+        env:
+          INSEE_AGE_RECIPIENT: ${{ vars.INSEE_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${INSEE_AGE_RECIPIENT}" ]]; then
+            echo "Repository variable INSEE_AGE_RECIPIENT is required; refusing to create a transferable bundle." >&2
+            exit 2
+          fi
+          if [[ ! "${INSEE_AGE_RECIPIENT}" =~ ^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$ ]]; then
+            echo "INSEE_AGE_RECIPIENT is not a valid age X25519 recipient." >&2
+            exit 2
+          fi
+
+          AGE_PACKAGE_VERSION="1.1.1-1ubuntu0.24.04.3"
+          sudo apt-get update
+          available_versions="$(apt-cache madison age | awk '{print $3}')"
+          if ! grep -Fxq "$AGE_PACKAGE_VERSION" <<< "$available_versions"; then
+            echo "Pinned age package version is unavailable: $AGE_PACKAGE_VERSION" >&2
+            printf '%s\n' "$available_versions" >&2
+            exit 2
+          fi
+          sudo apt-get install --yes "age=$AGE_PACKAGE_VERSION"
+          age --version | grep -F "v1.1.1"
+
+          shopt -s nullglob
+          mozjs_files=("$ARTIFACT_DIR"/libmozjs-*.so)
+          shopt -u nullglob
+          test "${#mozjs_files[@]}" -eq 1
+          test -s "$ARTIFACT_DIR/insee-b3-diagnostics"
+          test -s "$ARTIFACT_DIR/libmozglue.so"
+          test -s "$ARTIFACT_DIR/libc++_shared.so"
+          test -s "$ARTIFACT_DIR/sha256.txt"
+          test -s "$ARTIFACT_DIR/provenance/evidence-sha256.txt"
+
+          plain_archive="$RUNNER_TEMP/insee-n4-device-bundle.tar.gz"
+          encrypted_bundle="$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age"
+          (cd "$ARTIFACT_DIR" && tar -czf "$plain_archive" insee-b3-diagnostics libmozjs-*.so libmozglue.so libc++_shared.so sha256.txt elf-header.txt dynamic-section.txt provenance)
+          age --recipient "$INSEE_AGE_RECIPIENT" --output "$encrypted_bundle" "$plain_archive"
+          test -s "$encrypted_bundle"
+          sha256sum "$encrypted_bundle" > "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
+          rm -f "$plain_archive"
+          rm -f "$ARTIFACT_DIR/insee-b3-diagnostics" "$ARTIFACT_DIR"/libmozjs-*.so "$ARTIFACT_DIR/libmozglue.so" "$ARTIFACT_DIR/libc++_shared.so"
+          echo "ENCRYPTED_DEVICE_BUNDLE=CREATED"
+          echo "PLAINTEXT_BINARY_ARTIFACT=NOT_UPLOADED"
+          cat "$ARTIFACT_DIR/insee-n4-device-bundle.tar.gz.age.sha256"
+
+      - name: Retain encrypted INSEE N4 device bundle
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_encrypted_bundle == true) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.actor == 'phukthaisongp1-collab' && github.event.pull_request.user.login == 'phukthaisongp1-collab' && contains(github.event.pull_request.labels.*.name, 'owner-approved-insee-device-bundle')) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: insee-n4-encrypted-device-bundle
+          path: |
+            artifacts/insee-b3-diagnostics/insee-n4-device-bundle.tar.gz.age
+            artifacts/insee-b3-diagnostics/insee-n4-device-bundle.tar.gz.age.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Print diagnostic build evidence without publishing binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat "$ARTIFACT_DIR/sha256.txt"
+          cat "$ARTIFACT_DIR/elf-header.txt"
+          cat "$ARTIFACT_DIR/dynamic-section.txt"
+          echo "PLAINTEXT_BINARY_UPLOAD=DISABLED"
+          echo "ENCRYPTED_DEVICE_BUNDLE=OWNER_APPROVAL_LABEL_OR_MANUAL_DISPATCH_ONLY; AGE_RECIPIENT_REQUIRED"
+          echo "EMULATOR_RUNTIME=CONNECTED_INSEE_DIAGNOSTIC_ANDROID_TEST_REQUIRED"
+          echo "PHYSICAL_DEVICE_RUNTIME=NOT_RUN; TECNO LK7 final acceptance required"
+
