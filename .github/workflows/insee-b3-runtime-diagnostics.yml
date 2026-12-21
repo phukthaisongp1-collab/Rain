@@ -349,11 +349,22 @@ jobs:
           ./gradlew --no-daemon \
             :app:testInseeDiagnosticUnitTest \
             :app:lintInseeDiagnostic \
-            :app:assembleInseeDiagnostic
+            :app:assembleInseeDiagnostic \
+            :app:assembleInseeDiagnosticAndroidTest
           bash tools/native/insee-b3-diagnostics/verify-android-apk.sh \
             | tee "$ARTIFACT_DIR/insee-diagnostic-apk-verification.txt"
           echo "INSEE_DIAGNOSTIC_APK_BUILD=PASS; APK_UPLOAD=DISABLED_PENDING_LICENSE_REVIEW" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Android 16 Emulator image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "emulator" \
+            "system-images;android-36;google_apis;x86_64"
 
       - name: Verify KVM acceleration
         shell: bash
