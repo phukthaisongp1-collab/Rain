@@ -80,7 +80,7 @@ android {
         create("inseeDiagnostic") {
             initWith(getByName("debug"))
             ndk {
-                abiFilters += "arm64-v8a"
+                abiFilters += providers.gradleProperty("rainInseeDiagnosticAbi").getOrElse("arm64-v8a")
             }
             applicationIdSuffix = ".insee"
             versionNameSuffix = "-insee"
