@@ -11,7 +11,24 @@ OUTPUT_DIR="${ARTIFACT_DIR:-${PWD}/artifacts/insee-b3-diagnostics}/android-jni"
 SOURCE_FILE="${PWD}/tools/native/insee-b3-diagnostics/insee_jni.cpp"
 NDK_HOST_TAG="${NDK_HOST_TAG:-linux-x86_64}"
 NDK_BIN="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/${NDK_HOST_TAG}/bin"
-CLANGXX="${NDK_BIN}/aarch64-linux-android26-clang++"
+INSEE_TARGET_ABI="${INSEE_TARGET_ABI:-arm64-v8a}"
+case "${INSEE_TARGET_ABI}" in
+  arm64-v8a)
+    ANDROID_TARGET="aarch64-linux-android"
+    EXPECTED_ELF_MACHINE="AArch64"
+    LIBCXX_ABI_DIR="aarch64-linux-android"
+    ;;
+  x86_64)
+    ANDROID_TARGET="x86_64-linux-android"
+    EXPECTED_ELF_MACHINE="X86-64"
+    LIBCXX_ABI_DIR="x86_64-linux-android"
+    ;;
+  *)
+    echo "Unsupported INSEE_TARGET_ABI: ${INSEE_TARGET_ABI}" >&2
+    exit 2
+    ;;
+esac
+CLANGXX="${NDK_BIN}/${ANDROID_TARGET}26-clang++"
 LLVM_READELF="${NDK_BIN}/llvm-readelf"
 LLVM_NM="${NDK_BIN}/llvm-nm"
 
@@ -61,7 +78,7 @@ fi
 
 mkdir -p "${OUTPUT_DIR}"
 "${CLANGXX}" \
-  --target=aarch64-linux-android26 \
+  --target=${ANDROID_TARGET}26 \
   -shared -std=c++20 -O1 -g -fPIC -fvisibility=hidden -pthread \
   -I"${OBJDIR}/dist/include" \
   -include "${JS_CONFDEFS}" \
@@ -73,9 +90,13 @@ mkdir -p "${OUTPUT_DIR}"
 
 "${LLVM_READELF}" -h "${OUTPUT_DIR}/libinsee_runtime.so" > "${OUTPUT_DIR}/elf-header.txt"
 "${LLVM_READELF}" -d "${OUTPUT_DIR}/libinsee_runtime.so" > "${OUTPUT_DIR}/dynamic-section.txt"
-grep -q "AArch64" "${OUTPUT_DIR}/elf-header.txt"
+grep -Fq "${EXPECTED_ELF_MACHINE}" "${OUTPUT_DIR}/elf-header.txt"
 "${LLVM_NM}" -D --defined-only "${OUTPUT_DIR}/libinsee_runtime.so" \
   | grep -F "Java_com_rain_browser_engine_insee_diagnostic_InseeNative_runCorrectedProbe"
 
+cp "${MOZJS_LIBRARY}" "${OUTPUT_DIR}/"
+cp "${MOZGLUE_LIBRARY}" "${OUTPUT_DIR}/"
+cp "${LIBCXX_SHARED}" "${OUTPUT_DIR}/"
 echo "INSEE_ANDROID_JNI_LIBRARY_BUILD=PASS"
+echo "INSEE_ANDROID_JNI_ABI=${INSEE_TARGET_ABI}"
 sha256sum "${OUTPUT_DIR}/libinsee_runtime.so"
