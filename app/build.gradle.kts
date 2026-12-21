@@ -127,8 +127,20 @@ tasks.withType<Test>().configureEach {
     if (!robolectricDependencyDir.isNullOrBlank()) {
         systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
     }
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
-    systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+    // Robolectric 4.16.1 downloads android-all-instrumented at test runtime.
+    // Use Google's Maven Central mirror directly to avoid Central HTTP 429 throttling.
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+    )
+    systemProperty("robolectric.dependency.repo.id", "mavenCentralGoogleMirror")
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showExceptions = true
+        showStackTraces = true
+    }
 }
 
 val ffmpegAarDependency =
