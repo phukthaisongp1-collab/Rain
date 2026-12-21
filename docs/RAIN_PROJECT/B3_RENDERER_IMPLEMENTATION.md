@@ -50,6 +50,7 @@ Parcelable decoding checks identifier byte lengths (maximum 512 UTF-8 bytes each
 | Cancellation protocol | PASS — control CANCEL/CANCEL_ACK and stale-session instrumentation; asynchronous SINGTO render cancellation is implemented in PR #116 and CI passed 14/14 JVM + 7/7 Android instrumentation | CI Run #49920975009; PR #116 |
 | Frame bounds and PFD ownership model | PASS — bounds, PFD duplication/parcel transfer and idempotent close tests | CI Run #49089910106 |
 | Frame/descriptor transport and exactly-once close | PASS — Messenger/PFD frame delivery, sender/receiver ownership, validation and cleanup tests | CI Runs #49089910106, #49169486234 and #50637090844 |
+| Descriptor leak/resource stress | PASS — 50 sequential PFD frame transfers; Host `/proc/self/fd` growth is asserted bounded, Native Heap and throughput are recorded without introducing an unapproved threshold | PR #117 exact-head Run #50637090844 |
 | Secret exclusion sentinel scan | PASS — source sentinel found no Cookie, Authorization, Token, Referer or raw request-header identifiers in Renderer source | PR #117 exact-head Run #50637090844 |
 | SINGTO CPU/PFD device smoke | HISTORICAL SMOKE PASS — user-reported TECNO LK7 diagnostic 30/30 frames; this does not cover physical cancellation/process-death/leak/resource profiling or final integrated acceptance | Physical diagnostic reported 2026-12-17; all remaining device-only cases deferred to Final Integrated Acceptance |
 | INSEE physical runtime / SIGSEGV diagnosis | BLOCKED | Approved delivery route and device execution |
