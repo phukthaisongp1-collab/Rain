@@ -75,6 +75,8 @@ class InseeDiagnosticInstrumentationTest {
             "JS_ENTER_REALM_OK",
             "INIT_REALM_STANDARD_CLASSES_OK",
             "JS_EVALUATE_OK",
+            "JS_GC_OK",
+            "JS_INTERRUPT_CALLBACK_OK",
             "JS_DESTROY_CONTEXT_OK",
             "JS_SHUTDOWN_OK",
             "CORRECTED_SEQUENCE_PASS"
