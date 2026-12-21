@@ -198,6 +198,11 @@ jobs:
           test -x "$JDK/bin/java"
           test -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
           test -x "$SDK/platform-tools/adb"
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          SDKMANAGER_DIR="$(dirname "$SDKMANAGER")"
+          test -x "$SDKMANAGER_DIR/avdmanager"
+          test -x "$SDK/emulator/emulator"
           {
             echo "JAVA_HOME=$JDK"
             echo "ANDROID_NDK_HOME=$NDK"
@@ -207,6 +212,8 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "$JDK/bin" >> "$GITHUB_PATH"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+          echo "$SDKMANAGER_DIR" >> "$GITHUB_PATH"
 
       - name: Pin Rust and Cargo for the native build
         shell: bash
@@ -376,6 +383,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          command -v sdkmanager
+          command -v avdmanager
+          command -v adb
+          command -v emulator
+          sdkmanager --version
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
           test -r /dev/kvm
