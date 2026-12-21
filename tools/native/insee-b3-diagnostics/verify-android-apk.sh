@@ -10,6 +10,7 @@ if [[ ${#APK_FILES[@]} -ne 1 ]]; then
   exit 2
 fi
 APK="${APK_FILES[0]}"
+EXPECTED_ABI="${INSEE_EXPECTED_ABI:-arm64-v8a}"
 
 AAPT="$(find "${ANDROID_SDK_HOME}/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
 if [[ -z "${AAPT}" || ! -x "${AAPT}" ]]; then
@@ -23,22 +24,22 @@ grep -Fq "launchable-activity: name='com.rain.browser.engine.insee.diagnostic.In
 
 APK_ENTRIES="$(unzip -Z1 "${APK}")"
 NATIVE_ABIS="$(awk -F/ '/^lib\/[^/]+\/[^/]+\.so$/ { print $2 }' <<< "${APK_ENTRIES}" | sort -u)"
-if [[ "${NATIVE_ABIS}" != "arm64-v8a" ]]; then
-  echo "INSEE diagnostic APK must contain ARM64 native libraries only; found: ${NATIVE_ABIS:-none}" >&2
+if [[ "${NATIVE_ABIS}" != "${EXPECTED_ABI}" ]]; then
+  echo "INSEE diagnostic APK must contain ${EXPECTED_ABI} native libraries only; found: ${NATIVE_ABIS:-none}" >&2
   exit 3
 fi
-grep -Fxq "native-code: 'arm64-v8a'" <<< "${BADGING}"
+grep -Fxq "native-code: '${EXPECTED_ABI}'" <<< "${BADGING}"
 for required in \
-  "lib/arm64-v8a/libinsee_runtime.so" \
-  "lib/arm64-v8a/libmozglue.so" \
-  "lib/arm64-v8a/libc++_shared.so"; do
+  "lib/${EXPECTED_ABI}/libinsee_runtime.so" \
+  "lib/${EXPECTED_ABI}/libmozglue.so" \
+  "lib/${EXPECTED_ABI}/libc++_shared.so"; do
   if ! grep -Fxq "${required}" <<< "${APK_ENTRIES}"; then
     echo "Required native APK entry is missing: ${required}" >&2
     exit 3
   fi
 done
-if ! grep -Eq '^lib/arm64-v8a/libmozjs-[^/]+\.so$' <<< "${APK_ENTRIES}"; then
-  echo "The matching ARM64 SpiderMonkey shared library is missing from the APK." >&2
+if ! grep -Eq "^lib/${EXPECTED_ABI}/libmozjs-[^/]+\\.so$" <<< "${APK_ENTRIES}"; then
+  echo "The matching ${EXPECTED_ABI} SpiderMonkey shared library is missing from the APK." >&2
   exit 3
 fi
 
@@ -50,6 +51,6 @@ fi
 echo "INSEE_DIAGNOSTIC_APK=${APK}"
 echo "INSEE_DIAGNOSTIC_PACKAGE=com.rain.browser.insee"
 echo "INSEE_DIAGNOSTIC_LAUNCHER=com.rain.browser.engine.insee.diagnostic.InseeDiagnosticActivity"
-echo "INSEE_DIAGNOSTIC_NATIVE_ABI=arm64-v8a"
+echo "INSEE_DIAGNOSTIC_NATIVE_ABI=${EXPECTED_ABI}"
 sha256sum "${APK}"
 echo "INSEE_DIAGNOSTIC_APK_PACKAGE_VERIFICATION=PASS"
