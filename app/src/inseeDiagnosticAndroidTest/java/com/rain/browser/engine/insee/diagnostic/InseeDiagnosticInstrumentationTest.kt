@@ -43,7 +43,7 @@ class InseeDiagnosticInstrumentationTest {
             }
 
             assertTrue(
-                "INSEE diagnostic did not finish within \${DIAGNOSTIC_TIMEOUT_MS}ms. Output: $output",
+                "INSEE diagnostic did not finish within " + DIAGNOSTIC_TIMEOUT_MS + "ms. Output: $output",
                 output.contains("RESULT: PASS")
             )
 
