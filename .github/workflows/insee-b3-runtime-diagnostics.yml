@@ -410,9 +410,10 @@ jobs:
           disk-size: 6G
           emulator-boot-timeout: 900
           script: |
-            set -euo pipefail
-            ABI_LIST="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
-            if ! grep -Eq '(^|,)arm64-v8a(,|$)' <<< "$ABI_LIST"; then
+            set -eu
+            ABI_LIST="$(adb shell getprop ro.product.cpu.abilist)"
+            ABI_LIST="$(printf '%s' "$ABI_LIST" | tr -d '\r')"
+            if ! printf '%s\n' "$ABI_LIST" | grep -Eq '(^|,)arm64-v8a(,|$)'; then
               echo "Android 16 Google APIs Emulator does not advertise ARM64 native-bridge support: $ABI_LIST" >&2
               exit 2
             fi
