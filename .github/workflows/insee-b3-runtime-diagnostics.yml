@@ -360,7 +360,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install \
+          SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -mindepth 4 -maxdepth 4 -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "Android SDK command-line sdkmanager was not found." >&2
+            exit 2
+          fi
+          "$SDKMANAGER" --install \
             "platforms;android-36" \
             "build-tools;36.0.0" \
             "emulator" \
