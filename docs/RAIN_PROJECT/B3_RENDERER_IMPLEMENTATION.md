@@ -2,7 +2,7 @@
 
 **Branch:** `feature/browser-b3-renderer-ipc`  
 **Parent:** `feature/browser-b3-foundation`  
-**Status:** PR #113 implementation and CI are verified for the recorded head; B3 acceptance remains OPEN because OS-level isolated-process death/rebind, secret-exclusion scan and physical lifecycle evidence are still incomplete.  
+**Status:** Renderer IPC, SINGTO frame transport, cancellation and OS-level process-death/rebind implementation are CI/Emulator-verified on their recorded exact heads. B3 Phase Validation remains OPEN until the complete B3 implementation (including INSEE runtime) is integrated and the consolidated CI/Emulator gate passes. Physical N4/N6/N9 evidence remains deferred to Final Integrated Acceptance; no device criterion is waived.  
 **Scope:** B3-05, B3-06, partial B3-07, partial B3-08.
 
 ## 1. Implemented
@@ -43,24 +43,24 @@ Parcelable decoding checks identifier byte lengths (maximum 512 UTF-8 bytes each
 | Parcelable round-trip and payload bound | PASS | CI Run #49089910106 unit-test report |
 | Isolated service declaration | PASS — manifest process name and isolated-process flag asserted | CI Run #49089910106, Android instrumentation |
 | HELLO/PING/SHUTDOWN round-trip | PASS | CI Run #49089910106, Android instrumentation |
-| Actual process UID/isolation behavior | NOT RUN | Android runtime evidence |
-| Process death and bounded rebind | PARTIAL | Manual bounded restart/new-generation test added; PR #117 adds an OS-level isolated-process kill/automatic recovery instrumentation test; exact-head CI pending and physical-device verification still required |
+| Actual process UID/isolation behavior | PASS — Emulator instrumentation inspects the isolated Renderer process identity and UID during the process-death scenario | PR #117 exact-head Run #50637090844 |
+| Process death and bounded rebind | PASS — OS-level isolated Renderer process kill, Host unavailable callback, bounded automatic rebind, generation advance and successful PING on the new generation | PR #117 exact-head Run #50637090844; physical-device repetition deferred to Final Integrated Acceptance |
 | Outstanding request/backpressure cap | PASS — unit-test coverage; physical load limit still unmeasured | CI Run #49089910106 |
 | Request timeout | PASS — monotonic request-window deadline unit coverage; end-to-end timeout under process stall remains unverified | CI Run #49089910106 |
 | Cancellation protocol | PASS — control CANCEL/CANCEL_ACK and stale-session instrumentation; asynchronous SINGTO render cancellation is implemented in PR #116 and CI passed 14/14 JVM + 7/7 Android instrumentation | CI Run #49920975009; PR #116 |
 | Frame bounds and PFD ownership model | PASS — bounds, PFD duplication/parcel transfer and idempotent close tests | CI Run #49089910106 |
-| Frame/descriptor transport and exactly-once close | PARTIAL — PR #113 verifies ownership/parcel transfer; PR #114 adds Messenger/PFD frame delivery and cleanup tests | CI Run #49089910106 and #49169486234 |
-| Secret exclusion sentinel scan | SOURCE SENTINEL STEP PASS / FULL CI PENDING | PR #117 run #49927379970; scans Renderer Kotlin source for Cookie, Authorization, Token, Referer and raw request-header identifiers |
-| SINGTO CPU/PFD device smoke | PASS — user-reported TECNO LK7 diagnostic 30/30 frames; physical cancellation/process-death/leak/resource profiling remain open | Physical-device diagnostic result reported 2026-12-17; PR #116 CI Run #49920975009 |
+| Frame/descriptor transport and exactly-once close | PASS — Messenger/PFD frame delivery, sender/receiver ownership, validation and cleanup tests | CI Runs #49089910106, #49169486234 and #50637090844 |
+| Secret exclusion sentinel scan | PASS — source sentinel found no Cookie, Authorization, Token, Referer or raw request-header identifiers in Renderer source | PR #117 exact-head Run #50637090844 |
+| SINGTO CPU/PFD device smoke | HISTORICAL SMOKE PASS — user-reported TECNO LK7 diagnostic 30/30 frames; this does not cover physical cancellation/process-death/leak/resource profiling or final integrated acceptance | Physical diagnostic reported 2026-12-17; all remaining device-only cases deferred to Final Integrated Acceptance |
 | INSEE physical runtime / SIGSEGV diagnosis | BLOCKED | Approved delivery route and device execution |
 
 ## 3. Explicit boundaries
 
 - This PR does not import or link SpiderMonkey, WebRender or SWGL.
-- It does not implement frame transport, DOM, HTML, CSS, layout, paint, network/resource loading or page execution.
+- PFD frame transport and the deterministic CPU rasterizer test backend are implemented in the separate SINGTO workstream; this Renderer foundation does not implement DOM, HTML, CSS, layout, production paint, network/resource loading or page execution.
 - It does not modify application identity/version, signing, keystore, updater or release workflow.
 - No native binary or source artifact is uploaded.
-- CI emulator success, if obtained, is not physical-device acceptance for the Owner's phone.
+- CI/Emulator success is not physical-device acceptance for the Owner's phone. Physical N4/N6/N9 remain mandatory at Final Integrated Acceptance.
 - B3 cannot be marked COMPLETE until all required B3 runtime/process/IPC/lifecycle evidence is complete. N4/N6/N9 remain independent mandatory gates.
 
 ## 4. CI
@@ -105,4 +105,4 @@ PR [#117](https://github.com/phukthaisongp1-collab/Rain/pull/117) adds:
 - `RendererDescriptorLeakInstrumentationTest`: 50 sequential PFD frame transfers, Host `/proc/self/fd` count before/after, Native Heap readings and measured frame throughput. The test asserts bounded Host descriptor growth; heap/throughput are recorded without an unapproved performance threshold.
 - `.github/scripts/check-renderer-secret-exclusion.sh`: source sentinel for forbidden credential/request-header identifiers in Renderer Kotlin files.
 
-Exact-head CI Run [#49927379970](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49927379970) is in progress on `c0464eaf70f8a254e72a92ff13493b6b0d1fdbcf`. The secret-exclusion sentinel step passed. Android instrumentation, process death and descriptor stress have not yet passed; no acceptance is claimed from a partial workflow.
+Historical Run [#49927379970](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49927379970) was an earlier partial run. It is superseded by exact-head Run [#50637090844](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50637090844), which completed SUCCESS on `3fbc83bea80c6f19dd3fca33bba1c53594eec403`. The completed workflow ran the secret-exclusion sentinel, JVM/unit suites, Android 16 Emulator instrumentation, OS-level isolated Renderer process death/rebind and 50-cycle descriptor-leak stress. This closes the recorded CI/Emulator implementation checks on that exact head only; physical-device process-death, cancellation and resource profiling remain deferred to Final Integrated Acceptance.
