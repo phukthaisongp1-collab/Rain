@@ -60,3 +60,11 @@ The `inseeDiagnostic` Android build type mirrors the launcher-startable structur
 The CI workflow compiles the JNI library, stages the matching shared libraries into the diagnostic variant, runs the variant unit-test/lint/build tasks, and verifies the APK package ID, launcher and native-library entries. The APK is built and inspected in the ephemeral runner only; it is not uploaded as an artifact while the license/provenance transfer gate remains open.
 
 This Android launcher currently exercises the corrected JSAPI sequence. The existing command-line harness continues to provide the legacy negative-control comparison as two separate processes. The launcher does not claim that the legacy crash was reproduced, and a device PASS does not close the full B3 acceptance gate.
+
+## Android Emulator validation
+
+The inseeDiagnosticAndroidTest source set contains an instrumentation test that launches the isolated diagnostic Activity, runs the ARM64 JNI probe, and requires the complete corrected JSAPI lifecycle to report RESULT: PASS. The test checks JS initialization, context creation, self-hosted code initialization, global/realm creation, standard classes, script evaluation, context destruction, shutdown and the final pass marker.
+
+The INSEE workflow builds the instrumentation APK and runs :app:connectedInseeDiagnosticAndroidTest on an Android 16 Google APIs x86_64 Emulator. Before execution, the workflow verifies that the system image advertises arm64-v8a through its native bridge. This Emulator result is a separate evidence class from physical TECNO LK7 acceptance; it does not reproduce the legacy negative-control process or close N4/N9.
+
+The workflow retains only non-binary provenance evidence. The diagnostic APK and plaintext native libraries are not uploaded.
