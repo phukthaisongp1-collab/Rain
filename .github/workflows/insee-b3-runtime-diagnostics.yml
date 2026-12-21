@@ -8,6 +8,7 @@ on:
       - tools/native/insee-b3-diagnostics/**
       - app/build.gradle.kts
       - app/src/inseeDiagnostic/**
+      - app/src/inseeDiagnosticAndroidTest/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -18,6 +19,7 @@ on:
       - tools/native/insee-b3-diagnostics/**
       - app/build.gradle.kts
       - app/src/inseeDiagnostic/**
+      - app/src/inseeDiagnosticAndroidTest/**
       - .github/workflows/insee-b3-runtime-diagnostics.yml
   workflow_dispatch:
     inputs:
@@ -352,6 +354,40 @@ jobs:
             | tee "$ARTIFACT_DIR/insee-diagnostic-apk-verification.txt"
           echo "INSEE_DIAGNOSTIC_APK_BUILD=PASS; APK_UPLOAD=DISABLED_PENDING_LICENSE_REVIEW" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify KVM acceleration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
+
+      - name: Run INSEE corrected JSAPI on Android 16 Emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -accel on -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -wipe-data
+          disable-animations: true
+          cores: 2
+          ram-size: 4096M
+          heap-size: 1024M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          script: |
+            set -euo pipefail
+            ABI_LIST="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
+            if ! grep -Eq '(^|,)arm64-v8a(,|$)' <<< "$ABI_LIST"; then
+              echo "Android 16 Google APIs Emulator does not advertise ARM64 native-bridge support: $ABI_LIST" >&2
+              exit 2
+            fi
+            ./gradlew --no-daemon --stacktrace :app:connectedInseeDiagnosticAndroidTest
 
       - name: Run exact-build provenance collector
         shell: bash
