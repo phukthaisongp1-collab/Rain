@@ -17,6 +17,7 @@ on:
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
+      - app/src/androidTestN6Diagnostic/java/com/rain/browser/engine/renderer/**
       - app/src/n6Diagnostic/**
       - .github/scripts/run-singto-ipc-diagnostics.sh
       - docs/RAIN_PROJECT/SINGTO_CPU_RASTERIZER.md

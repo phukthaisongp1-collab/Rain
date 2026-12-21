@@ -127,6 +127,8 @@ tasks.withType<Test>().configureEach {
     if (!robolectricDependencyDir.isNullOrBlank()) {
         systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
     }
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    systemProperty("robolectric.dependency.repo.id", "mavenCentral")
 }
 
 val ffmpegAarDependency =
