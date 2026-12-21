@@ -1,6 +1,7 @@
 package com.rain.browser.engine.insee.diagnostic
 
 import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -42,6 +43,7 @@ class InseeDiagnosticInstrumentationTest {
                 SystemClock.sleep(POLL_INTERVAL_MS)
             }
 
+            Log.i("RAIN_INSEE_TEST", "DIAGNOSTIC_OUTPUT_BEGIN\\n$output\\nDIAGNOSTIC_OUTPUT_END")
             assertTrue(
                 "INSEE diagnostic did not finish within " + DIAGNOSTIC_TIMEOUT_MS + "ms. Output: $output",
                 output.contains("RESULT: PASS")
