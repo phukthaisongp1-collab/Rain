@@ -224,11 +224,13 @@ jobs:
           command -v rustup
           rustup toolchain install "$RAIN_RUST_VERSION" \
             --profile minimal \
-            --target aarch64-linux-android
+            --target aarch64-linux-android \
+            --target x86_64-linux-android
           rustup default "$RAIN_RUST_VERSION"
           test "$(rustc --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
           test "$(cargo --version | awk '{print $2}')" = "$RAIN_RUST_VERSION"
           rustup target list --installed | grep -Fx aarch64-linux-android
+          rustup target list --installed | grep -Fx x86_64-linux-android
 
       - name: Configure and build SpiderMonkey only for Android ARM64
         working-directory: .native/firefox
@@ -266,6 +268,50 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           ./mach build 2>&1 | tee "$RUNNER_TEMP/insee-spidermonkey-build.log"
           ./mach build-backend -b CompileDB
+
+      - name: Configure and build SpiderMonkey for Android x86_64 Emulator
+        working-directory: .native/firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$NDK_BIN/x86_64-linux-android26-clang"
+          export CXX="$NDK_BIN/x86_64-linux-android26-clang++"
+          export HOST_CC="$HOME/.mozbuild/clang/bin/clang"
+          export HOST_CXX="$HOME/.mozbuild/clang/bin/clang++"
+          export AR="$NDK_BIN/llvm-ar"
+          export MOZ_OBJDIR="$MOZ_SRC/obj-rain-insee-x86_64"
+
+          printf 'int main(void) { return 0; }\\n' > "$RUNNER_TEMP/android-x86_64-link-smoke.c"
+          "$CC" -fuse-ld=lld -o "$RUNNER_TEMP/android-x86_64-link-smoke" \
+            "$RUNNER_TEMP/android-x86_64-link-smoke.c"
+          "$NDK_BIN/llvm-readelf" -h "$RUNNER_TEMP/android-x86_64-link-smoke" | grep -F "X86-64"
+
+          cat > "$MOZ_SRC/mozconfig-x86_64" <<EOF
+          export CC="$CC"
+          export CXX="$CXX"
+          export HOST_CC="$HOST_CC"
+          export HOST_CXX="$HOST_CXX"
+          export AR="$AR"
+          ac_add_options --enable-project=js
+          ac_add_options --without-intl-api
+          ac_add_options --target=x86_64-linux-android
+          ac_add_options --with-android-version=26
+          ac_add_options --enable-optimize
+          ac_add_options --enable-bootstrap=no-update
+          mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rain-insee-x86_64
+          EOF
+          export MOZCONFIG="$MOZ_SRC/mozconfig-x86_64"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ./mach build 2>&1 | tee "$RUNNER_TEMP/insee-spidermonkey-x86_64-build.log"
+          ./mach build-backend -b CompileDB
+          test -s "$MOZ_OBJDIR/dist/bin/libmozglue.so"
+          compgen -G "$MOZ_OBJDIR/dist/bin/libmozjs-*.so" > /dev/null
+          "$NDK_BIN/llvm-readelf" -h "$MOZ_OBJDIR/dist/bin/libmozglue.so" | grep -F "X86-64"
+
+          INSEE_TARGET_ABI=x86_64 ARTIFACT_DIR="$ARTIFACT_DIR/x86_64" MOZ_OBJDIR="$MOZ_OBJDIR" \
+            bash tools/native/insee-b3-diagnostics/build-android-library.sh
+          echo "INSEE_X86_64_SPIDERMONKEY_AND_JNI_BUILD=PASS" | tee "$ARTIFACT_DIR/x86_64-build-status.txt"
 
       - name: Generate toolchain and dependency evidence
         shell: bash
@@ -343,23 +389,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          JNI_LIB_DIR="app/build/generated/inseeDiagnostic/jniLibs/arm64-v8a"
+          JNI_LIB_DIR="app/build/generated/inseeDiagnostic/jniLibs/x86_64"
+          X86_NATIVE_DIR="$ARTIFACT_DIR/x86_64/android-jni"
           mkdir -p "$JNI_LIB_DIR"
-          cp "$ARTIFACT_DIR/android-jni/libinsee_runtime.so" "$JNI_LIB_DIR/"
-          shopt -s nullglob
-          mozjs_libraries=("$ARTIFACT_DIR"/libmozjs-*.so)
-          shopt -u nullglob
-          test "${#mozjs_libraries[@]}" -eq 1
-          cp "${mozjs_libraries[0]}" "$JNI_LIB_DIR/"
-          cp "$ARTIFACT_DIR/libmozglue.so" "$JNI_LIB_DIR/"
-          cp "$ARTIFACT_DIR/libc++_shared.so" "$JNI_LIB_DIR/"
+          for library in libinsee_runtime.so libmozjs-*.so libmozglue.so libc++_shared.so; do
+            matches=("$X86_NATIVE_DIR"/$library)
+            test -s "${matches[0]}"
+            cp "${matches[0]}" "$JNI_LIB_DIR/"
+          done
           ./gradlew --no-daemon \
             -PrainTestBuildType=inseeDiagnostic \
+            -PrainInseeDiagnosticAbi=x86_64 \
             :app:testInseeDiagnosticUnitTest \
             :app:lintInseeDiagnostic \
             :app:assembleInseeDiagnostic \
             :app:assembleInseeDiagnosticAndroidTest
-          bash tools/native/insee-b3-diagnostics/verify-android-apk.sh \
+          INSEE_EXPECTED_ABI=x86_64 bash tools/native/insee-b3-diagnostics/verify-android-apk.sh \
             | tee "$ARTIFACT_DIR/insee-diagnostic-apk-verification.txt"
           echo "INSEE_DIAGNOSTIC_APK_BUILD=PASS; APK_UPLOAD=DISABLED_PENDING_LICENSE_REVIEW" \
             | tee -a "$GITHUB_STEP_SUMMARY"
@@ -414,10 +459,9 @@ jobs:
             mkdir -p "$ARTIFACT_DIR/android-test-evidence"
             trap 'adb logcat -d -v threadtime -s RAIN_INSEE:V RAIN_INSEE_TEST:V AndroidRuntime:E DEBUG:E linker:E > "$ARTIFACT_DIR/android-test-evidence/emulator-logcat.txt" 2>&1 || true' EXIT
             ABI_LIST="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
-            NATIVE_BRIDGE="$(adb shell getprop ro.dalvik.vm.native.bridge | tr -d '\r')"
             echo "INSEE_EMULATOR_ABIS=${ABI_LIST}"
-            echo "INSEE_EMULATOR_NATIVE_BRIDGE=${NATIVE_BRIDGE:-none}"
-            printf '%s\n' "$ABI_LIST" | grep -Eq '(^|,)arm64-v8a(,|$)' || { echo "Android 16 Google APIs Emulator does not advertise ARM64 native-bridge support: $ABI_LIST" >&2; exit 2; }
+            printf '%s\\n' "$ABI_LIST" | grep -Eq '(^|,)x86_64(,|$)' || { echo "Android 16 Google APIs Emulator does not advertise x86_64 ABI support: $ABI_LIST" >&2; exit 2; }
+            echo "INSEE_EXPECTED_NATIVE_ABI=x86_64"
             # This build type inherits the shared androidTest source set.
             # Keep the B3 gate focused on the INSEE runtime test; other app
             # instrumentation suites remain covered by their owning workflows.
