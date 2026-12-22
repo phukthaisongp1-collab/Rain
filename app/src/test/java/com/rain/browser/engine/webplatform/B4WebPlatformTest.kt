@@ -36,6 +36,22 @@ class B4WebPlatformTest {
         assertEquals(2, document.getElementsByTagName("p").size)
     }
 
+    @Test fun parserKeepsHeadElementsAfterTitleAndClosesNestedParagraphBeforeBlock() {
+        val document = HtmlParser().parse(
+            "<title>Demo</title><meta charset='utf-8'><style>p { color: red }</style><p><span>one<div>two</div>"
+        )
+
+        assertEquals(listOf("title", "meta", "style"), document.head!!.childNodes
+            .filterIsInstance<DomElement>().map { it.tagName })
+        assertEquals("p { color: red }", document.head!!.childNodes
+            .filterIsInstance<DomElement>().first { it.tagName == "style" }.textContent)
+        val paragraph = document.getElementsByTagName("p").single()
+        val block = document.getElementsByTagName("div").single()
+        assertEquals("one", paragraph.textContent)
+        assertEquals("two", block.textContent)
+        assertSame(document.body, block.parent)
+    }
+
     @Test fun domMaintainsParentLinksAndRejectsCycles() {
         val document = DomDocument()
         val root = document.createElement("div")
@@ -49,6 +65,32 @@ class B4WebPlatformTest {
         } catch (_: IllegalArgumentException) { }
         root.removeChild(child)
         assertNull(child.parent)
+    }
+
+    @Test fun domInsertBeforeAndReplaceChildRemainCorrectWhenMovingSiblings() {
+        val root = DomElement("root")
+        val first = DomElement("first")
+        val second = DomElement("second")
+        val third = DomElement("third")
+        root.appendChild(first)
+        root.appendChild(second)
+        root.appendChild(third)
+
+        root.insertBefore(first, third)
+        assertEquals(listOf(second, first, third), root.childNodes)
+        assertSame(root, first.parent)
+
+        root.insertBefore(third, third)
+        assertEquals(listOf(second, first, third), root.childNodes)
+
+        val removed = root.replaceChild(second, third)
+        assertSame(third, removed)
+        assertNull(third.parent)
+        assertEquals(listOf(first, second), root.childNodes)
+
+        root.replaceChild(first, first)
+        assertEquals(listOf(first, second), root.childNodes)
+        assertSame(root, first.parent)
     }
 
     @Test fun cssCascadeUsesSpecificityOrderAndInheritance() {
@@ -75,6 +117,36 @@ class B4WebPlatformTest {
         val engine = CssStyleEngine()
         assertEquals("red", engine.compute(child, CssParser().parse("main p { color: red }"))["color"])
         assertNull(engine.compute(child, CssParser().parse("main > p { color: blue }"))["color"])
+    }
+
+    @Test fun cssSelectorsSupportQuotedAttributeValuesAndRejectUnsupportedOperators() {
+        val document = DomDocument()
+        val element = document.createElement("p")
+        element.setAttribute("data-state", "ready now")
+        document.appendChild(element)
+
+        val rules = CssParser().parse(
+            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } p, .target { display: block }"""
+        )
+        val style = CssStyleEngine().compute(element, rules)
+
+        assertEquals("red", style["color"])
+        assertEquals("block", style["display"])
+    }
+
+    @Test fun cssImportantDeclarationsOutrankSpecificityAndLaterRulesWinTies() {
+        val document = DomDocument()
+        val element = document.createElement("p")
+        element.setAttribute("id", "target")
+        document.appendChild(element)
+
+        val rules = CssParser().parse(
+            "p { color: red } #target { color: green } p { color: blue !important } p { display: block } p { display: inline }"
+        )
+        val style = CssStyleEngine().compute(element, rules)
+
+        assertEquals("blue", style["color"])
+        assertEquals("inline", style["display"])
     }
 
     @Test fun eventTargetSupportsOnceAndCancellation() {
@@ -189,6 +261,50 @@ class B4WebPlatformTest {
         assertTrue(cancelable.defaultPrevented)
     }
 
+    @Test fun eventPropagationUsesTheParentPathCapturedBeforeDispatch() {
+        val root = DomElement("root")
+        val replacementRoot = DomElement("replacement-root")
+        val parent = DomElement("parent")
+        val target = DomElement("target")
+        root.appendChild(parent)
+        parent.appendChild(target)
+        val order = mutableListOf<String>()
+
+        root.addEventListener("move", capture = true) {
+            order += "root-capture"
+            root.removeChild(parent)
+            replacementRoot.appendChild(parent)
+        }
+        parent.addEventListener("move", capture = true) { order += "parent-capture" }
+        target.addEventListener("move") { order += "target" }
+        parent.addEventListener("move") { order += "parent-bubble" }
+        root.addEventListener("move") { order += "root-bubble" }
+        replacementRoot.addEventListener("move") { order += "replacement-root" }
+
+        target.dispatchEvent(DomEvent("move", bubbles = true))
+
+        assertEquals(
+            listOf("root-capture", "parent-capture", "target", "parent-bubble", "root-bubble"),
+            order
+        )
+    }
+
+    @Test fun duplicateEventListenersAreIgnoredPerTypeCallbackAndCaptureFlag() {
+        val target = DomElement("target")
+        var calls = 0
+        val callback: (DomEvent) -> Unit = { calls++ }
+
+        target.addEventListener("same", callback = callback)
+        target.addEventListener("same", callback = callback)
+        target.addEventListener("same", capture = true, callback = callback)
+        target.dispatchEvent(DomEvent("same"))
+        assertEquals(2, calls)
+
+        target.removeEventListener("same", callback, capture = true)
+        target.dispatchEvent(DomEvent("same"))
+        assertEquals(3, calls)
+    }
+
     @Test fun eventLoopRunsTasksThenMicrotasksAndHonorsTimerCancellation() {
         val loop = WebEventLoop()
         val order = mutableListOf<String>()
@@ -225,6 +341,38 @@ class B4WebPlatformTest {
         root.textContent = "replacement"
         assertEquals("replacement", root.textContent)
         assertTrue(root.childNodes.single() is DomText)
+    }
+
+    @Test fun eventLoopOrdersTimersByDueTimeAndInsertionOrder() {
+        val loop = WebEventLoop()
+        val order = mutableListOf<String>()
+        loop.queueTask { order += "queued-task" }
+        loop.setTimeout(10) { order += "late-timer" }
+        loop.setTimeout(5) { order += "first-due-timer" }
+        loop.setTimeout(5) { order += "second-due-timer" }
+
+        loop.advanceTimeBy(10)
+        while (loop.runNextTask()) { }
+
+        assertEquals(
+            listOf("queued-task", "first-due-timer", "second-due-timer", "late-timer"),
+            order
+        )
+        loop.close()
+    }
+
+    @Test fun eventLoopTeardownDropsPendingWorkAndRejectsNewTasks() {
+        val loop = WebEventLoop()
+        loop.queueTask { fail("Closed event loop must not execute queued tasks") }
+        loop.queueMicrotask { fail("Closed event loop must not execute queued microtasks") }
+        loop.setTimeout(1) { fail("Closed event loop must not execute timers") }
+        loop.close()
+
+        assertFalse(loop.runNextTask())
+        try {
+            loop.queueTask { }
+            fail("Expected closed event loop rejection")
+        } catch (_: IllegalStateException) { }
     }
 
     @Test fun eventLoopEnforcesMicrotaskCheckpointLimit() {
@@ -282,5 +430,34 @@ class B4WebPlatformTest {
             ResourceRequestValidator.validate(request("https://example.com", 6L), 7L))
         assertEquals(ResourceValidationError.CREDENTIALS_FORBIDDEN,
             ResourceRequestValidator.validate(request("https://user:pass@example.com"), 7L))
+    }
+
+    @Test fun resourceContractsRejectOversizedAndMalformedMetadata() {
+        val oversizedUrl = "https://example.com/" + "a".repeat(4_100)
+        assertEquals(
+            ResourceValidationError.URL_TOO_LONG,
+            ResourceRequestValidator.validate(
+                ResourceRequest("r1", 7L, oversizedUrl, ResourceKind.IMAGE), 7L
+            )
+        )
+        assertEquals(
+            ResourceValidationError.INVALID_ACCEPT,
+            ResourceRequestValidator.validate(
+                ResourceRequest("r1", 7L, "https://example.com", ResourceKind.IMAGE, "image/png\\nInjected"), 7L
+            )
+        )
+        assertEquals(
+            ResourceValidationError.INVALID_ID,
+            ResourceRequestValidator.validate(
+                ResourceRequest(" ", 7L, "https://example.com", ResourceKind.IMAGE), 7L
+            )
+        )
+
+        val request = ResourceRequest("r1", 7L, "https://example.com", ResourceKind.IMAGE)
+        val invalidResponse = ResourceResponse("r1", 7L, 200, "image/png", -1L)
+        assertEquals(
+            ResourceResponseValidationError.INVALID_CONTENT_LENGTH,
+            ResourceResponseValidator.validate(request, invalidResponse, 7L)
+        )
     }
 }
