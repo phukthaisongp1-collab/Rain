@@ -864,3 +864,59 @@ INSEE failure diagnosis: the emulator-runner multiline script assigns and then r
 - PR #116 requires a three-commit delta audit before any disposition.
 - Next sequence: (1) identify the three missing #116 commits, (2) fix the INSEE emulator runner in the candidate source and add main push triggers, (3) rerun exact-head Renderer/SINGTO/INSEE gates, (4) inspect all 53 changed files and reconcile canonical docs against current main, (5) obtain required physical-device and license/provenance evidence, then (6) construct a reviewed main integration that preserves current main history and does not rewrite refs.
 - No source code, workflow, branch, PR state, CI run, artifact or release setting was modified by this audit. Existing-work consolidation remains **NOT COMPLETE**; B3 remains **NOT ACCEPTED**.
+
+## 28. Main-only consolidation — Core S1–S9 integration and follow-up audit (2026-12-22)
+
+### 28.1 PR #106 integration result
+
+**PR #106: MERGED into main.** Merge commit: `5ba89ed574a65bcda1516013756ab74fc653cfc4`.
+
+- PR head: `1c8115651981df68c10b7d2bb68b36bea884c8cd`; base at PR creation: `468287266690995c0a646225e911273992a5cf3d`.
+- Integration tree: 178 changed files, 2,698 additions and 26,281 deletions.
+- Comparison showed the current-main changes since the PR base were documentation-only (18 files); PR #106's changed-file set did not overlap those documentation updates. The merge therefore preserves current canonical documentation while integrating the reviewed source/build tree.
+- Exact-head Android Build run `48287540440` completed SUCCESS. Its job included lint/debug assembly, unit tests, Android 16 instrumentation, and install-launch smoke tests; every reported step succeeded.
+- No force-push, reset, branch deletion, tag or manual Release creation was performed.
+
+### 28.2 Core / app boundary after merge
+
+- Core S1–S9 is now present in the repository. It remains package-separated within the single Gradle module `:app`; `settings.gradle.kts` still includes only `:app`. No new Gradle module was introduced.
+- Legacy Browser/Downloader/Player implementation was removed by the integrated teardown baseline; the updater entry path, FileProvider and updater path resource remain in the merged manifest.
+- Application ID remains `com.rain.browser`; the merged app build file retains `versionName = "0.1.9"` and `versionCode = 10`. This is not the requested 1.0.0 update build and does not establish install-over acceptance.
+- The Android Build workflow was adjusted by PR #106 to run the Android 16 emulator helper script. The separate `.github/workflows/android-release.yml` file was not changed by this integration.
+
+### 28.3 Superseded Core foundation PRs
+
+- PR #105 was based on PR #104's exact teardown head and is contained in the reviewed PR #106 integration ancestry.
+- PR #104 and PR #105 were closed after PR #106 merged; GitHub reports their commits as merged/reachable from main. Their branches were not deleted.
+- PR #106 is the selected Core integration. Do not re-merge PR #104 or #105 and do not delete their refs as part of this audit.
+
+### 28.4 Main-push release-workflow side effect — monitor
+
+The merge commit triggered two push workflows on `main` because the existing workflow path filters include `app/**`:
+
+| Workflow | Run ID | State at audit | Evidence / boundary |
+|---|---:|---|---|
+| Android Signed Release Verification | 50944527211 | IN_PROGRESS | Existing `.github/workflows/android-release.yml`; signing secrets and keystore validation succeeded, signed APK build was running. |
+| Android Build | 50944527217 | PENDING at last query | Must be checked on the exact merge commit before reporting post-merge CI. |
+
+The existing release workflow has `push: branches: [main]` and runs a signed release APK build plus an unconditional CI artifact upload on a matching main push. Its GitHub Release preparation/publication steps are guarded by `startsWith(github.ref, 'refs/tags/v')`, so a normal `refs/heads/main` push does not satisfy those publication conditions. The workflow file was inspected and not modified. The signed APK build/artifact side effect remains a restricted CI artifact concern; no new tag or Official GitHub Release was created by this work. Do not treat this workflow run as authorization to distribute its APK artifact.
+
+### 28.5 PR #116 three-commit delta audit
+
+The three commits on PR #116 but not in PR #124 are:
+
+| Commit | Change | Comparison with PR #124 |
+|---|---|---|
+| `4c17945344cde1eca8e08b160fbf1753566360e9` | Add the `feature/browser-b3-n6-cancellation-race` branch to SINGTO workflow PR filters | Already represented in PR #124's workflow. |
+| `9b325dad23beba625369462373c0eac462ae0465` | Add the Renderer secret-exclusion script to workflow path filters and execute the sentinel step | **Unique required delta:** PR #124 contains the script but its workflow does not invoke it or include it in the path filters. |
+| `3aebfd8f252f8d32a0f31ab294c58253f6114e40` | Add `.github/scripts/check-renderer-secret-exclusion.sh` | The identical 16-line script is already present in PR #124. |
+
+Therefore PR #116 is mostly represented by PR #124, but is not a pure duplicate: preserve the unique workflow invocation/path-filter change when the B3 candidate is reconciled. Keep PR #116 open until that change is accounted for and B3 integration disposition is decided.
+
+### 28.6 Current gates and remaining work
+
+- Core S1–S9 source integration is on main; the exact PR-head Android Build CI passed. Post-merge main CI still requires the runs listed in §28.4 to complete and be checked.
+- B3 is **NOT ACCEPTED**. PR #124 remains **NOT READY TO INTEGRATE** because INSEE JSAPI instrumentation did not run, physical-device acceptance is missing, license/provenance is blocked, workflow triggers/artifact handling need reconciliation, and the PR tree still needs a full current-main reconciliation.
+- PR #123 remains a superseded mirror. PR #116's unique sentinel workflow delta must be preserved. No B3 source/workflow files were integrated by the Core merge.
+- No version bump to 1.0.0, versionCode increase, install-over test, APK distribution, native binary transfer, signing change, Keystore change, Release workflow edit, tag or Official Release was performed.
+- Continue the existing-work audit individually. Main-only development policy remains in force; do not create new branches, force-push, reset or rewrite main. Existing branches are not deleted merely because a PR is merged or closed.
