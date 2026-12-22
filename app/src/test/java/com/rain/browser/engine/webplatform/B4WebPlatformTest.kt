@@ -467,7 +467,7 @@ class B4WebPlatformTest {
         assertEquals(
             ResourceValidationError.INVALID_ID,
             ResourceRequestValidator.validate(
-                ResourceRequest("r\\n1", 7L, "https://example.com", ResourceKind.IMAGE), 7L
+                ResourceRequest("r\n1", 7L, "https://example.com", ResourceKind.IMAGE), 7L
             )
         )
         assertEquals(
