@@ -1,5 +1,6 @@
 package com.rain.browser.engine.webplatform
 
+import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,7 +31,7 @@ class B4WebPlatformInstrumentationTest {
         assertEquals(listOf("capture", "target", "bubble"), order)
     }
 
-    @Test fun htmlParserMatchesPlatformParserForDeclaredSubset() {
+    @Test @SuppressLint("SetJavaScriptEnabled") fun htmlParserMatchesPlatformParserForDeclaredSubset() {
         val html = "<title>Alpha &amp; Beta</title><meta charset='utf-8'><p>First &amp; one<p>Second"
         val rainDocument = HtmlParser().parse(html)
         val title = rainDocument.head!!.childNodes.filterIsInstance<DomElement>()
