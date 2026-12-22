@@ -223,7 +223,7 @@ Queue state is repository-owned. Transfer engines report typed outcomes and neve
 
 ## 17. Single-phone Downloader execution plan — 2026-12-13
 
-Downloader implementation and acceptance must be executable with the Owner's Android phone + Termux environment, supported remote CI, and that same physical Android device. This section does not change Downloader ownership, Browser/Core contracts, B8–B10 scope, security rules or acceptance requirements.
+Downloader implementation and acceptance must be executable with the Owner's Android phone + Termux environment, supported remote CI, and that same physical Android device. This section does not change Downloader ownership, Browser/Core contracts, B9–B11 scope, security rules or acceptance requirements.
 
 ### 17.1 Execution responsibilities
 - Termux: repository operations, supported Kotlin/Gradle or native tooling, local scripts, device diagnostics, test-data preparation and inspection of generated output where supported.
@@ -235,9 +235,9 @@ Downloader implementation and acceptance must be executable with the Owner's And
 | Roadmap phase | Downloader work | Required evidence |
 |---|---|---|
 | B1–B2 | Research and architecture/contract specifications | Static source evidence, approved decisions and traceable contract/test catalog; no implementation PASS implied |
-| B8 | Validate Downloader's consumer contract for Browser observations; candidate aggregation remains out of scope until B9 | Contract/provenance/stale-handle tests; device evidence that Browser detection is background-only and does not enqueue |
-| B9 | Implement Downloader-owned candidate aggregation/deduplication, safe metadata inspection through Browser provider, candidate panel, selection and explicit confirmation | State-machine/authorization negative tests; device evidence that no task is created before confirmation and Browser remains source/network authority |
-| B10 | Durable queue, transfer, staging, resume/cancel, validation and asset publication | CI queue/range/integrity/recovery tests plus real Android network/storage/lifecycle tests |
+| B9 | Validate Downloader's consumer contract for Browser background observations; candidate aggregation remains out of scope until B10 | Contract/provenance/stale-handle tests; device evidence that Browser observation is background-only and does not enqueue |
+| B10 | Implement Downloader-owned candidate aggregation/deduplication, safe metadata inspection through Browser provider, candidate panel, selection and explicit confirmation | State-machine/authorization negative tests; device evidence that no task is created before confirmation and Browser remains source/network authority |
+| B11 | Durable direct-transfer queue, staging, resume/cancel, validation and asset publication; HLS/manifest child-resource enumeration remains deferred | CI queue/range/integrity/recovery tests plus real Android network/storage/lifecycle tests |
 | B12 | Player/Offline capability handoff | Contract/authorization tests plus physical-device playback, explicit save, retention and teardown evidence |
 | B13–B14 | Compatibility, security, performance and end-to-end acceptance | Complete CI matrix plus real-device end-to-end Browser-to-Downloader evidence |
 
