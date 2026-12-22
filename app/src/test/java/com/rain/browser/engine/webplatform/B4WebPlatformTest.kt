@@ -668,7 +668,7 @@ class B4WebPlatformTest {
 
         assertSame(child, document.getElementById("target"))
         assertEquals(listOf(child), document.getElementsByTagName("div"))
-        assertEquals(listOf(child), document.getElementsByTagName("*"))
+        assertEquals(listOf(root, child), document.getElementsByTagName("*"))
         assertEquals(listOf(child), document.getElementsByClassName("beta"))
         assertEquals("ready", child.getAttribute("data-state"))
         assertTrue(child.hasAttribute("data-state"))
