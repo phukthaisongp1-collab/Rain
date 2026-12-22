@@ -90,7 +90,7 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 ## Current checkpoint — 2026-12-22
 
 - **B3 Engine & Android Runtime Foundation: Phase Validation PASS / CLOSED** on source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`; see [09_STATUS.md §32](09_STATUS.md) and [04_BROWSER.md §22](04_BROWSER.md).
-- **B4 Web Platform Foundation: IN PROGRESS / NOT ACCEPTED.** Owner-approved Support Profile v2 includes DOM EventTarget capture/at-target/bubble dispatch; see [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md) and [09_STATUS.md §35](09_STATUS.md).
+- **B4 Web Platform Foundation: IN PROGRESS / NOT ACCEPTED.** Owner-approved Support Profile v2 includes DOM EventTarget capture/at-target/bubble dispatch; Android Build #2147 and Signed Release Verification #87 both passed on source SHA `6e8766b`; the normal signed APK Actions artifact remains restricted and no GitHub Release was published. See [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md), [04_BROWSER.md §7](04_BROWSER.md) and [09_STATUS.md §36](09_STATUS.md).
 - Physical Native Gates N4/N6/N9 remain **OPEN / NOT RUN** and are deferred to B14 Final Integrated Acceptance. N5 (production SINGTO backend readiness) remains a separate B6 gate.
 - INSEE License/Provenance remains **BLOCKED for app integration, APK packaging, binary transfer or redistribution**. B3 CI ran only an ephemeral Emulator harness and uploaded non-binary evidence.
 - PR #124 and #116 are Closed / Not merged as superseded by main integration; their branches are preserved. No new branch was created.
