@@ -79,8 +79,8 @@ Explicitly excluded: @import, @font-face, @media, @supports, @keyframes, animati
 - Define typed, bounded resource request/response metadata contracts for future Renderer ↔ Host broker integration.
 - B4 interfaces are inert contracts only; no network or filesystem provider is implemented.
 - Response metadata is correlated to request ID and document generation, with bounded status, MIME type, content length and optional opaque body handle; no response body transport is implemented.
-- Requests contain resource kind, opaque request ID, document generation, destination URL string and bounded accept metadata only.
-- Reject unsafe schemes, malformed/oversized URLs, stale generations, unsupported resource kinds and all caller-supplied headers/credentials.
+- Requests contain resource kind, opaque request ID, document generation, destination URL string and bounded accept metadata only. The request type deliberately has no header map, cookie/token field or credential-bearing request-context parameter.
+- Reject unsafe schemes, malformed/oversized URLs, invalid ports, stale generations, unsupported resource kinds, control characters in IDs/metadata, URL user-info credentials and all caller-supplied headers/credentials.
 - No response body transport is added to the B3 control-plane envelope; any future streaming transport requires a separately approved protocol change.
 
 ## 7. Acceptance evidence
