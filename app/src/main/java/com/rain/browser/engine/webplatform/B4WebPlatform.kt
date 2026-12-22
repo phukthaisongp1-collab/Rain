@@ -1,0 +1,510 @@
+package com.rain.browser.engine.webplatform
+
+import java.net.URI
+import java.util.ArrayDeque
+import java.util.Locale
+
+/** B4 bounded Web Platform primitives. This package deliberately performs no layout or I/O. */
+sealed class HtmlToken {
+    data class StartTag(val name: String, val attributes: Map<String, String>, val selfClosing: Boolean) : HtmlToken()
+    data class EndTag(val name: String) : HtmlToken()
+    data class Text(val value: String) : HtmlToken()
+    data class Comment(val value: String) : HtmlToken()
+    data class Doctype(val name: String) : HtmlToken()
+}
+
+class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
+    fun tokenize(input: String): List<HtmlToken> {
+        require(input.length <= maxInputLength) { "HTML input exceeds configured limit" }
+        val tokens = ArrayList<HtmlToken>()
+        var index = 0
+        while (index < input.length) {
+            if (input.startsWith("<!--", index)) {
+                val end = input.indexOf("-->", index + 4)
+                val stop = if (end < 0) input.length else end
+                tokens += HtmlToken.Comment(input.substring(index + 4, stop))
+                index = if (end < 0) input.length else end + 3
+                continue
+            }
+            if (input.regionMatches(index, "<!doctype", 0, 9, ignoreCase = true)) {
+                val end = input.indexOf('>', index + 9)
+                val stop = if (end < 0) input.length else end
+                val name = input.substring(index + 9, stop).trim().substringBefore(' ').ifBlank { "html" }
+                tokens += HtmlToken.Doctype(name.lowercase(Locale.ROOT))
+                index = if (end < 0) input.length else end + 1
+                continue
+            }
+            if (input[index] == '<' && index + 1 < input.length &&
+                (input[index + 1].isLetter() || input[index + 1] == '/' )
+            ) {
+                val end = findTagEnd(input, index + 1)
+                if (end < 0) {
+                    tokens += HtmlToken.Text(input.substring(index))
+                    break
+                }
+                val raw = input.substring(index + 1, end)
+                val closing = raw.startsWith("/")
+                val body = raw.removePrefix("/").trim()
+                val selfClosing = body.endsWith("/")
+                val content = if (selfClosing) body.dropLast(1).trimEnd() else body
+                val name = content.takeWhile { !it.isWhitespace() && it != '/' }.lowercase(Locale.ROOT)
+                if (name.isNotEmpty()) {
+                    if (closing) tokens += HtmlToken.EndTag(name)
+                    else tokens += HtmlToken.StartTag(name, parseAttributes(content.drop(name.length)), selfClosing)
+                    index = end + 1
+                    continue
+                }
+            }
+            val next = input.indexOf('<', index + 1).let { if (it < 0) input.length else it }
+            tokens += HtmlToken.Text(decodeEntities(input.substring(index, next)))
+            index = next
+        }
+        return tokens
+    }
+
+    private fun findTagEnd(input: String, start: Int): Int {
+        var quote: Char? = null
+        for (i in start until input.length) {
+            val ch = input[i]
+            if (quote != null) {
+                if (ch == quote) quote = null
+            } else if (ch == '"' || ch == '\'') quote = ch
+            else if (ch == '>') return i
+        }
+        return -1
+    }
+
+    private fun parseAttributes(source: String): Map<String, String> {
+        val result = LinkedHashMap<String, String>()
+        var i = 0
+        while (i < source.length) {
+            while (i < source.length && (source[i].isWhitespace() || source[i] == '/')) i++
+            val start = i
+            while (i < source.length && !source[i].isWhitespace() && source[i] !in "=/") i++
+            if (start == i) { i++; continue }
+            val name = source.substring(start, i).lowercase(Locale.ROOT)
+            while (i < source.length && source[i].isWhitespace()) i++
+            var value = ""
+            if (i < source.length && source[i] == '=') {
+                i++
+                while (i < source.length && source[i].isWhitespace()) i++
+                if (i < source.length && (source[i] == '"' || source[i] == '\'')) {
+                    val quote = source[i++]
+                    val valueStart = i
+                    while (i < source.length && source[i] != quote) i++
+                    value = source.substring(valueStart, i)
+                    if (i < source.length) i++
+                } else {
+                    val valueStart = i
+                    while (i < source.length && !source[i].isWhitespace()) i++
+                    value = source.substring(valueStart, i)
+                }
+            }
+            result.putIfAbsent(name, decodeEntities(value))
+        }
+        return result
+    }
+
+    private fun decodeEntities(value: String): String {
+        val named = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'")
+        return Regex("&(#x[0-9a-fA-F]+|#\\d+|[A-Za-z]+);").replace(value) { match ->
+            val key = match.groupValues[1]
+            when {
+                key.startsWith("#x", true) -> key.drop(2).toIntOrNull(16)?.let(::validCodePoint)?.let { String(Character.toChars(it)) } ?: "\uFFFD"
+                key.startsWith("#") -> key.drop(1).toIntOrNull()?.let(::validCodePoint)?.let { String(Character.toChars(it)) } ?: "\uFFFD"
+                else -> named[key] ?: match.value
+            }
+        }
+    }
+
+    private fun validCodePoint(value: Int): Int? =
+        value.takeIf { Character.isValidCodePoint(it) && it !in 0xD800..0xDFFF && it != 0 }
+}
+
+sealed class DomNode(val nodeName: String) {
+    var parent: DomNode? = null
+        private set
+    val childNodes: MutableList<DomNode> = mutableListOf()
+
+    fun appendChild(node: DomNode): DomNode {
+        require(node !== this && !isAncestorOf(node)) { "DOM hierarchy request would create a cycle" }
+        node.parent?.removeChild(node)
+        childNodes += node
+        node.parent = this
+        return node
+    }
+
+    fun insertBefore(node: DomNode, reference: DomNode?): DomNode {
+        if (reference == null) return appendChild(node)
+        val index = childNodes.indexOf(reference)
+        require(index >= 0) { "Reference node is not a child" }
+        require(node !== this && !isAncestorOf(node)) { "DOM hierarchy request would create a cycle" }
+        node.parent?.removeChild(node)
+        childNodes.add(index, node)
+        node.parent = this
+        return node
+    }
+
+    fun removeChild(node: DomNode): DomNode {
+        require(childNodes.remove(node)) { "Node is not a child" }
+        node.parent = null
+        return node
+    }
+
+    fun replaceChild(replacement: DomNode, old: DomNode): DomNode {
+        val index = childNodes.indexOf(old)
+        require(index >= 0) { "Node is not a child" }
+        require(replacement !== this && !isAncestorOf(replacement)) { "DOM hierarchy request would create a cycle" }
+        replacement.parent?.removeChild(replacement)
+        childNodes[index] = replacement
+        replacement.parent = this
+        old.parent = null
+        return old
+    }
+
+    val textContent: String
+        get() = when (this) {
+            is DomText -> data
+            is DomComment -> ""
+            else -> childNodes.joinToString("") { it.textContent }
+        }
+
+    fun isAncestorOf(candidate: DomNode): Boolean {
+        var current = parent
+        while (current != null) {
+            if (current === candidate) return true
+            current = current.parent
+        }
+        return false
+    }
+
+    fun descendants(): Sequence<DomNode> = sequence {
+        for (child in childNodes) {
+            yield(child)
+            yieldAll(child.descendants())
+        }
+    }
+}
+
+class DomDocument : DomNode("#document") {
+    val documentElement: DomElement? get() = childNodes.filterIsInstance<DomElement>().firstOrNull { it.tagName == "html" }
+    val head: DomElement? get() = documentElement?.childNodes?.filterIsInstance<DomElement>()?.firstOrNull { it.tagName == "head" }
+    val body: DomElement? get() = documentElement?.childNodes?.filterIsInstance<DomElement>()?.firstOrNull { it.tagName == "body" }
+
+    fun createElement(tagName: String): DomElement = DomElement(tagName.lowercase(Locale.ROOT))
+    fun createTextNode(value: String): DomText = DomText(value)
+    fun createComment(value: String): DomComment = DomComment(value)
+    fun getElementById(id: String): DomElement? = descendants().filterIsInstance<DomElement>().firstOrNull { it.getAttribute("id") == id }
+    fun getElementsByTagName(tagName: String): List<DomElement> =
+        descendants().filterIsInstance<DomElement>().filter { tagName == "*" || it.tagName.equals(tagName, true) }.toList()
+    fun getElementsByClassName(className: String): List<DomElement> =
+        descendants().filterIsInstance<DomElement>().filter { className in it.classList }.toList()
+}
+
+class DomElement(tag: String) : DomNode(tag) {
+    val tagName: String = tag.lowercase(Locale.ROOT)
+    private val attributes = LinkedHashMap<String, String>()
+    val classList: Set<String> get() = getAttribute("class").orEmpty().split(Regex("\\s+")).filter(String::isNotBlank).toSet()
+    fun getAttribute(name: String): String? = attributes[name.lowercase(Locale.ROOT)]
+    fun hasAttribute(name: String): Boolean = attributes.containsKey(name.lowercase(Locale.ROOT))
+    fun setAttribute(name: String, value: String) { require(name.isNotBlank()); attributes[name.lowercase(Locale.ROOT)] = value }
+    fun removeAttribute(name: String) { attributes.remove(name.lowercase(Locale.ROOT)) }
+    fun attributeSnapshot(): Map<String, String> = attributes.toMap()
+}
+class DomText(var data: String) : DomNode("#text")
+class DomComment(val data: String) : DomNode("#comment")
+
+class HtmlParser(
+    private val tokenizer: HtmlTokenizer = HtmlTokenizer(),
+    private val maxNodes: Int = 100_000
+) {
+    private val voidTags = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr")
+    private val headTags = setOf("base", "link", "meta", "title", "style")
+    private val blockTags = setOf("address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul")
+
+    fun parse(html: String): DomDocument {
+        val document = DomDocument()
+        val htmlElement = document.createElement("html")
+        val head = document.createElement("head")
+        val body = document.createElement("body")
+        document.appendChild(htmlElement)
+        htmlElement.appendChild(head)
+        htmlElement.appendChild(body)
+        val stack = ArrayDeque<DomElement>()
+        stack.addLast(body)
+        var inHead = true
+        var nodeCount = 3
+
+        fun current(): DomElement = stack.last()
+        fun append(node: DomNode) {
+            nodeCount++
+            require(nodeCount <= maxNodes) { "HTML node limit exceeded" }
+            current().appendChild(node)
+        }
+        fun close(tag: String) {
+            val found = stack.indexOfLast { it.tagName == tag }
+            if (found >= 0) repeat(stack.size - found) { stack.removeLast() }
+        }
+
+        for (token in tokenizer.tokenize(html)) {
+            when (token) {
+                is HtmlToken.Doctype -> Unit
+                is HtmlToken.Comment -> append(document.createComment(token.value))
+                is HtmlToken.Text -> if (token.value.isNotEmpty()) {
+                    if (inHead && token.value.isBlank()) head.appendChild(document.createTextNode(token.value))
+                    else {
+                        inHead = false
+                        append(document.createTextNode(token.value))
+                    }
+                }
+                is HtmlToken.StartTag -> {
+                    val tag = token.name
+                    if (tag == "html" || tag == "head" || tag == "body") {
+                        if (tag == "body") inHead = false
+                        continue
+                    }
+                    if (inHead && tag in headTags) {
+                        val element = document.createElement(tag)
+                        token.attributes.forEach(element::setAttribute)
+                        head.appendChild(element)
+                        if (tag == "title" || tag == "style") stack.addLast(element)
+                        continue
+                    }
+                    inHead = false
+                    if (tag in blockTags && current().tagName == "p") close("p")
+                    if (tag == "li") close("li")
+                    if (tag == "tr") close("tr")
+                    if (tag == "td" || tag == "th") { close("td"); close("th") }
+                    val element = document.createElement(tag)
+                    token.attributes.forEach(element::setAttribute)
+                    append(element)
+                    if (!token.selfClosing && tag !in voidTags) stack.addLast(element)
+                }
+                is HtmlToken.EndTag -> {
+                    val tag = token.name
+                    if (tag == "head") { inHead = false; stack.clear(); stack.addLast(body) }
+                    else if (tag == "body" || tag == "html") stack.clear().also { stack.addLast(body) }
+                    else if (tag !in voidTags) close(tag)
+                }
+            }
+        }
+        return document
+    }
+}
+
+data class CssDeclaration(val property: String, val value: String, val important: Boolean)
+data class CssRule(val selectors: List<String>, val declarations: List<CssDeclaration>, val order: Int)
+data class CssSpecificity(val ids: Int, val classes: Int, val types: Int) : Comparable<CssSpecificity> {
+    override fun compareTo(other: CssSpecificity): Int =
+        compareValuesBy(this, other, CssSpecificity::ids, CssSpecificity::classes, CssSpecificity::types)
+}
+
+class CssParser {
+    fun parse(css: String): List<CssRule> {
+        require(css.length <= 262_144) { "Stylesheet exceeds configured limit" }
+        val cleaned = css.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+        val rules = mutableListOf<CssRule>()
+        var cursor = 0
+        Regex("([^{}]+)\\{([^{}]*)}").findAll(cleaned).forEach { match ->
+            if (match.range.first < cursor) return@forEach
+            cursor = match.range.last + 1
+            val selectors = match.groupValues[1].split(',').map(String::trim).filter(String::isNotEmpty)
+            val declarations = match.groupValues[2].split(';').mapNotNull { raw ->
+                val colon = raw.indexOf(':')
+                if (colon <= 0) null else {
+                    val property = raw.substring(0, colon).trim().lowercase(Locale.ROOT)
+                    var value = raw.substring(colon + 1).trim()
+                    val important = value.endsWith("!important", true)
+                    if (important) value = value.dropLast(10).trim()
+                    if (property.matches(Regex("[a-z-]{1,64}")) && value.length <= 512)
+                        CssDeclaration(property, value, important) else null
+                }
+            }
+            if (selectors.isNotEmpty() && declarations.isNotEmpty()) rules += CssRule(selectors, declarations, rules.size)
+        }
+        return rules
+    }
+}
+
+class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
+    "color", "font-family", "font-size", "font-style", "font-weight", "line-height", "text-align", "visibility"
+)) {
+    private val supported = setOf(
+        "color", "background-color", "opacity", "display", "visibility", "position", "top", "right", "bottom", "left",
+        "width", "height", "min-width", "min-height", "max-width", "max-height", "margin", "margin-top", "margin-right",
+        "margin-bottom", "margin-left", "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+        "border", "border-color", "border-width", "border-style", "font-family", "font-size", "font-style", "font-weight",
+        "line-height", "text-align", "text-decoration", "white-space", "overflow", "z-index"
+    )
+
+    fun compute(element: DomElement, rules: List<CssRule>, parentStyle: Map<String, String> = emptyMap()): Map<String, String> {
+        val winners = LinkedHashMap<String, Triple<Boolean, Pair<CssSpecificity, Int>, String>>()
+        for (rule in rules) {
+            val specificity = rule.selectors.mapNotNull(::specificityIfMatches).maxOrNull() ?: continue
+            for (declaration in rule.declarations) {
+                if (declaration.property !in supported) continue
+                val rank = declaration.important to (specificity to rule.order)
+                val old = winners[declaration.property]
+                if (old == null || compareRank(rank, old.first to old.second) >= 0)
+                    winners[declaration.property] = Triple(declaration.important, specificity to rule.order, declaration.value)
+            }
+        }
+        val result = LinkedHashMap<String, String>()
+        parentStyle.filterKeys { it in inheritedProperties }.forEach(result::put)
+        winners.forEach { (key, value) -> result[key] = value.third }
+        return result
+    }
+
+    private fun compareRank(a: Pair<Boolean, Pair<CssSpecificity, Int>>, b: Pair<Boolean, Pair<CssSpecificity, Int>>): Int {
+        if (a.first != b.first) return if (a.first) 1 else -1
+        val spec = a.second.first.compareTo(b.second.first)
+        return if (spec != 0) spec else a.second.second.compareTo(b.second.second)
+    }
+
+    private fun specificityIfMatches(selector: String): CssSpecificity? {
+        val parts = selector.trim().split(Regex("\\s*>\\s*|\\s+")).filter(String::isNotBlank)
+        if (parts.isEmpty()) return null
+        if (!matchesCompound(elementForRightmost(parts.last()), parts.last())) return null
+        var ancestor = elementForRightmost(parts.last()).parent as? DomElement
+        for (i in parts.size - 2 downTo 0) {
+            while (ancestor != null && !matchesCompound(ancestor, parts[i])) ancestor = ancestor.parent as? DomElement
+            if (ancestor == null) return null
+            ancestor = ancestor.parent as? DomElement
+        }
+        return parts.fold(CssSpecificity(0, 0, 0)) { total, part ->
+            val ids = Regex("#[\\w-]+").findAll(part).count()
+            val classes = Regex("\\.[\\w-]+|\\[[^]]+]").findAll(part).count()
+            val types = if (part.substringBefore('#').substringBefore('.').substringBefore('[').let { it.isNotBlank() && it != "*" }) 1 else 0
+            CssSpecificity(total.ids + ids, total.classes + classes, total.types + types)
+        }
+    }
+
+    private fun elementForRightmost(element: DomElement): DomElement = element
+
+    private fun matchesCompound(element: DomElement, selector: String): Boolean {
+        val type = selector.substringBefore('#').substringBefore('.').substringBefore('[')
+        if (type.isNotBlank() && type != "*" && !element.tagName.equals(type, true)) return false
+        Regex("#([\\w-]+)").findAll(selector).forEach { if (element.getAttribute("id") != it.groupValues[1]) return false }
+        Regex("\\.([\\w-]+)").findAll(selector).forEach { if (it.groupValues[1] !in element.classList) return false }
+        Regex("\\[([\\w-]+)(?:=['\"]?([^'\"\\]]+)['\"]?)?]").findAll(selector).forEach {
+            val value = element.getAttribute(it.groupValues[1]) ?: return false
+            if (it.groupValues[2].isNotEmpty() && value != it.groupValues[2]) return false
+        }
+        return true
+    }
+}
+
+class DomEvent(val type: String, val bubbles: Boolean = false, val cancelable: Boolean = false) {
+    var target: DomEventTarget? = null
+        internal set
+    var currentTarget: DomEventTarget? = null
+        internal set
+    var defaultPrevented: Boolean = false
+        private set
+    var propagationStopped: Boolean = false
+        private set
+    fun preventDefault() { if (cancelable) defaultPrevented = true }
+    fun stopPropagation() { propagationStopped = true }
+}
+class DomEventTarget {
+    private data class Listener(val callback: (DomEvent) -> Unit, val once: Boolean)
+    private val listeners = LinkedHashMap<String, MutableList<Listener>>()
+    fun addEventListener(type: String, once: Boolean = false, callback: (DomEvent) -> Unit) {
+        listeners.getOrPut(type) { mutableListOf() }.add(Listener(callback, once))
+    }
+    fun removeEventListener(type: String, callback: (DomEvent) -> Unit) {
+        listeners[type]?.removeAll { it.callback === callback }
+    }
+    fun dispatchEvent(event: DomEvent): Boolean {
+        event.target = this
+        event.currentTarget = this
+        val current = listeners[event.type]?.toList().orEmpty()
+        current.forEach { listener ->
+            listener.callback(event)
+            if (listener.once) listeners[event.type]?.remove(listener)
+            if (event.propagationStopped) return@forEach
+        }
+        return !event.defaultPrevented
+    }
+}
+
+class WebEventLoop(private val maxMicrotasksPerCheckpoint: Int = 10_000) {
+    private data class Timer(val id: Long, val dueAt: Long, val order: Long, val callback: () -> Unit)
+    private val tasks = ArrayDeque<() -> Unit>()
+    private val microtasks = ArrayDeque<() -> Unit>()
+    private val timers = mutableListOf<Timer>()
+    private var nowMs = 0L
+    private var nextId = 1L
+    private var order = 0L
+    private var closed = false
+
+    @Synchronized fun queueTask(task: () -> Unit) { check(!closed); tasks.addLast(task) }
+    @Synchronized fun queueMicrotask(task: () -> Unit) { check(!closed); microtasks.addLast(task) }
+    @Synchronized fun setTimeout(delayMs: Long, callback: () -> Unit): Long {
+        check(!closed); require(delayMs >= 0)
+        val id = nextId++
+        timers += Timer(id, nowMs + delayMs, order++, callback)
+        return id
+    }
+    @Synchronized fun clearTimeout(id: Long) { timers.removeAll { it.id == id } }
+    fun runNextTask(): Boolean {
+        val task = synchronized(this) { if (closed || tasks.isEmpty()) null else tasks.removeFirst() } ?: return false
+        task()
+        drainMicrotasks()
+        return true
+    }
+    fun advanceTimeBy(deltaMs: Long) {
+        require(deltaMs >= 0)
+        synchronized(this) {
+            check(!closed)
+            nowMs += deltaMs
+            timers.filter { it.dueAt <= nowMs }.sortedWith(compareBy<Timer> { it.dueAt }.thenBy { it.order })
+                .forEach { tasks.addLast(it.callback) }
+            timers.removeAll { it.dueAt <= nowMs }
+        }
+    }
+    private fun drainMicrotasks() {
+        var count = 0
+        while (true) {
+            val task = synchronized(this) { if (closed || microtasks.isEmpty()) null else microtasks.removeFirst() } ?: break
+            check(++count <= maxMicrotasksPerCheckpoint) { "Microtask checkpoint limit exceeded" }
+            task()
+        }
+    }
+    @Synchronized fun close() { closed = true; tasks.clear(); microtasks.clear(); timers.clear() }
+    @Synchronized fun pendingTaskCount(): Int = tasks.size
+    @Synchronized fun pendingMicrotaskCount(): Int = microtasks.size
+}
+
+class WebConsole(private val sink: (String, String) -> Unit) {
+    fun log(message: String) = sink("log", message.take(4096))
+    fun warn(message: String) = sink("warn", message.take(4096))
+    fun error(message: String) = sink("error", message.take(4096))
+}
+class WebWindow(val document: DomDocument, val eventLoop: WebEventLoop, val console: WebConsole) {
+    fun setTimeout(delayMs: Long, callback: () -> Unit): Long = eventLoop.setTimeout(delayMs, callback)
+    fun clearTimeout(id: Long) = eventLoop.clearTimeout(id)
+    fun queueMicrotask(callback: () -> Unit) = eventLoop.queueMicrotask(callback)
+}
+
+enum class ResourceKind { DOCUMENT, STYLESHEET, IMAGE, MEDIA, FONT, SCRIPT, OTHER }
+data class ResourceRequest(
+    val requestId: String,
+    val documentGeneration: Long,
+    val destination: String,
+    val kind: ResourceKind,
+    val accept: String = ""
+)
+enum class ResourceValidationError { INVALID_ID, INVALID_GENERATION, INVALID_URL, UNSAFE_SCHEME, URL_TOO_LONG, INVALID_ACCEPT, CREDENTIALS_FORBIDDEN }
+object ResourceRequestValidator {
+    fun validate(request: ResourceRequest, currentGeneration: Long): ResourceValidationError? {
+        if (request.requestId.isBlank() || request.requestId.length > 128) return ResourceValidationError.INVALID_ID
+        if (request.documentGeneration <= 0 || request.documentGeneration != currentGeneration) return ResourceValidationError.INVALID_GENERATION
+        if (request.destination.length > 4096) return ResourceValidationError.URL_TOO_LONG
+        if (request.accept.length > 256 || request.accept.any { it.isISOControl() }) return ResourceValidationError.INVALID_ACCEPT
+        val uri = try { URI(request.destination) } catch (_: Exception) { return ResourceValidationError.INVALID_URL }
+        if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) return ResourceValidationError.UNSAFE_SCHEME
+        if (uri.rawUserInfo != null) return ResourceValidationError.CREDENTIALS_FORBIDDEN
+        return null
+    }
+}
