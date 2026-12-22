@@ -1,0 +1,74 @@
+package com.rain.browser.core.module
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import com.rain.browser.core.message.ModuleMessageBus
+import kotlin.reflect.KClass
+
+/**
+ * Declares the resource-backed identity and entry points exposed by a feature module.
+ */
+data class ModuleEntryPoint(
+    val id: String,
+    @StringRes val labelResId: Int,
+    val route: String,
+    val parameters: Map<String, String> = emptyMap(),
+)
+
+/**
+ * Names permissions and shared services without coupling a module to their implementations.
+ */
+data class ModuleRequirements(
+    val permissions: Set<String> = emptySet(),
+    val services: Set<String> = emptySet(),
+)
+
+/**
+ * Marker for message types declared by modules. Payload and transport are defined by Core.
+ */
+interface ModuleMessage
+
+/**
+ * Core services exposed to a module while its own entry-point UI is rendered.
+ *
+ * The context identifies only the current module. It does not expose receiver identities.
+ */
+data class ModuleUiContext(
+    val moduleId: String,
+    val messageBus: ModuleMessageBus,
+)
+
+/**
+ * Contract implemented by each independently registered RAIN feature module.
+ */
+interface FeatureModule {
+    val id: String
+
+    @get:StringRes
+    val nameResId: Int
+
+    @get:DrawableRes
+    val iconResId: Int
+
+    val entryPoints: List<ModuleEntryPoint>
+    val outgoingMessageTypes: Set<KClass<out ModuleMessage>>
+    val incomingMessageTypes: Set<KClass<out ModuleMessage>>
+    val requirements: ModuleRequirements
+
+    /**
+     * Renders this module's own UI for the selected entry point.
+     * Core owns navigation and invokes this slot without knowing module-specific UI details.
+     */
+    @Composable
+    fun Content(
+        entryPoint: ModuleEntryPoint,
+        context: ModuleUiContext,
+    ) = Unit
+
+    fun onRegister() = Unit
+
+    fun onStart() = Unit
+
+    fun onStop() = Unit
+}

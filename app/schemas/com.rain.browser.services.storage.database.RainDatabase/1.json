@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "rain-core-module-data-v1",
+    "entities": [
+      {
+        "tableName": "module_data",
+        "createSql": "CREATE TABLE IF NOT EXISTS `module_data` (`moduleId` TEXT NOT NULL, `recordKey` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`moduleId`, `recordKey`))",
+        "fields": [
+          {"fieldPath": "moduleId", "columnName": "moduleId", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "recordKey", "columnName": "recordKey", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "value", "columnName": "value", "affinity": "TEXT", "notNull": true}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["moduleId", "recordKey"]},
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'rain-core-module-data-v1')"
+    ]
+  }
+}
