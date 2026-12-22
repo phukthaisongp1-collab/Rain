@@ -754,7 +754,7 @@ class B4WebPlatformTest {
         )
         assertEquals(
             ResourceResponseValidationError.INVALID_BODY_HANDLE,
-            ResourceResponseValidator.validate(request, response.copy(opaqueBodyHandle = "body\\n2"), 12L)
+            ResourceResponseValidator.validate(request, response.copy(opaqueBodyHandle = "body\n2"), 12L)
         )
         assertEquals(
             ResourceResponseValidationError.INVALID_BODY_HANDLE,
