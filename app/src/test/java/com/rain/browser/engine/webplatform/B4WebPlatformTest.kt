@@ -36,6 +36,30 @@ class B4WebPlatformTest {
         assertEquals("unfinished", (tokens.last() as HtmlToken.Comment).value)
     }
 
+    @Test fun tokenizerKeepsRawTextWhenNonVoidTagUsesSelfClosingSyntax() {
+        val tokens = HtmlTokenizer().tokenize("<script/>if (a < b) run()</script><p>after</p>")
+
+        assertEquals(true, (tokens[0] as HtmlToken.StartTag).selfClosing)
+        assertEquals("if (a < b) run()", (tokens[1] as HtmlToken.Text).value)
+        assertEquals("script", (tokens[2] as HtmlToken.EndTag).name)
+        assertEquals("p", (tokens[3] as HtmlToken.StartTag).name)
+    }
+
+    @Test fun parserIgnoresSelfClosingFlagOnNonVoidElementsAndKeepsVoidElementsClosed() {
+        val document = HtmlParser().parse(
+            "<div id='container'/>before<span>inside</span><br id='break'/>after"
+        )
+        val container = document.getElementById("container")!!
+        val span = document.getElementsByTagName("span").single()
+        val lineBreak = document.getElementById("break")!!
+
+        assertEquals("beforeinsideafter", container.textContent)
+        assertSame(container, span.parent)
+        assertSame(container, lineBreak.parent)
+        assertTrue(lineBreak.childNodes.isEmpty())
+        assertEquals("after", container.childNodes.last().textContent)
+    }
+
     @Test fun parserBuildsImpliedDocumentAndRecoversBasicParagraphNesting() {
         val document = HtmlParser().parse("<title>Demo</title><p id='first'>A &amp; B<p class='second'>C")
         assertNotNull(document.documentElement)
