@@ -492,6 +492,16 @@ class B4WebPlatformTest {
     }
 
     @Test fun resourceContractsRejectOversizedAndMalformedMetadata() {
+        val sensitiveNames = listOf("header", "cookie", "authorization", "token", "referer", "credential")
+        listOf(ResourceRequest::class.java, ResourceResponse::class.java).forEach { contractType ->
+            assertTrue(contractType.declaredFields.none { field ->
+                sensitiveNames.any { sensitiveName -> field.name.contains(sensitiveName, ignoreCase = true) }
+            })
+            assertTrue(contractType.methods.none { method ->
+                sensitiveNames.any { sensitiveName -> method.name.contains(sensitiveName, ignoreCase = true) }
+            })
+        }
+
         val oversizedUrl = "https://example.com/" + "a".repeat(4_100)
         assertEquals(
             ResourceValidationError.URL_TOO_LONG,
