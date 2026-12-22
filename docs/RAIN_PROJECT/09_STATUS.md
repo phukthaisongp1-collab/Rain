@@ -985,9 +985,11 @@ The GitHub compare endpoint's file list is not sufficient to prove a safe merge 
 This is an additional reconciliation blocker, separate from the INSEE runtime, workflow, physical-device and license/provenance gates. No source files were changed by this inspection.
 
 
-## 31. PR inventory consolidation checkpoint (2026-12-22)
+## 31. Historical PR inventory consolidation checkpoint — pre-B3 integration snapshot (2026-12-22; superseded by §32)
 
-A fresh GitHub search after the individual dispositions returned exactly **two OPEN PRs**:
+This is the inventory snapshot immediately before the B3 main integration and closure of PR #124/#116. The current PR disposition and B3 closeout are recorded in §32.
+
+A fresh GitHub search at that earlier checkpoint returned exactly **two OPEN PRs**:
 
 | PR | Current state | Remaining reason |
 |---|---|---|
