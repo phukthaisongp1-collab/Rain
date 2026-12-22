@@ -185,7 +185,7 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 
 - B0–B2: **COMPLETED** ตาม scope ที่ตรวจรับแล้ว ได้แก่ Product Direction/Baseline, Dual Reference Study และ Integrated System Architecture; ไม่ย้อนทำซ้ำจากการปรับ Roadmap
 - B3: **PHASE VALIDATION PASS / CLOSED** บน `main` source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` (ดู §22 และ `09_STATUS.md` §32); ไม่เปิด B3 ใหม่เพียงเพราะมีการจัดลำดับ B4–B14
-- B4: **IN PROGRESS / NOT ACCEPTED** ตาม Support Profile v2 และสถานะล่าสุดใน `09_STATUS.md` §35
+- B4: **IN PROGRESS / NOT ACCEPTED** ตาม Support Profile v2 และสถานะล่าสุดใน `09_STATUS.md` §36
 - B5–B14: **NOT STARTED** ตามลำดับใหม่ใน §7; งานเก่าหรือ prototype ที่เกี่ยวข้องต้อง map เป็น evidence/reuse candidate โดยไม่โอนสถานะ DONE อัตโนมัติ
 - N4/N6/N9: **OPEN / NOT RUN**, physical-device tests deferred to B14 Final Integrated Acceptance; deferral is not PASS/waiver
 - N5: historical ARM64 build/feature-closure PASS เท่านั้น; production SINGTO backend acceptance is a B6 requirement and is not implied by historical N5 PASS
