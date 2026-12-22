@@ -469,9 +469,11 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
             ancestor = ancestor.parent as? DomElement
         }
         return parts.fold(CssSpecificity(0, 0, 0)) { total, part ->
-            val ids = Regex("#[\\w-]+").findAll(part).count()
-            val classes = Regex("\\.[\\w-]+|\\[[^]]+]").findAll(part).count()
-            val types = if (part.substringBefore('#').substringBefore('.').substringBefore('[').let { it.isNotBlank() && it != "*" }) 1 else 0
+            val simpleSelector = stripAttributeSelectors(part)
+            val ids = Regex("#[\\w-]+").findAll(simpleSelector).count()
+            val classes = Regex("\\.[\\w-]+").findAll(simpleSelector).count() + part.count { it == '[' }
+            val typeSelector = simpleSelector.substringBefore('#').substringBefore('.')
+            val types = if (typeSelector.isNotBlank() && typeSelector != "*") 1 else 0
             CssSpecificity(total.ids + ids, total.classes + classes, total.types + types)
         }
     }
@@ -587,11 +589,37 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         return hasSimpleSelector
     }
 
+    private fun stripAttributeSelectors(selector: String): String {
+        val result = StringBuilder()
+        var inAttribute = false
+        var quote: Char? = null
+        for (character in selector) {
+            if (inAttribute) {
+                if (quote != null) {
+                    if (character == quote) quote = null
+                } else when (character) {
+                    '"', '\'' -> quote = character
+                    ']' -> inAttribute = false
+                }
+            } else if (character == '[') {
+                inAttribute = true
+            } else {
+                result.append(character)
+            }
+        }
+        return result.toString()
+    }
+
     private fun matchesCompound(element: DomElement, selector: String): Boolean {
-        val type = selector.substringBefore('#').substringBefore('.').substringBefore('[')
+        val simpleSelector = stripAttributeSelectors(selector)
+        val type = simpleSelector.substringBefore('#').substringBefore('.')
         if (type.isNotBlank() && type != "*" && !element.tagName.equals(type, true)) return false
-        Regex("#([\\w-]+)").findAll(selector).forEach { if (element.getAttribute("id") != it.groupValues[1]) return false }
-        Regex("\\.([\\w-]+)").findAll(selector).forEach { if (it.groupValues[1] !in element.classList) return false }
+        Regex("#([\\w-]+)").findAll(simpleSelector).forEach {
+            if (element.getAttribute("id") != it.groupValues[1]) return false
+        }
+        Regex("\\.([\\w-]+)").findAll(simpleSelector).forEach {
+            if (it.groupValues[1] !in element.classList) return false
+        }
         Regex("""\[([\w-]+)(?:\s*(=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+)))?\]""")
             .findAll(selector).forEach {
                 val value = element.getAttribute(it.groupValues[1]) ?: return false
@@ -606,7 +634,7 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
                 if (expected != null && value != expected) return false
             }
         return true
-    }
+    }}
 }
 
 class DomEvent(val type: String, val bubbles: Boolean = false, val cancelable: Boolean = false) {
