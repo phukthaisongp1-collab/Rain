@@ -54,7 +54,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                 val raw = input.substring(index + 1, end)
                 val closing = raw.startsWith("/")
                 val body = raw.removePrefix("/").trim()
-                val selfClosing = body.endsWith("/")
+                val selfClosing = hasSelfClosingFlag(body)
                 val content = if (selfClosing) body.dropLast(1).trimEnd() else body
                 val name = content.takeWhile { !it.isWhitespace() && it != '/' }.lowercase(Locale.ROOT)
                 if (name.isNotEmpty()) {
@@ -84,6 +84,108 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
             index = next
         }
         return tokens
+    }
+
+
+    private enum class AttributeState {
+        BEFORE_ATTRIBUTE_NAME,
+        ATTRIBUTE_NAME,
+        AFTER_ATTRIBUTE_NAME,
+        BEFORE_ATTRIBUTE_VALUE,
+        DOUBLE_QUOTED_VALUE,
+        SINGLE_QUOTED_VALUE,
+        UNQUOTED_VALUE,
+        AFTER_QUOTED_VALUE
+    }
+
+    private fun hasSelfClosingFlag(source: String): Boolean {
+        var index = 0
+        while (index < source.length && !source[index].isWhitespace() && source[index] != '/') index++
+        var state = AttributeState.BEFORE_ATTRIBUTE_NAME
+
+        while (index < source.length) {
+            val character = source[index]
+            when (state) {
+                AttributeState.BEFORE_ATTRIBUTE_NAME -> when {
+                    character.isWhitespace() -> index++
+                    character == '/' -> {
+                        if (index == source.lastIndex) return true
+                        index++
+                    }
+                    else -> state = AttributeState.ATTRIBUTE_NAME
+                }
+                AttributeState.ATTRIBUTE_NAME -> when {
+                    character.isWhitespace() -> {
+                        state = AttributeState.AFTER_ATTRIBUTE_NAME
+                        index++
+                    }
+                    character == '=' -> {
+                        state = AttributeState.BEFORE_ATTRIBUTE_VALUE
+                        index++
+                    }
+                    character == '/' -> {
+                        if (index == source.lastIndex) return true
+                        state = AttributeState.BEFORE_ATTRIBUTE_NAME
+                        index++
+                    }
+                    else -> index++
+                }
+                AttributeState.AFTER_ATTRIBUTE_NAME -> when {
+                    character.isWhitespace() -> index++
+                    character == '=' -> {
+                        state = AttributeState.BEFORE_ATTRIBUTE_VALUE
+                        index++
+                    }
+                    character == '/' -> {
+                        if (index == source.lastIndex) return true
+                        state = AttributeState.BEFORE_ATTRIBUTE_NAME
+                        index++
+                    }
+                    else -> state = AttributeState.ATTRIBUTE_NAME
+                }
+                AttributeState.BEFORE_ATTRIBUTE_VALUE -> when {
+                    character.isWhitespace() -> index++
+                    character == '"' -> {
+                        state = AttributeState.DOUBLE_QUOTED_VALUE
+                        index++
+                    }
+                    character == '\\'' -> {
+                        state = AttributeState.SINGLE_QUOTED_VALUE
+                        index++
+                    }
+                    else -> state = AttributeState.UNQUOTED_VALUE
+                }
+                AttributeState.DOUBLE_QUOTED_VALUE -> {
+                    if (character == '"') state = AttributeState.AFTER_QUOTED_VALUE
+                    index++
+                }
+                AttributeState.SINGLE_QUOTED_VALUE -> {
+                    if (character == '\\'') state = AttributeState.AFTER_QUOTED_VALUE
+                    index++
+                }
+                AttributeState.UNQUOTED_VALUE -> {
+                    if (character.isWhitespace()) state = AttributeState.BEFORE_ATTRIBUTE_NAME
+                    index++
+                }
+                AttributeState.AFTER_QUOTED_VALUE -> when {
+                    character.isWhitespace() -> {
+                        state = AttributeState.BEFORE_ATTRIBUTE_NAME
+                        index++
+                    }
+                    character == '/' -> {
+                        if (index == source.lastIndex) return true
+                        state = AttributeState.BEFORE_ATTRIBUTE_NAME
+                        index++
+                    }
+                    character == '=' -> {
+                        state = AttributeState.BEFORE_ATTRIBUTE_VALUE
+                        index++
+                    }
+                    else -> state = AttributeState.BEFORE_ATTRIBUTE_NAME
+                }
+            }
+        }
+        return false
     }
 
     private fun findTagEnd(input: String, start: Int): Int {

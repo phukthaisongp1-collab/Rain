@@ -60,6 +60,22 @@ class B4WebPlatformTest {
         assertEquals("after", container.childNodes.last().textContent)
     }
 
+    @Test fun tokenizerPreservesSlashInUnquotedAttributeValuesAndRecognizesSelfClosingAfterQuotedValues() {
+        val unquoted = HtmlTokenizer().tokenize("<img src=https://rain.test/image/>")
+            .first() as HtmlToken.StartTag
+        val quoted = HtmlTokenizer().tokenize("<img src='https://rain.test/image/'/>")
+            .first() as HtmlToken.StartTag
+        val separated = HtmlTokenizer().tokenize("<img src=https://rain.test/image/ />")
+            .first() as HtmlToken.StartTag
+
+        assertEquals("https://rain.test/image/", unquoted.attributes["src"])
+        assertFalse(unquoted.selfClosing)
+        assertEquals("https://rain.test/image/", quoted.attributes["src"])
+        assertTrue(quoted.selfClosing)
+        assertEquals("https://rain.test/image/", separated.attributes["src"])
+        assertTrue(separated.selfClosing)
+    }
+
     @Test fun parserBuildsImpliedDocumentAndRecoversBasicParagraphNesting() {
         val document = HtmlParser().parse("<title>Demo</title><p id='first'>A &amp; B<p class='second'>C")
         assertNotNull(document.documentElement)
