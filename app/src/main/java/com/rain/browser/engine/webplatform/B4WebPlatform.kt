@@ -409,7 +409,6 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
     }
 
     private fun specificityIfMatches(element: DomElement, selector: String): CssSpecificity? {
-        if (hasUnsupportedSelectorSyntax(selector)) return null
         val parts = splitSelectorParts(selector) ?: return null
         if (parts.isEmpty() || parts.any { !isValidCompoundSelector(it) }) return null
         if (!matchesCompound(element, parts.last())) return null
