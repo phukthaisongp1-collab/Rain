@@ -588,10 +588,19 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         if (type.isNotBlank() && type != "*" && !element.tagName.equals(type, true)) return false
         Regex("#([\\w-]+)").findAll(selector).forEach { if (element.getAttribute("id") != it.groupValues[1]) return false }
         Regex("\\.([\\w-]+)").findAll(selector).forEach { if (it.groupValues[1] !in element.classList) return false }
-        Regex("\\[([\\w-]+)(?:=['\"]?([^'\"\\]]+)['\"]?)?]").findAll(selector).forEach {
-            val value = element.getAttribute(it.groupValues[1]) ?: return false
-            if (it.groupValues[2].isNotEmpty() && value != it.groupValues[2]) return false
-        }
+        Regex("""\\[([\\w-]+)(?:\\s*(=)\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]]+)))?\\]""")
+            .findAll(selector).forEach {
+                val value = element.getAttribute(it.groupValues[1]) ?: return false
+                val expected = when {
+                    it.groupValues[2].isNotEmpty() -> when {
+                        it.groupValues[3].isNotEmpty() -> it.groupValues[3]
+                        it.groupValues[4].isNotEmpty() -> it.groupValues[4]
+                        else -> it.groupValues[5]
+                    }
+                    else -> null
+                }
+                if (expected != null && value != expected) return false
+            }
         return true
     }
 }
