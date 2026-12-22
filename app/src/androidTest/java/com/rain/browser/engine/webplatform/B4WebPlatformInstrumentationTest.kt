@@ -53,33 +53,49 @@ class B4WebPlatformInstrumentationTest {
             slashBreak.childNodes.size.toString()
         ).joinToString("|")
 
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val latch = CountDownLatch(1)
-        val actual = AtomicReference<String?>()
-        lateinit var webView: WebView
+        assertMatchesPlatformParser(
+            html,
+            expected,
+            "(function(){var p=Array.prototype.map.call(document.querySelectorAll('p'),function(e){return e.textContent;});" +
+                "var d=document.getElementById('slash');return document.title+'|'+(document.head.querySelector('meta[charset]')!==null)+'|'+" +
+                "p.length+'|'+p.join(',')+'|'+d.textContent+'|'+(document.getElementById('slash-child').parentElement===d)+'|'+" +
+                "document.getElementById('slash-break').childNodes.length;})()"
+        )
+    }
 
-        instrumentation.runOnMainSync {
-            webView = WebView(instrumentation.targetContext)
-            webView.settings.javaScriptEnabled = true
-            webView.webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    view?.evaluateJavascript(
-                        "(function(){var p=Array.prototype.map.call(document.querySelectorAll('p'),function(e){return e.textContent;});var d=document.getElementById('slash');return document.title+'|'+(document.head.querySelector('meta[charset]')!==null)+'|'+p.length+'|'+p.join(',')+'|'+d.textContent+'|'+(document.getElementById('slash-child').parentElement===d)+'|'+document.getElementById('slash-break').childNodes.length;})()"
-                    ) { value ->
-                        actual.set(value?.let { JSONTokener(it).nextValue() as? String })
-                        latch.countDown()
-                    } ?: latch.countDown()
-                }
-            }
-            webView.loadDataWithBaseURL("https://rain.test/", html, "text/html", "UTF-8", null)
-        }
+    @Test @SuppressLint("SetJavaScriptEnabled") fun htmlParserMatchesPlatformListAndTableRecovery() {
+        val html = "<ul><li id='one'>One<li id='two'>Two<ul><li id='nested'>Nested</ul>" +
+            "<li id='three'>Three</ul><table><tr><td>A<td>B<tr><td>C</table>"
+        val document = HtmlParser().parse(html)
+        val listText = document.getElementsByTagName("li").joinToString(",") { it.textContent }
+        val rowText = document.getElementsByTagName("tr").joinToString(",") { it.textContent }
+        val cellCount = document.getElementsByTagName("td").size
+        val expected = listOf(listText, rowText, cellCount.toString()).joinToString("|")
 
-        try {
-            assertTrue("Platform HTML parser did not complete", latch.await(15, TimeUnit.SECONDS))
-            assertEquals(expected, actual.get())
-        } finally {
-            instrumentation.runOnMainSync { webView.destroy() }
-        }
+        assertMatchesPlatformParser(
+            html,
+            expected,
+            "(function(){var l=Array.prototype.map.call(document.querySelectorAll('li'),function(e){return e.textContent;});" +
+                "var r=Array.prototype.map.call(document.querySelectorAll('table tr'),function(e){return e.textContent;});" +
+                "return l.join(',')+'|'+r.join(',')+'|'+document.querySelectorAll('table td').length;})()"
+        )
+    }
+
+    @Test @SuppressLint("SetJavaScriptEnabled") fun htmlParserMatchesPlatformMalformedParagraphAndCommentRecovery() {
+        val html = "<p id='first'>one<p id='second'>two<div id='block'>three</div><!--unfinished"
+        val document = HtmlParser().parse(html)
+        val paragraphs = document.getElementsByTagName("p").joinToString(",") { it.textContent }
+        val blockText = document.getElementById("block")!!.textContent
+        val commentText = document.descendants().filterIsInstance<DomComment>().single().data
+        val expected = listOf(paragraphs, blockText, commentText).joinToString("|")
+
+        assertMatchesPlatformParser(
+            html,
+            expected,
+            "(function(){var p=Array.prototype.map.call(document.querySelectorAll('p'),function(e){return e.textContent;});" +
+                "var w=document.createTreeWalker(document,NodeFilter.SHOW_COMMENT);var c=w.nextNode();" +
+                "return p.join(',')+'|'+document.getElementById('block').textContent+'|'+(c?c.data:'');})()"
+        )
     }
 
     @Test fun androidRuntimeExecutesDeclaredWebPlatformFoundation() {
@@ -112,5 +128,34 @@ class B4WebPlatformInstrumentationTest {
         assertEquals(listOf("task", "microtask"), order)
         loop.close()
         session.close()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun assertMatchesPlatformParser(html: String, expected: String, script: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val latch = CountDownLatch(1)
+        val actual = AtomicReference<String?>()
+        lateinit var webView: WebView
+
+        instrumentation.runOnMainSync {
+            webView = WebView(instrumentation.targetContext)
+            webView.settings.javaScriptEnabled = true
+            webView.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    view?.evaluateJavascript(script) { value ->
+                        actual.set(value?.let { JSONTokener(it).nextValue() as? String })
+                        latch.countDown()
+                    } ?: latch.countDown()
+                }
+            }
+            webView.loadDataWithBaseURL("https://rain.test/", html, "text/html", "UTF-8", null)
+        }
+
+        try {
+            assertTrue("Platform HTML parser did not complete", latch.await(15, TimeUnit.SECONDS))
+            assertEquals(expected, actual.get())
+        } finally {
+            instrumentation.runOnMainSync { webView.destroy() }
+        }
     }
 }
