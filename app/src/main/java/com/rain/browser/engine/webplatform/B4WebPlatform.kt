@@ -163,11 +163,13 @@ sealed class DomNode(val nodeName: String) : DomEventTarget() {
 
     fun insertBefore(node: DomNode, reference: DomNode?): DomNode {
         if (reference == null) return appendChild(node)
-        val index = childNodes.indexOf(reference)
-        require(index >= 0) { "Reference node is not a child" }
+        require(childNodes.contains(reference)) { "Reference node is not a child" }
+        if (node === reference) return node
         require(node !== this && !isAncestorOf(node)) { "DOM hierarchy request would create a cycle" }
         node.parent?.removeChild(node)
-        childNodes.add(index, node)
+        val insertionIndex = childNodes.indexOf(reference)
+        check(insertionIndex >= 0) { "Reference node was detached during insertion" }
+        childNodes.add(insertionIndex, node)
         node.parent = this
         return node
     }
@@ -179,11 +181,13 @@ sealed class DomNode(val nodeName: String) : DomEventTarget() {
     }
 
     fun replaceChild(replacement: DomNode, old: DomNode): DomNode {
-        val index = childNodes.indexOf(old)
-        require(index >= 0) { "Node is not a child" }
+        require(childNodes.contains(old)) { "Node is not a child" }
+        if (replacement === old) return old
         require(replacement !== this && !isAncestorOf(replacement)) { "DOM hierarchy request would create a cycle" }
         replacement.parent?.removeChild(replacement)
-        childNodes[index] = replacement
+        val replacementIndex = childNodes.indexOf(old)
+        check(replacementIndex >= 0) { "Original node was detached during replacement" }
+        childNodes[replacementIndex] = replacement
         replacement.parent = this
         old.parent = null
         return old
@@ -291,10 +295,13 @@ class HtmlParser(
                 is HtmlToken.Doctype -> Unit
                 is HtmlToken.Comment -> append(document.createComment(token.value))
                 is HtmlToken.Text -> if (token.value.isNotEmpty()) {
-                    if (inHead && token.value.isBlank()) appendHead(document.createTextNode(token.value))
-                    else {
-                        inHead = false
-                        append(document.createTextNode(token.value))
+                    when {
+                        inHead && current().tagName in headTags -> append(document.createTextNode(token.value))
+                        inHead && token.value.isBlank() -> appendHead(document.createTextNode(token.value))
+                        else -> {
+                            inHead = false
+                            append(document.createTextNode(token.value))
+                        }
                     }
                 }
                 is HtmlToken.StartTag -> {
@@ -311,7 +318,7 @@ class HtmlParser(
                         continue
                     }
                     inHead = false
-                    if (tag in blockTags && current().tagName == "p") close("p")
+                    if (tag in blockTags && stack.any { it.tagName == "p" }) close("p")
                     if (tag == "li") close("li")
                     if (tag == "tr") close("tr")
                     if (tag == "td" || tag == "th") { close("td"); close("th") }
@@ -403,8 +410,8 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
 
     private fun specificityIfMatches(element: DomElement, selector: String): CssSpecificity? {
         if (hasUnsupportedSelectorSyntax(selector)) return null
-        val parts = selector.trim().split(Regex("\\s+")).filter(String::isNotBlank)
-        if (parts.isEmpty()) return null
+        val parts = splitSelectorParts(selector) ?: return null
+        if (parts.isEmpty() || parts.any { !isValidCompoundSelector(it) }) return null
         if (!matchesCompound(element, parts.last())) return null
         var ancestor = element.parent as? DomElement
         for (i in parts.size - 2 downTo 0) {
@@ -420,16 +427,115 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         }
     }
 
-    private fun hasUnsupportedSelectorSyntax(selector: String): Boolean {
+    private fun splitSelectorParts(selector: String): List<String>? {
+        val parts = mutableListOf<String>()
+        val current = StringBuilder()
         var inAttribute = false
-        for (character in selector) {
+        var quote: Char? = null
+
+        for (character in selector.trim()) {
+            if (quote != null) {
+                current.append(character)
+                if (character == quote) quote = null
+                continue
+            }
+            if (inAttribute && (character == '"' || character == '\'')) {
+                quote = character
+                current.append(character)
+                continue
+            }
             when (character) {
-                '[' -> inAttribute = true
-                ']' -> inAttribute = false
-                '>', '+', '~', ':' -> if (!inAttribute) return true
+                '[' -> {
+                    if (inAttribute) return null
+                    inAttribute = true
+                    current.append(character)
+                }
+                ']' -> {
+                    if (!inAttribute) return null
+                    inAttribute = false
+                    current.append(character)
+                }
+                else -> if (character.isWhitespace() && !inAttribute) {
+                    if (current.isNotEmpty()) {
+                        parts += current.toString()
+                        current.setLength(0)
+                    }
+                } else {
+                    current.append(character)
+                }
             }
         }
-        return inAttribute
+        if (inAttribute || quote != null) return null
+        if (current.isNotEmpty()) parts += current.toString()
+        return parts
+    }
+
+    private fun isValidCompoundSelector(selector: String): Boolean {
+        var index = 0
+        var hasSimpleSelector = false
+
+        fun isIdentifierStart(character: Char): Boolean =
+            character == '_' || character.isLetter()
+
+        fun isIdentifierCharacter(character: Char): Boolean =
+            character == '_' || character == '-' || character.isLetterOrDigit()
+
+        fun consumeIdentifier(): Boolean {
+            if (index >= selector.length || !isIdentifierStart(selector[index])) return false
+            index++
+            while (index < selector.length && isIdentifierCharacter(selector[index])) index++
+            return true
+        }
+
+        if (index < selector.length && selector[index] == '*') {
+            index++
+            hasSimpleSelector = true
+        } else if (consumeIdentifier()) {
+            hasSimpleSelector = true
+        }
+
+        while (index < selector.length) {
+            when (selector[index]) {
+                '#', '.' -> {
+                    index++
+                    if (!consumeIdentifier()) return false
+                    hasSimpleSelector = true
+                }
+                '[' -> {
+                    index++
+                    if (!consumeIdentifier()) return false
+                    while (index < selector.length && selector[index].isWhitespace()) index++
+                    if (index < selector.length && selector[index] == '=') {
+                        index++
+                        while (index < selector.length && selector[index].isWhitespace()) index++
+                        if (index >= selector.length) return false
+                        val quote = selector[index].takeIf { it == '"' || it == '\'' }
+                        if (quote != null) {
+                            index++
+                            val valueStart = index
+                            while (index < selector.length && selector[index] != quote) index++
+                            if (index == selector.length) return false
+                            if (index == valueStart) {
+                                // Empty attribute values are valid.
+                            }
+                            index++
+                        } else {
+                            val valueStart = index
+                            while (index < selector.length &&
+                                !selector[index].isWhitespace() && selector[index] != ']'
+                            ) index++
+                            if (index == valueStart) return false
+                        }
+                        while (index < selector.length && selector[index].isWhitespace()) index++
+                    }
+                    if (index >= selector.length || selector[index] != ']') return false
+                    index++
+                    hasSimpleSelector = true
+                }
+                else -> return false
+            }
+        }
+        return hasSimpleSelector
     }
 
     private fun matchesCompound(element: DomElement, selector: String): Boolean {
