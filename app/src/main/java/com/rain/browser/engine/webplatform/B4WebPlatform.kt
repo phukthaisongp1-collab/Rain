@@ -61,7 +61,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                     if (closing) tokens += HtmlToken.EndTag(name)
                     else {
                         tokens += HtmlToken.StartTag(name, parseAttributes(content.drop(name.length)), selfClosing)
-                        if (!selfClosing && name in setOf("script", "style", "title", "textarea")) {
+                        if (name in setOf("script", "style", "title", "textarea")) {
                             val closeMatch = Regex("</" + name + "\\s*>", RegexOption.IGNORE_CASE).find(input, end + 1)
                             val rawText = if (closeMatch == null) input.substring(end + 1)
                                 else input.substring(end + 1, closeMatch.range.first)
@@ -335,7 +335,8 @@ class HtmlParser(
                     val element = document.createElement(tag)
                     token.attributes.forEach(element::setAttribute)
                     append(element)
-                    if (!token.selfClosing && tag !in voidTags) stack.addLast(element)
+                    // In the HTML namespace, the self-closing flag is ignored for non-void elements.
+                    if (tag !in voidTags) stack.addLast(element)
                 }
                 is HtmlToken.EndTag -> {
                     val tag = token.name
