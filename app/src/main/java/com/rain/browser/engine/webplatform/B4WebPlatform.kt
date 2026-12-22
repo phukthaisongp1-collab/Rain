@@ -362,7 +362,8 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
     }
 
     private fun specificityIfMatches(selector: String): CssSpecificity? {
-        val parts = selector.trim().split(Regex("\\s*>\\s*|\\s+")).filter(String::isNotBlank)
+        if ('>' in selector) return null
+        val parts = selector.trim().split(Regex("\\s+")).filter(String::isNotBlank)
         if (parts.isEmpty()) return null
         if (!matchesCompound(elementForRightmost(parts.last()), parts.last())) return null
         var ancestor = elementForRightmost(parts.last()).parent as? DomElement

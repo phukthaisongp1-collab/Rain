@@ -83,7 +83,7 @@ class B4WebPlatformTest {
         target.addEventListener("submit") { it.preventDefault() }
         assertFalse(target.dispatchEvent(event))
         assertTrue(target.dispatchEvent(DomEvent("submit")))
-        assertEquals(3, calls + 1) // first listener runs once; second listener runs on both dispatches
+        assertEquals(1, calls) // once listener runs only on the first dispatch
     }
 
     @Test fun eventLoopRunsTasksThenMicrotasksAndHonorsTimerCancellation() {
