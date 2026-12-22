@@ -431,7 +431,12 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         "color", "background-color", "opacity", "display", "visibility", "position", "top", "right", "bottom", "left",
         "width", "height", "min-width", "min-height", "max-width", "max-height", "margin", "margin-top", "margin-right",
         "margin-bottom", "margin-left", "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
-        "border", "border-color", "border-width", "border-style", "font-family", "font-size", "font-style", "font-weight",
+        "border", "border-color", "border-width", "border-style",
+        "border-top", "border-right", "border-bottom", "border-left",
+        "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+        "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+        "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
+        "font-family", "font-size", "font-style", "font-weight",
         "line-height", "text-align", "text-decoration", "white-space", "overflow", "z-index"
     )
 
