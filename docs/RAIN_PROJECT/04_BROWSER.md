@@ -346,7 +346,7 @@ Threats include stale candidate replay, cross-origin redirect, DNS rebinding/SSR
 8. Complete threat model and contract/state-machine/security test plan.
 9. Review diagrams, failure modes and lifecycle/resource ownership.
 
-B2 exit requires versioned typed bounded contracts, sequence/data-flow and state-machine diagrams, threat model, dependency map, test strategy and review acceptance; no feature-to-feature dependency and no secrets in Core. B2 is a planning deliverable only. Implementation must not bypass B6 Native Runtime Readiness (N4/N6/N9) or any separate source/dependency approval.
+B2 exit requires versioned typed bounded contracts, sequence/data-flow and state-machine diagrams, threat model, dependency map, test strategy and review acceptance; no feature-to-feature dependency and no secrets in Core. B2 is a planning deliverable only. Implementation must not bypass the Native Readiness gate or any separate source/dependency approval; physical N4/N6/N9 execution is deferred to B14 under the current cadence in §§7 and 20.
 
 
 
@@ -849,7 +849,7 @@ The documentation package and integrated Browser + Downloader architecture were 
 
 **B2: COMPLETE — ARCHITECTURE / SPECIFICATION.** B2 implementation has **NOT STARTED**; no source-code, transport implementation, test-pass or runtime acceptance is implied.
 
-No source implementation, dependency import, native binary reuse, build/manifest/workflow change, PR merge/close, branch deletion, APK, signing, updater or release action was performed as part of B2 closeout. B6 N4/N6/N9 gates remain mandatory and are not waived by B2.
+No source implementation, dependency import, native binary reuse, build/manifest/workflow change, PR merge/close, branch deletion, APK, signing, updater or release action was performed as part of B2 closeout. Native readiness and physical-device acceptance gates remain mandatory and are not waived by B2; current allocation is defined in §7.
 
 ### 16.24 Owner-approved B2 decision record — 2026-12-13
 
