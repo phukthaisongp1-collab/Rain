@@ -319,7 +319,11 @@ class HtmlParser(
                     }
                     inHead = false
                     if (tag in blockTags && stack.any { it.tagName == "p" }) close("p")
-                    if (tag == "li") close("li")
+                    if (tag == "li") {
+                        val listIndex = stack.indexOfLast { it.tagName == "ul" || it.tagName == "ol" }
+                        val itemIndex = stack.indexOfLast { it.tagName == "li" }
+                        if (itemIndex > listIndex) close("li")
+                    }
                     if (tag == "tr") close("tr")
                     if (tag == "td" || tag == "th") { close("td"); close("th") }
                     val element = document.createElement(tag)
