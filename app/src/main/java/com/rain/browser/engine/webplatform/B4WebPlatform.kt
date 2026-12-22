@@ -588,7 +588,7 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         if (type.isNotBlank() && type != "*" && !element.tagName.equals(type, true)) return false
         Regex("#([\\w-]+)").findAll(selector).forEach { if (element.getAttribute("id") != it.groupValues[1]) return false }
         Regex("\\.([\\w-]+)").findAll(selector).forEach { if (it.groupValues[1] !in element.classList) return false }
-        Regex("""\\[([\\w-]+)(?:\\s*(=)\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]]+)))?\\]""")
+        Regex("""\[([\w-]+)(?:\s*(=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+)))?\]""")
             .findAll(selector).forEach {
                 val value = element.getAttribute(it.groupValues[1]) ?: return false
                 val expected = when {
