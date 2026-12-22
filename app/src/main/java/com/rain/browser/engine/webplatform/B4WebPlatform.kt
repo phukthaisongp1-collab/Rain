@@ -262,6 +262,10 @@ class HtmlParser(
     private val headTags = setOf("base", "link", "meta", "title", "style", "script")
     private val blockTags = setOf("address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul")
 
+    init {
+        require(maxNodes >= 3) { "HTML node limit must include the document, head and body nodes" }
+    }
+
     fun parse(html: String): DomDocument {
         val document = DomDocument()
         val htmlElement = document.createElement("html")
