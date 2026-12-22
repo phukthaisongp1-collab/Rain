@@ -635,11 +635,10 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
             .findAll(selector).forEach {
                 val value = element.getAttribute(it.groupValues[1]) ?: return false
                 val expected = when {
-                    it.groupValues[2].isNotEmpty() -> when {
-                        it.groupValues[3].isNotEmpty() -> it.groupValues[3]
-                        it.groupValues[4].isNotEmpty() -> it.groupValues[4]
-                        else -> it.groupValues[5]
-                    }
+                    it.groups[2] == null -> null
+                    it.groups[3] != null -> it.groups[3]!!.value
+                    it.groups[4] != null -> it.groups[4]!!.value
+                    it.groups[5] != null -> it.groups[5]!!.value
                     else -> null
                 }
                 if (expected != null && value != expected) return false
