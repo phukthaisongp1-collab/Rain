@@ -1,10 +1,18 @@
 package com.rain.browser.engine.webplatform
 
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONTokener
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class B4WebPlatformInstrumentationTest {
@@ -20,6 +28,46 @@ class B4WebPlatformInstrumentationTest {
 
         child.dispatchEvent(DomEvent("rain-test", bubbles = true))
         assertEquals(listOf("capture", "target", "bubble"), order)
+    }
+
+    @Test fun htmlParserMatchesPlatformParserForDeclaredSubset() {
+        val html = "<title>Alpha &amp; Beta</title><meta charset='utf-8'><p>First &amp; one<p>Second"
+        val rainDocument = HtmlParser().parse(html)
+        val title = rainDocument.head!!.childNodes.filterIsInstance<DomElement>()
+            .first { it.tagName == "title" }.textContent
+        val hasMeta = rainDocument.head!!.childNodes.filterIsInstance<DomElement>()
+            .any { it.tagName == "meta" && it.hasAttribute("charset") }
+        val paragraphs = rainDocument.getElementsByTagName("p").map { it.textContent }
+        val expected = listOf(title, hasMeta.toString(), paragraphs.size.toString(), paragraphs.joinToString(","))
+            .joinToString("|")
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val latch = CountDownLatch(1)
+        val actual = AtomicReference<String?>()
+        lateinit var webView: WebView
+
+        instrumentation.runOnMainSync {
+            webView = WebView(instrumentation.targetContext)
+            webView.settings.javaScriptEnabled = true
+            webView.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    view?.evaluateJavascript(
+                        "(function(){var p=Array.prototype.map.call(document.querySelectorAll('p'),function(e){return e.textContent;});return document.title+'|'+(document.head.querySelector('meta[charset]')!==null)+'|'+p.length+'|'+p.join(',');})()"
+                    ) { value ->
+                        actual.set(value?.let { JSONTokener(it).nextValue() as? String })
+                        latch.countDown()
+                    } ?: latch.countDown()
+                }
+            }
+            webView.loadDataWithBaseURL("https://rain.test/", html, "text/html", "UTF-8", null)
+        }
+
+        try {
+            assertTrue("Platform HTML parser did not complete", latch.await(15, TimeUnit.SECONDS))
+            assertEquals(expected, actual.get())
+        } finally {
+            instrumentation.runOnMainSync { webView.destroy() }
+        }
     }
 
     @Test fun androidRuntimeExecutesDeclaredWebPlatformFoundation() {
