@@ -149,7 +149,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                         state = AttributeState.DOUBLE_QUOTED_VALUE
                         index++
                     }
-                    character == '\\'' -> {
+                    character == '\'' -> {
                         state = AttributeState.SINGLE_QUOTED_VALUE
                         index++
                     }
@@ -160,7 +160,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                     index++
                 }
                 AttributeState.SINGLE_QUOTED_VALUE -> {
-                    if (character == '\\'') state = AttributeState.AFTER_QUOTED_VALUE
+                    if (character == '\'') state = AttributeState.AFTER_QUOTED_VALUE
                     index++
                 }
                 AttributeState.UNQUOTED_VALUE -> {
