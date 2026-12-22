@@ -123,14 +123,16 @@ class B4WebPlatformTest {
         val document = DomDocument()
         val element = document.createElement("p")
         element.setAttribute("data-state", "ready now")
+        element.setAttribute("data-label", "red, blue")
         document.appendChild(element)
 
         val rules = CssParser().parse(
-            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } p, .target { display: block }"""
+            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } [data-label="red, blue"] { text-decoration: underline } p, .target { display: block }"""
         )
         val style = CssStyleEngine().compute(element, rules)
 
         assertEquals("red", style["color"])
+        assertEquals("underline", style["text-decoration"])
         assertEquals("block", style["display"])
     }
 
@@ -147,6 +149,16 @@ class B4WebPlatformTest {
 
         assertEquals("blue", style["color"])
         assertEquals("inline", style["display"])
+    }
+
+    @Test fun cssUnsupportedAtRulesRemainInertInsteadOfLeakingNestedRules() {
+        val document = DomDocument()
+        val element = document.createElement("p")
+        document.appendChild(element)
+
+        val rules = CssParser().parse("@media screen { p { color: red } }")
+        assertTrue(rules.isEmpty())
+        assertNull(CssStyleEngine().compute(element, rules)["color"])
     }
 
     @Test fun eventTargetSupportsOnceAndCancellation() {
@@ -450,6 +462,18 @@ class B4WebPlatformTest {
             ResourceValidationError.INVALID_ID,
             ResourceRequestValidator.validate(
                 ResourceRequest(" ", 7L, "https://example.com", ResourceKind.IMAGE), 7L
+            )
+        )
+        assertEquals(
+            ResourceValidationError.INVALID_ID,
+            ResourceRequestValidator.validate(
+                ResourceRequest("r\\n1", 7L, "https://example.com", ResourceKind.IMAGE), 7L
+            )
+        )
+        assertEquals(
+            ResourceValidationError.INVALID_URL,
+            ResourceRequestValidator.validate(
+                ResourceRequest("r1", 7L, "https://example.com:70000", ResourceKind.IMAGE), 7L
             )
         )
 
