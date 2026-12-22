@@ -1162,7 +1162,7 @@ B0–B2 remain COMPLETED and B3 remains PHASE VALIDATION PASS / CLOSED. No compl
 
 - Latest B4 source/test commit at the time of this audit: `6e8766bca9981c32c54dad3aa105f707d8a3db4e`.
 - Android Build Run [51058010945](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010945), workflow run #2147: **SUCCESS**. Job steps for lint/build, unit tests and Android 16 instrumentation/install-launch smoke all completed successfully.
-- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939), workflow run #87: **IN_PROGRESS** at the latest query. Signed APK build was still running; signature and app identity/version checks had not completed. Do not claim this workflow passed until terminal success is observed.
+- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939), workflow run #87: **SUCCESS**. Signed APK build, signature verification and application identity/version checks passed; GitHub Release preparation/publication were skipped. The pre-existing workflow uploaded its normal signed APK Actions artifact; it remains restricted and must not be downloaded, distributed or transferred without separate Owner approval.
 - B4 remains **IN PROGRESS / NOT ACCEPTED** until the Support Profile v2 criteria are mapped individually to source/tests and exact-SHA Emulator evidence, including parser/corpus gaps, and the remaining acceptance review is complete.
 
 ### 36.5 Documentation-only commits
