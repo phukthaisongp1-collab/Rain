@@ -1116,3 +1116,59 @@ A fresh query for workflow runs and combined status on the corrected source/test
 - The previously uploaded Signed Release Verification artifact remains restricted; do not download, distribute or transfer it without separate Owner approval.
 
 This checkpoint records code and tests present on `main`; it does not close B4 or claim CI/Emulator PASS.
+
+
+## 36. Browser B4–B14 roadmap reconciliation and current checkpoint — 2026-12-22
+
+### 36.1 Audit findings and conflicts corrected
+
+A cross-document review of `04_BROWSER.md`, `B4_FOUNDATION_PROFILE.md`, `10_QUALITY.md`, `02_DECISIONS.md`, `03_CORE.md` and `00_MASTER_INDEX.md` found these conflicts:
+
+1. The roadmap described Browser and Downloader work as concurrent while the progressive planning rule requires one Phase at a time. The revised rule is dependency-first Phase sequencing; only explicitly independent subtasks may overlap without bypassing a Phase Gate.
+2. B2 explicitly deferred HLS/manifest child-resource enumeration, but the old B10 description reintroduced an HLS subset. HLS/manifest remains deferred and is removed from the active Downloader Engine Phase scope.
+3. The old B6 description coupled production readiness to physical N4/N6/N9 completion, while the Owner-approved cadence defers those physical tests to B14. B6 now validates SINGTO production readiness on CI/host/Emulator; physical N4/N6/N9 remain mandatory at B14.
+4. Historical N5 ARM64 build/feature-closure PASS was easy to misread as production SINGTO acceptance. The revised plan explicitly separates historical N5 evidence from the B6 production backend gate.
+5. The old §10 instructed restarting at B0, conflicting with B0–B2 completion and B3 Phase Validation closeout. The revised rule preserves B0–B3 completion and resumes at B4.
+6. The Core document showed a separate `:core` Gradle module and stale PR #105/#106 unmerged status. It now describes Core/Feature as logical packages within the current single Gradle module and records the main integration evidence.
+
+### 36.2 Revised B4–B14 execution order
+
+| Phase | Revised scope | Status |
+|---|---|---|
+| B4 | Web Platform Foundation | IN PROGRESS / NOT ACCEPTED |
+| B5 | Layout & Rendering Foundation | NOT STARTED |
+| B6 | Production Rendering & Native Readiness (SINGTO production gate; INSEE license gate remains independent) | NOT STARTED |
+| B7 | Browser Host, Navigation & Network | NOT STARTED |
+| B8 | Browser Product UI & Controls | NOT STARTED |
+| B9 | Browser Background Media Observation | NOT STARTED |
+| B10 | Downloader Candidate Review & User Selection | NOT STARTED |
+| B11 | Downloader Engine & Queue (HLS/manifest remains deferred) | NOT STARTED |
+| B12 | Player & Offline Integration | NOT STARTED |
+| B13 | Compatibility, Stability, Security & Performance | NOT STARTED |
+| B14 | Final Integrated Acceptance, including physical N4/N6/N9 | NOT STARTED |
+
+B0–B2 remain COMPLETED and B3 remains PHASE VALIDATION PASS / CLOSED. No completed Phase was reopened or reimplemented by this documentation change.
+
+### 36.3 Hard gates preserved
+
+- INSEE License/Provenance remains BLOCKED for app integration, APK packaging, native binary transfer or redistribution. No B6 wording authorizes bypassing this gate.
+- If INSEE remains blocked, JavaScript execution must remain disabled; B7 and later work must not claim JavaScript-capable compatibility. B14 Product Acceptance cannot pass until the required INSEE legal/provenance and runtime gates are cleared.
+- N4/N6/N9 physical-device tests remain OPEN / NOT RUN until B14; Emulator results do not replace physical evidence.
+- B6 production SINGTO acceptance is distinct from historical N5 ARM64 build/feature-closure evidence.
+- HLS/manifest child-resource enumeration remains DEFERRED; re-entry requires a separate Owner decision and feasibility/security/acceptance review.
+- Main-only development, no new branches, no force-push/reset, and all signing/release constraints remain unchanged.
+
+### 36.4 Latest B4 source/CI checkpoint
+
+- Latest B4 source/test commit at the time of this audit: `6e8766bca9981c32c54dad3aa105f707d8a3db4e`.
+- Android Build Run [51058010945](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010945), workflow run #2147: **SUCCESS**. Job steps for lint/build, unit tests and Android 16 instrumentation/install-launch smoke all completed successfully.
+- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939), workflow run #87: **IN_PROGRESS** at the latest query. Signed APK build was still running; signature and app identity/version checks had not completed. Do not claim this workflow passed until terminal success is observed.
+- B4 remains **IN PROGRESS / NOT ACCEPTED** until the Support Profile v2 criteria are mapped individually to source/tests and exact-SHA Emulator evidence, including parser/corpus gaps, and the remaining acceptance review is complete.
+
+### 36.5 Documentation-only commits
+
+- `b474d620bbc6fe0af3aaaf0ac61cd8970ea6b6cd` — revised canonical B4–B14 roadmap, phase disposition and B4 checkpoint.
+- `0f32d6e4884342ea4d29cce139e074a2fd8a5a0b` — aligned phone/Emulator/physical-device mapping with revised Phase order.
+- `f96f0296961bca7d6685663fcc8bc0f252b89e50` — corrected Core logical-module diagram and main integration status.
+
+These commits change documentation only; no Browser/Core source, build configuration, manifest, dependencies, Core contracts, Native binaries, signing configuration or Release workflow were changed.
