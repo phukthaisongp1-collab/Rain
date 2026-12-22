@@ -50,7 +50,21 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                 val name = content.takeWhile { !it.isWhitespace() && it != '/' }.lowercase(Locale.ROOT)
                 if (name.isNotEmpty()) {
                     if (closing) tokens += HtmlToken.EndTag(name)
-                    else tokens += HtmlToken.StartTag(name, parseAttributes(content.drop(name.length)), selfClosing)
+                    else {
+                        tokens += HtmlToken.StartTag(name, parseAttributes(content.drop(name.length)), selfClosing)
+                        if (!selfClosing && name in setOf("script", "style")) {
+                            val closeMatch = Regex("</" + name + "\\s*>", RegexOption.IGNORE_CASE).find(input, end + 1)
+                            if (closeMatch == null) {
+                                if (end + 1 < input.length) tokens += HtmlToken.Text(input.substring(end + 1))
+                                break
+                            }
+                            if (closeMatch.range.first > end + 1)
+                                tokens += HtmlToken.Text(input.substring(end + 1, closeMatch.range.first))
+                            tokens += HtmlToken.EndTag(name)
+                            index = closeMatch.range.last + 1
+                            continue
+                        }
+                    }
                     index = end + 1
                     continue
                 }
@@ -125,6 +139,10 @@ sealed class DomNode(val nodeName: String) {
     var parent: DomNode? = null
         private set
     val childNodes: MutableList<DomNode> = mutableListOf()
+    val previousSibling: DomNode?
+        get() = parent?.childNodes?.let { siblings -> siblings.getOrNull(siblings.indexOf(this) - 1) }
+    val nextSibling: DomNode?
+        get() = parent?.childNodes?.let { siblings -> siblings.getOrNull(siblings.indexOf(this) + 1) }
 
     fun appendChild(node: DomNode): DomNode {
         require(node !== this && !isAncestorOf(node)) { "DOM hierarchy request would create a cycle" }
@@ -162,11 +180,19 @@ sealed class DomNode(val nodeName: String) {
         return old
     }
 
-    val textContent: String
+    var textContent: String
         get() = when (this) {
             is DomText -> data
             is DomComment -> ""
             else -> childNodes.joinToString("") { it.textContent }
+        }
+        set(value) {
+            if (this is DomText) {
+                data = value
+            } else if (this !is DomComment) {
+                childNodes.toList().forEach { removeChild(it) }
+                if (value.isNotEmpty()) appendChild(DomText(value))
+            }
         }
 
     fun isAncestorOf(candidate: DomNode): Boolean {
@@ -219,7 +245,7 @@ class HtmlParser(
     private val maxNodes: Int = 100_000
 ) {
     private val voidTags = setOf("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr")
-    private val headTags = setOf("base", "link", "meta", "title", "style")
+    private val headTags = setOf("base", "link", "meta", "title", "style", "script")
     private val blockTags = setOf("address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul")
 
     fun parse(html: String): DomDocument {
@@ -241,6 +267,11 @@ class HtmlParser(
             require(nodeCount <= maxNodes) { "HTML node limit exceeded" }
             current().appendChild(node)
         }
+        fun appendHead(node: DomNode) {
+            nodeCount++
+            require(nodeCount <= maxNodes) { "HTML node limit exceeded" }
+            head.appendChild(node)
+        }
         fun close(tag: String) {
             val found = stack.indexOfLast { it.tagName == tag }
             if (found >= 0) repeat(stack.size - found) { stack.removeLast() }
@@ -251,7 +282,7 @@ class HtmlParser(
                 is HtmlToken.Doctype -> Unit
                 is HtmlToken.Comment -> append(document.createComment(token.value))
                 is HtmlToken.Text -> if (token.value.isNotEmpty()) {
-                    if (inHead && token.value.isBlank()) head.appendChild(document.createTextNode(token.value))
+                    if (inHead && token.value.isBlank()) appendHead(document.createTextNode(token.value))
                     else {
                         inHead = false
                         append(document.createTextNode(token.value))
@@ -266,8 +297,8 @@ class HtmlParser(
                     if (inHead && tag in headTags) {
                         val element = document.createElement(tag)
                         token.attributes.forEach(element::setAttribute)
-                        head.appendChild(element)
-                        if (tag == "title" || tag == "style") stack.addLast(element)
+                        appendHead(element)
+                        if (tag == "title" || tag == "style" || tag == "script") stack.addLast(element)
                         continue
                     }
                     inHead = false
@@ -362,7 +393,7 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
     }
 
     private fun specificityIfMatches(selector: String): CssSpecificity? {
-        if ('>' in selector) return null
+        if (hasUnsupportedSelectorSyntax(selector)) return null
         val parts = selector.trim().split(Regex("\\s+")).filter(String::isNotBlank)
         if (parts.isEmpty()) return null
         if (!matchesCompound(elementForRightmost(parts.last()), parts.last())) return null
@@ -378,6 +409,18 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
             val types = if (part.substringBefore('#').substringBefore('.').substringBefore('[').let { it.isNotBlank() && it != "*" }) 1 else 0
             CssSpecificity(total.ids + ids, total.classes + classes, total.types + types)
         }
+    }
+
+    private fun hasUnsupportedSelectorSyntax(selector: String): Boolean {
+        var inAttribute = false
+        for (character in selector) {
+            when (character) {
+                '[' -> inAttribute = true
+                ']' -> inAttribute = false
+                '>', '+', '~', ':' -> if (!inAttribute) return true
+            }
+        }
+        return inAttribute
     }
 
     private fun elementForRightmost(element: DomElement): DomElement = element
@@ -429,7 +472,11 @@ class DomEventTarget {
     }
 }
 
-class WebEventLoop(private val maxMicrotasksPerCheckpoint: Int = 10_000) {
+class WebEventLoop(
+    private val maxMicrotasksPerCheckpoint: Int = 10_000,
+    private val maxQueuedTasks: Int = 10_000,
+    private val ownerThread: Thread = Thread.currentThread()
+) {
     private data class Timer(val id: Long, val dueAt: Long, val order: Long, val callback: () -> Unit)
     private val tasks = ArrayDeque<() -> Unit>()
     private val microtasks = ArrayDeque<() -> Unit>()
@@ -439,22 +486,34 @@ class WebEventLoop(private val maxMicrotasksPerCheckpoint: Int = 10_000) {
     private var order = 0L
     private var closed = false
 
-    @Synchronized fun queueTask(task: () -> Unit) { check(!closed); tasks.addLast(task) }
-    @Synchronized fun queueMicrotask(task: () -> Unit) { check(!closed); microtasks.addLast(task) }
+    @Synchronized fun queueTask(task: () -> Unit) {
+        check(!closed)
+        check(tasks.size < maxQueuedTasks) { "Task queue limit exceeded" }
+        tasks.addLast(task)
+    }
+    @Synchronized fun queueMicrotask(task: () -> Unit) {
+        check(!closed)
+        check(microtasks.size < maxQueuedTasks) { "Microtask queue limit exceeded" }
+        microtasks.addLast(task)
+    }
     @Synchronized fun setTimeout(delayMs: Long, callback: () -> Unit): Long {
         check(!closed); require(delayMs >= 0)
+        check(timers.size < maxQueuedTasks) { "Timer queue limit exceeded" }
+        val dueAt = Math.addExact(nowMs, delayMs)
         val id = nextId++
-        timers += Timer(id, nowMs + delayMs, order++, callback)
+        timers += Timer(id, dueAt, order++, callback)
         return id
     }
     @Synchronized fun clearTimeout(id: Long) { timers.removeAll { it.id == id } }
     fun runNextTask(): Boolean {
+        check(Thread.currentThread() === ownerThread) { "Event loop must run on its owner thread" }
         val task = synchronized(this) { if (closed || tasks.isEmpty()) null else tasks.removeFirst() } ?: return false
         task()
         drainMicrotasks()
         return true
     }
     fun advanceTimeBy(deltaMs: Long) {
+        check(Thread.currentThread() === ownerThread) { "Event loop time must advance on its owner thread" }
         require(deltaMs >= 0)
         synchronized(this) {
             check(!closed)
@@ -505,6 +564,7 @@ object ResourceRequestValidator {
         if (request.accept.length > 256 || request.accept.any { it.isISOControl() }) return ResourceValidationError.INVALID_ACCEPT
         val uri = try { URI(request.destination) } catch (_: Exception) { return ResourceValidationError.INVALID_URL }
         if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) return ResourceValidationError.UNSAFE_SCHEME
+        if (uri.host.isNullOrBlank()) return ResourceValidationError.INVALID_URL
         if (uri.rawUserInfo != null) return ResourceValidationError.CREDENTIALS_FORBIDDEN
         return null
     }

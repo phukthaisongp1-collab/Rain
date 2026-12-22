@@ -104,6 +104,45 @@ class B4WebPlatformTest {
         loop.close()
     }
 
+    @Test fun scriptAndStyleContentsAreKeptAsInertRawText() {
+        val tokens = HtmlTokenizer().tokenize("<script>if (a < b) x()</script><style>.x { color: red }</style>")
+        assertEquals("if (a < b) x()", (tokens[1] as HtmlToken.Text).value)
+        assertTrue(tokens[2] is HtmlToken.EndTag)
+        assertEquals(".x { color: red }", (tokens[4] as HtmlToken.Text).value)
+    }
+
+    @Test fun domTextContentCanBeReplacedAndSiblingTraversalIsStable() {
+        val root = DomElement("div")
+        val first = DomElement("span")
+        val second = DomElement("b")
+        root.appendChild(first)
+        root.appendChild(second)
+        assertSame(first, second.previousSibling)
+        assertSame(second, first.nextSibling)
+        root.textContent = "replacement"
+        assertEquals("replacement", root.textContent)
+        assertTrue(root.childNodes.single() is DomText)
+    }
+
+    @Test fun eventLoopEnforcesMicrotaskCheckpointLimit() {
+        val loop = WebEventLoop(maxMicrotasksPerCheckpoint = 2)
+        loop.queueTask {
+            loop.queueMicrotask { }
+            loop.queueMicrotask { }
+            loop.queueMicrotask { }
+        }
+        try {
+            loop.runNextTask()
+            fail("Expected microtask checkpoint limit")
+        } catch (_: IllegalStateException) { }
+        loop.close()
+    }
+
+    @Test fun resourceRequestsRequireAnAbsoluteNetworkHost() {
+        val invalid = ResourceRequest("r2", 7L, "https:/missing-host", ResourceKind.IMAGE)
+        assertEquals(ResourceValidationError.INVALID_URL, ResourceRequestValidator.validate(invalid, 7L))
+    }
+
     @Test fun resourceRequestsRejectUnsafeSchemesStaleGenerationsAndCredentials() {
         fun request(url: String, generation: Long = 7L) =
             ResourceRequest("r1", generation, url, ResourceKind.IMAGE)
