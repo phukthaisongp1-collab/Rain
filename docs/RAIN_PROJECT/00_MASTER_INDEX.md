@@ -11,7 +11,7 @@
 
 ## Current project checkpoint — 2026-12-21
 
-**RAIN Browser development is ACTIVE.** B3 Engine & Android Runtime Foundation is closed; continue with B4 — Web Platform Foundation, using the current checkpoint in [09_STATUS.md](09_STATUS.md) §35 and [04_BROWSER.md](04_BROWSER.md) §23. This is a continuation of the existing project, not a restart. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
+**RAIN Browser development is ACTIVE.** B3 Engine & Android Runtime Foundation is closed; continue with B4 — Web Platform Foundation, using the current checkpoint in [09_STATUS.md](09_STATUS.md) §36 and [04_BROWSER.md](04_BROWSER.md) §23. The revised B4–B14 dependency order is canonical in [04_BROWSER.md](04_BROWSER.md) §7; completed B0–B3 remain closed and are not restarted. This is a continuation of the existing project, not a restart. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
 
 ## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
 
