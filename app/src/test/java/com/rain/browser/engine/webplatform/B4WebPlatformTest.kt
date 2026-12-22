@@ -25,6 +25,17 @@ class B4WebPlatformTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun tokenizerKeepsFirstDuplicateAttributeAndDecodesUnquotedAndNumericValues() {
+        val tokens = HtmlTokenizer().tokenize("<DIV ID='first' id='second' data=plain face='&#x1F600;'><!--unfinished")
+        val start = tokens.first() as HtmlToken.StartTag
+
+        assertEquals("div", start.name)
+        assertEquals("first", start.attributes["id"])
+        assertEquals("plain", start.attributes["data"])
+        assertEquals("😀", start.attributes["face"])
+        assertEquals("unfinished", (tokens.last() as HtmlToken.Comment).value)
+    }
+
     @Test fun parserBuildsImpliedDocumentAndRecoversBasicParagraphNesting() {
         val document = HtmlParser().parse("<title>Demo</title><p id='first'>A &amp; B<p class='second'>C")
         assertNotNull(document.documentElement)
