@@ -40,14 +40,14 @@ Tree construction scope:
 
 Node types: Document, Element, Text and Comment.  
 Supported operations: parent/child/sibling traversal, append/insert/remove/replace, textContent, attributes, getElementById, getElementsByTagName, simple class lookup, and documentElement/body accessors.  
-Events: add/remove listener, once listeners, dispatch, bubbling and cancellation. Capture phase, composed/shadow events, slots, shadow DOM, custom elements, ranges, mutation observers and full WebIDL reflection are excluded.
+EventTarget contract: add/remove listener, once listeners, dispatch and cancellation. DOM node-to-node bubbling/capture, composed/shadow events, slots, shadow DOM, custom elements, ranges, mutation observers and full WebIDL reflection are excluded.
 
 ## 4. CSS parser, selector matching and cascade
 
 Supported rules:
 - Qualified rules with comma-separated selectors and declaration blocks.
 - Declarations with property/value parsing, whitespace, comments and !important.
-- Simple selectors: universal, type, ID, class, attribute presence, attribute equals, descendant and child combinators.
+- Simple selectors: universal, type, ID, class, attribute presence, attribute equals, descendant combinator only; child/sibling combinators are rejected.
 - Specificity for supported selectors and source-order tie breaking.
 - Inheritance for color, font-family, font-size, font-style, font-weight, line-height, text-align and visibility.
 - Computed style values are normalized strings; no layout-dependent or used-value calculation.

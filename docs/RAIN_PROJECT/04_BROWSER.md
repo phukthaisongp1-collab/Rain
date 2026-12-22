@@ -1058,3 +1058,10 @@ The existing Signed Release Verification workflow uploaded its normal `rain-sign
 ### 22.4 Main-only integration disposition
 
 The B3 integration commit added 48 files (+7,532 lines, 0 deletions) while preserving the current Compose/Hilt app shell, updater/FileProvider, Core contracts and release-signing configuration. PR #124 and #116 were closed as **Closed / Not merged** after their required B3 deltas were ported; their branches were preserved. No new branch, PR merge, force-push, reset or branch deletion was performed.
+
+
+## 23. B4 Web Platform Foundation — implementation checkpoint
+
+B4 execution was authorized by the Owner on 2026-12-22. The approved bounded support matrix is maintained in [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md). Implementation is being developed directly on `main` in the existing `:app` module without adding dependencies, changing the manifest, changing B3 IPC contracts or integrating INSEE native binaries.
+
+The first implementation slice introduces pure-Kotlin HTML tokenization/tree construction, DOM primitives, CSS parsing/cascade subset, deterministic task/microtask/timer scheduling, Web API façade contracts and inert resource-request validation. This is an implementation-in-progress checkpoint only; it is not B4 acceptance. Unsupported parser/CSS/API behavior remains outside the declared profile. B4 still requires regression suites, Emulator integration evidence and exact-commit acceptance before closure.

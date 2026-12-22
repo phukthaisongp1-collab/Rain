@@ -1050,3 +1050,16 @@ Signed Release Verification workflow เดิมสร้าง Actions artifac
 - B4 ถูกปลดล็อกจาก B3 Phase Validation แล้ว แต่ยังไม่เริ่ม.
 - Physical N4/N6/N9 ยังคง OPEN / NOT RUN และต้องทดสอบใน B14 Final Integrated Acceptance; N5 production SINGTO backend remains B6.
 - B6 และ Product Acceptance ยังไม่ผ่าน.
+
+
+## 33. B4 Web Platform Foundation — execution checkpoint (2026-12-22)
+
+- Owner authorized completion of B4 within the existing project constraints.
+- B4 support profile: `docs/modules/browser/B4_FOUNDATION_PROFILE.md`.
+- Profile documentation commit: `aed7f43b4f95615aaf511a3a3613bc7032584431`.
+- Initial Kotlin foundation commit: `63884e84083434fd4115d28173c17e8e1973a859`.
+- Initial selector/test correction commit: `83308253601403ed65c15a2c5064caa00556bd5c`.
+- Current implementation includes bounded HTML tokenization and basic document tree construction, DOM node/attribute/mutation/query primitives, CSS rule/declaration parsing and bounded selector/cascade calculation, target-level EventTarget contract, deterministic task/microtask/timer scheduler, Window/Console façade, and inert resource request validation.
+- Current Android Build workflow run `50957149863` is running on exact source SHA `83308253601403ed65c15a2c5064caa00556bd5c`; result not yet known.
+- B4 status: **IN PROGRESS / NOT ACCEPTED**. Parser differential coverage, full profile regression, Android 16 Emulator B4 integration evidence and acceptance review remain outstanding.
+- No INSEE binary was integrated or packaged. No new dependency, manifest, Core contract, Renderer B3 IPC, Signing, Keystore or Release workflow change was made. No APK was transferred or published.
