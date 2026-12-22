@@ -1077,7 +1077,7 @@ The detailed source audit corrected DOM sibling-move index handling, immutable c
 **Latest exact-main validation snapshot (2026-12-22):**
 - Source/test head: `6e8766bca9981c32c54dad3aa105f707d8a3db4e`.
 - Android Build Run [51058010945](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010945): SUCCESS, including lint/build, unit tests, Android 16 instrumentation and install/launch smoke.
-- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939): IN_PROGRESS at the latest query; signed APK build was running, signature and metadata checks had not yet completed. Do not report signed verification PASS until terminal success is observed.
+- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939): SUCCESS. Signed APK build, signature and application identity/version metadata checks passed; GitHub Release preparation/publication steps were skipped. The existing workflow uploaded its normal signed APK Actions artifact, which remains restricted and must not be downloaded, distributed or transferred without separate Owner approval.
 - B4 remains **IN PROGRESS / NOT ACCEPTED**. The passing Android Build is necessary evidence, not a substitute for a criterion-by-criterion Support Profile v2 Acceptance Matrix, parser/corpus gap review and exact-SHA Emulator evidence record.
 
 ### B4 DOM EventTarget scope amendment — Owner-approved 2026-12-22
