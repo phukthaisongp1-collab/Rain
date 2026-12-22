@@ -7,19 +7,17 @@ Core เป็นชั้นกลางสำหรับ contracts, module re
 ## 2. Architecture
 
 ```text
-:app  (Composition Root)
+:app  (Composition Root; current single Gradle module)
  |
- +-- :core  (Contracts / Registry / Event Bus)
-       |
-       +-- Browser Module
-       +-- Downloader Module
-       +-- Player Module
-       +-- Offline Module
-       +-- Translate Module (future)
-       +-- TTS Module (future)
+ +-- Core packages
+ |     Contracts / Registry / Event Bus / shared policies
+ |
+ +-- Feature packages
+       Browser / Downloader / Player / Offline
+       Translate (future) / TTS (future)
 ```
 
-ภาพนี้อธิบาย dependency ผ่าน contracts เท่านั้น Feature modules ไม่เรียกกันโดยตรง และ Core ไม่เก็บรายชื่อ modules แบบ hard-coded
+ภาพนี้แสดง logical/package boundaries ภายใน Gradle module ปัจจุบัน ไม่ได้หมายความว่ามี Gradle subproject `:core` หรือแยก Feature Gradle modules แล้ว การแยกเป็น Gradle module ต่อ Feature ทำได้ภายหลังเมื่อขอบเขตและชื่อคงที่ โดยต้องไม่เปลี่ยน ownership/dependency rules. Feature modules ไม่เรียกกันโดยตรง และ Core ไม่เก็บรายชื่อ modules แบบ hard-coded
 
 ## 3. ข้อกำหนดหลัก
 
@@ -42,13 +40,13 @@ Kotlin, Jetpack Compose, Gradle, Hilt + KSP, Coroutines/Flow, Room, DataStore, J
 
 ## 6. สถานะงาน Core
 
-S1–S9 และ Debug modules A–D มีรายงานว่าเสร็จในสายงาน Core build/integration แต่ PR #105 (`feature/core-build`) และ PR #106 (`integration/core-s1-s9`) ยังเป็น Draft / Unmerged ตาม snapshot เอกสารนี้ จึงห้ามกล่าวว่า merge เข้า main แล้ว
+Core S1–S9 implementation/integration ถูกนำเข้า `main` เป็นส่วนหนึ่งของ B3 main integration บน commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` ตามหลักฐานใน `04_BROWSER.md` §22 และ `09_STATUS.md` §32. สถานะนี้หมายถึง Core foundation ที่จำเป็นสำหรับการพัฒนา Feature modules พร้อมใช้งานในสถาปัตยกรรมปัจจุบัน ไม่ได้หมายความว่าทุก future capability หรือทุก Feature integration เสร็จแล้ว
 
-Debug modules A–D ใช้ทดสอบ registration, lifecycle และ failure isolation เท่านั้น ไม่ใช่ Feature จริงและต้องไม่อยู่ใน Release build
+Debug modules A–D เป็น test scaffolding สำหรับ registration, lifecycle และ failure isolation เท่านั้น ไม่ใช่ Feature จริง และต้องไม่อยู่ใน Release build.
 
 ## 7. หลักฐานและข้อจำกัด
 
-สถานะ DONE ต้องตรวจ commit และ CI ของ exact head อีกครั้งก่อนใช้อ้างอิงการรวมงานจริง PR #105/#106 และ branch history เป็นแหล่งหลักฐาน ไม่ใช่ main baseline
+เมื่อรายงาน Core ว่า integrated ให้ยึด exact main commit และ CI evidence ใน `09_STATUS.md` §32; ห้ามใช้ snapshot เก่าที่ระบุว่า PR #105/#106 ยัง unmerged. Core ยังคงเป็น logical/package boundary ภายใน Gradle module เดียวตามแผนปัจจุบัน ไม่ใช่การยืนยันว่ามี Gradle subproject `:core` แยกออกมาแล้ว.
 
 ## 8. เกณฑ์ตรวจรับ Core
 
@@ -77,14 +75,13 @@ Debug modules A–D ใช้ทดสอบ registration, lifecycle และ f
 | S8 | Test module C for failure isolation and module D for registration without changing Core |
 | S9 | Integrated acceptance and Core boundary verification |
 
-รายงานเดิมระบุ S1–S9 ว่า DONE บน Core feature/integration branches; PR #105/#106 ยัง Draft/Unmerged ดังนั้นสถานะนี้เป็น branch-level completion ไม่ใช่ main integration
+S1–S9 เป็น Core foundation ที่ integrate เข้า `main` แล้วตาม exact main integration commit และ evidence ที่อ้างใน §6; การเปลี่ยนแผน Browser ไม่เปิด Core stages ซ้ำ
 
 ## 10. Source lineage
 
-- Main baseline / work order: `docs/CORE_PLAN.md`, `docs/WORK_ORDER_5.md`
-- Core build branch: `feature/core-build` / PR #105
-- Core integration branch: `integration/core-s1-s9` / PR #106
-- ใช้ branch/PR/CI exact head เป็นหลักฐานเมื่อจะยืนยันผล ไม่คัดลอก status snapshot เก่ามาใช้เป็นสถานะสด
+- Core S1–S9 main integration: commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`; see `04_BROWSER.md` §22 and `09_STATUS.md` §32 for exact evidence.
+- PR #105 / #106 and their branches are historical implementation lineage, not the current integration baseline.
+- ใช้ `main` exact commit และ CI evidence ล่าสุดเป็นหลักฐานสถานะ; ห้ามคัดลอก snapshot branch/PR เก่ามารายงานเป็นสถานะปัจจุบัน
 
 
 ## 11. B2 typed capability contract review boundary
