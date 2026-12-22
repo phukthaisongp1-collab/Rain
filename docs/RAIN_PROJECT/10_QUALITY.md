@@ -555,12 +555,14 @@ For each test or gate, retain:
 |---|---|---|---|
 | INSEE / B3-N4 | Native build/link, symbols, ABI and harness compile | Device ABI/API and diagnostic invocation preparation | Actual JSAPI initialization/evaluation/teardown and required crash/root-cause probes |
 | SINGTO / B3-N6 | Native build/link and static ELF/dependency checks | Device capability and approved test invocation | Android render/readback/PFD, lifecycle and output correctness |
-| B4 Web Platform | Parser/DOM/CSS/JS host tests and differential corpus | Supported diagnostics | Android integration and device-dependent APIs/input/text behavior |
+| B4 Web Platform | Parser/DOM/CSS/scheduler/resource host tests and differential corpus | Supported diagnostics | Android integration and device-dependent APIs/input/text behavior |
 | B5 Rendering | Deterministic layout/scene tests and image comparison | Capture/run supported diagnostics | Actual Android pixel/render/readback, Thai fonts, viewport, scrolling and input |
-| B7 Network | Protocol/parser/security unit tests | Device network diagnostics | Real navigation, TLS, redirects, origin/CORS and process-isolation behavior |
-| B8–B9 Media | Candidate, provenance, dedup, stale-handle and confirmation negative tests | Device setup/diagnostics | Background-only detection and explicit user selection/confirmation |
-| B10 Downloader | Queue, range, retry, cancellation, staging, hash and corruption tests | Device storage/network diagnostics | Real transfer, resume, process death, storage failure and validated output |
-| B11 UI | Unit/build checks and supported UI automation | Device logs/capture preparation | Touch, keyboard, tabs, menus, settings, accessibility and Thai input |
+| B6 Production Rendering / Native Readiness | SINGTO production build/link, ABI/dependency/security, host and Emulator readback/PFD tests | Supported diagnostics only; no unapproved binary transfer | N4/N6/N9 physical runtime cases remain deferred to B14 |
+| B7 Browser Host / Network | Protocol/parser/security and navigation lifecycle tests | Device network diagnostics | Real navigation, TLS, redirects, origin policy and process-isolation behavior |
+| B8 Browser UI | Unit/build checks and supported UI automation | Device logs/capture preparation | Touch, keyboard, tabs, menus, settings, accessibility and Thai input |
+| B9 Background Media Observation | Observation, provenance, source-handle and fail-closed tests | Device setup/diagnostics | Background-only detection must not interrupt browsing or enqueue downloads |
+| B10 Candidate Review / Selection | Candidate aggregation, dedup, stale-handle, authorization and explicit-confirmation negative tests | Device setup/diagnostics | No task before explicit user confirmation |
+| B11 Downloader Engine | Queue, direct transfer, range, retry, cancellation, staging, hash and corruption tests; HLS/manifest excluded | Device storage/network diagnostics | Real transfer, resume, process death, storage failure and validated output |
 | B12 Player/Offline | Contract, lease, ownership, retention and repository tests | Device diagnostics | Playback, explicit save, retention/cleanup and lifecycle integration |
 | B13–B14 | Full regression/security/fuzz/performance CI matrix | On-device stress/diagnostics | Required physical-device stability, security, performance and end-to-end product acceptance |
 
