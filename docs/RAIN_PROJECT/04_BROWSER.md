@@ -896,7 +896,7 @@ This section defines how B3–B14 are executed under the Owner's single-Android-
 - A remote compile/link result is CI evidence only. It does not prove Android loading, JNI behavior, process lifecycle, rendering, network behavior or product acceptance.
 - Any remote-built executable/library needed on the phone requires a separately approved, license-compliant delivery path and SHA-256/integrity verification. No public or private artifact upload is implicitly approved.
 - If a mandatory test cannot be run, record BLOCKED / NOT RUN, exact blocker, missing prerequisite and retained gate. Do not substitute a weaker test or claim completion.
-- Preserve all existing B6 N4/N6/N9 Native Gates and physical-device acceptance requirements.
+- Preserve N4/N6/N9 as mandatory physical-device gates deferred to B14; B6 owns SINGTO production readiness and does not move those physical tests earlier.
 
 ### 18.2 Phase-specific execution mapping — aligned with Roadmap §7
 
@@ -955,7 +955,7 @@ Historical pause snapshot. It is superseded by the Owner-approved deferred-devic
 - Standalone N6 Diagnostic is available through PR #115, latest head `29b7e9901c9b5a4cc3af6a2d622b469e9a92972c`.
 - CI #48 (`49186420826`) passed and produced artifact `singto-n6-device-test-apks` (artifact ID `16706064533`; ZIP SHA-256 `e25e7a499edc4d563edcc5de78d05fed4cf890004f0bb640436b061d984e1630`).
 - The latest diagnostic UI visibility fix is build-verified only. Its behavior and renderer readback have **not** yet been verified on the TECNO LK7.
-- B3 N6 physical-device acceptance remains **OPEN / NOT RUN** until B14 Final Integrated Acceptance. Under §20 cadence, B4 was blocked only until B3 Phase Validation passed; after §22, B4 is unblocked but not started. B6 remains blocked by N4/N5/N6/N9 until final integrated evidence passes.
+- B3 N6 physical-device acceptance remains **OPEN / NOT RUN** until B14 Final Integrated Acceptance. This is a historical pause snapshot; its old B6 dependency wording is superseded by current §§7, 9, 22 and 36.
 
 On resume, first re-check PR #115 and artifact availability, then test only the CI #48 diagnostic APK and record evidence. Preserve PR #114 and #115 as Draft / Open / Unmerged; do not change PR #113. All existing device, signing, release, history and security constraints remain in force. See [09_STATUS.md §19](09_STATUS.md) for the complete checkpoint and evidence boundary.
 
@@ -1053,7 +1053,7 @@ All five workflows below completed successfully on the same source SHA:
 - N5 (SINGTO ARM64 production rendering-backend build, dependency, feature and license closure) remains a separate B6 production-readiness gate.
 - SINGTO v0 delivered here is the Kotlin CPU software rasterizer test backend, not the production native rendering backend.
 - INSEE native build/JNI compile and standalone Emulator harness are validated; INSEE is not packaged into the RAIN APK and is not loaded by the production app.
-- B4 is unblocked by this Phase Validation result but has not started. B6 remains blocked until its production-directed Native Gates pass.
+- B4 was unblocked by this Phase Validation result. Under current §7, B6 validates SINGTO production readiness on CI/host/Emulator; N4/N6/N9 physical-device acceptance remains deferred to B14. INSEE License/Provenance remains an independent hard gate.
 
 ### 22.3 License, artifact and release boundary
 
