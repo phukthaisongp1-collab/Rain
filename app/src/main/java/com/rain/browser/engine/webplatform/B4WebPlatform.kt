@@ -17,6 +17,15 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
     fun tokenize(input: String): List<HtmlToken> {
         require(input.length <= maxInputLength) { "HTML input exceeds configured limit" }
         val tokens = ArrayList<HtmlToken>()
+        fun appendText(value: String) {
+            if (value.isEmpty()) return
+            val previous = tokens.lastOrNull()
+            if (previous is HtmlToken.Text) {
+                tokens[tokens.lastIndex] = HtmlToken.Text(previous.value + value)
+            } else {
+                tokens += HtmlToken.Text(value)
+            }
+        }
         var index = 0
         while (index < input.length) {
             if (input.startsWith("<!--", index)) {
@@ -39,7 +48,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
             ) {
                 val end = findTagEnd(input, index + 1)
                 if (end < 0) {
-                    tokens += HtmlToken.Text(input.substring(index))
+                    appendText(input.substring(index))
                     break
                 }
                 val raw = input.substring(index + 1, end)
@@ -55,11 +64,11 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                         if (!selfClosing && name in setOf("script", "style")) {
                             val closeMatch = Regex("</" + name + "\\s*>", RegexOption.IGNORE_CASE).find(input, end + 1)
                             if (closeMatch == null) {
-                                if (end + 1 < input.length) tokens += HtmlToken.Text(input.substring(end + 1))
+                                if (end + 1 < input.length) appendText(input.substring(end + 1))
                                 break
                             }
                             if (closeMatch.range.first > end + 1)
-                                tokens += HtmlToken.Text(input.substring(end + 1, closeMatch.range.first))
+                                appendText(input.substring(end + 1, closeMatch.range.first))
                             tokens += HtmlToken.EndTag(name)
                             index = closeMatch.range.last + 1
                             continue
@@ -70,7 +79,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                 }
             }
             val next = input.indexOf('<', index + 1).let { if (it < 0) input.length else it }
-            tokens += HtmlToken.Text(decodeEntities(input.substring(index, next)))
+            appendText(decodeEntities(input.substring(index, next)))
             index = next
         }
         return tokens
