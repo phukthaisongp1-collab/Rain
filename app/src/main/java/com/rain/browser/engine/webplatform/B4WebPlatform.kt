@@ -61,14 +61,15 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
                     if (closing) tokens += HtmlToken.EndTag(name)
                     else {
                         tokens += HtmlToken.StartTag(name, parseAttributes(content.drop(name.length)), selfClosing)
-                        if (!selfClosing && name in setOf("script", "style")) {
+                        if (!selfClosing && name in setOf("script", "style", "title", "textarea")) {
                             val closeMatch = Regex("</" + name + "\\s*>", RegexOption.IGNORE_CASE).find(input, end + 1)
-                            if (closeMatch == null) {
-                                if (end + 1 < input.length) appendText(input.substring(end + 1))
-                                break
+                            val rawText = if (closeMatch == null) input.substring(end + 1)
+                                else input.substring(end + 1, closeMatch.range.first)
+                            if (rawText.isNotEmpty()) {
+                                val textValue = if (name == "title" || name == "textarea") decodeEntities(rawText) else rawText
+                                appendText(textValue)
                             }
-                            if (closeMatch.range.first > end + 1)
-                                appendText(input.substring(end + 1, closeMatch.range.first))
+                            if (closeMatch == null) break
                             tokens += HtmlToken.EndTag(name)
                             index = closeMatch.range.last + 1
                             continue
