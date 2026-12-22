@@ -16,7 +16,9 @@ class B4WebPlatformTest {
     }
 
     @Test fun tokenizerRecoversFromUnterminatedTagAndEnforcesInputLimit() {
-        assertEquals("plain <div", (HtmlTokenizer().tokenize("plain <div").single() as HtmlToken.Text).value)
+        val tokenizer = HtmlTokenizer()
+        assertEquals("plain <div", (tokenizer.tokenize("plain <div").single() as HtmlToken.Text).value)
+        assertEquals("</section", (tokenizer.tokenize("</section").single() as HtmlToken.Text).value)
         try {
             HtmlTokenizer(maxInputLength = 3).tokenize("1234")
             fail("Expected bounded-input rejection")
