@@ -112,6 +112,11 @@ class B4WebPlatformTest {
             HtmlParser(maxNodes = 3).parse("<p>node</p>")
             fail("Expected parser node-budget rejection")
         } catch (_: IllegalArgumentException) { }
+
+        try {
+            HtmlParser(maxNodes = 2)
+            fail("Expected invalid parser node-budget rejection")
+        } catch (_: IllegalArgumentException) { }
     }
 
     @Test fun domMaintainsParentLinksAndRejectsCycles() {
