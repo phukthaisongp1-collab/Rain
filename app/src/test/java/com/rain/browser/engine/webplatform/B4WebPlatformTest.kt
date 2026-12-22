@@ -443,7 +443,7 @@ class B4WebPlatformTest {
         assertEquals(
             ResourceValidationError.INVALID_ACCEPT,
             ResourceRequestValidator.validate(
-                ResourceRequest("r1", 7L, "https://example.com", ResourceKind.IMAGE, "image/png\\nInjected"), 7L
+                ResourceRequest("r1", 7L, "https://example.com", ResourceKind.IMAGE, "image/png\nInjected"), 7L
             )
         )
         assertEquals(
