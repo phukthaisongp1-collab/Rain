@@ -263,6 +263,12 @@ class B4WebPlatformTest {
         assertEquals("2", style["z-index"])
         assertNull("outline is outside the B4 supported property profile", style["outline"])
         assertEquals("block", style["display"])
+
+        val nonEmptyAttributeElement = document.createElement("p")
+        nonEmptyAttributeElement.setAttribute("data-empty", "not-empty")
+        document.appendChild(nonEmptyAttributeElement)
+        val nonEmptyStyle = CssStyleEngine().compute(nonEmptyAttributeElement, rules)
+        assertNull("[data-empty=\"\"] must not match a non-empty attribute value", nonEmptyStyle["border-style"])
     }
 
     @Test fun cssImportantDeclarationsOutrankSpecificityAndLaterRulesWinTies() {
