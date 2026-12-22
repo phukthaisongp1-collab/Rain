@@ -486,19 +486,24 @@ class WebEventLoop(
     private var order = 0L
     private var closed = false
 
+    init {
+        require(maxMicrotasksPerCheckpoint > 0)
+        require(maxQueuedTasks > 0)
+    }
+
     @Synchronized fun queueTask(task: () -> Unit) {
         check(!closed)
-        check(tasks.size < maxQueuedTasks) { "Task queue limit exceeded" }
+        check(tasks.size + microtasks.size + timers.size < maxQueuedTasks) { "Task queue limit exceeded" }
         tasks.addLast(task)
     }
     @Synchronized fun queueMicrotask(task: () -> Unit) {
         check(!closed)
-        check(microtasks.size < maxQueuedTasks) { "Microtask queue limit exceeded" }
+        check(tasks.size + microtasks.size + timers.size < maxQueuedTasks) { "Microtask queue limit exceeded" }
         microtasks.addLast(task)
     }
     @Synchronized fun setTimeout(delayMs: Long, callback: () -> Unit): Long {
         check(!closed); require(delayMs >= 0)
-        check(timers.size < maxQueuedTasks) { "Timer queue limit exceeded" }
+        check(tasks.size + microtasks.size + timers.size < maxQueuedTasks) { "Timer queue limit exceeded" }
         val dueAt = Math.addExact(nowMs, delayMs)
         val id = nextId++
         timers += Timer(id, dueAt, order++, callback)
@@ -517,9 +522,10 @@ class WebEventLoop(
         require(deltaMs >= 0)
         synchronized(this) {
             check(!closed)
-            nowMs += deltaMs
-            timers.filter { it.dueAt <= nowMs }.sortedWith(compareBy<Timer> { it.dueAt }.thenBy { it.order })
-                .forEach { tasks.addLast(it.callback) }
+            nowMs = Math.addExact(nowMs, deltaMs)
+            val dueTimers = timers.filter { it.dueAt <= nowMs }
+                .sortedWith(compareBy<Timer> { it.dueAt }.thenBy { it.order })
+            dueTimers.forEach { tasks.addLast(it.callback) }
             timers.removeAll { it.dueAt <= nowMs }
         }
     }
@@ -567,5 +573,99 @@ object ResourceRequestValidator {
         if (uri.host.isNullOrBlank()) return ResourceValidationError.INVALID_URL
         if (uri.rawUserInfo != null) return ResourceValidationError.CREDENTIALS_FORBIDDEN
         return null
+    }
+}
+
+data class ResourceResponse(
+    val requestId: String,
+    val documentGeneration: Long,
+    val statusCode: Int,
+    val mimeType: String,
+    val contentLength: Long,
+    val opaqueBodyHandle: String? = null
+)
+enum class ResourceResponseValidationError {
+    REQUEST_MISMATCH, INVALID_GENERATION, INVALID_STATUS, INVALID_MIME_TYPE,
+    INVALID_CONTENT_LENGTH, INVALID_BODY_HANDLE
+}
+object ResourceResponseValidator {
+    const val MAX_CONTENT_LENGTH = 1_073_741_824L
+
+    fun validate(
+        request: ResourceRequest,
+        response: ResourceResponse,
+        currentGeneration: Long
+    ): ResourceResponseValidationError? {
+        if (response.requestId != request.requestId) return ResourceResponseValidationError.REQUEST_MISMATCH
+        if (response.documentGeneration <= 0 ||
+            response.documentGeneration != request.documentGeneration ||
+            response.documentGeneration != currentGeneration
+        ) return ResourceResponseValidationError.INVALID_GENERATION
+        if (response.statusCode !in 100..599) return ResourceResponseValidationError.INVALID_STATUS
+        if (response.mimeType.length !in 1..128 ||
+            !response.mimeType.matches(Regex("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+"))
+        ) return ResourceResponseValidationError.INVALID_MIME_TYPE
+        if (response.contentLength !in 0..MAX_CONTENT_LENGTH) {
+            return ResourceResponseValidationError.INVALID_CONTENT_LENGTH
+        }
+        val handle = response.opaqueBodyHandle
+        if (handle != null && (handle.isBlank() || handle.length > 128 || handle.any { it.isISOControl() })) {
+            return ResourceResponseValidationError.INVALID_BODY_HANDLE
+        }
+        return null
+    }
+}
+
+class WebPlatformSession(
+    val documentGeneration: Long,
+    private val htmlParser: HtmlParser = HtmlParser(),
+    private val cssParser: CssParser = CssParser(),
+    private val styleEngine: CssStyleEngine = CssStyleEngine()
+) : AutoCloseable {
+    private var closed = false
+    var document: DomDocument? = null
+        private set
+    val eventLoop = WebEventLoop()
+
+    init { require(documentGeneration > 0) }
+
+    fun parseDocument(markup: String): DomDocument {
+        check(!closed) { "Web Platform session is closed" }
+        return htmlParser.parse(markup).also { document = it }
+    }
+
+    fun parseStylesheet(source: String): List<CssRule> {
+        check(!closed) { "Web Platform session is closed" }
+        return cssParser.parse(source)
+    }
+
+    fun computeStyle(
+        element: DomElement,
+        rules: List<CssRule>,
+        parentStyle: Map<String, String> = emptyMap()
+    ): Map<String, String> {
+        check(!closed) { "Web Platform session is closed" }
+        return styleEngine.compute(element, rules, parentStyle)
+    }
+
+    fun validateResourceRequest(request: ResourceRequest): ResourceValidationError? {
+        check(!closed) { "Web Platform session is closed" }
+        return ResourceRequestValidator.validate(request, documentGeneration)
+    }
+
+    fun validateResourceResponse(
+        request: ResourceRequest,
+        response: ResourceResponse
+    ): ResourceResponseValidationError? {
+        check(!closed) { "Web Platform session is closed" }
+        return ResourceResponseValidator.validate(request, response, documentGeneration)
+    }
+
+    override fun close() {
+        if (!closed) {
+            closed = true
+            eventLoop.close()
+            document = null
+        }
     }
 }

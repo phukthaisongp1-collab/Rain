@@ -9,13 +9,14 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class B4WebPlatformInstrumentationTest {
     @Test fun androidRuntimeExecutesDeclaredWebPlatformFoundation() {
-        val document = HtmlParser().parse("<title>Emulator</title><main><p id='status'>ready</p></main>")
+        val session = WebPlatformSession(1L)
+        val document = session.parseDocument("<title>Emulator</title><main><p id='status'>ready</p></main>")
         assertNotNull(document.documentElement)
         assertEquals("Emulator", document.head?.textContent)
         assertEquals("ready", document.getElementById("status")?.textContent)
 
-        val rules = CssParser().parse("main p { color: green } #status { display: block }")
-        val style = CssStyleEngine().compute(document.getElementById("status")!!, rules)
+        val rules = session.parseStylesheet("main p { color: green } #status { display: block }")
+        val style = session.computeStyle(document.getElementById("status")!!, rules)
         assertEquals("green", style["color"])
         assertEquals("block", style["display"])
 
@@ -28,5 +29,6 @@ class B4WebPlatformInstrumentationTest {
         loop.runNextTask()
         assertEquals(listOf("task", "microtask"), order)
         loop.close()
+        session.close()
     }
 }

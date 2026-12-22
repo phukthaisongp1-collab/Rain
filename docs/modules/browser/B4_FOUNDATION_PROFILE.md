@@ -50,7 +50,7 @@ Supported rules:
 - Simple selectors: universal, type, ID, class, attribute presence, attribute equals, descendant combinator only; child/sibling combinators are rejected.
 - Specificity for supported selectors and source-order tie breaking.
 - Inheritance for color, font-family, font-size, font-style, font-weight, line-height, text-align and visibility.
-- Computed style values are normalized strings; no layout-dependent or used-value calculation.
+- Computed style values preserve trimmed declaration tokens as strings; no CSS value normalization, layout-dependent or used-value calculation.
 
 Supported properties:
 - color, background-color, opacity, display, visibility, position, top, right, bottom, left, width, height, min-width, min-height, max-width, max-height, margin and side margins, padding and side paddings, border and side border color/width/style, font-family, font-size, font-style, font-weight, line-height, text-align, text-decoration, white-space, overflow, z-index.
@@ -67,8 +67,9 @@ Explicitly excluded: @import, @font-face, @media, @supports, @keyframes, animati
 
 ## 6. Resource interfaces
 
-- Define typed, bounded resource request/response contracts for future Renderer ↔ Host broker integration.
+- Define typed, bounded resource request/response metadata contracts for future Renderer ↔ Host broker integration.
 - B4 interfaces are inert contracts only; no network or filesystem provider is implemented.
+- Response metadata is correlated to request ID and document generation, with bounded status, MIME type, content length and optional opaque body handle; no response body transport is implemented.
 - Requests contain resource kind, opaque request ID, document generation, destination URL string and bounded accept metadata only.
 - Reject unsafe schemes, malformed/oversized URLs, stale generations, unsupported resource kinds and all caller-supplied headers/credentials.
 - No response body transport is added to the B3 control-plane envelope; any future streaming transport requires a separately approved protocol change.

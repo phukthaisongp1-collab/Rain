@@ -143,6 +143,32 @@ class B4WebPlatformTest {
         assertEquals(ResourceValidationError.INVALID_URL, ResourceRequestValidator.validate(invalid, 7L))
     }
 
+    @Test fun resourceResponsesAreBoundToRequestAndGeneration() {
+        val request = ResourceRequest("request-1", 9L, "https://example.com/image.png", ResourceKind.IMAGE)
+        val valid = ResourceResponse("request-1", 9L, 200, "image/png", 1024L, "opaque-1")
+        assertNull(ResourceResponseValidator.validate(request, valid, 9L))
+        assertEquals(ResourceResponseValidationError.REQUEST_MISMATCH,
+            ResourceResponseValidator.validate(request, valid.copy(requestId = "other"), 9L))
+        assertEquals(ResourceResponseValidationError.INVALID_GENERATION,
+            ResourceResponseValidator.validate(request, valid.copy(documentGeneration = 8L), 9L))
+        assertEquals(ResourceResponseValidationError.INVALID_MIME_TYPE,
+            ResourceResponseValidator.validate(request, valid.copy(mimeType = "text/html\\nInjected"), 9L))
+    }
+
+    @Test fun webPlatformSessionOwnsDocumentAndTearsDownScheduler() {
+        val session = WebPlatformSession(11L)
+        val document = session.parseDocument("<main><p id='x'>ok</p></main>")
+        val rules = session.parseStylesheet("p { color: blue }")
+        assertEquals("blue", session.computeStyle(document.getElementById("x")!!, rules)["color"])
+        assertNotNull(session.document)
+        session.close()
+        assertNull(session.document)
+        try {
+            session.parseDocument("<p>closed</p>")
+            fail("Expected closed session rejection")
+        } catch (_: IllegalStateException) { }
+    }
+
     @Test fun resourceRequestsRejectUnsafeSchemesStaleGenerationsAndCredentials() {
         fun request(url: String, generation: Long = 7L) =
             ResourceRequest("r1", generation, url, ResourceKind.IMAGE)
