@@ -967,3 +967,19 @@ PR #124 remains NOT READY TO INTEGRATE and B3 remains NOT ACCEPTED. The INSEE co
 - Main-only policy: remains active; no new branch created.
 - Signing, Keystore, Release workflow, app identity and version metadata were not edited. No tag or GitHub Release was created.
 - Existing-work consolidation is still INCOMPLETE while B3, remaining open PRs and branch inventory require their own review and acceptance.
+
+
+## 30. B3 candidate reconciliation against post-Core main (2026-12-22)
+
+A fresh tree inspection after the Core S1–S9 merge found that PR #124's base/head are still on the pre-Core application tree:
+
+- PR #124 base: `e5d62e00abe77f09cc75b0971bc48c14df8d6be4`.
+- PR #124 head: `a98fe61c4f5bbc845a38a8100c945b6cba74e6a2`.
+- Current main contains the Core S1–S9 tree from merge `5ba89ed574a65bcda1516013756ab74fc653cfc4`.
+- Current main `MainActivity.kt` is the Compose Core module home and `RainApplication.kt` is Hilt-enabled; PR #124 head still contains the legacy WebView `MainActivity` and legacy `RainApplication`.
+- Current main `app/build.gradle.kts` includes Compose compiler, KSP and Hilt plugins/dependencies; PR #124 head has the earlier Android application-only plugin set plus its B3 diagnostic build types.
+- Current main `AndroidManifest.xml` retains the updater/FileProvider and Core launcher path without legacy feature services; PR #124 head still has the pre-teardown legacy feature components plus the Renderer service.
+
+The GitHub compare endpoint's file list is not sufficient to prove a safe merge here because the comparison spans divergent histories and a large commit range. Direct file inspection confirms that PR #124 is **not a current-Core-based tree**. A future B3 integration must preserve the current Core MainActivity, Hilt setup, Compose dependencies, updater/FileProvider, and the current manifest teardown while porting only the required B3 engine/diagnostic additions. Do not merge or retarget PR #124 directly, and do not restore legacy Browser/Downloader/Player code.
+
+This is an additional reconciliation blocker, separate from the INSEE runtime, workflow, physical-device and license/provenance gates. No source files were changed by this inspection.
