@@ -920,3 +920,50 @@ Therefore PR #116 is mostly represented by PR #124, but is not a pure duplicate:
 - PR #123 remains a superseded mirror. PR #116's unique sentinel workflow delta must be preserved. No B3 source/workflow files were integrated by the Core merge.
 - No version bump to 1.0.0, versionCode increase, install-over test, APK distribution, native binary transfer, signing change, Keystore change, Release workflow edit, tag or Official Release was performed.
 - Continue the existing-work audit individually. Main-only development policy remains in force; do not create new branches, force-push, reset or rewrite main. Existing branches are not deleted merely because a PR is merged or closed.
+
+
+## 29. Follow-up audit — cadence reconciliation and PR dispositions (2026-12-22)
+
+### 29.1 Owner-confirmed Native Gate cadence correction
+
+The Owner stated on 2026-12-21 that physical-device N4/N6/N9 execution remains required at Final Integrated Acceptance. PR #122 contained the corresponding one-paragraph correction to the canonical Quality document. That exact scope has been ported directly to main in commit `5f6e189394776ee5fd5194b3e50cd3adf84f6345`:
+
+- B3 Phase Validation still requires its implementation, required build/static/unit/integration/instrumentation suites, Renderer IPC/PFD/cancellation/resource-lifecycle checks, INSEE native build/link and mandatory Emulator validation on compatible exact heads.
+- Physical-device N4/N6/N9 execution is deferred to Final Integrated Acceptance; those gates remain OPEN / NOT RUN until final integrated device evidence passes.
+- Deferral is not a waiver and does not allow Product Acceptance or Release.
+- B6 revalidates N4/N5/N6/N9 on final integrated engine heads.
+
+PR #122 was closed as superseded by this main commit; its branch was not deleted.
+
+### 29.2 Additional PR dispositions
+
+| PR | Disposition | Reason |
+|---|---|---|
+| #123 | CLOSED — duplicate | Exact same head SHA as #124; validation mirror only. #124 remains the B3 integration candidate. |
+| #103 | CLOSED — superseded | Uses separate `:core/contracts` and `:core/hub` Gradle modules, conflicting with the approved initial single-`:app` module/package separation. Core S1–S9 is now integrated by #106. |
+| #99 | CLOSED — historical/superseded | 2026-12-06 Downloader ARC/SPEC plan is superseded by current canonical B0–B14 and Owner-approved B2 architecture/phase ownership. |
+| #102 | CLOSED — historical/superseded | Phase 0 inventory and baseline facts are represented in canonical project/status documents on main. |
+| #96 | CLOSED — out of current scope | All Video Downloader reference research is outside the approved B1 dual-reference scope (Firefox-Research-Full.zip and RAIN-Research-Full.zip only). Retained as optional historical reference; no third-party source imported. |
+
+All closures above preserve their source branches. No branch deletion or history rewrite was performed.
+
+### 29.3 B3 constituent work inventory
+
+PRs #110, #111, #112, #113, #114, #115, #117 and #120 are represented in the ancestry/tree of B3 integration candidate #124 and remain open pending the B3 integration decision. PR #116 remains open because its three-commit delta has one unique required change: its secret-exclusion sentinel invocation and path-filter additions are missing from PR #124's workflow, even though the sentinel script and cancellation-race workflow branch filter are already present there. Preserve that delta during any later B3 reconciliation.
+
+PR #124 remains NOT READY TO INTEGRATE and B3 remains NOT ACCEPTED. The INSEE corrected JSAPI instrumentation did not execute in the last recorded exact-head run; license/provenance remains BLOCKED; physical-device N4/N6/N9 is reserved for Final Integrated Acceptance as described in §29.1.
+
+### 29.4 Post-merge workflow status recheck
+
+- Android Build run `50944527217` on merge commit `5ba89ed574a65bcda1516013756ab74fc653cfc4`: **CANCELLED**. Do not report post-merge Android Build PASS; only the pre-merge exact-head PR run `48287540440` is SUCCESS.
+- Android Signed Release Verification run `50944527211`: remained **IN_PROGRESS** at the latest status query. The workflow has already validated signing secrets and the Keystore alias and was executing `Build signed release APK`. The subsequent APK verification and unconditional signed-APK artifact upload had not yet been observed as completed.
+- The run is on `refs/heads/main`, not a tag. The workflow's GitHub Release preparation/publication steps require `refs/tags/v*` and therefore are not eligible on this main push. Nevertheless, the signed APK build and CI artifact upload remain a restricted side effect; do not distribute any resulting artifact. The workflow file and signing configuration were not changed.
+- The connected GitHub actions do not expose a workflow-cancel operation in this session. A human with repository Actions access must cancel run `50944527211` if the signed APK CI artifact is not permitted. Until its terminal state is checked, the run remains an outstanding operational risk.
+
+### 29.5 Consolidation checkpoint
+
+- Core S1–S9: integrated into main by merge commit `5ba89ed574a65bcda1516013756ab74fc653cfc4`; pre-merge exact-head Android Build CI passed; post-merge Android Build was cancelled.
+- B3: not integrated and not accepted.
+- Main-only policy: remains active; no new branch created.
+- Signing, Keystore, Release workflow, app identity and version metadata were not edited. No tag or GitHub Release was created.
+- Existing-work consolidation is still INCOMPLETE while B3, remaining open PRs and branch inventory require their own review and acceptance.
