@@ -128,6 +128,7 @@ Roadmap B0–B14 เป็นแผนผลิตภัณฑ์ร่วมข
 - B0–B3 เป็นงานที่ผ่านการตรวจรับแล้วตามหลักฐานใน §9 และห้ามย้อนทำซ้ำเพียงเพราะมีการจัด Roadmap ใหม่
 - B4–B14 เป็นลำดับงานถัดไปที่ปรับตาม dependency: Web Platform → Layout/Rendering → Native readiness → Browser runtime/network → Browser UI → Media observation → Candidate selection → Downloader transfer → Player/Offline → Compatibility → Final Acceptance
 - แผนละเอียดจัดทำทีละ Phase ตาม §11; ห้ามเริ่ม Phase ถัดไปก่อน Phase ปัจจุบันผ่านเกณฑ์ของตน เว้นแต่งานย่อยที่ระบุชัดว่า independent และไม่ถูกใช้เป็นหลักฐานปิด Phase
+- ทุก Phase ที่ออกแบบหรือแก้ไข subsystem ต้องศึกษา Firefox และ RAIN-Research ในส่วนที่เกี่ยวข้องควบคู่กับเอกสารและ implementation ของ RAIN ก่อนเลือกแนวทาง; บันทึก comparative findings และ evidence limits ตาม §4 และ §11
 - งานที่ไม่อยู่ใน Product Goal หรือถูก Owner ตัดออกให้เป็น deferred scope ไม่เพิ่มเข้ามาเอง
 
 | Phase | ขอบเขตและผลส่งมอบ | Exit criteria |
@@ -213,11 +214,14 @@ Roadmap B0–B14 เป็นกรอบระดับหลักที่ก
 1. **B0 วางแผน B1:** B0 ต้องยืนยัน Product Direction, scope, constraints, non-goals และจัดทำ B1 detailed plan สำหรับการศึกษา Firefox ZIP และ RAIN-Research-Full.zip ก่อนปิด B0
 2. **B1 วางแผน B2:** ระหว่าง B1 ให้ใช้ผลการศึกษาและ comparative findings มาจัดทำ B2 architecture plan ก่อนปิด B1
 3. **B2–B13 ใช้กฎเดียวกัน:** แต่ละ B ต้องจัดทำ detailed plan ของ B ถัดไปเพียงหนึ่ง B โดยอิงผลลัพธ์, evidence, gaps, risks และ decisions ที่ยืนยันได้จากงานปัจจุบัน
-4. **ห้ามเริ่ม B ถัดไปก่อนปิด B ปัจจุบัน:** B ปัจจุบันต้องผ่าน scope/acceptance, tests และ evidence พร้อมแผน B ถัดไปที่ตรวจสอบแล้ว จึงปิดได้และเริ่ม Phase ถัดไปได้
-5. **ไม่กำหนดรายละเอียดแทนผลการศึกษา:** แผน B ถัดไปต้องระบุ objective, scope, tasks, dependencies, risks, implementation approach, test strategy, acceptance criteria และ required evidence ตามข้อมูลที่มีในเวลานั้น
-6. **ปรับแผนได้โดยมีเหตุผล:** หากผลการทำงานพบข้อมูลใหม่ ให้ปรับ detailed plan ของ B ถัดไปก่อนเริ่มงาน พร้อมบันทึกเหตุผลและผลกระทบ โดยไม่เปลี่ยนเป้าหมาย/ขอบเขตระดับหลักของ Roadmap โดยพลการ
-7. **ควบคุม Scope Creep:** งานที่ค้นพบเพิ่มเติมแต่ไม่จำเป็นต่อ Product Goal หรือ acceptance ของ B0–B14 ให้บันทึกเป็น deferred/future work ไม่เพิ่มเข้า scope ปัจจุบันโดยอัตโนมัติ หากจำเป็นต้องเปลี่ยน Roadmap ให้เสนอ Owner พิจารณาอนุมัติก่อน
-8. **B14 เป็นจุดสิ้นสุดของ Roadmap นี้:** งานใหม่หลัง B14 ต้องเป็นข้อเสนอ/โครงการระยะถัดไป ไม่ขยาย B14 อย่างไม่มีขอบเขต
+4. **Reference review เป็นขั้นตอนบังคับ:** ก่อนออกแบบหรือแก้ไข subsystem ใน B ปัจจุบัน ต้องตรวจ Firefox และ RAIN-Research ใน subsystem เดียวกัน ควบคู่กับเอกสาร canonical และ implementation ปัจจุบันของ RAIN; บันทึก path/file/class/method, behavior, lifecycle, error handling, security, tests, evidence limits และ disposition ของแต่ละ finding
+5. **เลือกแนวทาง RAIN หลัง comparative review:** ต้องอธิบายเหตุผลที่เลือกหรือไม่เลือกแนวทางจาก reference; ห้ามคัดลอก decompiled code, assets, binaries หรือ dependencies และห้ามถือ static trace เป็น runtime proof
+6. **หลักฐานไม่ครบให้หยุดเฉพาะงานที่พึ่งหลักฐานนั้น:** ระบุ BLOCKED / NOT VERIFIED พร้อม archive/path หรือข้อมูลที่ขาด และแจ้ง Owner; ห้ามเดาหรือข้ามขั้นตอน
+7. **ห้ามเริ่ม B ถัดไปก่อนปิด B ปัจจุบัน:** B ปัจจุบันต้องผ่าน scope/acceptance, tests และ evidence พร้อมแผน B ถัดไปที่ตรวจสอบแล้ว จึงปิดได้และเริ่ม Phase ถัดไปได้
+8. **ไม่กำหนดรายละเอียดแทนผลการศึกษา:** แผน B ถัดไปต้องระบุ objective, scope, tasks, dependencies, risks, implementation approach, test strategy, acceptance criteria และ required evidence ตามข้อมูลที่มีในเวลานั้น
+9. **ปรับแผนได้โดยมีเหตุผล:** หากผลการทำงานพบข้อมูลใหม่ ให้ปรับ detailed plan ของ B ถัดไปก่อนเริ่มงาน พร้อมบันทึกเหตุผลและผลกระทบ โดยไม่เปลี่ยนเป้าหมาย/ขอบเขตระดับหลักของ Roadmap โดยพลการ
+10. **ควบคุม Scope Creep:** งานที่ค้นพบเพิ่มเติมแต่ไม่จำเป็นต่อ Product Goal หรือ acceptance ของ B0–B14 ให้บันทึกเป็น deferred/future work ไม่เพิ่มเข้า scope ปัจจุบันโดยอัตโนมัติ หากจำเป็นต้องเปลี่ยน Roadmap ให้เสนอ Owner พิจารณาอนุมัติก่อน
+11. **B14 เป็นจุดสิ้นสุดของ Roadmap นี้:** งานใหม่หลัง B14 ต้องเป็นข้อเสนอ/โครงการระยะถัดไป ไม่ขยาย B14 อย่างไม่มีขอบเขต
 
 ตัวอย่างลำดับที่ต้องปฏิบัติ: B0 ทำงานและวางแผน B1 → ปิด B0 → B1 ทำงานและวางแผน B2 → ปิด B1 → B2 ทำงานและวางแผน B3 → ดำเนินต่อในรูปแบบเดียวกันจน B13 วางแผน B14 และ B14 เป็น Phase สุดท้าย
 
