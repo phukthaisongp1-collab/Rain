@@ -80,6 +80,18 @@ class B4WebPlatformTest {
         assertEquals("second", second.textContent)
     }
 
+    @Test fun parserTreatsTitleAndTextareaAsRcdata() {
+        val document = HtmlParser().parse(
+            "<title>First &amp; <b>second</b></title><textarea>1 &lt; 2</textarea>"
+        )
+        val title = document.head!!.childNodes.filterIsInstance<DomElement>().first { it.tagName == "title" }
+        val textarea = document.getElementsByTagName("textarea").single()
+
+        assertEquals("First & <b>second</b>", title.textContent)
+        assertEquals("1 < 2", textarea.textContent)
+        assertTrue(document.getElementsByTagName("b").isEmpty())
+    }
+
     @Test fun domMaintainsParentLinksAndRejectsCycles() {
         val document = DomDocument()
         val root = document.createElement("div")
