@@ -282,7 +282,7 @@ jobs:
           export AR="$NDK_BIN/llvm-ar"
           export MOZ_OBJDIR="$MOZ_SRC/obj-rain-insee-x86_64"
 
-          printf 'int main(void) { return 0; }\\n' > "$RUNNER_TEMP/android-x86_64-link-smoke.c"
+          printf 'int main(void) { return 0; }\n' > "$RUNNER_TEMP/android-x86_64-link-smoke.c"
           "$CC" -fuse-ld=lld -o "$RUNNER_TEMP/android-x86_64-link-smoke" \
             "$RUNNER_TEMP/android-x86_64-link-smoke.c"
           "$NDK_BIN/llvm-readelf" -h "$RUNNER_TEMP/android-x86_64-link-smoke" | grep -F "X86-64"
