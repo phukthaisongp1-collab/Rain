@@ -779,8 +779,9 @@ open class DomEventTarget {
     }
 
     private fun invokeListeners(target: DomEventTarget, event: DomEvent, capture: Boolean, phase: Int) {
+        val enteringNewTarget = event.currentTarget !== target
         event.setCurrentTarget(target, phase)
-        event.resetImmediatePropagation()
+        if (enteringNewTarget) event.resetImmediatePropagation()
         invokeListenerSnapshot(target, event, capture)
     }
 
