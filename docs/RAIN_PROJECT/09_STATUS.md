@@ -772,3 +772,50 @@ The Owner approved a project-wide validation cadence change, documented authorit
 - Historical checkpoint statements in §§19–24 describe the decision and status at their recorded dates. Their routine per-Phase device-test timing is superseded by this Owner decision; historical results are not rewritten.
 
 **Current B3 status is not automatically promoted:** existing source/CI, Emulator, license/provenance and physical-device evidence must be reconciled against the new cadence. N4/N6/N9 remain open for final acceptance; B3 may close its phase-validation gate only after its required implementation, CI suites and Emulator validation pass on compatible exact heads. Do not infer B4 readiness solely from this policy update.
+## 26. Owner Decision — main-only workflow and current PR inventory (2026-12-22)
+
+**Audit timestamp:** 2026-12-22 (GitHub repository query; all times returned by GitHub are UTC).  
+**Main baseline before this documentation update:** 0b155a6954b8b13377cb884101ba1cc7e4fa2ca5.  
+**Repository default branch:** main.
+
+### 26.1 Owner workflow decision
+
+- From 2026-12-22 until project completion, all new development work must be performed directly on main; do not create new branches.
+- Existing Branches and PRs are legacy work inventory. They have not been consolidated merely because this policy was approved.
+- Review every relevant existing work item individually; integrate valid, non-duplicate, dependency-ready work into main in a controlled order. Do not bulk merge, and do not merge stale, superseded, unsafe, unverified or out-of-scope changes.
+- Keep existing PR/Branch states unchanged until each item has been reviewed and a separate action is justified. No PR was merged or closed by this documentation update.
+- Never force-push, reset or rewrite main; preserve production signing, keystore, updater and Release Workflow boundaries.
+
+### 26.2 Open PR inventory at audit time
+
+GitHub search returned the following **19 OPEN / UNMERGED PRs**. This is a point-in-time inventory, not approval to merge and not proof that the listed work is present on main.
+
+| PR | State | Title / role | Initial disposition for audit |
+|---|---|---|---|
+| #124 | Draft / Open | Integrated INSEE + SINGTO B3 foundation; head a98fe61c4f5bbc845a38a8100c945b6cba74e6a2, base feature/browser-b3-foundation | Primary B3 integration candidate; exact-head CI/Emulator and all gates must be reviewed before integration. |
+| #123 | Draft / Open | Integrated B3 validation mirror | Superseded by #124 per its PR description; inspect for unique changes before deciding disposition. |
+| #120 | Draft / Open | Standalone INSEE Android native runtime diagnostic | Review against #124 for unique required files and provenance/transfer constraints. |
+| #117 | Draft / Open | Renderer process-death and automatic rebind tests | Check whether fully included in #124 and whether exact-head evidence remains valid. |
+| #122 | Draft / Open | B3 quality-gate alignment with phase cadence | Documentation change; compare against current canonical 10_QUALITY.md before any integration. |
+| #112 | Draft / Open | Isolated INSEE B3 runtime diagnostics | Check overlap with #120/#124 and preserve license/provenance restrictions. |
+| #116 | Draft / Open | N6 renderer cancellation-race hardening | Check whether included in #124 and validate exact-head tests. |
+| #115 | Draft / Open | Standalone SINGTO N6 device diagnostic | Review diagnostic-only scope and device acceptance evidence. |
+| #114 | Draft / Open | SINGTO CPU software rasterizer v0 | Review source, dependency, IPC and tests against B3 architecture. |
+| #113 | Draft / Open | Isolated Renderer IPC foundation | Review overlap and commit ancestry with #124 before integration. |
+| #111 | Draft / Open | B3 baseline and native provenance audit | Documentation/evidence; reconcile against current artifacts and canonical docs. |
+| #110 | Draft / Open | B3 engine and Android runtime foundation specification | Documentation/spec; compare against current canonical B3 requirements. |
+| #103 | Draft / Open | RAIN HUB and module contracts | Core implementation candidate; review against current Core contracts and #105/#106. |
+| #106 | Draft / Open | Core S1-S9 integration review | Integration candidate; inspect merge ancestry, changed files and CI before selecting. |
+| #105 | Draft / Open | Core build S1-S9 | Core implementation candidate; compare with #106 and current main. |
+| #99 | Open (not Draft) | Downloader repair roadmap and phase specifications | Legacy documentation candidate; reconcile with current canonical roadmap before reuse. |
+| #102 | Open (not Draft) | Phase 0 initialization and legacy baseline audit | Historical documentation/evidence; preserve only still-relevant facts. |
+| #104 | Draft / Open | Legacy feature teardown | High-impact source candidate; inspect full diff and fixed updater/release boundaries before any integration. |
+| #96 | Open (not Draft) | All Video Downloader reference research | Research documentation candidate; verify relevance and provenance before reuse. |
+
+### 26.3 Audit limits and next integration sequence
+
+- The PR inventory above was queried from GitHub and confirms PR state/title. It is not a complete branch-by-branch diff audit; the remaining Branch inventory and each PR's changed files, ancestry, dependencies and CI evidence still require review.
+- PR #124's description identifies it as the primary B3 integration PR and #123 as a superseded validation mirror. These descriptions are useful triage evidence only; the source trees and exact commits must still be compared.
+- Do not infer that a PR is safe to merge because it is Draft/mergeable, has passing historical CI, or is described as an integration PR.
+- Recommended audit order: (1) identify duplicate/superseded PRs and ancestry, (2) inspect Core and teardown foundations, (3) inspect B3 spec/evidence and native runtime dependencies, (4) compare B3 integration candidates, (5) integrate only verified changes on main, running required tests on the resulting exact main commits.
+- At this checkpoint, **existing work consolidation is NOT COMPLETE**. No source-code change, PR merge/close, branch deletion, workflow change, signing/keystore change or release action was performed as part of this documentation update.
