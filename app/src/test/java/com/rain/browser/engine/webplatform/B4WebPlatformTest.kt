@@ -134,6 +134,17 @@ class B4WebPlatformTest {
         assertNull(child.parent)
     }
 
+    @Test fun domChildNodeSnapshotsCannotMutateParentChildInvariants() {
+        val root = DomElement("root")
+        val child = DomElement("child")
+        root.appendChild(child)
+
+        runCatching { (root.childNodes as MutableList<DomNode>).clear() }
+
+        assertEquals(listOf(child), root.childNodes)
+        assertSame(root, child.parent)
+    }
+
     @Test fun domInsertBeforeAndReplaceChildRemainCorrectWhenMovingSiblings() {
         val root = DomElement("root")
         val first = DomElement("first")
