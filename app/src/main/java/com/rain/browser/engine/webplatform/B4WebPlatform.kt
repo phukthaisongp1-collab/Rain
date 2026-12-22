@@ -371,7 +371,7 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
     fun compute(element: DomElement, rules: List<CssRule>, parentStyle: Map<String, String> = emptyMap()): Map<String, String> {
         val winners = LinkedHashMap<String, Triple<Boolean, Pair<CssSpecificity, Int>, String>>()
         for (rule in rules) {
-            val specificity = rule.selectors.mapNotNull(::specificityIfMatches).maxOrNull() ?: continue
+            val specificity = rule.selectors.mapNotNull { selector -> specificityIfMatches(element, selector) }.maxOrNull() ?: continue
             for (declaration in rule.declarations) {
                 if (declaration.property !in supported) continue
                 val rank = declaration.important to (specificity to rule.order)
@@ -392,12 +392,12 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         return if (spec != 0) spec else a.second.second.compareTo(b.second.second)
     }
 
-    private fun specificityIfMatches(selector: String): CssSpecificity? {
+    private fun specificityIfMatches(element: DomElement, selector: String): CssSpecificity? {
         if (hasUnsupportedSelectorSyntax(selector)) return null
         val parts = selector.trim().split(Regex("\\s+")).filter(String::isNotBlank)
         if (parts.isEmpty()) return null
-        if (!matchesCompound(elementForRightmost(parts.last()), parts.last())) return null
-        var ancestor = elementForRightmost(parts.last()).parent as? DomElement
+        if (!matchesCompound(element, parts.last())) return null
+        var ancestor = element.parent as? DomElement
         for (i in parts.size - 2 downTo 0) {
             while (ancestor != null && !matchesCompound(ancestor, parts[i])) ancestor = ancestor.parent as? DomElement
             if (ancestor == null) return null
@@ -422,8 +422,6 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
         }
         return inAttribute
     }
-
-    private fun elementForRightmost(element: DomElement): DomElement = element
 
     private fun matchesCompound(element: DomElement, selector: String): Boolean {
         val type = selector.substringBefore('#').substringBefore('.').substringBefore('[')
