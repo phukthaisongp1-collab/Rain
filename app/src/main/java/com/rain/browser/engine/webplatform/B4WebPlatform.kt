@@ -148,7 +148,8 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
 sealed class DomNode(val nodeName: String) : DomEventTarget() {
     var parent: DomNode? = null
         private set
-    val childNodes: MutableList<DomNode> = mutableListOf()
+    private val mutableChildNodes: MutableList<DomNode> = mutableListOf()
+    val childNodes: List<DomNode> get() = mutableChildNodes.toList()
     val previousSibling: DomNode?
         get() = parent?.childNodes?.let { siblings -> siblings.getOrNull(siblings.indexOf(this) - 1) }
     val nextSibling: DomNode?
@@ -157,38 +158,38 @@ sealed class DomNode(val nodeName: String) : DomEventTarget() {
     fun appendChild(node: DomNode): DomNode {
         require(node !== this && !isAncestorOf(node)) { "DOM hierarchy request would create a cycle" }
         node.parent?.removeChild(node)
-        childNodes += node
+        mutableChildNodes += node
         node.parent = this
         return node
     }
 
     fun insertBefore(node: DomNode, reference: DomNode?): DomNode {
         if (reference == null) return appendChild(node)
-        require(childNodes.contains(reference)) { "Reference node is not a child" }
+        require(mutableChildNodes.contains(reference)) { "Reference node is not a child" }
         if (node === reference) return node
         require(node !== this && !isAncestorOf(node)) { "DOM hierarchy request would create a cycle" }
         node.parent?.removeChild(node)
-        val insertionIndex = childNodes.indexOf(reference)
+        val insertionIndex = mutableChildNodes.indexOf(reference)
         check(insertionIndex >= 0) { "Reference node was detached during insertion" }
-        childNodes.add(insertionIndex, node)
+        mutableChildNodes.add(insertionIndex, node)
         node.parent = this
         return node
     }
 
     fun removeChild(node: DomNode): DomNode {
-        require(childNodes.remove(node)) { "Node is not a child" }
+        require(mutableChildNodes.remove(node)) { "Node is not a child" }
         node.parent = null
         return node
     }
 
     fun replaceChild(replacement: DomNode, old: DomNode): DomNode {
-        require(childNodes.contains(old)) { "Node is not a child" }
+        require(mutableChildNodes.contains(old)) { "Node is not a child" }
         if (replacement === old) return old
         require(replacement !== this && !isAncestorOf(replacement)) { "DOM hierarchy request would create a cycle" }
         replacement.parent?.removeChild(replacement)
-        val replacementIndex = childNodes.indexOf(old)
+        val replacementIndex = mutableChildNodes.indexOf(old)
         check(replacementIndex >= 0) { "Original node was detached during replacement" }
-        childNodes[replacementIndex] = replacement
+        mutableChildNodes[replacementIndex] = replacement
         replacement.parent = this
         old.parent = null
         return old
@@ -219,7 +220,7 @@ sealed class DomNode(val nodeName: String) : DomEventTarget() {
     }
 
     fun descendants(): Sequence<DomNode> = sequence {
-        for (child in childNodes) {
+        for (child in mutableChildNodes) {
             yield(child)
             yieldAll(child.descendants())
         }
