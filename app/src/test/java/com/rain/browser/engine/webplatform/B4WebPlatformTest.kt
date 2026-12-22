@@ -92,6 +92,28 @@ class B4WebPlatformTest {
         assertTrue(document.getElementsByTagName("b").isEmpty())
     }
 
+    @Test fun parserMalformedInputCorpusRecoversAndHonorsNodeBudget() {
+        val corpus = listOf(
+            "<p id='first'>one<p id='second'>two",
+            "<ul><li>one<li>two</ul>",
+            "<table><tr><td>one<td>two</table>",
+            "<div title='unterminated>text",
+            "<!--unterminated",
+            "<p>1 &amp; 2</p><img src=x>"
+        )
+        corpus.forEach { html ->
+            val document = HtmlParser().parse(html)
+            assertNotNull(document.documentElement)
+            assertNotNull(document.head)
+            assertNotNull(document.body)
+        }
+
+        try {
+            HtmlParser(maxNodes = 3).parse("<p>node</p>")
+            fail("Expected parser node-budget rejection")
+        } catch (_: IllegalArgumentException) { }
+    }
+
     @Test fun domMaintainsParentLinksAndRejectsCycles() {
         val document = DomDocument()
         val root = document.createElement("div")
