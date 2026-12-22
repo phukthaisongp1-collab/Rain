@@ -275,6 +275,20 @@ class B4WebPlatformTest {
         assertEquals(listOf("first"), order)
     }
 
+    @Test fun stopImmediatePropagationAtTargetCaptureSuppressesTargetBubbleListeners() {
+        val target = DomElement("target")
+        val order = mutableListOf<String>()
+        target.addEventListener("click", capture = true) {
+            order += "target-capture"
+            it.stopImmediatePropagation()
+        }
+        target.addEventListener("click") { order += "target-bubble" }
+
+        target.dispatchEvent(DomEvent("click", bubbles = true))
+
+        assertEquals(listOf("target-capture"), order)
+    }
+
     @Test fun listenerRemovalAndAdditionDuringDispatchUseCurrentInvocationSnapshot() {
         val target = DomElement("target")
         val order = mutableListOf<String>()
