@@ -819,3 +819,48 @@ GitHub search returned the following **19 OPEN / UNMERGED PRs**. This is a point
 - Do not infer that a PR is safe to merge because it is Draft/mergeable, has passing historical CI, or is described as an integration PR.
 - Recommended audit order: (1) identify duplicate/superseded PRs and ancestry, (2) inspect Core and teardown foundations, (3) inspect B3 spec/evidence and native runtime dependencies, (4) compare B3 integration candidates, (5) integrate only verified changes on main, running required tests on the resulting exact main commits.
 - At this checkpoint, **existing work consolidation is NOT COMPLETE**. No source-code change, PR merge/close, branch deletion, workflow change, signing/keystore change or release action was performed as part of this documentation update.
+## 27. PR #124 detailed B3 integration audit (2026-12-22)
+
+**Audit base:** current main at `a632da925e6bbb66001be8dd1fcac14433ab5c95`.  
+**Primary candidate:** PR #124, head `a98fe61c4f5bbc845a38a8100c945b6cba74e6a2`, branch `integration/browser-b3-acceptance`.  
+**Result:** **DO NOT INTEGRATE YET — base divergence, incomplete INSEE runtime gate, unresolved PR #116 delta, workflow trigger mismatch, physical-device acceptance and license/provenance restrictions.**
+
+### 27.1 Exact PR identity and ancestry
+
+- PR #124 is Draft/Open, base `feature/browser-b3-foundation` at `e5d62e00abe77f09cc75b0971bc48c14df8d6be4`, head `integration/browser-b3-acceptance` at `a98fe61c4f5bbc845a38a8100c945b6cba74e6a2`.
+- PR #124 reports 299 commits, 53 changed files, 7,908 additions and 1 deletion. Its head is 299 commits ahead of its stated base with no commits behind.
+- Comparing `main` to PR #124 head reports 305 commits ahead and 63 behind. The PR base branch itself is 6 commits ahead and 63 behind current main. Therefore PR #124 is not a direct, current-main-based integration candidate; do not merge it blindly or change its base without a full tree/diff reconciliation.
+- The repository branch search returned 145 branch names (100 in the first page and 45 in the second). This is a name inventory only; exact head SHA, ancestry, reachability and relevance have not yet been audited for all 145 branches.
+
+### 27.2 Related B3 PR ancestry and duplication
+
+- The exact PR-head comparisons show PR #124 contains the ancestry of PR #110 (B3 spec), #111 (B3 baseline/provenance), #112 (INSEE diagnostics), #113 (Renderer IPC), #114 (SINGTO CPU rasterizer), #115 (N6 diagnostic), #117 (process-death acceptance) and #120 (INSEE Android diagnostic). These are not independent additions to merge again without checking for any post-ancestor commits.
+- PR #123 has exactly the same head SHA as #124. Its own description explicitly calls it a superseded validation mirror and says not to merge it. Keep #123 out of any integration sequence; inspect only if a unique file/commit is later demonstrated.
+- PR #116 head `3aebfd8f252f8d32a0f31ab294c58253f6114e40` is not identical to the ancestry in #124: comparison reports 158 commits ahead and 3 commits behind from #116 to #124. The three commits present on #116 but absent from #124 must be identified and their unique changes reviewed before closing or superseding #116. Do not assume the cancellation-race work is fully represented solely because #117 is in #124's ancestry.
+
+### 27.3 Exact-head CI evidence
+
+| Workflow | Run ID | Result | What the result establishes |
+|---|---:|---|---|
+| Renderer B3 IPC Tests | 50932438985 | SUCCESS | Renderer unit tests, debug assembly and Android 16 emulator instrumentation job completed successfully on the queried PR head. |
+| SINGTO CPU Rasterizer Tests | 50932439205 | SUCCESS | SINGTO unit tests, debug/N6 diagnostic assembly and Android 16 emulator PFD instrumentation completed successfully. This is not physical-device acceptance. |
+| INSEE B3 Runtime Diagnostics | 50932439024 | FAILURE | ARM64 SpiderMonkey build, x86_64 emulator build, JNI compilation, diagnostic APK packaging and APK verification steps succeeded; the Android 16 JSAPI test step failed during emulator ABI preflight, before the INSEE instrumentation test ran. |
+
+INSEE failure diagnosis: the emulator-runner multiline script assigns and then reads `ABI_LIST` across script lines. The runner's per-line shell execution prevents the variable/trap state from persisting between lines. The correction is to move the complete preflight/test/logcat sequence into one checked-in shell script and invoke that file as a single `script:` command. Until a new exact-head run reaches and passes `InseeDiagnosticInstrumentationTest`, corrected JSAPI runtime remains NOT RUN / NOT ACCEPTED.
+
+### 27.4 Integration blockers found in the PR diff
+
+1. **Workflow branch filters:** the Renderer, SINGTO and INSEE workflows are scoped to existing `feature/browser-*` base/push branches. They do not provide the required `push` trigger for direct commits to `main`. Before moving these workflows to the main-only process, their triggers must be explicitly reconciled so main commits actually execute the relevant gates while existing PRs remain auditable.
+2. **INSEE runtime:** the latest queried INSEE run did not execute the JSAPI instrumentation. A successful native compile or APK package is not proof that SpiderMonkey initializes/evaluates/shuts down correctly on Android.
+3. **Physical-device gates:** the queried workflow evidence is emulator evidence. It does not close the required TECNO LK7 physical-device N4/N6/N9 prototype acceptance or the B3 physical runtime checks.
+4. **License/provenance:** `B3_INSEE_LICENSE_AUDIT.md` in the PR explicitly states BLOCKED — NOT CLEARED FOR ARTIFACT TRANSFER OR REDISTRIBUTION. No INSEE native binary or APK may be transferred/released on this evidence.
+5. **Diagnostic APK artifact:** SINGTO run #50932439205 uploaded `singto-n6-device-test-apks` (artifact ID `17493909244`, 9,432,600 bytes, expiry 2026-12-29) as a CI artifact. It is a test-only artifact, not an official release; nevertheless, under the current no-APK/native-binary publication boundary it must be treated as restricted and not distributed. The workflow's artifact publication step needs review before reuse. No artifact was deleted in this audit.
+6. **Canonical docs conflict risk:** PR #124 carries older copies/edits of canonical `09_STATUS.md` and `10_QUALITY.md`. Do not replace current main documentation with those branch copies. Preserve current main as the canonical baseline and port only reviewed B3-specific evidence into it.
+
+### 27.5 Current disposition and next steps
+
+- PR #124 remains the primary B3 source candidate for further review, but is **NOT READY TO INTEGRATE**.
+- PR #123 is a superseded mirror; do not merge it.
+- PR #116 requires a three-commit delta audit before any disposition.
+- Next sequence: (1) identify the three missing #116 commits, (2) fix the INSEE emulator runner in the candidate source and add main push triggers, (3) rerun exact-head Renderer/SINGTO/INSEE gates, (4) inspect all 53 changed files and reconcile canonical docs against current main, (5) obtain required physical-device and license/provenance evidence, then (6) construct a reviewed main integration that preserves current main history and does not rewrite refs.
+- No source code, workflow, branch, PR state, CI run, artifact or release setting was modified by this audit. Existing-work consolidation remains **NOT COMPLETE**; B3 remains **NOT ACCEPTED**.
