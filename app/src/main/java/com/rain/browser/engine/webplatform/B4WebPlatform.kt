@@ -345,7 +345,7 @@ class CssParser {
         val cleaned = css.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
         val rules = mutableListOf<CssRule>()
         var cursor = 0
-        Regex("([^{}]+)\\{([^{}]*)}").findAll(cleaned).forEach { match ->
+        Regex("([^{}]+)\\{([^{}]*)\\}").findAll(cleaned).forEach { match ->
             if (match.range.first < cursor) return@forEach
             cursor = match.range.last + 1
             val selectors = match.groupValues[1].split(',').map(String::trim).filter(String::isNotEmpty)
