@@ -634,7 +634,7 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
                 if (expected != null && value != expected) return false
             }
         return true
-    }}
+    }
 }
 
 class DomEvent(val type: String, val bubbles: Boolean = false, val cancelable: Boolean = false) {
