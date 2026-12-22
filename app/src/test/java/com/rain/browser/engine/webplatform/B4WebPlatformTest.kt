@@ -124,15 +124,18 @@ class B4WebPlatformTest {
         val element = document.createElement("p")
         element.setAttribute("data-state", "ready now")
         element.setAttribute("data-label", "red, blue")
+        element.setAttribute("data-empty", "")
         document.appendChild(element)
 
         val rules = CssParser().parse(
-            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } [data-label="red, blue"] { text-decoration: underline } p, .target { display: block }"""
+            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } [data-label="red, blue"] { text-decoration: underline } [data-empty=""] { border-style: solid } [data-state] { visibility: visible } p, .target { display: block }"""
         )
         val style = CssStyleEngine().compute(element, rules)
 
         assertEquals("red", style["color"])
         assertEquals("underline", style["text-decoration"])
+        assertEquals("solid", style["border-style"])
+        assertEquals("visible", style["visibility"])
         assertEquals("block", style["display"])
     }
 
