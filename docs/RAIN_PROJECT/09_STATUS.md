@@ -983,3 +983,20 @@ A fresh tree inspection after the Core S1–S9 merge found that PR #124's base/h
 The GitHub compare endpoint's file list is not sufficient to prove a safe merge here because the comparison spans divergent histories and a large commit range. Direct file inspection confirms that PR #124 is **not a current-Core-based tree**. A future B3 integration must preserve the current Core MainActivity, Hilt setup, Compose dependencies, updater/FileProvider, and the current manifest teardown while porting only the required B3 engine/diagnostic additions. Do not merge or retarget PR #124 directly, and do not restore legacy Browser/Downloader/Player code.
 
 This is an additional reconciliation blocker, separate from the INSEE runtime, workflow, physical-device and license/provenance gates. No source files were changed by this inspection.
+
+
+## 31. PR inventory consolidation checkpoint (2026-12-22)
+
+A fresh GitHub search after the individual dispositions returned exactly **two OPEN PRs**:
+
+| PR | Current state | Remaining reason |
+|---|---|---|
+| #124 | Draft / Open | Sole B3 integration candidate. Not ready to integrate: its tree must be reconciled with post-Core main and the B3 gates remain incomplete. |
+| #116 | Draft / Open | Holds the unique Renderer secret-exclusion workflow invocation/path-filter delta not present in #124. Keep until this delta is ported/accounted for. |
+
+All other PRs from the 19-item inventory in §26 are now either merged (#104, #105, #106) or closed with an explicit superseded/out-of-scope disposition (#96, #99, #102, #103, #110, #111, #112, #113, #114, #115, #117, #120, #122, #123). Closing/merging did not delete their branches. No branch cleanup or mass deletion was performed.
+
+Comments were added to #124 and #116 recording the exact reconciliation requirements and unique delta. No B3 source or workflow change was made on main. Main-only development policy remains active.
+
+**Consolidation status:** Core S1–S9 is integrated; the PR inventory has been reduced to the two active B3 work items; complete project consolidation is still INCOMPLETE because B3 is not accepted and the remaining branch inventory has not been exhaustively reconciled.
+
