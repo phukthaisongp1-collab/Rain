@@ -347,15 +347,61 @@ data class CssSpecificity(val ids: Int, val classes: Int, val types: Int) : Comp
 }
 
 class CssParser {
+    private fun splitSelectorList(source: String): List<String>? {
+        val selectors = mutableListOf<String>()
+        val current = StringBuilder()
+        var inAttribute = false
+        var quote: Char? = null
+
+        for (character in source) {
+            if (quote != null) {
+                current.append(character)
+                if (character == quote) quote = null
+                continue
+            }
+            if (inAttribute && (character == '"' || character == '\'')) {
+                quote = character
+                current.append(character)
+                continue
+            }
+            when (character) {
+                '[' -> {
+                    if (inAttribute) return null
+                    inAttribute = true
+                    current.append(character)
+                }
+                ']' -> {
+                    if (!inAttribute) return null
+                    inAttribute = false
+                    current.append(character)
+                }
+                ',' -> if (!inAttribute) {
+                    val selector = current.toString().trim()
+                    if (selector.isEmpty()) return null
+                    selectors += selector
+                    current.setLength(0)
+                } else current.append(character)
+                else -> current.append(character)
+            }
+        }
+        if (inAttribute || quote != null) return null
+        val last = current.toString().trim()
+        if (last.isEmpty()) return null
+        selectors += last
+        return selectors
+    }
+
     fun parse(css: String): List<CssRule> {
         require(css.length <= 262_144) { "Stylesheet exceeds configured limit" }
         val cleaned = css.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+        // Nested/unsupported at-rules must not leak their inner declarations into the flat rule set.
+        if (Regex("(?m)(?:^|[{};])\\s*@").containsMatchIn(cleaned)) return emptyList()
         val rules = mutableListOf<CssRule>()
         var cursor = 0
         Regex("([^{}]+)\\{([^{}]*)\\}").findAll(cleaned).forEach { match ->
             if (match.range.first < cursor) return@forEach
             cursor = match.range.last + 1
-            val selectors = match.groupValues[1].split(',').map(String::trim).filter(String::isNotEmpty)
+            val selectors = splitSelectorList(match.groupValues[1]) ?: return@forEach
             val declarations = match.groupValues[2].split(';').mapNotNull { raw ->
                 val colon = raw.indexOf(':')
                 if (colon <= 0) null else {
@@ -805,13 +851,15 @@ data class ResourceRequest(
 enum class ResourceValidationError { INVALID_ID, INVALID_GENERATION, INVALID_URL, UNSAFE_SCHEME, URL_TOO_LONG, INVALID_ACCEPT, CREDENTIALS_FORBIDDEN }
 object ResourceRequestValidator {
     fun validate(request: ResourceRequest, currentGeneration: Long): ResourceValidationError? {
-        if (request.requestId.isBlank() || request.requestId.length > 128) return ResourceValidationError.INVALID_ID
+        if (request.requestId.isBlank() || request.requestId.length > 128 ||
+            request.requestId.any { it.isISOControl() }
+        ) return ResourceValidationError.INVALID_ID
         if (request.documentGeneration <= 0 || request.documentGeneration != currentGeneration) return ResourceValidationError.INVALID_GENERATION
         if (request.destination.length > 4096) return ResourceValidationError.URL_TOO_LONG
         if (request.accept.length > 256 || request.accept.any { it.isISOControl() }) return ResourceValidationError.INVALID_ACCEPT
         val uri = try { URI(request.destination) } catch (_: Exception) { return ResourceValidationError.INVALID_URL }
         if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) return ResourceValidationError.UNSAFE_SCHEME
-        if (uri.host.isNullOrBlank()) return ResourceValidationError.INVALID_URL
+        if (uri.host.isNullOrBlank() || uri.port !in -1..65_535) return ResourceValidationError.INVALID_URL
         if (uri.rawUserInfo != null) return ResourceValidationError.CREDENTIALS_FORBIDDEN
         return null
     }
