@@ -24,15 +24,23 @@ class B4WebPlatformInstrumentationTest {
 
     @Test fun androidRuntimeExecutesDeclaredWebPlatformFoundation() {
         val session = WebPlatformSession(1L)
-        val document = session.parseDocument("<title>Emulator</title><main><p id='status'>ready</p></main>")
+        val document = session.parseDocument(
+            "<title>Emulator</title><meta charset='utf-8'><main><p id='status' data-state='ready now'>ready</p></main>"
+        )
         assertNotNull(document.documentElement)
-        assertEquals("Emulator", document.head?.textContent)
+        assertEquals("Emulator", document.head?.childNodes
+            ?.filterIsInstance<DomElement>()?.first { it.tagName == "title" }?.textContent)
+        assertNotNull(document.head?.childNodes
+            ?.filterIsInstance<DomElement>()?.firstOrNull { it.tagName == "meta" })
         assertEquals("ready", document.getElementById("status")?.textContent)
 
-        val rules = session.parseStylesheet("main p { color: green } #status { display: block }")
+        val rules = session.parseStylesheet(
+            "main p { color: green } #status { display: block } [data-state='ready now'] { text-align: center }"
+        )
         val style = session.computeStyle(document.getElementById("status")!!, rules)
         assertEquals("green", style["color"])
         assertEquals("block", style["display"])
+        assertEquals("center", style["text-align"])
 
         val order = mutableListOf<String>()
         val loop = WebEventLoop()
