@@ -170,6 +170,43 @@ class B4WebPlatformTest {
         assertEquals("16px", computed["font-size"])
     }
 
+    @Test fun cssSupportedPropertyAndInheritanceMatricesMatchTheProfile() {
+        val document = DomDocument()
+        val element = document.createElement("p")
+        document.appendChild(element)
+
+        val declarations = listOf(
+            "color" to "red", "background-color" to "blue", "opacity" to "0.5",
+            "display" to "block", "visibility" to "visible", "position" to "relative",
+            "top" to "1px", "right" to "2px", "bottom" to "3px", "left" to "4px",
+            "width" to "100px", "height" to "50px", "min-width" to "10px", "min-height" to "11px",
+            "max-width" to "200px", "max-height" to "201px", "margin" to "1px",
+            "margin-top" to "2px", "margin-right" to "3px", "margin-bottom" to "4px", "margin-left" to "5px",
+            "padding" to "1px", "padding-top" to "2px", "padding-right" to "3px",
+            "padding-bottom" to "4px", "padding-left" to "5px", "border" to "1px solid red",
+            "border-color" to "red", "border-width" to "1px", "border-style" to "solid",
+            "font-family" to "sans-serif", "font-size" to "16px", "font-style" to "italic",
+            "font-weight" to "bold", "line-height" to "1.5", "text-align" to "center",
+            "text-decoration" to "underline", "white-space" to "pre", "overflow" to "auto",
+            "z-index" to "2"
+        )
+        val css = "p { " + declarations.joinToString("; ") { "${it.first}: ${it.second}" } + " }"
+        val computed = CssStyleEngine().compute(element, CssParser().parse(css))
+        declarations.forEach { (property, value) -> assertEquals(property, value, computed[property]) }
+        assertNull(computed["animation"])
+
+        val inherited = mapOf(
+            "color" to "red", "font-family" to "serif", "font-size" to "18px",
+            "font-style" to "italic", "font-weight" to "bold", "line-height" to "1.4",
+            "text-align" to "center", "visibility" to "hidden", "background-color" to "black"
+        )
+        val childStyle = CssStyleEngine().compute(element, emptyList(), inherited)
+        inherited.filterKeys { it != "background-color" }.forEach { (property, value) ->
+            assertEquals(property, value, childStyle[property])
+        }
+        assertFalse("background-color" in childStyle)
+    }
+
     @Test fun cssSelectorSupportsDescendantAndRejectsUnsupportedChildCombinator() {
         val document = DomDocument()
         val parent = document.createElement("main")
