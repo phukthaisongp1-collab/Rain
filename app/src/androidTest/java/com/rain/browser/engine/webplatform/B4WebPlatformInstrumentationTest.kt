@@ -32,15 +32,26 @@ class B4WebPlatformInstrumentationTest {
     }
 
     @Test @SuppressLint("SetJavaScriptEnabled") fun htmlParserMatchesPlatformParserForDeclaredSubset() {
-        val html = "<title>Alpha &amp; Beta</title><meta charset='utf-8'><p>First &amp; one<p>Second"
+        val html = "<title>Alpha &amp; Beta</title><meta charset='utf-8'><p>First &amp; one<p>Second" +
+            "<div id='slash'/>before<span id='slash-child'>inside</span><br id='slash-break'/>after"
         val rainDocument = HtmlParser().parse(html)
         val title = rainDocument.head!!.childNodes.filterIsInstance<DomElement>()
             .first { it.tagName == "title" }.textContent
         val hasMeta = rainDocument.head!!.childNodes.filterIsInstance<DomElement>()
             .any { it.tagName == "meta" && it.hasAttribute("charset") }
         val paragraphs = rainDocument.getElementsByTagName("p").map { it.textContent }
-        val expected = listOf(title, hasMeta.toString(), paragraphs.size.toString(), paragraphs.joinToString(","))
-            .joinToString("|")
+        val slashContainer = rainDocument.getElementById("slash")!!
+        val slashChild = rainDocument.getElementById("slash-child")!!
+        val slashBreak = rainDocument.getElementById("slash-break")!!
+        val expected = listOf(
+            title,
+            hasMeta.toString(),
+            paragraphs.size.toString(),
+            paragraphs.joinToString(","),
+            slashContainer.textContent,
+            (slashChild.parent === slashContainer).toString(),
+            slashBreak.childNodes.size.toString()
+        ).joinToString("|")
 
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val latch = CountDownLatch(1)
@@ -53,7 +64,7 @@ class B4WebPlatformInstrumentationTest {
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     view?.evaluateJavascript(
-                        "(function(){var p=Array.prototype.map.call(document.querySelectorAll('p'),function(e){return e.textContent;});return document.title+'|'+(document.head.querySelector('meta[charset]')!==null)+'|'+p.length+'|'+p.join(',');})()"
+                        "(function(){var p=Array.prototype.map.call(document.querySelectorAll('p'),function(e){return e.textContent;});var d=document.getElementById('slash');return document.title+'|'+(document.head.querySelector('meta[charset]')!==null)+'|'+p.length+'|'+p.join(',')+'|'+d.textContent+'|'+(document.getElementById('slash-child').parentElement===d)+'|'+document.getElementById('slash-break').childNodes.length;})()"
                     ) { value ->
                         actual.set(value?.let { JSONTokener(it).nextValue() as? String })
                         latch.countDown()
