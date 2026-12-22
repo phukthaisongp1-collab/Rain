@@ -162,3 +162,15 @@ A follow-up implementation on `feature/browser-b3-n6-cancellation-race` hardens 
 - `RendererCancellationInstrumentationTest` covers cancellation of a large in-flight render, absence of a late frame, and a successful PING on the same session.
 
 PR #116 cancellation follow-up CI completed successfully on head `90cfbd0e1690cef65049d6c699bd153924489a76` (Run #49920975009): 14/14 JVM tests and 7/7 Android instrumentation tests passed, including `RendererCancellationInstrumentationTest`. This is emulator/CI evidence only; physical-device cancellation remains NOT RUN. Process death/restart is being addressed separately in PR #117 (exact-head CI pending), and descriptor leak/resource profiling remain open.
+
+## 11. Main-only SINGTO/N6 validation — 2026-12-22
+
+Exact source commit: `e5f8a2314ed30d357a2c24066eac6ff345db49df`. Workflow [SINGTO CPU Rasterizer Tests #50948357906](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357906), job `157281330142`, SUCCESS.
+
+- Unit tests: 15/15 passed, including 10 CPU rasterizer tests.
+- N6 baseline Android instrumentation: 10/10 passed, including Renderer process death/rebind, cancellation, PFD transport and descriptor/resource lifecycle.
+- Resize/viewport stress: 30 cycles passed.
+- Delayed-render diagnostic: 30 runs passed; 30 `FRAME_BUSY` observations and 30 releases were recorded.
+- No test APK or native binary was included in the uploaded test-report artifact; it contains reports and diagnostic logs only.
+
+SINGTO v0 is the Kotlin CPU software rasterizer/test backend used to validate the B3 Renderer boundary. It is not the production native rendering backend. N5 (production SINGTO ARM64 backend build, dependency, feature and license closure) remains a separate B6 gate. Physical N6 remains OPEN / NOT RUN until B14.

@@ -107,3 +107,15 @@ PR [#117](https://github.com/phukthaisongp1-collab/Rain/pull/117) adds:
 - `.github/scripts/check-renderer-secret-exclusion.sh`: source sentinel for forbidden credential/request-header identifiers in Renderer Kotlin files.
 
 Historical Run [#49927379970](https://github.com/phukthaisongp1-collab/Rain/actions/runs/49927379970) was an earlier partial run. It is superseded by exact-head Run [#50637090844](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50637090844), which completed SUCCESS on `3fbc83bea80c6f19dd3fca33bba1c53594eec403`. The completed workflow ran the secret-exclusion sentinel, JVM/unit suites, Android 16 Emulator instrumentation, OS-level isolated Renderer process death/rebind and 50-cycle descriptor-leak stress. This closes the recorded CI/Emulator implementation checks on that exact head only; physical-device process-death, cancellation and resource profiling remain deferred to Final Integrated Acceptance.
+
+## 9. Main-only integration and exact-main validation — 2026-12-22
+
+The Renderer B3 implementation was integrated selectively into main commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`. The current Compose/Hilt launcher, updater/FileProvider and release configuration were preserved. The integration adds the isolated Renderer service, typed bounded Messenger protocol, Supervisor/reconnect lifecycle, PFD frame transport, descriptor leases, cancellation/resource guards, display-list codec and SINGTO CPU test backend.
+
+Validation:
+- [Renderer B3 IPC Tests #50948357736](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357736), job `157281329239`: SUCCESS; 68 unit tests passed; 17 instrumentation tests had 16 PASS, 0 FAIL and one intentional skip because diagnostics were disabled in the default debug variant.
+- The skipped delayed-render diagnostic was exercised in [SINGTO/N6 #50948357906](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357906) with diagnostics enabled and 500 ms release delay; it passed 30/30 runs.
+- Android Build #50948357923 / job `157281330964` also passed 68 unit tests, 15 Android instrumentation tests and Android 16 install/launch smoke.
+- SINGTO/N6 baseline passed 10/10, including process death/rebind, cancellation, PFD and descriptor lifecycle.
+
+The result closes B3 Renderer/IPC foundation validation only. It does not claim production browser rendering, a production native SINGTO backend, physical-device N6 acceptance or B14 Product Acceptance.

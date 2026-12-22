@@ -180,7 +180,7 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 ## 9. Existing phase/evidence disposition
 
 - B0–B2 DONE ตาม scope เดิม: direction, Firefox research/source disposition และ architecture specification
-- B3–B5 มี prototype/historical evidence ตามขอบเขตเดิมเท่านั้น; ไม่ถือเป็น Phase acceptance ตาม B0–B14. B3 current gate ยัง NOT ACCEPTED จนกว่า initial N4/N6/N9 จะผ่าน; B4 ยังคง BLOCKED
+- B3 Phase Validation Gate: **PASS / CLOSED** ณ 2026-12-22 บน `main` source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` (ดู §22 และ `09_STATUS.md` §32). Physical N4/N6/N9 ยังคง OPEN / NOT RUN และ deferred ถึง B14; การ defer ไม่ใช่ waiver. B4 unblocked ตาม Phase gate แต่ยังไม่เริ่ม; B6 ยัง blocked จนกว่า N4/N5/N6/N9 จะผ่านเกณฑ์ production/final acceptance.
 - B6 เดิม BLOCKED; Roadmap ฉบับนี้กำหนดเป็น Native Runtime Readiness gate
 - B7–B10 เดิม NOT STARTED; ขอบเขตถูกแจกแจงใหม่ใน B7–B14 เพื่อไม่ให้ product requirements สูญหาย
 - Prototype evidence/historical commits ยังคงเป็นหลักฐานของงานเดิม ห้ามย้ายสถานะไปอ้างว่า Phase ใหม่ผ่านแล้ว
@@ -909,7 +909,7 @@ This section defines how B3–B14 are executed under the Owner's single-Android-
 | B13 Compatibility, Stability, Security & Performance | No routine physical-device tests | Regression, fuzz/property, static security and repeatable benchmark suites; Emulator stress/crash/recovery and supported performance checks | Device-specific stability, rendering, memory, lifecycle, security and performance acceptance |
 | B14 Browser + Downloader Product Acceptance | No routine physical-device tests before the final acceptance window | Full required CI matrix and evidence aggregation; final Emulator regression and end-to-end checks | End-to-end real-device Browser → candidate → user confirmation → Downloader → validation, plus required integration acceptance |
 
-### 18.3 B3 current execution blocker
+### 18.3 Historical B3 execution blocker — 2026-12-13 (superseded by §22)
 The INSEE diagnostic harness CI build/link and ELF inspection passed in Run #8 (49032792307, source commit e3d014a966387ceef447871f1e010937fa3140c1). This is not Android runtime evidence. The harness has not been executed on the Owner's phone; the negative/corrected runtime probes and SIGSEGV root-cause confirmation remain NOT RUN / OPEN. The remote-built executable and matching libraries have no approved delivery path at this record, and Mozilla license/provenance closure remains open. Do not upload or distribute artifacts until the separate policy and approval requirements are satisfied.
 
 ### 18.4 Phase execution checklist
@@ -941,21 +941,25 @@ No Mozilla source checkout on the phone, APK packaging, app integration, release
 
 ## 19. Owner pause checkpoint — 2026-12-14
 
+Historical pause snapshot. It is superseded by the Owner-approved deferred-device cadence in §20 and the B3 Phase Validation closeout in §22.
+
 **Browser roadmap execution is PAUSED.** The current resume point is B3 / SINGTO N6 physical-device validation, not B4.
 
 - CPU Software Rasterizer implementation and CI/emulator checks have passed their recorded CI gates (CI #44); this is not physical-device acceptance.
 - Standalone N6 Diagnostic is available through PR #115, latest head `29b7e9901c9b5a4cc3af6a2d622b469e9a92972c`.
 - CI #48 (`49186420826`) passed and produced artifact `singto-n6-device-test-apks` (artifact ID `16706064533`; ZIP SHA-256 `e25e7a499edc4d563edcc5de78d05fed4cf890004f0bb640436b061d984e1630`).
 - The latest diagnostic UI visibility fix is build-verified only. Its behavior and renderer readback have **not** yet been verified on the TECNO LK7.
-- B3 N6 physical-device acceptance remains **NOT ACCEPTED**. B4 must not start until the required physical-device gates pass.
+- B3 N6 physical-device acceptance remains **OPEN / NOT RUN** until B14 Final Integrated Acceptance. Under §20 cadence, B4 was blocked only until B3 Phase Validation passed; after §22, B4 is unblocked but not started. B6 remains blocked by N4/N5/N6/N9 until final integrated evidence passes.
 
 On resume, first re-check PR #115 and artifact availability, then test only the CI #48 diagnostic APK and record evidence. Preserve PR #114 and #115 as Draft / Open / Unmerged; do not change PR #113. All existing device, signing, release, history and security constraints remain in force. See [09_STATUS.md §19](09_STATUS.md) for the complete checkpoint and evidence boundary.
 
 ## 20. Browser execution resumed — 2026-12-20
 
+Historical status snapshot as of 2026-12-20. The current B3/B4/B6 status is recorded in §22.
+
 The Owner has resumed RAIN development from the pause checkpoint. Browser work is **ACTIVE at B3**, not restarted from B0/B1/B2. Section 19 remains the historical pause record; the current verified PR/CI continuation, process-death blocker, N6 artifact identities and next execution order are maintained in [09_STATUS.md §20](09_STATUS.md).
 
-**B3 remains NOT ACCEPTED; B4 remains BLOCKED.** PRs #114–#117 remain Draft / Open / Unmerged. The latest PR #117 Run #96 failed in instrumentation shell diagnostics before establishing an actual Renderer process kill/rebind. Do not infer a production Supervisor defect or acceptance result from that run. Preserve all security, process-isolation, PFD/Cancellation, physical-device, branch-history and release constraints recorded in this document.
+**Historical status snapshot as of 2026-12-20; superseded by §22.** At that time B3 was NOT ACCEPTED and PRs #114–#117 were Draft / Open. Subsequent main-only integration and exact-main validation are recorded in §22; PR #124 and #116 were closed as superseded without merge. B3 Phase Validation is now PASS; B4 is unblocked but not started. The physical N4/N6/N9 gates remain open for B14.
 
 
 ## 21. Renderer process lifecycle reference study — 2026-12-20
@@ -1013,3 +1017,44 @@ The two applications provide different comparative patterns, not implementation 
 - No decompiled code, assets, binaries or dependencies were copied from either archive.
 
 **Evidence limitation:** Both archives are decompiled APK research material. These observations do not prove runtime behavior on Android 16, do not expose the complete native Gecko implementation, and do not establish the default value of the RAIN reference app's recovery flag. Runtime and acceptance evidence must come from RAIN's own tests and the Owner's device.
+
+
+## 22. B3 Phase Validation closeout — 2026-12-22
+
+**B3 Engine & Android Runtime Foundation: PHASE VALIDATION PASS / CLOSED.** The exact B3 source integration commit is `e5f8a2314ed30d357a2c24066eac6ff345db49df` on `main`. The phase was validated against the approved cadence in §20 and the B3 acceptance criteria in `10_QUALITY.md` §20.6.
+
+### 22.1 Exact-main CI evidence
+
+All five workflows below completed successfully on the same source SHA:
+
+| Workflow | Run / Job | Result |
+|---|---|---|
+| Android Signed Release Verification | [Run 50948357899](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357899) / Job 157281330451 | SUCCESS |
+| Android Build | [Run 50948357923](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357923) / Job 157281330964 | SUCCESS |
+| Renderer B3 IPC Tests | [Run 50948357736](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357736) / Job 157281329239 | SUCCESS |
+| SINGTO CPU Rasterizer Tests | [Run 50948357906](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357906) / Job 157281330142 | SUCCESS |
+| INSEE B3 Runtime Diagnostics | [Run 50948357944](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357944) / Job 157281330559 | SUCCESS |
+
+- Android Build: 68 unit tests and 15 Android instrumentation tests passed; Android 16 install/launch smoke passed.
+- Renderer: 68 unit tests passed; 17 instrumentation tests had 16 PASS, 0 FAIL and 1 intentional skip because the default debug build has `RAIN_IPC_DIAGNOSTICS=false`. The skipped delayed-render diagnostic was executed in the SINGTO/N6 diagnostic run with the flag enabled and passed.
+- SINGTO/N6: 15 unit tests passed; baseline instrumentation 10/10 passed, including process death/rebind and resource/PFD lifecycle. Resize/viewport test completed 30 cycles. Delayed-render test completed 30 runs with 30 `FRAME_BUSY` observations and 30 releases.
+- INSEE: SpiderMonkey ARM64 and x86_64 builds passed; RAIN-owned native harness and JNI runtime compilation passed. Android 16 Emulator primary ABI was x86_64. Legacy negative control reproduced SIGSEGV / exit 139 at `JS_NewGlobalObject` when `JS::InitSelfHostedCode` was omitted. The corrected JSAPI sequence exited 0 and emitted `CORRECTED_SEQUENCE_PASS`; evaluation, GC, interrupt callback and shutdown stages passed.
+
+### 22.2 Scope and deferred gates
+
+- B3 Phase Validation is closed; this does **not** mean the complete production Browser Engine or B14 Product Acceptance is complete.
+- Physical-device N4/N6/N9 tests remain **OPEN / NOT RUN** and are deferred to B14 Final Integrated Acceptance. They are not waived or marked PASS.
+- N5 (SINGTO ARM64 production rendering-backend build, dependency, feature and license closure) remains a separate B6 production-readiness gate.
+- SINGTO v0 delivered here is the Kotlin CPU software rasterizer test backend, not the production native rendering backend.
+- INSEE native build/JNI compile and standalone Emulator harness are validated; INSEE is not packaged into the RAIN APK and is not loaded by the production app.
+- B4 is unblocked by this Phase Validation result but has not started. B6 remains blocked until its production-directed Native Gates pass.
+
+### 22.3 License, artifact and release boundary
+
+The INSEE provenance run retained source revision, SBOMs, license notices, hashes, ELF headers and dependency metadata only. The product SBOM contained 163 components with no missing license declarations; the build-tooling SBOM contained 1,263 components, including 9 components without a license declaration. The separate License/Provenance review therefore remains **BLOCKED** for INSEE app integration, APK packaging, binary transfer or redistribution. No INSEE native binary or diagnostic APK was uploaded or transferred to the Owner's phone.
+
+The existing Signed Release Verification workflow uploaded its normal `rain-signed-release-apk` Actions artifact (artifact ID `17501726156`). This was the pre-existing workflow behavior; no GitHub Release was created, no Release workflow/Keystore/Signing configuration was changed, and inspection confirmed the APK does not contain `libmozjs` or `libmozglue`.
+
+### 22.4 Main-only integration disposition
+
+The B3 integration commit added 48 files (+7,532 lines, 0 deletions) while preserving the current Compose/Hilt app shell, updater/FileProvider, Core contracts and release-signing configuration. PR #124 and #116 were closed as **Closed / Not merged** after their required B3 deltas were ported; their branches were preserved. No new branch, PR merge, force-push, reset or branch deletion was performed.

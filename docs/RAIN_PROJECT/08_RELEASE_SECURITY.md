@@ -71,7 +71,7 @@ Media3/FFmpeg audio dependency มี pinned artifact/source/build evidence แ�
 
 ## 8. INSEE B3 native diagnostic license/provenance gate — 2026-12-13
 
-The B3 INSEE diagnostic license/provenance audit is recorded in `docs/RAIN_PROJECT/B3_INSEE_LICENSE_AUDIT.md` on the B3 diagnostic branch / PR #112.
+The B3 INSEE diagnostic license/provenance audit is recorded in `docs/RAIN_PROJECT/B3_INSEE_LICENSE_AUDIT.md` on `main`. Its initial evidence was reviewed from PR #112 / the consolidated B3 work; the current main-only execution boundary is recorded in that audit's §9.
 
 The audit found that:
 - Mozilla's root `LICENSE` points to the generated `toolkit/content/license.html`; the pinned source build generates this from `license.html.mako` and `licenses.json`.
@@ -83,3 +83,10 @@ The audit found that:
 **Policy:** Native diagnostic artifacts remain NOT CLEARED for upload or transfer. A non-publishing CI evidence-generation change may be prepared for review, but binary upload/transfer requires a separate explicit Owner approval after evidence closure. This is not legal advice or a legal clearance.
 
 No artifact was uploaded, no source was checked out on the phone, and no APK/app integration, release workflow, signing or Quality Gate was changed. Runtime tests and N4/N9 remain OPEN.
+
+
+### 8.1 Main-only B3 execution boundary — 2026-12-22
+
+B3 CI compiled the pinned SpiderMonkey source for ARM64 and x86_64, compiled the RAIN-owned JNI runtime and executed the standalone harness only inside an ephemeral Android 16 Emulator. The workflow uploaded non-binary logs and provenance evidence; it did not package an INSEE APK, upload native libraries, transfer binaries to the Owner's phone, or integrate SpiderMonkey into the RAIN application.
+
+The License/Provenance audit remains BLOCKED for app integration, APK packaging, transfer or redistribution. A successful build/runtime test is not a license grant. The tooling SBOM still contains 9 components without a license declaration requiring review. No Release workflow, signing configuration or Keystore was changed.

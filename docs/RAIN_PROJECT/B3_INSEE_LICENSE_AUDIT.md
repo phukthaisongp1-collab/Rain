@@ -128,3 +128,13 @@ The executable and shared libraries are deliberately **not** included in the art
 | LIC-08 transfer approval | NOT APPROVED | Requires separate explicit Owner approval after this evidence review |
 
 **Audit decision remains: NOT CLEARED FOR NATIVE BINARY TRANSFER OR APP INTEGRATION.** The exact-build provenance gap is substantially reduced, but technical evidence is not legal clearance. Physical Android ARM64 execution of both legacy and corrected probes remains NOT RUN; N4/N9 remain OPEN. No native binary was uploaded or distributed, no source was checked out on the phone, and no app integration or release/signing change was made.
+
+## 9. Main-only Emulator validation and continuing restrictions — 2026-12-22
+
+The main-only B3 workflow [#50948357944](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357944) built the pinned SpiderMonkey source for ARM64 and x86_64, compiled the RAIN-owned JNI runtime and ran the standalone harness only inside an ephemeral Android 16 x86_64 Emulator. The legacy negative control reproduced SIGSEGV at `JS_NewGlobalObject`; the corrected JSAPI sequence passed.
+
+The retained provenance artifact contains source revision, source-tree inventory, Product and Tooling SBOMs, license notices, SHA-256 manifests, ELF headers and dynamic dependency metadata. It contains no native executable, shared library, APK, AAR or other binary. The separate Emulator evidence artifact contains logs, ABI manifest, probe exit codes and summary only.
+
+SBOM summary: 163 product components with no missing license declaration; 1,263 build-tooling components, of which 9 still have no license declaration. These counts are inventory evidence, not legal clearance. The audit remains **BLOCKED** for integrating INSEE into the RAIN app, APK packaging, native-binary transfer or redistribution until the outstanding license/provenance review and separate approvals are complete.
+
+No INSEE diagnostic APK was packaged, no INSEE binary was uploaded, and no artifact was transferred to the Owner's phone. B3 Phase Validation can close on the Emulator/build/test evidence under the approved cadence; this does not close the separate License/Provenance gate or physical N4/N9 acceptance.

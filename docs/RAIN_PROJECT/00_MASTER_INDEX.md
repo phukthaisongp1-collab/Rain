@@ -82,6 +82,16 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 - เอกสาร canonical 12 ไฟล์ (Master Index + เอกสารเจ้าของเรื่อง 11 ไฟล์): จัดระเบียบและตรวจลิงก์แล้ว
 - กฎ MAIN ONLY สำหรับเอกสาร และคำตัดสิน Owner เรื่องพัฒนา `main` โดยตรง: บันทึกใน Master Index และ Owner Decisions
 - การอัปเดตเอกสารรอบ 22 ธันวาคม 2026 ได้รับอนุมัติให้ Commit ลง `main` โดยตรง; รายละเอียดอยู่ใน Git history และ `09_STATUS.md` §26
-- ไม่มีการเปลี่ยน Source Code, Core contracts, Keystore, Signing หรือ Release Workflow
+- B3 source/diagnostic foundation was integrated into `main` on 2026-12-22; Core contracts, Keystore, Signing and Release workflow were not changed.
 
 - การเก็บกวาดรอบ 2026-12-12: แทนเนื้อหาเอกสารเก่า 227 ไฟล์ใน 59 branches (26 `docs/` branches และ 33 branches กลุ่มอื่น) ด้วย pointer ไปยัง Master Index บน main; รายชื่อและข้อยกเว้นอยู่ใน [09_STATUS.md](09_STATUS.md) ยังมี Branch ที่เปิด PR, mixed source/docs และ stale refs ตามข้อยกเว้นใน Status
+
+
+## Current checkpoint — 2026-12-22
+
+- **B3 Engine & Android Runtime Foundation: Phase Validation PASS / CLOSED** on source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`; see [09_STATUS.md §32](09_STATUS.md) and [04_BROWSER.md §22](04_BROWSER.md).
+- B4 is unblocked by the B3 Phase Validation Gate but has **not started**.
+- Physical Native Gates N4/N6/N9 remain **OPEN / NOT RUN** and are deferred to B14 Final Integrated Acceptance. N5 (production SINGTO backend readiness) remains a separate B6 gate.
+- INSEE License/Provenance remains **BLOCKED for app integration, APK packaging, binary transfer or redistribution**. B3 CI ran only an ephemeral Emulator harness and uploaded non-binary evidence.
+- PR #124 and #116 are Closed / Not merged as superseded by main integration; their branches are preserved. No new branch was created.
+- Application ID, app version/versionCode, Keystore, Signing and Release workflow remain unchanged. No GitHub Release was published.

@@ -51,3 +51,11 @@ The user ran the N6 standalone diagnostic on the TECNO LK7 and reported:
 - Frame metadata, RGBA pixel bytes and monotonically increasing sequence: PASS.
 
 This closes the reported physical-device smoke/readback run. The diagnostic itself explicitly excludes cancellation, process death/restart, descriptor leak counts, long-duration memory and throughput profiling. Those remain open until separately tested.
+
+## 5. Main-only N6 diagnostic validation — 2026-12-22
+
+The N6 diagnostic build and test suite were validated on the exact B3 main source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` by [SINGTO CPU Rasterizer Tests #50948357906](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357906), job `157281330142` (SUCCESS).
+
+The Emulator baseline passed 10/10 instrumentation tests, including isolated Renderer process death/rebind and PFD/resource lifecycle. The resize test completed 30 cycles; the 500 ms delayed-render diagnostic completed 30 runs with 30 `FRAME_BUSY` observations and 30 releases. The uploaded `singto-cpu-rasterizer-test-reports` artifact contains test reports/logs only; it contains no APK or native binary.
+
+This closes the B3 Emulator N6 diagnostic scope only. Physical-device N6 remains OPEN / NOT RUN and is deferred to B14 Final Integrated Acceptance. No diagnostic APK was transferred to the Owner's phone.

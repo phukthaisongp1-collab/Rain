@@ -1000,3 +1000,51 @@ Comments were added to #124 and #116 recording the exact reconciliation requirem
 
 **Consolidation status:** Core S1–S9 is integrated; the PR inventory has been reduced to the two active B3 work items; complete project consolidation is still INCOMPLETE because B3 is not accepted and the remaining branch inventory has not been exhaustively reconciled.
 
+
+
+## 32. B3 Phase Validation closeout — 2026-12-22
+
+### 32.1 สถานะการปิด Phase
+
+**B3 PHASE VALIDATION: PASS / CLOSED**
+
+ปิด B3 Engine & Android Runtime Foundation ตาม Owner-approved cadence ใน `04_BROWSER.md` §20 และ acceptance criteria ใน `10_QUALITY.md` §20.6 บน source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` (branch `main`). การปิดนี้หมายถึง B3 Foundation/Phase Validation ผ่าน ไม่ได้หมายถึง Production Browser Engine หรือ B14 Product Acceptance เสร็จแล้ว
+
+### 32.2 Exact-main workflow evidence
+
+ทุก workflow ด้านล่างรันบน SHA เดียวกันและจบด้วย SUCCESS:
+
+| Workflow | Run / Job | ผลและขอบเขต |
+|---|---|---|
+| Android Signed Release Verification | [50948357899](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357899) / 157281330451 | Signed APK verification ผ่าน |
+| Android Build | [50948357923](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357923) / 157281330964 | 68 unit tests, 15 Android instrumentation tests และ Android 16 install/launch smoke ผ่าน |
+| Renderer B3 IPC Tests | [50948357736](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357736) / 157281329239 | 68 unit tests ผ่าน; instrumentation 16 PASS, 0 FAIL, 1 intentional skip |
+| SINGTO CPU Rasterizer Tests | [50948357906](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357906) / 157281330142 | 15 unit tests; baseline instrumentation 10/10; resize 30 cycles; delayed-render 30 runs ผ่าน |
+| INSEE B3 Runtime Diagnostics | [50948357944](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357944) / 157281330559 | ARM64/x86_64 build, JNI/harness compile, Android 16 Emulator legacy/corrected JSAPI probes และ provenance collector ผ่าน |
+
+Renderer workflow มี 1 test ที่ skip เพราะ debug build ปิด `RAIN_IPC_DIAGNOSTICS`; test เดียวกันถูกรันจริงใน SINGTO/N6 diagnostic mode และผ่านด้วย delayed-render 500 ms. ไม่ได้นับรายการ skip เป็น PASS ของ Renderer workflow
+
+### 32.3 INSEE root-cause evidence
+
+Android 16 Emulator ใช้ primary ABI `x86_64` (ABI list มี `x86_64, arm64-v8a`). Legacy negative control ที่ข้าม `JS::InitSelfHostedCode` ทำให้เกิด SIGSEGV / exit 139 ที่ `JS_NewGlobalObject` พร้อม null-address fault. Corrected sequence ที่เรียก `JS::InitSelfHostedCode(cx)` ก่อนสร้าง global ผ่านทุก stage, JavaScript evaluation ได้ผล 42, GC/interrupt callback/context destroy และ `JS_ShutDown` ผ่าน
+
+นี่เป็น runtime confirmation บน Emulator x86_64; ไม่ใช่ physical ARM64 runtime result. Physical N4 remains OPEN / NOT RUN until B14.
+
+### 32.4 SINGTO / N6 evidence
+
+SINGTO/N6 baseline 10/10 passed รวม process death/rebind, cancellation, PFD transport และ descriptor lifecycle. Resize/viewport 30 cycles ผ่าน. Delayed-render 30 runs พบ `FRAME_BUSY` ครบ 30 ครั้งและ release ครบ 30 ครั้ง. SINGTO v0 ใน B3 เป็น Kotlin CPU software rasterizer test backend; production native SINGTO backend/N5 ยังเป็น B6 gate.
+
+### 32.5 License, artifact และ Release boundary
+
+INSEE provenance artifact มี source revision, SBOM, license notices, SHA-256, ELF header และ dynamic dependency evidence เท่านั้น. Product SBOM มี 163 components ที่ไม่มีรายการขาด license declaration; build-tooling SBOM มี 1,263 components และ 9 รายการที่ยังไม่มี license declaration. จึงคง License/Provenance gate เป็น BLOCKED สำหรับ INSEE app integration, APK packaging, binary transfer หรือ redistribution. ไม่มี INSEE APK/native binary ถูก upload หรือส่งไปยังโทรศัพท์
+
+Signed Release Verification workflow เดิมสร้าง Actions artifact `rain-signed-release-apk` (artifact ID `17501726156`) ตามพฤติกรรมเดิม; ไม่ได้สร้าง GitHub Release และตรวจใน APK แล้วว่าไม่มี `libmozjs` หรือ `libmozglue`. ไม่มีการแก้ Keystore, Signing หรือ Release workflow.
+
+### 32.6 Main-only disposition และงานที่ยังค้าง
+
+- PR #124 และ #116: Closed / Not merged หลัง port เฉพาะ B3 deltas เข้า main; branches เดิมยังคงอยู่. ไม่มี open PR เหลือจาก B3 audit ณ จุดปิดงาน.
+- ไม่สร้าง branch ใหม่, ไม่ merge PR, ไม่ force-push/reset และไม่ลบ branch.
+- Application ID `com.rain.browser`, versionName `0.1.9`, versionCode `10` คงเดิม; ไม่มี install-over-old-version test ในงาน B3 รอบนี้.
+- B4 ถูกปลดล็อกจาก B3 Phase Validation แล้ว แต่ยังไม่เริ่ม.
+- Physical N4/N6/N9 ยังคง OPEN / NOT RUN และต้องทดสอบใน B14 Final Integrated Acceptance; N5 production SINGTO backend remains B6.
+- B6 และ Product Acceptance ยังไม่ผ่าน.

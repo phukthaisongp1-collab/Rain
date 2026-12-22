@@ -184,3 +184,18 @@ A separate stacked implementation branch adds a launcher-startable Android diagn
 The APK is built and inspected in the ephemeral runner only. No APK or native runtime binary is uploaded by this change. Existing provenance evidence retention remains non-binary. Artifact transfer, physical TECNO LK7 execution and license/provenance clearance remain separate pending gates.
 
 **Coverage limitation:** the launcher currently runs the corrected JSAPI probe. The existing command-line harness retains the legacy negative-control probe in a separate process. The Android launcher does not yet compare the legacy sequence and does not establish that the prior SIGSEGV has been reproduced or resolved. This diagnostic APK build does not close B3 Acceptance Gate, N4 or N9.
+
+## 11. Main-only B3 runtime validation — 2026-12-22
+
+Exact source commit: `e5f8a2314ed30d357a2c24066eac6ff345db49df` on `main`. Workflow: [INSEE B3 Runtime Diagnostics #50948357944](https://github.com/phukthaisongp1-collab/Rain/actions/runs/50948357944), job `157281330559`, SUCCESS.
+
+- SpiderMonkey ARM64 build: PASS.
+- SpiderMonkey x86_64 Emulator build: PASS.
+- RAIN-owned INSEE diagnostic harness and JNI runtime compilation: PASS.
+- Android 16 Emulator: primary ABI `x86_64`; ABI list also advertised `arm64-v8a`.
+- Legacy negative control: SIGSEGV / exit 139 at `JS_NewGlobalObject` when `JS::InitSelfHostedCode` was omitted; log recorded a null-address fault.
+- Corrected JSAPI sequence: exit 0 and `CORRECTED_SEQUENCE_PASS`; self-hosted code initialization, global/realm setup, evaluation (42), GC, interrupt callback, context destruction and shutdown all passed.
+
+The previous empty-`INSEE_EMULATOR_ABIS` failure was removed by invoking the complete test as one checked-in Bash script. The script reads the ABI from the running Emulator, runs the two probes as separate processes and captures stage logs/exit codes/logcat.
+
+This is Emulator x86_64 runtime evidence. It does not claim physical ARM64 runtime acceptance. N4/N9 physical cases remain OPEN / NOT RUN until B14. No diagnostic APK was packaged and no native binary was uploaded or transferred to the Owner's phone.

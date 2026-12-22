@@ -662,3 +662,16 @@ This section implements `02_DECISIONS.md §8.4`. It changes execution timing onl
 ### 20.5 Relationship to earlier evidence matrices
 
 This Owner-approved cadence supersedes the execution timing in earlier per-Phase physical-device rows in §§16–18. Those rows remain catalogs of evidence types and mandatory physical test cases, but physical execution is deferred to Final Integrated Acceptance. No criterion is deleted or downgraded; historical results and historical pause records remain unchanged.
+
+
+### 20.6 B3 Phase Validation evidence closeout — 2026-12-22
+
+B3 Phase Validation Gate passed on exact main source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`. The evidence set is:
+
+- Android Build: Run 50948357923 / Job 157281330964 — 68 unit tests, 15 Android instrumentation tests and Android 16 install/launch smoke passed.
+- Renderer: Run 50948357736 / Job 157281329239 — 68 unit tests passed; 16 instrumentation passed and one diagnostics-flag-dependent test was skipped in the default build. The skipped diagnostic case passed in the SINGTO/N6 run.
+- SINGTO/N6: Run 50948357906 / Job 157281330142 — 15 unit tests, 10 baseline instrumentation tests, 30 resize cycles and 30 delayed-render runs passed.
+- INSEE: Run 50948357944 / Job 157281330559 — ARM64 and x86_64 SpiderMonkey builds, JNI/harness compilation, Android 16 Emulator legacy SIGSEGV negative control, corrected JSAPI runtime and provenance collection passed.
+- Signed Release Verification: Run 50948357899 / Job 157281330451 — existing signed APK verification passed; no GitHub Release was published.
+
+The physical N4/N6/N9 tests remain OPEN / NOT RUN and deferred to B14 Final Integrated Acceptance. N5 remains a separate B6 production SINGTO backend gate. The INSEE License/Provenance audit remains BLOCKED for app integration, APK packaging, binary transfer and redistribution; no license gate is waived by CI success.
