@@ -252,7 +252,7 @@ class B4WebPlatformTest {
         document.appendChild(element)
 
         val rules = CssParser().parse(
-            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } [data-label="red, blue"] { text-decoration: underline } [data-empty=""] { border-style: solid } [data-state] { visibility: visible } [data-token="#foo.bar"] { outline: solid } p, .target { display: block }"""
+            """[data-state="ready now"] { color: red } [data-state^="ready"] { color: blue } [data-label="red, blue"] { text-decoration: underline } [data-empty=""] { border-style: solid } [data-state] { visibility: visible } [data-token="#foo.bar"] { z-index: 2; outline: solid } p, .target { display: block }"""
         )
         val style = CssStyleEngine().compute(element, rules)
 
@@ -260,7 +260,8 @@ class B4WebPlatformTest {
         assertEquals("underline", style["text-decoration"])
         assertEquals("solid", style["border-style"])
         assertEquals("visible", style["visibility"])
-        assertEquals("solid", style["outline"])
+        assertEquals("2", style["z-index"])
+        assertNull("outline is outside the B4 supported property profile", style["outline"])
         assertEquals("block", style["display"])
     }
 
