@@ -122,42 +122,46 @@ Media metadata ที่ผูก origin/tab/page, Player handoff ผ่าน C
 
 ## 7. Roadmap B0–B14 และ Phase acceptance — Browser + Downloader
 
-Roadmap นี้เป็นกรอบระดับหลักร่วมของ Browser และ Downloader ตั้งแต่ B0 ถึง B14 โดยทั้งสอง workstreams ต้องศึกษาและพัฒนาควบคู่กันตาม dependency ไม่ใช่ทำ Browser ให้เสร็จทั้งหมดแล้วค่อยเริ่ม Downloader แต่ละ Phase ต้องมีผลส่งมอบและ Exit criteria ชัดเจน; B14 เป็นจุดสิ้นสุดของ Roadmap นี้
+Roadmap B0–B14 เป็นแผนผลิตภัณฑ์ร่วมของ Browser และ Downloader แต่แต่ละ Feature มี ownership และ dependency แยกกัน การทำงานให้เดินตามลำดับ Phase และ Acceptance Gate; อนุญาตให้ทำงานย่อยคู่ขนานได้เฉพาะเมื่อ dependency/contract พร้อมและไม่ข้าม Phase Gate หรือเปลี่ยน ownership
 
-**การวางแผนสองระดับ**
-- แผนระดับหลัก: B0–B14 ระบุเป้าหมายและจุดสิ้นสุดไว้ล่วงหน้าเพื่อควบคุม scope
-- แผนละเอียด: B0 วางแผน B1, B1 วางแผน B2 ต่อเนื่องทีละ Phase จน B13 วางแผน B14; ห้ามวางแผนละเอียดข้าม B
-- ปิด Phase ได้เมื่อผลงาน, tests, evidence และแผนละเอียดของ Phase ถัดไปครบตามเกณฑ์
-- งานที่ค้นพบแต่ไม่จำเป็นต่อ Product Goal ให้เป็น deferred/future scope ไม่เพิ่มเข้า Roadmap โดยอัตโนมัติ
+**หลักการจัดลำดับ**
+- B0–B3 เป็นงานที่ผ่านการตรวจรับแล้วตามหลักฐานใน §9 และห้ามย้อนทำซ้ำเพียงเพราะมีการจัด Roadmap ใหม่
+- B4–B14 เป็นลำดับงานถัดไปที่ปรับตาม dependency: Web Platform → Layout/Rendering → Native readiness → Browser runtime/network → Browser UI → Media observation → Candidate selection → Downloader transfer → Player/Offline → Compatibility → Final Acceptance
+- แผนละเอียดจัดทำทีละ Phase ตาม §11; ห้ามเริ่ม Phase ถัดไปก่อน Phase ปัจจุบันผ่านเกณฑ์ของตน เว้นแต่งานย่อยที่ระบุชัดว่า independent และไม่ถูกใช้เป็นหลักฐานปิด Phase
+- งานที่ไม่อยู่ใน Product Goal หรือถูก Owner ตัดออกให้เป็น deferred scope ไม่เพิ่มเข้ามาเอง
 
 | Phase | ขอบเขตและผลส่งมอบ | Exit criteria |
 |---|---|---|
 | B0 — Product Direction & Baseline | ยืนยัน Browser + Downloader product goal, invariants, reference inputs, non-goals, dependency map และ detailed plan ของ B1 | Owner-confirmed scope; B1 study plan, inventory method และ evidence template พร้อม |
-| B1 — Dual Reference Study | ศึกษา Firefox ZIP และ RAIN-Research-Full.zip อย่างละเอียด: Browser/Engine, Android integration, media detection/extraction, selection UI, Downloader, Player, storage, tests และ security | Inventory/checksum/provenance, subsystem map, coverage matrix, source findings, unknowns, risks และ reuse disposition ครบทั้งสอง ZIP; B2 plan พร้อม |
+| B1 — Dual Reference Study | ศึกษา Firefox ZIP และ RAIN-Research-Full.zip: Browser/Engine, Android integration, media detection, Downloader, Player, storage, tests และ security | Inventory/checksum/provenance, subsystem map, coverage matrix, source findings, unknowns, risks และ reuse disposition ครบทั้งสอง ZIP; B2 plan พร้อม |
 | B2 — Integrated System Architecture | ออกแบบ Browser Engine, Media Detection, Candidate model, Selection UI, Downloader queue/engines, Player handoff และ Core contracts/events; กำหนด ownership/security/data flow | Architecture/sequence/state diagrams, contracts, threat model, dependencies และ test strategy ผ่าน review; ไม่มี feature-to-feature direct dependency |
-| B3 — Engine & Android Runtime Foundation | วางรากฐาน INSEE JavaScript Engine, SINGTO Rendering Engine, Android host/renderer boundary, process/IPC และ resource lifecycle | Foundation build/link, host/runtime harness, Renderer process/IPC/PFD/Cancellation/resource-lifecycle tests และ Emulator validation ผ่านบน exact compatible heads; บันทึก physical N4/N6/N9 cases ไว้ทดสอบ Final Integrated Acceptance; unknowns/native risks ระบุชัด |
-| B4 — Web Platform Foundation | HTML parsing, DOM, CSS parsing/cascade, JavaScript event loop/Web APIs subset และ resource interfaces | Declared support profile, parser/DOM/CSS/JS regression suites ผ่านในขอบเขตที่ประกาศ |
-| B5 — Layout & Rendering Foundation | Layout, text shaping, Thai/Unicode, viewport, paint/raster/frame output, resize/scroll/input baseline | Visual/readback/pixel tests ผ่านบน declared environments; prototype แยกจาก production acceptance |
-| B6 — Native Runtime Integration Readiness | รวมและเตรียม production-directed INSEE Android runtime และ SINGTO Android rendering/readback/PFD บน final integrated engine heads หลัง B4/B5 | Native build/link, ELF/dependency/security checks, host-side tests และ Emulator validation ผ่าน; physical N4/N6/N9 execution เลื่อนไป Final Integrated Acceptance แต่ยัง mandatory |
-| B7 — Integrated Browser Runtime & Network | รวม Engine กับ Browser Host, navigation/page lifecycle, HTTP(S), TLS, redirects, subresources, cancellation และ provenance | เปิดเว็บจริงใน RAIN ได้ตาม compatibility profile; network/security/lifecycle tests ผ่าน |
-| B8 — Browser Background Media Observation | Browser Host ตรวจจับ media/resource observations, ผูก tab/page/origin/navigation generation และ provenance, จัดการ source validity และออก opaque SourceHandle ผ่าน Core; Downloader ยังไม่ทำ candidate aggregation ใน B8 | Detection ไม่เปิด UI หรือ enqueue เอง; observation/source handle มี provenance และ lifecycle ถูกต้อง; contract/security tests ผ่าน |
-| B9 — Downloader Candidate Review & User Selection | Downloader รวม/ตัด candidate ซ้ำ, ขอ safe metadata/source inspection ผ่าน Browser capability, เป็นเจ้าของ candidate view model และ selection state, ส่งข้อมูลให้ App UI render selection panel, รองรับ rename/select/select all และ explicit confirmation; Browser ยังคงเป็นเจ้าของ DOM/page observation, source authorization และ network access | Panel เปิดจาก user action; metadata มาจาก Browser provider และไม่แต่งข้อมูล; ไม่มี queue task ก่อน confirmation; stale/unsupported/protected candidates fail closed; manifest child enumeration/HLS ไม่อยู่ใน initial scope |
-| B10 — Downloader Engine & Queue | Direct transfer, authorized request context, HTTP Range/resume, HLS subset ที่ผ่าน feasibility, queue, progress, pause/resume/retry/cancel, background lifecycle, staging/validation/file management | State machine transactional; transfer/recovery/integrity/security tests ผ่าน; READY หลัง validation เท่านั้น; generic file/APK download ไม่ regression |
-| B11 — Browser Product UI & Controls | Homepage, address/search, tabs, navigation controls, history, bookmarks, settings, permissions, download entry point และ browser menus | UI actions ทำงานจริง, preferences/session persistence ตาม policy, accessibility/lifecycle tests ผ่าน |
-| B12 — Player & Offline Integration | Shared Player สำหรับ Online/Offline, validated handoff จาก Downloader, file library/offline save, retention policy และ Core event integration | Playback/first-frame, failed-handoff recovery, file validation, Offline lifecycle/retention และ cross-module contract tests ผ่าน |
-| B13 — Compatibility, Stability, Security & Performance | Real-site matrix, media-source matrix, download format/protocol matrix, long session, crash/recovery, memory/CPU/frame/transfer performance และ security regression | Coverage และ known limitations วัดได้; critical security/data-isolation issues ไม่มี; performance thresholds ต้องมี Owner approval |
-| B14 — RAIN Browser + Downloader Product Acceptance | End-to-end Browser → Detection → Selection → Queue → Transfer → Validation → Player/Offline; consolidated physical Android acceptance, regression, security และ final report | Required CI/test suites และ Emulator regression ผ่านบน integrated RAIN exact commit; mandatory physical-device/native/device-specific acceptance ผ่านใน Final Integrated Acceptance, evidence ครบ และ Owner acceptance |
+| B3 — Engine & Android Runtime Foundation | วางรากฐาน INSEE JavaScript Engine, SINGTO Rendering Engine, Android host/renderer boundary, process/IPC และ resource lifecycle | Foundation build/link, host/runtime harness, Renderer process/IPC/PFD/Cancellation/resource-lifecycle tests และ Emulator validation ผ่านบน exact compatible heads; physical N4/N6/N9 cases ถูกบันทึกไว้ B14; unknowns/native risks ระบุชัด |
+| B4 — Web Platform Foundation | HTML tokenization/tree construction, DOM mutation/query/events, CSS parsing/selector/cascade, deterministic JS event-loop/Web API subset และ inert resource interfaces ตาม Declared Support Profile | Support Profile v2 ถูก implement ตามขอบเขต; HTML/DOM/CSS/scheduler/resource regression suites ผ่าน; unsupported behavior fail-closed/inert; B3 regression และ Android 16 Emulator validation ผ่าน |
+| B5 — Layout & Rendering Foundation | Layout tree/algorithms, text shaping/font fallback, Thai/Unicode, viewport, paint/display list, raster/frame output, resize/scroll/input baseline | Deterministic layout/visual/readback/pixel tests ผ่านตาม declared environments; prototype/test backend แยกจาก production backend; Emulator evidence ครบ |
+| B6 — Production Rendering & Native Readiness | พัฒนา/ประเมิน SINGTO production rendering backend, Android integration, readback/PFD, ABI/dependency/security และ performance baseline; ทบทวน INSEE source/license/provenance gate แยกต่างหาก | SINGTO production path ผ่าน build/link, host tests และ Android 16 Emulator integration; INSEE gate มีผลตรวจและ provenance ชัดเจน หากยัง BLOCKED ห้าม integrate/package/transfer/redistribute binary และต้องคง JavaScript execution disabled; การผ่าน B6 ไม่ถือว่า INSEE license gate ผ่าน |
+| B7 — Browser Host, Navigation & Network | เชื่อม Browser Host กับ B4/B5/B6 ผ่าน contracts; tab/document lifecycle, navigation state, HTTP(S), TLS, redirects, origin policy, subresources, cancellation และ request provenance | Browser Host/network lifecycle และ security tests ผ่าน; Emulator เปิดหน้าเว็บตาม non-scripted declared profile ได้; JavaScript-capable acceptance ทำได้ต่อเมื่อ INSEE license/provenance gate ผ่านและ runtime integration ได้รับอนุญาต |
+| B8 — Browser Product UI & Controls | Homepage, address/search, tabs, navigation controls, history, bookmarks, settings, site permissions, download entry point, menus และ accessibility | UI actions เชื่อมกับ Browser Host จริง; preferences/session persistence ตาม policy; UI/lifecycle/accessibility/Thai input tests ผ่านบน Emulator |
+| B9 — Browser Background Media Observation | Browser Host ตรวจจับ media/resource observations แบบ background, ผูก tab/page/origin/navigation generation/provenance, ตรวจ source validity และออก opaque SourceHandle ผ่าน Core | Observation ไม่เปิด UI หรือ enqueue เอง; source handle มี provenance/lifecycle ถูกต้อง; stale/unsupported/protected sources fail closed; contract/security tests ผ่าน |
+| B10 — Downloader Candidate Review & User Selection | Downloader ขอ safe metadata/source inspection ผ่าน Browser capability, aggregate/deduplicate candidates, เป็นเจ้าของ candidate view model/selection state และส่งข้อมูลให้ App UI แสดง selection panel; รองรับ rename/select/select all และ explicit confirmation | Panel เปิดจาก user action; metadata มาจาก Browser provider; ไม่มี queue task ก่อน user confirmation; stale/unsupported/protected candidates fail closed; ไม่มีการ bypass DRM/paywall/authentication/access control |
+| B11 — Downloader Engine & Queue | Direct transfer, authorized request context ภายใน Downloader, HTTP Range/resume เมื่อ server รองรับ, queue/progress/pause/resume/retry/cancel, background lifecycle, staging/validation/file management | Transactional state machine; transfer/recovery/integrity/security tests ผ่าน; READY หลัง validation เท่านั้น; generic file/APK download ไม่ regression; HLS/manifest child enumeration ยังคง DEFERRED และ OUT OF SCOPE |
+| B12 — Player & Offline Integration | Shared Player สำหรับ Online/Offline, validated handoff จาก Downloader, Offline save/library, retention policy และ Core event integration | Playback/first-frame, failed-handoff recovery, file validation, Offline lifecycle/retention และ cross-module contract tests ผ่าน |
+| B13 — Compatibility, Stability, Security & Performance | Real-site matrix, media-source matrix, download format/protocol matrix, long session, crash/recovery, memory/CPU/frame/transfer performance และ security regression | Coverage/known limitations วัดได้; critical security/data-isolation issues ไม่มี; performance thresholds ได้รับ Owner approval; unsupported JavaScript/native cases ถูกระบุจนกว่า INSEE gate จะผ่าน |
+| B14 — RAIN Browser + Downloader Final Integrated Acceptance | End-to-end Browser → Observation → Candidate Review → User Confirmation → Queue → Transfer → Validation → Player/Offline; consolidated physical Android acceptance, regression, security และ final report | Required CI/test suites และ Emulator regression ผ่านบน integrated exact commit; mandatory physical-device N4/N6/N9 และ device-specific tests ผ่านบน Owner phone; INSEE license/provenance gate และ required runtime integration ผ่าน; evidence ครบและ Owner acceptance |
 
-**B3/B6 gate separation under deferred-device cadence:** B3 phase closeout requires complete implementation, required CI/host/static/unit/integration/instrumentation tests and Emulator validation on compatible exact heads. Physical N4/N6/N9 tests are recorded as deferred final-acceptance cases and do not run during B3. B6 integrates and revalidates the production-directed runtime after B4/B5 using CI/host checks and Emulator validation; physical N4/N6/N9 execution is consolidated into B14 Final Integrated Acceptance. Deferral is not PASS or waiver. Evidence reuse requires exact compatible commit, workflow/test scope, environment and inputs.
+**Native Gate interpretation**
+- N4/N6/N9 เป็น physical-device acceptance cases และคง OPEN / NOT RUN จนกว่าจะทดสอบบนอุปกรณ์จริงใน B14; การ defer ไม่ใช่ PASS หรือ waiver
+- N5 historical PASS หมายถึงผล ARM64 build/feature-closure ตามขอบเขตเดิมเท่านั้น ไม่ใช่หลักฐานว่า SINGTO production backend ผ่าน B6
+- B6 ต้องพิสูจน์ SINGTO production path บน CI/host/Emulator; B14 จึงพิสูจน์ physical-device rendering/readback/PFD และ combined behavior
+- INSEE License/Provenance เป็น hard gate แยกจากผล CI: ห้ามนำ INSEE native binary เข้า APK, integrate, transfer หรือ redistribute จนกว่าจะผ่านการตรวจและได้รับอนุญาตอย่างชัดเจน หากยัง BLOCKED B14 Product Acceptance ต้อง BLOCKED ด้วย
 
-**Dependency และ execution rules**
-- Browser, Detection และ Downloader ทำงานคู่ขนานได้ภายใน Phase เมื่อ interfaces/provenance/ownership พร้อม; ห้ามข้าม required dependency หรือ native readiness gate
-- B6 เป็น mandatory source/host/Emulator integration-readiness gate; physical N4/N6/N9 remain mandatory at B14 Final Integrated Acceptance
-- Detection เป็น Browser-owned และ background-only; ห้ามเปิด selection panel หรือเริ่ม download อัตโนมัติ
-- B8 เป็นเจ้าของการ observe/source provenance/SourceHandle เท่านั้น; B9 เป็นเจ้าของ candidate aggregation/deduplication และ selection UI/state ใน Downloader; B10 เป็นเจ้าของ queue/transfer lifecycle ใน Downloader
-- Downloader ห้ามอ่าน DOM, scan page resources หรือสร้าง authenticated source request เอง; ต้องเรียก Browser source-provider capability ผ่าน Core สำหรับ inspect/revalidate/open; Browser ไม่สร้าง candidate catalog, selection state หรือ download queue
-- Downloader logic และ queue อยู่ใน Downloader feature เท่านั้น; Core เป็น thin contract/event hub และไม่รู้จัก module list
+**Dependency และ ownership rules**
+- B4 → B5 → B6 → B7 เป็น dependency ของ Browser Engine/Host; B8 ต้องใช้ Browser Host ที่ผ่าน B7
+- B9 เป็น Browser-owned background observation; B10 เป็น Downloader-owned candidate aggregation/review/selection; B11 เป็น Downloader-owned queue/transfer
+- B12 ใช้ validated asset capability/lease จาก Downloader และ Offline ownership; ห้ามอ่านฐานข้อมูลหรือ path ภายในข้ามโมดูล
+- Downloader ห้ามอ่าน DOM, scan page resources หรือสร้าง authenticated source request เอง; ต้องเรียก Browser source-provider capability ผ่าน Core สำหรับ inspect/revalidate/open
+- Browser ไม่สร้าง candidate catalog, selection state หรือ download queue; Core เป็น thin contract/event hub และไม่รู้จัก module list
 - Browser/Downloader/Player/Offline ห้ามเรียกกันโดยตรง; ใช้ Core contracts/events และห้ามส่ง Cookie, Authorization, Token, Referer หรือ raw request headers ใน Core payload
+- HLS/manifest child-resource enumeration ถูก defer ตาม B2 Owner decision; ห้ามนำกลับเข้า B11 โดยอาศัยข้อความเก่าหรือ prototype
 - ไม่ bypass DRM, paywall, authentication หรือ access control; protected/unsupported content ต้อง fail closed
 - B7–B14 ห้ามปิดด้วย prototype/build-only evidence
 
@@ -179,27 +183,28 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 
 ## 9. Existing phase/evidence disposition
 
-- B0–B2 DONE ตาม scope เดิม: direction, Firefox research/source disposition และ architecture specification
-- B3 Phase Validation Gate: **PASS / CLOSED** ณ 2026-12-22 บน `main` source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` (ดู §22 และ `09_STATUS.md` §32). Physical N4/N6/N9 ยังคง OPEN / NOT RUN และ deferred ถึง B14; การ defer ไม่ใช่ waiver. B4 unblocked ตาม Phase gate แต่ยังไม่เริ่ม; B6 ยัง blocked จนกว่า N4/N5/N6/N9 จะผ่านเกณฑ์ production/final acceptance.
-- B6 เดิม BLOCKED; Roadmap ฉบับนี้กำหนดเป็น Native Runtime Readiness gate
-- B7–B10 เดิม NOT STARTED; ขอบเขตถูกแจกแจงใหม่ใน B7–B14 เพื่อไม่ให้ product requirements สูญหาย
-- Prototype evidence/historical commits ยังคงเป็นหลักฐานของงานเดิม ห้ามย้ายสถานะไปอ้างว่า Phase ใหม่ผ่านแล้ว
-- การอนุมัติ Roadmap นี้ไม่อนุมัติเปลี่ยน Source Code, dependencies, build files, manifest, AIDL/PFD contract, Core contracts หรือ workflow
+- B0–B2: **COMPLETED** ตาม scope ที่ตรวจรับแล้ว ได้แก่ Product Direction/Baseline, Dual Reference Study และ Integrated System Architecture; ไม่ย้อนทำซ้ำจากการปรับ Roadmap
+- B3: **PHASE VALIDATION PASS / CLOSED** บน `main` source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` (ดู §22 และ `09_STATUS.md` §32); ไม่เปิด B3 ใหม่เพียงเพราะมีการจัดลำดับ B4–B14
+- B4: **IN PROGRESS / NOT ACCEPTED** ตาม Support Profile v2 และสถานะล่าสุดใน `09_STATUS.md` §35
+- B5–B14: **NOT STARTED** ตามลำดับใหม่ใน §7; งานเก่าหรือ prototype ที่เกี่ยวข้องต้อง map เป็น evidence/reuse candidate โดยไม่โอนสถานะ DONE อัตโนมัติ
+- N4/N6/N9: **OPEN / NOT RUN**, physical-device tests deferred to B14 Final Integrated Acceptance; deferral is not PASS/waiver
+- N5: historical ARM64 build/feature-closure PASS เท่านั้น; production SINGTO backend acceptance is a B6 requirement and is not implied by historical N5 PASS
+- INSEE License/Provenance: **BLOCKED** for app integration, APK packaging, native binary transfer or redistribution; this restriction is independent of B3 PASS and remains a hard prerequisite for JavaScript-capable product acceptance
+- การอนุมัติ Roadmap นี้ไม่อนุมัติเปลี่ยน Source Code, dependencies, build files, manifest, AIDL/PFD contract, Core contracts, signing หรือ workflow
 
-## 10. การจัดการแผนงาน โค้ด และหลักฐานจากรอบเดิม
+## 10. การจัดการผลงานและหลักฐานเดิมภายใต้ Roadmap ปัจจุบัน
 
-การเริ่มรอบพัฒนา Browser ใหม่ให้เริ่มดำเนินงานตาม Roadmap ตั้งแต่ B0 อีกครั้ง แต่ **ไม่ใช่การทิ้งความรู้ ผลงาน หรือหลักฐานเดิมทั้งหมด และไม่ใช่การนำงานเดิมมาใช้ต่อโดยไม่ตรวจสอบ** ให้ใช้แนวทาง “ตรวจของเดิมก่อน แล้วแก้ไข/ปรับปรุง/นำกลับมาใช้เท่าที่ผ่านเกณฑ์ และเติมสิ่งที่ยังขาด” ดังนี้
+การปรับ Roadmap ครั้งนี้เป็นการจัดลำดับงานที่ยังไม่เสร็จ **ไม่ใช่การเริ่มโครงการใหม่** และไม่ย้อนทำ B0–B3 ที่ผ่านการตรวจรับแล้ว
 
-1. **สำรวจและจัดประเภทของเดิมก่อนเริ่มพัฒนา:** ตรวจเอกสารแผน, Spec, Architecture, research, Firefox ZIP study, source code, prototype, tests, CI results และหลักฐานที่เกี่ยวข้อง โดยระบุแหล่งที่มา, branch/commit และขอบเขตที่ตรวจสอบได้
-2. **เทียบกับเป้าหมายและ Roadmap ปัจจุบัน:** จัดทำ mapping ว่ารายการเดิมสนับสนุน B0–B14 ข้อใด ยังใช้ได้, ใช้ได้บางส่วน, ล้าสมัย/ขัดแย้ง, หรือยังไม่มีหลักฐานเพียงพอ
-3. **เลือก disposition อย่างชัดเจน:** ใช้สถานะ REUSE AS-IS, MODIFY/IMPROVE, REBUILD, RESEARCH/VERIFY, HISTORICAL/SUPERSEDED หรือ OBSOLETE พร้อมเหตุผลและหลักฐาน ห้ามนำกลับมาใช้เพียงเพราะเคยมีอยู่ใน branch หรือเคยผ่าน CI
-4. **แก้ไขและปรับปรุงสิ่งที่ยังมีประโยชน์:** นำ requirement, design, code, tests หรือ prototype ที่ตรวจแล้วว่าสอดคล้องกับ architecture/security และ acceptance criteria ปัจจุบันมาปรับให้ครบได้ โดยต้องรักษา provenance และตรวจ regression
-5. **เติมสิ่งที่ขาด:** เพิ่ม implementation, test coverage, security controls, compatibility coverage, integration หรือเอกสารข้อกำหนดที่ยังไม่มี ให้ครบตาม Product Goal และ Acceptance Criteria ของ Phase ปัจจุบัน
-6. **จัดการสิ่งที่ถูกแทนที่:** แผนหรือ requirement เก่าที่ขัดกับฉบับปัจจุบันให้ถือเป็น HISTORICAL/SUPERSEDED ไม่ใช้เป็นคำสั่งพัฒนาใหม่; เก็บเฉพาะประวัติ/หลักฐานที่จำเป็นต่อ audit และห้ามลบไฟล์หรือ branch เพียงเพราะเก่าโดยไม่ตรวจ source, unique evidence, PR และ references ก่อน
-7. **ตรวจรับใหม่ทุกครั้ง:** ผล PASS/DONE จากรอบเดิมใช้ได้เฉพาะเป็น historical evidence ของ commit และ scope เดิมเท่านั้น การนำ code/prototype กลับมาใช้ต้องรันทดสอบตาม acceptance criteria ปัจจุบันบน exact commit ใหม่ และห้ามโอนสถานะ DONE เดิมมายังรอบใหม่
-8. **เริ่มรอบใหม่อย่างเป็นทางการ:** หลัง audit และยืนยัน disposition แล้ว ให้เริ่ม execution cycle ที่ B0 และเดินตาม B0–B14 ตามลำดับ dependency โดยบันทึก baseline, สิ่งที่นำกลับมาใช้, สิ่งที่ต้องแก้, สิ่งที่ต้องสร้างใหม่ และ gaps ที่ต้องปิด ก่อนรายงานความคืบหน้าแต่ละ Phase
+1. **รักษาสถานะที่ตรวจรับแล้ว:** B0–B2 คงสถานะ COMPLETED และ B3 คง PHASE VALIDATION PASS / CLOSED ตามหลักฐาน exact commit ที่ระบุใน §9; ห้ามเปลี่ยนเป็น NOT STARTED หรือบังคับทำซ้ำเพียงเพราะเลข Phase/ลำดับงานหลัง B4 เปลี่ยน
+2. **ตรวจของเดิมสำหรับ Phase ที่ยังไม่เริ่ม:** source, prototype, tests, CI results และเอกสารที่เกี่ยวข้องต้อง map กับ B4–B14 ใหม่ พร้อมระบุ exact branch/commit, scope และ evidence ที่พิสูจน์ได้
+3. **กำหนด disposition:** REUSE AS-IS, MODIFY/IMPROVE, REBUILD, RESEARCH/VERIFY, HISTORICAL/SUPERSEDED หรือ OBSOLETE พร้อมเหตุผล; การมี code หรือ CI PASS ในอดีตไม่ทำให้ Phase ใหม่ผ่านโดยอัตโนมัติ
+4. **รักษา provenance และ boundaries:** ห้ามนำ decompiled code, assets, binaries หรือ dependencies จาก reference archives มาใช้; การ reuse ต้องสอดคล้องกับ architecture/security และได้รับอนุมัติตาม change-control
+5. **แยกผลตรวจรับกับหลักฐานประกอบ:** Phase ที่ปิดแล้วคงสถานะเดิม; evidence จาก prototype หรือ partial work ของ Phase อื่นใช้เป็นข้อมูลประกอบได้ แต่ต้องตรวจ acceptance ของ Phase เป้าหมายบน exact compatible commit ใหม่
+6. **ไม่ลบประวัติ:** เอกสาร/branch/PR เก่าที่ถูกแทนที่ให้ระบุ HISTORICAL/SUPERSEDED และเก็บหลักฐานที่จำเป็น ห้ามลบ branch, commit หรือเอกสารโดยไม่มีการตรวจและอนุมัติแยกต่างหาก
+7. **ดำเนินงานต่อจาก B4:** ใช้ §7 เป็นลำดับหลัก B4–B14 และ §11 เป็นกฎ progressive planning; ห้ามย้อนกลับไปเริ่ม B0
 
-การตรวจสอบแบบ read-only ไม่ได้อนุญาตให้แก้ไขหรือลบเอกสาร/ไฟล์โดยอัตโนมัติ การแก้ไข เพิ่ม ย้าย หรือลบเอกสารโครงการยังต้องได้รับ Owner approval ล่วงหน้าตาม 02_DECISIONS.md; การนำ source code กลับมาใช้ต้องผ่านขอบเขตอนุมัติและ change-control ที่เกี่ยวข้องด้วย
+การเปลี่ยนแปลงนี้เป็นการปรับเอกสาร Roadmap และ phase mapping เท่านั้น ไม่อนุมัติการเปลี่ยน Source Code, dependencies, build files, manifest, AIDL/PFD contract, Core contracts หรือ workflow
 
 ## 11. Progressive phase planning — one B at a time
 
@@ -1066,9 +1071,13 @@ B4 execution was authorized by the Owner on 2026-12-22. The approved bounded sup
 
 The current implementation contains pure-Kotlin bounded HTML tokenization/tree construction, DOM mutation/query/EventTarget primitives, CSS parsing/selector/cascade subset, deterministic task/microtask/timer scheduling, Window/Console façade contracts and inert resource-request/response validation. It does not evaluate JavaScript, perform network/file I/O, render pixels or integrate INSEE.
 
-The detailed source audit found and corrected DOM sibling-move index handling in `insertBefore`/`replaceChild`, HTML head parsing after title/style text, paragraph closure with nested inline descendants, CSS selector parsing for quoted attribute values and comma lists, fail-closed handling of unsupported at-rules/attribute operators, and resource metadata validation for control characters and invalid ports. Regression coverage is now 31 JVM tests plus 2 Android instrumentation tests in the B4-specific suites.
+The detailed source audit corrected DOM sibling-move index handling, immutable child snapshots, HTML head placement and paragraph closure, CSS quoted-attribute selector parsing and unsupported-rule handling, and resource metadata validation. Further B4 regression tests cover DOM query/mutation, CSS comments/selectors, nested microtasks, Window/Console contracts and invalid resource responses.
 
-**Validation boundary:** the last green Android Build and Signed Release Verification runs (51032332740 and 51032333125) were on earlier commit `3c58ce5e9f9c1ecc5fb8d3b9759252c295a803e8`, before these audit corrections. The current source/test head has no workflow run or combined status check returned by the repository query. Therefore those earlier PASS results do not validate the corrected tree. B4 remains **IN PROGRESS / NOT ACCEPTED** until the complete profile suites and Android 16 Emulator validation pass on the final exact commit and evidence is recorded.
+**Latest exact-main validation snapshot (2026-12-22):**
+- Source/test head: `6e8766bca9981c32c54dad3aa105f707d8a3db4e`.
+- Android Build Run [51058010945](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010945): SUCCESS, including lint/build, unit tests, Android 16 instrumentation and install/launch smoke.
+- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939): IN_PROGRESS at the latest query; signed APK build was running, signature and metadata checks had not yet completed. Do not report signed verification PASS until terminal success is observed.
+- B4 remains **IN PROGRESS / NOT ACCEPTED**. The passing Android Build is necessary evidence, not a substitute for a criterion-by-criterion Support Profile v2 Acceptance Matrix, parser/corpus gap review and exact-SHA Emulator evidence record.
 
 ### B4 DOM EventTarget scope amendment — Owner-approved 2026-12-22
 
