@@ -637,4 +637,128 @@ class B4WebPlatformTest {
             ResourceResponseValidator.validate(request, invalidResponse, 7L)
         )
     }
+
+    @Test fun parserClosesTableRowsAndCellsWithinTheDeclaredSubset() {
+        val document = HtmlParser().parse(
+            "<table><tr><td>one<td>two<tr><th>three</table>"
+        )
+        val table = document.getElementsByTagName("table").single()
+        val rows = table.descendants().filterIsInstance<DomElement>()
+            .filter { it.tagName == "tr" }.toList()
+
+        assertEquals(2, rows.size)
+        assertEquals(listOf("td", "td"), rows[0].childNodes
+            .filterIsInstance<DomElement>().map { it.tagName })
+        assertEquals(listOf("one", "two"), rows[0].childNodes
+            .filterIsInstance<DomElement>().map { it.textContent })
+        assertEquals(listOf("th"), rows[1].childNodes
+            .filterIsInstance<DomElement>().map { it.tagName })
+        assertEquals("three", rows[1].textContent)
+    }
+
+    @Test fun domAttributeMutationAndQueryOperationsRemainConsistent() {
+        val document = DomDocument()
+        val root = document.createElement("main")
+        val child = document.createElement("DIV")
+        child.setAttribute("id", "target")
+        child.setAttribute("class", "alpha beta")
+        child.setAttribute("data-state", "ready")
+        document.appendChild(root)
+        root.appendChild(child)
+
+        assertSame(child, document.getElementById("target"))
+        assertEquals(listOf(child), document.getElementsByTagName("div"))
+        assertEquals(listOf(child), document.getElementsByTagName("*"))
+        assertEquals(listOf(child), document.getElementsByClassName("beta"))
+        assertEquals("ready", child.getAttribute("data-state"))
+        assertTrue(child.hasAttribute("data-state"))
+
+        child.removeAttribute("data-state")
+        assertFalse(child.hasAttribute("data-state"))
+        assertNull(child.getAttribute("data-state"))
+        assertEquals(mapOf("id" to "target", "class" to "alpha beta"), child.attributeSnapshot())
+    }
+
+    @Test fun cssParserHandlesCommentsAndAttributePresenceSelectors() {
+        val document = HtmlParser().parse("<main><p id='target' data-ready class='entry'>ok</p></main>")
+        val element = document.getElementById("target")!!
+        val rules = CssParser().parse(
+            "/* profile comment */ p[data-ready] { color: teal; } #target.entry { display: block; }"
+        )
+
+        val style = CssStyleEngine().compute(element, rules)
+        assertEquals("teal", style["color"])
+        assertEquals("block", style["display"])
+    }
+
+    @Test fun eventLoopDrainsNestedMicrotasksToQuiescenceInFifoOrder() {
+        val loop = WebEventLoop()
+        val order = mutableListOf<String>()
+        loop.queueTask {
+            order += "task"
+            loop.queueMicrotask {
+                order += "microtask-1"
+                loop.queueMicrotask { order += "nested-microtask" }
+            }
+            loop.queueMicrotask { order += "microtask-2" }
+        }
+
+        assertTrue(loop.runNextTask())
+        assertEquals(
+            listOf("task", "microtask-1", "microtask-2", "nested-microtask"),
+            order
+        )
+        assertEquals(0, loop.pendingMicrotaskCount())
+        loop.close()
+    }
+
+    @Test fun windowFacadeDelegatesTimersMicrotasksAndConsoleSafely() {
+        val loop = WebEventLoop()
+        val messages = mutableListOf<Pair<String, String>>()
+        val console = WebConsole { level, message -> messages += level to message }
+        val window = WebWindow(DomDocument(), loop, console)
+        val order = mutableListOf<String>()
+
+        val cancelledTimer = window.setTimeout(1) { order += "cancelled" }
+        window.clearTimeout(cancelledTimer)
+        window.queueMicrotask { order += "microtask" }
+        loop.queueTask { order += "task" }
+
+        assertTrue(loop.runNextTask())
+        assertEquals(listOf("task", "microtask"), order)
+
+        window.setTimeout(2) { order += "timer" }
+        loop.advanceTimeBy(2)
+        assertTrue(loop.runNextTask())
+        assertEquals(listOf("task", "microtask", "timer"), order)
+
+        window.console.log("info")
+        window.console.warn("warning")
+        window.console.error("failure")
+        window.console.log("x".repeat(4_097))
+        assertEquals(listOf("log", "warn", "error", "log"), messages.map { it.first })
+        assertEquals("info", messages[0].second)
+        assertEquals("warning", messages[1].second)
+        assertEquals("failure", messages[2].second)
+        assertEquals(4_096, messages[3].second.length)
+        loop.close()
+    }
+
+    @Test fun resourceResponsesRejectInvalidStatusAndUnsafeOpaqueHandles() {
+        val request = ResourceRequest("request-2", 12L, "https://example.com/data", ResourceKind.DOCUMENT)
+        val response = ResourceResponse("request-2", 12L, 200, "text/html", 0L, "body-2")
+
+        assertEquals(
+            ResourceResponseValidationError.INVALID_STATUS,
+            ResourceResponseValidator.validate(request, response.copy(statusCode = 99), 12L)
+        )
+        assertEquals(
+            ResourceResponseValidationError.INVALID_BODY_HANDLE,
+            ResourceResponseValidator.validate(request, response.copy(opaqueBodyHandle = "body\\n2"), 12L)
+        )
+        assertEquals(
+            ResourceResponseValidationError.INVALID_BODY_HANDLE,
+            ResourceResponseValidator.validate(request, response.copy(opaqueBodyHandle = "x".repeat(129)), 12L)
+        )
+    }
 }
