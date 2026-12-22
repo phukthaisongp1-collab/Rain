@@ -4,14 +4,13 @@
 
 Downloader รับ Media Candidate จาก Browser, ให้ผู้ใช้เลือกและยืนยัน, จัดการงานผ่าน Queue กลาง, ดาวน์โหลดด้วย Engine ที่เหมาะสม, ตรวจสอบไฟล์ และส่งต่อไป Library / Player / Offline ตาม contracts
 
-Downloader เป็น workstream ที่เชื่อมกับ Browser ตาม Roadmap B0–B14 โดยแบ่ง ownership ชัดเจน: B8 เป็นงาน Browser สำหรับ observe media/resource และออก source capability; Downloader ใน B8 ทำเฉพาะ consumer-contract validation. B9 เป็นงาน Downloader สำหรับ aggregation/deduplication, safe metadata inspection ผ่าน Browser provider และ user selection/confirmation. B10 เป็นงาน Downloader สำหรับ queue/transfer/staging/validation. เริ่ม implementation ตาม dependency และ Native Runtime Readiness gate เท่านั้น เอกสาร/โค้ด Downloader จาก legacy branch เป็น research/reference ไม่ใช่ production implementation ของ Greenfield module
+Downloader เป็น workstream ที่เชื่อมกับ Browser ตาม Roadmap B0–B14 โดยแบ่ง ownership ชัดเจน: B9 เป็นงาน Browser สำหรับ background media/resource observation และออก source capability; B10 เป็นงาน Downloader สำหรับ aggregation/deduplication, safe metadata inspection ผ่าน Browser provider และ user selection/confirmation; B11 เป็นงาน Downloader สำหรับ queue/transfer/staging/validation. เริ่ม implementation ตาม dependency และ Native Runtime Readiness gate เท่านั้น เอกสาร/โค้ด Downloader จาก legacy branch เป็น research/reference ไม่ใช่ production implementation ของ Greenfield module
 
 ## 2. ขอบเขต
 
 - Direct Video
-- HLS/M3U8 พร้อม Variant, Audio และ Subtitle Rendition ตามที่พิสูจน์ได้
-- Direct Audio ใน Phase 5
-- DASH/MPD เฉพาะ subset ที่ผ่าน feasibility, dependency, license และ security review
+- HLS/M3U8 และ manifest child-resource enumeration: DEFERRED / OUT OF SCOPE สำหรับ B11 จนกว่า Owner จะอนุมัติ scope แยกต่างหาก
+- Direct Audio และ DASH/MPD: future/deferred candidates เท่านั้น ไม่ใช่ implementation scope ที่ได้รับอนุมัติใน Roadmap ปัจจุบัน
 - Queue กลาง, progress, pause, resume, retry, cancel, recovery
 - Validation, integrity, storage และ Library integration
 - Generic browser file/APK download ต้องแยกจาก media downloader
@@ -66,7 +65,7 @@ Deduplicate ด้วย fingerprint + media kind + page provenance; เมื�
 
 Direct ใช้ controlled HTTP client ที่รองรับ redirect, range/resume, cancellation และ staging file; รักษา generic DownloadManager path เดิม
 
-HLS ใช้ components เดิมเป็น reference; ตรวจ master/media playlist, selected variant, audio/subtitle rendition, segment, encryption/protection, package graph และ recovery ให้ครบ ไม่เขียนทับ engine เดิมโดยไม่มี source audit
+HLS/M3U8 และ manifest child-resource enumeration ยังคง DEFERRED และ OUT OF SCOPE; ห้ามเพิ่ม playlist/variant/rendition/segment download implementation ใน B11 จากการพบ playback support หรือ legacy components ใน reference เพียงอย่างเดียว การนำกลับมาพิจารณาต้องมี Owner decision แยกต่างหาก
 
 Queue states ขั้นต่ำ:
 `QUEUED`, `SCHEDULED`, `RUNNING`, `PAUSING`, `PAUSED`, `WAITING_FOR_NETWORK`, `NEEDS_AUTHORIZATION`, `RETRY_WAIT`, `VERIFYING`, `PENDING_PLAYER_VALIDATION`, `READY`, `FAILED`, `FAILED_CORRUPTED`, `CANCELED`, `PAUSED_STORAGE`
@@ -81,9 +80,9 @@ State transitions ต้อง explicit, transactional, persisted และป�
 |---|---|---|
 | B1 | ศึกษา detection/extraction/selection/queue/transfer/storage/Player จาก RAIN-Research-Full.zip | Source inventory, traceable findings, unknowns และ reuse disposition |
 | B2 | Candidate schema, provenance, authorized context, queue ownership, Core events/contracts | Architecture/security review; no feature-to-feature dependency |
-| B8 | Consume Browser `MediaCandidateObservedV1` และตรวจ contract compatibility เท่านั้น; ไม่ทำ page/DOM/resource detection หรือ candidate aggregation ซ้ำ | Contract/provenance/stale-handle tests; Browser เป็นเจ้าของ observation และ source lifecycle |
-| B9 | Downloader candidate aggregation/deduplication, safe metadata inspection ผ่าน Browser provider, candidate view model ที่ App UI ใช้ render selection panel, selection และ explicit confirmation; ไม่ scan DOM หรือสร้าง source request เอง | Selection/confirmation และ stale/authorization negative tests; ไม่มี queue task ก่อน user confirmation; manifest child enumeration/HLS ยัง deferred |
-| B10 | Direct/HLS transfer, queue, pause/resume/retry/cancel, background recovery, validation | End-to-end transfer, lifecycle, integrity และ security tests |
+| B9 | Consume Browser `MediaCandidateObservedV1` และตรวจ contract compatibility เท่านั้น; ไม่ทำ page/DOM/resource detection หรือ candidate aggregation ซ้ำ | Contract/provenance/stale-handle tests; Browser เป็นเจ้าของ observation และ source lifecycle |
+| B10 | Downloader candidate aggregation/deduplication, safe metadata inspection ผ่าน Browser provider, candidate view model ที่ App UI ใช้ render selection panel, selection และ explicit confirmation; ไม่ scan DOM หรือสร้าง source request เอง | Selection/confirmation และ stale/authorization negative tests; ไม่มี queue task ก่อน user confirmation; HLS/manifest child enumeration ยังคง deferred |
+| B11 | Direct transfer, queue, pause/resume/retry/cancel, background recovery, staging และ validation; ไม่รวม HLS/manifest child-resource enumeration | End-to-end transfer, lifecycle, integrity และ security tests |
 | B12 | Validated file handoff ไป shared Player และ Offline | Playback/file validation, recovery และ contract tests |
 | B13–B14 | Compatibility, security, performance และ integrated product acceptance | Matrix/evidence/device acceptance ตาม 10_QUALITY.md |
 
