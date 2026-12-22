@@ -17,7 +17,7 @@
 1. เอกสารโครงการ RAIN ที่เป็นข้อกำหนด, Spec, Architecture, Plan, Decision, Status, QA หรือคู่มือการทำงาน ต้องมีฉบับปัจจุบันอยู่บน Branch `main` เท่านั้น
 2. `main` เป็น Single Source of Truth สำหรับเอกสารโครงการทุกประเภท ห้ามสร้างหรือดูแลชุดเอกสารหลักซ้ำบน feature branch, documentation branch หรือ branch อื่น
 3. ห้ามเปิด documentation-only branch หรือ documentation-only PR เพื่อเก็บเอกสารฉบับจริง เอกสารที่แก้ไขต้องอัปเดตบน `main` ตามขั้นตอนอนุมัติของ Owner
-4. Feature branches และ PR ของโค้ดต้องอ้างอิงเอกสารด้วยลิงก์ไปยังไฟล์บน `main` ห้ามคัดลอกเอกสารทั้งชุดไปเก็บเป็นสำเนาแยก
+4. หากมี Branch/PR เดิมค้างอยู่ ให้ถือเป็นแหล่งงานที่ต้องตรวจสอบ ไม่ใช่ workflow สำหรับงานใหม่; ห้ามสร้าง Branch ใหม่ตามคำตัดสิน Owner ใน §2.2
 5. หากจำเป็นต้องมีไฟล์ชั่วคราวเพื่อทำงาน ให้ถือเป็น working copy เท่านั้น ห้ามใช้เป็นแหล่งอ้างอิงหรือคำสั่งแทน `main` และต้องไม่นำสำเนานั้นเข้า branch/PR
 6. README และเอกสาร pointer ทุกจุดต้องชี้ไปยังเอกสารหลักบน `main`
 7. ประวัติการเปลี่ยนแปลงเก็บใน Git history ของ `main` ได้ ไม่ต้องเก็บ snapshot หรือ daily log ซ้ำเป็นเอกสารปัจจุบัน
@@ -28,6 +28,24 @@
 12. การมี prefix `docs/` ไม่ได้แปลว่าเป็น documentation-only branch; ต้องตรวจ changed files และ PR ก่อนจัดประเภท
 13. สถานะ Branch/PR ล่าสุดให้ยึด `09_STATUS.md` ซึ่งต้องตรวจจาก GitHub ก่อนรายงาน
 14. **ห้ามแก้ไขเอกสาร RAIN ทุกประเภทก่อน Owner อนุมัติอย่างชัดเจนและล่วงหน้า** ครอบคลุม Spec, Architecture, Plan, Decision, Status, Quality, README, pointer และคู่มือทั้งหมด การอนุมัติต้องระบุเอกสารหรือขอบเขตการแก้ไขให้เข้าใจได้; คำสั่งทั่วไป เช่น “ทำงานต่อ” หรือ “ปิดงาน” ไม่ถือเป็นการอนุมัติแก้เอกสารโดยอัตโนมัติ ห้ามแก้ เพิ่ม ลบ ย้าย หรือปรับสถานะเอกสารก่อนมีอนุมัติ
+
+
+## 2.2 Owner Decision — พัฒนาและรวมงานบน main เท่านั้น (2026-12-22)
+
+**คำตัดสินนี้มีผลตั้งแต่วันที่ 22 ธันวาคม 2026 จนกว่าโครงการ RAIN จะเสร็จสิ้น และมีผลเหนือข้อความเก่าที่อนุญาตหรือกำหนดให้ใช้ feature branch / integration branch / PR เป็น workflow ปกติ**
+
+1. งานพัฒนา RAIN ทั้งหมดให้ทำบน Branch main โดยตรง ไม่สร้าง Branch ใหม่ ไม่แตก feature branch และไม่สร้าง integration branch เพิ่ม
+2. การเปลี่ยนแปลงที่ได้รับอนุมัติให้ทำตาม Spec สามารถ Commit ลง main ได้โดยตรงตามขอบเขตงานและการอนุมัติของ Owner; ไม่ต้องเปิด PR เพื่อเป็นขั้นตอนบังคับ
+3. Branch และ PR ที่มีอยู่ก่อนคำตัดสินนี้ต้องตรวจสอบเป็นรายรายการ ทั้งสถานะ, base/head, commits, changed files, dependencies, tests/CI, evidence, ความซ้ำซ้อน และความสอดคล้องกับเอกสารบน main
+4. นำงานเดิมทุกส่วนที่ยังจำเป็น ถูกต้อง ไม่ซ้ำซ้อน และผ่านเกณฑ์ตรวจสอบ เข้ารวมใน main ตามลำดับ dependency โดยรักษาประวัติและความสามารถในการตรวจสอบย้อนกลับให้เหมาะสม งานที่ล้าสมัย, ถูกแทนที่, ผิดสเปก, ไม่ปลอดภัย หรือไม่มีหลักฐานเพียงพอ ห้ามนำเข้ารวมเพียงเพื่อให้ครบทุก PR; ให้บันทึกเหตุผลและเสนอการจัดการแทน
+5. ห้าม Bulk merge หรือรวมทุก PR โดยไม่ตรวจ diff และ dependency ก่อน โดยเฉพาะ PR ที่เป็น Draft, PR ที่ซ้อนกัน, PR ที่มี head เดียวกัน/เนื้อหาซ้ำ และ PR ที่เปลี่ยน Workflow, Signing, Keystore หรือ Release configuration
+6. PR ที่เปิดอยู่ยังคงสถานะเดิมจนกว่าจะตรวจและตัดสินใจเป็นรายรายการ; คำตัดสินนี้ไม่ใช่คำสั่งให้ Merge, Close, Retarget หรือ Delete PR/Branch ใดโดยอัตโนมัติ
+7. ก่อนนำงานจาก Branch/PR เดิมเข้า main ต้องตรวจ exact commit, diff, build/test/CI evidence และผลกระทบต่อ fixed constraints; ห้าม force-push, reset หรือ rewrite main และห้าม rewrite Branch ที่มี PR เปิดอยู่
+8. การทำงานบน main ไม่ได้ยกเลิกข้อกำหนดเรื่อง Spec, Quality Gates, acceptance evidence, review ของความปลอดภัย, หรือข้อห้ามเกี่ยวกับ Keystore, Signing Certificate, Application ID, updater และ Release Workflow
+9. การอนุมัติให้ทำงานบน main เป็นการอนุมัติ workflow ระดับโครงการ ไม่ได้อนุมัติการเปลี่ยน scope, architecture, fixed constraints, merge งานที่ไม่ผ่านเกณฑ์, release หรือเผยแพร่ APK
+10. สถานะการตรวจและรวมงานเดิมต้องบันทึกใน 09_STATUS.md; จนกว่าจะมีหลักฐานการรวมจริง ห้ามกล่าวว่างานจาก Branch/PR เดิมถูกรวมครบแล้ว
+
+**การแทนที่ข้อกำหนดเดิม:** ข้อความในเอกสารที่กล่าวถึงการสร้าง/ใช้ feature branch, integration branch หรือ PR สำหรับงานใหม่ ให้ถือว่าถูกแทนที่โดยคำตัดสินนี้ ส่วนข้อกำหนดด้านการตรวจรับและ fixed constraints ยังคงมีผลเต็มรูปแบบ.
 
 ## 2.1 Mandatory onboarding before any project work — Owner decision
 
@@ -78,7 +96,7 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 - ต้องติดตั้งทับแอปเดิมได้ ไม่บังคับ uninstall หรือ clear data
 - ห้ามเปลี่ยน updater, signing, keystore, certificate, package ID, version assertions หรือ release configuration โดยไม่มีอนุมัติ
 - ห้ามสร้าง tag, GitHub Release, Candidate APK หรือ Official APK โดยไม่มีอนุมัติ
-- ห้าม Merge PR หรือเปลี่ยน main โดยไม่มีอนุมัติแยกต่างหาก
+- ไม่ใช้ PR merge เป็น workflow บังคับอีกต่อไป; ให้ทำงานบน main ตามคำตัดสิน Owner ใน §2.2 และห้ามนำงานที่ยังไม่ผ่านการตรวจเข้า main
 
 ## 6. Security / Privacy
 
@@ -106,16 +124,16 @@ Native dependencies ต้องตรวจ technical scope, source provenance,
 ### 8.1 คำสั่งทำงานต่อและขอบเขตการอนุมัติ
 
 - เมื่อ Owner สั่ง “ทำงานต่อ” หรือ “ทำงาน RAIN ต่อจาก Roadmap” ให้เริ่มจากอ่านเอกสาร canonical บน `main` และตรวจสถานะ GitHub ล่าสุด จากนั้นดำเนินงานถัดไปที่ Roadmap และ Spec อนุมัติไว้แล้ว โดยไม่ถามยืนยันซ้ำในขั้นตอนปกติ
-- คำสั่งดังกล่าวอนุญาตให้ดำเนินงานภายในขอบเขตที่อนุมัติอยู่แล้ว รวมถึงการสร้าง/อัปเดต feature branch และแก้ source/tests ตาม Spec แต่ **ไม่อนุญาตให้แก้เอกสารใด ๆ** เว้นแต่ Owner อนุมัติการแก้เอกสารนั้นไว้ก่อนอย่างชัดเจนตามข้อ 2.14
+- คำสั่งดังกล่าวอนุญาตให้ดำเนินงานภายในขอบเขตที่อนุมัติอยู่แล้วบน main โดยตรงตาม §2.2 แต่ **ไม่อนุญาตให้แก้เอกสารใด ๆ** เว้นแต่ Owner อนุมัติการแก้เอกสารนั้นไว้ก่อนอย่างชัดเจนตามข้อ 2.14
 - การอนุญาตข้างต้นจำกัดเฉพาะการบันทึกผลและสถานะตาม Spec เดิม ไม่อนุญาตให้เปลี่ยน Product Scope, Spec, Architecture, Owner Decision หรือข้อกำหนด fixed โดยพลการ
-- คำสั่งดังกล่าวไม่อนุญาตให้ merge/ปิด PR, เปลี่ยน source code บน `main`, force-push/reset/rewrite refs, เปลี่ยน Keystore/Signing/Updater/Release Workflow, สร้าง Tag/Release/APK หรือเผยแพร่แอป การกระทำเหล่านี้ยังต้องได้รับอนุมัติแยกต่างหากตามข้อกำหนดที่เกี่ยวข้อง
+- คำสั่งดังกล่าวไม่อนุญาตให้ merge/ปิด PR เดิมโดยอัตโนมัติ, force-push/reset/rewrite refs, เปลี่ยน Keystore/Signing/Updater/Release Workflow, สร้าง Tag/Release/APK หรือเผยแพร่แอป การกระทำเหล่านี้ยังต้องได้รับอนุมัติแยกต่างหากตามข้อกำหนดที่เกี่ยวข้อง
 - หากพบ requirement ขัดแย้ง ข้อมูลจำเป็นไม่ครบ หรือจำเป็นต้องเปลี่ยนขอบเขต ให้หยุดเฉพาะส่วนนั้นและถาม Owner; งานส่วนอื่นที่ไม่ติดข้อขัดข้องดำเนินต่อได้
 
 ### 8.2 ขั้นตอนบังคับเมื่อจบแต่ละ Task
 
 1. ตรวจ diff และเทียบผลที่ทำกับ Spec, scope และ acceptance criteria ของ task
 2. รันทดสอบที่เกี่ยวข้องตามเกณฑ์ตรวจรับจริง ห้ามใช้ผล build แทน runtime test หรือใช้ emulator แทน physical-device acceptance
-3. บันทึกหลักฐานที่ตรวจย้อนกลับได้ ได้แก่ branch/PR, exact commit SHA, workflow/run ID และ URL, test scope/command, ผล PASS/FAIL/NOT RUN/BLOCKED และ artifact ที่เกี่ยวข้อง
+3. บันทึกหลักฐานที่ตรวจย้อนกลับได้ ได้แก่ main exact commit SHA (หรือ branch/PR เฉพาะกรณีตรวจงานเดิม), workflow/run ID และ URL, test scope/command, ผล PASS/FAIL/NOT RUN/BLOCKED และ artifact ที่เกี่ยวข้อง
 4. ตรวจ acceptance criteria ทีละข้อ และบันทึก known limitations, regression, blocker และรายการที่ยังไม่ทดสอบอย่างตรงไปตรงมา
 5. ก่อนแก้ไข `09_STATUS.md`, `10_QUALITY.md` หรือเอกสารเจ้าของเรื่องทุกกรณี ต้องได้รับ Owner approval ล่วงหน้าอย่างชัดเจนตามข้อ 2.14 ก่อนเสมอ เมื่อได้รับอนุมัติแล้วจึงอัปเดตเฉพาะขอบเขตที่อนุมัติ; หากยังไม่ได้รับอนุมัติ ให้รายงานผลและสถานะในข้อความส่งมอบโดยไม่แก้เอกสาร
 6. ระบุ Next Task ที่ทำต่อได้ทันที พร้อม dependency, prerequisite และเงื่อนไขที่ต้องผ่านก่อนเริ่ม
