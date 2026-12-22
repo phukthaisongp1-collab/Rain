@@ -144,7 +144,7 @@ class HtmlTokenizer(private val maxInputLength: Int = 1_048_576) {
         value.takeIf { Character.isValidCodePoint(it) && it !in 0xD800..0xDFFF && it != 0 }
 }
 
-sealed class DomNode(val nodeName: String) {
+sealed class DomNode(val nodeName: String) : DomEventTarget() {
     var parent: DomNode? = null
         private set
     val childNodes: MutableList<DomNode> = mutableListOf()
@@ -446,36 +446,165 @@ class CssStyleEngine(private val inheritedProperties: Set<String> = setOf(
 }
 
 class DomEvent(val type: String, val bubbles: Boolean = false, val cancelable: Boolean = false) {
+    init {
+        require(type.isNotBlank()) { "Event type must not be blank" }
+    }
+
     var target: DomEventTarget? = null
         internal set
     var currentTarget: DomEventTarget? = null
         internal set
+    var eventPhase: Int = NONE
+        private set
     var defaultPrevented: Boolean = false
         private set
     var propagationStopped: Boolean = false
         private set
-    fun preventDefault() { if (cancelable) defaultPrevented = true }
-    fun stopPropagation() { propagationStopped = true }
+    private var immediatePropagationStopped: Boolean = false
+    internal var dispatching: Boolean = false
+        private set
+
+    fun preventDefault() {
+        if (cancelable) defaultPrevented = true
+    }
+
+    fun stopPropagation() {
+        propagationStopped = true
+    }
+
+    fun stopImmediatePropagation() {
+        propagationStopped = true
+        immediatePropagationStopped = true
+    }
+
+    internal fun beginDispatch(dispatchTarget: DomEventTarget) {
+        check(!dispatching) { "Event is already being dispatched" }
+        dispatching = true
+        target = dispatchTarget
+        currentTarget = null
+        eventPhase = NONE
+        propagationStopped = false
+        immediatePropagationStopped = false
+    }
+
+    internal fun setCurrentTarget(dispatchTarget: DomEventTarget?, phase: Int) {
+        currentTarget = dispatchTarget
+        eventPhase = phase
+    }
+
+    internal fun resetImmediatePropagation() {
+        immediatePropagationStopped = false
+    }
+
+    internal fun isImmediatePropagationStopped(): Boolean = immediatePropagationStopped
+
+    internal fun finishDispatch() {
+        currentTarget = null
+        eventPhase = NONE
+        dispatching = false
+        immediatePropagationStopped = false
+    }
+
+    companion object {
+        const val NONE = 0
+        const val CAPTURING_PHASE = 1
+        const val AT_TARGET = 2
+        const val BUBBLING_PHASE = 3
+    }
 }
-class DomEventTarget {
-    private data class Listener(val callback: (DomEvent) -> Unit, val once: Boolean)
+
+open class DomEventTarget {
+    internal class Listener(
+        val callback: (DomEvent) -> Unit,
+        val once: Boolean,
+        val capture: Boolean,
+        var removed: Boolean = false
+    )
+
     private val listeners = LinkedHashMap<String, MutableList<Listener>>()
-    fun addEventListener(type: String, once: Boolean = false, callback: (DomEvent) -> Unit) {
-        listeners.getOrPut(type) { mutableListOf() }.add(Listener(callback, once))
+
+    fun addEventListener(
+        type: String,
+        once: Boolean = false,
+        capture: Boolean = false,
+        callback: (DomEvent) -> Unit
+    ) {
+        require(type.isNotBlank()) { "Event type must not be blank" }
+        val entries = listeners.getOrPut(type) { mutableListOf() }
+        if (entries.any { !it.removed && it.callback === callback && it.capture == capture }) return
+        entries += Listener(callback, once, capture)
     }
-    fun removeEventListener(type: String, callback: (DomEvent) -> Unit) {
-        listeners[type]?.removeAll { it.callback === callback }
-    }
-    fun dispatchEvent(event: DomEvent): Boolean {
-        event.target = this
-        event.currentTarget = this
-        val current = listeners[event.type]?.toList().orEmpty()
-        current.forEach { listener ->
-            listener.callback(event)
-            if (listener.once) listeners[event.type]?.remove(listener)
-            if (event.propagationStopped) return@forEach
+
+    fun removeEventListener(type: String, callback: (DomEvent) -> Unit, capture: Boolean = false) {
+        listeners[type]?.removeAll { listener ->
+            val matches = listener.callback === callback && listener.capture == capture
+            if (matches) listener.removed = true
+            matches
         }
+    }
+
+    fun dispatchEvent(event: DomEvent): Boolean {
+        event.beginDispatch(this)
+        val ancestors = mutableListOf<DomNode>()
+        if (this is DomNode) {
+            var ancestor = parent
+            while (ancestor != null) {
+                ancestors += ancestor
+                ancestor = ancestor.parent
+            }
+        }
+
+        try {
+            // Capture travels from the outermost ancestor toward the target.
+            for (ancestor in ancestors.asReversed()) {
+                if (event.propagationStopped) break
+                invokeListeners(ancestor, event, capture = true, phase = DomEvent.CAPTURING_PHASE)
+            }
+
+            // Both listener groups run at target; stopPropagation does not suppress
+            // other listeners on the same target, while stopImmediatePropagation does.
+            if (!event.propagationStopped) {
+                event.setCurrentTarget(this, DomEvent.AT_TARGET)
+                event.resetImmediatePropagation()
+                invokeListenerSnapshot(this, event, capture = true)
+                if (!event.isImmediatePropagationStopped()) {
+                    invokeListenerSnapshot(this, event, capture = false)
+                }
+            }
+
+            // Bubble only when requested by the event.
+            if (event.bubbles && !event.propagationStopped) {
+                for (ancestor in ancestors) {
+                    if (event.propagationStopped) break
+                    invokeListeners(ancestor, event, capture = false, phase = DomEvent.BUBBLING_PHASE)
+                }
+            }
+        } finally {
+            event.finishDispatch()
+        }
+
         return !event.defaultPrevented
+    }
+
+    private fun invokeListeners(target: DomEventTarget, event: DomEvent, capture: Boolean, phase: Int) {
+        event.setCurrentTarget(target, phase)
+        event.resetImmediatePropagation()
+        invokeListenerSnapshot(target, event, capture)
+    }
+
+    private fun invokeListenerSnapshot(target: DomEventTarget, event: DomEvent, capture: Boolean) {
+        val snapshot = target.listeners[event.type]?.toList().orEmpty()
+        for (listener in snapshot) {
+            if (event.isImmediatePropagationStopped()) break
+            if (listener.removed || listener.capture != capture) continue
+            if (listener.once) target.removeListener(listener)
+            listener.callback(event)
+        }
+    }
+
+    private fun removeListener(listener: Listener) {
+        listener.removed = true
+        listeners.values.forEach { entries -> entries.remove(listener) }
     }
 }
 

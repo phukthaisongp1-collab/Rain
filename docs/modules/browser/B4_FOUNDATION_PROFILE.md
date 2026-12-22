@@ -1,4 +1,4 @@
-# B4 Web Platform Foundation — Declared Support Profile v1
+# B4 Web Platform Foundation — Declared Support Profile v2
 
 **Status:** Owner-approved implementation scope (2026-12-22)  
 **Phase:** B4 — Web Platform Foundation  
@@ -40,7 +40,16 @@ Tree construction scope:
 
 Node types: Document, Element, Text and Comment.  
 Supported operations: parent/child/sibling traversal, append/insert/remove/replace, textContent, attributes, getElementById, getElementsByTagName, simple class lookup, and documentElement/body accessors.  
-EventTarget contract: add/remove listener, once listeners, dispatch and cancellation. DOM node-to-node bubbling/capture, composed/shadow events, slots, shadow DOM, custom elements, ranges, mutation observers and full WebIDL reflection are excluded.
+EventTarget contract:
+- DOM nodes are EventTargets and dispatch along a snapshot of the DOM parent chain.
+- Capture listeners run from the outermost ancestor toward the target; target capture listeners run before target non-capture listeners; bubbling listeners then run from the target's parent toward the outermost ancestor only when `event.bubbles` is true.
+- Listener registration/removal supports the `capture` and `once` options. Duplicate registrations with the same type, callback identity and capture flag are ignored.
+- `stopPropagation()` prevents propagation to later targets but does not suppress other listeners on the current target. `stopImmediatePropagation()` also suppresses remaining listeners on the current target.
+- `preventDefault()` changes `defaultPrevented` only for cancelable events. Dispatch returns false when the event's default action was prevented.
+- The propagation path is snapshotted before dispatch. Listener removal during dispatch takes effect immediately; listeners added during a listener invocation do not join that invocation's listener snapshot.
+- Generic non-node EventTargets dispatch at-target listeners only.
+
+Explicitly excluded: composed/shadow events, slots, shadow DOM, custom elements, ranges, mutation observers and full WebIDL reflection.
 
 ## 4. CSS parser, selector matching and cascade
 
@@ -79,7 +88,7 @@ Explicitly excluded: @import, @font-face, @media, @supports, @keyframes, animati
 B4 is eligible for Phase Validation only when:
 1. The profile is implemented as declared and unsupported features fail closed or remain inert.
 2. HTML tokenizer/tree-builder regression tests cover valid, malformed, incomplete and bounded-input cases.
-3. DOM mutation/traversal/event tests pass, including listener removal, once and bubbling/cancellation.
+3. DOM mutation/traversal/event tests pass, including listener removal, once, capture/bubble ordering, at-target ordering, stopPropagation(), stopImmediatePropagation(), preventDefault()/defaultPrevented, and listener-list mutation during dispatch.
 4. CSS parser/selector/specificity/cascade/inheritance tests pass against the declared property/selector subset.
 5. Scheduler ordering, microtask draining, timer ordering/cancellation, teardown and starvation guard tests pass.
 6. Resource contract validation tests prove rejection of unsafe schemes, stale generations, oversized values and sensitive headers.

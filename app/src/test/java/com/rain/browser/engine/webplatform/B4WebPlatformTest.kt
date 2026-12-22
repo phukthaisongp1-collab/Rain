@@ -88,6 +88,107 @@ class B4WebPlatformTest {
         assertEquals(1, calls) // once listener runs only on the first dispatch
     }
 
+    @Test fun domEventsRunCaptureAtTargetAndBubbleInDomOrder() {
+        val root = DomElement("root")
+        val parent = DomElement("parent")
+        val target = DomElement("target")
+        root.appendChild(parent)
+        parent.appendChild(target)
+
+        val order = mutableListOf<String>()
+        root.addEventListener("click", capture = true) { order += "root-capture" }
+        parent.addEventListener("click", capture = true) { order += "parent-capture" }
+        target.addEventListener("click", capture = true) { order += "target-capture" }
+        target.addEventListener("click") { order += "target-bubble" }
+        parent.addEventListener("click") { order += "parent-bubble" }
+        root.addEventListener("click") { order += "root-bubble" }
+
+        val event = DomEvent("click", bubbles = true)
+        assertTrue(target.dispatchEvent(event))
+        assertEquals(
+            listOf("root-capture", "parent-capture", "target-capture", "target-bubble",
+                "parent-bubble", "root-bubble"),
+            order
+        )
+        assertSame(target, event.target)
+        assertNull(event.currentTarget)
+        assertEquals(DomEvent.NONE, event.eventPhase)
+    }
+
+    @Test fun domEventsAtTargetRunWithoutBubblingWhenBubblesIsFalse() {
+        val parent = DomElement("parent")
+        val target = DomElement("target")
+        parent.appendChild(target)
+        val order = mutableListOf<String>()
+        parent.addEventListener("focus", capture = true) { order += "parent-capture" }
+        target.addEventListener("focus", capture = true) { order += "target-capture" }
+        target.addEventListener("focus") { order += "target-bubble" }
+        parent.addEventListener("focus") { order += "parent-bubble" }
+
+        target.dispatchEvent(DomEvent("focus", bubbles = false))
+        assertEquals(listOf("parent-capture", "target-capture", "target-bubble"), order)
+    }
+
+    @Test fun stopPropagationKeepsOtherListenersOnCurrentTargetButStopsLaterTargets() {
+        val parent = DomElement("parent")
+        val target = DomElement("target")
+        parent.appendChild(target)
+        val order = mutableListOf<String>()
+        parent.addEventListener("click", capture = true) {
+            order += "parent-capture-first"
+            it.stopPropagation()
+        }
+        parent.addEventListener("click", capture = true) { order += "parent-capture-second" }
+        target.addEventListener("click") { order += "target" }
+
+        target.dispatchEvent(DomEvent("click", bubbles = true))
+        assertEquals(listOf("parent-capture-first", "parent-capture-second"), order)
+    }
+
+    @Test fun stopImmediatePropagationStopsRemainingListenersOnCurrentTarget() {
+        val target = DomElement("target")
+        val order = mutableListOf<String>()
+        target.addEventListener("click") {
+            order += "first"
+            it.stopImmediatePropagation()
+        }
+        target.addEventListener("click") { order += "second" }
+
+        target.dispatchEvent(DomEvent("click"))
+        assertEquals(listOf("first"), order)
+    }
+
+    @Test fun listenerRemovalAndAdditionDuringDispatchUseCurrentInvocationSnapshot() {
+        val target = DomElement("target")
+        val order = mutableListOf<String>()
+        lateinit var second: (DomEvent) -> Unit
+        val late: (DomEvent) -> Unit = { order += "late" }
+        val first: (DomEvent) -> Unit = {
+            order += "first"
+            target.removeEventListener("custom", second)
+            target.addEventListener("custom", callback = late)
+        }
+        second = { order += "second" }
+        target.addEventListener("custom", callback = first)
+        target.addEventListener("custom", callback = second)
+
+        target.dispatchEvent(DomEvent("custom"))
+        assertEquals(listOf("first"), order)
+
+        target.dispatchEvent(DomEvent("custom"))
+        assertEquals(listOf("first", "first", "late"), order)
+    }
+
+    @Test fun preventDefaultOnlyAffectsCancelableEvents() {
+        val target = DomElement("target")
+        target.addEventListener("submit") { it.preventDefault() }
+
+        assertTrue(target.dispatchEvent(DomEvent("submit", cancelable = false)))
+        val cancelable = DomEvent("submit", cancelable = true)
+        assertFalse(target.dispatchEvent(cancelable))
+        assertTrue(cancelable.defaultPrevented)
+    }
+
     @Test fun eventLoopRunsTasksThenMicrotasksAndHonorsTimerCancellation() {
         val loop = WebEventLoop()
         val order = mutableListOf<String>()

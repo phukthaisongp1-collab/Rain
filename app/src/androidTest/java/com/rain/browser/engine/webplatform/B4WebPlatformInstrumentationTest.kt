@@ -8,6 +8,20 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class B4WebPlatformInstrumentationTest {
+    @Test fun androidRuntimeDispatchesDomCaptureAndBubbleEvents() {
+        val root = DomElement("root")
+        val child = DomElement("child")
+        root.appendChild(child)
+        val order = mutableListOf<String>()
+
+        root.addEventListener("rain-test", capture = true) { order += "capture" }
+        child.addEventListener("rain-test") { order += "target" }
+        root.addEventListener("rain-test") { order += "bubble" }
+
+        child.dispatchEvent(DomEvent("rain-test", bubbles = true))
+        assertEquals(listOf("capture", "target", "bubble"), order)
+    }
+
     @Test fun androidRuntimeExecutesDeclaredWebPlatformFoundation() {
         val session = WebPlatformSession(1L)
         val document = session.parseDocument("<title>Emulator</title><main><p id='status'>ready</p></main>")

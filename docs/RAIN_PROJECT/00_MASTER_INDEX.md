@@ -11,7 +11,7 @@
 
 ## Current project checkpoint — 2026-12-21
 
-**RAIN Browser development is ACTIVE / RESUMED by Owner.** Continue from B3 — Engine & Android Runtime Foundation, using the current verified continuation checkpoint in [09_STATUS.md](09_STATUS.md) §24 and [04_BROWSER.md](04_BROWSER.md) §21. This is a continuation from the 2026-12-14 pause, not a project restart. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
+**RAIN Browser development is ACTIVE.** B3 Engine & Android Runtime Foundation is closed; continue with B4 — Web Platform Foundation, using the current checkpoint in [09_STATUS.md](09_STATUS.md) §33–34 and [04_BROWSER.md](04_BROWSER.md) §23. This is a continuation of the existing project, not a restart. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
 
 ## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
 
@@ -90,7 +90,7 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 ## Current checkpoint — 2026-12-22
 
 - **B3 Engine & Android Runtime Foundation: Phase Validation PASS / CLOSED** on source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`; see [09_STATUS.md §32](09_STATUS.md) and [04_BROWSER.md §22](04_BROWSER.md).
-- B4 is unblocked by the B3 Phase Validation Gate but has **not started**.
+- **B4 Web Platform Foundation: IN PROGRESS / NOT ACCEPTED.** Owner-approved Support Profile v2 includes DOM EventTarget capture/at-target/bubble dispatch; see [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md) and [09_STATUS.md §34](09_STATUS.md).
 - Physical Native Gates N4/N6/N9 remain **OPEN / NOT RUN** and are deferred to B14 Final Integrated Acceptance. N5 (production SINGTO backend readiness) remains a separate B6 gate.
 - INSEE License/Provenance remains **BLOCKED for app integration, APK packaging, binary transfer or redistribution**. B3 CI ran only an ephemeral Emulator harness and uploaded non-binary evidence.
 - PR #124 and #116 are Closed / Not merged as superseded by main integration; their branches are preserved. No new branch was created.

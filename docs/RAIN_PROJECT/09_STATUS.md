@@ -1047,7 +1047,7 @@ Signed Release Verification workflow เดิมสร้าง Actions artifac
 - PR #124 และ #116: Closed / Not merged หลัง port เฉพาะ B3 deltas เข้า main; branches เดิมยังคงอยู่. ไม่มี open PR เหลือจาก B3 audit ณ จุดปิดงาน.
 - ไม่สร้าง branch ใหม่, ไม่ merge PR, ไม่ force-push/reset และไม่ลบ branch.
 - Application ID `com.rain.browser`, versionName `0.1.9`, versionCode `10` คงเดิม; ไม่มี install-over-old-version test ในงาน B3 รอบนี้.
-- B4 ถูกปลดล็อกจาก B3 Phase Validation แล้ว แต่ยังไม่เริ่ม.
+- B4 ถูกปลดล็อกจาก B3 Phase Validation และเริ่มดำเนินงานแล้ว; สถานะยัง IN PROGRESS / NOT ACCEPTED.
 - Physical N4/N6/N9 ยังคง OPEN / NOT RUN และต้องทดสอบใน B14 Final Integrated Acceptance; N5 production SINGTO backend remains B6.
 - B6 และ Product Acceptance ยังไม่ผ่าน.
 
@@ -1063,3 +1063,13 @@ Signed Release Verification workflow เดิมสร้าง Actions artifac
 - Current Android Build workflow run `50957149863` is running on exact source SHA `83308253601403ed65c15a2c5064caa00556bd5c`; result not yet known.
 - B4 status: **IN PROGRESS / NOT ACCEPTED**. Parser differential coverage, full profile regression, Android 16 Emulator B4 integration evidence and acceptance review remain outstanding.
 - No INSEE binary was integrated or packaged. No new dependency, manifest, Core contract, Renderer B3 IPC, Signing, Keystore or Release workflow change was made. No APK was transferred or published.
+
+
+## 34. B4 DOM EventTarget scope amendment — Owner-approved (2026-12-22)
+
+- Owner approved adding DOM node-to-node Event Bubbling/Capture to B4; this supersedes the earlier exclusion in Support Profile v1.
+- Canonical scope is now Support Profile v2 in `docs/modules/browser/B4_FOUNDATION_PROFILE.md` §3 and Acceptance Evidence §7.
+- Required behavior: ancestor capture, target capture then target non-capture, conditional ancestor bubbling, stopPropagation, stopImmediatePropagation, cancelable preventDefault/defaultPrevented, once/removal and listener-list mutation semantics.
+- Event propagation uses a parent-chain snapshot. Generic EventTargets remain target-only. Composed/shadow events, slots, shadow DOM, pointer/hit-testing integration, layout and navigation/network behavior remain out of scope.
+- `10_QUALITY.md` §5.4 and `04_BROWSER.md` §23 are aligned with this decision.
+- Source and regression tests are being updated in the same implementation change. This decision is a scope approval, not B4 acceptance; B4 remains IN PROGRESS / NOT ACCEPTED until all required suites and exact-commit Android 16 Emulator evidence pass.

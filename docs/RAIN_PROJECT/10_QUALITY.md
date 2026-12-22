@@ -112,7 +112,7 @@ N-gate PASS ต้องผูก exact source commit และ test environment
 
 ### 5.4 HTML, DOM, CSS, Layout & Rendering
 - HTML parser differential/regression suite และ malformed-input corpus
-- DOM construction, mutation, events และ lifecycle tests
+- DOM construction, mutation, lifecycle และ EventTarget tests ตาม B4 declared profile: capture/at-target/bubble ordering, listener removal/once, stopPropagation/stopImmediatePropagation, cancelable default prevention และ listener mutation during dispatch
 - CSS parsing, cascade, computed style และ supported property matrix
 - Block/inline/positioning/overflow/viewport behavior ตาม declared profile
 - Text shaping, font fallback, Thai marks/line breaking, Unicode and emoji
