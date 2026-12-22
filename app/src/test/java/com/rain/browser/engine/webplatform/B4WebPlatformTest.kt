@@ -52,6 +52,23 @@ class B4WebPlatformTest {
         assertSame(document.body, block.parent)
     }
 
+    @Test fun parserPreservesNestedListsAndClosesSiblingListItems() {
+        val document = HtmlParser().parse(
+            "<ul><li id='outer'>outer<ul><li id='inner'>inner</li></ul><li id='second'>second</ul>"
+        )
+        val outer = document.getElementById("outer")!!
+        val inner = document.getElementById("inner")!!
+        val second = document.getElementById("second")!!
+        val outerList = document.getElementsByTagName("ul").first()!!
+        val nestedList = document.getElementsByTagName("ul").last()!!
+
+        assertSame(outerList, outer.parent)
+        assertSame(nestedList, inner.parent)
+        assertSame(outerList, second.parent)
+        assertEquals("outerinner", outer.textContent)
+        assertEquals("second", second.textContent)
+    }
+
     @Test fun domMaintainsParentLinksAndRejectsCycles() {
         val document = DomDocument()
         val root = document.createElement("div")
