@@ -1072,4 +1072,47 @@ Signed Release Verification workflow เดิมสร้าง Actions artifac
 - Required behavior: ancestor capture, target capture then target non-capture, conditional ancestor bubbling, stopPropagation, stopImmediatePropagation, cancelable preventDefault/defaultPrevented, once/removal and listener-list mutation semantics.
 - Event propagation uses a parent-chain snapshot. Generic EventTargets remain target-only. Composed/shadow events, slots, shadow DOM, pointer/hit-testing integration, layout and navigation/network behavior remain out of scope.
 - `10_QUALITY.md` §5.4 and `04_BROWSER.md` §23 are aligned with this decision.
-- Source and regression tests are being updated in the same implementation change. This decision is a scope approval, not B4 acceptance; B4 remains IN PROGRESS / NOT ACCEPTED until all required suites and exact-commit Android 16 Emulator evidence pass.
+- Source and regression tests implementing this amendment are present on `main`; the latest B4 source/test commit is `c33cfc31361106ce3046ce2807bd5d1e44251419`. This decision is a scope approval, not B4 acceptance; B4 remains IN PROGRESS / NOT ACCEPTED until all required suites and exact-commit Android 16 Emulator evidence pass.
+
+
+## 35. B4 detailed source audit and validation checkpoint — 2026-12-22
+
+### 35.1 Source and test corrections on main
+
+The Owner-authorized B4 audit continued directly on `main`; no branch was created. The following corrections and coverage additions are present:
+
+| Area | Change | Commit |
+|---|---|---|
+| DOM mutation | Recalculate insertion/replacement indices after moving a sibling; handle insert-before-self and replace-self as no-ops | `f86fa9f38e6ee04fea9f3218835c5c64076bb036` |
+| HTML tree construction | Keep following title/style content in the head and close an open paragraph even when inline descendants are nested | `f86fa9f38e6ee04fea9f3218835c5c64076bb036` |
+| CSS selectors | Parse descendant whitespace outside quoted attribute values; validate compound selectors so unsupported attribute operators fail closed | `f86fa9f38e6ee04fea9f3218835c5c64076bb036` |
+| CSS rule handling | Split selector lists outside attribute-value quotes and keep unsupported/nested at-rules inert rather than leaking nested declarations into the flat rule set | `ad172ae9e29eac0a7358211bb7becba177f9020b` |
+| Resource contract | Reject control characters in request IDs and Accept metadata, malformed/oversized ports, unsafe schemes, stale generations and credential-bearing URL user-info | `ad172ae9e29eac0a7358211bb7becba177f9020b` |
+| Regression tests | Expand B4 JVM tests to 31 cases, including DOM sibling moves, head placement, nested paragraph closure, CSS specificity/important/unsupported rules, event path snapshots, timer ordering/teardown and resource bounds | `3f964d6ae321f7ca1988c5c3fcb64eabd93e65d5` |
+| Android integration tests | Exercise head placement and quoted CSS attribute selectors in the Android instrumentation suite (2 B4 instrumentation tests total) | `c33cfc31361106ce3046ce2807bd5d1e44251419` |
+| Profile security clarification | Record that ResourceRequest has no caller-supplied header map or credential-bearing request-context field | `df8c6c55e3c28e026d94cc881998f9f454941116` |
+
+The above commits are the source/test/documentation audit trail. The latest B4 source/test commit is `c33cfc31361106ce3046ce2807bd5d1e44251419`; the current canonical profile and phase documentation were subsequently updated on `main`.
+
+### 35.2 CI evidence and limits
+
+The previously observed green workflows remain valid only for their exact earlier commit:
+
+| Workflow | Run / Job | Exact tested commit | Result |
+|---|---|---|---|
+| Android Build | [51032332740](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51032332740) / 157559272087 | `3c58ce5e9f9c1ecc5fb8d3b9759252c295a803e8` | SUCCESS — lint, debug build, unit tests, Android 16 instrumentation and smoke |
+| Android Signed Release Verification | [51032333125](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51032333125) / 157559272931 | `3c58ce5e9f9c1ecc5fb8d3b9759252c295a803e8` | SUCCESS — signed APK build, signature and app identity/version metadata verification |
+
+A fresh query for workflow runs and combined status on the corrected source/test head returned no runs/status checks. The earlier green runs predate the source and test corrections and must not be reused as PASS evidence for the corrected tree. No claim is made that the 31 JVM tests or 2 B4 Android instrumentation tests have passed on the corrected head.
+
+### 35.3 Current disposition
+
+- B4: **IN PROGRESS / NOT ACCEPTED**.
+- Remaining mandatory work: execute the full B4 JVM and Android instrumentation suites, lint/build, and Android 16 Emulator validation on one final exact `main` commit; inspect logs and record each Support Profile v2 Acceptance Evidence item.
+- Parser differential/corpus coverage and any profile gaps not proven by the current bounded regression suite remain OPEN / NOT VERIFIED.
+- Existing B3 tests must remain green on the final exact commit.
+- INSEE License/Provenance remains BLOCKED for app integration, APK packaging, native binary transfer or redistribution. No INSEE binary was integrated.
+- No Keystore, Signing Certificate, Application ID, version metadata, updater, Release workflow, GitHub Release, tag, or APK distribution action was authorized or changed by this audit.
+- The previously uploaded Signed Release Verification artifact remains restricted; do not download, distribute or transfer it without separate Owner approval.
+
+This checkpoint records code and tests present on `main`; it does not close B4 or claim CI/Emulator PASS.
