@@ -31,7 +31,7 @@ class B5PageRenderer(
                 paint.color = Color.rgb(line.color.red, line.color.green, line.color.blue)
                 paint.textSize = line.textSizePx
                 val typefaceStyle = if (line.bold) Typeface.BOLD else Typeface.NORMAL
-                val family = line.typefaceName.substringBefore(',').trim().trim('"', ''')
+                val family = line.typefaceName.substringBefore(',').trim().trim('"', '\'')
                 paint.typeface = if (family.isBlank() || family.equals("sans-serif", true)) {
                     Typeface.create(Typeface.DEFAULT, typefaceStyle)
                 } else {
