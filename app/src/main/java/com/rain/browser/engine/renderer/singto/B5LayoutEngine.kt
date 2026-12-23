@@ -81,18 +81,18 @@ data class B5LayoutResult(
             toDevice(rect.right - viewport.scrollX),
             toDevice(rect.bottom - viewport.scrollY)
         )
-        fun intersect(first: RasterRect, second: RasterRect?): RasterRect? {
+        fun intersect(first: RasterRect, second: RasterRect?): RasterRect {
             if (second == null) return first
-            val result = RasterRect(
-                maxOf(first.left, second.left),
-                maxOf(first.top, second.top),
-                minOf(first.right, second.right),
-                minOf(first.bottom, second.bottom)
-            )
-            return result.takeIf { it.right > it.left && it.bottom > it.top }
+            val left = maxOf(first.left, second.left)
+            val top = maxOf(first.top, second.top)
+            val right = minOf(first.right, second.right)
+            val bottom = minOf(first.bottom, second.bottom)
+            return if (right <= left || bottom <= top) RasterRect(0, 0, 0, 0)
+            else RasterRect(left, top, right, bottom)
         }
         fun appendPaint(rect: RasterRect, color: RgbaColor, clip: RasterRect?) {
-            val visible = intersect(rect, clip) ?: return
+            val visible = intersect(rect, clip)
+            if (visible.right <= visible.left || visible.bottom <= visible.top) return
             builder.fillRect(offset(visible), color)
         }
         fun append(box: B5Box, inheritedClip: RasterRect? = null) {
