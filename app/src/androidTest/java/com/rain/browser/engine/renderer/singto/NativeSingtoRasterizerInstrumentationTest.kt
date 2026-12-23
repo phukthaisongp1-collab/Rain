@@ -154,7 +154,7 @@ class NativeSingtoRasterizerInstrumentationTest {
         assertArrayEquals(intArrayOf(0, 0, 0, 0), renderedFrame.pixelAt(4095, 2047))
         Log.i(
             "SingtoNativePerf",
-            "size=4096x2048;path=native-max-frame;bytes=${renderedFrame.byteLength};elapsed_ns=$elapsedNanos;cpu_ms=$cpuMillis;pss_before_kb=${memory.pssBeforeKb};peak_pss_kb=${memory.peakPssKb};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};peak_native_heap_bytes=${memory.peakNativeHeapBytes}"
+            "size=4096x2048;path=native-max-frame;bytes=${renderedFrame.byteLength};elapsed_ns=$elapsedNanos;cpu_ms=$cpuMillis;java_heap_before_bytes=${memory.javaHeapBeforeBytes};sampled_peak_java_heap_bytes=${memory.sampledPeakJavaHeapBytes};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};sampled_peak_native_heap_bytes=${memory.sampledPeakNativeHeapBytes}"
         )
     }
 
@@ -258,7 +258,7 @@ class NativeSingtoRasterizerInstrumentationTest {
         val throughputLabel = String.format(Locale.US, "%.2f", throughputFps)
         Log.i(
             "SingtoNativePerf",
-            "size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=10;p50_ns=${samples[4]};p95_ns=${samples[9]};throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;pss_before_kb=${memory.pssBeforeKb};peak_pss_kb=${memory.peakPssKb};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};peak_native_heap_bytes=${memory.peakNativeHeapBytes}"
+            "size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=10;p50_ns=${samples[4]};p95_ns=${samples[9]};throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;java_heap_before_bytes=${memory.javaHeapBeforeBytes};sampled_peak_java_heap_bytes=${memory.sampledPeakJavaHeapBytes};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};sampled_peak_native_heap_bytes=${memory.sampledPeakNativeHeapBytes}"
         )
     }
 
@@ -280,19 +280,22 @@ class NativeSingtoRasterizerInstrumentationTest {
             .putInt(width).putInt(height).putInt(commandCount).array()
 
     private fun samplePeakMemory(block: () -> Unit): MemorySnapshot {
-        val pssBeforeKb = Debug.getPss().toLong()
+        val runtime = Runtime.getRuntime()
+        val javaHeapBeforeBytes = runtime.totalMemory() - runtime.freeMemory()
         val nativeHeapBeforeBytes = Debug.getNativeHeapAllocatedSize()
-        val peakPssKb = AtomicLong(pssBeforeKb)
-        val peakNativeHeapBytes = AtomicLong(nativeHeapBeforeBytes)
+        val sampledPeakJavaHeapBytes = AtomicLong(javaHeapBeforeBytes)
+        val sampledPeakNativeHeapBytes = AtomicLong(nativeHeapBeforeBytes)
         val sampling = AtomicBoolean(true)
         val sampler = Thread({
             while (sampling.get()) {
-                peakPssKb.updateAndGet { current -> maxOf(current, Debug.getPss().toLong()) }
-                peakNativeHeapBytes.updateAndGet {
+                sampledPeakJavaHeapBytes.updateAndGet {
+                    current -> maxOf(current, runtime.totalMemory() - runtime.freeMemory())
+                }
+                sampledPeakNativeHeapBytes.updateAndGet {
                     current -> maxOf(current, Debug.getNativeHeapAllocatedSize())
                 }
                 try {
-                    Thread.sleep(5L)
+                    Thread.sleep(10L)
                 } catch (_: InterruptedException) {
                     break
                 }
@@ -305,26 +308,29 @@ class NativeSingtoRasterizerInstrumentationTest {
         } finally {
             sampling.set(false)
             sampler.interrupt()
-            sampler.join(1_000L)
+            sampler.join(500L)
         }
-        peakPssKb.updateAndGet { current -> maxOf(current, Debug.getPss().toLong()) }
-        peakNativeHeapBytes.updateAndGet {
-            current -> maxOf(current, Debug.getNativeHeapAllocatedSize())
+        if (!sampler.isAlive) {
+            sampledPeakJavaHeapBytes.updateAndGet {
+                current -> maxOf(current, runtime.totalMemory() - runtime.freeMemory())
+            }
+            sampledPeakNativeHeapBytes.updateAndGet {
+                current -> maxOf(current, Debug.getNativeHeapAllocatedSize())
+            }
         }
         return MemorySnapshot(
-            pssBeforeKb = pssBeforeKb,
-            peakPssKb = peakPssKb.get(),
+            javaHeapBeforeBytes = javaHeapBeforeBytes,
+            sampledPeakJavaHeapBytes = sampledPeakJavaHeapBytes.get(),
             nativeHeapBeforeBytes = nativeHeapBeforeBytes,
-            peakNativeHeapBytes = peakNativeHeapBytes.get()
+            sampledPeakNativeHeapBytes = sampledPeakNativeHeapBytes.get()
         )
     }
 
     private data class MemorySnapshot(
-        val pssBeforeKb: Long,
-        val peakPssKb: Long,
+        val javaHeapBeforeBytes: Long,
+        val sampledPeakJavaHeapBytes: Long,
         val nativeHeapBeforeBytes: Long,
-        val peakNativeHeapBytes: Long
+        val sampledPeakNativeHeapBytes: Long
     )
-
 
 }
