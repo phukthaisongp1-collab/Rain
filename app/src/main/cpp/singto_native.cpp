@@ -309,7 +309,6 @@ Java_com_rain_browser_engine_renderer_singto_NativeSingtoRuntime_nativeRasterize
         return nullptr;
     }
 
-    memset(pixel_bytes, 0, static_cast<size_t>(frame_bytes));
     const bool rendered = renderCommands(
         input.data(),
         static_cast<size_t>(payload_length),

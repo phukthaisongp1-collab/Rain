@@ -9,9 +9,11 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import android.os.SystemClock
 import android.util.Log
 import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
+import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.NativeSingtoRasterizer
 import java.io.IOException
 import java.util.concurrent.RejectedExecutionException
@@ -81,7 +83,47 @@ class RendererService : Service() {
                 }
                 replyMessenger = message.replyTo
                 outboundSequence = 0L
-                reply(message, envelope, RendererMessageType.HELLO_ACK, "1.0")
+
+                if (BuildConfig.RAIN_SINGTO_NATIVE_ENABLED) {
+                    val target = message.replyTo ?: replyMessenger
+                    try {
+                        renderExecutor.execute {
+                            val warmupStartedAt = SystemClock.elapsedRealtimeNanos()
+                            try {
+                                // Resolve the JNI entry point before advertising the renderer as ready.
+                                nativeRasterizer.rasterize(
+                                    width = 1,
+                                    height = 1,
+                                    displayList = DisplayList.Builder().build()
+                                )
+                                val warmupElapsedNanos =
+                                    SystemClock.elapsedRealtimeNanos() - warmupStartedAt
+                                mainHandler.post {
+                                    diag("service_native_warmup_complete elapsed_ns=$warmupElapsedNanos")
+                                    replyTo(target, envelope, RendererMessageType.HELLO_ACK, "1.0")
+                                }
+                            } catch (error: Exception) {
+                                mainHandler.post {
+                                    diag("service_native_warmup_failed type=${error.javaClass.simpleName}")
+                                    sessionGuard.reset()
+                                    replyMessenger = null
+                                    replyTo(
+                                        target,
+                                        envelope,
+                                        RendererMessageType.ERROR,
+                                        "NATIVE_RUNTIME_UNAVAILABLE"
+                                    )
+                                }
+                            }
+                        }
+                    } catch (_: RejectedExecutionException) {
+                        sessionGuard.reset()
+                        replyMessenger = null
+                        reply(message, envelope, RendererMessageType.ERROR, "RENDER_EXECUTOR_UNAVAILABLE")
+                    }
+                } else {
+                    reply(message, envelope, RendererMessageType.HELLO_ACK, "1.0")
+                }
             }
 
             RendererMessageType.PING -> {

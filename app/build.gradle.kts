@@ -34,7 +34,7 @@ if (releaseTaskRequested) {
 android {
     namespace = "com.rain.browser"
     compileSdk = 36
-    if (!releaseTaskRequested) ndkVersion = "27.2.12479018"
+    if (!releaseTaskRequested) ndkVersion = "30.0.16248370"
 
     testBuildType = providers.gradleProperty("rainTestBuildType").getOrElse("debug")
 

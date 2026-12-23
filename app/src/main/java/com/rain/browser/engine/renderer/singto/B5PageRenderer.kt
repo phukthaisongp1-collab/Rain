@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -14,8 +15,8 @@ import kotlin.math.floor
  *
  * Box backgrounds and borders use RAIN's deterministic software rasterizer. Text is shaped and
  * painted by Android's system text stack, including platform font fallback for Thai and Unicode.
- * Text is rendered to a transparent overlay and composited only over the text bounds, avoiding
- * full-frame ARGB conversion and duplicate full-frame IntArray allocations.
+ * The transparent text overlay is restricted to the union of visible glyph bounds to avoid
+ * allocating and clearing a second full-viewport bitmap.
  */
 class B5PageRenderer(
     private val rasterizer: SingtoRasterizer = CpuSoftwareRasterizer()
@@ -26,89 +27,97 @@ class B5PageRenderer(
         val baseFrame = rasterizer.rasterize(width, height, layout.toDisplayList())
         if (layout.textLines.isEmpty()) return baseFrame
 
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val scale = layout.viewport.deviceScaleFactor
+        val scrollX = layout.viewport.scrollX
+        val scrollY = layout.viewport.scrollY
+        val preparedLines = ArrayList<PreparedTextLine>(layout.textLines.size)
+        var textRegion: Rect? = null
+
+        layout.textLines.forEach { line ->
+            val paint = createPaint(line, scale)
+            val originX = (line.left - scrollX) * scale
+            val baseline = (line.baseline - scrollY) * scale
+            val glyphBounds = Rect()
+            paint.getTextBounds(line.text, 0, line.text.length, glyphBounds)
+            if (glyphBounds.isEmpty) return@forEach
+
+            val bounds = Rect(
+                floor((originX + glyphBounds.left).toDouble()).toInt() - ANTIALIAS_MARGIN_PX,
+                floor((baseline + glyphBounds.top).toDouble()).toInt() - ANTIALIAS_MARGIN_PX,
+                ceil((originX + glyphBounds.right).toDouble()).toInt() + ANTIALIAS_MARGIN_PX,
+                ceil((baseline + glyphBounds.bottom).toDouble()).toInt() + ANTIALIAS_MARGIN_PX
+            )
+            if (!bounds.intersect(0, 0, width, height)) return@forEach
+
+            val clipRect = line.clipRect?.let { clip ->
+                RectF(
+                    (clip.left - scrollX) * scale,
+                    (clip.top - scrollY) * scale,
+                    (clip.right - scrollX) * scale,
+                    (clip.bottom - scrollY) * scale
+                )
+            }
+            clipRect?.let { clip ->
+                val clipBounds = Rect(
+                    floor(clip.left.toDouble()).toInt(),
+                    floor(clip.top.toDouble()).toInt(),
+                    ceil(clip.right.toDouble()).toInt(),
+                    ceil(clip.bottom.toDouble()).toInt()
+                )
+                if (!bounds.intersect(clipBounds)) return@forEach
+            }
+
+            preparedLines += PreparedTextLine(
+                paint = paint,
+                paintText = line.text,
+                originX = originX,
+                baseline = baseline,
+                clipRect = clipRect
+            )
+            val currentRegion = textRegion
+            if (currentRegion == null) {
+                textRegion = Rect(bounds)
+            } else {
+                currentRegion.union(bounds)
+            }
+        }
+
+        val region = textRegion
+        if (region == null || region.isEmpty) return baseFrame
+
+        val bitmap = Bitmap.createBitmap(region.width(), region.height(), Bitmap.Config.ARGB_8888)
         try {
             bitmap.eraseColor(Color.TRANSPARENT)
             val canvas = Canvas(bitmap)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-                style = Paint.Style.FILL
-                textAlign = Paint.Align.LEFT
-            }
-            var textRegion: Rect? = null
-            val scale = layout.viewport.deviceScaleFactor
-            val scrollX = layout.viewport.scrollX
-            val scrollY = layout.viewport.scrollY
-
-            layout.textLines.forEach { line ->
-                paint.color = Color.argb(
-                    line.color.alpha,
-                    line.color.red,
-                    line.color.green,
-                    line.color.blue
-                )
-                paint.textSize = line.textSizePx * scale
-                val typefaceStyle = if (line.bold) Typeface.BOLD else Typeface.NORMAL
-                val family = line.typefaceName.substringBefore(',').trim().trim('"', '\'')
-                paint.typeface = if (family.isBlank() || family.equals("sans-serif", true)) {
-                    Typeface.create(Typeface.DEFAULT, typefaceStyle)
-                } else {
-                    Typeface.create(family, typefaceStyle)
-                }
-
-                val originX = (line.left - scrollX) * scale
-                val baseline = (line.baseline - scrollY) * scale
+            preparedLines.forEach { prepared ->
                 val saveCount = canvas.save()
-                line.clipRect?.let { clip ->
-                    canvas.clipRect(
-                        (clip.left - scrollX) * scale,
-                        (clip.top - scrollY) * scale,
-                        (clip.right - scrollX) * scale,
-                        (clip.bottom - scrollY) * scale
+                try {
+                    prepared.clipRect?.let { clip ->
+                        canvas.clipRect(
+                            clip.left - region.left,
+                            clip.top - region.top,
+                            clip.right - region.left,
+                            clip.bottom - region.top
+                        )
+                    }
+                    canvas.drawText(
+                        prepared.paintText,
+                        prepared.originX - region.left,
+                        prepared.baseline - region.top,
+                        prepared.paint
                     )
-                }
-                canvas.drawText(line.text, originX, baseline, paint)
-                canvas.restoreToCount(saveCount)
-
-                val glyphBounds = Rect()
-                paint.getTextBounds(line.text, 0, line.text.length, glyphBounds)
-                if (glyphBounds.isEmpty) return@forEach
-
-                val bounds = Rect(
-                    floor((originX + glyphBounds.left).toDouble()).toInt() - ANTIALIAS_MARGIN_PX,
-                    floor((baseline + glyphBounds.top).toDouble()).toInt() - ANTIALIAS_MARGIN_PX,
-                    ceil((originX + glyphBounds.right).toDouble()).toInt() + ANTIALIAS_MARGIN_PX,
-                    ceil((baseline + glyphBounds.bottom).toDouble()).toInt() + ANTIALIAS_MARGIN_PX
-                )
-                if (!bounds.intersect(0, 0, width, height)) return@forEach
-
-                line.clipRect?.let { clip ->
-                    val clipBounds = Rect(
-                        floor(((clip.left - scrollX) * scale).toDouble()).toInt(),
-                        floor(((clip.top - scrollY) * scale).toDouble()).toInt(),
-                        ceil(((clip.right - scrollX) * scale).toDouble()).toInt(),
-                        ceil(((clip.bottom - scrollY) * scale).toDouble()).toInt()
-                    )
-                    if (!bounds.intersect(clipBounds)) return@forEach
-                }
-
-                val currentRegion = textRegion
-                if (currentRegion == null) {
-                    textRegion = Rect(bounds)
-                } else {
-                    currentRegion.union(bounds)
+                } finally {
+                    canvas.restoreToCount(saveCount)
                 }
             }
-
-            val region = textRegion
-            if (region == null || region.isEmpty) return baseFrame
 
             val overlayPixels = IntArray(region.width() * region.height())
             bitmap.getPixels(
                 overlayPixels,
                 0,
                 region.width(),
-                region.left,
-                region.top,
+                0,
+                0,
                 region.width(),
                 region.height()
             )
@@ -132,6 +141,26 @@ class B5PageRenderer(
             bitmap.recycle()
         }
     }
+
+    private fun createPaint(line: B5TextLine, scale: Float): Paint =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            style = Paint.Style.FILL
+            textAlign = Paint.Align.LEFT
+            color = Color.argb(
+                line.color.alpha,
+                line.color.red,
+                line.color.green,
+                line.color.blue
+            )
+            textSize = line.textSizePx * scale
+            val typefaceStyle = if (line.bold) Typeface.BOLD else Typeface.NORMAL
+            val family = line.typefaceName.substringBefore(',').trim().trim('"', '\'')
+            typeface = if (family.isBlank() || family.equals("sans-serif", true)) {
+                Typeface.create(Typeface.DEFAULT, typefaceStyle)
+            } else {
+                Typeface.create(family, typefaceStyle)
+            }
+        }
 
     private fun compositeOverlay(
         target: ByteArray,
@@ -164,6 +193,14 @@ class B5PageRenderer(
             }
         }
     }
+
+    private data class PreparedTextLine(
+        val paint: Paint,
+        val paintText: String,
+        val originX: Float,
+        val baseline: Float,
+        val clipRect: RectF?
+    )
 
     private fun premultiply(channel: Int, alpha: Int): Int =
         (channel * alpha + ROUNDING_BIAS) / CHANNEL_MAX
