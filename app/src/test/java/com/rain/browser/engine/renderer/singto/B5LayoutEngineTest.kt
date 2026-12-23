@@ -108,6 +108,7 @@ class B5LayoutEngineTest {
         assertEquals(80, first.height)
         assertEquals(first, second)
         assertTrue(first.copyPixels().any { (it.toInt() and 0xff) != 0 })
+        assertTrue(first.pixelAt(2, 2).contentEquals(intArrayOf(255, 255, 255, 255)))
         assertTrue(first.pixelAt(5, 5).contentEquals(intArrayOf(255, 255, 255, 255)))
     }
 
