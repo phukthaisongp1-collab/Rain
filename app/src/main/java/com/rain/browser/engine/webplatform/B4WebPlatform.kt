@@ -510,11 +510,15 @@ class CssParser {
         // Nested/unsupported at-rules must not leak their inner declarations into the flat rule set.
         if (Regex("(?m)(?:^|[{};])\\s*@").containsMatchIn(cleaned)) return emptyList()
         val rules = mutableListOf<CssRule>()
+        var declarationCount = 0
         var cursor = 0
         Regex("([^{}]+)\\{([^{}]*)\\}").findAll(cleaned).forEach { match ->
             if (match.range.first < cursor) return@forEach
             cursor = match.range.last + 1
             val selectors = splitSelectorList(match.groupValues[1]) ?: return@forEach
+            require(selectors.size <= MAX_SELECTORS_PER_RULE) {
+                "CSS rule exceeds the configured selector limit"
+            }
             val declarations = match.groupValues[2].split(';').mapNotNull { raw ->
                 val colon = raw.indexOf(':')
                 if (colon <= 0) null else {
@@ -527,6 +531,10 @@ class CssParser {
                 }
             }
             if (selectors.isNotEmpty() && declarations.isNotEmpty()) {
+                declarationCount += declarations.size
+                require(declarationCount <= MAX_DECLARATIONS) {
+                    "Stylesheet exceeds the configured CSS declaration limit"
+                }
                 require(rules.size < MAX_RULES) { "Stylesheet exceeds the configured CSS rule limit" }
                 rules += CssRule(selectors, declarations, rules.size)
             }
@@ -536,6 +544,8 @@ class CssParser {
 
     companion object {
         const val MAX_RULES = 4096
+        const val MAX_DECLARATIONS = 16_384
+        const val MAX_SELECTORS_PER_RULE = 256
     }
 }
 
