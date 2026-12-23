@@ -56,6 +56,40 @@ class B5LayoutEngineInstrumentationTest {
     }
 
     @Test
+    fun android16ScalesCssPixelsIntoDevicePixelFrames() {
+        val document = HtmlParser().parse("<html><body><p>Scale ภาษาไทย 😀</p></body></html>")
+        val layout = B5LayoutEngine().layout(
+            document,
+            stylesheet = "p { width: 40px; height: 10px; background-color: #ff0000; }",
+            viewport = B5Viewport(200, 100, deviceScaleFactor = 2.0f)
+        )
+        val frame = B5PageRenderer().render(layout)
+
+        assertEquals(200, frame.width)
+        assertEquals(100, frame.height)
+        assertTrue(frame.pixelAt(79, 19).contentEquals(intArrayOf(255, 0, 0, 255)))
+        assertTrue(frame.pixelAt(80, 20).contentEquals(intArrayOf(0, 0, 0, 0)))
+        assertEquals("Scaleภาษาไทย😀", layout.textLines.joinToString("") { it.text }.replace(" ", ""))
+    }
+
+    @Test
+    fun android16OverflowHiddenClipsTextAndDescendantPaint() {
+        val document = HtmlParser().parse(
+            "<html><body><div><p>Clipped content</p></div></body></html>"
+        )
+        val layout = B5LayoutEngine().layout(
+            document,
+            stylesheet = "div { width: 50px; height: 10px; overflow: hidden; } p { height: 40px; background-color: #ff0000; }",
+            viewport = B5Viewport(100, 80)
+        )
+        val frame = B5PageRenderer().render(layout)
+
+        assertTrue(frame.pixelAt(5, 9).contentEquals(intArrayOf(255, 0, 0, 255)))
+        assertTrue(frame.pixelAt(5, 10).contentEquals(intArrayOf(0, 0, 0, 0)))
+        assertEquals(10, layout.textLines.single().clipRect?.bottom)
+    }
+
+    @Test
     fun android16WrapsAndPreservesThaiAndMixedUnicodeText() {
         val text = "ภาษาไทยทดสอบการจัดบรรทัด English 123 漢字"
         val markup = "<html><body><main><p>$text</p></main></body></html>"
