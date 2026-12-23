@@ -148,6 +148,25 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun blockMarginsStayOutsideBorderBoxAndSeparateSiblings() {
+        val document = HtmlParser().parse(
+            "<html><body><p>First</p><p>Second</p></body></html>"
+        )
+        val result = engine.layout(
+            document,
+            stylesheet = "p { margin: 10px 0 6px 0; height: 10px; }",
+            viewport = B5Viewport(240, 160)
+        )
+
+        val first = result.root.children[0]
+        val second = result.root.children[1]
+        assertEquals(10, first.rect.top)
+        assertEquals(20, first.rect.bottom)
+        assertEquals(36, second.rect.top)
+        assertEquals(52, result.contentHeight)
+    }
+
+    @Test
     fun layoutRejectsDocumentsExceedingNodeLimit() {
         val markup = buildString {
             append("<html><body>")
