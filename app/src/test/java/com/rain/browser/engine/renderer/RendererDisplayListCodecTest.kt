@@ -72,11 +72,11 @@ class RendererDisplayListCodecTest {
             RendererDisplayListCodec.encode(4096, 4096, DisplayList.Builder().build())
         }
 
-        val builder = DisplayList.Builder()
-        repeat(RendererDisplayListCodec.MAX_COMMANDS + 1) {
-            builder.clearClip()
-        }
         assertThrows(IllegalArgumentException::class.java) {
+            val builder = DisplayList.Builder()
+            repeat(RendererDisplayListCodec.MAX_COMMANDS + 1) {
+                builder.clearClip()
+            }
             RendererDisplayListCodec.encode(1, 1, builder.build())
         }
     }
