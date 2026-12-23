@@ -49,7 +49,8 @@ data class B5Box(
     val borderColor: RgbaColor?,
     val borderWidth: Int,
     val marginBottom: Int = 0,
-    val children: List<B5Box> = emptyList()
+    val children: List<B5Box> = emptyList(),
+    val overflowHidden: Boolean = false
 )
 
 data class B5TextLine(
@@ -61,7 +62,8 @@ data class B5TextLine(
     val color: RgbaColor,
     val textSizePx: Float,
     val typefaceName: String,
-    val bold: Boolean
+    val bold: Boolean,
+    val clipRect: RasterRect? = null
 )
 
 data class B5LayoutResult(
@@ -79,8 +81,22 @@ data class B5LayoutResult(
             toDevice(rect.right - viewport.scrollX),
             toDevice(rect.bottom - viewport.scrollY)
         )
-        fun append(box: B5Box) {
-            box.backgroundColor?.let {
+        fun intersect(first: RasterRect, second: RasterRect?): RasterRect? {
+            if (second == null) return first
+            val result = RasterRect(
+                maxOf(first.left, second.left),
+                maxOf(first.top, second.top),
+                minOf(first.right, second.right),
+                minOf(first.bottom, second.bottom)
+            )
+            return result.takeIf { it.right > it.left && it.bottom > it.top }
+        }
+        fun appendPaint(rect: RasterRect, color: RgbaColor, clip: RasterRect?) {
+            val visible = intersect(rect, clip) ?: return
+            builder.fillRect(offset(visible), color)
+        }
+        fun append(box: B5Box, inheritedClip: RasterRect? = null) {
+            box.backgroundColor?.let { color ->
                 val border = box.borderWidth.coerceAtLeast(0)
                 val backgroundRect = RasterRect(
                     box.rect.left + border,
@@ -88,30 +104,41 @@ data class B5LayoutResult(
                     box.rect.right - border,
                     box.rect.bottom - border
                 )
-                builder.fillRect(offset(backgroundRect), it)
+                appendPaint(backgroundRect, color, inheritedClip)
             }
             box.borderColor?.let { color ->
                 val width = box.borderWidth.coerceAtLeast(0)
                 if (width > 0) {
-                    builder.fillRect(
-                        offset(RasterRect(box.rect.left, box.rect.top, box.rect.right, minOf(box.rect.bottom, box.rect.top + width))),
-                        color
+                    appendPaint(
+                        RasterRect(box.rect.left, box.rect.top, box.rect.right, minOf(box.rect.bottom, box.rect.top + width)),
+                        color, inheritedClip
                     )
-                    builder.fillRect(
-                        offset(RasterRect(box.rect.left, maxOf(box.rect.top, box.rect.bottom - width), box.rect.right, box.rect.bottom)),
-                        color
+                    appendPaint(
+                        RasterRect(box.rect.left, maxOf(box.rect.top, box.rect.bottom - width), box.rect.right, box.rect.bottom),
+                        color, inheritedClip
                     )
-                    builder.fillRect(
-                        offset(RasterRect(box.rect.left, box.rect.top, minOf(box.rect.right, box.rect.left + width), box.rect.bottom)),
-                        color
+                    appendPaint(
+                        RasterRect(box.rect.left, box.rect.top, minOf(box.rect.right, box.rect.left + width), box.rect.bottom),
+                        color, inheritedClip
                     )
-                    builder.fillRect(
-                        offset(RasterRect(maxOf(box.rect.left, box.rect.right - width), box.rect.top, box.rect.right, box.rect.bottom)),
-                        color
+                    appendPaint(
+                        RasterRect(maxOf(box.rect.left, box.rect.right - width), box.rect.top, box.rect.right, box.rect.bottom),
+                        color, inheritedClip
                     )
                 }
             }
-            box.children.forEach(::append)
+            val childClip = if (box.overflowHidden) {
+                intersect(
+                    RasterRect(
+                        box.rect.left + box.borderWidth,
+                        box.rect.top + box.borderWidth,
+                        box.rect.right - box.borderWidth,
+                        box.rect.bottom - box.borderWidth
+                    ),
+                    inheritedClip
+                )
+            } else inheritedClip
+            box.children.forEach { append(it, childClip) }
         }
         append(root)
         return builder.build()
