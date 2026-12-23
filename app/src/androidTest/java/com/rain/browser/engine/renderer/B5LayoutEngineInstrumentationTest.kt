@@ -6,12 +6,55 @@ import com.rain.browser.engine.renderer.singto.B5PageRenderer
 import com.rain.browser.engine.renderer.singto.B5Viewport
 import com.rain.browser.engine.webplatform.HtmlParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class B5LayoutEngineInstrumentationTest {
+    @Test
+    fun android16ViewportResizeReflowsThaiAndMixedUnicodeText() {
+        val text = "ภาษาไทยทดสอบการจัดบรรทัด English 123 漢字"
+        val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
+        val engine = B5LayoutEngine()
+        val wide = engine.layout(document, viewport = B5Viewport(180, 480))
+        val narrow = engine.layout(document, viewport = B5Viewport(96, 480))
+
+        val wideFrame = B5PageRenderer().render(wide)
+        val narrowFrame = B5PageRenderer().render(narrow)
+        val expectedText = text.filterNot(Char::isWhitespace)
+
+        assertTrue("Narrow viewport should produce more lines", narrow.textLines.size > wide.textLines.size)
+        assertEquals(expectedText, wide.textLines.joinToString("") { it.text }.filterNot(Char::isWhitespace))
+        assertEquals(expectedText, narrow.textLines.joinToString("") { it.text }.filterNot(Char::isWhitespace))
+        assertEquals(180, wideFrame.width)
+        assertEquals(96, narrowFrame.width)
+        assertEquals(480, wideFrame.height)
+        assertEquals(480, narrowFrame.height)
+        assertTrue(narrowFrame.copyPixels().any { (it.toInt() and 0xff) != 0 })
+    }
+
+    @Test
+    fun android16ScrollMovesRenderedContentWithoutChangingDocumentGeometry() {
+        val document = HtmlParser().parse(
+            "<html><body><p>Scroll target ภาษาไทย</p></body></html>"
+        )
+        val engine = B5LayoutEngine()
+        val stylesheet = "p { background-color: #ffffff; padding: 8px; }"
+        val initial = engine.layout(document, stylesheet, B5Viewport(160, 120))
+        val scrolled = engine.layout(document, stylesheet, B5Viewport(160, 120, scrollY = 12))
+
+        val initialFrame = B5PageRenderer().render(initial)
+        val scrolledFrame = B5PageRenderer().render(scrolled)
+        val initialRect = (initial.toDisplayList().commands.first() as com.rain.browser.engine.renderer.singto.RasterCommand.FillRect).rect
+        val scrolledRect = (scrolled.toDisplayList().commands.first() as com.rain.browser.engine.renderer.singto.RasterCommand.FillRect).rect
+
+        assertEquals(initial.root.rect, scrolled.root.rect)
+        assertEquals(initialRect.top - 12, scrolledRect.top)
+        assertFalse("Scroll offset should change the rendered frame", initialFrame == scrolledFrame)
+    }
+
     @Test
     fun android16WrapsAndPreservesThaiAndMixedUnicodeText() {
         val text = "ภาษาไทยทดสอบการจัดบรรทัด English 123 漢字"
