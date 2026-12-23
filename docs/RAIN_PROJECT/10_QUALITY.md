@@ -718,3 +718,36 @@ The physical N4/N6/N9 tests remain OPEN / NOT RUN and deferred to B14 Final Inte
 - B4 PASS does not imply full HTML-standard conformance, Firefox parity, website compatibility, production rendering, physical-device acceptance or Browser Product Acceptance.
 
 This record satisfies the Phase Validation evidence requirement for B4 only.
+
+### 20.8 B5 Layout & Rendering Foundation Phase Validation closeout — 2026-12-23
+
+**Decision: B5 PHASE VALIDATION PASS / CLOSED** on exact source/test commit `acd5d92d47e05d2359808f357b2b9592e2441b86`.
+
+#### B5 traceability matrix
+
+| Area | Implementation and tests | Evidence | Result |
+|---|---|---|---|
+| Detached DOM snapshot and bounded input | `B5LayoutEngine.snapshotElement`, DOM metadata/node/text/depth tests | Android Build #2234 / 51238149926; B5 unit 26/26 | PASS |
+| CSS bounds | 4,096 rules; 16,384 declarations; 256 selectors/rule; tests for each limit | Android Build #2234 / 51238149926 | PASS |
+| Containing-block and box geometry | Block flow, content-box sizing, margins/padding/borders | Android Build #2234 / 51238149926 | PASS |
+| Thai, combining and supplementary Unicode | Android StaticLayout and system font fallback | Android Build #2234; B5 instrumentation 6/6 | PASS |
+| Scale, viewport and scroll | CSS-pixel layout converted by deviceScaleFactor to output pixels | Android Build #2234 / API 36 | PASS |
+| Overflow visible/hidden | Descendant display-list clipping and text Canvas clipping | Android Build #2234 / API 36 | PASS |
+| Display-list and frame bounds | Shared 256-command maximum; 32 MiB frame cap | Android Build #2234; codec tests | PASS |
+| Renderer lifecycle and PFD ownership | Transfer, cancellation, process death, descriptor leak, resize and delayed release | SINGTO Run #179 / 51238149875 | PASS |
+| App integration | Debug build, Android 16 install/launch smoke | Android Build #2234; stable PID 4866 for 30 seconds | PASS |
+
+#### Exact CI evidence
+
+- Android Build Run [#2234 / 51238149926](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238149926): SUCCESS; 141/141 unit tests, 26/26 Android 16 instrumentation tests; B5 26/26 unit and 6/6 instrumentation.
+- SINGTO CPU Rasterizer Run [#179 / 51238149875](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238149875): SUCCESS; CPU rasterizer 10/10, codec 4/4, supervisor 1/1; baseline PFD/renderer instrumentation 10/10; resize 30 cycles PASS; delayed-release 30 runs PASS (30 FRAME_BUSY and 30 releases).
+- Renderer B3 IPC Run [#122 / 51238149883](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238149883): SUCCESS; regression verification only.
+- Signed Release Verification Run [#149 / 51238150050](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238150050): SUCCESS; signed APK/signature/application identity/version checks passed. Release asset preparation and publication were skipped. The artifact was not downloaded or distributed.
+- Android environment: API 36 Emulator; WebView provider `com.google.android.webview 133.0.6943.137`. Install/launch smoke `SMOKE_RESULT=PASS`, stable process PID 4866 for 30 seconds.
+- Lint completed successfully with 35 warnings. They remain recorded; B5 closeout does not waive lint policy or authorize unrelated cleanup.
+
+#### Limitations and separate gates
+
+B5 does not establish full CSS/browser compatibility, Firefox parity, Production SINGTO, physical-device acceptance or Browser Product Acceptance. The CPU rasterizer remains a prototype/test backend until B6. Child-specific inline styling is not independently rendered by the initial flattened inline text subset. Physical N4/N6/N9 acceptance remains OPEN / NOT RUN until B14. INSEE License/Provenance remains independently BLOCKED and JavaScript execution remains disabled.
+
+The detailed B6 Production Rendering & Native Readiness plan is recorded in [04_BROWSER.md §24.9](04_BROWSER.md). B6 is READY TO PLAN / NOT STARTED and must not begin before its entry decisions are approved.

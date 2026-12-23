@@ -1124,7 +1124,7 @@ The B4 work was checked against both required reference archives:
 
 ## 24. B5 Layout & Rendering Foundation — detailed entry plan
 
-**Status: READY TO START; implementation has not started.** This is the detailed plan for the single next Phase only, as required by the progressive planning rule. B5 must not begin until B4's closeout evidence is present on `main`; this condition is satisfied by §23 and [09_STATUS.md §37](09_STATUS.md).
+**Status: PHASE VALIDATION PASS / CLOSED** on source/test commit `acd5d92d47e05d2359808f357b2b9592e2441b86`. The final Android 16 Emulator, unit, Renderer IPC and SINGTO diagnostic evidence is recorded in [09_STATUS.md §38](09_STATUS.md) and [10_QUALITY.md §20.8](10_QUALITY.md). This is the detailed plan for the single next Phase only, as required by the progressive planning rule. B5 must not begin until B4's closeout evidence is present on `main`; this condition is satisfied by §23 and [09_STATUS.md §37](09_STATUS.md).
 
 ### 24.1 Objective
 
@@ -1189,4 +1189,85 @@ B5 may close only when:
 8. Reference-study findings, unresolved gaps, limitations and deferred physical-device gates are recorded.
 9. A detailed plan for B6 is prepared from B5's actual findings before B5 closeout; B6 implementation must not start before B5 is accepted and closed.
 
-No implementation, dependency addition, architecture change, new feature scope, release/signing change or physical-device artifact transfer is authorized merely by this plan.
+B5 implementation and closeout are complete within the profile below. B6 remains a planning-only phase until B5 is accepted; no B6 implementation, dependency addition, native binary packaging, release/signing change or physical-device artifact transfer is authorized by this plan.
+
+### 24.8 B5 implemented profile, traceability and closeout evidence
+
+**Accepted source/test SHA:** `acd5d92d47e05d2359808f357b2b9592e2441b86`.
+
+#### Implemented behavior and explicit limits
+
+- B5 validates the bounded live B4 DOM, then copies the selected document subtree into a detached layout snapshot. Layout output does not retain mutable B4 DOM nodes.
+- DOM bounds: maximum depth 256; 10,000 layout nodes; 65,536 aggregate text/comment characters; 128 attributes per element; 128-character tag and attribute names; 4,096 characters per attribute value; 65,536 aggregate attribute characters.
+- CSS bounds: 262,144 stylesheet characters; 4,096 valid rules; 16,384 valid declarations; 256 selectors per rule. The CSS parser fails closed when a configured bound is exceeded.
+- Layout coordinates are bounded to ±1,000,000 CSS pixels; maximum text lines are 8,192. Viewport dimensions are at most 4,096 output pixels per axis, and the RGBA frame allocation must not exceed the Renderer contract limit of 32 MiB.
+- `B5Viewport.width` and `height` are output/device pixels. `scrollX` and `scrollY` are CSS pixels. `deviceScaleFactor` defaults to 1.0, is bounded to 0.5–4.0, and converts CSS geometry and text metrics into output pixels.
+- The supported flow remains bounded block flow plus flattened inline text flow measured with Android `StaticLayout`; platform font fallback supplies Thai and Unicode glyph coverage. Child-specific inline styles are not independently shaped/painted by this initial profile and are not advertised as supported inline-style fidelity.
+- `overflow: visible` and `overflow: hidden` are supported. Hidden overflow clips descendant paint and text to the padding box. `overflow: auto` and `overflow: scroll` are unsupported and fail closed; scrolling remains viewport-level only.
+- `DisplayList.Builder` enforces 256 commands at construction, and `RendererDisplayListCodec.MAX_COMMANDS` references the same limit. Output remains bounded by the existing Renderer payload and frame contracts.
+- B5PageRenderer combines the CPU rasterizer's background/border paint with Android Canvas text output. This is a deterministic B5 prototype/test path, not Production SINGTO certification.
+
+#### Reference-study findings and disposition
+
+- **Firefox archive:** `Firefox-Research/Decompiled/sources/mozilla/components/browser/engine/gecko/NestedGeckoView.java` shows host-level nested-scroll integration through `NestedScrollingChildHelper`, touch handling and Gecko PanZoomController interaction. `Firefox-Research/Decompiled/sources/org/mozilla/fenix/browser/BaseBrowserFragment.java` shows browser-host toolbar/scroll behavior. These are Android host integration observations, not evidence of Gecko's native layout or raster algorithms.
+- **RAIN-Research archive:** `RAIN-Research/Decompiled/sources/defpackage/qg3.java` (including the inspected WebView setup/settings and client configuration blocks) configures the browser through Android WebView. Its permissive mixed-content setting was explicitly not adopted. `te5.java` is a WebView subclass whose `onScrollChanged` and `onTouchEvent` route host scroll/touch observations through a throttled helper; `ug3.java` handles `onPageFinished` and `onRenderProcessGone` host lifecycle callbacks. This archive does not expose an independent HTML/CSS layout or renderer implementation.
+- The official Firefox source review covered Gecko layout/text and the WebRender/SWGL rendering boundary at source level. The decompiled APK archives do not contain the complete native Gecko layout/rendering implementation; static review is not runtime proof.
+- No decompiled code, assets, binaries or dependencies were copied from either archive. The research informs architecture and lifecycle comparisons only.
+
+#### B5 requirement-to-test traceability
+
+| Requirement | Implementation | Verification | Result |
+|---|---|---|---|
+| Detached bounded DOM input | `B5LayoutEngine.snapshotElement`, `validateDocumentBounds` | `layoutResultIsDetachedFromLaterDomMutations`, DOM metadata/node/text/depth bound tests | PASS |
+| CSS input bounds | `CssParser` rule/declaration/selector limits | `layoutRejectsStylesheetsExceedingCssRuleLimit`, `layoutRejectsExcessiveCssDeclarationsAndSelectors` | PASS |
+| Containing-block and box geometry | `layoutElement`, content-box width, margins/padding/borders | `blockElementsProduceNestedGeometryAndPreserveDocumentOrder`, `childWidthUsesParentContentBoxAsContainingBlock`, `blockMarginsStayOutsideBorderBoxAndSeparateSiblings` | PASS |
+| Thai/Unicode text and fallback | Android `StaticLayout` and platform font fallback | Thai/mixed text, combining-mark and supplementary-character unit and Android 16 tests | PASS |
+| Device scale and viewport/scroll | `B5Viewport.deviceScaleFactor`, scaled display list and Canvas text | `deviceScaleFactorConvertsCssPixelsToOutputPixels`, Android 16 scale/resize/scroll tests | PASS |
+| Overflow behavior | inherited clipping in display-list paint and text-line Canvas clipping | visible/hidden/unsupported-mode unit tests; Android 16 hidden-overflow pixel test | PASS |
+| Bounded display list and frame | 256-command builder/codec limit; 32 MiB frame cap | B5 display-list bound test; `RendererDisplayListCodecTest`; viewport/frame bound test | PASS |
+| Renderer/PFD lifecycle | existing Renderer service, protocol, descriptor and supervisor contracts | SINGTO baseline lifecycle suite, 30-cycle resize test and delayed-release diagnostic below | PASS |
+| Android 16 integrated B5 path | final B5 source/test SHA | Android Build Run #2234, API 36, B5 instrumentation 6/6 | PASS |
+
+#### Exact final evidence
+
+- Android Build Run [#2234 / 51238149926](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238149926): SUCCESS on the accepted source/test SHA. Unit tests 141/141; Android 16 instrumentation 26/26; no failures, errors or skips. B5 unit tests 26/26 and B5 Android instrumentation tests 6/6.
+- Android 16 API 36 install/launch smoke: `SMOKE_RESULT=PASS`; process PID 4866 remained stable for the full 30-second observation. WebView provider was `com.google.android.webview 133.0.6943.137`.
+- Lint and Debug APK build completed successfully. Lint reported 35 warnings; they remain visible and are not waived by B5 acceptance.
+- SINGTO CPU Rasterizer Run [#179 / 51238149875](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238149875): SUCCESS. CPU rasterizer 10/10, display-list codec 4/4, supervisor state machine 1/1; Android PFD/renderer baseline instrumentation 10/10; 30-cycle viewport-resize test 1/1; delayed-release 30-run diagnostic 1/1. Baseline diagnostics: 113 client sends, 61 PFD reads, 0 FRAME_BUSY replies and 113 successful releases. Delayed-release diagnostic: 30 FRAME_BUSY replies and 30 successful releases.
+- Renderer B3 IPC regression Run [#122 / 51238149883](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238149883): SUCCESS. This is regression evidence only; B3 remains closed from its earlier acceptance.
+- Signed Release Verification Run [#149 / 51238150050](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51238150050): SUCCESS; signed APK, signature and application identity/version checks passed. GitHub Release asset preparation and publication were skipped. The signed APK remains a restricted CI artifact and was not downloaded or distributed.
+
+#### Phase disposition
+
+**B5 — Layout & Rendering Foundation: PHASE VALIDATION PASS / CLOSED.**
+
+B5 closure does not certify Production SINGTO, full browser/CSS compatibility, Firefox parity, physical-device acceptance or Browser Product Acceptance. The CPU rasterizer remains a prototype/test backend until B6. Physical-device N4/N6/N9 cases remain OPEN / NOT RUN and are deferred to B14. INSEE License/Provenance remains an independent BLOCKED gate; JavaScript execution remains disabled.
+
+### 24.9 B6 Production Rendering & Native Readiness — detailed entry plan
+
+**Status: READY TO PLAN / NOT STARTED.** B6 implementation must not start until B5 is closed and the B6 entry decisions below are reviewed and approved.
+
+#### Objective
+
+Establish and validate the production SINGTO rendering architecture and native-readiness path. B6 is a separate production gate; it must not promote the B5 CPU rasterizer merely because its tests pass.
+
+#### Work packages
+
+1. **B6 entry audit:** inspect the exact B5-accepted tree, renderer contracts, frame transport, display-list codec, B5 text and clipping limitations, memory bounds and all B5 evidence. Preserve B3/B5 accepted contracts unless an explicit change is approved.
+2. **Reference study:** examine the official Firefox/WebRender and SWGL source boundaries for scene/display-list processing, software/GPU backend separation, texture/resource lifetime, text/glyph handling and renderer process ownership. Compare the RAIN-Research WebView host integration. Record exact source paths, classes/functions, lifecycle, error handling, security properties and evidence limitations. No decompiled code/assets/binaries/dependencies may be copied.
+3. **Native backend decision:** evaluate viable native implementation approaches, Android ABI/NDK/JNI/IPC boundaries, build reproducibility, license/provenance, maintenance, memory footprint and fallback behavior. Do not choose a language, add dependencies or introduce native binaries until the technical and provenance assessment is documented and approved.
+4. **Production rendering profile:** specify the exact supported primitives and semantics for geometry, clipping, text shaping/glyph rasterization, opacity/compositing, resource lifetime, resize, cancellation, frame format and failure behavior. Any unsupported feature must fail safely or be explicitly marked unsupported; do not claim full browser parity.
+5. **Process and memory safety:** define bounded allocations, frame dimensions/bytes, descriptor ownership, generation/session validation, renderer process death/rebind, cancellation, cleanup and denial-of-service behavior. Preserve the rule that sensitive request headers, cookies, authorization tokens and referers never cross Core contracts.
+6. **Backend implementation and integration:** only after the approved backend decision, implement the production renderer behind the existing SINGTO boundary. Keep the B5 CPU backend as a test/reference backend unless a separately approved migration plan says otherwise.
+7. **Validation:** add deterministic pixel/golden tests, supported-profile conformance tests, malformed/oversized-input tests, lifecycle/process-death/cancellation tests, resize and descriptor-leak tests, stress tests, and Android 16 Emulator validation on the exact final B6 SHA. Record ABI, environment, workflow/run/job IDs and artifacts.
+8. **Performance and reliability:** measure frame latency, throughput, memory peak, CPU/GPU use, thermal behavior where measurable, cancellation/recovery and repeated navigation-like render workloads. Establish explicit budgets before claiming production readiness.
+9. **Deferred device acceptance:** physical-device N4/N6/N9 and final integrated rendering checks remain OPEN / NOT RUN until B14 Final Integrated Acceptance.
+
+#### B6 exit gates
+
+- Production backend architecture and supported rendering profile are explicitly approved.
+- Native dependency and license/provenance closure is complete for every shipped component.
+- Production renderer implementation passes deterministic, lifecycle, safety, resource-bound, performance and Android 16 Emulator checks on one exact SHA.
+- B5 CPU prototype is not misrepresented as production SINGTO.
+- INSEE License/Provenance remains an independent gate and is not waived by B6.
+- No native binary packaging, APK distribution, release/tag creation, signing/keystore/workflow change or physical-device artifact transfer is authorized by this plan alone.
