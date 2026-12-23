@@ -98,11 +98,13 @@ data class B5LayoutResult(
         fun append(box: B5Box, inheritedClip: RasterRect? = null) {
             box.backgroundColor?.let { color ->
                 val border = box.borderWidth.coerceAtLeast(0)
+                val backgroundLeft = minOf(box.rect.right, box.rect.left + border)
+                val backgroundTop = minOf(box.rect.bottom, box.rect.top + border)
                 val backgroundRect = RasterRect(
-                    box.rect.left + border,
-                    box.rect.top + border,
-                    box.rect.right - border,
-                    box.rect.bottom - border
+                    backgroundLeft,
+                    backgroundTop,
+                    maxOf(backgroundLeft, box.rect.right - border),
+                    maxOf(backgroundTop, box.rect.bottom - border)
                 )
                 appendPaint(backgroundRect, color, inheritedClip)
             }
@@ -129,12 +131,16 @@ data class B5LayoutResult(
             }
             val childClip = if (box.overflowHidden) {
                 intersect(
-                    RasterRect(
-                        box.rect.left + box.borderWidth,
-                        box.rect.top + box.borderWidth,
-                        box.rect.right - box.borderWidth,
-                        box.rect.bottom - box.borderWidth
-                    ),
+                    run {
+                        val left = minOf(box.rect.right, box.rect.left + box.borderWidth)
+                        val top = minOf(box.rect.bottom, box.rect.top + box.borderWidth)
+                        RasterRect(
+                            left,
+                            top,
+                            maxOf(left, box.rect.right - box.borderWidth),
+                            maxOf(top, box.rect.bottom - box.borderWidth)
+                        )
+                    },
                     inheritedClip
                 )
             } else inheritedClip
@@ -318,11 +324,13 @@ class B5LayoutEngine(
             checkedCoordinate(contentStartY.toLong() + contentHeight)
         )
         val overflowClip = if (overflowMode == "hidden") {
+            val left = minOf(rect.right, rect.left + borderWidth)
+            val top = minOf(rect.bottom, rect.top + borderWidth)
             RasterRect(
-                rect.left + borderWidth,
-                rect.top + borderWidth,
-                rect.right - borderWidth,
-                rect.bottom - borderWidth
+                left,
+                top,
+                maxOf(left, rect.right - borderWidth),
+                maxOf(top, rect.bottom - borderWidth)
             )
         } else null
         if (overflowClip != null) {
