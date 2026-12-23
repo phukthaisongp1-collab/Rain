@@ -90,6 +90,19 @@ class B5LayoutEngineInstrumentationTest {
     }
 
     @Test
+    fun android16PreservesCombiningAndSupplementaryUnicodeCharacters() {
+        val text = "Cafe\u0301 😀 𐐷 ภาษาไทย"
+        val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
+        val layout = B5LayoutEngine().layout(document, viewport = B5Viewport(320, 120))
+        val frame = B5PageRenderer().render(layout)
+
+        assertEquals(text, layout.textLines.joinToString("").trimEnd())
+        assertEquals(320, frame.width)
+        assertEquals(120, frame.height)
+        assertTrue(frame.copyPixels().any { (it.toInt() and 0xff) != 0 })
+    }
+
+    @Test
     fun android16WrapsAndPreservesThaiAndMixedUnicodeText() {
         val text = "ภาษาไทยทดสอบการจัดบรรทัด English 123 漢字"
         val markup = "<html><body><main><p>$text</p></main></body></html>"
