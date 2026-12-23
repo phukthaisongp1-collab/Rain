@@ -201,6 +201,11 @@ class B5LayoutEngine(
         rules: List<com.rain.browser.engine.webplatform.CssRule>
     ): B5Box {
         require(depth <= MAX_DEPTH) { "DOM layout depth exceeds the configured limit" }
+        val textStartIndex = textLines.size
+        val overflowMode = style["overflow"]?.lowercase(Locale.ROOT) ?: "visible"
+        require(overflowMode == "visible" || overflowMode == "hidden") {
+            "B5 supports only overflow: visible and overflow: hidden"
+        }
         val display = style["display"]?.lowercase(Locale.ROOT)
             ?: if (element.tagName in INLINE_TAGS) "inline" else "block"
         if (display == "none") {
@@ -312,6 +317,30 @@ class B5LayoutEngine(
             checkedCoordinate(contentX.toLong() + contentWidth),
             checkedCoordinate(contentStartY.toLong() + contentHeight)
         )
+        val overflowClip = if (overflowMode == "hidden") {
+            RasterRect(
+                rect.left + borderWidth,
+                rect.top + borderWidth,
+                rect.right - borderWidth,
+                rect.bottom - borderWidth
+            )
+        } else null
+        if (overflowClip != null) {
+            for (index in textStartIndex until textLines.size) {
+                val previous = textLines[index].clipRect
+                val clip = if (previous == null) {
+                    overflowClip
+                } else {
+                    val left = maxOf(previous.left, overflowClip.left)
+                    val top = maxOf(previous.top, overflowClip.top)
+                    val right = minOf(previous.right, overflowClip.right)
+                    val bottom = minOf(previous.bottom, overflowClip.bottom)
+                    if (right <= left || bottom <= top) RasterRect(0, 0, 0, 0)
+                    else RasterRect(left, top, right, bottom)
+                }
+                textLines[index] = textLines[index].copy(clipRect = clip)
+            }
+        }
         return B5Box(
             tagName = element.tagName,
             rect = rect,
@@ -320,7 +349,8 @@ class B5LayoutEngine(
             borderColor = parseColor(style["border-color"] ?: style["border"]),
             borderWidth = borderWidth,
             marginBottom = margin.bottom,
-            children = childBoxes.toList()
+            children = childBoxes.toList(),
+            overflowHidden = overflowMode == "hidden"
         )
     }
 
