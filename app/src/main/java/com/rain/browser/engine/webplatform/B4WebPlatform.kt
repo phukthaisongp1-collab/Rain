@@ -526,9 +526,16 @@ class CssParser {
                         CssDeclaration(property, value, important) else null
                 }
             }
-            if (selectors.isNotEmpty() && declarations.isNotEmpty()) rules += CssRule(selectors, declarations, rules.size)
+            if (selectors.isNotEmpty() && declarations.isNotEmpty()) {
+                require(rules.size < MAX_RULES) { "Stylesheet exceeds the configured CSS rule limit" }
+                rules += CssRule(selectors, declarations, rules.size)
+            }
         }
         return rules
+    }
+
+    companion object {
+        const val MAX_RULES = 4096
     }
 }
 
