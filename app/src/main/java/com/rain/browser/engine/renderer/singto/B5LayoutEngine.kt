@@ -19,11 +19,14 @@ import kotlin.math.max
 data class B5Viewport(val width: Int, val height: Int, val scrollX: Int = 0, val scrollY: Int = 0) {
     init {
         require(width in 1..MAX_DIMENSION) { "Viewport width is outside the supported range" }
-        require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }\n        require(scrollX in 0..MAX_SCROLL_OFFSET) { "Viewport scrollX is outside the supported range" }\n        require(scrollY in 0..MAX_SCROLL_OFFSET) { "Viewport scrollY is outside the supported range" }
+        require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }
+        require(scrollX in 0..MAX_SCROLL_OFFSET) { "Viewport scrollX is outside the supported range" }
+        require(scrollY in 0..MAX_SCROLL_OFFSET) { "Viewport scrollY is outside the supported range" }
     }
 
     companion object {
-        const val MAX_DIMENSION = 4096\n        const val MAX_SCROLL_OFFSET = 1_000_000
+        const val MAX_DIMENSION = 4096
+        const val MAX_SCROLL_OFFSET = 1_000_000
     }
 }
 
@@ -57,7 +60,10 @@ data class B5LayoutResult(
 ) {
     fun toDisplayList(): DisplayList {
         val builder = DisplayList.Builder()
-        fun offset(rect: RasterRect) = RasterRect(\n            rect.left - viewport.scrollX, rect.top - viewport.scrollY,\n            rect.right - viewport.scrollX, rect.bottom - viewport.scrollY\n        )\n        fun append(box: B5Box) {
+        fun offset(rect: RasterRect) = RasterRect(
+            rect.left - viewport.scrollX, rect.top - viewport.scrollY,
+            rect.right - viewport.scrollX, rect.bottom - viewport.scrollY\n        )
+        fun append(box: B5Box) {
             box.backgroundColor?.let { builder.fillRect(offset(box.contentRect), it) }
             box.borderColor?.let { color ->
                 val width = box.borderWidth.coerceAtLeast(0)
