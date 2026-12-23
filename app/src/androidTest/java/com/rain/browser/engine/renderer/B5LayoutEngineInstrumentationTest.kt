@@ -32,7 +32,7 @@ class B5LayoutEngineInstrumentationTest {
         assertEquals(480, frame.height)
         assertTrue("Expected narrow Android viewport to wrap the paragraph", layout.textLines.size > 1)
         assertEquals(expectedText, laidOutText)
-        assertTrue(layout.textLines.all { it.width <= 104 && it.height > 0 })
+        assertTrue("Expected every line to fit 104px; actual=${layout.textLines.map { line -> "text=${line.text}, width=${line.width}, height=${line.height}, left=${line.left}" }}", layout.textLines.all { it.width <= 104 && it.height > 0 })
         assertTrue(frame.copyPixels().any { (it.toInt() and 0xff) != 0 })
     }
 }
