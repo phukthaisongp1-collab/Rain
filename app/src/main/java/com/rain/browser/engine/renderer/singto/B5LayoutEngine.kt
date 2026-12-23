@@ -16,14 +16,14 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /** Device-pixel viewport used by the first bounded SINGTO layout profile. */
-data class B5Viewport(val width: Int, val height: Int) {
+data class B5Viewport(val width: Int, val height: Int, val scrollX: Int = 0, val scrollY: Int = 0) {
     init {
         require(width in 1..MAX_DIMENSION) { "Viewport width is outside the supported range" }
-        require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }
+        require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }\n        require(scrollX in 0..MAX_SCROLL_OFFSET) { "Viewport scrollX is outside the supported range" }\n        require(scrollY in 0..MAX_SCROLL_OFFSET) { "Viewport scrollY is outside the supported range" }
     }
 
     companion object {
-        const val MAX_DIMENSION = 4096
+        const val MAX_DIMENSION = 4096\n        const val MAX_SCROLL_OFFSET = 1_000_000
     }
 }
 
@@ -57,25 +57,25 @@ data class B5LayoutResult(
 ) {
     fun toDisplayList(): DisplayList {
         val builder = DisplayList.Builder()
-        fun append(box: B5Box) {
-            box.backgroundColor?.let { builder.fillRect(box.contentRect, it) }
+        fun offset(rect: RasterRect) = RasterRect(\n            rect.left - viewport.scrollX, rect.top - viewport.scrollY,\n            rect.right - viewport.scrollX, rect.bottom - viewport.scrollY\n        )\n        fun append(box: B5Box) {
+            box.backgroundColor?.let { builder.fillRect(offset(box.contentRect), it) }
             box.borderColor?.let { color ->
                 val width = box.borderWidth.coerceAtLeast(0)
                 if (width > 0) {
                     builder.fillRect(
-                        RasterRect(box.rect.left, box.rect.top, box.rect.right, minOf(box.rect.bottom, box.rect.top + width)),
+                        offset(RasterRect(box.rect.left, box.rect.top, box.rect.right, minOf(box.rect.bottom, box.rect.top + width))),
                         color
                     )
                     builder.fillRect(
-                        RasterRect(box.rect.left, maxOf(box.rect.top, box.rect.bottom - width), box.rect.right, box.rect.bottom),
+                        offset(RasterRect(box.rect.left, maxOf(box.rect.top, box.rect.bottom - width), box.rect.right, box.rect.bottom)),
                         color
                     )
                     builder.fillRect(
-                        RasterRect(box.rect.left, box.rect.top, minOf(box.rect.right, box.rect.left + width), box.rect.bottom),
+                        offset(RasterRect(box.rect.left, box.rect.top, minOf(box.rect.right, box.rect.left + width), box.rect.bottom)),
                         color
                     )
                     builder.fillRect(
-                        RasterRect(maxOf(box.rect.left, box.rect.right - width), box.rect.top, box.rect.right, box.rect.bottom),
+                        offset(RasterRect(maxOf(box.rect.left, box.rect.right - width), box.rect.top, box.rect.right, box.rect.bottom)),
                         color
                     )
                 }
