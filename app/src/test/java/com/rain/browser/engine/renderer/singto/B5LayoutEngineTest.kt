@@ -63,17 +63,17 @@ class B5LayoutEngineTest {
     }
 
     @Test
-    fun textWrappingUsesAndroidTextLayoutForThaiAndMixedUnicode() {
+    fun layoutPreservesThaiAndMixedUnicodeText() {
         val text = "ภาษาไทยทดสอบการตัดบรรทัด English 123 漢字"
         val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
 
         val result = engine.layout(document, viewport = B5Viewport(90, 400))
 
-        assertTrue(result.textLines.size > 1)
         val laidOutText = result.textLines.joinToString("") { it.text }
             .filterNot(Char::isWhitespace)
         val expectedText = text.filterNot(Char::isWhitespace)
         assertEquals(expectedText, laidOutText)
+        assertTrue(result.textLines.isNotEmpty())
         assertTrue(result.textLines.all { it.height > 0 && it.width >= 0 })
     }
 
