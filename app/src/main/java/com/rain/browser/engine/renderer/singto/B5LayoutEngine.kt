@@ -116,7 +116,8 @@ class B5LayoutEngine(
             y = 0,
             availableWidth = viewport.width,
             textLines = textLines,
-            depth = 0
+            depth = 0,
+            rules = rules
         )
         return B5LayoutResult(
             viewport = viewport,
@@ -134,7 +135,8 @@ class B5LayoutEngine(
         y: Int,
         availableWidth: Int,
         textLines: MutableList<B5TextLine>,
-        depth: Int
+        depth: Int,
+        rules: List<com.rain.browser.engine.webplatform.CssRule>
     ): B5Box {
         require(depth <= MAX_DEPTH) { "DOM layout depth exceeds the configured limit" }
         val display = style["display"]?.lowercase(Locale.ROOT)
@@ -150,7 +152,7 @@ class B5LayoutEngine(
         val outerY = y + margin.top
         val horizontalExtras = margin.left + margin.right + padding.left + padding.right + borderWidth * 2
         val specifiedWidth = parseLength(style["width"])
-        val contentWidth = (specifiedWidth ?: (availableWidth - horizontalExtras - x.coerceAtLeast(0)))
+        val contentWidth = (specifiedWidth ?: (availableWidth - horizontalExtras))
             .coerceIn(0, B5Viewport.MAX_DIMENSION)
         val contentX = outerX + padding.left + borderWidth
         var cursorY = outerY + padding.top + borderWidth
@@ -206,7 +208,7 @@ class B5LayoutEngine(
                 is DomComment -> Unit
                 is DomText -> inlineNodes += child
                 is DomElement -> {
-                    val childStyle = styleEngine.compute(child, emptyList(), style)
+                    val childStyle = styleEngine.compute(child, rules, style)
                     val childDisplay = childStyle["display"]?.lowercase(Locale.ROOT)
                         ?: if (child.tagName in INLINE_TAGS) "inline" else "block"
                     if (childDisplay == "none") continue
@@ -215,7 +217,7 @@ class B5LayoutEngine(
                     } else {
                         flushInline()
                         val childBox = layoutElement(
-                            child, style, childStyle, contentX, cursorY, contentWidth, textLines, depth + 1
+                            child, style, childStyle, contentX, cursorY, contentWidth, textLines, depth + 1, rules
                         )
                         childBoxes += childBox
                         cursorY = childBox.rect.bottom
