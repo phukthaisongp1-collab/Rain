@@ -15,7 +15,7 @@ cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/baseline-suite
 
 adb logcat -d -s SingtoNativePerf:I > app/build/n6-device-test/singto-native-perf.log
-native_perf_line=$(grep -E 'size=512x512;commands=5;iterations=50;p50_ns=[0-9]+;p95_ns=[0-9]+;budget_p95_ns=50000000' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
+native_perf_line=$(grep -E 'size=512x512;commands=5;iterations=50;p50_ns=[0-9]+;p95_ns=[0-9]+;.*budget_p95_ns=50000000' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
 native_perf_p50_ns=$(sed -n 's/.*;p50_ns=\([0-9][0-9]*\);p95_ns=.*/\1/p' <<< "$native_perf_line")
 native_perf_p95_ns=$(sed -n 's/.*;p95_ns=\([0-9][0-9]*\);budget_p95_ns=.*/\1/p' <<< "$native_perf_line")
 if [[ -z "$native_perf_line" || -z "$native_perf_p50_ns" || -z "$native_perf_p95_ns" ]]; then
