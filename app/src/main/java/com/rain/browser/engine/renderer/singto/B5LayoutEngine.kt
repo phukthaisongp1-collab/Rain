@@ -37,6 +37,7 @@ data class B5Box(
     val backgroundColor: RgbaColor?,
     val borderColor: RgbaColor?,
     val borderWidth: Int,
+    val marginBottom: Int = 0,
     val children: List<B5Box> = emptyList()
 )
 
@@ -130,7 +131,10 @@ class B5LayoutEngine(
             viewport = viewport,
             root = root,
             textLines = textLines.toList(),
-            contentHeight = max(viewport.height, root.rect.bottom)
+            contentHeight = max(
+                viewport.height,
+                checkedDocumentExtent(root.rect.bottom.toLong() + root.marginBottom)
+            )
         )
     }
 
@@ -231,7 +235,7 @@ class B5LayoutEngine(
                             child, childStyle, contentX, cursorY, contentWidth, textLines, depth + 1, rules
                         )
                         childBoxes += childBox
-                        cursorY = childBox.rect.bottom
+                        cursorY = checkedCoordinate(childBox.rect.bottom.toLong() + childBox.marginBottom)
                     }
                 }
                 else -> Unit
@@ -242,8 +246,7 @@ class B5LayoutEngine(
         val contentHeight = (parseLength(style["height"])
             ?: checkedCoordinate(cursorY.toLong() - contentStartY)).coerceAtLeast(0)
         val boxHeight = checkedCoordinate(
-            margin.top.toLong() + padding.top + borderWidth + contentHeight +
-                padding.bottom + borderWidth + margin.bottom
+            padding.top.toLong() + borderWidth + contentHeight + padding.bottom + borderWidth
         )
         val rect = RasterRect(
             outerX,
@@ -264,6 +267,7 @@ class B5LayoutEngine(
             backgroundColor = parseColor(style["background-color"]),
             borderColor = parseColor(style["border-color"] ?: style["border"]),
             borderWidth = borderWidth,
+            marginBottom = margin.bottom,
             children = childBoxes.toList()
         )
     }
@@ -291,6 +295,13 @@ class B5LayoutEngine(
                 pending.addLast(child to depth + 1)
             }
         }
+    }
+
+    private fun checkedDocumentExtent(value: Long): Int {
+        require(value in 0L..MAX_LAYOUT_COORDINATE.toLong()) {
+            "Document layout extent exceeds the configured limit"
+        }
+        return value.toInt()
     }
 
     private fun checkedCoordinate(value: Long): Int {
