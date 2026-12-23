@@ -1,0 +1,303 @@
+package com.rain.browser.engine.renderer.singto
+
+import android.graphics.Paint
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import com.rain.browser.engine.webplatform.CssParser
+import com.rain.browser.engine.webplatform.CssStyleEngine
+import com.rain.browser.engine.webplatform.DomComment
+import com.rain.browser.engine.webplatform.DomDocument
+import com.rain.browser.engine.webplatform.DomElement
+import com.rain.browser.engine.webplatform.DomNode
+import com.rain.browser.engine.webplatform.DomText
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.max
+
+/** Device-pixel viewport used by the first bounded SINGTO layout profile. */
+data class B5Viewport(val width: Int, val height: Int) {
+    init {
+        require(width in 1..MAX_DIMENSION) { "Viewport width is outside the supported range" }
+        require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }
+    }
+
+    companion object {
+        const val MAX_DIMENSION = 4096
+    }
+}
+
+data class B5Box(
+    val tagName: String,
+    val rect: RasterRect,
+    val contentRect: RasterRect,
+    val backgroundColor: RgbaColor?,
+    val borderColor: RgbaColor?,
+    val borderWidth: Int,
+    val children: List<B5Box> = emptyList()
+)
+
+data class B5TextLine(
+    val text: String,
+    val left: Int,
+    val baseline: Int,
+    val width: Int,
+    val height: Int,
+    val color: RgbaColor,
+    val textSizePx: Float,
+    val typefaceName: String,
+    val bold: Boolean
+)
+
+data class B5LayoutResult(
+    val viewport: B5Viewport,
+    val root: B5Box,
+    val textLines: List<B5TextLine>,
+    val contentHeight: Int
+) {
+    fun toDisplayList(): DisplayList {
+        val builder = DisplayList.Builder()
+        fun append(box: B5Box) {
+            box.backgroundColor?.let { builder.fillRect(box.contentRect, it) }
+            box.borderColor?.let { color ->
+                val width = box.borderWidth.coerceAtLeast(0)
+                if (width > 0) {
+                    builder.fillRect(
+                        RasterRect(box.rect.left, box.rect.top, box.rect.right, minOf(box.rect.bottom, box.rect.top + width)),
+                        color
+                    )
+                    builder.fillRect(
+                        RasterRect(box.rect.left, maxOf(box.rect.top, box.rect.bottom - width), box.rect.right, box.rect.bottom),
+                        color
+                    )
+                    builder.fillRect(
+                        RasterRect(box.rect.left, box.rect.top, minOf(box.rect.right, box.rect.left + width), box.rect.bottom),
+                        color
+                    )
+                    builder.fillRect(
+                        RasterRect(maxOf(box.rect.left, box.rect.right - width), box.rect.top, box.rect.right, box.rect.bottom),
+                        color
+                    )
+                }
+            }
+            box.children.forEach(::append)
+        }
+        append(root)
+        return builder.build()
+    }
+}
+
+/**
+ * Deterministic, bounded first-pass CSS layout.
+ *
+ * Supported display modes are none, block and inline. Inline descendants are collected into a
+ * text flow and shaped/wrapped by Android StaticLayout. Unsupported layout modes fall back to
+ * inline text or block flow; they are not advertised as CSS compatibility.
+ */
+class B5LayoutEngine(
+    private val styleEngine: CssStyleEngine = CssStyleEngine(),
+    private val textPaintFactory: () -> TextPaint = { TextPaint(Paint.ANTI_ALIAS_FLAG) }
+) {
+    fun layout(
+        document: DomDocument,
+        stylesheet: String = "",
+        viewport: B5Viewport
+    ): B5LayoutResult {
+        val rules = CssParser().parse(stylesheet)
+        val body = document.body ?: document.documentElement
+            ?: throw IllegalArgumentException("Document has no root element")
+        val textLines = mutableListOf<B5TextLine>()
+        val rootStyle = if (body is DomElement) styleEngine.compute(body, rules) else emptyMap()
+        val root = layoutElement(
+            element = body,
+            parentStyle = emptyMap(),
+            style = rootStyle,
+            x = 0,
+            y = 0,
+            availableWidth = viewport.width,
+            textLines = textLines,
+            depth = 0
+        )
+        return B5LayoutResult(
+            viewport = viewport,
+            root = root,
+            textLines = textLines.toList(),
+            contentHeight = max(viewport.height, root.rect.bottom)
+        )
+    }
+
+    private fun layoutElement(
+        element: DomElement,
+        parentStyle: Map<String, String>,
+        style: Map<String, String>,
+        x: Int,
+        y: Int,
+        availableWidth: Int,
+        textLines: MutableList<B5TextLine>,
+        depth: Int
+    ): B5Box {
+        require(depth <= MAX_DEPTH) { "DOM layout depth exceeds the configured limit" }
+        val display = style["display"]?.lowercase(Locale.ROOT)
+            ?: if (element.tagName in INLINE_TAGS) "inline" else "block"
+        if (display == "none") {
+            return B5Box(element.tagName, RasterRect(x, y, x, y), RasterRect(x, y, x, y), null, null, 0)
+        }
+
+        val margin = edges(style, "margin")
+        val padding = edges(style, "padding")
+        val borderWidth = parseLength(style["border-width"]) ?: 0
+        val outerX = x + margin.left
+        val outerY = y + margin.top
+        val horizontalExtras = margin.left + margin.right + padding.left + padding.right + borderWidth * 2
+        val specifiedWidth = parseLength(style["width"])
+        val contentWidth = (specifiedWidth ?: (availableWidth - horizontalExtras - x.coerceAtLeast(0)))
+            .coerceIn(0, B5Viewport.MAX_DIMENSION)
+        val contentX = outerX + padding.left + borderWidth
+        var cursorY = outerY + padding.top + borderWidth
+        val contentStartY = cursorY
+        val childBoxes = mutableListOf<B5Box>()
+
+        val inlineNodes = mutableListOf<DomNode>()
+        fun flushInline() {
+            if (inlineNodes.isEmpty()) return
+            val text = inlineNodes.joinToString("") { it.textContent }
+            if (text.isNotEmpty()) {
+                val fontSize = (parseLength(style["font-size"]) ?: DEFAULT_FONT_SIZE).toFloat()
+                    .coerceIn(MIN_FONT_SIZE.toFloat(), MAX_FONT_SIZE.toFloat())
+                val paint = textPaintFactory().apply {
+                    textSize = fontSize
+                    isFakeBoldText = style["font-weight"]?.let { it == "bold" || (it.toIntOrNull() ?: 400) >= 600 } ?: false
+                    style["font-family"]?.substringBefore(',')?.trim()?.trim('"', '\'')?.takeIf(String::isNotBlank)?.let {
+                        typeface = android.graphics.Typeface.create(it, if (isFakeBoldText) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                    }
+                }
+                val staticLayout = StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, contentWidth))
+                    .setAlignment(alignment(style["text-align"]))
+                    .setIncludePad(false)
+                    .setLineSpacing(0f, 1f)
+                    .build()
+                for (lineIndex in 0 until staticLayout.lineCount) {
+                    val lineTop = staticLayout.getLineTop(lineIndex)
+                    val baseline = staticLayout.getLineBaseline(lineIndex)
+                    val lineLeft = contentX + staticLayout.getLineLeft(lineIndex).toInt()
+                    val lineText = text.substring(
+                        staticLayout.getLineStart(lineIndex),
+                        staticLayout.getLineEnd(lineIndex)
+                    ).trimEnd('\n', '\r')
+                    textLines += B5TextLine(
+                        text = lineText,
+                        left = lineLeft,
+                        baseline = cursorY + baseline,
+                        width = ceil(staticLayout.getLineWidth(lineIndex).toDouble()).toInt(),
+                        height = staticLayout.getLineBottom(lineIndex) - lineTop,
+                        color = parseColor(style["color"]) ?: DEFAULT_TEXT_COLOR,
+                        textSizePx = fontSize,
+                        typefaceName = style["font-family"].orEmpty(),
+                        bold = paint.isFakeBoldText
+                    )
+                }
+                cursorY += staticLayout.height
+            }
+            inlineNodes.clear()
+        }
+
+        for (child in element.childNodes) {
+            when (child) {
+                is DomComment -> Unit
+                is DomText -> inlineNodes += child
+                is DomElement -> {
+                    val childStyle = styleEngine.compute(child, emptyList(), style)
+                    val childDisplay = childStyle["display"]?.lowercase(Locale.ROOT)
+                        ?: if (child.tagName in INLINE_TAGS) "inline" else "block"
+                    if (childDisplay == "none") continue
+                    if (childDisplay == "inline") {
+                        inlineNodes += child
+                    } else {
+                        flushInline()
+                        val childBox = layoutElement(
+                            child, style, childStyle, contentX, cursorY, contentWidth, textLines, depth + 1
+                        )
+                        childBoxes += childBox
+                        cursorY = childBox.rect.bottom
+                    }
+                }
+                else -> Unit
+            }
+        }
+        flushInline()
+
+        val contentHeight = (parseLength(style["height"]) ?: (cursorY - contentStartY)).coerceAtLeast(0)
+        val boxHeight = margin.top + padding.top + borderWidth + contentHeight + padding.bottom + borderWidth + margin.bottom
+        val rect = RasterRect(
+            outerX,
+            outerY,
+            outerX + padding.left + borderWidth + contentWidth + padding.right + borderWidth,
+            outerY + boxHeight
+        )
+        val contentRect = RasterRect(contentX, contentStartY, contentX + contentWidth, contentStartY + contentHeight)
+        return B5Box(
+            tagName = element.tagName,
+            rect = rect,
+            contentRect = contentRect,
+            backgroundColor = parseColor(style["background-color"]),
+            borderColor = parseColor(style["border-color"]),
+            borderWidth = borderWidth,
+            children = childBoxes.toList()
+        )
+    }
+
+    private fun edges(style: Map<String, String>, property: String): Edges {
+        val values = style[property]?.trim()?.split(Regex("\\s+")).orEmpty()
+        val top = parseLength(style["$property-top"]) ?: parseLength(values.getOrNull(0)) ?: 0
+        val right = parseLength(style["$property-right"]) ?: parseLength(values.getOrNull(1)) ?: top
+        val bottom = parseLength(style["$property-bottom"]) ?: parseLength(values.getOrNull(2)) ?: top
+        val left = parseLength(style["$property-left"]) ?: parseLength(values.getOrNull(3)) ?: right
+        return Edges(top, right, bottom, left)
+    }
+
+    private fun parseLength(value: String?): Int? {
+        val normalized = value?.trim()?.lowercase(Locale.ROOT) ?: return null
+        if (normalized == "auto" || normalized == "none" || normalized == "normal") return null
+        val match = Regex("^(-?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+))(px)?$").matchEntire(normalized) ?: return null
+        return match.groupValues[1].toFloatOrNull()?.toInt()
+    }
+
+    private fun parseColor(value: String?): RgbaColor? {
+        val raw = value?.trim()?.lowercase(Locale.ROOT) ?: return null
+        return when (raw) {
+            "transparent" -> RgbaColor.TRANSPARENT
+            "black" -> RgbaColor(0, 0, 0)
+            "white" -> RgbaColor(255, 255, 255)
+            "red" -> RgbaColor(255, 0, 0)
+            "green" -> RgbaColor(0, 128, 0)
+            "blue" -> RgbaColor(0, 0, 255)
+            else -> {
+                val hex = raw.removePrefix("#")
+                if (!hex.matches(Regex("^(?:[0-9a-f]{3}|[0-9a-f]{6})$"))) return null
+                val expanded = if (hex.length == 3) hex.map { "$it$it" }.joinToString("") else hex
+                RgbaColor(
+                    expanded.substring(0, 2).toInt(16),
+                    expanded.substring(2, 4).toInt(16),
+                    expanded.substring(4, 6).toInt(16)
+                )
+            }
+        }
+    }
+
+    private fun alignment(value: String?): Layout.Alignment = when (value?.lowercase(Locale.ROOT)) {
+        "center" -> Layout.Alignment.ALIGN_CENTER
+        "right", "end" -> Layout.Alignment.ALIGN_OPPOSITE
+        else -> Layout.Alignment.ALIGN_NORMAL
+    }
+
+    private data class Edges(val top: Int, val right: Int, val bottom: Int, val left: Int)
+
+    companion object {
+        private const val MAX_DEPTH = 256
+        private const val DEFAULT_FONT_SIZE = 16
+        private const val MIN_FONT_SIZE = 6
+        private const val MAX_FONT_SIZE = 96
+        private val INLINE_TAGS = setOf("a", "abbr", "b", "em", "i", "label", "small", "span", "strong", "sub", "sup")
+        private val DEFAULT_TEXT_COLOR = RgbaColor(0, 0, 0)
+    }
+}
