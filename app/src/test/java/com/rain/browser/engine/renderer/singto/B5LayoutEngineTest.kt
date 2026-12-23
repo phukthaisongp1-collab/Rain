@@ -150,12 +150,12 @@ class B5LayoutEngineTest {
     @Test
     fun blockMarginsStayOutsideBorderBoxAndSeparateSiblings() {
         val document = HtmlParser().parse(
-            "<html><body><p>First</p><p>Second</p></body></html>"
+            "<html><body><p></p><p></p></body></html>"
         )
         val result = engine.layout(
             document,
             stylesheet = "p { margin: 10px 0 6px 0; height: 10px; }",
-            viewport = B5Viewport(240, 160)
+            viewport = B5Viewport(240, 1)
         )
 
         val first = result.root.children[0]
