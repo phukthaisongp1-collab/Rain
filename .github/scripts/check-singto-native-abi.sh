@@ -43,7 +43,7 @@ for library in "${libraries[@]}"; do
     echo "Expected ELF64 for $library" >&2
     exit 1
   }
-  grep -Fq "Machine:                           $expected_machine" <<< "$header" || {
+  grep -Eq "Machine:.*$expected_machine" <<< "$header" || {
     echo "Unexpected ELF machine for $library (expected $expected_machine)" >&2
     exit 1
   }
