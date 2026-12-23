@@ -278,6 +278,51 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun overflowHiddenClipsDescendantBackgroundAndText() {
+        val document = HtmlParser().parse(
+            "<html><body><div><p>Text beyond the clipping edge</p></div></body></html>"
+        )
+        val layout = engine.layout(
+            document,
+            stylesheet = "div { width: 50px; height: 10px; overflow: hidden; } p { height: 40px; background-color: #ff0000; }",
+            viewport = B5Viewport(100, 80)
+        )
+        val fill = layout.toDisplayList().commands.single() as RasterCommand.FillRect
+
+        assertEquals(10, fill.rect.bottom)
+        assertEquals(10, layout.textLines.single().clipRect?.bottom)
+    }
+
+    @Test
+    fun overflowVisibleDoesNotClipDescendants() {
+        val document = HtmlParser().parse(
+            "<html><body><div><p>Visible overflow</p></div></body></html>"
+        )
+        val layout = engine.layout(
+            document,
+            stylesheet = "div { width: 50px; height: 10px; overflow: visible; } p { height: 40px; background-color: #ff0000; }",
+            viewport = B5Viewport(100, 80)
+        )
+        val fill = layout.toDisplayList().commands.single() as RasterCommand.FillRect
+
+        assertEquals(40, fill.rect.bottom)
+        assertEquals(null, layout.textLines.single().clipRect)
+    }
+
+    @Test
+    fun unsupportedOverflowModesFailClosed() {
+        val document = HtmlParser().parse("<html><body><div>content</div></body></html>")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(
+                document,
+                stylesheet = "div { overflow: auto; }",
+                viewport = B5Viewport(100, 80)
+            )
+        }
+    }
+
+    @Test
     fun viewportAndLayoutDepthAreBounded() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             B5Viewport(0, 100)
