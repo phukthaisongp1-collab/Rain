@@ -198,7 +198,7 @@ class RendererService : Service() {
                         )
                     } else {
                         // Release remains on the explicitly non-production B5 reference backend
-                        // until native packaging receives its separate release authorization.
+                        // until native packaging receives its separate Owner approval.
                         CpuSoftwareRasterizer().rasterize(
                             width = renderRequest.width,
                             height = renderRequest.height,

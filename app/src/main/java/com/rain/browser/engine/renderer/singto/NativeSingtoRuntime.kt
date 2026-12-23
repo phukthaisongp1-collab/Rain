@@ -4,7 +4,7 @@ package com.rain.browser.engine.renderer.singto
  * Thin JNI boundary for the RAIN-owned SINGTO native renderer.
  *
  * Instances are created only in variants that package the native library. The release variant
- * deliberately excludes that library until a separate release authorization is granted.
+ * deliberately excludes that library until a separate Owner approval is granted.
  */
 class NativeSingtoRuntime private constructor() {
     external fun nativeRasterize(payload: ByteArray): ByteArray

@@ -1,4 +1,4 @@
-name: SINGTO CPU Rasterizer Tests
+name: SINGTO Native and CPU Rasterizer Tests
 
 on:
   push:
@@ -9,7 +9,6 @@ on:
       - app/src/main/AndroidManifest.xml
       - app/src/main/cpp/**
       - app/src/main/java/com/rain/browser/engine/renderer/**
-      - app/src/main/cpp/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
       - app/src/androidTestN6Diagnostic/**
@@ -28,6 +27,7 @@ on:
       - reopened
     paths:
       - app/build.gradle.kts
+      - app/src/main/cpp/**
       - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
