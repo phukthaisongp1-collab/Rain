@@ -17,6 +17,7 @@ on:
       - gradle.properties
       - .github/scripts/run-singto-ipc-diagnostics.sh
       - .github/scripts/check-renderer-secret-exclusion.sh
+      - .github/scripts/check-singto-native-abi.sh
       - .github/workflows/singto-cpu-rasterizer.yml
   pull_request:
     branches:
@@ -35,6 +36,7 @@ on:
       - app/src/androidTestN6Diagnostic/java/com/rain/browser/engine/renderer/**
       - app/src/n6Diagnostic/**
       - .github/scripts/run-singto-ipc-diagnostics.sh
+      - .github/scripts/check-singto-native-abi.sh
       - docs/RAIN_PROJECT/SINGTO_CPU_RASTERIZER.md
       - .github/workflows/singto-cpu-rasterizer.yml
 
@@ -90,6 +92,9 @@ jobs:
       - name: Assemble N6 Diagnostic targets
         run: ./gradlew --no-daemon --stacktrace -PrainTestBuildType=n6Diagnostic -PrainIpcDiagnostics=true -PrainIpcReleaseDelayMs=0 :app:assembleN6Diagnostic :app:assembleN6DiagnosticAndroidTest
 
+      - name: Verify SINGTO native ABI and dependency closure
+        run: bash .github/scripts/check-singto-native-abi.sh
+
       - name: Verify KVM acceleration
         shell: bash
         run: |
@@ -128,6 +133,8 @@ jobs:
             app/build/reports/androidTests/connected/**
             app/build/n6-device-test/rain-ipc-diag-*.log
             app/build/n6-device-test/rain-ipc-diag-status.txt
+            app/build/n6-device-test/singto-native-*.log
+            app/build/n6-device-test/singto-native-*.txt
             app/build/n6-device-test/diagnostic-results/**
           if-no-files-found: warn
           retention-days: 14
