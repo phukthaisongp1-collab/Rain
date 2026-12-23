@@ -14,8 +14,12 @@ import com.rain.browser.engine.webplatform.DomText
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 
-/** Device-pixel viewport used by the first bounded SINGTO layout profile. */
+/**
+ * Output dimensions are device pixels; scroll offsets and CSS layout coordinates are CSS pixels.
+ * deviceScaleFactor converts CSS coordinates and text metrics into output pixels.
+ */
 data class B5Viewport(
     val width: Int,
     val height: Int,
@@ -60,7 +64,7 @@ data class B5TextLine(
     val width: Int,
     val height: Int,
     val color: RgbaColor,
-    val textSizePx: Float,
+    val textSizePx: Float, // CSS pixels; B5PageRenderer applies deviceScaleFactor.
     val typefaceName: String,
     val bold: Boolean,
     val clipRect: RasterRect? = null
@@ -74,7 +78,7 @@ data class B5LayoutResult(
 ) {
     fun toDisplayList(): DisplayList {
         val builder = DisplayList.Builder()
-        fun toDevice(value: Int): Int = (value * viewport.deviceScaleFactor).toInt()
+        fun toDevice(value: Int): Int = (value * viewport.deviceScaleFactor).roundToInt()
         fun offset(rect: RasterRect) = RasterRect(
             toDevice(rect.left - viewport.scrollX),
             toDevice(rect.top - viewport.scrollY),
