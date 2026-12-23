@@ -29,7 +29,7 @@ class B5PageRenderer(
             }
             layout.textLines.forEach { line ->
                 paint.color = Color.rgb(line.color.red, line.color.green, line.color.blue)
-                paint.textSize = line.textSizePx
+                paint.textSize = line.textSizePx * layout.viewport.deviceScaleFactor
                 val typefaceStyle = if (line.bold) Typeface.BOLD else Typeface.NORMAL
                 val family = line.typefaceName.substringBefore(',').trim().trim('"', '\'')
                 paint.typeface = if (family.isBlank() || family.equals("sans-serif", true)) {
@@ -39,8 +39,8 @@ class B5PageRenderer(
                 }
                 canvas.drawText(
                     line.text,
-                    (line.left - layout.viewport.scrollX).toFloat(),
-                    (line.baseline - layout.viewport.scrollY).toFloat(),
+                    ((line.left - layout.viewport.scrollX) * layout.viewport.deviceScaleFactor),
+                    ((line.baseline - layout.viewport.scrollY) * layout.viewport.deviceScaleFactor),
                     paint
                 )
             }
