@@ -110,6 +110,42 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun borderShorthandProducesBorderPaintCommands() {
+        val document = HtmlParser().parse("<html><body><div></div></body></html>")
+        val result = engine.layout(
+            document,
+            stylesheet = "div { border: 2px solid #123456; height: 20px; }",
+            viewport = B5Viewport(120, 80)
+        )
+        val box = result.root.children.single()
+
+        assertEquals(2, box.borderWidth)
+        assertEquals(RgbaColor(0x12, 0x34, 0x56), box.borderColor)
+        assertTrue(result.toDisplayList().commands.size >= 4)
+    }
+
+    @Test
+    fun scrollOffsetMovesBackgroundAndTextWithoutChangingDocumentGeometry() {
+        val document = HtmlParser().parse("<html><body><p>Scroll target</p></body></html>")
+        val unscrolled = engine.layout(
+            document,
+            stylesheet = "p { background-color: #ffffff; }",
+            viewport = B5Viewport(180, 100)
+        )
+        val scrolled = engine.layout(
+            document,
+            stylesheet = "p { background-color: #ffffff; }",
+            viewport = B5Viewport(180, 100, scrollY = 12)
+        )
+
+        assertEquals(unscrolled.root.rect, scrolled.root.rect)
+        assertEquals(unscrolled.textLines.single().baseline, scrolled.textLines.single().baseline)
+        val unscrolledRect = (unscrolled.toDisplayList().commands.first() as RasterCommand.FillRect).rect
+        val scrolledRect = (scrolled.toDisplayList().commands.first() as RasterCommand.FillRect).rect
+        assertEquals(unscrolledRect.top - 12, scrolledRect.top)
+    }
+
+    @Test
     fun viewportAndLayoutDepthAreBounded() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             B5Viewport(0, 100)
