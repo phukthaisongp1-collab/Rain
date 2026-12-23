@@ -182,7 +182,7 @@ class RendererFrameIpcInstrumentationTest {
             val throughputLabel = String.format(Locale.US, "%.2f", throughputFps)
             Log.i(
                 "SingtoNativePerf",
-                "size=512x512;path=messenger-pfd;commands=5;iterations=${samples.size};p50_ns=${samples[2]};p95_ns=${samples[4]};throughput_fps=$throughputLabel;read_buffer_bytes=$PFD_READ_BUFFER_BYTES"
+                "size=512x512;path=messenger-pfd;commands=5;iterations=${samples.size};p50_ns=${samples[24]};p95_ns=${samples[47]};throughput_fps=$throughputLabel;read_buffer_bytes=$PFD_READ_BUFFER_BYTES"
             )
         } finally {
             instrumentation.runOnMainSync {
@@ -374,7 +374,7 @@ class RendererFrameIpcInstrumentationTest {
 
     companion object {
         private const val PFD_READ_BUFFER_BYTES = 64 * 1024
-        private const val PFD_BENCHMARK_ITERATIONS = 5
+        private const val PFD_BENCHMARK_ITERATIONS = 50
         private const val DIAGNOSTIC_TAG = "RainIpcDiag"
     }
 }

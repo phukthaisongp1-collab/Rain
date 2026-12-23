@@ -299,7 +299,7 @@ class NativeSingtoRasterizerInstrumentationTest {
         assertTrue("Android text backend did not paint full-viewport text", hasTextPixels)
 
         val cpuStartedAt = SystemClock.currentThreadTimeMillis()
-        val samples = LongArray(10) {
+        val samples = LongArray(50) {
             val startedAt = SystemClock.elapsedRealtimeNanos()
             pageRenderer.render(layout)
             SystemClock.elapsedRealtimeNanos() - startedAt
@@ -310,7 +310,7 @@ class NativeSingtoRasterizerInstrumentationTest {
         val throughputLabel = String.format(Locale.US, "%.2f", throughputFps)
         Log.i(
             "SingtoNativePerf",
-            "size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=10;p50_ns=${samples[4]};p95_ns=${samples[9]};throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;java_heap_before_bytes=${memory.javaHeapBeforeBytes};sampled_peak_java_heap_bytes=${memory.sampledPeakJavaHeapBytes};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};sampled_peak_native_heap_bytes=${memory.sampledPeakNativeHeapBytes}"
+            "size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=50;p50_ns=${samples[24]};p95_ns=${samples[47]};throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;java_heap_before_bytes=${memory.javaHeapBeforeBytes};sampled_peak_java_heap_bytes=${memory.sampledPeakJavaHeapBytes};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};sampled_peak_native_heap_bytes=${memory.sampledPeakNativeHeapBytes}"
         )
     }
 

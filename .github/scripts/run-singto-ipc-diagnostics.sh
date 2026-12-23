@@ -20,12 +20,12 @@ native_perf_line=$(grep -E 'size=512x512;commands=5;iterations=50;p50_ns=[0-9]+;
 native_perf_p50_ns=$(sed -n 's/.*;p50_ns=\([0-9][0-9]*\);p95_ns=.*/\1/p' <<< "$native_perf_line")
 native_perf_p95_ns=$(sed -n 's/.*;p95_ns=\([0-9][0-9]*\);.*budget_p95_ns=.*/\1/p' <<< "$native_perf_line")
 
-pfd_perf_line=$(grep -E 'size=512x512;path=messenger-pfd;commands=5;iterations=5;p50_ns=[0-9]+;p95_ns=[0-9]+;throughput_fps=[0-9.]+;read_buffer_bytes=65536' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
+pfd_perf_line=$(grep -E 'size=512x512;path=messenger-pfd;commands=5;iterations=50;p50_ns=[0-9]+;p95_ns=[0-9]+;throughput_fps=[0-9.]+;read_buffer_bytes=65536' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
 pfd_perf_p50_ns=$(sed -n 's/.*;p50_ns=\([0-9][0-9]*\);p95_ns=.*/\1/p' <<< "$pfd_perf_line")
 pfd_perf_p95_ns=$(sed -n 's/.*;p95_ns=\([0-9][0-9]*\);throughput_fps=.*/\1/p' <<< "$pfd_perf_line")
 pfd_perf_throughput_fps=$(sed -n 's/.*;throughput_fps=\([0-9.]*\);read_buffer_bytes=.*/\1/p' <<< "$pfd_perf_line")
 
-b5_perf_line=$(grep -E 'size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=10;p50_ns=[0-9]+;p95_ns=[0-9]+;throughput_fps=[0-9.]+;cpu_total_ms=[0-9]+;java_heap_before_bytes=[0-9]+;sampled_peak_java_heap_bytes=[0-9]+;native_heap_before_bytes=[0-9]+;sampled_peak_native_heap_bytes=[0-9]+' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
+b5_perf_line=$(grep -E 'size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=50;p50_ns=[0-9]+;p95_ns=[0-9]+;throughput_fps=[0-9.]+;cpu_total_ms=[0-9]+;java_heap_before_bytes=[0-9]+;sampled_peak_java_heap_bytes=[0-9]+;native_heap_before_bytes=[0-9]+;sampled_peak_native_heap_bytes=[0-9]+' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
 b5_perf_p50_ns=$(sed -n 's/.*;p50_ns=\([0-9][0-9]*\);p95_ns=.*/\1/p' <<< "$b5_perf_line")
 b5_perf_p95_ns=$(sed -n 's/.*;p95_ns=\([0-9][0-9]*\);throughput_fps=.*/\1/p' <<< "$b5_perf_line")
 b5_perf_throughput_fps=$(sed -n 's/.*;throughput_fps=\([0-9.]*\);cpu_total_ms=.*/\1/p' <<< "$b5_perf_line")
