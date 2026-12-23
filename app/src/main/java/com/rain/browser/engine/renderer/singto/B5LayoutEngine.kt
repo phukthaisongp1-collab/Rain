@@ -66,7 +66,16 @@ data class B5LayoutResult(
             rect.right - viewport.scrollX, rect.bottom - viewport.scrollY
         )
         fun append(box: B5Box) {
-            box.backgroundColor?.let { builder.fillRect(offset(box.contentRect), it) }
+            box.backgroundColor?.let {
+                val border = box.borderWidth.coerceAtLeast(0)
+                val backgroundRect = RasterRect(
+                    box.rect.left + border,
+                    box.rect.top + border,
+                    box.rect.right - border,
+                    box.rect.bottom - border
+                )
+                builder.fillRect(offset(backgroundRect), it)
+            }
             box.borderColor?.let { color ->
                 val width = box.borderWidth.coerceAtLeast(0)
                 if (width > 0) {
