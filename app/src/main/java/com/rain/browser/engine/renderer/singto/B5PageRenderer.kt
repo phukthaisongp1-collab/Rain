@@ -90,20 +90,25 @@ class B5PageRenderer(
             bitmap.eraseColor(Color.TRANSPARENT)
             val canvas = Canvas(bitmap)
             preparedLines.forEach { prepared ->
-                prepared.clipRect?.let { clip ->
-                    canvas.clipRect(
-                        clip.left - region.left,
-                        clip.top - region.top,
-                        clip.right - region.left,
-                        clip.bottom - region.top
+                val saveCount = canvas.save()
+                try {
+                    prepared.clipRect?.let { clip ->
+                        canvas.clipRect(
+                            clip.left - region.left,
+                            clip.top - region.top,
+                            clip.right - region.left,
+                            clip.bottom - region.top
+                        )
+                    }
+                    canvas.drawText(
+                        prepared.paintText,
+                        prepared.originX - region.left,
+                        prepared.baseline - region.top,
+                        prepared.paint
                     )
+                } finally {
+                    canvas.restoreToCount(saveCount)
                 }
-                canvas.drawText(
-                    prepared.paintText,
-                    prepared.originX - region.left,
-                    prepared.baseline - region.top,
-                    prepared.paint
-                )
             }
 
             val overlayPixels = IntArray(region.width() * region.height())
