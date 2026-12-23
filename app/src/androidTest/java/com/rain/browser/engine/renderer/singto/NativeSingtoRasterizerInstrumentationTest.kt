@@ -1,10 +1,14 @@
 package com.rain.browser.engine.renderer.singto
 
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -90,6 +94,37 @@ class NativeSingtoRasterizerInstrumentationTest {
     }
 
     @Test
+    fun nativeRuntimeRejectsOutOfRangeHeadersAndMalformedRectangles() {
+        val runtime = NativeSingtoRuntime.create()
+        val invalidHeaders = listOf(
+            intHeader(0, 1, 0),
+            intHeader(1, 0, 0),
+            intHeader(4097, 1, 0),
+            intHeader(1, -1, 0),
+            intHeader(1, 1, -1),
+            intHeader(1, 1, 257)
+        )
+        invalidHeaders.forEach { payload ->
+            assertThrows(IllegalArgumentException::class.java) {
+                runtime.nativeRasterize(payload)
+            }
+        }
+
+        val invertedRectangle = ByteBuffer.allocate(48).order(ByteOrder.BIG_ENDIAN)
+            .putInt(1).putInt(1).putInt(1)
+            .putInt(1)
+            .putInt(2).putInt(0).putInt(1).putInt(1)
+            .putInt(0).putInt(0).putInt(0).putInt(255)
+            .array()
+        assertThrows(IllegalArgumentException::class.java) {
+            runtime.nativeRasterize(invertedRectangle)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runtime.nativeRasterize(ByteArray(64 * 1024 + 1))
+        }
+    }
+
+    @Test
     fun nativeRuntimeRejectsFramesAboveThirtyTwoMiB() {
         val oversizedFrame = ByteBuffer.allocate(12).order(ByteOrder.BIG_ENDIAN)
             .putInt(4096).putInt(4096).putInt(0).array()
@@ -101,14 +136,26 @@ class NativeSingtoRasterizerInstrumentationTest {
 
     @Test
     fun nativeRuntimeAcceptsExactlyThirtyTwoMiBFrame() {
-        val frame = nativeRasterizer.rasterize(
-            width = 4096,
-            height = 2048,
-            displayList = DisplayList.Builder().build()
-        )
+        var frame: RasterFrame? = null
+        val startedAt = SystemClock.elapsedRealtimeNanos()
+        val cpuStartedAt = SystemClock.currentThreadTimeMillis()
+        val memory = samplePeakMemory {
+            frame = nativeRasterizer.rasterize(
+                width = 4096,
+                height = 2048,
+                displayList = DisplayList.Builder().build()
+            )
+        }
+        val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startedAt
+        val cpuMillis = SystemClock.currentThreadTimeMillis() - cpuStartedAt
+        val renderedFrame = frame ?: throw AssertionError("SINGTO did not return the maximum frame")
 
-        assertEquals(32L * 1024L * 1024L, frame.byteLength)
-        assertArrayEquals(intArrayOf(0, 0, 0, 0), frame.pixelAt(4095, 2047))
+        assertEquals(32L * 1024L * 1024L, renderedFrame.byteLength)
+        assertArrayEquals(intArrayOf(0, 0, 0, 0), renderedFrame.pixelAt(4095, 2047))
+        Log.i(
+            "SingtoNativePerf",
+            "size=4096x2048;path=native-max-frame;bytes=${renderedFrame.byteLength};elapsed_ns=$elapsedNanos;cpu_ms=$cpuMillis;pss_before_kb=${memory.pssBeforeKb};peak_pss_kb=${memory.peakPssKb};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};peak_native_heap_bytes=${memory.peakNativeHeapBytes}"
+        )
     }
 
     @Test
@@ -125,21 +172,93 @@ class NativeSingtoRasterizerInstrumentationTest {
             nativeRasterizer.rasterize(512, 512, displayList)
         }
 
+        val cpuStartedAt = SystemClock.currentThreadTimeMillis()
         val samples = LongArray(50) {
             val startedAt = SystemClock.elapsedRealtimeNanos()
             nativeRasterizer.rasterize(512, 512, displayList)
             SystemClock.elapsedRealtimeNanos() - startedAt
         }.sorted()
+        val cpuTotalMillis = SystemClock.currentThreadTimeMillis() - cpuStartedAt
+        val totalElapsedNanos = samples.sum()
+        val throughputFps = samples.size.toDouble() * 1_000_000_000.0 / totalElapsedNanos
+        val throughputLabel = String.format(Locale.US, "%.2f", throughputFps)
 
         val p50Nanos = samples[24]
         val p95Nanos = samples[47]
         Log.i(
             "SingtoNativePerf",
-            "size=512x512;commands=5;iterations=50;p50_ns=$p50Nanos;p95_ns=$p95Nanos;budget_p95_ns=50000000"
+            "size=512x512;commands=5;iterations=50;p50_ns=$p50Nanos;p95_ns=$p95Nanos;throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;budget_p95_ns=50000000"
         )
         assertTrue(
             "512x512 native geometry p95 exceeded 50 ms: $p95Nanos ns",
             p95Nanos <= 50_000_000L
+        )
+    }
+
+    @Test
+    fun b5AndroidTextBackendReportsFullViewportLatencyAndMemory() {
+        val viewport = B5Viewport(width = 1080, height = 1920)
+        val root = B5Box(
+            tagName = "body",
+            rect = RasterRect(0, 0, 1080, 1920),
+            contentRect = RasterRect(0, 0, 1080, 1920),
+            backgroundColor = RgbaColor(255, 255, 255),
+            borderColor = null,
+            borderWidth = 0
+        )
+        val textLines = (0 until 16).map { index ->
+            B5TextLine(
+                text = if (index % 2 == 0) "RAIN Browser - ภาษาไทย 123" else "Web Rendering Test $index",
+                left = 32,
+                baseline = 80 + index * 48,
+                width = 960,
+                height = 36,
+                color = RgbaColor(0, 0, 0),
+                textSizePx = 28f,
+                typefaceName = "sans-serif",
+                bold = index % 4 == 0
+            )
+        }
+        val layout = B5LayoutResult(
+            viewport = viewport,
+            root = root,
+            textLines = textLines,
+            contentHeight = 1920
+        )
+        val pageRenderer = B5PageRenderer(nativeRasterizer)
+        var firstFrame: RasterFrame? = null
+        val memory = samplePeakMemory {
+            firstFrame = pageRenderer.render(layout)
+        }
+        val renderedFrame = firstFrame ?: throw AssertionError("B5 page renderer returned no frame")
+        assertEquals(1080L * 1920L * 4L, renderedFrame.byteLength)
+        assertArrayEquals(intArrayOf(255, 255, 255, 255), renderedFrame.pixelAt(1079, 1919))
+        var hasTextPixels = false
+        for (y in 40..120 step 4) {
+            for (x in 32..700 step 4) {
+                val pixel = renderedFrame.pixelAt(x, y)
+                if (pixel[0] < 220 || pixel[1] < 220 || pixel[2] < 220) {
+                    hasTextPixels = true
+                    break
+                }
+            }
+            if (hasTextPixels) break
+        }
+        assertTrue("Android text backend did not paint full-viewport text", hasTextPixels)
+
+        val cpuStartedAt = SystemClock.currentThreadTimeMillis()
+        val samples = LongArray(10) {
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            pageRenderer.render(layout)
+            SystemClock.elapsedRealtimeNanos() - startedAt
+        }.sorted()
+        val cpuTotalMillis = SystemClock.currentThreadTimeMillis() - cpuStartedAt
+        val totalElapsedNanos = samples.sum()
+        val throughputFps = samples.size.toDouble() * 1_000_000_000.0 / totalElapsedNanos
+        val throughputLabel = String.format(Locale.US, "%.2f", throughputFps)
+        Log.i(
+            "SingtoNativePerf",
+            "size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=10;p50_ns=${samples[4]};p95_ns=${samples[9]};throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;pss_before_kb=${memory.pssBeforeKb};peak_pss_kb=${memory.peakPssKb};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};peak_native_heap_bytes=${memory.peakNativeHeapBytes}"
         )
     }
 
@@ -155,4 +274,57 @@ class NativeSingtoRasterizerInstrumentationTest {
             assertArrayEquals(expected, nativeRasterizer.rasterize(64, 64, displayList).copyPixels())
         }
     }
+
+    private fun intHeader(width: Int, height: Int, commandCount: Int): ByteArray =
+        ByteBuffer.allocate(12).order(ByteOrder.BIG_ENDIAN)
+            .putInt(width).putInt(height).putInt(commandCount).array()
+
+    private fun samplePeakMemory(block: () -> Unit): MemorySnapshot {
+        val pssBeforeKb = Debug.getPss().toLong()
+        val nativeHeapBeforeBytes = Debug.getNativeHeapAllocatedSize()
+        val peakPssKb = AtomicLong(pssBeforeKb)
+        val peakNativeHeapBytes = AtomicLong(nativeHeapBeforeBytes)
+        val sampling = AtomicBoolean(true)
+        val sampler = Thread({
+            while (sampling.get()) {
+                peakPssKb.updateAndGet { current -> maxOf(current, Debug.getPss().toLong()) }
+                peakNativeHeapBytes.updateAndGet {
+                    current -> maxOf(current, Debug.getNativeHeapAllocatedSize())
+                }
+                try {
+                    Thread.sleep(5L)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+        }, "singto-memory-sampler")
+        sampler.isDaemon = true
+        sampler.start()
+        try {
+            block()
+        } finally {
+            sampling.set(false)
+            sampler.interrupt()
+            sampler.join(1_000L)
+        }
+        peakPssKb.updateAndGet { current -> maxOf(current, Debug.getPss().toLong()) }
+        peakNativeHeapBytes.updateAndGet {
+            current -> maxOf(current, Debug.getNativeHeapAllocatedSize())
+        }
+        return MemorySnapshot(
+            pssBeforeKb = pssBeforeKb,
+            peakPssKb = peakPssKb.get(),
+            nativeHeapBeforeBytes = nativeHeapBeforeBytes,
+            peakNativeHeapBytes = peakNativeHeapBytes.get()
+        )
+    }
+
+    private data class MemorySnapshot(
+        val pssBeforeKb: Long,
+        val peakPssKb: Long,
+        val nativeHeapBeforeBytes: Long,
+        val peakNativeHeapBytes: Long
+    )
+
+
 }

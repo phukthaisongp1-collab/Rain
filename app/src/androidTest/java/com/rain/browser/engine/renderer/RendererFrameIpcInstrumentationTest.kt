@@ -1,6 +1,7 @@
 package com.rain.browser.engine.renderer
 
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,7 +25,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RendererFrameIpcInstrumentationTest {
     @Test
-    fun isolatedRendererReturnsCpuRasterizedPixelsThroughMessengerAndPfd() {
+    fun isolatedRendererReturnsNativeRasterizedPixelsThroughMessengerAndPfd() {
+        assertTrue("Native SINGTO must be enabled for this IPC test", BuildConfig.RAIN_SINGTO_NATIVE_ENABLED)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val ready = CountDownLatch(1)
@@ -92,6 +94,84 @@ class RendererFrameIpcInstrumentationTest {
             }
         }
     }
+    @Test
+    fun isolatedRendererReturnsNative512FrameThroughMessengerAndPfd() {
+        assertTrue("Native SINGTO must be enabled for this IPC test", BuildConfig.RAIN_SINGTO_NATIVE_ENABLED)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val ready = CountDownLatch(1)
+        val frameReady = CountDownLatch(1)
+        val frameBytes = LinkedBlockingQueue<ByteArray>()
+        val failures = LinkedBlockingQueue<String>()
+        val displayList = DisplayList.Builder()
+            .fillRect(RasterRect(0, 0, 512, 512), RgbaColor(20, 40, 60))
+            .fillRect(RasterRect(32, 32, 480, 480), RgbaColor(90, 100, 110, 128))
+            .setClip(RasterRect(64, 64, 448, 448))
+            .fillRect(RasterRect(0, 0, 512, 512), RgbaColor(180, 90, 30, 96))
+            .clearClip()
+            .build()
+        val expected = CpuSoftwareRasterizer().rasterize(512, 512, displayList).copyPixels()
+        val supervisor = RendererSupervisor(
+            context,
+            object : RendererListener {
+                override fun onReady(generation: Long) {
+                    ready.countDown()
+                }
+
+                override fun onPong(generation: Long) = Unit
+
+                override fun onUnavailable(generation: Long, reason: String) {
+                    failures.offer(reason)
+                }
+
+                override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+                    Thread({
+                        try {
+                            val bytes = frame.openInputStream().use { input ->
+                                ByteArrayOutputStream().use { output ->
+                                    input.copyTo(output)
+                                    output.toByteArray()
+                                }
+                            }
+                            frameBytes.offer(bytes)
+                        } catch (error: Exception) {
+                            failures.offer(error.javaClass.simpleName + ":" + error.message)
+                        } finally {
+                            frame.close()
+                            frameReady.countDown()
+                        }
+                    }, "singto-native-512-pfd-reader").apply {
+                        isDaemon = true
+                        start()
+                    }
+                }
+            }
+        )
+
+        instrumentation.runOnMainSync {
+            assertTrue(supervisor.bind())
+        }
+        try {
+            assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            instrumentation.runOnMainSync {
+                assertTrue(supervisor.renderFrame(512, 512, displayList))
+            }
+            assertTrue("Native 512x512 frame timed out", frameReady.await(15, TimeUnit.SECONDS))
+            val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startedAt
+            assertArrayEquals(expected, frameBytes.poll(1, TimeUnit.SECONDS))
+            assertTrue("Unexpected Renderer failure: ${failures.peek()}", failures.isEmpty())
+            Log.i(
+                "SingtoNativePerf",
+                "size=512x512;path=messenger-pfd;commands=5;iterations=1;elapsed_ns=$elapsedNanos"
+            )
+        } finally {
+            instrumentation.runOnMainSync {
+                supervisor.close()
+            }
+        }
+    }
+
     @Test
     fun isolatedRendererReturnsCorrectFramesAcrossViewportResize() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -292,12 +292,22 @@ Java_com_rain_browser_engine_renderer_singto_NativeSingtoRuntime_nativeRasterize
     const uint64_t frame_bytes =
         static_cast<uint64_t>(width) * static_cast<uint64_t>(height) * 4ULL;
     jbyteArray result = env->NewByteArray(static_cast<jsize>(frame_bytes));
-    if (result == nullptr) return nullptr;
+    if (result == nullptr) {
+        if (!env->ExceptionCheck()) {
+            throwJavaException(env, "java/lang/OutOfMemoryError", "SINGTO output frame allocation failed");
+        }
+        return nullptr;
+    }
 
     jbyte* pixel_bytes = static_cast<jbyte*>(
         env->GetPrimitiveArrayCritical(result, nullptr)
     );
-    if (pixel_bytes == nullptr) return nullptr;
+    if (pixel_bytes == nullptr) {
+        if (!env->ExceptionCheck()) {
+            throwJavaException(env, "java/lang/OutOfMemoryError", "SINGTO output frame access failed");
+        }
+        return nullptr;
+    }
 
     memset(pixel_bytes, 0, static_cast<size_t>(frame_bytes));
     const bool rendered = renderCommands(
