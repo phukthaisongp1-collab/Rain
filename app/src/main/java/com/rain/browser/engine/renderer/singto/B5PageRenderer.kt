@@ -37,12 +37,31 @@ class B5PageRenderer(
                 } else {
                     Typeface.create(family, typefaceStyle)
                 }
-                canvas.drawText(
-                    line.text,
-                    ((line.left - layout.viewport.scrollX) * layout.viewport.deviceScaleFactor),
-                    ((line.baseline - layout.viewport.scrollY) * layout.viewport.deviceScaleFactor),
-                    paint
-                )
+                val clip = line.clipRect
+                if (clip != null) {
+                    val saveCount = canvas.save()
+                    val scale = layout.viewport.deviceScaleFactor
+                    canvas.clipRect(
+                        (clip.left - layout.viewport.scrollX) * scale,
+                        (clip.top - layout.viewport.scrollY) * scale,
+                        (clip.right - layout.viewport.scrollX) * scale,
+                        (clip.bottom - layout.viewport.scrollY) * scale
+                    )
+                    canvas.drawText(
+                        line.text,
+                        ((line.left - layout.viewport.scrollX) * scale),
+                        ((line.baseline - layout.viewport.scrollY) * scale),
+                        paint
+                    )
+                    canvas.restoreToCount(saveCount)
+                } else {
+                    canvas.drawText(
+                        line.text,
+                        ((line.left - layout.viewport.scrollX) * layout.viewport.deviceScaleFactor),
+                        ((line.baseline - layout.viewport.scrollY) * layout.viewport.deviceScaleFactor),
+                        paint
+                    )
+                }
             }
             return RasterFrame(
                 width = width,
