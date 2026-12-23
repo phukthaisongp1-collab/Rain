@@ -291,26 +291,32 @@ Java_com_rain_browser_engine_renderer_singto_NativeSingtoRuntime_nativeRasterize
 
     const uint64_t frame_bytes =
         static_cast<uint64_t>(width) * static_cast<uint64_t>(height) * 4ULL;
-    ScopedBuffer pixels(static_cast<size_t>(frame_bytes));
-    if (!pixels.valid()) {
-        throwJavaException(env, "java/lang/OutOfMemoryError", "SINGTO frame allocation failed");
-        return nullptr;
-    }
-    memset(pixels.data(), 0, static_cast<size_t>(frame_bytes));
-
-    if (!renderCommands(input.data(), static_cast<size_t>(payload_length),
-                        width, height, command_count, pixels.data())) {
-        throwJavaException(env, "java/lang/IllegalStateException", "Validated SINGTO display list changed during rendering");
-        return nullptr;
-    }
-
     jbyteArray result = env->NewByteArray(static_cast<jsize>(frame_bytes));
     if (result == nullptr) return nullptr;
-    env->SetByteArrayRegion(
-        result,
-        0,
-        static_cast<jsize>(frame_bytes),
-        reinterpret_cast<const jbyte*>(pixels.data())
+
+    jbyte* pixel_bytes = static_cast<jbyte*>(
+        env->GetPrimitiveArrayCritical(result, nullptr)
     );
-    return env->ExceptionCheck() ? nullptr : result;
+    if (pixel_bytes == nullptr) return nullptr;
+
+    memset(pixel_bytes, 0, static_cast<size_t>(frame_bytes));
+    const bool rendered = renderCommands(
+        input.data(),
+        static_cast<size_t>(payload_length),
+        width,
+        height,
+        command_count,
+        reinterpret_cast<uint8_t*>(pixel_bytes)
+    );
+    env->ReleasePrimitiveArrayCritical(result, pixel_bytes, 0);
+
+    if (!rendered) {
+        throwJavaException(
+            env,
+            "java/lang/IllegalStateException",
+            "Validated SINGTO display list changed during rendering"
+        );
+        return nullptr;
+    }
+    return result;
 }

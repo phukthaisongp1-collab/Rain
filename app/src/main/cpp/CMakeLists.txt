@@ -15,6 +15,7 @@ target_compile_options(
     -Wall
     -Wextra
     -Werror
+    -O2
     -fvisibility=hidden
     -fstack-protector-strong
     -fno-exceptions

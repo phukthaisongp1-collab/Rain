@@ -121,21 +121,21 @@ class NativeSingtoRasterizerInstrumentationTest {
             .clearClip()
             .build()
 
-        repeat(5) {
+        repeat(10) {
             nativeRasterizer.rasterize(512, 512, displayList)
         }
 
-        val samples = LongArray(30) {
+        val samples = LongArray(50) {
             val startedAt = SystemClock.elapsedRealtimeNanos()
             nativeRasterizer.rasterize(512, 512, displayList)
             SystemClock.elapsedRealtimeNanos() - startedAt
         }.sorted()
 
-        val p50Nanos = samples[14]
-        val p95Nanos = samples[28]
+        val p50Nanos = samples[24]
+        val p95Nanos = samples[47]
         Log.i(
             "SingtoNativePerf",
-            "size=512x512;commands=5;iterations=30;p50_ns=$p50Nanos;p95_ns=$p95Nanos;budget_p95_ns=50000000"
+            "size=512x512;commands=5;iterations=50;p50_ns=$p50Nanos;p95_ns=$p95Nanos;budget_p95_ns=50000000"
         )
         assertTrue(
             "512x512 native geometry p95 exceeded 50 ms: $p95Nanos ns",
