@@ -13,26 +13,26 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class B5LayoutEngineInstrumentationTest {
     @Test
-    fun android16ShapesThaiAndMixedUnicodeIntoAViewportFrame() {
-        val markup = """
-            <html><body>
-              <main><h1>RAIN Browser</h1>
-              <p>ภาษาไทยทดสอบการจัดบรรทัด English 123 漢字</p></main>
-            </body></html>
-        """.trimIndent()
+    fun android16WrapsAndPreservesThaiAndMixedUnicodeText() {
+        val text = "ภาษาไทยทดสอบการจัดบรรทัด English 123 漢字"
+        val markup = "<html><body><main><p>$text</p></main></body></html>"
         val document = HtmlParser().parse(markup)
         val layout = B5LayoutEngine().layout(
             document = document,
-            stylesheet = "main { padding: 8px; } h1 { font-size: 24px; } p { font-size: 16px; color: #202020; }",
-            viewport = B5Viewport(320, 480)
+            stylesheet = "main { padding: 8px; } p { font-size: 16px; color: #202020; }",
+            viewport = B5Viewport(120, 480)
         )
 
         val frame = B5PageRenderer().render(layout)
+        val laidOutText = layout.textLines.joinToString("") { it.text }
+            .filterNot(Char::isWhitespace)
+        val expectedText = text.filterNot(Char::isWhitespace)
 
-        assertEquals(320, frame.width)
+        assertEquals(120, frame.width)
         assertEquals(480, frame.height)
-        assertTrue(layout.textLines.size >= 2)
-        assertTrue(layout.textLines.joinToString(" ") { it.text }.contains("ภาษา"))
+        assertTrue("Expected narrow Android viewport to wrap the paragraph", layout.textLines.size > 1)
+        assertEquals(expectedText, laidOutText)
+        assertTrue(layout.textLines.all { it.width <= 104 && it.height > 0 })
         assertTrue(frame.copyPixels().any { (it.toInt() and 0xff) != 0 })
     }
 }
