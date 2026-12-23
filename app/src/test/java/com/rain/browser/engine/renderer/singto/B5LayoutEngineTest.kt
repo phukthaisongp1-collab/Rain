@@ -1,0 +1,105 @@
+package com.rain.browser.engine.renderer.singto
+
+import android.text.TextPaint
+import androidx.test.core.app.ApplicationProvider
+import com.rain.browser.engine.webplatform.HtmlParser
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class B5LayoutEngineTest {
+    private val engine = B5LayoutEngine(textPaintFactory = { TextPaint() })
+
+    @Test
+    fun blockElementsProduceNestedGeometryAndPreserveDocumentOrder() {
+        val document = HtmlParser().parse(
+            "<html><body><div style='display:block;padding:4px;background-color:#eeeeee'>" +
+                "<p>First block</p><p>Second block</p></div></body></html>"
+        )
+
+        val result = engine.layout(document, viewport = B5Viewport(320, 480))
+        val div = result.root.children.single()
+
+        assertEquals("div", div.tagName)
+        assertEquals(4, div.contentRect.left)
+        assertEquals(2, div.children.size)
+        assertTrue(div.children[1].rect.top >= div.children[0].rect.bottom)
+        assertEquals(RgbaColor(238, 238, 238), div.backgroundColor)
+    }
+
+    @Test
+    fun displayNoneSubtreeDoesNotProduceLayoutOrText() {
+        val document = HtmlParser().parse(
+            "<html><body><div style='display:none'>hidden text</div><p>visible text</p></body></html>"
+        )
+
+        val result = engine.layout(document, viewport = B5Viewport(240, 320))
+
+        assertEquals(1, result.root.children.size)
+        assertEquals("visible text", result.textLines.joinToString("") { it.text }.trim())
+    }
+
+    @Test
+    fun stylesheetCascadeAppliesToNestedElements() {
+        val document = HtmlParser().parse(
+            "<html><body><main><p>Styled content</p></main></body></html>"
+        )
+
+        val result = engine.layout(
+            document,
+            stylesheet = "main { padding: 8px; } p { background-color: #123456; color: #ffffff; }",
+            viewport = B5Viewport(300, 400)
+        )
+
+        val main = result.root.children.single()
+        val paragraph = main.children.single()
+        assertEquals(8, main.contentRect.left)
+        assertEquals(RgbaColor(0x12, 0x34, 0x56), paragraph.backgroundColor)
+        assertEquals(RgbaColor(255, 255, 255), result.textLines.single().color)
+    }
+
+    @Test
+    fun textWrappingUsesAndroidTextLayoutForThaiAndMixedUnicode() {
+        val text = "ภาษาไทยทดสอบการตัดบรรทัด English 123 漢字"
+        val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
+
+        val result = engine.layout(document, viewport = B5Viewport(90, 400))
+
+        assertTrue(result.textLines.size > 1)
+        assertEquals(text, result.textLines.joinToString("") { it.text }.replace("\n", "").replace(" ", " ").trim())
+        assertTrue(result.textLines.all { it.height > 0 && it.width >= 0 })
+    }
+
+    @Test
+    fun displayListContainsBackgroundPaintCommands() {
+        val document = HtmlParser().parse(
+            "<html><body><div style='background-color:#ff0000;width:80px;height:30px'></div></body></html>"
+        )
+
+        val displayList = engine.layout(document, viewport = B5Viewport(100, 100)).toDisplayList()
+
+        assertTrue(displayList.commands.any { it is RasterCommand.FillRect })
+    }
+
+    @Test
+    fun viewportAndLayoutDepthAreBounded() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            B5Viewport(0, 100)
+        }
+        val deepMarkup = buildString {
+            repeat(258) { append("<div>") }
+            append("depth")
+            repeat(258) { append("</div>") }
+        }
+        val document = HtmlParser().parse("<html><body>$deepMarkup</body></html>")
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, viewport = B5Viewport(200, 200))
+        }
+    }
+}
