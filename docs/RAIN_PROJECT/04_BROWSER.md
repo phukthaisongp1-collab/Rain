@@ -1124,7 +1124,7 @@ The B4 work was checked against both required reference archives:
 
 ## 24. B5 Layout & Rendering Foundation — detailed entry plan
 
-**Status: PHASE VALIDATION PASS / CLOSED** on source/test commit `acd5d92d47e05d2359808f357b2b9592e2441b86`. The final Android 16 Emulator, unit, Renderer IPC and SINGTO diagnostic evidence is recorded in [09_STATUS.md §38](09_STATUS.md) and [10_QUALITY.md §20.8](10_QUALITY.md). This is the detailed plan for the single next Phase only, as required by the progressive planning rule. B5 must not begin until B4's closeout evidence is present on `main`; this condition is satisfied by §23 and [09_STATUS.md §37](09_STATUS.md).
+**Status: PHASE VALIDATION PASS / CLOSED** on source/test commit `acd5d92d47e05d2359808f357b2b9592e2441b86`. The final Android 16 Emulator, unit, Renderer IPC and SINGTO diagnostic evidence is recorded in [09_STATUS.md §38](09_STATUS.md) and [10_QUALITY.md §20.8](10_QUALITY.md). This section records the approved B5 entry plan. B5 implementation and acceptance evidence are now complete and recorded in §24.8. The original B5 start condition was satisfied by B4's closeout in §23 and [09_STATUS.md §37](09_STATUS.md).
 
 ### 24.1 Objective
 
@@ -1189,7 +1189,7 @@ B5 may close only when:
 8. Reference-study findings, unresolved gaps, limitations and deferred physical-device gates are recorded.
 9. A detailed plan for B6 is prepared from B5's actual findings before B5 closeout; B6 implementation must not start before B5 is accepted and closed.
 
-B5 implementation and closeout are complete within the profile below. B6 remains a planning-only phase until B5 is accepted; no B6 implementation, dependency addition, native binary packaging, release/signing change or physical-device artifact transfer is authorized by this plan.
+B5 implementation and closeout are complete within the profile below. B6 remains READY TO PLAN / NOT STARTED until its entry decisions are reviewed and approved; no B6 implementation, dependency addition, native binary packaging, release/signing change or physical-device artifact transfer is authorized by this plan.
 
 ### 24.8 B5 implemented profile, traceability and closeout evidence
 
