@@ -117,7 +117,6 @@ class B5LayoutEngine(
         val rootStyle = if (body is DomElement) styleEngine.compute(body, rules) else emptyMap()
         val root = layoutElement(
             element = body,
-            parentStyle = emptyMap(),
             style = rootStyle,
             x = 0,
             y = 0,
@@ -136,7 +135,6 @@ class B5LayoutEngine(
 
     private fun layoutElement(
         element: DomElement,
-        parentStyle: Map<String, String>,
         style: Map<String, String>,
         x: Int,
         y: Int,
@@ -154,7 +152,9 @@ class B5LayoutEngine(
 
         val margin = edges(style, "margin")
         val padding = edges(style, "padding")
-        val borderWidth = parseLength(style["border-width"]) ?: 0
+        val borderWidth = parseLength(style["border-width"])
+            ?: style["border"]?.split(Regex("\\s+"))?.firstNotNullOfOrNull(::parseLength)
+            ?: 0
         val outerX = x + margin.left
         val outerY = y + margin.top
         val horizontalExtras = margin.left + margin.right + padding.left + padding.right + borderWidth * 2
@@ -224,7 +224,7 @@ class B5LayoutEngine(
                     } else {
                         flushInline()
                         val childBox = layoutElement(
-                            child, style, childStyle, contentX, cursorY, contentWidth, textLines, depth + 1, rules
+                            child, childStyle, contentX, cursorY, contentWidth, textLines, depth + 1, rules
                         )
                         childBoxes += childBox
                         cursorY = childBox.rect.bottom
@@ -249,7 +249,7 @@ class B5LayoutEngine(
             rect = rect,
             contentRect = contentRect,
             backgroundColor = parseColor(style["background-color"]),
-            borderColor = parseColor(style["border-color"]),
+            borderColor = parseColor(style["border-color"] ?: style["border"]),
             borderWidth = borderWidth,
             children = childBoxes.toList()
         )
@@ -272,7 +272,10 @@ class B5LayoutEngine(
     }
 
     private fun parseColor(value: String?): RgbaColor? {
-        val raw = value?.trim()?.lowercase(Locale.ROOT) ?: return null
+        val rawValue = value?.trim()?.lowercase(Locale.ROOT) ?: return null
+        val raw = rawValue.split(Regex("\\s+")).firstOrNull { token ->
+            token.startsWith("#") || token in setOf("black", "white", "red", "green", "blue", "transparent")
+        } ?: rawValue
         return when (raw) {
             "transparent" -> RgbaColor.TRANSPARENT
             "black" -> RgbaColor(0, 0, 0)
