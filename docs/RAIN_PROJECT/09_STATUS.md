@@ -1,6 +1,6 @@
 # RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
-**ตรวจสอบล่าสุด:** 2026-12-21  
+**ตรวจสอบล่าสุด:** 2026-12-23  
 **Audit baseline main SHA:** `42cb1ff978d3676ea918ff0539b4987dbe52ad77` (main ก่อนเริ่ม alignment update วันที่ 2026-12-21; commit ของการปรับเอกสารรอบนี้ตรวจได้จาก Git history)  
 **Repository:** `phukthaisongp1-collab/Rain`
 
@@ -1172,3 +1172,57 @@ B0–B2 remain COMPLETED and B3 remains PHASE VALIDATION PASS / CLOSED. No compl
 - `f96f0296961bca7d6685663fcc8bc0f252b89e50` — corrected Core logical-module diagram and main integration status.
 
 These commits change documentation only; no Browser/Core source, build configuration, manifest, dependencies, Core contracts, Native binaries, signing configuration or Release workflow were changed.
+
+
+## 37. B4 Web Platform Foundation — Phase Validation PASS / CLOSED — 2026-12-23
+
+### 37.1 Final source and CI identity
+
+- Repository branch: `main`.
+- Exact B4 source/test commit: `2877fe5b363edac9c91325bb0d19f207086b7baa`.
+- Android Build workflow Run [#2172 / 51095221264](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51095221264): **SUCCESS**; job `Lint, Unit Tests, Android 16 Instrumentation, and Debug APK` completed successfully.
+- Signed Release Verification Run [#95 / 51095221331](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51095221331): **SUCCESS**; signed APK build, signature verification and application identity/version metadata verification completed successfully. Release asset preparation and GitHub Release publication were skipped.
+- The signed APK Actions artifact was produced by the existing workflow and remains restricted. It was not downloaded, distributed or transferred. No GitHub Release or tag was created.
+
+### 37.2 Verified test results
+
+| Suite | Result |
+|---|---:|
+| All unit tests | 115/115 PASS |
+| B4 unit tests | 47/47 PASS |
+| Android 16 instrumentation | 20/20 PASS |
+| B4 instrumentation | 5/5 PASS |
+| Android 16 install/launch smoke | PASS |
+| Lint | Build PASS; 33 warnings retained |
+
+The Run #2172 test artifact reports zero unit-test failures/errors/skips and zero instrumentation failures/errors/skips. Android 16 Emulator API 36 was used. The install/launch smoke reported `SMOKE_RESULT=PASS` and the app process remained stable for the recorded 30-second interval. The platform differential test provider was `com.google.android.webview` version `133.0.6943.137`.
+
+### 37.3 Final parser differential coverage
+
+The final B4 Android instrumentation suite contains five tests:
+- `htmlParserMatchesPlatformParserForDeclaredSubset`
+- `htmlParserMatchesPlatformListAndTableRecovery`
+- `htmlParserMatchesPlatformMalformedParagraphAndCommentRecovery`
+- `androidRuntimeDispatchesDomCaptureAndBubbleEvents`
+- `androidRuntimeExecutesDeclaredWebPlatformFoundation`
+
+The final unit suite includes the regression for unquoted URL trailing slashes versus the HTML self-closing flag, along with the existing tokenizer, tree-construction, DOM, EventTarget, CSS, scheduler and resource-contract tests. Differential results apply only to the tested fixtures and declared subset; they do not establish full HTML-standard conformance.
+
+### 37.4 Reference-study and limitations record
+
+- Firefox archive SHA-256: `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`; decompiled Java wrappers were inspected, but the archive does not expose the complete native HTML parser/DOM implementation.
+- RAIN-Research archive SHA-256: `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`; the inspected browser uses Android WebView and does not contain an independent custom HTML parser/DOM engine.
+- Both inputs are decompiled APK research archives, not original source projects or complete original test suites. Static inspection is not runtime proof. No code, assets, binaries or dependencies were copied from either archive.
+
+### 37.5 Phase disposition and next step
+
+**B4 is PHASE VALIDATION PASS / CLOSED.** The implementation and tests are mapped to the Owner-approved B4 Support Profile v2, and the required CI/test and Android 16 Emulator validation passed on the exact final B4 source/test SHA.
+
+**B5 — Layout & Rendering Foundation is the next phase and is READY TO START.** Its detailed entry plan is recorded in [04_BROWSER.md §24](04_BROWSER.md). B5 implementation is not included in this status record and has not yet been claimed as started.
+
+The following gates remain unchanged:
+- B6 Production SINGTO readiness is separate; the CPU rasterizer remains prototype/test backend until B6 acceptance.
+- INSEE License/Provenance remains BLOCKED for app integration, APK packaging, binary transfer and redistribution; JavaScript execution remains disabled.
+- N4/N6/N9 physical-device tests remain OPEN / NOT RUN and deferred to B14.
+- No navigation/network, Browser UI, media observation, Downloader, Player/Offline or final Product Acceptance phase is declared complete.
+- Application identity/version, Keystore, signing, release workflow and artifact restrictions remain unchanged.
