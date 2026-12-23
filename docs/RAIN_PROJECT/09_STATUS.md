@@ -1118,7 +1118,9 @@ A fresh query for workflow runs and combined status on the corrected source/test
 This checkpoint records code and tests present on `main`; it does not close B4 or claim CI/Emulator PASS.
 
 
-## 36. Browser B4–B14 roadmap reconciliation and current checkpoint — 2026-12-22
+## 36. Browser B4–B14 roadmap reconciliation — historical checkpoint as of 2026-12-22
+
+**Historical snapshot:** the B4 status recorded in this section reflects the state on 2026-12-22 only. It is superseded by the final B4 Phase Validation closeout and current project checkpoint in §37 (2026-12-23). Do not use this section's earlier B4 IN PROGRESS / NOT ACCEPTED status as the current status.
 
 ### 36.1 Audit findings and conflicts corrected
 
