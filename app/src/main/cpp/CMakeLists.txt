@@ -17,6 +17,8 @@ target_compile_options(
     -Werror
     -fvisibility=hidden
     -fstack-protector-strong
+    -fno-exceptions
+    -fno-rtti
     -D_FORTIFY_SOURCE=2
 )
 target_link_options(
