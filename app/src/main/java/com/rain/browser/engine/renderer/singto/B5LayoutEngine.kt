@@ -209,13 +209,13 @@ class B5LayoutEngine(
         require(depth <= MAX_DEPTH) { "DOM layout depth exceeds the configured limit" }
         val textStartIndex = textLines.size
         val overflowMode = style["overflow"]?.lowercase(Locale.ROOT) ?: "visible"
-        require(overflowMode == "visible" || overflowMode == "hidden") {
-            "B5 supports only overflow: visible and overflow: hidden"
-        }
         val display = style["display"]?.lowercase(Locale.ROOT)
             ?: if (element.tagName in INLINE_TAGS) "inline" else "block"
         if (display == "none") {
             return B5Box(element.tagName, RasterRect(x, y, x, y), RasterRect(x, y, x, y), null, null, 0)
+        }
+        require(overflowMode == "visible" || overflowMode == "hidden") {
+            "B5 supports only overflow: visible and overflow: hidden"
         }
 
         val margin = edges(style, "margin")
