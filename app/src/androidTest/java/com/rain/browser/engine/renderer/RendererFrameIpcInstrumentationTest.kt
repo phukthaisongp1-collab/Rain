@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.Locale
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -100,7 +101,6 @@ class RendererFrameIpcInstrumentationTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val ready = CountDownLatch(1)
-        val frameReady = CountDownLatch(1)
         val frameBytes = LinkedBlockingQueue<ByteArray>()
         val failures = LinkedBlockingQueue<String>()
         val displayList = DisplayList.Builder()
@@ -126,20 +126,31 @@ class RendererFrameIpcInstrumentationTest {
 
                 override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
                     Thread({
+                        var payload: ByteArray? = null
                         try {
-                            val bytes = frame.openInputStream().use { input ->
-                                ByteArrayOutputStream().use { output ->
-                                    input.copyTo(output)
-                                    output.toByteArray()
+                            val bytes = ByteArray(frame.byteLength.toInt())
+                            frame.openInputStream().use { input ->
+                                var offset = 0
+                                while (offset < bytes.size) {
+                                    val count = input.read(
+                                        bytes,
+                                        offset,
+                                        minOf(PFD_READ_BUFFER_BYTES, bytes.size - offset)
+                                    )
+                                    if (count < 0) break
+                                    offset += count
+                                }
+                                check(offset == bytes.size) {
+                                    "PFD frame truncated: expected=${bytes.size} actual=$offset"
                                 }
                             }
-                            frameBytes.offer(bytes)
+                            payload = bytes
                         } catch (error: Exception) {
                             failures.offer(error.javaClass.simpleName + ":" + error.message)
                         } finally {
                             frame.close()
-                            frameReady.countDown()
                         }
+                        payload?.let(frameBytes::offer)
                     }, "singto-native-512-pfd-reader").apply {
                         isDaemon = true
                         start()
@@ -153,17 +164,25 @@ class RendererFrameIpcInstrumentationTest {
         }
         try {
             assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
-            val startedAt = SystemClock.elapsedRealtimeNanos()
-            instrumentation.runOnMainSync {
-                assertTrue(supervisor.renderFrame(512, 512, displayList))
-            }
-            assertTrue("Native 512x512 frame timed out", frameReady.await(15, TimeUnit.SECONDS))
-            val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startedAt
-            assertArrayEquals(expected, frameBytes.poll(1, TimeUnit.SECONDS))
+            val samples = LongArray(PFD_BENCHMARK_ITERATIONS) {
+                val startedAt = SystemClock.elapsedRealtimeNanos()
+                instrumentation.runOnMainSync {
+                    assertTrue(supervisor.renderFrame(512, 512, displayList))
+                }
+                val actual = frameBytes.poll(15, TimeUnit.SECONDS)
+                    ?: throw AssertionError("Native 512x512 PFD frame timed out")
+                val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startedAt
+                assertArrayEquals(expected, actual)
+                elapsedNanos
+            }.sorted()
             assertTrue("Unexpected Renderer failure: ${failures.peek()}", failures.isEmpty())
+
+            val totalElapsedNanos = samples.sum()
+            val throughputFps = samples.size.toDouble() * 1_000_000_000.0 / totalElapsedNanos
+            val throughputLabel = String.format(Locale.US, "%.2f", throughputFps)
             Log.i(
                 "SingtoNativePerf",
-                "size=512x512;path=messenger-pfd;commands=5;iterations=1;elapsed_ns=$elapsedNanos"
+                "size=512x512;path=messenger-pfd;commands=5;iterations=${samples.size};p50_ns=${samples[2]};p95_ns=${samples[4]};throughput_fps=$throughputLabel;read_buffer_bytes=$PFD_READ_BUFFER_BYTES"
             )
         } finally {
             instrumentation.runOnMainSync {
@@ -354,6 +373,8 @@ class RendererFrameIpcInstrumentationTest {
     )
 
     companion object {
+        private const val PFD_READ_BUFFER_BYTES = 64 * 1024
+        private const val PFD_BENCHMARK_ITERATIONS = 5
         private const val DIAGNOSTIC_TAG = "RainIpcDiag"
     }
 }
