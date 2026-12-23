@@ -70,9 +70,10 @@ class B5LayoutEngineTest {
         val result = engine.layout(document, viewport = B5Viewport(90, 400))
 
         assertTrue(result.textLines.size > 1)
-        assertTrue(result.textLines.joinToString(" ").contains("ภ"))
-        assertTrue(result.textLines.joinToString(" ").contains("ษ"))
-        assertTrue(result.textLines.joinToString(" ").contains("English"))
+        val laidOutText = result.textLines.joinToString("") { it.text }
+            .filterNot(Char::isWhitespace)
+        val expectedText = text.filterNot(Char::isWhitespace)
+        assertEquals(expectedText, laidOutText)
         assertTrue(result.textLines.all { it.height > 0 && it.width >= 0 })
     }
 
