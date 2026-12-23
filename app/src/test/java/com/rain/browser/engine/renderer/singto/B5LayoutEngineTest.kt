@@ -217,6 +217,67 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun layoutPreservesCombiningAndSupplementaryUnicodeCharacters() {
+        val text = "Cafe\u0301 😀 𐐷 ภาษาไทย"
+        val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
+
+        val result = engine.layout(document, viewport = B5Viewport(320, 120))
+
+        assertEquals(text, result.textLines.joinToString("") { it.text }.trimEnd())
+    }
+
+    @Test
+    fun childWidthUsesParentContentBoxAsContainingBlock() {
+        val document = HtmlParser().parse("<html><body><main><p>child</p></main></body></html>")
+        val result = engine.layout(
+            document,
+            stylesheet = "main { width: 120px; padding: 10px; } p { height: 10px; }",
+            viewport = B5Viewport(300, 200)
+        )
+        val main = result.root.children.single()
+        val paragraph = main.children.single()
+
+        assertEquals(140, main.rect.right - main.rect.left)
+        assertEquals(120, paragraph.rect.right - paragraph.rect.left)
+        assertEquals(main.contentRect.left, paragraph.rect.left)
+    }
+
+    @Test
+    fun deviceScaleFactorConvertsCssPixelsToOutputPixels() {
+        val document = HtmlParser().parse("<html><body><p>scaled</p></body></html>")
+        val layout = engine.layout(
+            document,
+            stylesheet = "p { width: 40px; height: 10px; background-color: #ff0000; }",
+            viewport = B5Viewport(200, 100, deviceScaleFactor = 2.0f)
+        )
+        val fill = layout.toDisplayList().commands.single() as RasterCommand.FillRect
+
+        assertEquals(80, fill.rect.right)
+        assertEquals(20, fill.rect.bottom)
+        assertEquals(16.0f, layout.textLines.single().textSizePx, 0.01f)
+        assertEquals(200, B5PageRenderer().render(layout).width)
+    }
+
+    @Test
+    fun displayListRejectsMoreThanCodecCommandLimit() {
+        val markup = buildString {
+            append("<html><body>")
+            repeat(257) { append("<div></div>") }
+            append("</body></html>")
+        }
+        val document = HtmlParser().parse(markup)
+        val layout = engine.layout(
+            document,
+            stylesheet = "div { background-color: #ff0000; width: 1px; height: 1px; }",
+            viewport = B5Viewport(320, 480)
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            layout.toDisplayList()
+        }
+    }
+
+    @Test
     fun viewportAndLayoutDepthAreBounded() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             B5Viewport(0, 100)
