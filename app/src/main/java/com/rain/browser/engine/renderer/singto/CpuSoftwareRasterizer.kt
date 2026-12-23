@@ -112,9 +112,10 @@ class RasterFrame internal constructor(
     val height: Int,
     val strideBytes: Int,
     val pixelFormat: Int,
-    pixels: ByteArray
+    pixels: ByteArray,
+    copyPixelData: Boolean = true
 ) {
-    private val pixelData = pixels.copyOf()
+    private val pixelData = if (copyPixelData) pixels.copyOf() else pixels
 
     val byteLength: Long
         get() = pixelData.size.toLong()

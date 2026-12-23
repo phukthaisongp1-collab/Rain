@@ -48,7 +48,7 @@ android {
         if (!releaseTaskRequested) {
             ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
             externalNativeBuild {
-                cmake { arguments += listOf("-DANDROID_STL=c++_static") }
+                cmake { arguments += listOf("-DANDROID_STL=none") }
             }
         }
         buildConfigField("boolean", "RAIN_SINGTO_NATIVE_ENABLED", "false")

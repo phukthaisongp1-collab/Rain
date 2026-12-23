@@ -30,7 +30,8 @@ class NativeSingtoRasterizer internal constructor(
             height = height,
             strideBytes = Math.multiplyExact(width, CpuSoftwareRasterizer.BYTES_PER_PIXEL),
             pixelFormat = CpuSoftwareRasterizer.PIXEL_FORMAT_RGBA_8888_PREMULTIPLIED_SRGB,
-            pixels = pixels
+            pixels = pixels,
+            copyPixelData = false
         )
     }
 }
