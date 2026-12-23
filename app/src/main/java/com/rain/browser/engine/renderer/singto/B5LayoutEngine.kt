@@ -197,7 +197,7 @@ class B5LayoutEngine(
                         text = lineText,
                         left = lineLeft,
                         baseline = cursorY + baseline,
-                        width = ceil(staticLayout.getLineWidth(lineIndex).toDouble()).toInt(),
+                        width = ceil(staticLayout.getLineMax(lineIndex).toDouble()).toInt(),
                         height = staticLayout.getLineBottom(lineIndex) - lineTop,
                         color = parseColor(style["color"]) ?: DEFAULT_TEXT_COLOR,
                         textSizePx = fontSize,
