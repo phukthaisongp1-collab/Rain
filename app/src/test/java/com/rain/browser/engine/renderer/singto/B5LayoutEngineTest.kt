@@ -343,6 +343,43 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun layoutRejectsDomMetadataBeyondSnapshotBounds() {
+        val document = com.rain.browser.engine.webplatform.DomDocument()
+        val html = document.createElement("html")
+        val body = document.createElement("body")
+        val element = document.createElement("div")
+        repeat(129) { element.setAttribute("data-$it", "value") }
+        body.appendChild(element)
+        html.appendChild(body)
+        document.appendChild(html)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, viewport = B5Viewport(240, 320))
+        }
+    }
+
+    @Test
+    fun viewportRejectsFramesBeyondRendererByteLimit() {
+        assertThrows(IllegalArgumentException::class.java) {
+            B5Viewport(4096, 4096)
+        }
+    }
+
+    @Test
+    fun layoutRejectsExcessiveCssDeclarationsAndSelectors() {
+        val document = HtmlParser().parse("<html><body><p>bounded</p></body></html>")
+        val declarationStylesheet = "p {" + "color: red;".repeat(16_385) + "}"
+        val selectorStylesheet = "p,".repeat(256) + "p { color: red; }"
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, stylesheet = declarationStylesheet, viewport = B5Viewport(240, 320))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, stylesheet = selectorStylesheet, viewport = B5Viewport(240, 320))
+        }
+    }
+
+    @Test
     fun viewportAndLayoutDepthAreBounded() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             B5Viewport(0, 100)
