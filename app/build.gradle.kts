@@ -34,7 +34,7 @@ if (releaseTaskRequested) {
 android {
     namespace = "com.rain.browser"
     compileSdk = 36
-    ndkVersion = "27.2.12479018"
+    if (!releaseTaskRequested) ndkVersion = "27.2.12479018"
 
     testBuildType = providers.gradleProperty("rainTestBuildType").getOrElse("debug")
 
@@ -45,9 +45,11 @@ android {
         versionCode = 10
         versionName = "0.1.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
-        externalNativeBuild {
-            cmake { arguments += listOf("-DANDROID_STL=c++_static") }
+        if (!releaseTaskRequested) {
+            ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
+            externalNativeBuild {
+                cmake { arguments += listOf("-DANDROID_STL=c++_static") }
+            }
         }
         buildConfigField("boolean", "RAIN_SINGTO_NATIVE_ENABLED", "false")
         buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", "false")
@@ -109,10 +111,12 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+    if (!releaseTaskRequested) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
         }
     }
 }
