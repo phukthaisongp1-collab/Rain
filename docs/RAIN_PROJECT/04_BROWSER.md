@@ -1070,20 +1070,123 @@ The existing Signed Release Verification workflow uploaded its normal `rain-sign
 The B3 integration commit added 48 files (+7,532 lines, 0 deletions) while preserving the current Compose/Hilt app shell, updater/FileProvider, Core contracts and release-signing configuration. PR #124 and #116 were closed as **Closed / Not merged** after their required B3 deltas were ported; their branches were preserved. No new branch, PR merge, force-push, reset or branch deletion was performed.
 
 
-## 23. B4 Web Platform Foundation — implementation checkpoint
+## 23. B4 Web Platform Foundation — Phase Validation PASS / CLOSED
 
-B4 execution was authorized by the Owner on 2026-12-22. The approved bounded support matrix is maintained in [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md). Implementation is performed directly on `main` in the existing `:app` module without adding dependencies, changing the manifest, changing B3 IPC contracts or integrating INSEE native binaries.
+**B4 status: IMPLEMENTATION COMPLETE / PHASE VALIDATION PASS / CLOSED (2026-12-23).** The Owner-approved support boundary remains [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md), Support Profile v2. The work was performed directly on `main` in the existing `:app` Gradle module. No new dependency, manifest change, B3 IPC contract change, Core contract change, INSEE native integration or JavaScript execution was introduced.
 
-The current implementation contains pure-Kotlin bounded HTML tokenization/tree construction, DOM mutation/query/EventTarget primitives, CSS parsing/selector/cascade subset, deterministic task/microtask/timer scheduling, Window/Console façade contracts and inert resource-request/response validation. It does not evaluate JavaScript, perform network/file I/O, render pixels or integrate INSEE.
+### 23.1 Implemented scope and boundaries
 
-The detailed source audit corrected DOM sibling-move index handling, immutable child snapshots, HTML head placement and paragraph closure, CSS quoted-attribute selector parsing and unsupported-rule handling, and resource metadata validation. Further B4 regression tests cover DOM query/mutation, CSS comments/selectors, nested microtasks, Window/Console contracts and invalid resource responses.
+The B4 implementation provides the bounded pure-Kotlin Web Platform Foundation:
+- HTML tokenizer and tree construction, including malformed-input recovery, raw-text/RCDATA handling, HTML void/non-void semantics, self-closing-flag handling and preservation of trailing slashes inside unquoted attribute values.
+- DOM nodes, tree mutation/traversal/query operations, text content and DOM EventTarget capture/at-target/bubble dispatch under the approved profile.
+- CSS token/rule parsing, supported selectors, specificity, cascade, inheritance and the declared property subset.
+- Deterministic task/microtask/timer scheduling with cancellation, bounded microtask draining and teardown.
+- Window/Console façade contracts and inert, bounded resource request/response validation. No network or filesystem provider is implemented.
 
-**Latest exact-main validation snapshot (2026-12-22):**
-- Source/test head: `6e8766bca9981c32c54dad3aa105f707d8a3db4e`.
-- Android Build Run [51058010945](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010945): SUCCESS, including lint/build, unit tests, Android 16 instrumentation and install/launch smoke.
-- Android Signed Release Verification Run [51058010939](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51058010939): SUCCESS. Signed APK build, signature and application identity/version metadata checks passed; GitHub Release preparation/publication steps were skipped. The existing workflow uploaded its normal signed APK Actions artifact, which remains restricted and must not be downloaded, distributed or transferred without separate Owner approval.
-- B4 remains **IN PROGRESS / NOT ACCEPTED**. The passing Android Build is necessary evidence, not a substitute for a criterion-by-criterion Support Profile v2 Acceptance Matrix, parser/corpus gap review and exact-SHA Emulator evidence record.
+B4 explicitly does **not** provide layout, text shaping, font fallback, paint, rasterization, compositing, viewport rendering or frame output; these belong to B5/B6. It does not provide URL navigation or network loading (B7), Browser product UI (B8), media observation (B9), Downloader work (B10/B11), or JavaScript evaluation. INSEE remains blocked by its independent License/Provenance gate.
 
-### B4 DOM EventTarget scope amendment — Owner-approved 2026-12-22
+### 23.2 Final source and test evidence
 
-B4 includes DOM node-to-node event capture and bubbling along the parent chain. The implementation and tests must cover capture order, target capture/non-capture order, conditional bubbling, propagation cancellation, immediate propagation cancellation, cancelable default prevention, once/removal and listener-list mutation during dispatch. The path is a snapshot for one dispatch. Generic EventTargets remain target-only. Composed/shadow events, slots, shadow DOM, pointer/hit-testing integration and navigation/network behavior remain excluded. The canonical contract is [B4_FOUNDATION_PROFILE.md §3](../modules/browser/B4_FOUNDATION_PROFILE.md).
+- Exact source/test commit: `2877fe5b363edac9c91325bb0d19f207086b7baa`.
+- Android Build Run [#2172 / 51095221264](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51095221264): **SUCCESS**. The Lint/Unit/Android 16 Instrumentation/Debug APK job completed successfully, including Gradle lint/build, unit tests, Android 16 instrumentation, install-launch smoke and diagnostic upload steps.
+- Signed Release Verification Run [#95 / 51095221331](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51095221331): **SUCCESS**. Signed APK build, signature verification and application identity/version metadata checks passed. GitHub Release asset preparation and publication were **SKIPPED**. The existing workflow uploaded its normal signed APK Actions artifact; it remains restricted and was not downloaded, distributed or transferred.
+- Test results extracted from the Run #2172 artifact: **115/115 unit tests passed**, including **47/47 B4 unit tests**; **20/20 Android 16 instrumentation tests passed**, including **5/5 B4 instrumentation tests**; no failures, errors or skipped tests.
+- Android 16 Emulator evidence: API 36; Android 16 instrumentation completed; install/launch smoke reported `SMOKE_RESULT=PASS`; the app process remained stable for the recorded 30-second smoke interval. WebView differential test provider reported `com.google.android.webview` version `133.0.6943.137`.
+- Lint reported **33 warnings** and did not fail the build. These warnings are retained as known findings; this closeout does not authorize unrelated warning cleanup or any quality-gate reduction.
+
+### 23.3 Differential and regression coverage
+
+The final B4 instrumentation set includes:
+1. `htmlParserMatchesPlatformParserForDeclaredSubset`
+2. `htmlParserMatchesPlatformListAndTableRecovery`
+3. `htmlParserMatchesPlatformMalformedParagraphAndCommentRecovery`
+4. `androidRuntimeDispatchesDomCaptureAndBubbleEvents`
+5. `androidRuntimeExecutesDeclaredWebPlatformFoundation`
+
+The final unit suite includes the tokenizer slash/self-closing regression and the previously recorded DOM, CSS, EventTarget, scheduler and resource-contract coverage. The two additional parser differential cases compare list/table recovery and malformed paragraph/comment recovery against the Android platform parser for the declared subset. Differential agreement is evidence only for the tested fixtures and is not a claim of full WHATWG conformance.
+
+### 23.4 Reference-study disposition
+
+The B4 work was checked against both required reference archives:
+- Firefox archive SHA-256: `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`. The decompiled Java archive exposes GeckoView/session/runtime wrappers but not the complete native HTML parser/DOM implementation. Official Firefox source review provides comparative subsystem context; no Firefox implementation code or binary was copied.
+- RAIN-Research archive SHA-256: `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`. Its browser is Android WebView-based; it does not provide an independent HTML parser/DOM engine. It is not adopted as RAIN's engine implementation.
+- Both archives are decompiled APK research material, not original Kotlin/Gradle source projects or complete original test suites. Static inspection does not prove runtime behavior. No decompiled code, assets, binaries or dependencies were copied.
+
+### 23.5 Deferred gates and closeout decision
+
+- B5 owns layout tree, geometry, text shaping/font fallback, display list, CPU raster prototype and viewport/scroll baseline.
+- B6 remains the separate Production SINGTO readiness gate; the existing CPU rasterizer is not declared production-ready by B4.
+- INSEE License/Provenance remains BLOCKED for app integration, APK packaging, binary transfer and redistribution; JavaScript execution remains disabled.
+- Physical N4/N6/N9 remain OPEN / NOT RUN and are deferred to B14. Emulator results do not replace physical-device evidence.
+- No navigation/network (B7), Browser product UI (B8), media observation (B9), candidate review (B10), transfer queue (B11), Player/Offline integration (B12), or final product acceptance (B13/B14) is claimed complete.
+
+**Closeout decision:** all B4 Support Profile v2 implementation and phase-validation criteria are mapped to the final source/tests and the required Android 16 Emulator/CI evidence above. B4 is therefore recorded **PHASE VALIDATION PASS / CLOSED**. This does not mean final physical-device acceptance, production SINGTO readiness, INSEE legal clearance or Browser product acceptance has passed.
+
+## 24. B5 Layout & Rendering Foundation — detailed entry plan
+
+**Status: READY TO START; implementation has not started.** This is the detailed plan for the single next Phase only, as required by the progressive planning rule. B5 must not begin until B4's closeout evidence is present on `main`; this condition is satisfied by §23 and [09_STATUS.md §37](09_STATUS.md).
+
+### 24.1 Objective
+
+Build a deterministic RAIN-owned layout and rendering foundation that consumes the B4 DOM and computed-style subset and produces bounded, testable display-list/frame output. B5 establishes the first coherent layout-to-raster path; it does not claim full browser CSS/layout compatibility or Production SINGTO readiness.
+
+### 24.2 Initial repository and implementation audit
+
+At B5 entry, inspect the exact current `main` tree and preserve/reuse only code whose contracts and tests match the approved architecture. The current inventory includes the SINGTO renderer package with:
+- `app/src/main/java/com/rain/browser/engine/renderer/singto/CpuSoftwareRasterizer.kt`
+- `app/src/main/java/com/rain/browser/engine/renderer/singto/DisplayList.kt`
+- `app/src/main/java/com/rain/browser/engine/renderer/singto/RasterPrimitives.kt`
+
+Also locate and inspect the current renderer codec, service, transport, frame presentation and process-supervision implementations by repository search; do not assume historical filenames such as `LayoutEngine.kt`, `RendererFrameTransport.kt` or `RendererFramePresenter.kt` exist at previously guessed paths. Record exact paths, public contracts, call sites, tests, resource ownership and gaps before changing code.
+
+### 24.3 Required reference study for B5
+
+- **Firefox:** inspect the relevant official source and available archive paths for layout tree construction, style-to-layout inputs, block/inline flow, text/font shaping, display-list/paint and WebRender/software fallback boundaries. Record exact source paths/classes/functions and distinguish source-level findings from the decompiled archive's limited visibility. Do not claim that the decompiled Java archive contains the native layout implementation.
+- **RAIN-Research:** inspect its WebView host integration, text/font configuration, viewport/scroll handling and renderer lifecycle only where exposed. It uses Android WebView and does not provide a custom layout engine or renderer; record absent subsystems as `NOT FOUND`, not as implementation evidence.
+- Compare both references with the current RAIN SINGTO code and the B4 Support Profile. The result must justify the RAIN-specific design; copying decompiled code, assets, binaries or dependencies is prohibited.
+
+### 24.4 In-scope work packages
+
+1. **B4 integration and computed-style input:** define a stable, bounded input snapshot from the B4 DOM and supported computed CSS values; handle unsupported/inert styles without silently broadening B4.
+2. **Layout tree and geometry:** define layout nodes/boxes, containing-block and coordinate rules, margin/padding/border/content geometry, deterministic block flow and the approved initial inline/text flow subset.
+3. **Text and fonts:** establish deterministic text measurement/shaping interfaces, Android font resolution/fallback strategy, Unicode and Thai text handling, line breaking and overflow behavior. Keep platform font access behind a testable abstraction.
+4. **Viewport and scene generation:** define viewport dimensions, scale/density inputs, scroll offset semantics and deterministic conversion from layout results to a display list.
+5. **Raster prototype integration:** use the existing CPU rasterizer only as the B5 prototype/test backend; define bounded commands, clipping, coordinate limits, pixel format and frame dimensions. Do not label this Production SINGTO.
+6. **Frame lifecycle and presentation baseline:** audit and integrate the existing renderer service/codec/transport/presentation contracts where appropriate; ensure descriptor ownership, close-once semantics, generation checks, resize handling and failure cleanup are explicit.
+7. **Input baseline:** support only the layout/scroll/input primitives explicitly needed by the B5 profile; hit testing or full pointer interaction must not be added unless already included in the approved B5 scope/acceptance criteria.
+8. **Resource and security limits:** bound DOM/layout node counts, text length, nesting/depth, dimensions, pixel count, display-list size, allocation and execution time; fail closed on malformed or oversized input.
+
+### 24.5 Explicit non-goals
+
+- No production SINGTO certification or native backend promotion; that is B6.
+- No JavaScript execution or INSEE integration while the license/provenance gate is blocked.
+- No URL navigation, HTTP/TLS, redirects, DNS, sockets, resource fetching or browser cache; that is B7.
+- No Browser product UI, tabs, menus or settings; that is B8.
+- No media observation or Downloader candidate/queue features; those are B9–B11.
+- No HLS/manifest child-resource enumeration.
+- No claim of full CSS layout, flex/grid, transforms, compositing, SVG/Canvas, animation, WebGL or Firefox parity unless separately approved and added to the profile.
+
+### 24.6 Required test and validation strategy
+
+- Deterministic unit tests for layout-tree construction, box geometry, block/inline flow, margins/padding/borders, containing blocks, overflow and viewport/scroll coordinate calculations.
+- Text tests covering ASCII, Thai, mixed Thai/Latin, combining marks, Unicode supplementary characters, fallback behavior, line wrapping and stable measurement under a pinned test font/environment.
+- Display-list serialization/validation tests, including invalid opcodes/coordinates, clipping, maximum dimensions, malformed data and version compatibility.
+- Deterministic raster tests with golden pixel/frame comparisons for supported primitives; compare exact bytes only in a pinned environment and use documented tolerances only where the platform/font stack requires them.
+- Renderer lifecycle tests for resize, stale generation, process/service failure, descriptor transfer/closure, duplicate close, cancellation and cleanup after partial failure.
+- Android 16 Emulator validation on the exact final B5 SHA for font resolution, Thai text, viewport resize, scrolling, frame transport/readback and app/renderer lifecycle. Record image/API/ABI, test commands, workflow/run/job IDs and artifacts.
+- Keep physical-device-only N4/N6/N9 and actual-device rendering/readback cases OPEN / NOT RUN until B14 Final Integrated Acceptance.
+
+### 24.7 B5 exit criteria and required evidence
+
+B5 may close only when:
+1. The implementation remains within the approved B5 scope and consumes B4 contracts without changing B4 semantics or Core boundaries.
+2. Layout and geometry are deterministic and covered by the declared regression matrix.
+3. Thai/Unicode text measurement, fallback and line-break behavior are covered by reproducible tests.
+4. Display-list validation and bounded CPU raster output pass deterministic tests.
+5. Renderer frame/descriptor lifecycle and failure cleanup pass their tests.
+6. All required build, lint/static, unit, integration and Android 16 Emulator checks pass on the final compatible SHA.
+7. A B5 traceability matrix links each criterion to implementation, test and exact evidence.
+8. Reference-study findings, unresolved gaps, limitations and deferred physical-device gates are recorded.
+9. A detailed plan for B6 is prepared from B5's actual findings before B5 closeout; B6 implementation must not start before B5 is accepted and closed.
+
+No implementation, dependency addition, architecture change, new feature scope, release/signing change or physical-device artifact transfer is authorized merely by this plan.
