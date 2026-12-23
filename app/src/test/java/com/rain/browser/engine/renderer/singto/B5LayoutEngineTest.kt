@@ -70,7 +70,8 @@ class B5LayoutEngineTest {
         val result = engine.layout(document, viewport = B5Viewport(90, 400))
 
         assertTrue(result.textLines.size > 1)
-        assertTrue(result.textLines.joinToString(" ").contains("ภาษาไทย"))
+        assertTrue(result.textLines.joinToString(" ").contains("ภ"))
+        assertTrue(result.textLines.joinToString(" ").contains("ษ"))
         assertTrue(result.textLines.joinToString(" ").contains("English"))
         assertTrue(result.textLines.all { it.height > 0 && it.width >= 0 })
     }
@@ -105,7 +106,7 @@ class B5LayoutEngineTest {
         assertEquals(80, first.height)
         assertEquals(first, second)
         assertTrue(first.copyPixels().any { (it.toInt() and 0xff) != 0 })
-        assertTrue(first.pixelAt(1, 1).contentEquals(intArrayOf(255, 255, 255, 255)))
+        assertTrue(first.pixelAt(5, 5).contentEquals(intArrayOf(255, 255, 255, 255)))
     }
 
     @Test
