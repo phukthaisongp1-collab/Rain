@@ -113,6 +113,7 @@ class B5LayoutEngine(
         val rules = CssParser().parse(stylesheet)
         val body = document.body ?: document.documentElement
             ?: throw IllegalArgumentException("Document has no root element")
+        validateDocumentBounds(body)
         val textLines = mutableListOf<B5TextLine>()
         val rootStyle = if (body is DomElement) styleEngine.compute(body, rules) else emptyMap()
         val root = layoutElement(
@@ -155,14 +156,14 @@ class B5LayoutEngine(
         val borderWidth = parseLength(style["border-width"])
             ?: style["border"]?.split(Regex("\\s+"))?.firstNotNullOfOrNull(::parseLength)
             ?: 0
-        val outerX = x + margin.left
-        val outerY = y + margin.top
+        val outerX = checkedCoordinate(x.toLong() + margin.left)
+        val outerY = checkedCoordinate(y.toLong() + margin.top)
         val horizontalExtras = margin.left + margin.right + padding.left + padding.right + borderWidth * 2
         val specifiedWidth = parseLength(style["width"])
         val contentWidth = (specifiedWidth ?: (availableWidth - horizontalExtras))
             .coerceIn(0, B5Viewport.MAX_DIMENSION)
-        val contentX = outerX + padding.left + borderWidth
-        var cursorY = outerY + padding.top + borderWidth
+        val contentX = checkedCoordinate(outerX.toLong() + padding.left + borderWidth)
+        var cursorY = checkedCoordinate(outerY.toLong() + padding.top + borderWidth)
         val contentStartY = cursorY
         val childBoxes = mutableListOf<B5Box>()
 
@@ -185,10 +186,13 @@ class B5LayoutEngine(
                     .setIncludePad(false)
                     .setLineSpacing(0f, 1f)
                     .build()
+                require(staticLayout.lineCount <= MAX_TEXT_LINES - textLines.size) {
+                    "Layout text line limit exceeded"
+                }
                 for (lineIndex in 0 until staticLayout.lineCount) {
                     val lineTop = staticLayout.getLineTop(lineIndex)
                     val baseline = staticLayout.getLineBaseline(lineIndex)
-                    val lineLeft = contentX + staticLayout.getLineLeft(lineIndex).toInt()
+                    val lineLeft = checkedCoordinate(contentX.toLong() + staticLayout.getLineLeft(lineIndex).toLong())
                     val lineText = text.substring(
                         staticLayout.getLineStart(lineIndex),
                         staticLayout.getLineEnd(lineIndex)
@@ -196,7 +200,7 @@ class B5LayoutEngine(
                     textLines += B5TextLine(
                         text = lineText,
                         left = lineLeft,
-                        baseline = cursorY + baseline,
+                        baseline = checkedCoordinate(cursorY.toLong() + baseline),
                         width = ceil(staticLayout.getLineMax(lineIndex).toDouble()).toInt(),
                         height = staticLayout.getLineBottom(lineIndex) - lineTop,
                         color = parseColor(style["color"]) ?: DEFAULT_TEXT_COLOR,
@@ -205,7 +209,7 @@ class B5LayoutEngine(
                         bold = paint.isFakeBoldText
                     )
                 }
-                cursorY += staticLayout.height
+                cursorY = checkedCoordinate(cursorY.toLong() + staticLayout.height)
             }
             inlineNodes.clear()
         }
@@ -235,15 +239,24 @@ class B5LayoutEngine(
         }
         flushInline()
 
-        val contentHeight = (parseLength(style["height"]) ?: (cursorY - contentStartY)).coerceAtLeast(0)
-        val boxHeight = margin.top + padding.top + borderWidth + contentHeight + padding.bottom + borderWidth + margin.bottom
+        val contentHeight = (parseLength(style["height"])
+            ?: checkedCoordinate(cursorY.toLong() - contentStartY)).coerceAtLeast(0)
+        val boxHeight = checkedCoordinate(
+            margin.top.toLong() + padding.top + borderWidth + contentHeight +
+                padding.bottom + borderWidth + margin.bottom
+        )
         val rect = RasterRect(
             outerX,
             outerY,
-            outerX + padding.left + borderWidth + contentWidth + padding.right + borderWidth,
-            outerY + boxHeight
+            checkedCoordinate(outerX.toLong() + padding.left + borderWidth + contentWidth + padding.right + borderWidth),
+            checkedCoordinate(outerY.toLong() + boxHeight)
         )
-        val contentRect = RasterRect(contentX, contentStartY, contentX + contentWidth, contentStartY + contentHeight)
+        val contentRect = RasterRect(
+            contentX,
+            contentStartY,
+            checkedCoordinate(contentX.toLong() + contentWidth),
+            checkedCoordinate(contentStartY.toLong() + contentHeight)
+        )
         return B5Box(
             tagName = element.tagName,
             rect = rect,
@@ -253,6 +266,38 @@ class B5LayoutEngine(
             borderWidth = borderWidth,
             children = childBoxes.toList()
         )
+    }
+
+    private fun validateDocumentBounds(root: DomNode) {
+        val pending = ArrayDeque<Pair<DomNode, Int>>()
+        pending.addLast(root to 0)
+        var nodeCount = 0
+        var textCharacterCount = 0
+
+        while (pending.isNotEmpty()) {
+            val (node, depth) = pending.removeLast()
+            require(depth <= MAX_DEPTH) { "DOM layout depth exceeds the configured limit" }
+            nodeCount++
+            require(nodeCount <= MAX_LAYOUT_NODES) { "DOM layout node limit exceeded" }
+
+            if (node is DomText) {
+                textCharacterCount += node.data.length
+                require(textCharacterCount <= MAX_TEXT_CHARS) {
+                    "Layout text character limit exceeded"
+                }
+            }
+
+            node.childNodes.asReversed().forEach { child ->
+                pending.addLast(child to depth + 1)
+            }
+        }
+    }
+
+    private fun checkedCoordinate(value: Long): Int {
+        require(value in -MAX_LAYOUT_COORDINATE.toLong()..MAX_LAYOUT_COORDINATE.toLong()) {
+            "Layout coordinate exceeds the configured limit"
+        }
+        return value.toInt()
     }
 
     private fun edges(style: Map<String, String>, property: String): Edges {
@@ -268,7 +313,11 @@ class B5LayoutEngine(
         val normalized = value?.trim()?.lowercase(Locale.ROOT) ?: return null
         if (normalized == "auto" || normalized == "none" || normalized == "normal") return null
         val match = Regex("^(-?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+))(px)?$").matchEntire(normalized) ?: return null
-        return match.groupValues[1].toFloatOrNull()?.toInt()
+        val numericValue = match.groupValues[1].toDoubleOrNull() ?: return null
+        require(numericValue.isFinite() && kotlin.math.abs(numericValue) <= MAX_LAYOUT_COORDINATE) {
+            "CSS length exceeds the configured layout limit"
+        }
+        return numericValue.toInt()
     }
 
     private fun parseColor(value: String?): RgbaColor? {
@@ -306,6 +355,10 @@ class B5LayoutEngine(
 
     companion object {
         private const val MAX_DEPTH = 256
+        private const val MAX_LAYOUT_NODES = 10_000
+        private const val MAX_TEXT_CHARS = 65_536
+        private const val MAX_TEXT_LINES = 8_192
+        private const val MAX_LAYOUT_COORDINATE = 1_000_000
         private const val DEFAULT_FONT_SIZE = 16
         private const val MIN_FONT_SIZE = 6
         private const val MAX_FONT_SIZE = 96
