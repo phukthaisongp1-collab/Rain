@@ -67,8 +67,8 @@ if [[ -n "$b5_perf_p95_ns" && "$b5_perf_p95_ns" -gt 100000000 ]]; then
   echo "B5 1080p text-rendering P95 exceeded the 100 ms first-paint budget" >&2
   baseline_suite_status=1
 fi
-b5_java_heap_delta_bytes=$(( \${b5_java_heap_peak_bytes:-0} - \${b5_java_heap_before_bytes:-0} ))
-b5_native_heap_delta_bytes=$(( \${b5_native_heap_peak_bytes:-0} - \${b5_native_heap_before_bytes:-0} ))
+b5_java_heap_delta_bytes=$(( ${b5_java_heap_peak_bytes:-0} - ${b5_java_heap_before_bytes:-0} ))
+b5_native_heap_delta_bytes=$(( ${b5_native_heap_peak_bytes:-0} - ${b5_native_heap_before_bytes:-0} ))
 if [[ "$b5_java_heap_delta_bytes" -gt 33554432 || "$b5_native_heap_delta_bytes" -gt 16777216 ]]; then
   echo "B5 1080p text-rendering heap delta exceeded the 32 MiB Java / 16 MiB native budget" >&2
   baseline_suite_status=1
@@ -82,8 +82,8 @@ if [[ -n "$max_frame_elapsed_ns" && "$max_frame_elapsed_ns" -gt 150000000 ]]; th
   echo "SINGTO 32 MiB frame exceeded the 150 ms processing budget" >&2
   baseline_suite_status=1
 fi
-max_frame_java_heap_delta_bytes=$(( \${max_frame_java_heap_peak_bytes:-0} - \${max_frame_java_heap_before_bytes:-0} ))
-max_frame_native_heap_delta_bytes=$(( \${max_frame_native_heap_peak_bytes:-0} - \${max_frame_native_heap_before_bytes:-0} ))
+max_frame_java_heap_delta_bytes=$(( ${max_frame_java_heap_peak_bytes:-0} - ${max_frame_java_heap_before_bytes:-0} ))
+max_frame_native_heap_delta_bytes=$(( ${max_frame_native_heap_peak_bytes:-0} - ${max_frame_native_heap_before_bytes:-0} ))
 if [[ "$max_frame_java_heap_delta_bytes" -gt 41943040 || "$max_frame_native_heap_delta_bytes" -gt 16777216 ]]; then
   echo "SINGTO 32 MiB frame heap delta exceeded the 40 MiB Java / 16 MiB native budget" >&2
   baseline_suite_status=1
