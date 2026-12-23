@@ -19,7 +19,7 @@ data class RendererDisplayListRequest(
  * Large pixel data is never placed in the Messenger payload.
  */
 object RendererDisplayListCodec {
-    const val MAX_COMMANDS = 256
+    const val MAX_COMMANDS = DisplayList.MAX_COMMANDS
 
     private const val HEADER_BYTES = 12
     private const val COMMAND_FILL_RECT = 1
