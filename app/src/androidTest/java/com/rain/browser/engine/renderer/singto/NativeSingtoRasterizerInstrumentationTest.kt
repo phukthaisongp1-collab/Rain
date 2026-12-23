@@ -1,5 +1,7 @@
 package com.rain.browser.engine.renderer.singto
 
+import android.os.SystemClock
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -95,6 +97,50 @@ class NativeSingtoRasterizerInstrumentationTest {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSingtoRuntime.create().nativeRasterize(oversizedFrame)
         }
+    }
+
+    @Test
+    fun nativeRuntimeAcceptsExactlyThirtyTwoMiBFrame() {
+        val frame = nativeRasterizer.rasterize(
+            width = 4096,
+            height = 2048,
+            displayList = DisplayList.Builder().build()
+        )
+
+        assertEquals(32L * 1024L * 1024L, frame.byteLength)
+        assertArrayEquals(intArrayOf(0, 0, 0, 0), frame.pixelAt(4095, 2047))
+    }
+
+    @Test
+    fun native512PixelGeometryLatencyStaysWithinSmokeBudget() {
+        val displayList = DisplayList.Builder()
+            .fillRect(RasterRect(0, 0, 512, 512), RgbaColor(20, 40, 60))
+            .fillRect(RasterRect(32, 32, 480, 480), RgbaColor(90, 100, 110, 128))
+            .setClip(RasterRect(64, 64, 448, 448))
+            .fillRect(RasterRect(0, 0, 512, 512), RgbaColor(180, 90, 30, 96))
+            .clearClip()
+            .build()
+
+        repeat(5) {
+            nativeRasterizer.rasterize(512, 512, displayList)
+        }
+
+        val samples = LongArray(30) {
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            nativeRasterizer.rasterize(512, 512, displayList)
+            SystemClock.elapsedRealtimeNanos() - startedAt
+        }.sorted()
+
+        val p50Nanos = samples[14]
+        val p95Nanos = samples[28]
+        Log.i(
+            "SingtoNativePerf",
+            "size=512x512;commands=5;iterations=30;p50_ns=$p50Nanos;p95_ns=$p95Nanos;budget_p95_ns=50000000"
+        )
+        assertTrue(
+            "512x512 native geometry p95 exceeded 50 ms: $p95Nanos ns",
+            p95Nanos <= 50_000_000L
+        )
     }
 
     @Test
