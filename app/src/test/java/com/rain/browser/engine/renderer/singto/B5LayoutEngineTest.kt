@@ -3,7 +3,6 @@ package com.rain.browser.engine.renderer.singto
 import android.text.TextPaint
 import com.rain.browser.engine.webplatform.HtmlParser
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +84,28 @@ class B5LayoutEngineTest {
         val displayList = engine.layout(document, stylesheet = "div { background-color: #ff0000; width: 80px; height: 30px; }", viewport = B5Viewport(100, 100)).toDisplayList()
 
         assertTrue(displayList.commands.any { it is RasterCommand.FillRect })
+    }
+
+    @Test
+    fun pageRendererComposesBackgroundAndTextIntoImmutableFrame() {
+        val document = HtmlParser().parse(
+            "<html><body><p>RAIN ภาษาไทย</p></body></html>"
+        )
+        val layout = engine.layout(
+            document,
+            stylesheet = "p { background-color: #ffffff; color: #000000; padding: 4px; }",
+            viewport = B5Viewport(240, 80)
+        )
+        val renderer = B5PageRenderer()
+
+        val first = renderer.render(layout)
+        val second = renderer.render(layout)
+
+        assertEquals(240, first.width)
+        assertEquals(80, first.height)
+        assertEquals(first, second)
+        assertTrue(first.copyPixels().any { (it.toInt() and 0xff) != 0 })
+        assertTrue(first.pixelAt(1, 1).contentEquals(intArrayOf(255, 255, 255, 255)))
     }
 
     @Test
