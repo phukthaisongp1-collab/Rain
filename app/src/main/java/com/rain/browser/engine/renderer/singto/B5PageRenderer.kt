@@ -37,7 +37,7 @@ class B5PageRenderer(
                 } else {
                     Typeface.create(family, typefaceStyle)
                 }
-                canvas.drawText(line.text, line.left.toFloat(), line.baseline.toFloat(), paint)
+                canvas.drawText(\n                    line.text,\n                    (line.left - layout.viewport.scrollX).toFloat(),\n                    (line.baseline - layout.viewport.scrollY).toFloat(),\n                    paint\n                )
             }
             return RasterFrame(
                 width = width,
