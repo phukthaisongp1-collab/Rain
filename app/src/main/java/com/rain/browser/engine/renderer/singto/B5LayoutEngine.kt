@@ -273,8 +273,8 @@ class B5LayoutEngine(
 
     private fun parseColor(value: String?): RgbaColor? {
         val rawValue = value?.trim()?.lowercase(Locale.ROOT) ?: return null
-        val raw = rawValue.split(Regex("\\s+")).firstOrNull { token ->
-            token.startsWith("#") || token in setOf("black", "white", "red", "green", "blue", "transparent")
+        val raw = rawValue.split(Regex("\\s+")).firstOrNull { colorPart ->
+            colorPart.startsWith("#") || colorPart in setOf("black", "white", "red", "green", "blue", "transparent")
         } ?: rawValue
         return when (raw) {
             "transparent" -> RgbaColor.TRANSPARENT
