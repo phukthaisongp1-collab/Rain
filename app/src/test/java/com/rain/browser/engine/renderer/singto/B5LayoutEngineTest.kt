@@ -3,6 +3,7 @@ package com.rain.browser.engine.renderer.singto
 import android.text.TextPaint
 import com.rain.browser.engine.webplatform.HtmlParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -144,6 +145,43 @@ class B5LayoutEngineTest {
         val unscrolledRect = (unscrolled.toDisplayList().commands.first() as RasterCommand.FillRect).rect
         val scrolledRect = (scrolled.toDisplayList().commands.first() as RasterCommand.FillRect).rect
         assertEquals(unscrolledRect.top - 12, scrolledRect.top)
+    }
+
+    @Test
+    fun layoutRejectsDocumentsExceedingNodeLimit() {
+        val markup = buildString {
+            append("<html><body>")
+            repeat(10_001) { append("<span>x</span>") }
+            append("</body></html>")
+        }
+        val document = HtmlParser().parse(markup)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, viewport = B5Viewport(240, 320))
+        }
+    }
+
+    @Test
+    fun layoutRejectsTextExceedingCharacterLimit() {
+        val text = "a".repeat(65_537)
+        val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, viewport = B5Viewport(240, 320))
+        }
+    }
+
+    @Test
+    fun layoutRejectsCssLengthsBeyondCoordinateLimit() {
+        val document = HtmlParser().parse("<html><body><p>bounded</p></body></html>")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(
+                document,
+                stylesheet = "p { height: 1000001px; }",
+                viewport = B5Viewport(240, 320)
+            )
+        }
     }
 
     @Test
