@@ -4,6 +4,7 @@ import android.graphics.Paint
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import com.rain.browser.engine.renderer.RendererFrameEnvelope
 import com.rain.browser.engine.webplatform.CssParser
 import com.rain.browser.engine.webplatform.CssStyleEngine
 import com.rain.browser.engine.webplatform.DomComment
@@ -30,6 +31,9 @@ data class B5Viewport(
     init {
         require(width in 1..MAX_DIMENSION) { "Viewport width is outside the supported range" }
         require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }
+        require(width.toLong() * height.toLong() * 4L <= RendererFrameEnvelope.MAX_FRAME_BYTES) {
+            "Viewport exceeds the Renderer frame byte limit"
+        }
         require(scrollX in 0..MAX_SCROLL_OFFSET) { "Viewport scrollX is outside the supported range" }
         require(scrollY in 0..MAX_SCROLL_OFFSET) { "Viewport scrollY is outside the supported range" }
         require(deviceScaleFactor.isFinite() && deviceScaleFactor in MIN_DEVICE_SCALE..MAX_DEVICE_SCALE) {
@@ -386,6 +390,7 @@ class B5LayoutEngine(
         pending.addLast(root to 0)
         var nodeCount = 0
         var textCharacterCount = 0
+        var attributeCharacterCount = 0L
 
         while (pending.isNotEmpty()) {
             val (node, depth) = pending.removeLast()
@@ -397,6 +402,30 @@ class B5LayoutEngine(
                 textCharacterCount += node.data.length
                 require(textCharacterCount <= MAX_TEXT_CHARS) {
                     "Layout text character limit exceeded"
+                }
+            }
+            if (node is DomComment) {
+                textCharacterCount += node.data.length
+                require(textCharacterCount <= MAX_TEXT_CHARS) {
+                    "Layout comment character limit exceeded"
+                }
+            }
+            if (node is DomElement) {
+                require(node.tagName.length <= MAX_TAG_NAME_LENGTH) {
+                    "DOM tag name exceeds the configured limit"
+                }
+                val attributes = node.attributeSnapshot()
+                require(attributes.size <= MAX_ATTRIBUTES_PER_NODE) {
+                    "DOM attribute count exceeds the configured limit"
+                }
+                attributes.forEach { (name, value) ->
+                    require(name.length in 1..MAX_ATTRIBUTE_NAME_LENGTH &&
+                        value.length <= MAX_ATTRIBUTE_VALUE_LENGTH
+                    ) { "DOM attribute exceeds the configured length limit" }
+                    attributeCharacterCount += name.length.toLong() + value.length.toLong()
+                    require(attributeCharacterCount <= MAX_ATTRIBUTE_CHARS) {
+                        "DOM attribute character limit exceeded"
+                    }
                 }
             }
 
@@ -477,6 +506,11 @@ class B5LayoutEngine(
         private const val MAX_DEPTH = 256
         private const val MAX_LAYOUT_NODES = 10_000
         private const val MAX_TEXT_CHARS = 65_536
+        private const val MAX_TAG_NAME_LENGTH = 128
+        private const val MAX_ATTRIBUTES_PER_NODE = 128
+        private const val MAX_ATTRIBUTE_NAME_LENGTH = 128
+        private const val MAX_ATTRIBUTE_VALUE_LENGTH = 4_096
+        private const val MAX_ATTRIBUTE_CHARS = 65_536L
         private const val MAX_TEXT_LINES = 8_192
         private const val MAX_LAYOUT_COORDINATE = 1_000_000
         private const val DEFAULT_FONT_SIZE = 16
