@@ -121,11 +121,13 @@ class B5LayoutEngine(
         viewport: B5Viewport
     ): B5LayoutResult {
         val rules = CssParser().parse(stylesheet)
-        val body = document.body ?: document.documentElement
+        val sourceRoot = document.body ?: document.documentElement
             ?: throw IllegalArgumentException("Document has no root element")
-        validateDocumentBounds(body)
+        validateDocumentBounds(sourceRoot)
+        // Layout consumes a detached immutable-by-convention snapshot, never the live B4 DOM.
+        val body = snapshotElement(sourceRoot)
         val textLines = mutableListOf<B5TextLine>()
-        val rootStyle = if (body is DomElement) styleEngine.compute(body, rules) else emptyMap()
+        val rootStyle = styleEngine.compute(body, rules)
         val root = layoutElement(
             element = body,
             style = rootStyle,
@@ -279,6 +281,21 @@ class B5LayoutEngine(
             marginBottom = margin.bottom,
             children = childBoxes.toList()
         )
+    }
+
+    private fun snapshotElement(source: DomElement): DomElement {
+        val snapshot = DomElement(source.tagName)
+        source.attributeSnapshot().forEach { (name, value) -> snapshot.setAttribute(name, value) }
+        source.childNodes.forEach { child ->
+            val copied = when (child) {
+                is DomElement -> snapshotElement(child)
+                is DomText -> DomText(child.data)
+                is DomComment -> DomComment(child.data)
+                else -> throw IllegalArgumentException("Unsupported DOM node in B5 snapshot")
+            }
+            snapshot.appendChild(copied)
+        }
+        return snapshot
     }
 
     private fun validateDocumentBounds(root: DomNode) {
