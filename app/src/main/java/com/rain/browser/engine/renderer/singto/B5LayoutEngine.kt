@@ -16,17 +16,28 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /** Device-pixel viewport used by the first bounded SINGTO layout profile. */
-data class B5Viewport(val width: Int, val height: Int, val scrollX: Int = 0, val scrollY: Int = 0) {
+data class B5Viewport(
+    val width: Int,
+    val height: Int,
+    val scrollX: Int = 0,
+    val scrollY: Int = 0,
+    val deviceScaleFactor: Float = 1.0f
+) {
     init {
         require(width in 1..MAX_DIMENSION) { "Viewport width is outside the supported range" }
         require(height in 1..MAX_DIMENSION) { "Viewport height is outside the supported range" }
         require(scrollX in 0..MAX_SCROLL_OFFSET) { "Viewport scrollX is outside the supported range" }
         require(scrollY in 0..MAX_SCROLL_OFFSET) { "Viewport scrollY is outside the supported range" }
+        require(deviceScaleFactor.isFinite() && deviceScaleFactor in MIN_DEVICE_SCALE..MAX_DEVICE_SCALE) {
+            "Viewport deviceScaleFactor is outside the supported range"
+        }
     }
 
     companion object {
         const val MAX_DIMENSION = 4096
         const val MAX_SCROLL_OFFSET = 1_000_000
+        const val MIN_DEVICE_SCALE = 0.5f
+        const val MAX_DEVICE_SCALE = 4.0f
     }
 }
 
@@ -61,9 +72,12 @@ data class B5LayoutResult(
 ) {
     fun toDisplayList(): DisplayList {
         val builder = DisplayList.Builder()
+        fun toDevice(value: Int): Int = (value * viewport.deviceScaleFactor).toInt()
         fun offset(rect: RasterRect) = RasterRect(
-            rect.left - viewport.scrollX, rect.top - viewport.scrollY,
-            rect.right - viewport.scrollX, rect.bottom - viewport.scrollY
+            toDevice(rect.left - viewport.scrollX),
+            toDevice(rect.top - viewport.scrollY),
+            toDevice(rect.right - viewport.scrollX),
+            toDevice(rect.bottom - viewport.scrollY)
         )
         fun append(box: B5Box) {
             box.backgroundColor?.let {
@@ -133,7 +147,7 @@ class B5LayoutEngine(
             style = rootStyle,
             x = 0,
             y = 0,
-            availableWidth = viewport.width,
+            availableWidth = (viewport.width / viewport.deviceScaleFactor).toInt().coerceAtLeast(1),
             textLines = textLines,
             depth = 0,
             rules = rules
@@ -143,7 +157,7 @@ class B5LayoutEngine(
             root = root,
             textLines = textLines.toList(),
             contentHeight = max(
-                viewport.height,
+                (viewport.height / viewport.deviceScaleFactor).toInt().coerceAtLeast(1),
                 checkedDocumentExtent(root.rect.bottom.toLong() + root.marginBottom)
             )
         )
