@@ -80,6 +80,58 @@ class NativeSingtoRasterizerInstrumentationTest {
     }
 
     @Test
+    fun b5TextLineClippingDoesNotLeakIntoFollowingLines() {
+        val viewport = B5Viewport(width = 128, height = 96)
+        val root = B5Box(
+            tagName = "body",
+            rect = RasterRect(0, 0, 128, 96),
+            contentRect = RasterRect(0, 0, 128, 96),
+            backgroundColor = RgbaColor(255, 255, 255),
+            borderColor = null,
+            borderWidth = 0
+        )
+        val layout = B5LayoutResult(
+            viewport = viewport,
+            root = root,
+            textLines = listOf(
+                B5TextLine(
+                    text = "CLIP",
+                    left = 4,
+                    baseline = 28,
+                    width = 80,
+                    height = 22,
+                    color = RgbaColor(0, 0, 0),
+                    textSizePx = 18f,
+                    typefaceName = "sans-serif",
+                    bold = false,
+                    clipRect = RasterRect(4, 10, 25, 30)
+                ),
+                B5TextLine(
+                    text = "RAIN",
+                    left = 8,
+                    baseline = 72,
+                    width = 80,
+                    height = 22,
+                    color = RgbaColor(0, 0, 0),
+                    textSizePx = 18f,
+                    typefaceName = "sans-serif",
+                    bold = false
+                )
+            ),
+            contentHeight = 96
+        )
+
+        val frame = B5PageRenderer(nativeRasterizer).render(layout)
+        val followingLineIsVisible = (50 until 82).any { y ->
+            (8 until 100).any { x ->
+                val pixel = frame.pixelAt(x, y)
+                pixel[0] < 220 || pixel[1] < 220 || pixel[2] < 220
+            }
+        }
+        assertTrue("The first line clip leaked into the following text line", followingLineIsVisible)
+    }
+
+    @Test
     fun nativeRuntimeRejectsTruncatedAndUnknownCommands() {
         val runtime = NativeSingtoRuntime.create()
         assertThrows(IllegalArgumentException::class.java) {
