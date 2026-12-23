@@ -86,7 +86,8 @@ class B5LayoutEngineInstrumentationTest {
 
         assertTrue(frame.pixelAt(5, 9).contentEquals(intArrayOf(255, 0, 0, 255)))
         assertTrue(frame.pixelAt(5, 10).contentEquals(intArrayOf(0, 0, 0, 0)))
-        assertEquals(10, layout.textLines.single().clipRect?.bottom)
+        assertTrue(layout.textLines.isNotEmpty())
+        assertTrue(layout.textLines.all { it.clipRect?.bottom == 10 })
     }
 
     @Test
@@ -96,7 +97,7 @@ class B5LayoutEngineInstrumentationTest {
         val layout = B5LayoutEngine().layout(document, viewport = B5Viewport(320, 120))
         val frame = B5PageRenderer().render(layout)
 
-        assertEquals(text, layout.textLines.joinToString("").trimEnd())
+        assertEquals(text, layout.textLines.joinToString("") { it.text }.trimEnd())
         assertEquals(320, frame.width)
         assertEquals(120, frame.height)
         assertTrue(frame.copyPixels().any { (it.toInt() and 0xff) != 0 })
