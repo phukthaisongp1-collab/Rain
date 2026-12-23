@@ -205,6 +205,18 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun layoutRejectsStylesheetsExceedingCssRuleLimit() {
+        val document = HtmlParser().parse("<html><body><p>bounded</p></body></html>")
+        val stylesheet = buildString {
+            repeat(4097) { append("p { color: red; }") }
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.layout(document, stylesheet = stylesheet, viewport = B5Viewport(240, 320))
+        }
+    }
+
+    @Test
     fun viewportAndLayoutDepthAreBounded() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             B5Viewport(0, 100)
