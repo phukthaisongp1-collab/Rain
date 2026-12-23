@@ -9,9 +9,9 @@
 
 <escape>**กฎสำคัญ: ตั้งแต่ 22 ธันวาคม 2026 จนกว่าโครงการจะเสร็จสิ้น ให้พัฒนาและบันทึกงานบน `main` เท่านั้น**</escape> ห้ามสร้าง Branch ใหม่; งานจาก Branch/PR เดิมต้องผ่านการตรวจสอบเป็นรายรายการก่อนนำเฉพาะส่วนที่ยังจำเป็นและถูกต้องเข้ารวม `main` ดูกฎฉบับเต็มใน [02_DECISIONS.md](02_DECISIONS.md) §2.2
 
-## Current project checkpoint — 2026-12-21
+## Current project checkpoint — 2026-12-23
 
-**RAIN Browser development is ACTIVE.** B3 Engine & Android Runtime Foundation is closed; continue with B4 — Web Platform Foundation, using the current checkpoint in [09_STATUS.md](09_STATUS.md) §36 and [04_BROWSER.md](04_BROWSER.md) §23. The revised B4–B14 dependency order is canonical in [04_BROWSER.md](04_BROWSER.md) §7; completed B0–B3 remain closed and are not restarted. This is a continuation of the existing project, not a restart. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
+**RAIN Browser development is ACTIVE.** B0–B3 remain closed; B4 Web Platform Foundation has passed Phase Validation and is CLOSED. Continue with B5 — Layout & Rendering Foundation. The current closeout and resume point are recorded in [09_STATUS.md](09_STATUS.md) §37 and [04_BROWSER.md](04_BROWSER.md) §§23–24. The B4–B14 dependency order remains canonical in [04_BROWSER.md](04_BROWSER.md) §7; completed phases are not restarted. Apply the Owner-approved cadence in [02_DECISIONS.md](02_DECISIONS.md) §8.4 and [10_QUALITY.md](10_QUALITY.md) §20: complete each Phase implementation, run its required CI/test suites and Emulator validation before phase closeout, and defer physical-device validation to Final Integrated Acceptance. Physical evidence remains mandatory where specified and is not replaced by Emulator results.
 
 ## ข้อบังคับก่อนเริ่มงาน — ทุกผู้รับช่วงงาน
 
@@ -87,11 +87,12 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 - การเก็บกวาดรอบ 2026-12-12: แทนเนื้อหาเอกสารเก่า 227 ไฟล์ใน 59 branches (26 `docs/` branches และ 33 branches กลุ่มอื่น) ด้วย pointer ไปยัง Master Index บน main; รายชื่อและข้อยกเว้นอยู่ใน [09_STATUS.md](09_STATUS.md) ยังมี Branch ที่เปิด PR, mixed source/docs และ stale refs ตามข้อยกเว้นใน Status
 
 
-## Current checkpoint — 2026-12-22
+## Current checkpoint — 2026-12-23
 
 - **B3 Engine & Android Runtime Foundation: Phase Validation PASS / CLOSED** on source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df`; see [09_STATUS.md §32](09_STATUS.md) and [04_BROWSER.md §22](04_BROWSER.md).
-- **B4 Web Platform Foundation: IN PROGRESS / NOT ACCEPTED.** Owner-approved Support Profile v2 includes DOM EventTarget capture/at-target/bubble dispatch; Android Build #2147 and Signed Release Verification #87 both passed on source SHA `6e8766b`; the normal signed APK Actions artifact remains restricted and no GitHub Release was published. See [B4_FOUNDATION_PROFILE.md](../modules/browser/B4_FOUNDATION_PROFILE.md), [04_BROWSER.md §7](04_BROWSER.md) and [09_STATUS.md §36](09_STATUS.md).
+- **B4 Web Platform Foundation: Phase Validation PASS / CLOSED** on source/test commit `2877fe5b363edac9c91325bb0d19f207086b7baa`. Android Build Run #2172 and Signed Release Verification Run #95 passed. See [04_BROWSER.md §23](04_BROWSER.md), [09_STATUS.md §37](09_STATUS.md), and [10_QUALITY.md §20.7](10_QUALITY.md).
+- **Next phase: B5 Layout & Rendering Foundation — READY TO START**, with the bounded detailed plan in [04_BROWSER.md §24](04_BROWSER.md). No B5 implementation is claimed by this checkpoint.
 - Physical Native Gates N4/N6/N9 remain **OPEN / NOT RUN** and are deferred to B14 Final Integrated Acceptance. N5 (production SINGTO backend readiness) remains a separate B6 gate.
-- INSEE License/Provenance remains **BLOCKED for app integration, APK packaging, binary transfer or redistribution**. B3 CI ran only an ephemeral Emulator harness and uploaded non-binary evidence.
-- PR #124 and #116 are Closed / Not merged as superseded by main integration; their branches are preserved. No new branch was created.
-- Application ID, app version/versionCode, Keystore, Signing and Release workflow remain unchanged. No GitHub Release was published.
+- INSEE License/Provenance remains **BLOCKED for app integration, APK packaging, binary transfer or redistribution**. JavaScript execution remains disabled while this gate is blocked.
+- HLS/manifest child-resource enumeration remains DEFERRED; B11 does not implement it without separate Owner approval.
+- Application ID, app version/versionCode, Keystore, Signing and Release workflow remain unchanged. No GitHub Release was published; the signed Actions artifact remains restricted.
