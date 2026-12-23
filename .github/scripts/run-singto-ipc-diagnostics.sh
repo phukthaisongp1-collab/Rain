@@ -14,6 +14,19 @@ baseline_suite_status=$?
 cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/baseline-suite
 
+adb logcat -d -s SingtoNativePerf:I > app/build/n6-device-test/singto-native-perf.log
+native_perf_line=$(grep -E 'size=512x512;commands=5;iterations=50;p50_ns=[0-9]+;p95_ns=[0-9]+;budget_p95_ns=50000000' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
+native_perf_p50_ns=$(sed -n 's/.*p50_ns=\([0-9][0-9]*\).*/\1/p' <<< "$native_perf_line")
+native_perf_p95_ns=$(sed -n 's/.*p95_ns=\([0-9][0-9]*\).*/\1/p' <<< "$native_perf_line")
+if [[ -z "$native_perf_line" || -z "$native_perf_p50_ns" || -z "$native_perf_p95_ns" ]]; then
+  echo "Missing SINGTO native P50/P95 instrumentation metrics" >&2
+  baseline_suite_status=1
+fi
+if [[ -n "$native_perf_p95_ns" && "$native_perf_p95_ns" -gt 50000000 ]]; then
+  echo "SINGTO native geometry P95 exceeded the 50 ms smoke budget" >&2
+  baseline_suite_status=1
+fi
+
 ./gradlew --no-daemon --stacktrace \
   -PrainTestBuildType=n6Diagnostic \
   -PrainIpcDiagnostics=true \
@@ -52,6 +65,9 @@ printf 'baseline_suite_exit=%s\nbaseline_resize_30_cycles_exit=%s\nbaseline_clie
   "$baseline_frame_reads" "$baseline_frame_busy" "$baseline_releases" \
   "$delay_experiment_status" "$delay_frame_busy" "$delay_releases" \
   > app/build/n6-device-test/rain-ipc-diag-status.txt
+printf 'native_perf_p50_ns=%s\nnative_perf_p95_ns=%s\n' \
+  "$native_perf_p50_ns" "$native_perf_p95_ns" \
+  > app/build/n6-device-test/singto-native-perf-status.txt
 
 if [[ "$baseline_suite_status" -ne 0 || "$baseline_resize_status" -ne 0 || "$delay_experiment_status" -ne 0 ]]; then
   exit 1
