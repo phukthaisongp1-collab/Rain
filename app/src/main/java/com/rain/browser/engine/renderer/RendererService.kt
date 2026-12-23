@@ -12,6 +12,7 @@ import android.os.RemoteException
 import android.util.Log
 import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
+import com.rain.browser.engine.renderer.singto.NativeSingtoRasterizer
 import java.io.IOException
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -30,6 +31,7 @@ class RendererService : Service() {
         Thread(task, "rain-singto-renderer").apply { isDaemon = true }
     }
     private val frameTransport = RasterFramePfdTransport()
+    private val nativeRasterizer by lazy(LazyThreadSafetyMode.NONE) { NativeSingtoRasterizer() }
     private val renderInFlight = AtomicBoolean(false)
     private val cancelledRenderRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val pendingCancellationAcks = java.util.concurrent.ConcurrentHashMap<String, PendingCancellationAck>()
@@ -188,11 +190,21 @@ class RendererService : Service() {
         try {
             renderExecutor.execute {
                 try {
-                    val frame = CpuSoftwareRasterizer().rasterize(
-                        width = renderRequest.width,
-                        height = renderRequest.height,
-                        displayList = renderRequest.displayList
-                    )
+                    val frame = if (BuildConfig.RAIN_SINGTO_NATIVE_ENABLED) {
+                        nativeRasterizer.rasterize(
+                            width = renderRequest.width,
+                            height = renderRequest.height,
+                            displayList = renderRequest.displayList
+                        )
+                    } else {
+                        // Release remains on the explicitly non-production B5 reference backend
+                        // until native packaging receives its separate release authorization.
+                        CpuSoftwareRasterizer().rasterize(
+                            width = renderRequest.width,
+                            height = renderRequest.height,
+                            displayList = renderRequest.displayList
+                        )
+                    }
                     mainHandler.post {
                         if (cancelledRenderRequests.remove(source.correlationId)) {
                             releaseRenderInFlight(source, "render_cancelled") {

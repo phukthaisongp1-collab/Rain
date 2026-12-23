@@ -34,6 +34,7 @@ if (releaseTaskRequested) {
 android {
     namespace = "com.rain.browser"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
 
     testBuildType = providers.gradleProperty("rainTestBuildType").getOrElse("debug")
 
@@ -44,6 +45,11 @@ android {
         versionCode = 10
         versionName = "0.1.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
+        externalNativeBuild {
+            cmake { arguments += listOf("-DANDROID_STL=c++_static") }
+        }
+        buildConfigField("boolean", "RAIN_SINGTO_NATIVE_ENABLED", "false")
         buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", "false")
         buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "0L")
     }
@@ -61,6 +67,7 @@ android {
 
     buildTypes {
         getByName("debug") {
+            buildConfigField("boolean", "RAIN_SINGTO_NATIVE_ENABLED", "true")
             buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", ipcDiagnosticsEnabled.toString())
             buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "${ipcReleaseDelayMs}L")
         }
@@ -70,11 +77,13 @@ android {
             applicationIdSuffix = ".n6test"
             versionNameSuffix = "-n6"
             matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "RAIN_SINGTO_NATIVE_ENABLED", "true")
             buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", ipcDiagnosticsEnabled.toString())
             buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "${ipcReleaseDelayMs}L")
         }
 
         getByName("release") {
+            buildConfigField("boolean", "RAIN_SINGTO_NATIVE_ENABLED", "false")
             buildConfigField("boolean", "RAIN_IPC_DIAGNOSTICS", "false")
             buildConfigField("long", "RAIN_IPC_RELEASE_DELAY_MS", "0L")
             signingConfig = signingConfigs.getByName("release")
@@ -98,6 +107,19 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("**/libsingto_native.so")
     }
 }
 

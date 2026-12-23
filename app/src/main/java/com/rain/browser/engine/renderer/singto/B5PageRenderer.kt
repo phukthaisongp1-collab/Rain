@@ -13,7 +13,7 @@ import android.graphics.Typeface
  * painted by Android's system text stack, including platform font fallback for Thai and Unicode.
  */
 class B5PageRenderer(
-    private val rasterizer: CpuSoftwareRasterizer = CpuSoftwareRasterizer()
+    private val rasterizer: SingtoRasterizer = CpuSoftwareRasterizer()
 ) {
     fun render(layout: B5LayoutResult): RasterFrame {
         val width = layout.viewport.width

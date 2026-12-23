@@ -8,8 +8,8 @@ import java.io.OutputStream
  * The output byte order is premultiplied RGBA8888, sRGB channel space, tightly packed rows.
  * Alpha compositing uses integer arithmetic with round-to-nearest division by 255.
  */
-class CpuSoftwareRasterizer {
-    fun rasterize(
+class CpuSoftwareRasterizer : SingtoRasterizer {
+    override fun rasterize(
         width: Int,
         height: Int,
         displayList: DisplayList
