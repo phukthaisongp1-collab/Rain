@@ -323,6 +323,26 @@ class B5LayoutEngineTest {
     }
 
     @Test
+    fun layoutResultIsDetachedFromLaterDomMutations() {
+        val document = HtmlParser().parse("<html><body><p>original snapshot</p></body></html>")
+        val layout = engine.layout(document, viewport = B5Viewport(240, 120))
+
+        document.body!!.textContent = "mutated after layout"
+
+        assertEquals("original snapshot", layout.textLines.joinToString("") { it.text }.trim())
+    }
+
+    @Test
+    fun viewportRejectsInvalidDeviceScaleFactors() {
+        assertThrows(IllegalArgumentException::class.java) {
+            B5Viewport(100, 100, deviceScaleFactor = Float.NaN)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            B5Viewport(100, 100, deviceScaleFactor = 4.1f)
+        }
+    }
+
+    @Test
     fun viewportAndLayoutDepthAreBounded() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             B5Viewport(0, 100)
