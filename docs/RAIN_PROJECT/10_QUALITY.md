@@ -677,3 +677,44 @@ B3 Phase Validation Gate passed on exact main source commit `e5f8a2314ed30d357a2
 - Signed Release Verification: Run 50948357899 / Job 157281330451 — existing signed APK verification passed; no GitHub Release was published.
 
 The physical N4/N6/N9 tests remain OPEN / NOT RUN and deferred to B14 Final Integrated Acceptance. N5 remains a separate B6 production SINGTO backend gate. The INSEE License/Provenance audit remains BLOCKED for app integration, APK packaging, binary transfer and redistribution; no license gate is waived by CI success.
+
+
+### 20.7 B4 Web Platform Foundation Phase Validation closeout — 2026-12-23
+
+**Decision: B4 PHASE VALIDATION PASS / CLOSED** on exact source/test commit `2877fe5b363edac9c91325bb0d19f207086b7baa`.
+
+#### Requirement-to-evidence traceability
+
+| B4 Support Profile v2 area | Implementation / test evidence | Result |
+|---|---|---|
+| HTML tokenizer and bounded tree construction | Kotlin tokenizer/tree-builder regression suite; malformed/incomplete input, raw-text/RCDATA, void/non-void and self-closing slash semantics; Android WebView differential fixtures | PASS for declared subset |
+| DOM mutation, traversal and EventTarget | DOM unit suite; capture/at-target/bubble, propagation cancellation, listener mutation and lifecycle coverage; Android instrumentation | PASS |
+| CSS parser, selectors and cascade | CSS comments, selector parsing, specificity, cascade, inheritance and unsupported-rule regression suite | PASS for declared subset |
+| Task/microtask/timer scheduler | Ordering, nested microtasks, cancellation, bounded checkpoint and teardown tests | PASS |
+| Window/Console and resource contracts | Façade contract tests; unsafe scheme, stale generation, malformed/oversized metadata and sensitive-header rejection tests | PASS |
+| Android integration | Android 16 API 36 instrumentation, including 5 B4 instrumentation cases | PASS |
+| App install/launch smoke | Android 16 Emulator smoke; `SMOKE_RESULT=PASS`, stable process for 30 seconds | PASS |
+| Existing regression suite | 115 unit tests and 20 Android instrumentation tests | PASS |
+
+#### Exact CI evidence
+
+- Android Build Run [#2172 / 51095221264](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51095221264): job completed SUCCESS. Artifact inspection recorded 115/115 unit tests, 47/47 B4 unit tests, 20/20 Android instrumentation tests and 5/5 B4 instrumentation tests, with no failures/errors/skips.
+- Signed Release Verification Run [#95 / 51095221331](https://github.com/phukthaisongp1-collab/Rain/actions/runs/51095221331): signed APK build, signature and application identity/version checks passed. Release preparation/publication were skipped. The workflow's signed APK artifact remains restricted and was not downloaded or distributed.
+- Environment: Android 16 Emulator, API 36; WebView differential provider `com.google.android.webview` version `133.0.6943.137`.
+- Lint completed without failing the build and reported 33 warnings. The warnings remain recorded; this closeout does not waive or reduce lint policy and does not authorize unrelated cleanup.
+
+#### Reference-study evidence and limitations
+
+- Firefox archive SHA-256 `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`: decompiled GeckoView/runtime/session wrappers were inspected; the archive does not provide the complete native HTML parser/DOM source.
+- RAIN-Research archive SHA-256 `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`: inspected browser code is Android WebView-based, not an independent HTML engine.
+- Both are decompiled APK archives, not original Kotlin/Gradle projects or complete source/test repositories. Static inspection does not establish runtime behavior beyond the tested RAIN evidence. No decompiled code, assets, binaries or dependencies were copied.
+
+#### Deferred and separate acceptance gates
+
+- B5 owns layout, text shaping/font fallback, display-list generation and the rendering foundation; none is claimed complete by B4.
+- B6 Production SINGTO acceptance remains separate; CPU rasterization remains prototype/test backend until that gate passes.
+- INSEE License/Provenance remains BLOCKED for integration, packaging, binary transfer and redistribution; no JavaScript execution is enabled.
+- N4/N6/N9 physical-device tests remain OPEN / NOT RUN and deferred to B14.
+- B4 PASS does not imply full HTML-standard conformance, Firefox parity, website compatibility, production rendering, physical-device acceptance or Browser Product Acceptance.
+
+This record satisfies the Phase Validation evidence requirement for B4 only.
