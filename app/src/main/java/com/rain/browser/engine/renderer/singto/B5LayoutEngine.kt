@@ -62,7 +62,8 @@ data class B5LayoutResult(
         val builder = DisplayList.Builder()
         fun offset(rect: RasterRect) = RasterRect(
             rect.left - viewport.scrollX, rect.top - viewport.scrollY,
-            rect.right - viewport.scrollX, rect.bottom - viewport.scrollY\n        )
+            rect.right - viewport.scrollX, rect.bottom - viewport.scrollY
+        )
         fun append(box: B5Box) {
             box.backgroundColor?.let { builder.fillRect(offset(box.contentRect), it) }
             box.borderColor?.let { color ->
