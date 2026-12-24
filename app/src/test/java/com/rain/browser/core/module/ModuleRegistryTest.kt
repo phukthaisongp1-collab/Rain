@@ -38,6 +38,29 @@ class ModuleRegistryTest {
     }
 
     @Test
+    fun snapshotsModuleIdentityAtRegistration() {
+        var currentId = "stable-module-id"
+        val module = object : FeatureModule {
+            override val id: String
+                get() = currentId
+            override val nameResId = 0
+            override val iconResId = 0
+            override val entryPoints = emptyList<ModuleEntryPoint>()
+            override val outgoingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val incomingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val requirements = ModuleRequirements()
+        }
+        val registry = ModuleRegistry(emptySet())
+
+        assertEquals(ModuleRegistrationResult.Registered, registry.register(module))
+        currentId = "spoofed-module-id"
+
+        assertNotNull(registry.get("stable-module-id"))
+        assertEquals(null, registry.get("spoofed-module-id"))
+        assertEquals("stable-module-id", registry.get("stable-module-id")?.moduleId)
+    }
+
+    @Test
     fun disabledModuleDoesNotStartAndCanBeEnabledAgain() {
         val module = TestFeatureModule(id = "toggle")
         val registry = ModuleRegistry(emptySet())
