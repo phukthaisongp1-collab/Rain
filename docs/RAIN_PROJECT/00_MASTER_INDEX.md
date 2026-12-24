@@ -96,3 +96,12 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 - INSEE License/Provenance remains **BLOCKED for app integration, APK packaging, binary transfer or redistribution**. JavaScript execution remains disabled while this gate is blocked.
 - HLS/manifest child-resource enumeration remains DEFERRED; B11 does not implement it without separate Owner approval.
 - Application ID, app version/versionCode, Keystore, Signing and Release workflow remain unchanged. No GitHub Release was published; the signed Actions artifact remains restricted.
+
+ 
+## Reverse Engineering — governing development method
+
+RAIN adopts evidence-led Reverse Engineering of the two Owner-provided reference archives as the required method for Browser and dependent product modules. This means studying observable architecture, component boundaries, data/control flow, lifecycle, error handling, security and tests, then independently designing and implementing RAIN-owned components. It does **not** mean copying decompiled source, binaries, assets, branding or dependencies.
+
+The canonical method, per-Phase study matrix B0–B14, evidence template and rework decision rules are in [04_BROWSER.md §25](04_BROWSER.md) and the corresponding acceptance rules in [10_QUALITY.md §21](10_QUALITY.md). All module documents must be read together with those rules. The required references remain `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip`; each Phase must inspect the relevant subsystem in both archives, or record NOT FOUND / NOT VERIFIED with reasons.
+
+This methodology does not silently reopen completed Phases or declare existing work accepted under new criteria. A documented gap triggers an impact assessment and a proposed targeted rework/acceptance decision before implementation. Existing Owner constraints, module ownership, license/provenance gates, security rules, performance budgets and release boundaries remain unchanged.
