@@ -401,7 +401,7 @@ class ModuleMessageBus @Inject constructor(
             }
         }
         val globalByteLimit = activeRegistrations.sumOf { registration ->
-            registration.module.incomingMessageTypes.sumOf { type ->
+            registration.incomingMessageTypes.sumOf { type ->
                 (if (type == messageType) policy else deliveryPoliciesByType[type])
                     ?.maxPendingBytesPerReceiver?.toLong() ?: 0L
             }
