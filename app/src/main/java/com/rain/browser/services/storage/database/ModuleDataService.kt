@@ -6,6 +6,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
@@ -78,6 +79,7 @@ class ModuleDataService @Inject constructor(
             endpoint.ownerJob.join()
             this@coroutineScope.cancel()
         }
+        endpoint.ownerJob.ensureActive()
         try {
             block(moduleId)
         } finally {
