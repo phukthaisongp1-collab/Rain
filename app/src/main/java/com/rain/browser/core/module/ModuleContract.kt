@@ -51,8 +51,6 @@ interface ModuleMessage {
     /** Positive contract version; incompatible changes require a new major contract version. */
     val contractVersion: Int
 
-    val payloadSizeBytes: Int
-
     /**
      * The same delivery policy must be returned by every instance of a message type.
      */
