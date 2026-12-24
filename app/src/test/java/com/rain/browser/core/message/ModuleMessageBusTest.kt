@@ -70,6 +70,24 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun staleSenderEndpointCannotPublishAfterModuleRestart() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        assertTrue(registry.start("sender"))
+        val bus = ModuleMessageBus(registry)
+        val staleEndpoint = bus.forModule(registry.requireCurrentEndpoint("sender"))
+
+        assertTrue(registry.stop("sender"))
+        assertTrue(registry.start("sender"))
+
+        assertEquals(
+            MessagePublishResult.SenderUnavailable,
+            staleEndpoint.publish(TestMessage("stale")),
+        )
+        val currentEndpoint = bus.forModule(registry.requireCurrentEndpoint("sender"))
+        assertEquals(MessagePublishResult.Published, currentEndpoint.publish(TestMessage("current")))
+    }
+
+    @Test
     fun scopedEndpointRecordsCoreBoundSenderAsMessageOrigin() = runBlocking {
         val registry = registryWithReceivers(includeSecondReceiver = false)
         registry.start("sender")
