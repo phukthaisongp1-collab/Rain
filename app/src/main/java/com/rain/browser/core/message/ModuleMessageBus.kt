@@ -379,7 +379,7 @@ class ModuleMessageBus @Inject constructor(
                 if (eligible.isEmpty()) {
                     PublishAttempt.NO_RECEIVERS
                 } else {
-                    replacePendingForReceivers(messageType, eligible)
+                    replacePendingForReceivers(messageType, eligible, messageId)
                     if (hasCapacity(messageType, eligible, payload.sizeBytes, policy)) {
                         enqueue(messageId, messageType, payload, senderModuleId, eligible, policy, now)
                         PublishAttempt.PUBLISHED
@@ -500,10 +500,11 @@ class ModuleMessageBus @Inject constructor(
     private fun replacePendingForReceivers(
         messageType: KClass<out ModuleMessage>,
         receiverIds: Set<String>,
+        messageId: Long,
     ) {
         val current = pendingMessages.value
         val updated = current.mapNotNull { item ->
-            if (item.envelope.messageType != messageType) item
+            if (item.envelope.messageType != messageType || item.id >= messageId) item
             else {
                 val remaining = item.awaitingReceiverIds - receiverIds
                 if (remaining.isEmpty()) null else item.copy(awaitingReceiverIds = remaining)
