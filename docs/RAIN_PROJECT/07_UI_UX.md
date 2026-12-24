@@ -59,3 +59,10 @@ Neon visual implementation มีประวัติ merged ใน legacy app 
 - Homepage search behavior: PR #81 / H-02 specification
 - Chrome-like menu plan and research: legacy menu workstream
 - Device visual, touch, accessibility และ website rendering acceptance ต้องทดสอบแยกจาก source merge/CI
+
+ 
+## 8. Reverse Engineering study requirement for UI/UX
+
+UI/UX work must study the relevant Firefox and RAIN-Research screens and interaction paths in the supplied archives alongside this specification. Inspect navigation/state transitions, tab interactions, menus, address/search, settings, selection panels, dialogs, loading/error/empty states, accessibility semantics and Android integration. Record exact screen/resource/class paths and distinguish directly observed behavior from interpretation.
+
+Use findings to derive a RAIN-owned interaction and state specification, then validate with RAIN screenshots, UI tests, touch/keyboard/accessibility checks and localization tests. Do not copy Firefox or sample-app branding, logos, icons, proprietary visual assets, strings or exact product identity. Preserve the approved RAIN cyberpunk visual direction and product constraints. Follow the phase study matrix and evidence template in `04_BROWSER.md §25`.
