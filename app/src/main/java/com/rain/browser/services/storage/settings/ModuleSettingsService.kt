@@ -17,11 +17,16 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 interface ModuleSettingsStore {
     fun observeString(key: String): Flow<String?>
@@ -52,7 +57,7 @@ class ModuleSettingsService @Inject constructor(
     internal fun forModule(endpoint: ModuleCapabilityEndpoint): ModuleSettingsStore {
         val moduleId = moduleRegistry.requireCurrentModuleId(endpoint)
         val dataStore = stores.computeIfAbsent(moduleId, ::createDataStore)
-        return PreferencesModuleSettingsStore(dataStore)
+        return PreferencesModuleSettingsStore(dataStore, endpoint)
     }
 
     private fun createDataStore(moduleId: String): DataStore<Preferences> {
@@ -72,58 +77,88 @@ class ModuleSettingsService @Inject constructor(
         return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
-    private class PreferencesModuleSettingsStore(
+    private inner class PreferencesModuleSettingsStore(
         private val dataStore: DataStore<Preferences>,
+        private val endpoint: ModuleCapabilityEndpoint,
     ) : ModuleSettingsStore {
         override fun observeString(key: String): Flow<String?> {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = stringPreferencesKey(key)
-            return dataStore.data.map { preferences -> preferences[preferenceKey] }
+            return flow {
+                withModuleAccess(endpoint) {
+                    dataStore.data.map { preferences -> preferences[preferenceKey] }
+                        .collect { emit(it) }
+                }
+            }
         }
 
         override suspend fun getString(key: String): String? {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = stringPreferencesKey(key)
-            return dataStore.data.map { it[preferenceKey] }.first()
+            return withModuleAccess(endpoint) {
+                dataStore.data.map { it[preferenceKey] }.first()
+            }
         }
 
         override suspend fun putString(key: String, value: String) {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = stringPreferencesKey(key)
-            dataStore.edit { it[preferenceKey] = value }
+            withModuleAccess(endpoint) { dataStore.edit { it[preferenceKey] = value } }
         }
 
         override suspend fun getBoolean(key: String): Boolean? {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = booleanPreferencesKey(key)
-            return dataStore.data.map { it[preferenceKey] }.first()
+            return withModuleAccess(endpoint) {
+                dataStore.data.map { it[preferenceKey] }.first()
+            }
         }
 
         override suspend fun putBoolean(key: String, value: Boolean) {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = booleanPreferencesKey(key)
-            dataStore.edit { it[preferenceKey] = value }
+            withModuleAccess(endpoint) { dataStore.edit { it[preferenceKey] = value } }
         }
 
         override suspend fun getLong(key: String): Long? {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = longPreferencesKey(key)
-            return dataStore.data.map { it[preferenceKey] }.first()
+            return withModuleAccess(endpoint) {
+                dataStore.data.map { it[preferenceKey] }.first()
+            }
         }
 
         override suspend fun putLong(key: String, value: Long) {
             require(key.isNotBlank()) { "Setting key must not be blank." }
             val preferenceKey = longPreferencesKey(key)
-            dataStore.edit { it[preferenceKey] = value }
+            withModuleAccess(endpoint) { dataStore.edit { it[preferenceKey] = value } }
         }
 
         override suspend fun remove(key: String) {
             require(key.isNotBlank()) { "Setting key must not be blank." }
-            dataStore.edit { preferences ->
-                preferences.remove(stringPreferencesKey(key))
-                preferences.remove(booleanPreferencesKey(key))
-                preferences.remove(longPreferencesKey(key))
+            withModuleAccess(endpoint) {
+                dataStore.edit { preferences ->
+                    preferences.remove(stringPreferencesKey(key))
+                    preferences.remove(booleanPreferencesKey(key))
+                    preferences.remove(longPreferencesKey(key))
+                }
             }
+        }
+    }
+
+    private suspend fun <T> withModuleAccess(
+        endpoint: ModuleCapabilityEndpoint,
+        block: suspend () -> T,
+    ): T = coroutineScope {
+        moduleRegistry.requireCurrentModuleId(endpoint)
+        val lifecycleWatcher = launch {
+            endpoint.ownerJob.join()
+            this@coroutineScope.cancel()
+        }
+        try {
+            block()
+        } finally {
+            lifecycleWatcher.cancel()
         }
     }
 }
