@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import com.rain.browser.core.message.MessageDeliveryPolicy
 import com.rain.browser.core.message.ModuleMessageEndpoint
+import com.rain.browser.core.serialization.ModulePayloadCodec
 import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.services.storage.database.ModuleDataStore
 import com.rain.browser.services.storage.settings.ModuleSettingsStore
@@ -95,6 +96,13 @@ interface FeatureModule {
      * The default keeps message-free modules source-compatible.
      */
     val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract>
+        get() = emptyMap()
+
+    /**
+     * Feature-owned codecs for every declared message type. Core only invokes the bounded
+     * serialization mechanism and never interprets feature payload schemas.
+     */
+    val messageCodecs: Map<KClass<out ModuleMessage>, ModulePayloadCodec<out ModuleMessage>>
         get() = emptyMap()
 
     val requirements: ModuleRequirements
