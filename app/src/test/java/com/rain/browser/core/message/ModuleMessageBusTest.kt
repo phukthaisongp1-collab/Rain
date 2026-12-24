@@ -3,6 +3,7 @@ package com.rain.browser.core.message
 import com.rain.browser.core.module.FeatureModule
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
+import com.rain.browser.core.module.ModuleMessageContract
 import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleRequirements
 import kotlinx.coroutines.CompletableDeferred
@@ -367,6 +368,35 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun rejectsMessageInstanceWithUndeclaredContractVersion() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        assertEquals(
+            MessagePublishResult.InvalidContract,
+            bus.publish("sender", TestMessage("unsupported", contractVersion = 2)),
+        )
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun rejectsModuleRegistrationWhenMessageContractDeclarationIsMissing() {
+        val registry = ModuleRegistry(emptySet())
+        val module = object : FeatureModule {
+            override val id = "missing-contract"
+            override val nameResId = 0
+            override val iconResId = 0
+            override val entryPoints = emptyList<ModuleEntryPoint>()
+            override val outgoingMessageTypes = setOf(TestMessage::class)
+            override val incomingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val requirements = ModuleRequirements()
+        }
+
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.InvalidMessageContract,
+            registry.register(module),
+        )
+    }
+
+    @Test
     fun rejectsTwoMessageTypesClaimingTheSameContractIdentity() = runBlocking {
         val registry = ModuleRegistry(emptySet())
         registry.register(
@@ -466,6 +496,9 @@ class ModuleMessageBusTest {
         override val entryPoints: List<ModuleEntryPoint> = emptyList()
         override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = outgoing
         override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = incoming
+        override val messageContracts = (outgoing + incoming).associateWith {
+            ModuleMessageContract("rain.test.message", 1)
+        }
         override val requirements = ModuleRequirements()
     }
 
