@@ -1,7 +1,7 @@
 package com.rain.browser.services.storage.database
 
-import androidx.room.RoomDatabase
-import dagger.hilt.android.scopes.ViewModelScoped
+import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.module.ModuleRegistry
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -19,9 +19,10 @@ interface ModuleDataStore {
 @Singleton
 class ModuleDataService @Inject constructor(
     private val database: RainDatabase,
+    private val moduleRegistry: ModuleRegistry,
 ) {
-    internal fun forModule(moduleId: String): ModuleDataStore {
-        require(moduleId.isNotBlank()) { "Module ID must not be blank." }
+    internal fun forModule(endpoint: ModuleCapabilityEndpoint): ModuleDataStore {
+        val moduleId = moduleRegistry.requireCurrentModuleId(endpoint)
         return ScopedModuleDataStore(moduleId, database.moduleDataDao())
     }
 
