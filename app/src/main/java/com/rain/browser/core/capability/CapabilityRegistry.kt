@@ -500,11 +500,37 @@ class CapabilityRegistry @Inject constructor(
                                 CapabilityRetryDisposition.NEVER,
                                 "core.capability.invalid_provider_response",
                             )
-                            is PayloadSerializationResult.Success -> CapabilityResult.Success(
-                                correlationId = call.correlationId,
-                                providerGeneration = registration.generation,
-                                payload = decodedResponse.value,
-                            )
+                            is PayloadSerializationResult.Success -> {
+                                val finalGeneration = synchronized(lock) { registrations[key]?.generation }
+                                when {
+                                    !callerLifecycleJob.isActive -> failure(
+                                        call,
+                                        registration.generation,
+                                        CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                                        CapabilityRetryDisposition.AFTER_CONDITION,
+                                        "core.capability.caller_unavailable",
+                                    )
+                                    finalGeneration == null -> failure(
+                                        call,
+                                        registration.generation,
+                                        CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                                        CapabilityRetryDisposition.AFTER_CONDITION,
+                                        "core.capability.provider_unavailable",
+                                    )
+                                    finalGeneration != registration.generation -> failure(
+                                        call,
+                                        registration.generation,
+                                        CapabilityErrorCode.PROVIDER_REPLACED,
+                                        CapabilityRetryDisposition.AFTER_CONDITION,
+                                        "core.capability.provider_replaced",
+                                    )
+                                    else -> CapabilityResult.Success(
+                                        correlationId = call.correlationId,
+                                        providerGeneration = registration.generation,
+                                        payload = decodedResponse.value,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
