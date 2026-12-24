@@ -141,7 +141,9 @@ class ModuleRegistry @Inject constructor(
     @Synchronized
     fun start(moduleId: String): Boolean {
         val current = registrations[moduleId] ?: return false
-        if (!current.isEnabled || current.state == ModuleLifecycleState.FAILED) return false
+        if (!current.isEnabled || current.state == ModuleLifecycleState.FAILED ||
+            current.state == ModuleLifecycleState.STOPPING
+        ) return false
         if (current.state == ModuleLifecycleState.RUNNING) return true
 
         val endpoint = capabilityRegistry.beginOwnerLifecycle(moduleId)
@@ -151,8 +153,8 @@ class ModuleRegistry @Inject constructor(
             registrations[moduleId] = current.copy(state = ModuleLifecycleState.RUNNING)
             true
         } catch (exception: Exception) {
-            val cleanupFailure = runCatching { current.module.onStop() }.exceptionOrNull() as? Exception
             capabilityRegistry.endOwnerLifecycle(endpoint)
+            val cleanupFailure = runCatching { current.module.onStop() }.exceptionOrNull() as? Exception
             markFailed(moduleId, exception, cleanupFailure)
             false
         }
