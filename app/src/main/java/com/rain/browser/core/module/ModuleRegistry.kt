@@ -3,7 +3,6 @@ package com.rain.browser.core.module
 import com.rain.browser.core.capability.CapabilityRegistry
 import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.core.serialization.ModulePayloadCodec
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import java.util.Collections
 import javax.inject.Inject
@@ -184,10 +183,6 @@ class ModuleRegistry @Inject constructor(
             false
         }
     }
-
-    @Synchronized
-    internal fun lifecycleJob(moduleId: String): Job? =
-        capabilityEndpoints[moduleId]?.ownerJob?.takeIf { it.isActive }
 
     @Synchronized
     internal fun addModuleStopListener(listener: (String) -> Unit) {
