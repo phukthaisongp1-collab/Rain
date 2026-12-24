@@ -186,8 +186,10 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 
 - B0–B2: **COMPLETED** ตาม scope ที่ตรวจรับแล้ว ได้แก่ Product Direction/Baseline, Dual Reference Study และ Integrated System Architecture; ไม่ย้อนทำซ้ำจากการปรับ Roadmap
 - B3: **PHASE VALIDATION PASS / CLOSED** บน `main` source commit `e5f8a2314ed30d357a2c24066eac6ff345db49df` (ดู §22 และ `09_STATUS.md` §32); ไม่เปิด B3 ใหม่เพียงเพราะมีการจัดลำดับ B4–B14
-- B4: **IN PROGRESS / NOT ACCEPTED** ตาม Support Profile v2 และสถานะล่าสุดใน `09_STATUS.md` §36
-- B5–B14: **NOT STARTED** ตามลำดับใหม่ใน §7; งานเก่าหรือ prototype ที่เกี่ยวข้องต้อง map เป็น evidence/reuse candidate โดยไม่โอนสถานะ DONE อัตโนมัติ
+- B4: **PHASE VALIDATION PASS / CLOSED** บน exact source/test commit `2877fe5b363edac9c91325bb0d19f207086b7baa`; ดู §23 และ `10_QUALITY.md` §20.7
+- B5: **HISTORICAL PHASE VALIDATION PASS / CLOSED** บน exact source/test commit `acd5d92d47e05d2359808f357b2b9592e2441b86`; ดู §24.8 และ `10_QUALITY.md` §20.8. ผลนี้ไม่ปิด performance issue ที่ตรวจพบภายหลังใน B6 integration validation
+- B6: **ACTIVE / NOT ACCEPTED**. SINGTO CI #202 fails the B5 1080p text-rendering P95 gate (120.80 ms vs 100 ms); investigate `baseline_suite_exit=1` diagnostic mismatch. Other reported geometry, PFD/frame and heap budgets passed in that run. Do not reduce thresholds or mark B6 PASS.
+- B7–B14: **NOT STARTED**; retain the dependency order in §7. Existing code/prototypes must be mapped as evidence/reuse candidates and are not automatically accepted.
 - N4/N6/N9: **OPEN / NOT RUN**, physical-device tests deferred to B14 Final Integrated Acceptance; deferral is not PASS/waiver
 - N5: historical ARM64 build/feature-closure PASS เท่านั้น; production SINGTO backend acceptance is a B6 requirement and is not implied by historical N5 PASS
 - INSEE License/Provenance: **BLOCKED** for app integration, APK packaging, native binary transfer or redistribution; this restriction is independent of B3 PASS and remains a hard prerequisite for JavaScript-capable product acceptance
@@ -203,7 +205,7 @@ N-gate results เป็น historical snapshots ผูก exact commits/runs �
 4. **รักษา provenance และ boundaries:** ห้ามนำ decompiled code, assets, binaries หรือ dependencies จาก reference archives มาใช้; การ reuse ต้องสอดคล้องกับ architecture/security และได้รับอนุมัติตาม change-control
 5. **แยกผลตรวจรับกับหลักฐานประกอบ:** Phase ที่ปิดแล้วคงสถานะเดิม; evidence จาก prototype หรือ partial work ของ Phase อื่นใช้เป็นข้อมูลประกอบได้ แต่ต้องตรวจ acceptance ของ Phase เป้าหมายบน exact compatible commit ใหม่
 6. **ไม่ลบประวัติ:** เอกสาร/branch/PR เก่าที่ถูกแทนที่ให้ระบุ HISTORICAL/SUPERSEDED และเก็บหลักฐานที่จำเป็น ห้ามลบ branch, commit หรือเอกสารโดยไม่มีการตรวจและอนุมัติแยกต่างหาก
-7. **ดำเนินงานต่อจาก B4:** ใช้ §7 เป็นลำดับหลัก B4–B14 และ §11 เป็นกฎ progressive planning; ห้ามย้อนกลับไปเริ่ม B0
+7. **ดำเนินงานต่อจากสถานะจริง:** ใช้ §7 เป็นลำดับหลักและ §11 เป็นกฎ progressive planning; B6 เป็นจุดทำงานปัจจุบันตาม §25 และ §24.9 โดยไม่เริ่ม B0 ใหม่
 
 การเปลี่ยนแปลงนี้เป็นการปรับเอกสาร Roadmap และ phase mapping เท่านั้น ไม่อนุมัติการเปลี่ยน Source Code, dependencies, build files, manifest, AIDL/PFD contract, Core contracts หรือ workflow
 
