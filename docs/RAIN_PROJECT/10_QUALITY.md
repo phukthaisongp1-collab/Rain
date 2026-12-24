@@ -751,3 +751,34 @@ This record satisfies the Phase Validation evidence requirement for B4 only.
 B5 does not establish full CSS/browser compatibility, Firefox parity, Production SINGTO, physical-device acceptance or Browser Product Acceptance. The CPU rasterizer remains a prototype/test backend until B6. Child-specific inline styling is not independently rendered by the initial flattened inline text subset. Physical N4/N6/N9 acceptance remains OPEN / NOT RUN until B14. INSEE License/Provenance remains independently BLOCKED and JavaScript execution remains disabled.
 
 The detailed B6 Production Rendering & Native Readiness plan is recorded in [04_BROWSER.md §24.9](04_BROWSER.md). B6 is READY TO PLAN / NOT STARTED and must not begin before its entry decisions are approved.
+
+ 
+## 21. Reverse Engineering study and implementation acceptance — all applicable Phases
+
+### 21.1 Mandatory per-Phase study
+
+Reference study is not limited to B1. Every applicable Phase B0–B14 must inspect the corresponding subsystem in both `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip` before design decisions, revisit the references during implementation when questions arise, and use available observable fixtures during validation. Follow the per-Phase matrix in `04_BROWSER.md §25.3`.
+
+For each Phase report, require:
+1. archive identity/package/version and SHA-256 where available;
+2. exact paths/classes/methods/resources/native symbols inspected in each archive;
+3. component/ownership map and relevant state, data/control flow, lifecycle, errors/recovery and security behavior;
+4. comparison with current RAIN specification and implementation;
+5. observed facts separated from inference/hypothesis;
+6. finding disposition (STUDY ONLY / REIMPLEMENT / CANDIDATE FOR REVIEW / REJECTED / APPROVED FOR USE);
+7. evidence limitations and explicit NOT FOUND / NOT VERIFIED items;
+8. resulting RAIN design/implementation decision and requirement-to-test traceability.
+
+If the relevant archive is inaccessible or does not expose enough evidence, the dependent decision must be marked BLOCKED / NOT VERIFIED. Do not claim complete study based only on a general archive inventory or on findings from another Phase.
+
+### 21.2 Acceptance gate
+
+A Phase cannot close until its implementation and normal acceptance criteria pass **and** its required reference-study record is complete. Reference study does not replace implementation tests, differential fixtures, Emulator validation, physical-device gates, security review or performance gates. Static inspection cannot establish runtime correctness or compatibility.
+
+### 21.3 Rework decision for previously completed Phases
+
+A new reference finding does not automatically reopen a closed Phase. The report must identify the affected requirement, evidence, current RAIN path, impact and smallest corrective action. Classify the outcome as no change, documentation clarification, targeted rework, or architecture-level rework. If an earlier Phase must be reopened, preserve its original closeout and record the superseding decision, updated scope and new acceptance evidence. Obtain the Owner approval required by the existing change-control rules before changing architecture, Core contracts, dependencies, source reuse, security invariants or acceptance criteria.
+
+### 21.4 No quality or legal downgrade
+
+The Reverse Engineering method does not authorize source/dependency/asset/binary copying and does not relax license/provenance, security, performance, CI, Emulator, physical-device, Native Gate, signing or Release requirements. Do not lower budgets or remove tests to match a reference implementation. A reference pattern may be rejected where it conflicts with RAIN's approved constraints.
