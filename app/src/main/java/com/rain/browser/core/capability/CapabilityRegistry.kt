@@ -74,6 +74,7 @@ enum class CapabilityErrorCode {
     OPERATION_UNSUPPORTED,
     PROVIDER_UNAVAILABLE,
     PROVIDER_REPLACED,
+    PERMISSION_DENIED,
     INVALID_REQUEST,
     TIMEOUT,
     CANCELED,
@@ -113,7 +114,14 @@ sealed interface CapabilityResult<out Response : Any> {
 /** Implemented and owned by the feature that provides the capability. */
 interface CapabilityProvider<Request : Any, Response : Any> {
     val contract: CapabilityContract<Request, Response>
-    suspend fun invoke(call: CapabilityCall<Request>): Response
+
+    /** Provider-owned authorization; Core supplies a trusted caller identity. */
+    fun authorizeCaller(callerModuleId: String): Boolean = false
+
+    suspend fun invoke(
+        callerModuleId: String,
+        call: CapabilityCall<Request>,
+    ): Response
 }
 
 data class CapabilityDescriptor(
@@ -151,10 +159,19 @@ class CapabilityRegistry @Inject constructor() {
     internal fun beginOwnerLifecycle(ownerModuleId: String): ModuleCapabilityEndpoint {
         require(ownerModuleId.isNotBlank()) { "Owner module ID must not be blank." }
         val ownerJob = SupervisorJob()
-        val previous = synchronized(lock) {
-            ownerLifecycleJobs.put(ownerModuleId, ownerJob)
+        val cleanup = synchronized(lock) {
+            val previous = ownerLifecycleJobs.put(ownerModuleId, ownerJob)
+            val keys = if (previous == null) {
+                emptyList()
+            } else {
+                registrations.filterValues {
+                    it.ownerModuleId == ownerModuleId && it.ownerLifecycleJob === previous
+                }.keys.toList()
+            }
+            previous to keys.mapNotNull(registrations::remove)
         }
-        previous?.cancel()
+        cleanup.first?.cancel()
+        cleanup.second.forEach { it.ownerJob.cancel() }
         return ModuleCapabilityEndpoint(this, ownerModuleId, ownerJob)
     }
 
@@ -258,7 +275,9 @@ class CapabilityRegistry @Inject constructor() {
         }
     }
 
-    suspend fun <Request : Any, Response : Any> invoke(
+    internal suspend fun <Request : Any, Response : Any> invoke(
+        callerModuleId: String,
+        callerLifecycleJob: Job,
         contract: CapabilityContract<Request, Response>,
         call: CapabilityCall<Request>,
     ): CapabilityResult<Response> {
@@ -281,6 +300,13 @@ class CapabilityRegistry @Inject constructor() {
         if (call.cancellation.isCancelled) {
             return failure(call, null, CapabilityErrorCode.CANCELED,
                 CapabilityRetryDisposition.NEVER, "core.capability.canceled")
+        }
+        val callerIsActive = synchronized(lock) {
+            ownerLifecycleJobs[callerModuleId] === callerLifecycleJob
+        }
+        if (!callerIsActive || !callerLifecycleJob.isActive) {
+            return failure(call, null, CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                CapabilityRetryDisposition.AFTER_CONDITION, "core.capability.caller_unavailable")
         }
 
         val key = ContractKey(contract.contractId, contract.contractVersion)
@@ -308,8 +334,13 @@ class CapabilityRegistry @Inject constructor() {
 
         @Suppress("UNCHECKED_CAST")
         val provider = registration.provider as CapabilityProvider<Request, Response>
+        val authorized = runCatching { provider.authorizeCaller(callerModuleId) }.getOrDefault(false)
+        if (!authorized) {
+            return failure(call, registration.generation, CapabilityErrorCode.PERMISSION_DENIED,
+                CapabilityRetryDisposition.NEVER, "core.capability.permission_denied")
+        }
         val operation: Deferred<Response> = CoroutineScope(registration.ownerJob).async {
-            provider.invoke(call)
+            provider.invoke(callerModuleId, call)
         }
         val cancellationRegistration = call.cancellation.invokeOnCancel {
             operation.cancel(CancellationException("Capability call canceled"))
@@ -428,4 +459,9 @@ class ModuleCapabilityEndpoint internal constructor(
             contractVersion,
             expectedProviderGeneration,
         )
+
+    suspend fun <Request : Any, Response : Any> invoke(
+        contract: CapabilityContract<Request, Response>,
+        call: CapabilityCall<Request>,
+    ): CapabilityResult<Response> = registry.invoke(ownerModuleId, ownerJob, contract, call)
 }

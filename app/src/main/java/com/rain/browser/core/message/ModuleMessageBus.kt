@@ -5,6 +5,12 @@ import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.join
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
@@ -63,7 +69,9 @@ class ModuleMessageBus @Inject constructor(
     /** Creates a capability scoped to one registered module identity. */
     internal fun forModule(moduleId: String): ModuleMessageEndpoint {
         require(moduleRegistry.get(moduleId) != null) { "Module is not registered: " + moduleId }
-        return ModuleMessageEndpoint(this, moduleId)
+        val lifecycleJob = moduleRegistry.lifecycleJob(moduleId)
+            ?: throw IllegalStateException("Module is not running: " + moduleId)
+        return ModuleMessageEndpoint(this, moduleId, lifecycleJob)
     }
 
     internal suspend fun publish(
@@ -500,10 +508,25 @@ class ModuleMessageBus @Inject constructor(
 class ModuleMessageEndpoint internal constructor(
     private val bus: ModuleMessageBus,
     private val moduleId: String,
+    internal val lifecycleJob: Job,
 ) {
-    suspend fun publish(message: ModuleMessage): MessagePublishResult =
-        bus.publish(moduleId, message)
+    suspend fun publish(message: ModuleMessage): MessagePublishResult {
+        if (!lifecycleJob.isActive) return MessagePublishResult.SenderUnavailable
+        return bus.publish(moduleId, message)
+    }
 
-    fun <T : ModuleMessage> subscribe(messageType: KClass<T>): Flow<T> =
-        bus.subscribe(moduleId, messageType)
+    fun <T : ModuleMessage> subscribe(messageType: KClass<T>): Flow<T> = flow {
+        if (!lifecycleJob.isActive) return@flow
+        coroutineScope {
+            val lifecycleWatcher = launch {
+                lifecycleJob.join()
+                this@coroutineScope.cancel()
+            }
+            try {
+                bus.subscribe(moduleId, messageType).collect { message -> emit(message) }
+            } finally {
+                lifecycleWatcher.cancel()
+            }
+        }
+    }
 }

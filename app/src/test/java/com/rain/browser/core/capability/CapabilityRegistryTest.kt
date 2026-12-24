@@ -24,7 +24,7 @@ class CapabilityRegistryTest {
         val descriptor = registry.resolve(contract.contractId, contract.contractVersion)
         assertNotNull(descriptor)
 
-        val result = registry.invoke(contract, call("request"))
+        val result = owner.invoke(contract, call("request"))
         assertTrue(result is CapabilityResult.Success)
         result as CapabilityResult.Success
         assertEquals("response:request", result.payload)
@@ -41,10 +41,14 @@ class CapabilityRegistryTest {
             invoked = true
             "unexpected"
         })
-        val result = registry.invoke(contract, call("request").copy(contractVersion = 2))
+        val versionTwo = TestContract(contractVersion = 2)
+        val result = owner.invoke(
+            versionTwo,
+            call("request").copy(contractVersion = 2),
+        )
         assertTrue(result is CapabilityResult.Failure)
         result as CapabilityResult.Failure
-        assertEquals(CapabilityErrorCode.INVALID_REQUEST, result.error.code)
+        assertEquals(CapabilityErrorCode.CONTRACT_VERSION_UNSUPPORTED, result.error.code)
         assertFalse(invoked)
     }
 
@@ -78,7 +82,7 @@ class CapabilityRegistryTest {
             awaitCancellation()
         })
         val invocation = async {
-            registry.invoke(contract, call("request").copy(cancellation = cancellation))
+            owner.invoke(contract, call("request").copy(cancellation = cancellation))
         }
         started.await()
         cancellation.cancel()
@@ -98,7 +102,7 @@ class CapabilityRegistryTest {
             awaitCancellation()
         })
         val generation = registry.resolve(contract.contractId, contract.contractVersion)!!.providerGeneration
-        val invocation = async { registry.invoke(contract, call("request")) }
+        val invocation = async { owner.invoke(contract, call("request")) }
         oldStarted.await()
         assertEquals(
             CapabilityRegistrationResult.Replaced,
@@ -137,11 +141,29 @@ class CapabilityRegistryTest {
         owner.register(TestProvider(contract) {
             throw IllegalStateException("secret server response")
         })
-        val result = registry.invoke(contract, call("request"))
+        val result = owner.invoke(contract, call("request"))
         assertTrue(result is CapabilityResult.Failure)
         result as CapabilityResult.Failure
         assertEquals(CapabilityErrorCode.INTERNAL_FAILURE, result.error.code)
         assertFalse(result.error.safeMessageKey.contains("secret server response"))
+    }
+
+    @Test
+    fun rejectsCallerThatProviderDoesNotAuthorize() = runBlocking {
+        val registry = CapabilityRegistry()
+        val providerOwner = registry.beginOwnerLifecycle("test-owner")
+        val unauthorizedCaller = registry.beginOwnerLifecycle("other-module")
+        var invoked = false
+        providerOwner.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+
+        val result = unauthorizedCaller.invoke(contract, call("request"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.PERMISSION_DENIED, result.error.code)
+        assertFalse(invoked)
     }
 
     @Test
@@ -153,7 +175,7 @@ class CapabilityRegistryTest {
             invoked = true
             "unexpected"
         })
-        val result = registry.invoke(contract, call("request").copy(operationId = "unknown"))
+        val result = owner.invoke(contract, call("request").copy(operationId = "unknown"))
         assertTrue(result is CapabilityResult.Failure)
         result as CapabilityResult.Failure
         assertEquals(CapabilityErrorCode.OPERATION_UNSUPPORTED, result.error.code)
@@ -171,9 +193,10 @@ class CapabilityRegistryTest {
         payload = payload,
     )
 
-    private class TestContract : CapabilityContract<String, String> {
+    private class TestContract(
+        override val contractVersion: Int = 1,
+    ) : CapabilityContract<String, String> {
         override val contractId = "rain.test.echo"
-        override val contractVersion = 1
         override val requestType: KClass<String> = String::class
         override val responseType: KClass<String> = String::class
         override val supportedOperations = setOf("inspect")
@@ -183,6 +206,12 @@ class CapabilityRegistryTest {
         override val contract: CapabilityContract<String, String>,
         private val handler: suspend (CapabilityCall<String>) -> String,
     ) : CapabilityProvider<String, String> {
-        override suspend fun invoke(call: CapabilityCall<String>): String = handler(call)
+        override fun authorizeCaller(callerModuleId: String): Boolean =
+            callerModuleId == "test-owner"
+
+        override suspend fun invoke(
+            callerModuleId: String,
+            call: CapabilityCall<String>,
+        ): String = handler(call)
     }
 }

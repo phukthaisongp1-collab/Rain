@@ -43,7 +43,10 @@ class ModuleMessageBusTest {
 
     @Test
     fun scopedEndpointsBindSenderAndReceiverIdentity() = runBlocking {
-        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        registry.start("sender")
+        registry.start("receiver-a")
+        val bus = ModuleMessageBus(registry)
         val sender = bus.forModule("sender")
         val receiver = bus.forModule("receiver-a")
         val message = TestMessage("scoped")
@@ -53,6 +56,29 @@ class ModuleMessageBusTest {
         }
         assertEquals(MessagePublishResult.Published, sender.publish(message))
         assertEquals(message, pending.await())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun stoppingReceiverCancelsItsScopedSubscriptionAndRejectsFurtherPublish() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        registry.start("sender")
+        registry.start("receiver-a")
+        val bus = ModuleMessageBus(registry)
+        val sender = bus.forModule("sender")
+        val receiver = bus.forModule("receiver-a")
+        val collector = async(start = CoroutineStart.UNDISPATCHED) {
+            receiver.subscribe(TestMessage::class).collect { }
+        }
+
+        assertTrue(collector.isActive)
+        assertEquals(MessagePublishResult.Published, sender.publish(TestMessage("before-stop")))
+        registry.stop("receiver-a")
+        collector.cancelAndJoin()
+        assertEquals(
+            MessagePublishResult.SenderUnavailable,
+            receiver.publish(TestMessage("after-stop")),
+        )
         assertTrue(pendingMessages(bus).isEmpty())
     }
 

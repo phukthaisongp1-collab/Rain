@@ -2,6 +2,8 @@ package com.rain.browser.core.module
 
 import com.rain.browser.core.capability.CapabilityRegistry
 import com.rain.browser.core.capability.ModuleCapabilityEndpoint
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -117,6 +119,10 @@ class ModuleRegistry @Inject constructor(
             capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
         }
     }
+
+    @Synchronized
+    internal fun lifecycleJob(moduleId: String): Job? =
+        capabilityEndpoints[moduleId]?.ownerJob?.takeIf { it.isActive }
 
     @Synchronized
     fun get(moduleId: String): ModuleRegistration? = registrations[moduleId]
