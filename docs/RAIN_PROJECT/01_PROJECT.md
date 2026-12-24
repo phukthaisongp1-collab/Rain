@@ -121,3 +121,12 @@ Emulator validation เป็นข้อบังคับทุก Phase ต�
 หากไฟล์อ้างอิงไม่พร้อม, เนื้อหาไม่ครบ, หรือ subsystem ที่ต้องตรวจไม่สามารถยืนยันได้ ให้รายงาน `BLOCKED / NOT VERIFIED` พร้อมระบุสิ่งที่ขาด ห้ามแต่งผลการศึกษา ห้ามข้ามขั้นตอนโดยไม่แจ้ง Owner
 
 หลักฐาน onboarding ขั้นต่ำต้องบันทึกใน task handoff/report: เอกสารทั้ง 11 ฉบับที่อ่าน, current `main` commit, archive filename/checksum ที่ตรวจ, subsystem ที่ศึกษาใน reference ทั้งสอง, findings และข้อจำกัด, และเอกสาร/Spec/acceptance criteria ที่ใช้กับ task นั้น
+
+ 
+## 10. Reverse Engineering execution method — mandatory for every Phase
+
+Use the evidence-led Reverse Engineering method defined in `04_BROWSER.md §25` for every Browser and dependent module Phase B0–B14. Work sequence is: (1) read current canonical RAIN specifications and exact implementation; (2) inspect the corresponding subsystem in both reference archives; (3) map observed components, boundaries, state/data/control flow, lifecycle, failure paths, security and tests; (4) compare with RAIN and record gaps/trade-offs; (5) choose STUDY ONLY / REIMPLEMENT / CANDIDATE FOR REVIEW / REJECT; (6) implement only the approved RAIN design; (7) validate against RAIN acceptance criteria and differential/reference fixtures where available.
+
+Reference study is continuous, not a one-time B1 activity: study before design, during implementation when a subsystem question arises, and during validation when behavior needs comparison. Each Phase handoff must include file/class/method or native symbol paths from both archives, exact archive identity/checksum where available, observed facts versus hypotheses, evidence limitations, selected RAIN design and test traceability. If a path is absent or the APK/decompilation cannot prove behavior, record NOT FOUND / NOT VERIFIED; do not infer.
+
+This method changes the engineering workflow, not the product scope or technology decisions. It does not authorize source reuse, dependency import, binary transfer or branding reuse. Existing license/provenance and Owner approval gates remain mandatory. See `10_QUALITY.md §21`.
