@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeout
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -202,7 +203,7 @@ class CapabilityRegistry @Inject constructor() {
                 return CapabilityRegistrationResult.OwnerUnavailable
             }
             if (registrations.containsKey(key)) return CapabilityRegistrationResult.Duplicate
-            registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider)
+            registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider, contract)
         }
         return CapabilityRegistrationResult.Registered
     }
@@ -228,7 +229,7 @@ class CapabilityRegistry @Inject constructor() {
             ) {
                 return CapabilityRegistrationResult.GenerationMismatch
             }
-            registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider)
+            registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider, contract)
             current
         }
         previous.ownerJob.cancel()
@@ -269,7 +270,7 @@ class CapabilityRegistry @Inject constructor() {
                     contractId = key.contractId,
                     contractVersion = key.contractVersion,
                     providerGeneration = registration.generation,
-                    supportedOperations = registration.provider.contract.supportedOperations.toSet(),
+                    supportedOperations = registration.contract.supportedOperations,
                 )
             }
         }
@@ -292,10 +293,6 @@ class CapabilityRegistry @Inject constructor() {
         ) {
             return failure(call, null, CapabilityErrorCode.INVALID_REQUEST,
                 CapabilityRetryDisposition.NEVER, "core.capability.invalid_request")
-        }
-        if (call.operationId !in contract.supportedOperations) {
-            return failure(call, null, CapabilityErrorCode.OPERATION_UNSUPPORTED,
-                CapabilityRetryDisposition.NEVER, "core.capability.operation_unsupported")
         }
         if (call.cancellation.isCancelled) {
             return failure(call, null, CapabilityErrorCode.CANCELED,
@@ -324,6 +321,15 @@ class CapabilityRegistry @Inject constructor() {
                 if (sameIdExists) "core.capability.version_unsupported"
                 else "core.capability.provider_unavailable",
             )
+        }
+
+        if (!registration.contract.matches(contract)) {
+            return failure(call, registration.generation, CapabilityErrorCode.INVALID_REQUEST,
+                CapabilityRetryDisposition.NEVER, "core.capability.contract_mismatch")
+        }
+        if (call.operationId !in registration.contract.supportedOperations) {
+            return failure(call, registration.generation, CapabilityErrorCode.OPERATION_UNSUPPORTED,
+                CapabilityRetryDisposition.NEVER, "core.capability.operation_unsupported")
         }
 
         val remainingMillis = call.deadlineAtElapsedRealtimeMs - clockMillis()
@@ -395,10 +401,18 @@ class CapabilityRegistry @Inject constructor() {
         ownerModuleId: String,
         ownerLifecycleJob: Job,
         provider: CapabilityProvider<*, *>,
+        contract: CapabilityContract<*, *>,
     ) = RegisteredCapability(
         provider = provider,
         ownerModuleId = ownerModuleId,
         ownerLifecycleJob = ownerLifecycleJob,
+        contract = ContractSnapshot(
+            contractId = contract.contractId,
+            contractVersion = contract.contractVersion,
+            requestType = contract.requestType,
+            responseType = contract.responseType,
+            supportedOperations = Collections.unmodifiableSet(LinkedHashSet(contract.supportedOperations)),
+        ),
         generation = nextGeneration.incrementAndGet(),
         ownerJob = SupervisorJob(ownerLifecycleJob),
     )
@@ -423,10 +437,26 @@ class CapabilityRegistry @Inject constructor() {
 
     private data class ContractKey(val contractId: String, val contractVersion: Int)
 
+    private data class ContractSnapshot(
+        val contractId: String,
+        val contractVersion: Int,
+        val requestType: KClass<*>,
+        val responseType: KClass<*>,
+        val supportedOperations: Set<String>,
+    ) {
+        fun matches(contract: CapabilityContract<*, *>): Boolean =
+            contractId == contract.contractId &&
+                contractVersion == contract.contractVersion &&
+                requestType == contract.requestType &&
+                responseType == contract.responseType &&
+                supportedOperations == contract.supportedOperations
+    }
+
     private data class RegisteredCapability(
         val provider: CapabilityProvider<*, *>,
         val ownerModuleId: String,
         val ownerLifecycleJob: Job,
+        val contract: ContractSnapshot,
         val generation: Long,
         val ownerJob: Job,
     )
