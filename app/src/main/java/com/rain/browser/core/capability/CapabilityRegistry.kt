@@ -351,18 +351,36 @@ class CapabilityRegistry @Inject constructor() {
         val cancellationRegistration = call.cancellation.invokeOnCancel {
             operation.cancel(CancellationException("Capability call canceled"))
         }
+        val callerLifecycleRegistration = callerLifecycleJob.invokeOnCompletion {
+            operation.cancel(CancellationException("Caller module lifecycle ended"))
+        }
 
         return try {
             val response = withTimeout(remainingMillis) { operation.await() }
             val currentGeneration = synchronized(lock) { registrations[key]?.generation }
-            if (currentGeneration != registration.generation) {
-                failure(call, registration.generation, CapabilityErrorCode.PROVIDER_REPLACED,
-                    CapabilityRetryDisposition.AFTER_CONDITION, "core.capability.provider_replaced")
-            } else if (!contract.responseType.isInstance(response)) {
-                failure(call, registration.generation, CapabilityErrorCode.INTERNAL_FAILURE,
-                    CapabilityRetryDisposition.NEVER, "core.capability.invalid_provider_response")
-            } else {
-                CapabilityResult.Success(
+            when {
+                !callerLifecycleJob.isActive -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                    CapabilityRetryDisposition.AFTER_CONDITION,
+                    "core.capability.caller_unavailable",
+                )
+                currentGeneration != registration.generation -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.PROVIDER_REPLACED,
+                    CapabilityRetryDisposition.AFTER_CONDITION,
+                    "core.capability.provider_replaced",
+                )
+                !registration.contract.responseType.isInstance(response) -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.INTERNAL_FAILURE,
+                    CapabilityRetryDisposition.NEVER,
+                    "core.capability.invalid_provider_response",
+                )
+                else -> CapabilityResult.Success(
                     correlationId = call.correlationId,
                     providerGeneration = registration.generation,
                     payload = contract.responseType.java.cast(response),
@@ -375,18 +393,35 @@ class CapabilityRegistry @Inject constructor() {
         } catch (cancellation: CancellationException) {
             operation.cancel()
             if (!currentCoroutineContext().isActive) throw cancellation
-            if (call.cancellation.isCancelled) {
-                failure(call, registration.generation, CapabilityErrorCode.CANCELED,
-                    CapabilityRetryDisposition.NEVER, "core.capability.canceled")
-            } else {
-                failure(call, registration.generation, CapabilityErrorCode.PROVIDER_REPLACED,
-                    CapabilityRetryDisposition.AFTER_CONDITION, "core.capability.provider_replaced")
+            when {
+                call.cancellation.isCancelled -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.CANCELED,
+                    CapabilityRetryDisposition.NEVER,
+                    "core.capability.canceled",
+                )
+                !callerLifecycleJob.isActive -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                    CapabilityRetryDisposition.AFTER_CONDITION,
+                    "core.capability.caller_unavailable",
+                )
+                else -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.PROVIDER_REPLACED,
+                    CapabilityRetryDisposition.AFTER_CONDITION,
+                    "core.capability.provider_replaced",
+                )
             }
         } catch (exception: Exception) {
             failure(call, registration.generation, CapabilityErrorCode.INTERNAL_FAILURE,
                 CapabilityRetryDisposition.NEVER, "core.capability.internal_failure")
         } finally {
             cancellationRegistration.close()
+            callerLifecycleRegistration.dispose()
             if (!operation.isCompleted) operation.cancel()
         }
     }
