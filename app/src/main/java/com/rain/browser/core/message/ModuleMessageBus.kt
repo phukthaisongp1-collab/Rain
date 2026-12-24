@@ -86,7 +86,14 @@ class ModuleMessageBus @Inject constructor(
             return MessagePublishResult.MessageTypeNotDeclared
         }
 
-        if (message.contractId.isBlank() || message.contractVersion <= 0) {
+        val declaredContract = sender.module.messageContracts[message::class]
+            ?: return MessagePublishResult.InvalidContract
+        if (
+            declaredContract.contractId != message.contractId ||
+            declaredContract.contractVersion != message.contractVersion ||
+            message.contractId.isBlank() ||
+            message.contractVersion <= 0
+        ) {
             return MessagePublishResult.InvalidContract
         }
         val contractKey = MessageContractKey(message.contractId, message.contractVersion)
@@ -126,7 +133,11 @@ class ModuleMessageBus @Inject constructor(
             .asSequence()
             .filter { registration ->
                 isAvailable(registration.isEnabled, registration.state) &&
-                    message::class in registration.module.incomingMessageTypes
+                    message::class in registration.module.incomingMessageTypes &&
+                    registration.module.messageContracts[message::class]?.let { contract ->
+                        contract.contractId == message.contractId &&
+                            contract.contractVersion == message.contractVersion
+                    } == true
             }
             .map { registration -> registration.module.id }
             .toSet()
