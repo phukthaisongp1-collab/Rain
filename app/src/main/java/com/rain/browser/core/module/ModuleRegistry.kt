@@ -123,7 +123,7 @@ class ModuleRegistry @Inject constructor(
     @Synchronized
     fun setEnabled(moduleId: String, enabled: Boolean): Boolean {
         val current = registrations[moduleId] ?: return false
-        if (current.state == ModuleLifecycleState.FAILED) return false
+        if (current.state == ModuleLifecycleState.FAILED || current.state == ModuleLifecycleState.STOPPING) return false
         if (current.isEnabled == enabled) return true
 
         if (!enabled && current.state == ModuleLifecycleState.RUNNING && !stop(moduleId)) {
