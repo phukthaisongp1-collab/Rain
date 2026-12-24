@@ -1,0 +1,161 @@
+package com.rain.browser.core.capability
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.reflect.KClass
+
+class CapabilityRegistryTest {
+    private val contract = TestContract()
+
+    @Test
+    fun resolvesAndInvokesProviderWithCorrelationAndGeneration() = runBlocking {
+        val registry = CapabilityRegistry()
+        val provider = TestProvider(contract) { call -> "response:" + call.payload }
+
+        assertEquals(CapabilityRegistrationResult.Registered, registry.register(provider))
+        val descriptor = registry.resolve(contract.contractId, contract.contractVersion)
+        assertNotNull(descriptor)
+
+        val result = registry.invoke(contract, call("request"))
+        assertTrue(result is CapabilityResult.Success)
+        result as CapabilityResult.Success
+        assertEquals("response:request", result.payload)
+        assertEquals("correlation-1", result.correlationId)
+        assertEquals(descriptor!!.providerGeneration, result.providerGeneration)
+    }
+
+    @Test
+    fun rejectsUnsupportedContractVersionBeforeProviderInvocation() = runBlocking {
+        val registry = CapabilityRegistry()
+        var invoked = false
+        registry.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+        val result = registry.invoke(contract, call("request").copy(contractVersion = 2))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INVALID_REQUEST, result.error.code)
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun rejectsExpiredDeadlineWithoutInvokingProvider() = runBlocking {
+        val registry = CapabilityRegistry()
+        var invoked = false
+        registry.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+        val result = registry.invoke(
+            contract,
+            call("request").copy(deadlineAtElapsedRealtimeMs = 0L),
+        )
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.TIMEOUT, result.error.code)
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun explicitCancellationStopsInFlightProvider() = runBlocking {
+        val registry = CapabilityRegistry()
+        val started = CompletableDeferred<Unit>()
+        val cancellation = CapabilityCancellation()
+        registry.register(TestProvider(contract) {
+            started.complete(Unit)
+            awaitCancellation()
+        })
+        val invocation = async {
+            registry.invoke(contract, call("request").copy(cancellation = cancellation))
+        }
+        started.await()
+        cancellation.cancel()
+        val result = invocation.await()
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.CANCELED, result.error.code)
+    }
+
+    @Test
+    fun providerReplacementCancelsOldGeneration() = runBlocking {
+        val registry = CapabilityRegistry()
+        val oldStarted = CompletableDeferred<Unit>()
+        registry.register(TestProvider(contract) {
+            oldStarted.complete(Unit)
+            awaitCancellation()
+        })
+        val generation = registry.resolve(contract.contractId, contract.contractVersion)!!.providerGeneration
+        val invocation = async { registry.invoke(contract, call("request")) }
+        oldStarted.await()
+        assertEquals(
+            CapabilityRegistrationResult.Replaced,
+            registry.replace(TestProvider(contract) { "new-response" }, generation),
+        )
+        val result = invocation.await()
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.PROVIDER_REPLACED, result.error.code)
+    }
+
+    @Test
+    fun providerExceptionsAreSanitized() = runBlocking {
+        val registry = CapabilityRegistry()
+        registry.register(TestProvider(contract) {
+            throw IllegalStateException("secret server response")
+        })
+        val result = registry.invoke(contract, call("request"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INTERNAL_FAILURE, result.error.code)
+        assertFalse(result.error.safeMessageKey.contains("secret server response"))
+    }
+
+    @Test
+    fun rejectsUnsupportedOperation() = runBlocking {
+        val registry = CapabilityRegistry()
+        var invoked = false
+        registry.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+        val result = registry.invoke(contract, call("request").copy(operationId = "unknown"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.OPERATION_UNSUPPORTED, result.error.code)
+        assertFalse(invoked)
+    }
+
+    private fun call(payload: String) = CapabilityCall(
+        contractId = contract.contractId,
+        contractVersion = contract.contractVersion,
+        operationId = "inspect",
+        correlationId = "correlation-1",
+        cancellationId = "cancel-1",
+        deadlineAtElapsedRealtimeMs = System.nanoTime() / 1_000_000L + 5_000L,
+        idempotencyKey = null,
+        payload = payload,
+    )
+
+    private class TestContract : CapabilityContract<String, String> {
+        override val contractId = "rain.test.echo"
+        override val contractVersion = 1
+        override val requestType: KClass<String> = String::class
+        override val responseType: KClass<String> = String::class
+        override val supportedOperations = setOf("inspect")
+    }
+
+    private class TestProvider(
+        override val contract: CapabilityContract<String, String>,
+        private val handler: suspend (CapabilityCall<String>) -> String,
+    ) : CapabilityProvider<String, String> {
+        override suspend fun invoke(call: CapabilityCall<String>): String = handler(call)
+    }
+}
