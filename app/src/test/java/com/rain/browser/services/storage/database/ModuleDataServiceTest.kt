@@ -10,6 +10,7 @@ import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleRequirements
 import com.rain.browser.core.module.ModuleRuntimeContext
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,12 +71,19 @@ class ModuleDataServiceTest {
     }
 
     @Test
-    fun rejectsDataAccessAfterOwningModuleStops() {
+    fun rejectsExistingAndNewDataAccessAfterOwningModuleStops() = runBlocking {
         val endpoint = startModule("stopped-module")
+        val store = service.forModule(endpoint)
         assertTrue(registry.stop("stopped-module"))
 
         assertThrows(IllegalStateException::class.java) {
             service.forModule(endpoint)
+        }
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { store.get("record") }
+        }
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { store.observe("record").collect { } }
         }
     }
 
