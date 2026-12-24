@@ -3,3 +3,5 @@
 สถาปัตยกรรม Browser Engine ปัจจุบันอยู่ที่ [RAIN Browser Engine Specification](../../RAIN_PROJECT/04_BROWSER.md)
 
 เริ่มอ่านจาก [RAIN Project Master Index](../../RAIN_PROJECT/00_MASTER_INDEX.md) ไฟล์นี้คงไว้เป็น pointer เพื่อรักษาลิงก์เดิมเท่านั้น
+
+การศึกษา Reverse Engineering และการเปรียบเทียบสถาปัตยกรรมในทุก Phase ให้อ้างอิง [RAIN Browser Engine Specification §25](../../RAIN_PROJECT/04_BROWSER.md) และ [10_QUALITY.md §21](../../RAIN_PROJECT/10_QUALITY.md).
