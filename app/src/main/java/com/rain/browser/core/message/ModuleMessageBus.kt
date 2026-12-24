@@ -414,7 +414,7 @@ class ModuleMessageBus @Inject constructor(
                 when {
                     eligible.isEmpty() -> PublishAttempt.NO_RECEIVERS
                     hasCapacity(messageType, eligible, payload.sizeBytes, policy) -> {
-                        enqueue(messageType, payload, senderModuleId, eligible, policy, now)
+                        enqueue(messageId, messageType, payload, senderModuleId, eligible, policy, now)
                         PublishAttempt.PUBLISHED
                     }
                     else -> PublishAttempt.QUEUE_FULL
