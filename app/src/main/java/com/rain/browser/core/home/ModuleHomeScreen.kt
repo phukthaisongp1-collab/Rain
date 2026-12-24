@@ -29,6 +29,7 @@ import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleRegistration
+import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleUiContext
 import com.rain.browser.services.storage.database.ModuleDataService
 import com.rain.browser.services.storage.settings.ModuleSettingsService
@@ -60,7 +61,7 @@ fun ModuleHomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(registrations, key = { it.module.id }) { registration ->
+                items(registrations, key = { it.moduleId }) { registration ->
                     ModuleCard(
                         registration = registration,
                         onOpenEntryPoint = onOpenEntryPoint,
@@ -85,7 +86,7 @@ private fun ModuleCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("module-card-${module.id}"),
+            .testTag("module-card-${registration.moduleId}"),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -121,7 +122,7 @@ private fun ModuleCard(
                         enabled = canOpen,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("entry-point-${module.id}-${entryPoint.id}"),
+                            .testTag("entry-point-${registration.moduleId}-${entryPoint.id}"),
                     ) {
                         Text(text = stringResource(entryPoint.labelResId))
                     }
@@ -150,6 +151,7 @@ fun ModuleEntryPointHost(
     registration: ModuleRegistration,
     entryPoint: ModuleEntryPoint,
     messageBus: ModuleMessageBus,
+    moduleRegistry: ModuleRegistry,
     moduleDataService: ModuleDataService,
     moduleSettingsService: ModuleSettingsService,
     onBack: () -> Unit,
@@ -161,13 +163,14 @@ fun ModuleEntryPointHost(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val endpoint = moduleRegistry.requireCurrentEndpoint(registration.moduleId)
         registration.module.Content(
             entryPoint = entryPoint,
             context = ModuleUiContext(
-                moduleId = registration.module.id,
-                messageBus = messageBus.forModule(registration.module.id),
-                dataStore = moduleDataService.forModule(registration.module.id),
-                settingsStore = moduleSettingsService.forModule(registration.module.id),
+                moduleId = registration.moduleId,
+                messageBus = messageBus.forModule(registration.moduleId),
+                dataStore = moduleDataService.forModule(endpoint),
+                settingsStore = moduleSettingsService.forModule(endpoint),
             ),
         )
         Spacer(modifier = Modifier.height(4.dp))
