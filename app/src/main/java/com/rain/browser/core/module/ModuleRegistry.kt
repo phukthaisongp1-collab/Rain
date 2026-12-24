@@ -45,8 +45,10 @@ sealed interface ModuleRegistrationResult {
 @Singleton
 class ModuleRegistry @Inject constructor(
     modules: Set<@JvmSuppressWildcards FeatureModule>,
-    private val capabilityRegistry: CapabilityRegistry = CapabilityRegistry(),
+    private val capabilityRegistry: CapabilityRegistry,
 ) {
+    constructor(modules: Set<FeatureModule>) : this(modules, CapabilityRegistry())
+
     private val registrations = linkedMapOf<String, ModuleRegistration>()
     private val capabilityEndpoints = mutableMapOf<String, ModuleCapabilityEndpoint>()
     private val moduleStopListeners = mutableSetOf<(String) -> Unit>()
