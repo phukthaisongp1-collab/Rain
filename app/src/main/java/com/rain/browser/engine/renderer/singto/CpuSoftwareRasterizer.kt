@@ -122,6 +122,57 @@ class RasterFrame internal constructor(
 
     fun copyPixels(): ByteArray = pixelData.copyOf()
 
+    /**
+     * Composites a temporary Bitmap.getPixels() ARGB overlay before this frame is published.
+     * This avoids allocating a second full-frame byte array for text composition.
+     */
+    internal fun compositeArgbOverlay(
+        left: Int,
+        top: Int,
+        overlayWidth: Int,
+        overlayHeight: Int,
+        overlayPixels: IntArray,
+    ) {
+        require(left >= 0 && top >= 0) { "Overlay origin must not be negative" }
+        require(overlayWidth > 0 && overlayHeight > 0) { "Overlay dimensions must be positive" }
+        require(left.toLong() + overlayWidth <= width.toLong()) { "Overlay exceeds frame width" }
+        require(top.toLong() + overlayHeight <= height.toLong()) { "Overlay exceeds frame height" }
+        require(overlayPixels.size == overlayWidth * overlayHeight) {
+            "Overlay pixel count does not match its dimensions"
+        }
+
+        var sourceIndex = 0
+        for (y in top until top + overlayHeight) {
+            var targetOffset = y * strideBytes + left * CpuSoftwareRasterizer.BYTES_PER_PIXEL
+            for (x in 0 until overlayWidth) {
+                val argb = overlayPixels[sourceIndex++]
+                val sourceAlpha = (argb ushr 24) and CHANNEL_MAX
+                if (sourceAlpha > 0) {
+                    val inverseSourceAlpha = CHANNEL_MAX - sourceAlpha
+                    val sourceRed = premultiply((argb ushr 16) and CHANNEL_MAX, sourceAlpha)
+                    val sourceGreen = premultiply((argb ushr 8) and CHANNEL_MAX, sourceAlpha)
+                    val sourceBlue = premultiply(argb and CHANNEL_MAX, sourceAlpha)
+                    val destinationRed = pixelData[targetOffset].toInt() and CHANNEL_MAX
+                    val destinationGreen = pixelData[targetOffset + 1].toInt() and CHANNEL_MAX
+                    val destinationBlue = pixelData[targetOffset + 2].toInt() and CHANNEL_MAX
+                    val destinationAlpha = pixelData[targetOffset + 3].toInt() and CHANNEL_MAX
+
+                    pixelData[targetOffset] = composite(sourceRed, destinationRed, inverseSourceAlpha).toByte()
+                    pixelData[targetOffset + 1] = composite(sourceGreen, destinationGreen, inverseSourceAlpha).toByte()
+                    pixelData[targetOffset + 2] = composite(sourceBlue, destinationBlue, inverseSourceAlpha).toByte()
+                    pixelData[targetOffset + 3] = composite(sourceAlpha, destinationAlpha, inverseSourceAlpha).toByte()
+                }
+                targetOffset += CpuSoftwareRasterizer.BYTES_PER_PIXEL
+            }
+        }
+    }
+
+    private fun premultiply(channel: Int, alpha: Int): Int =
+        (channel * alpha + ROUNDING_BIAS) / CHANNEL_MAX
+
+    private fun composite(source: Int, destination: Int, inverseSourceAlpha: Int): Int =
+        (source * CHANNEL_MAX + destination * inverseSourceAlpha + ROUNDING_BIAS) / CHANNEL_MAX
+
     /** Writes immutable framebuffer bytes without allocating another full-frame copy. */
     fun writePixelsTo(output: OutputStream) {
         output.write(pixelData)
@@ -154,5 +205,10 @@ class RasterFrame internal constructor(
         result = 31 * result + pixelFormat
         result = 31 * result + pixelData.contentHashCode()
         return result
+    }
+
+    private companion object {
+        const val CHANNEL_MAX = 255
+        const val ROUNDING_BIAS = 127
     }
 }

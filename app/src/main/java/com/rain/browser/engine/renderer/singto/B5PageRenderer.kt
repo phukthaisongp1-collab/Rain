@@ -122,21 +122,16 @@ class B5PageRenderer(
                 region.height()
             )
 
-            val outputPixels = baseFrame.copyPixels()
-            compositeOverlay(
-                target = outputPixels,
-                strideBytes = baseFrame.strideBytes,
-                region = region,
-                overlayPixels = overlayPixels
+            // The frame is still private to this render call; compose before publication.
+            // This avoids a second full-viewport framebuffer allocation.
+            baseFrame.compositeArgbOverlay(
+                left = region.left,
+                top = region.top,
+                overlayWidth = region.width(),
+                overlayHeight = region.height(),
+                overlayPixels = overlayPixels,
             )
-            return RasterFrame(
-                width = width,
-                height = height,
-                strideBytes = baseFrame.strideBytes,
-                pixelFormat = baseFrame.pixelFormat,
-                pixels = outputPixels,
-                copyPixelData = false
-            )
+            return baseFrame
         } finally {
             bitmap.recycle()
         }
@@ -162,38 +157,6 @@ class B5PageRenderer(
             }
         }
 
-    private fun compositeOverlay(
-        target: ByteArray,
-        strideBytes: Int,
-        region: Rect,
-        overlayPixels: IntArray
-    ) {
-        var sourceIndex = 0
-        for (y in region.top until region.bottom) {
-            var targetOffset = y * strideBytes + region.left * CpuSoftwareRasterizer.BYTES_PER_PIXEL
-            for (x in region.left until region.right) {
-                val argb = overlayPixels[sourceIndex++]
-                val sourceAlpha = Color.alpha(argb)
-                if (sourceAlpha > 0) {
-                    val inverseSourceAlpha = CHANNEL_MAX - sourceAlpha
-                    val sourceRed = premultiply(Color.red(argb), sourceAlpha)
-                    val sourceGreen = premultiply(Color.green(argb), sourceAlpha)
-                    val sourceBlue = premultiply(Color.blue(argb), sourceAlpha)
-                    val destinationRed = target[targetOffset].toInt() and CHANNEL_MAX
-                    val destinationGreen = target[targetOffset + 1].toInt() and CHANNEL_MAX
-                    val destinationBlue = target[targetOffset + 2].toInt() and CHANNEL_MAX
-                    val destinationAlpha = target[targetOffset + 3].toInt() and CHANNEL_MAX
-
-                    target[targetOffset] = composite(sourceRed, destinationRed, inverseSourceAlpha).toByte()
-                    target[targetOffset + 1] = composite(sourceGreen, destinationGreen, inverseSourceAlpha).toByte()
-                    target[targetOffset + 2] = composite(sourceBlue, destinationBlue, inverseSourceAlpha).toByte()
-                    target[targetOffset + 3] = composite(sourceAlpha, destinationAlpha, inverseSourceAlpha).toByte()
-                }
-                targetOffset += CpuSoftwareRasterizer.BYTES_PER_PIXEL
-            }
-        }
-    }
-
     private data class PreparedTextLine(
         val paint: Paint,
         val paintText: String,
@@ -202,15 +165,7 @@ class B5PageRenderer(
         val clipRect: RectF?
     )
 
-    private fun premultiply(channel: Int, alpha: Int): Int =
-        (channel * alpha + ROUNDING_BIAS) / CHANNEL_MAX
-
-    private fun composite(source: Int, destination: Int, inverseSourceAlpha: Int): Int =
-        (source * CHANNEL_MAX + destination * inverseSourceAlpha + ROUNDING_BIAS) / CHANNEL_MAX
-
     companion object {
-        private const val CHANNEL_MAX = 255
-        private const val ROUNDING_BIAS = 127
         private const val ANTIALIAS_MARGIN_PX = 1
     }
 }

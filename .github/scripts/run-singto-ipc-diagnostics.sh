@@ -10,7 +10,8 @@ adb logcat -c
   -PrainIpcReleaseDelayMs=0 \
   :app:connectedN6DiagnosticAndroidTest \
   "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsNativeRasterizedPixelsThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsNative512FrameThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererCancellationInstrumentationTest,com.rain.browser.engine.renderer.RendererProcessDeathInstrumentationTest,com.rain.browser.engine.renderer.RendererDescriptorLeakInstrumentationTest,com.rain.browser.engine.renderer.singto.NativeSingtoRasterizerInstrumentationTest"
-baseline_suite_status=$?
+baseline_instrumentation_status=$?
+performance_gate_status=0
 cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/baseline-suite
 
@@ -43,50 +44,50 @@ max_frame_native_heap_peak_bytes=$(sed -n 's/.*;sampled_peak_native_heap_bytes=\
 
 if [[ -z "$native_perf_line" || -z "$native_perf_p50_ns" || -z "$native_perf_p95_ns" ]]; then
   echo "Missing SINGTO native P50/P95 instrumentation metrics" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 if [[ -n "$native_perf_p95_ns" && "$native_perf_p95_ns" -gt 50000000 ]]; then
   echo "SINGTO native geometry P95 exceeded the 50 ms smoke budget" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 
 if [[ -z "$pfd_perf_line" || -z "$pfd_perf_p50_ns" || -z "$pfd_perf_p95_ns" || -z "$pfd_perf_throughput_fps" ]]; then
   echo "Missing SINGTO Messenger/PFD P50/P95 instrumentation metrics" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 if [[ -n "$pfd_perf_p95_ns" && "$pfd_perf_p95_ns" -gt 175000000 ]]; then
   echo "SINGTO 512x512 Messenger/PFD P95 exceeded the 175 ms first-frame budget" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 
 if [[ -z "$b5_perf_line" || -z "$b5_perf_p50_ns" || -z "$b5_perf_p95_ns" || -z "$b5_perf_throughput_fps" || -z "$b5_java_heap_before_bytes" || -z "$b5_java_heap_peak_bytes" || -z "$b5_native_heap_before_bytes" || -z "$b5_native_heap_peak_bytes" ]]; then
   echo "Missing B5 1080p text-rendering performance or heap metrics" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 if [[ -n "$b5_perf_p95_ns" && "$b5_perf_p95_ns" -gt 100000000 ]]; then
   echo "B5 1080p text-rendering P95 exceeded the 100 ms first-paint budget" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 b5_java_heap_delta_bytes=$(( ${b5_java_heap_peak_bytes:-0} - ${b5_java_heap_before_bytes:-0} ))
 b5_native_heap_delta_bytes=$(( ${b5_native_heap_peak_bytes:-0} - ${b5_native_heap_before_bytes:-0} ))
 if [[ "$b5_java_heap_delta_bytes" -gt 33554432 || "$b5_native_heap_delta_bytes" -gt 16777216 ]]; then
   echo "B5 1080p text-rendering heap delta exceeded the 32 MiB Java / 16 MiB native budget" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 
 if [[ -z "$max_frame_line" || -z "$max_frame_elapsed_ns" || -z "$max_frame_java_heap_before_bytes" || -z "$max_frame_java_heap_peak_bytes" || -z "$max_frame_native_heap_before_bytes" || -z "$max_frame_native_heap_peak_bytes" ]]; then
   echo "Missing SINGTO 32 MiB frame latency or heap metrics" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 if [[ -n "$max_frame_elapsed_ns" && "$max_frame_elapsed_ns" -gt 150000000 ]]; then
   echo "SINGTO 32 MiB frame exceeded the 150 ms processing budget" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 max_frame_java_heap_delta_bytes=$(( ${max_frame_java_heap_peak_bytes:-0} - ${max_frame_java_heap_before_bytes:-0} ))
 max_frame_native_heap_delta_bytes=$(( ${max_frame_native_heap_peak_bytes:-0} - ${max_frame_native_heap_before_bytes:-0} ))
 if [[ "$max_frame_java_heap_delta_bytes" -gt 41943040 || "$max_frame_native_heap_delta_bytes" -gt 16777216 ]]; then
   echo "SINGTO 32 MiB frame heap delta exceeded the 40 MiB Java / 16 MiB native budget" >&2
-  baseline_suite_status=1
+  performance_gate_status=1
 fi
 
 ./gradlew --no-daemon --stacktrace \
@@ -122,8 +123,8 @@ if [[ "$delay_frame_busy" -ne 30 || "$delay_releases" -ne 30 ]]; then
   delay_experiment_status=1
 fi
 
-printf 'baseline_suite_exit=%s\nbaseline_resize_30_cycles_exit=%s\nbaseline_client_sends=%s\nbaseline_pfd_reads=%s\nbaseline_frame_busy=%s\nbaseline_render_releases=%s\ndelay_experiment_30_runs_exit=%s\ndelay_frame_busy=%s\ndelay_render_releases=%s\n' \
-  "$baseline_suite_status" "$baseline_resize_status" "$baseline_client_sends" \
+printf 'baseline_instrumentation_exit=%s\nperformance_gate_exit=%s\nbaseline_resize_30_cycles_exit=%s\nbaseline_client_sends=%s\nbaseline_pfd_reads=%s\nbaseline_frame_busy=%s\nbaseline_render_releases=%s\ndelay_experiment_30_runs_exit=%s\ndelay_frame_busy=%s\ndelay_render_releases=%s\n' \
+  "$baseline_instrumentation_status" "$performance_gate_status" "$baseline_resize_status" "$baseline_client_sends" \
   "$baseline_frame_reads" "$baseline_frame_busy" "$baseline_releases" \
   "$delay_experiment_status" "$delay_frame_busy" "$delay_releases" \
   > app/build/n6-device-test/rain-ipc-diag-status.txt
@@ -135,6 +136,6 @@ printf 'native_perf_p50_ns=%s\nnative_perf_p95_ns=%s\nnative_perf_budget_p95_ns=
   "$max_frame_elapsed_ns" "$max_frame_java_heap_delta_bytes" "$max_frame_native_heap_delta_bytes" \
   > app/build/n6-device-test/singto-native-perf-status.txt
 
-if [[ "$baseline_suite_status" -ne 0 || "$baseline_resize_status" -ne 0 || "$delay_experiment_status" -ne 0 ]]; then
+if [[ "$baseline_instrumentation_status" -ne 0 || "$performance_gate_status" -ne 0 || "$baseline_resize_status" -ne 0 || "$delay_experiment_status" -ne 0 ]]; then
   exit 1
 fi
