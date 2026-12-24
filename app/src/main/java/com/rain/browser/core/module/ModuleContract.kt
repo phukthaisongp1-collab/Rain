@@ -31,6 +31,10 @@ data class ModuleRequirements(
  */
 interface ModuleMessage {
     val payloadSizeBytes: Int
+
+    /**
+     * The same delivery policy must be returned by every instance of a message type.
+     */
     val deliveryPolicy: MessageDeliveryPolicy
 }
 

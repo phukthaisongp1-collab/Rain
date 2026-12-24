@@ -24,6 +24,7 @@ sealed interface MessagePublishResult {
     data object SenderUnavailable : MessagePublishResult
     data object MessageTypeNotDeclared : MessagePublishResult
     data object PayloadTooLarge : MessagePublishResult
+    data object PolicyMismatch : MessagePublishResult
     data object Backpressure : MessagePublishResult
 }
 
@@ -46,6 +47,7 @@ class ModuleMessageBus @Inject constructor(
     private val pendingRevision = MutableStateFlow(0L)
     private val pendingLock = Mutex()
     private val activeSubscriptions = mutableSetOf<SubscriptionKey>()
+    private val deliveryPoliciesByType = mutableMapOf<KClass<out ModuleMessage>, MessageDeliveryPolicy>()
     private val nextMessageId = AtomicLong(0L)
 
     /** Monotonic time source; internal visibility permits deterministic expiry tests. */
@@ -69,6 +71,16 @@ class ModuleMessageBus @Inject constructor(
         if (payloadSizeBytes < 0 || payloadSizeBytes > policy.maxPayloadBytes) {
             return MessagePublishResult.PayloadTooLarge
         }
+        val policyMatchesType = pendingLock.withLock {
+            val registeredPolicy = deliveryPoliciesByType[message::class]
+            if (registeredPolicy == null) {
+                deliveryPoliciesByType[message::class] = policy
+                true
+            } else {
+                registeredPolicy == policy
+            }
+        }
+        if (!policyMatchesType) return MessagePublishResult.PolicyMismatch
 
         val receiverIds = moduleRegistry.all()
             .asSequence()

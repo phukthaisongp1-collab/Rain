@@ -7,6 +7,7 @@ import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleRequirements
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -74,7 +75,7 @@ class ModuleMessageBusTest {
     @Test
     fun returnsBackpressureWhenReliableQueueIsFull() = runBlocking {
         val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
-        val policy = reliablePolicy(maxPendingMessages = 1)
+        val policy = reliablePolicy(maxPendingMessages = 1, publishTimeoutMillis = 20L)
         assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first", policy)))
         assertEquals(MessagePublishResult.Backpressure, bus.publish("sender", TestMessage("second", policy)))
         assertEquals(1, pendingMessages(bus).size)
@@ -98,13 +99,71 @@ class ModuleMessageBusTest {
         val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
         var now = 10L
         bus.clockMillis = { now }
-        val expired = TestMessage("expired", reliablePolicy(ttlMillis = 10L))
-        val current = TestMessage("current", reliablePolicy(ttlMillis = 100L))
+        val policy = reliablePolicy(ttlMillis = 10L)
+        val expired = TestMessage("expired", policy)
+        val current = TestMessage("current", policy)
         assertEquals(MessagePublishResult.Published, bus.publish("sender", expired))
         now = 21L
         assertEquals(MessagePublishResult.Published, bus.publish("sender", current))
         assertEquals(current, bus.subscribe("receiver-a", TestMessage::class).first())
         assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun waitsForReliableQueueSpaceUntilReceiverAcknowledges() = runBlocking {
+        val policy = reliablePolicy(maxPendingMessages = 1, publishTimeoutMillis = 1_000L)
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        val first = TestMessage("first", policy)
+        val second = TestMessage("second", policy)
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", first))
+        val secondPublish = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.publish("sender", second)
+        }
+
+        assertEquals(first, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertEquals(MessagePublishResult.Published, secondPublish.await())
+        assertEquals(second, bus.subscribe("receiver-a", TestMessage::class).first())
+    }
+
+    @Test
+    fun cancellationWhileWaitingForQueueSpacePreservesExistingMessages() = runBlocking {
+        val policy = reliablePolicy(maxPendingMessages = 1, publishTimeoutMillis = 10_000L)
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first", policy)))
+
+        val waitingPublish = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.publish("sender", TestMessage("second", policy))
+        }
+        waitingPublish.cancelAndJoin()
+
+        assertEquals(1, pendingMessages(bus).size)
+    }
+
+    @Test
+    fun respectsPendingByteLimitWhenMessageCountHasRoom() = runBlocking {
+        val policy = reliablePolicy(
+            maxPendingMessages = 3,
+            maxPayloadBytes = 4,
+            maxPendingBytes = 4,
+        )
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("abc", policy)))
+        assertEquals(MessagePublishResult.Backpressure, bus.publish("sender", TestMessage("de", policy)))
+        assertEquals(1, pendingMessages(bus).size)
+    }
+
+    @Test
+    fun rejectsDifferentDeliveryPoliciesForTheSameMessageType() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        assertEquals(
+            MessagePublishResult.Published,
+            bus.publish("sender", TestMessage("first", reliablePolicy())),
+        )
+        assertEquals(
+            MessagePublishResult.PolicyMismatch,
+            bus.publish("sender", TestMessage("second", reliablePolicy(ttlMillis = 2_000L))),
+        )
     }
 
     @Test
@@ -250,13 +309,14 @@ class ModuleMessageBusTest {
             maxPayloadBytes: Int = 64,
             maxPendingBytes: Int = 128,
             ttlMillis: Long = 1_000L,
+            publishTimeoutMillis: Long = 0L,
         ) = MessageDeliveryPolicy(
             mode = MessageDeliveryMode.RELIABLE,
             maxPendingMessagesPerReceiver = maxPendingMessages,
             maxPendingBytesPerReceiver = maxPendingBytes,
             maxPayloadBytes = maxPayloadBytes,
             ttlMillis = ttlMillis,
-            publishTimeoutMillis = 0L,
+            publishTimeoutMillis = publishTimeoutMillis,
         )
 
         fun latestPolicy() = MessageDeliveryPolicy(

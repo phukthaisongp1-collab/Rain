@@ -3,6 +3,7 @@ package com.rain.browser.core.message
 /**
  * Describes how a specific message type is retained and delivered by Core.
  * Policies are declared by message types, not imposed globally on every module message.
+ * All instances of a given message class must expose the same policy.
  */
 enum class MessageDeliveryMode {
     /** Preserve each pending event until acknowledged or expired. */
