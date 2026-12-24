@@ -138,6 +138,8 @@ class RendererFrameIpcInstrumentationTest {
                                 RasterFrame(
                                     width = frame.width,
                                     height = frame.height,
+                                    strideBytes = frame.strideBytes,
+                                    pixelFormat = frame.pixelFormat,
                                     pixels = bytes,
                                     copyPixelData = false
                                 )
