@@ -74,7 +74,7 @@ internal class DemoModuleA : FeatureModule {
         var status by remember(entryPoint.id) { mutableStateOf("") }
         val sentStatusText = stringResource(R.string.demo_message_sent)
         val senderMissingText = stringResource(R.string.demo_sender_missing)
-        val messageTypeMissingText = stringResource(R.string.demo_message_type_missing)
+        val messageContractInvalidText = stringResource(R.string.demo_message_type_missing)
         val senderUnavailableText = stringResource(R.string.demo_sender_unavailable)
         val messageTooLargeText = stringResource(R.string.demo_message_too_large)
         val messageBackpressureText = stringResource(R.string.demo_message_backpressure)
@@ -103,7 +103,8 @@ internal class DemoModuleA : FeatureModule {
                         ) {
                             MessagePublishResult.Published -> sentStatusText
                             MessagePublishResult.SenderNotRegistered -> senderMissingText
-                            MessagePublishResult.MessageTypeNotDeclared -> messageTypeMissingText
+                            MessagePublishResult.MessageTypeNotDeclared -> messageContractInvalidText
+                            MessagePublishResult.PolicyMismatch -> messageContractInvalidText
                             MessagePublishResult.SenderUnavailable -> senderUnavailableText
                             MessagePublishResult.PayloadTooLarge -> messageTooLargeText
                             MessagePublishResult.Backpressure -> messageBackpressureText
