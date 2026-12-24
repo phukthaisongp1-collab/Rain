@@ -143,7 +143,7 @@ class ModuleMessageBus @Inject constructor(
                             contract.contractVersion == message.contractVersion
                     } == true
             }
-            .map { registration -> registration.module.id }
+            .map { registration -> registration.moduleId }
             .toSet()
 
         if (receiverIds.isEmpty()) {
