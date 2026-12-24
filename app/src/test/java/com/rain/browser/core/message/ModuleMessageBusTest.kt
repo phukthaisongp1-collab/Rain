@@ -61,6 +61,25 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun scopedEndpointRecordsCoreBoundSenderAsMessageOrigin() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        registry.start("sender")
+        registry.start("receiver-a")
+        val bus = ModuleMessageBus(registry)
+        val sender = bus.forModule("sender")
+
+        assertEquals(MessagePublishResult.Published, sender.publish(TestMessage("origin-check")))
+
+        val pending = pendingMessages(bus).single()
+        val envelopeField = pending.javaClass.getDeclaredField("envelope").apply { isAccessible = true }
+        val envelope = envelopeField.get(pending)
+        val originField = envelope.javaClass.getDeclaredField("originModuleId").apply {
+            isAccessible = true
+        }
+        assertEquals("sender", originField.get(envelope))
+    }
+
+    @Test
     fun stoppingReceiverCancelsItsScopedSubscriptionAndRejectsFurtherPublish() = runBlocking {
         val registry = registryWithReceivers(includeSecondReceiver = false)
         registry.start("sender")
