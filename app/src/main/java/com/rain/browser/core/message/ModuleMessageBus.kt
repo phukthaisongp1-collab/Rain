@@ -3,7 +3,10 @@ package com.rain.browser.core.message
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -202,13 +205,21 @@ class ModuleMessageBus @Inject constructor(
                             receiverModuleId in item.awaitingReceiverIds &&
                             item.envelope.message::class == messageType
                         ) {
+                            var shouldAcknowledge = false
                             try {
                                 emit(messageType.java.cast(item.envelope.message))
+                                shouldAcknowledge = true
+                            } catch (cancellation: CancellationException) {
+                                // first()/take() use an internal cancellation after receiving the item.
+                                // A real collector cancellation leaves the message pending for retry.
+                                shouldAcknowledge = currentCoroutineContext().isActive
+                                throw cancellation
                             } finally {
-                                // Preserve take(1)/first() acknowledgement semantics.
-                                lastDeliveredId = item.id
-                                withContext(NonCancellable) {
-                                    acknowledge(item.id, receiverModuleId)
+                                if (shouldAcknowledge) {
+                                    lastDeliveredId = item.id
+                                    withContext(NonCancellable) {
+                                        acknowledge(item.id, receiverModuleId)
+                                    }
                                 }
                             }
                         }

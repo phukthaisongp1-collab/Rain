@@ -5,10 +5,13 @@ import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.module.ModuleRequirements
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -44,6 +47,48 @@ class ModuleMessageBusTest {
         val message = TestMessage("wait for receiver")
         assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
         assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+
+    @Test
+    fun retainsReliableMessageWhenSubscriberThrowsDuringDelivery() = runBlocking {
+        val registry = registryWithReceivers()
+        val bus = ModuleMessageBus(registry)
+        val message = TestMessage("retry-after-failure")
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        val failure = runCatching {
+            bus.subscribe("receiver", TestMessage::class).collect {
+                throw IllegalStateException("consumer failed")
+            }
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals(1, pendingMessages(bus).size)
+        assertEquals(message, bus.subscribe("receiver", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun retainsReliableMessageWhenSubscriberIsCancelledDuringDelivery() = runBlocking {
+        val registry = registryWithReceivers()
+        val bus = ModuleMessageBus(registry)
+        val message = TestMessage("retry-after-cancellation")
+        val received = CompletableDeferred<TestMessage>()
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        val collector = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.subscribe("receiver", TestMessage::class).collect { delivered ->
+                received.complete(delivered)
+                awaitCancellation()
+            }
+        }
+
+        assertEquals(message, received.await())
+        collector.cancelAndJoin()
+        assertEquals(1, pendingMessages(bus).size)
+        assertEquals(message, bus.subscribe("receiver", TestMessage::class).first())
         assertTrue(pendingMessages(bus).isEmpty())
     }
 
