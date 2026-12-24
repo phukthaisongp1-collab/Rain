@@ -89,6 +89,14 @@ interface FeatureModule {
     val entryPoints: List<ModuleEntryPoint>
     val outgoingMessageTypes: Set<KClass<out ModuleMessage>>
     val incomingMessageTypes: Set<KClass<out ModuleMessage>>
+
+    /**
+     * Canonical contract identity for every declared incoming/outgoing message type.
+     * The default keeps message-free modules source-compatible.
+     */
+    val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract>
+        get() = emptyMap()
+
     val requirements: ModuleRequirements
 
     /**
