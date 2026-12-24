@@ -53,6 +53,88 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun rejectsRequestTypeMismatchAgainstRegisteredProviderContract() = runBlocking {
+        val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        var invoked = false
+        owner.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+        val incompatible = object : CapabilityContract<Int, String> {
+            override val contractId = contract.contractId
+            override val contractVersion = contract.contractVersion
+            override val requestType: KClass<Int> = Int::class
+            override val responseType: KClass<String> = String::class
+            override val supportedOperations = setOf("inspect")
+        }
+        val call = CapabilityCall(
+            contractId = incompatible.contractId,
+            contractVersion = incompatible.contractVersion,
+            operationId = "inspect",
+            correlationId = "correlation-type-mismatch",
+            cancellationId = "cancel-type-mismatch",
+            deadlineAtElapsedRealtimeMs = System.nanoTime() / 1_000_000L + 5_000L,
+            idempotencyKey = null,
+            payload = 7,
+        )
+
+        val result = owner.invoke(incompatible, call)
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INVALID_REQUEST, result.error.code)
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun rejectsResponseTypeMismatchAgainstRegisteredProviderContract() = runBlocking {
+        val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        var invoked = false
+        owner.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+        val incompatible = object : CapabilityContract<String, Int> {
+            override val contractId = contract.contractId
+            override val contractVersion = contract.contractVersion
+            override val requestType: KClass<String> = String::class
+            override val responseType: KClass<Int> = Int::class
+            override val supportedOperations = setOf("inspect")
+        }
+
+        val result = owner.invoke(incompatible, call("request"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INVALID_REQUEST, result.error.code)
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun rejectsOperationSetMismatchAgainstRegisteredProviderContract() = runBlocking {
+        val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        var invoked = false
+        owner.register(TestProvider(contract) {
+            invoked = true
+            "unexpected"
+        })
+        val incompatible = object : CapabilityContract<String, String> {
+            override val contractId = contract.contractId
+            override val contractVersion = contract.contractVersion
+            override val requestType: KClass<String> = String::class
+            override val responseType: KClass<String> = String::class
+            override val supportedOperations = setOf("different-operation")
+        }
+
+        val result = owner.invoke(incompatible, call("request").copy(operationId = "different-operation"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INVALID_REQUEST, result.error.code)
+        assertFalse(invoked)
+    }
+
+    @Test
     fun rejectsExpiredDeadlineWithoutInvokingProvider() = runBlocking {
         val registry = CapabilityRegistry()
         val owner = registry.beginOwnerLifecycle("test-owner")
