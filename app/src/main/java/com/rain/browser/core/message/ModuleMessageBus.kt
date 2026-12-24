@@ -6,6 +6,7 @@ import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.serialization.CorePayloadSerializer
 import com.rain.browser.core.serialization.ModulePayloadCodec
 import com.rain.browser.core.serialization.PayloadSerializationResult
+import com.rain.browser.core.serialization.PayloadSerializationError
 import com.rain.browser.core.serialization.SerializedModulePayload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -84,7 +85,7 @@ class ModuleMessageBus @Inject constructor(
         if (!isAvailable(sender.isEnabled, sender.state)) {
             return MessagePublishResult.SenderUnavailable
         }
-        if (message::class !in sender.module.outgoingMessageTypes) {
+        if (message::class !in sender.outgoingMessageTypes) {
             return MessagePublishResult.MessageTypeNotDeclared
         }
 
@@ -115,7 +116,7 @@ class ModuleMessageBus @Inject constructor(
         val serializedPayload = when (serialization) {
             is PayloadSerializationResult.Success -> serialization.value
             is PayloadSerializationResult.Failure ->
-                return if (serialization.error.name == "PAYLOAD_TOO_LARGE") {
+                return if (serialization.error == PayloadSerializationError.PAYLOAD_TOO_LARGE) {
                     MessagePublishResult.PayloadTooLarge
                 } else {
                     MessagePublishResult.InvalidContract
@@ -195,7 +196,7 @@ class ModuleMessageBus @Inject constructor(
             val nextExpiry = pendingMessages.value
                 .asSequence()
                 .filter { item ->
-                    item.envelope.message::class == message::class &&
+                    item.envelope.messageType == message::class &&
                         item.awaitingReceiverIds.any(receiverIds::contains)
                 }
                 .minOfOrNull { item -> item.expiresAtMillis }
@@ -230,7 +231,7 @@ class ModuleMessageBus @Inject constructor(
     ): Flow<T> {
         val registration = moduleRegistry.get(receiverModuleId)
             ?: throw IllegalArgumentException("Receiver module is not registered: " + receiverModuleId)
-        require(messageType in registration.module.incomingMessageTypes) {
+        require(messageType in registration.incomingMessageTypes) {
             "Receiver module '" + receiverModuleId + "' has not declared " + messageType.qualifiedName
         }
 
@@ -394,7 +395,7 @@ class ModuleMessageBus @Inject constructor(
             isAvailable(registration.isEnabled, registration.state)
         }
         val globalMessageLimit = activeRegistrations.sumOf { registration ->
-            registration.module.incomingMessageTypes.sumOf { type ->
+            registration.incomingMessageTypes.sumOf { type ->
                 (if (type == messageType) policy else deliveryPoliciesByType[type])
                     ?.maxPendingMessagesPerReceiver?.toLong() ?: 0L
             }
