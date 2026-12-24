@@ -436,6 +436,51 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun rejectsContractIdentityCollisionAcrossModuleRegistrations() {
+        val registry = ModuleRegistry(emptySet())
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.Registered,
+            registry.register(TestFeatureModule("first", outgoing = setOf(TestMessage::class))),
+        )
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.ContractConflict,
+            registry.register(TestFeatureModule("second", outgoing = setOf(AlternateTestMessage::class))),
+        )
+        assertEquals(null, registry.get("second"))
+    }
+
+    @Test
+    fun snapshotsMessageDeclarationsAndCodecsAtRegistration() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        val outgoing = mutableSetOf<KClass<out ModuleMessage>>(TestMessage::class)
+        val incoming = mutableSetOf<KClass<out ModuleMessage>>()
+        val module = object : FeatureModule {
+            override val id = "snapshot-sender"
+            override val nameResId = 0
+            override val iconResId = 0
+            override val entryPoints = emptyList<ModuleEntryPoint>()
+            override val outgoingMessageTypes get() = outgoing
+            override val incomingMessageTypes get() = incoming
+            override val messageContracts get() = mapOf(
+                TestMessage::class to ModuleMessageContract("rain.test.message", 1),
+            )
+            override val messageCodecs get() = mapOf(TestMessage::class to TestMessageCodec)
+            override val requirements = ModuleRequirements()
+        }
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.Registered,
+            registry.register(module),
+        )
+        outgoing.clear()
+        incoming.add(TestMessage::class)
+
+        val bus = ModuleMessageBus(registry)
+        assertEquals(MessagePublishResult.Published, bus.publish("snapshot-sender", TestMessage("snapshot")))
+        assertTrue(registry.get("snapshot-sender")!!.outgoingMessageTypes.contains(TestMessage::class))
+        assertFalse(registry.get("snapshot-sender")!!.incomingMessageTypes.contains(TestMessage::class))
+    }
+
+    @Test
     fun messageEnvelopeContainsNoRequestHeaderFields() {
         val envelopeClass = Class.forName(
             "com.rain.browser.core.message.ModuleMessageBus\$MessageEnvelope",
