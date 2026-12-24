@@ -85,6 +85,7 @@ class ModuleDataServiceTest {
         assertThrows(IllegalStateException::class.java) {
             runBlocking { store.observe("record").collect { } }
         }
+        Unit
     }
 
     private fun startModule(moduleId: String): ModuleCapabilityEndpoint {
