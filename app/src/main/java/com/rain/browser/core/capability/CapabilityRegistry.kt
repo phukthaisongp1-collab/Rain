@@ -394,6 +394,24 @@ class CapabilityRegistry @Inject constructor(
             )
         }
         val providerCall = call.copy(payload = providerRequest)
+        if (call.cancellation.isCancelled) {
+            return failure(
+                call,
+                registration.generation,
+                CapabilityErrorCode.CANCELED,
+                CapabilityRetryDisposition.NEVER,
+                "core.capability.canceled",
+            )
+        }
+        if (!callerLifecycleJob.isActive || !registration.ownerLifecycleJob.isActive) {
+            return failure(
+                call,
+                registration.generation,
+                CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                CapabilityRetryDisposition.AFTER_CONDITION,
+                "core.capability.provider_unavailable",
+            )
+        }
         val operationTimeoutMillis = call.deadlineAtElapsedRealtimeMs - clockMillis()
         if (operationTimeoutMillis <= 0L) {
             return failure(
