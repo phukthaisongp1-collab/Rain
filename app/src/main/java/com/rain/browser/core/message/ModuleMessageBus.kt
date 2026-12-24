@@ -20,6 +20,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -292,8 +293,16 @@ class ModuleMessageBus @Inject constructor(
                                     is PayloadSerializationResult.Failure ->
                                         throw IllegalStateException("Message payload decoding failed.")
                                 }
-                                emit(decodedMessage)
-                                shouldAcknowledge = true
+                                currentCoroutineContext().ensureActive()
+                                if (!isReceiverAvailable(receiverModuleId)) return@collect
+                                if (item.expiresAtMillis <= clockMillis()) {
+                                    withContext(NonCancellable) {
+                                        pendingLock.withLock { pruneExpiredAndUnavailableReceivers(clockMillis()) }
+                                    }
+                                } else {
+                                    emit(decodedMessage)
+                                    shouldAcknowledge = true
+                                }
                             } catch (cancellation: CancellationException) {
                                 // first()/take() use an internal cancellation after receiving the item.
                                 // A real collector cancellation leaves the message pending for retry.
