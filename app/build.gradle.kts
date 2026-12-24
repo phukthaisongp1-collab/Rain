@@ -129,13 +129,6 @@ androidComponents {
     }
 }
 
-tasks.withType<Test>().configureEach {
-    if (!robolectricDependencyDir.isNullOrBlank()) {
-        systemProperty("robolectric.offline", "true")
-        systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
-    }
-}
-
 kotlin {
     jvmToolchain(17)
 }
@@ -144,13 +137,13 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-val robolectricDependencyDir = providers.environmentVariable("ROBOLECTRIC_DEPENDENCY_DIR").orNull
 
 tasks.withType<Test>().configureEach {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(21)
     }
     if (!robolectricDependencyDir.isNullOrBlank()) {
+        systemProperty("robolectric.offline", "true")
         systemProperty("robolectric.dependency.dir", robolectricDependencyDir)
     }
 }
