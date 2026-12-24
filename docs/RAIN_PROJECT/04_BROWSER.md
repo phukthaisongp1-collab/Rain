@@ -1271,3 +1271,100 @@ Establish and validate the production SINGTO rendering architecture and native-r
 - B5 CPU prototype is not misrepresented as production SINGTO.
 - INSEE License/Provenance remains an independent gate and is not waived by B6.
 - No native binary packaging, APK distribution, release/tag creation, signing/keystore/workflow change or physical-device artifact transfer is authorized by this plan alone.
+
+ 
+## 25. Owner direction — Reverse Engineering-driven development across B0–B14
+
+### 25.1 Purpose and meaning
+
+Reverse Engineering is the required engineering method for RAIN Browser and the dependent Browser/Downloader/Player/Offline/Media subsystems. The team studies the supplied reference applications to understand architecture and behavior, reconstructs their relevant design at the level supported by evidence, compares it with RAIN's current specifications and implementation, and then independently designs and implements RAIN-owned components.
+
+The goal is to reduce avoidable trial-and-error and discover proven boundaries, state machines, lifecycle patterns, rendering stages, resource policies, failure recovery and test strategies. It is **not** a directive to copy an application wholesale or to import decompiled implementation. Firefox is the principal Browser/Engine reference; RAIN-Research is the application-level reference for Android integration, media observation, Downloader, Player and cross-module workflows. Neither archive is a complete original source project.
+
+### 25.2 Mandatory study cycle in every Phase
+
+For each Phase B0–B14, the assigned work must include all applicable steps below:
+1. **Before design:** read the governing RAIN documents, Phase Spec and current implementation; identify the exact subsystem question to investigate.
+2. **Reference inspection:** inspect the corresponding subsystem in both `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip`. Use archive inventory, decompiled paths, classes, methods, resources, manifest entries and native symbols as available. A reference may be marked NOT FOUND only after a documented search.
+3. **Behavior reconstruction:** map component ownership, inputs/outputs, state transitions, control/data flow, threads/processes, resource ownership, lifecycle, cancellation, error/recovery behavior, security checks and relevant tests.
+4. **Comparison:** compare each reference with the approved RAIN architecture and actual RAIN implementation. Record similarities, differences, gaps, risks, performance implications and evidence limitations.
+5. **RAIN design decision:** classify each finding as STUDY ONLY, REIMPLEMENT, CANDIDATE FOR REVIEW, REJECTED or APPROVED FOR USE (the last status requires the existing separate Owner/license gate). Explain why the chosen RAIN approach is appropriate; do not assume the reference is correct for Android or RAIN constraints.
+6. **Implementation:** implement only the approved RAIN design, preserving module ownership and contracts. Revisit reference files when implementation reveals a new question; do not treat the initial study as a one-time checkbox.
+7. **Validation:** compare behavior using lawful observable fixtures, differential tests, regression tests and RAIN acceptance criteria. Static decompilation is not runtime proof; record untestable behavior as NOT VERIFIED.
+8. **Handoff/closeout:** include study coverage, exact paths, findings, decisions, test links/results, unresolved questions and the next Phase's focused study plan.
+
+A Phase cannot claim its required reference study is complete if a relevant archive was not inspected and no explicit NOT FOUND / NOT VERIFIED explanation is supplied. If archive access, extraction or decompilation blocks a necessary decision, mark the dependent work BLOCKED and notify the Owner rather than guessing.
+
+### 25.3 Phase-by-phase reference study matrix
+
+| Phase | Firefox study focus | RAIN-Research study focus | Required comparative output |
+|---|---|---|---|
+| B0 — Product Direction & Baseline | Product boundaries, Firefox feature/engine decomposition, browser lifecycle and non-goals visible in the archive | App feature inventory, navigation, media/download/player boundaries and Android packaging | Baseline map, scope/non-goals, reference coverage plan and B1 study plan |
+| B1 — Dual Reference Study | Browser UI/state, engine adapter, tabs/session, process/IPC, networking, HTML/DOM/CSS/JS visibility, storage, permissions, rendering, tests and notices | Browser/WebView integration, tabs/navigation, media detection, candidate metadata/selection, queue/transfer, background work, storage and Player | Archive inventory/checksum, module maps, coverage matrix, traceable findings, unknowns, reuse disposition and source/license limits |
+| B2 — Integrated System Architecture | GeckoView/engine adapter boundary, browser state/store, process separation, permission/resource interfaces and subsystem ownership | App architecture, service/repository/worker boundaries, media-to-download flow, queue state and Player handoff | RAIN ownership map, component/sequence/state diagrams, contracts, threat model and rejected alternatives |
+| B3 — Engine & Android Runtime Foundation | Runtime/session lifecycle, process model, IPC, service binding, crash/restart, descriptor/resource ownership and Android integration exposed by the archive | Android service/process lifecycle, background execution, resource handling and recovery patterns where present | Host/Renderer/Engine boundary comparison, IPC/PFD lifecycle matrix, runtime harness cases and NOT VERIFIED register |
+| B4 — Web Platform Foundation | Available parser/DOM/CSS/JS adapter interfaces, Web APIs and platform boundaries; native implementation absent from APK must be marked NOT VERIFIED | WebView capabilities and integration boundaries; do not treat WebView behavior as an independent engine implementation | Supported-platform profile, parser/DOM/CSS/scheduler decisions, differential fixtures and explicit unsupported behavior |
+| B5 — Layout & Rendering Foundation | Gecko layout/frame/display-list concepts visible through wrappers/logs/resources; identify what the APK cannot expose | WebView rendering surface, viewport/scroll/text behavior and Android drawing integration | RAIN layout-to-display-list pipeline, text/font strategy, scene invalidation model, visual fixtures and performance budget mapping |
+| B6 — Production Rendering & Native Readiness | Rendering backend interfaces, compositor/process boundaries, GPU/software fallback clues, frame lifecycle and native library dependencies visible in archive | Android rendering surface/readback, image/frame transport, lifecycle and device integration | Backend comparison matrix, CPU/GPU/software trade-offs, ABI/dependency/license/security audit, Android benchmark and production-backend decision evidence |
+| B7 — Browser Host, Navigation & Network | Navigation/session state, request interception, redirects, TLS/security interfaces, resource loading and cancellation | WebView navigation callbacks, request/resource observations, host integration and error behavior | Host/network state machine, origin/resource policy, cancellation and security test matrix |
+| B8 — Browser Product UI & Controls | Homepage, address/search, tabs, menus, settings, history, bookmarks, permissions and accessibility behavior | UI/navigation patterns, tab controls, download entry points and settings integration | RAIN-owned UI/state mapping, interaction inventory, localization/accessibility and UI test matrix; no copied branding/assets |
+| B9 — Browser Background Media Observation | Media/session delegates, resource lifecycle, tab/page association and supported metadata interfaces; distinguish playback control from resource extraction | Media/resource detection, metadata extraction, source lifecycle and background observation behavior | Evidence-based observation model, origin/tab/page provenance, stale invalidation and false-positive tests |
+| B10 — Downloader Candidate Review & User Selection | Browser-to-download handoff and permission/user-confirmation patterns | Candidate aggregation, deduplication, selection panel, rename/select-all and confirmation flow | Candidate state machine, UI ownership, user-confirmation boundary and no-enqueue-before-confirmation tests |
+| B11 — Downloader Engine & Queue | Download APIs/manager patterns, pause/resume/retry, HTTP Range/ETag and service lifecycle | Transfer engine, queue persistence, progress, retry, file validation and background work | RAIN-owned queue state machine, authorized request boundary, recovery/integrity tests and explicit protocol limits |
+| B12 — Player & Offline Integration | Media session, playback control, offline/storage interfaces and lifecycle where exposed | Player implementation, file handoff, playback state, saved-file/library lifecycle | Validated asset capability/lease, Player/Offline ownership and retention/recovery tests |
+| B13 — Compatibility, Stability, Security & Performance | Relevant compatibility suites, crash recovery, security controls, performance methodology and known platform limits | Real-site behavior, app lifecycle, transfer/playback stability and resource limits | Measured compatibility matrix, risk register, regression/security/performance comparison; no blanket parity claim |
+| B14 — Final Integrated Acceptance | End-to-end reference workflows and known limitations for comparison | End-to-end browse → observe → select → download → validate → play/offline workflows | Integrated evidence matrix, physical-device results, unresolved limitations and Owner acceptance |
+
+The matrix is a required minimum. The detailed study depth for the next Phase is planned progressively under §11; do not invent detailed implementation scope for future Phases before the preceding evidence is available.
+
+### 25.4 Required finding record
+
+Each material finding must record:
+- Phase and RAIN subsystem/question;
+- archive filename, package identity, version and SHA-256 when available;
+- exact archive path plus class/method/resource/native symbol (or documented search scope when not found);
+- observed fact, inferred behavior and hypothesis as separate statements;
+- component ownership, inputs/outputs, state/data/control flow, lifecycle, error/recovery and security behavior;
+- relevant reference tests or official documentation, if available;
+- comparison with current RAIN Spec and source path;
+- RAIN decision and rationale: STUDY ONLY / REIMPLEMENT / CANDIDATE FOR REVIEW / REJECTED / APPROVED FOR USE;
+- evidence limitations, unknowns, risk, test case and acceptance criterion affected.
+
+Use this compact template in each Phase report:
+
+```text
+Finding ID:
+Phase / RAIN subsystem:
+Reference archive + package/version + SHA-256:
+Reference path / class / method / symbol:
+Observed facts:
+Inferences / hypotheses:
+Lifecycle / state / error / security:
+RAIN implementation/spec comparison:
+Decision + rationale:
+Required RAIN change (if any):
+Validation/test evidence:
+Limitations: VERIFIED / NOT VERIFIED / NOT FOUND
+```
+
+### 25.5 Rework and phase-status control
+
+The new method applies to future work and to any necessary reassessment of existing work. It does not automatically invalidate prior acceptance records or silently reopen B0–B5. When reference study or current implementation audit identifies a material mismatch:
+1. identify the exact RAIN requirement, source path, reference evidence and acceptance criterion affected;
+2. classify impact as no change, documentation clarification, targeted implementation rework, or architecture-level change;
+3. determine whether the issue is within the current Phase or requires a formally reopened/adjusted earlier Phase;
+4. preserve historical closeout evidence and record any superseding decision transparently;
+5. obtain Owner approval where the existing change-control rules require it before changing architecture, contracts, dependencies, source reuse, security invariants or Phase acceptance;
+6. update the relevant canonical Spec and status before implementation when the approved design/plan changes.
+
+B0–B5 closeouts remain historical records until an evidence-based review determines otherwise. Current B6 work and its failed performance gate must be evaluated against this methodology without reducing any existing threshold. In particular, the documented B5 text-rendering P95 miss and B6 backend/IPC diagnostic discrepancies must be treated as open evidence items, not hidden by changing budgets or declaring PASS.
+
+### 25.6 Legal, security and technical boundaries
+
+- The supplied archives are decompiled APK inspection material, not complete original source repositories or complete test suites.
+- Do not copy decompiled source, product assets, branding, icons, strings, native binaries or dependencies.
+- Source/dependency reuse requires exact provenance, applicable license/notices, generated-code and dependency/build closure, security/ABI/Android review and separate Owner approval.
+- A reference architecture is evidence, not an automatic design mandate. RAIN must independently implement compatible concepts under its approved Kotlin/Android/Native stack and module boundaries.
+- Do not select GeckoView, Gecko/libxul, WebRender, SWGL, SpiderMonkey or any other backend/runtime merely because Firefox uses it. Evaluate fit, license, Android integration, CPU/GPU/readback, memory, performance and maintenance.
+- Do not bypass authentication, DRM, paywalls, origin isolation or user consent. Never place Cookie, Authorization, Token, Referer or raw request headers in Core payloads.
+- Existing CI, Emulator, physical-device, Native Gate, performance, security, signing and Release acceptance requirements remain unchanged.
