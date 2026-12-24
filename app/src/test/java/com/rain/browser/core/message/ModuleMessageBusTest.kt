@@ -421,6 +421,52 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun rejectsModuleRegistrationWhenMessageCodecIsMissing() {
+        val registry = ModuleRegistry(emptySet())
+        val module = object : FeatureModule {
+            override val id = "missing-codec"
+            override val nameResId = 0
+            override val iconResId = 0
+            override val entryPoints = emptyList<ModuleEntryPoint>()
+            override val outgoingMessageTypes = setOf(TestMessage::class)
+            override val incomingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val messageContracts = mapOf(
+                TestMessage::class to ModuleMessageContract("rain.test.message", 1),
+            )
+            override val requirements = ModuleRequirements()
+        }
+
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.InvalidMessageContract,
+            registry.register(module),
+        )
+    }
+
+    @Test
+    fun rejectsModuleRegistrationWhenCodecTypeDoesNotMatchMessageType() {
+        val registry = ModuleRegistry(emptySet())
+        val module = object : FeatureModule {
+            override val id = "wrong-codec"
+            override val nameResId = 0
+            override val iconResId = 0
+            override val entryPoints = emptyList<ModuleEntryPoint>()
+            override val outgoingMessageTypes = setOf(TestMessage::class)
+            override val incomingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val messageContracts = mapOf(
+                TestMessage::class to ModuleMessageContract("rain.test.message", 1),
+            )
+            override val messageCodecs: Map<KClass<out ModuleMessage>, ModulePayloadCodec<out ModuleMessage>> =
+                mapOf(TestMessage::class to AlternateTestMessageCodec)
+            override val requirements = ModuleRequirements()
+        }
+
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.InvalidMessageContract,
+            registry.register(module),
+        )
+    }
+
+    @Test
     fun rejectsTwoMessageTypesClaimingTheSameContractIdentityAtRegistration() {
         val registry = ModuleRegistry(emptySet())
         assertEquals(
