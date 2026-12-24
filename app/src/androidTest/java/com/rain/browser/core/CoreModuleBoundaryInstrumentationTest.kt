@@ -39,8 +39,8 @@ class CoreModuleBoundaryInstrumentationTest {
     @Test
     fun messageBusUsesSerializedPayloadAndPreservesScopedDelivery() = runBlocking {
         val registry = ModuleRegistry(emptySet())
-        val senderModule = MessageTestModule("instrumented-sender", outgoing = setOf(TestMessage::class))
-        val receiverModule = MessageTestModule("instrumented-receiver", incoming = setOf(TestMessage::class))
+        val senderModule = MessageTestModule("instrumented-sender", outgoingMessageTypes = setOf(TestMessage::class))
+        val receiverModule = MessageTestModule("instrumented-receiver", incomingMessageTypes = setOf(TestMessage::class))
         assertEquals(com.rain.browser.core.module.ModuleRegistrationResult.Registered, registry.register(senderModule))
         assertEquals(com.rain.browser.core.module.ModuleRegistrationResult.Registered, registry.register(receiverModule))
         assertTrue(registry.start(senderModule.id))
