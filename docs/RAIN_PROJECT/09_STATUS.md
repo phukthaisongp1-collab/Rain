@@ -1399,3 +1399,61 @@ B1's historical static-research acceptance in `04_BROWSER.md §14` is preserved.
 - B2 handoff is limited to review of the existing architecture in `04_BROWSER.md §§15–16`. No B2 implementation, Core change, contract change, dependency change or architecture change was made by B1.
 
 **B1 REVERSE ENGINEERING STATIC STUDY — PASS / CLOSED.** This is static reference-study acceptance only. It is not runtime validation or production Browser acceptance. No application source, tests, Gradle, manifest, Core, dependencies, CI workflow, signing, keystore, APK or release file was changed. No PR/branch action was taken.
+
+
+## 42. B0–B5 Reverse Engineering alignment audit — 2026-12-24
+
+**Audit baseline:** `main` at `109cc5d847fcbc99a6213a8ae8cf16b9419f28bf`.
+**Scope:** B0–B5 only. This is a status/evidence record; no roadmap, phase plan, architecture decision, support profile or acceptance threshold is changed by this audit.
+
+### 42.1 Phase disposition
+
+| Phase | Required scope | Current disposition | Evidence boundary |
+|---|---|---|---|
+| B0 | Product direction, baseline map, non-goals and dual-reference coverage plan | PASS / CLOSED | `04_BROWSER.md §26`, `09_STATUS.md §40`; no production Browser feature is implied |
+| B1 | Static dual-reference study and evidence reconciliation | PASS / CLOSED | `04_BROWSER.md §27`, `09_STATUS.md §41`; archive internals not exposed by APKs remain NOT VERIFIED |
+| B2 | Integrated ownership/contract architecture and threat model | PASS / CLOSED — architecture/specification only | Owner accepted all six decisions in `04_BROWSER.md §16.23–16.24`; implementation is intentionally NOT STARTED |
+| B3 | Renderer process, IPC, session/generation and PFD lifecycle foundation | PASS / CLOSED | `04_BROWSER.md §21–22`, `10_QUALITY.md §20.6`; physical N4/N6/N9 remain deferred to B14 |
+| B4 | Declared Web Platform Foundation v2 | PASS / CLOSED | `B4_FOUNDATION_PROFILE.md`, `04_BROWSER.md §23`, `10_QUALITY.md §20.7`; bounded subset only, no JavaScript execution |
+| B5 | Bounded layout, text, display-list and raster prototype | PASS / CLOSED | `04_BROWSER.md §24.8`, `10_QUALITY.md §20.8`; not Production SINGTO or full CSS/browser parity |
+
+### 42.2 B2 dual-reference decision reconciliation
+
+The B2 Owner-approved architecture was cross-checked against the two supplied research archives. Archive identities and SHA-256 values are the same as recorded in §§26–27.
+
+| Owner-approved B2 decision | Firefox evidence | RAIN-Research evidence | RAIN disposition |
+|---|---|---|---|
+| 1. Private-session download requires explicit confirmation; private context is torn down | Browser/session state and private-session internals are not sufficiently exposed in the supplied decompiled APK to prove this exact workflow — NOT VERIFIED | BrowserActivity and download entry points are visible, but a complete private-session download/teardown state machine is not verified — NOT VERIFIED | Retain the Owner-approved privacy and confirmation rule; implement independently and require teardown tests before the relevant product phase closes |
+| 2. Downloader owns downloaded assets; Offline separately owns saved content; no Store module | `DownloadsFeature.java`, `DownloadMiddleware.java`, `DownloadState.java`, `DownloadEntity.java`, `FetchDownloadManager.java`, `AbstractFetchDownloadService.java` expose a separated download feature/state/manager/service path | `p64.java`, `el1.java`, `lk1.java` and FileDownloader service classes expose task/transfer paths; `BasePlayerActivity.java` shows a separate Player boundary; complete Offline web capture is NOT VERIFIED | REIMPLEMENT the ownership separation in RAIN; do not import sample storage, queue or player implementation |
+| 3. Browser Host + Downloader initially share app process; Renderer is isolated; initial byte transport is bounded same-process pull stream | `GeckoProcessManager.java`, `ServiceAllocator.java`, `GeckoServiceChildProcess.java` and manifest child-process services show explicit process/service lifecycle and Binder failure handling | `ug3.java` exposes WebView `onRenderProcessGone`; manifest/FileDownloader declarations show a downloader process boundary, not a RAIN-equivalent custom Renderer IPC | Use reference lifecycle lessons, but retain RAIN's explicitly tested isolated Renderer. The selected Host/Downloader topology and ByteSourceLease are RAIN decisions, not copied reference behavior |
+| 4. Core capability lookup is generic typed contract ID/version, not feature-name routing | No equivalent RAIN-specific generic capability registry was established from the inspected Firefox adapter/store paths — NOT VERIFIED | No equivalent generic typed capability registry was established from the inspected app paths — NOT VERIFIED | REIMPLEMENT as a RAIN Core contract; keep Core independent of feature names and module inventory |
+| 5. Retry is finite/bounded; permission/security denials are not automatically retried | `FetchDownloadManager.java` and `AbstractFetchDownloadService.java` expose resume response handling including continue/restart/fail and HTTP range/validator paths | `p64.java`, `el1.java`, `lk1.java` expose task/transfer and range/validator handling; exact production retry/concurrency policy is not fully verified | Reimplement bounded retry and explicit integrity checks; numeric limits must be measured before transfer implementation is accepted |
+| 6. HLS/manifest child enumeration is deferred | The inspected download APIs do not establish a safe RAIN-equivalent HLS child-resource authorization model — NOT VERIFIED | Candidate/resource classes do not establish a complete safe child-manifest authorization model — NOT VERIFIED | Keep HLS deferred; do not infer child authorization from parent-source observation |
+
+**B2 conclusion:** the six architecture decisions remain Owner-approved and complete for architecture/specification. Reference evidence supports selected lifecycle, state ownership and transfer-validation patterns; where the archives do not prove a decision, the decision is explicitly treated as RAIN-owned design or NOT VERIFIED, not as copied reference behavior. No B2 implementation is claimed.
+
+### 42.3 Current-source and exact-CI reconciliation
+
+- Current `main` is `109cc5d847fcbc99a6213a8ae8cf16b9419f28bf`.
+- Android Build Run `51538255034` (#2306) on that exact SHA completed SUCCESS. Lint/debug build, unit tests, Android 16 instrumentation, install/launch smoke and diagnostic upload steps all completed successfully.
+- Android Signed Release Verification Run `51538255022` (#179) on the same SHA completed SUCCESS, including signed APK build, signature and application identity/version verification. Release publication was skipped; the existing workflow uploaded its normal restricted Actions artifact.
+- The two prior Android Build failures on `e3d057628b55db1bf0999dc06eb07c578c803318` were caused by the two `ModuleMessageBusTest` fixture failures. The final fixture correction is isolated to `app/src/test/java/com/rain/browser/core/message/ModuleMessageBusTest.kt`; no Core production implementation was changed.
+- Git compare from `e3d057628b55db1bf0999dc06eb07c578c803318` to current `main` is 8 commits ahead / 0 behind. The only application source/test file changed in that interval is the Core message-bus test fixture; the other changed files are status/specification documents. B3, B4 and B5 implementation and test blobs are unchanged across those two SHAs.
+- Renderer B3 IPC Run `51511433034` (#139) completed SUCCESS on `5afcc1bdc8c02ee385a3d752622d05a86a84e7ef`. The audited B3 protocol, service, supervisor, session guard, descriptor lease, PFD transport and corresponding unit/instrumentation test blobs are identical on current `main`. Current Android Build #2306 also passed the full Android instrumentation job.
+- SINGTO Run `51522646736` (#212) completed SUCCESS on `e3d057628b55db1bf0999dc06eb07c578c803318`. Its job completed the native host tests, unit/build tasks, ABI/dependency audit and Android 16 PFD/renderer diagnostic step. The diagnostic script's final exit gate requires baseline instrumentation, B5 1080p text P95, native geometry/PFD performance, frame/heap limits, 30-cycle resize and delayed-release checks all to pass.
+- The B5 performance diagnostic script, B5 layout/page renderer, CPU rasterizer and B5/SINGTO instrumentation test blobs are identical between that SINGTO-tested SHA and current `main`. Therefore the earlier 120.80 ms B5 text P95 failure recorded in §39 is superseded by the later successful #212 run on the same B5 implementation now present on `main`. The script enforces the unchanged 100 ms P95 budget; no threshold reduction was made. The exact numeric P95 value is retained in the workflow artifact, not exposed in the decoded job log inspected for this audit.
+- The earlier `baseline_suite_exit=1` discrepancy recorded in §39 is superseded by the later #212 workflow success: the current diagnostic script includes the baseline instrumentation exit status in its final failure condition, and the complete job exited SUCCESS.
+
+### 42.4 Final scope boundary
+
+**B0–B5 phase scope is aligned with the approved Reverse Engineering method and has passing phase evidence on the implementation currently present on `main`.** This is not a claim that RAIN is already a production Browser or that every future Browser feature is complete.
+
+The following remain separate, explicitly retained gates and are not silently marked complete by this B0–B5 audit:
+
+- INSEE app/runtime integration, packaging and redistribution remain BLOCKED by the independent License/Provenance gate; JavaScript execution is not enabled.
+- Production SINGTO readiness is B6, not B5. B5's CPU/native diagnostic paths remain prototype/validation scope until B6 acceptance.
+- Physical-device N4/N6/N9 checks remain OPEN / NOT RUN and are scheduled for B14 Final Integrated Acceptance.
+- Navigation/network loading, Browser product UI, media observation, Downloader queue/transfer and Player/Offline integration belong to later roadmap phases.
+- No Firefox or RAIN-Research decompiled code, assets, branding, binaries or dependencies were copied or approved for reuse.
+
+No roadmap, plan, support profile, architecture decision, quality threshold, Core production implementation, dependency, manifest, workflow, signing, keystore, APK release or PR/branch state was changed by this audit.
