@@ -13,7 +13,7 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object StorageBindings {
+internal object StorageBindings {
     @Provides
     @Singleton
     fun provideRainDatabase(
