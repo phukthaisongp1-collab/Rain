@@ -1,5 +1,6 @@
 package com.rain.browser.core.message
 
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
@@ -79,12 +80,10 @@ class ModuleMessageBus @Inject constructor(
         }
     }
 
-    /** Creates a capability scoped to one registered module identity. */
-    internal fun forModule(moduleId: String): ModuleMessageEndpoint {
-        require(moduleRegistry.get(moduleId) != null) { "Module is not registered: " + moduleId }
-        val lifecycleJob = moduleRegistry.lifecycleJob(moduleId)
-            ?: throw IllegalStateException("Module is not running: " + moduleId)
-        return ModuleMessageEndpoint(this, moduleId, lifecycleJob)
+    /** Creates a message endpoint from the module's active Core-issued runtime capability. */
+    internal fun forModule(endpoint: ModuleCapabilityEndpoint): ModuleMessageEndpoint {
+        val moduleId = moduleRegistry.requireCurrentModuleId(endpoint)
+        return ModuleMessageEndpoint(this, moduleId, endpoint.ownerJob)
     }
 
     internal suspend fun publish(
