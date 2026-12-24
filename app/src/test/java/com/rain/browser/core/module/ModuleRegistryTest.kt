@@ -8,6 +8,9 @@ import com.rain.browser.core.capability.CapabilityContract
 import com.rain.browser.core.capability.CapabilityProvider
 import com.rain.browser.core.capability.CapabilityRegistry
 import com.rain.browser.core.capability.CapabilityCall
+import com.rain.browser.core.serialization.ModulePayloadCodec
+import java.io.ByteArrayInputStream
+import java.io.OutputStream
 import kotlin.reflect.KClass
 import org.junit.Test
 
@@ -128,6 +131,17 @@ class ModuleRegistryTest {
         assertEquals(ModuleLifecycleState.RUNNING, registry.get("healthy")?.state)
     }
 
+    private object StringCodec : ModulePayloadCodec<String> {
+        override val payloadType = String::class
+
+        override fun encode(value: String, output: OutputStream) {
+            output.write(value.toByteArray(Charsets.UTF_8))
+        }
+
+        override fun decode(input: ByteArrayInputStream): String =
+            input.readBytes().toString(Charsets.UTF_8)
+    }
+
     private class CapabilityTestModule : FeatureModule {
         override val id = "capability-module"
         override val nameResId = 0
@@ -144,6 +158,10 @@ class ModuleRegistryTest {
                     override val contractVersion = 1
                     override val requestType: KClass<String> = String::class
                     override val responseType: KClass<String> = String::class
+                    override val requestCodec = StringCodec
+                    override val responseCodec = StringCodec
+                    override val maxRequestPayloadBytes = 1024
+                    override val maxResponsePayloadBytes = 1024
                     override val supportedOperations = setOf("execute")
                 }
                 override suspend fun invoke(callerModuleId: String, call: CapabilityCall<String>): String = call.payload
