@@ -144,7 +144,7 @@ class RasterFrame internal constructor(
         var sourceIndex = 0
         for (y in top until top + overlayHeight) {
             var targetOffset = y * strideBytes + left * CpuSoftwareRasterizer.BYTES_PER_PIXEL
-            for (x in 0 until overlayWidth) {
+            repeat(overlayWidth) {
                 val argb = overlayPixels[sourceIndex++]
                 val sourceAlpha = (argb ushr 24) and CHANNEL_MAX
                 if (sourceAlpha > 0) {
