@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     version = 2,
     exportSchema = true,
 )
-abstract class RainDatabase : RoomDatabase() {
+internal abstract class RainDatabase : RoomDatabase() {
     abstract fun moduleDataDao(): ModuleDataDao
 }
 
