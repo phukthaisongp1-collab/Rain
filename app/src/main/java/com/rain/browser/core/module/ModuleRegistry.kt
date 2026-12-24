@@ -19,6 +19,7 @@ enum class ModuleLifecycleState {
 
 data class ModuleRegistration(
     val module: FeatureModule,
+    internal val moduleId: String = module.id,
     val isEnabled: Boolean,
     val state: ModuleLifecycleState,
     val failureType: String? = null,
@@ -98,6 +99,7 @@ class ModuleRegistry @Inject constructor(
 
         registrations[module.id] = ModuleRegistration(
             module = module,
+            moduleId = module.id,
             isEnabled = true,
             state = ModuleLifecycleState.REGISTERED,
             outgoingMessageTypes = outgoingTypes,
