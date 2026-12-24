@@ -1271,3 +1271,30 @@ The following gates remain unchanged:
 On 2026-12-24, the Owner directed that the project planning documents adopt evidence-led Reverse Engineering as the governing method across all applicable phases, with reference-file study performed in parallel with each Phase's design, implementation and validation. The canonical phase matrix, finding template, rework rules and legal/security boundaries are recorded in `04_BROWSER.md §25`; acceptance requirements are in `10_QUALITY.md §21`.
 
 This documentation direction does not by itself change source-code state, CI results, Phase acceptance, Native Gate results or release status. Historical closeouts remain preserved. Any Phase reopening or implementation rework must be justified by traceable evidence and handled under the existing Owner change-control rules. The current B6 failure/open evidence is not converted to PASS by this documentation update.
+
+ 
+## 39. B6 SINGTO production-readiness validation checkpoint — 2026-12-24
+
+**Status: B6 ACTIVE / NOT ACCEPTED.** This checkpoint supersedes the earlier §37–§38 statements that B6 was READY TO PLAN / NOT STARTED. Those sections remain historical records of their dates and must not be interpreted as the current resume point.
+
+### Exact current evidence
+
+- Main source head at the time of validation: `3b9195429292913b448dabdaa7f5679db98afe5e`.
+- Android Build #2260 / Run `51481379365`: SUCCESS.
+- SINGTO #202 / Run `51481379540`, Job `159094530354`: FAILURE.
+- SINGTO artifact: `singto-cpu-rasterizer-test-reports`, artifact ID `17725354407`, 631,199 bytes; expires 2027-01-07.
+- ABI audit passed using approved NDK `30.0.16248370`; unit/build/assemble stages passed. Android 16 instrumentation job reached the performance gate.
+- **Blocking performance result:** B5 1080p text-rendering P95 = `120.80 ms`, exceeding the existing `100 ms` first-paint budget. P50 = `33.43 ms`; sample count = 50. Do not lower the budget.
+- Other reported performance results passed: native geometry P95 `9.68 ms` / budget 50 ms; Messenger/PFD P95 `85.97 ms` / budget 175 ms; 32 MiB frame P95 `7.76 ms` / budget 150 ms; B5 Java heap approximately 17.0 MiB / budget 32 MiB; B5 Native heap approximately 1.33 MiB / budget 16 MiB.
+- Instrumentation XML reported 21/21 passed; resize 30 cycles passed; delayed-render experiment detected 30/30 frame-busy events and 30/30 releases. The separate `baseline_suite_exit=1` diagnostic discrepancy remains OPEN and must be explained; do not relabel the XML test result as a failed test suite without evidence.
+- Emulator startup logged transient `adb: device offline` messages, but the job continued. The explicit text-rendering P95 gate failed and caused the SINGTO job to exit non-zero.
+
+### Required follow-up
+
+1. Study the Firefox rendering/display-list/scene/frame/text pipeline and the relevant RAIN-Research Android rendering paths under `04_BROWSER.md §25`; record exact archive paths and evidence limits.
+2. Compare the current RAIN B5 text path, display-list model, SINGTO native backend, compositing and PFD path with those findings. Identify the actual source of the 120.80 ms P95 using profiling/benchmarks; do not guess.
+3. Investigate `baseline_suite_exit=1` separately from the 21/21 instrumentation XML result.
+4. Implement only the approved, evidence-backed correction; retain all existing performance thresholds, sample counts, test coverage and security boundaries.
+5. Rerun the required SINGTO/Android validation on the final compatible main SHA and record the new run/job/artifact evidence. B6 remains NOT ACCEPTED until every required gate passes.
+
+This checkpoint does not authorize a backend switch, source/dependency import, binary transfer, release change or physical-device acceptance. INSEE License/Provenance remains a separate BLOCKED gate; N4/N6/N9 physical-device tests remain OPEN / NOT RUN for Final Integrated Acceptance.
