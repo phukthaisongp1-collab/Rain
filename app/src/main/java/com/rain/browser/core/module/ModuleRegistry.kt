@@ -59,8 +59,9 @@ class ModuleRegistry @Inject constructor(
 
     @Synchronized
     fun register(module: FeatureModule): ModuleRegistrationResult {
-        if (module.id.isBlank()) return ModuleRegistrationResult.InvalidId
-        if (registrations.containsKey(module.id)) return ModuleRegistrationResult.DuplicateId
+        val moduleId = module.id
+        if (moduleId.isBlank()) return ModuleRegistrationResult.InvalidId
+        if (registrations.containsKey(moduleId)) return ModuleRegistrationResult.DuplicateId
 
         val outgoingTypes = immutableSet(module.outgoingMessageTypes)
         val incomingTypes = immutableSet(module.incomingMessageTypes)
@@ -98,9 +99,9 @@ class ModuleRegistry @Inject constructor(
             }
         }
 
-        registrations[module.id] = ModuleRegistration(
+        registrations[moduleId] = ModuleRegistration(
             module = module,
-            moduleId = module.id,
+            moduleId = moduleId,
             isEnabled = true,
             state = ModuleLifecycleState.REGISTERED,
             outgoingMessageTypes = outgoingTypes,
@@ -116,8 +117,8 @@ class ModuleRegistry @Inject constructor(
             ModuleRegistrationResult.Registered
         } catch (exception: Exception) {
             val cleanupFailure = runCatching { module.onStop() }.exceptionOrNull() as? Exception
-            markFailed(module.id, exception, cleanupFailure)
-            ModuleRegistrationResult.Failed(registrations.getValue(module.id).failureType.orEmpty())
+            markFailed(moduleId, exception, cleanupFailure)
+            ModuleRegistrationResult.Failed(registrations.getValue(moduleId).failureType.orEmpty())
         }
     }
 
