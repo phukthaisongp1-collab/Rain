@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,8 +41,12 @@ class ModuleMessageBusTest {
             bus.subscribe("receiver-b", TestMessage::class).first()
         }
         assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
-        assertEquals(message, receiverA.await())
-        assertEquals(message, receiverB.await())
+        val receivedA = receiverA.await()
+        val receivedB = receiverB.await()
+        assertEquals(message, receivedA)
+        assertEquals(message, receivedB)
+        assertNotSame(message, receivedA)
+        assertNotSame(message, receivedB)
         assertTrue(pendingMessages(bus).isEmpty())
     }
 
