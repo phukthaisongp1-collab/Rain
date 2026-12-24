@@ -1264,3 +1264,10 @@ The following gates remain unchanged:
 ### 38.4 Next phase
 
 **B6 — Production Rendering & Native Readiness is READY TO PLAN / NOT STARTED.** Its detailed work packages and exit gates are recorded in [04_BROWSER.md §24.9](04_BROWSER.md). B6 implementation must not begin before its entry decisions are reviewed and approved.
+
+ 
+## Documentation alignment note — Reverse Engineering methodology
+
+On 2026-12-24, the Owner directed that the project planning documents adopt evidence-led Reverse Engineering as the governing method across all applicable phases, with reference-file study performed in parallel with each Phase's design, implementation and validation. The canonical phase matrix, finding template, rework rules and legal/security boundaries are recorded in `04_BROWSER.md §25`; acceptance requirements are in `10_QUALITY.md §21`.
+
+This documentation direction does not by itself change source-code state, CI results, Phase acceptance, Native Gate results or release status. Historical closeouts remain preserved. Any Phase reopening or implementation rework must be justified by traceable evidence and handled under the existing Owner change-control rules. The current B6 failure/open evidence is not converted to PASS by this documentation update.
