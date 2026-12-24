@@ -48,7 +48,7 @@ interface ModuleSettingsStore {
 }
 
 @Singleton
-class ModuleSettingsService @Inject constructor(
+internal class ModuleSettingsService @Inject constructor(
     @ApplicationContext private val context: Context,
     private val moduleRegistry: ModuleRegistry,
 ) {
