@@ -555,6 +555,14 @@ class ModuleMessageBusTest {
         override val contractId: String = "rain.test.message",
         override val contractVersion: Int = 1,
     ) : ModuleMessage {
+        override fun equals(other: Any?): Boolean =
+            other is TestMessage &&
+                value == other.value &&
+                contractId == other.contractId &&
+                contractVersion == other.contractVersion
+
+        override fun hashCode(): Int =
+            31 * (31 * value.hashCode() + contractId.hashCode()) + contractVersion
     }
 
     private data class AlternateTestMessage(
