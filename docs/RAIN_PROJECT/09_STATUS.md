@@ -1,7 +1,7 @@
 # RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
-**ตรวจสอบล่าสุด:** 2026-12-23  
-**Audit baseline main SHA:** `42cb1ff978d3676ea918ff0539b4987dbe52ad77` (main ก่อนเริ่ม alignment update วันที่ 2026-12-21; commit ของการปรับเอกสารรอบนี้ตรวจได้จาก Git history)  
+**ตรวจสอบล่าสุด:** 2026-12-24 (B0 Reverse Engineering reassessment only; other dated snapshots remain historical)  
+**B0 audit baseline main SHA:** `e3d057628b55db1bf0999dc06eb07c578c803318` (source baseline audited before this documentation-only closeout)  
 **Repository:** `phukthaisongp1-collab/Rain`
 
 เอกสารนี้เป็นสถานะปัจจุบันที่ตรวจจาก GitHub จริง แยกเอกสารหลัก, Branch, PR, source code, CI และ acceptance ออกจากกัน
@@ -1298,3 +1298,83 @@ This documentation direction does not by itself change source-code state, CI res
 5. Rerun the required SINGTO/Android validation on the final compatible main SHA and record the new run/job/artifact evidence. B6 remains NOT ACCEPTED until every required gate passes.
 
 This checkpoint does not authorize a backend switch, source/dependency import, binary transfer, release change or physical-device acceptance. INSEE License/Provenance remains a separate BLOCKED gate; N4/N6/N9 physical-device tests remain OPEN / NOT RUN for Final Integrated Acceptance.
+
+
+## 40. B0 Reverse Engineering reassessment — final audit record (2026-12-24)
+
+**Decision: B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** The audit was performed against main source baseline `e3d057628b55db1bf0999dc06eb07c578c803318`. Detailed product/reference/source dispositions and the B1 reconciliation plan are recorded in `04_BROWSER.md §26`. This section refreshes B0 evidence only; unrelated sections above remain dated snapshots and are not represented as a complete repository-wide re-audit.
+
+### 40.1 Repository and application baseline
+
+| Item | Verified result |
+|---|---|
+| Repository | `phukthaisongp1-collab/Rain` |
+| Default branch | `main` |
+| Audited main SHA | `e3d057628b55db1bf0999dc06eb07c578c803318` |
+| Application ID | `com.rain.browser` |
+| versionName / versionCode | `0.1.9` / `10` |
+| Gradle modules | `:app` only |
+| Android SDK | min/target/compile SDK 36 |
+| Native packaging distinction | Debug enables the diagnostic SINGTO native path; Release sets `RAIN_SINGTO_NATIVE_ENABLED=false` and excludes `libsingto_native.so` |
+| Main source baseline | Module hub, B4 WebPlatform prototype, Renderer IPC/PFD and B5/SINGTO prototypes; no production Browser UI/navigation/network host, production INSEE runtime or integrated Downloader/Player feature module |
+
+The source baseline does not represent a production browser. Existing prototypes are classified in `04_BROWSER.md §26.5`; no source code was changed during B0.
+
+### 40.2 Dual-reference archive verification
+
+- `Firefox-Research-Full.zip`: 179,759,155 bytes; 30,447 ZIP entries; 24,268 Java source outputs; package `org.mozilla.firefox` 161.0.1; CRC PASS; SHA-256 `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`.
+- `RAIN-Research-Full.zip`: 113,644,054 bytes; 69,944 ZIP entries; two alternate extraction trees with 30,639 Java files each; package `videoplayer.videodownloader.downloader` 2.0.1; CRC PASS; SHA-256 `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`.
+- Firefox decompilation reports 358 JADX errors. The RAIN archive's `Decompiled/` and `Browser-Report/` trees are duplicate/alternate extraction views, not independent source corroboration.
+- Exact reference paths, class findings, facts and evidence limitations are recorded in `04_BROWSER.md §26.3–§26.4`.
+
+### 40.3 Relevant branch inventory and comparison against main
+
+GitHub returned 146 branches. The 22 Browser/Engine/INSEE/SINGTO-related branches below were compared against the audited main SHA. All compare results were `diverged`; changed-file categories are `S/T/B/W/D/O` = source / tests / build-or-manifest / workflow / docs / other. These are inventories only, not merge recommendations.
+
+| Branch | Ahead / behind | Changed files | S/T/B/W/D/O |
+|---|---:|---:|---:|
+| `audit/browser-b0-b5-20261212` | 593 / 349 | 72 | 28/16/2/4/9/13 |
+| `docs/browser-documentation-realignment-20261212` | 579 / 349 | 72 | 28/16/2/4/9/13 |
+| `docs/tracker-browser-tabs-pass-20261129` | 2 / 1316 | 1 | 0/0/0/0/1/0 |
+| `feature/DEV-03-hls-engine-improvements-20261207` | 189 / 460 | 37 | 19/12/0/3/2/1 |
+| `feature/browser-b3-foundation` | 6 / 330 | 4 | 0/0/0/0/4/0 |
+| `feature/browser-b3-insee-android-diagnostic` | 85 / 330 | 20 | 3/1/3/1/6/6 |
+| `feature/browser-b3-insee-diagnostics` | 51 / 330 | 12 | 1/0/0/1/6/4 |
+| `feature/browser-b3-n6-cancellation-race` | 150 / 330 | 35 | 14/7/3/2/7/2 |
+| `feature/browser-b3-n6-standalone-diagnostic` | 134 / 330 | 33 | 14/6/3/2/7/1 |
+| `feature/browser-b3-process-death-acceptance` | 203 / 330 | 40 | 16/10/3/2/7/2 |
+| `feature/browser-b3-renderer-ipc` | 68 / 330 | 17 | 8/2/1/1/5/0 |
+| `feature/browser-b3-singto-cpu-rasterizer` | 127 / 330 | 30 | 13/6/2/2/6/1 |
+| `feature/browser-b3-spec` | 2 / 330 | 2 | 0/0/0/0/2/0 |
+| `feature/browser-css-engine` | 174 / 349 | 31 | 16/7/2/1/5/0 |
+| `feature/browser-css-engine-attempt-log` | 158 / 349 | 31 | 16/7/2/1/5/0 |
+| `feature/browser-firefox-parity` | 87 / 349 | 29 | 15/6/2/1/5/0 |
+| `feature/browser-layout-renderer` | 328 / 349 | 45 | 25/11/2/1/6/0 |
+| `feature/browser-native-feasibility` | 557 / 349 | 71 | 28/16/2/4/8/13 |
+| `feature/insee-n4-device-bundle-ci` | 8 / 330 | 5 | 0/0/0/1/4/0 |
+| `feature/insee-n4-private-device-bundle` | 54 / 330 | 12 | 1/0/0/1/6/4 |
+| `fix/b6-singto-performance-gate` | 6 / 41 | 5 | 3/1/0/0/0/1 |
+| `integration/browser-b3-acceptance` | 305 / 330 | 55 | 19/11/5/3/9/8 |
+
+Branches with source, tests, Gradle/manifest or workflow changes are mixed technical branches, not documentation-only branches. Preserve all branch histories; no branch was merged, deleted, reset, force-updated or otherwise changed by this B0 task.
+
+### 40.4 Pull request inspection
+
+Open PR count at audit time: **0**. No PR state was changed. No branch was deleted or merged.
+
+### 40.5 Current CI evidence on audited main SHA
+
+| Workflow | Run ID | Result | Scope |
+|---|---:|---|---|
+| Android Build | `51522646746` | FAILURE | Android build/lint/test workflow; not product acceptance |
+| Renderer B3 IPC Tests | `51522646704` | FAILURE | Renderer IPC regression checks |
+| SINGTO Native and CPU Rasterizer Tests | `51522646736` | SUCCESS | SINGTO/CPU rasterizer test workflow only |
+| Android Signed Release Verification | `51522646777` | FAILURE | Existing signed-release verification workflow; no release change authorized |
+
+CI results are reported exactly as observed and are not B0 product acceptance. B6 remains ACTIVE / NOT ACCEPTED; the recorded text-rendering P95 gate failure remains open. No CI failure was hidden or converted to PASS.
+
+### 40.6 B0 closeout and scope boundary
+
+All B0 criteria in `10_QUALITY.md §3A` and the B0 reference-study matrix in `04_BROWSER.md §25.3` are evidenced by `04_BROWSER.md §26` and this audit record. The B1 detailed evidence-reconciliation plan is included in `04_BROWSER.md §26.7`; B1's prior Owner acceptance is preserved and is not silently reopened.
+
+**B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** No application source, tests, Gradle, manifest, Core, dependency, native toolchain, CI workflow, signing, keystore, updater, APK or release file was changed. No PR/branch action was taken. B1/B2 historical acceptance, B3–B5 validation and B6 active status remain unchanged.
