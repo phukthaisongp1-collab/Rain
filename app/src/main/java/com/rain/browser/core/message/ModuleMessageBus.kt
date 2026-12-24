@@ -10,11 +10,10 @@ import com.rain.browser.core.serialization.PayloadSerializationError
 import com.rain.browser.core.serialization.PayloadSerializationResult
 import com.rain.browser.core.serialization.SerializedModulePayload
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
@@ -73,12 +72,12 @@ class ModuleMessageBus @Inject constructor(
     /** Monotonic time source; internal visibility permits deterministic expiry tests. */
     internal var clockMillis: () -> Long = { System.nanoTime() / 1_000_000L }
 
-    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
     init {
         moduleRegistry.addModuleStopListener { moduleId ->
             val cutoffMessageId = nextMessageId.get()
-            cleanupScope.launch { onModuleStopped(moduleId, cutoffMessageId) }
+            runBlocking(Dispatchers.Default) {
+                onModuleStopped(moduleId, cutoffMessageId)
+            }
         }
     }
 
