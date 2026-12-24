@@ -5,10 +5,10 @@ import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleMessageContract
 import com.rain.browser.core.module.ModuleRegistry
+import com.rain.browser.core.module.ModuleRequirements
 import com.rain.browser.core.serialization.ModulePayloadCodec
 import java.io.ByteArrayInputStream
 import java.io.OutputStream
-import com.rain.browser.core.module.ModuleRequirements
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
