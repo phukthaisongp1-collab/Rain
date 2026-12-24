@@ -115,6 +115,25 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun delayedStopCleanupDoesNotDeleteMessagesFromRestartedModule() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        assertTrue(registry.start("receiver-a"))
+        val bus = ModuleMessageBus(registry)
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("before-restart")))
+        assertTrue(registry.stop("receiver-a"))
+        assertTrue(registry.start("receiver-a"))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("after-restart")))
+
+        kotlinx.coroutines.withTimeout(1_000L) {
+            while (pendingMessages(bus).size != 1) delay(5L)
+        }
+        val receiver = bus.forModule(registry.requireCurrentEndpoint("receiver-a"))
+        assertEquals("after-restart", receiver.subscribe(TestMessage::class).first().value)
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
     fun stoppingSenderDiscardsItsPendingNotifications() = runBlocking {
         val registry = registryWithReceivers(includeSecondReceiver = false)
         assertTrue(registry.start("sender"))
