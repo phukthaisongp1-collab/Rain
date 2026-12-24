@@ -314,6 +314,63 @@ class NativeSingtoRasterizerInstrumentationTest {
         )
     }
 
+
+    @Test
+    fun b5TextOverlayTilesStayWithinMemoryBudgetsAtMaximumFrameSize() {
+        val viewport = B5Viewport(width = 4096, height = 2048)
+        val root = B5Box(
+            tagName = "body",
+            rect = RasterRect(0, 0, 4096, 2048),
+            contentRect = RasterRect(0, 0, 4096, 2048),
+            backgroundColor = null,
+            borderColor = null,
+            borderWidth = 0
+        )
+        val longText = "M".repeat(512)
+        val textLines = (0 until 128).map { index ->
+            B5TextLine(
+                text = longText,
+                left = 0,
+                baseline = 16 + index * 16,
+                width = 4096,
+                height = 16,
+                color = RgbaColor(0, 0, 0),
+                textSizePx = 16f,
+                typefaceName = "sans-serif",
+                bold = false
+            )
+        }
+        val layout = B5LayoutResult(
+            viewport = viewport,
+            root = root,
+            textLines = textLines,
+            contentHeight = 2048
+        )
+        var firstFrame: RasterFrame? = null
+        val memory = samplePeakMemory {
+            firstFrame = B5PageRenderer(nativeRasterizer).render(layout)
+        }
+        val frame = firstFrame ?: throw AssertionError("Maximum-size B5 render returned no frame")
+        val javaHeapDeltaBytes =
+            memory.sampledPeakJavaHeapBytes - memory.javaHeapBeforeBytes
+        val nativeHeapDeltaBytes =
+            memory.sampledPeakNativeHeapBytes - memory.nativeHeapBeforeBytes
+
+        assertEquals(32L * 1024L * 1024L, frame.byteLength)
+        Log.i(
+            "SingtoNativePerf",
+            "size=4096x2048;path=b5-text-tiled-memory;lines=128;chars=65536;tile_height_px=256;java_heap_delta_bytes=$javaHeapDeltaBytes;native_heap_delta_bytes=$nativeHeapDeltaBytes;java_budget_bytes=41943040;native_budget_bytes=16777216"
+        )
+        assertTrue(
+            "Maximum-frame B5 Java heap delta exceeded 40 MiB: $javaHeapDeltaBytes",
+            javaHeapDeltaBytes <= 40L * 1024L * 1024L
+        )
+        assertTrue(
+            "Maximum-frame B5 native heap delta exceeded 16 MiB: $nativeHeapDeltaBytes",
+            nativeHeapDeltaBytes <= 16L * 1024L * 1024L
+        )
+    }
+
     @Test
     fun repeatedNativeRendersAreDeterministic() {
         val displayList = DisplayList.Builder()

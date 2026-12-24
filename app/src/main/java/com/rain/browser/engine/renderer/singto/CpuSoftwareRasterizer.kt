@@ -137,8 +137,9 @@ class RasterFrame internal constructor(
         require(overlayWidth > 0 && overlayHeight > 0) { "Overlay dimensions must be positive" }
         require(left.toLong() + overlayWidth <= width.toLong()) { "Overlay exceeds frame width" }
         require(top.toLong() + overlayHeight <= height.toLong()) { "Overlay exceeds frame height" }
-        require(overlayPixels.size == overlayWidth * overlayHeight) {
-            "Overlay pixel count does not match its dimensions"
+        val requiredPixelCount = Math.multiplyExact(overlayWidth, overlayHeight)
+        require(overlayPixels.size >= requiredPixelCount) {
+            "Overlay pixel buffer is smaller than its dimensions"
         }
 
         var sourceIndex = 0

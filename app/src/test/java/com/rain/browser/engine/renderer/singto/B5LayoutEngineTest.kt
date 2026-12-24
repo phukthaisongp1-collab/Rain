@@ -394,4 +394,54 @@ class B5LayoutEngineTest {
             engine.layout(document, viewport = B5Viewport(200, 200))
         }
     }
+
+    @Test
+    fun pageRendererTilesTallTextOverlaysAcrossTheTileBoundary() {
+        val viewport = B5Viewport(width = 320, height = 512)
+        val root = B5Box(
+            tagName = "body",
+            rect = RasterRect(0, 0, 320, 512),
+            contentRect = RasterRect(0, 0, 320, 512),
+            backgroundColor = RgbaColor(255, 255, 255),
+            borderColor = null,
+            borderWidth = 0
+        )
+        val textLines = (0 until 40).map { index ->
+            B5TextLine(
+                text = "Tile line $index",
+                left = 8,
+                baseline = 16 + index * 12,
+                width = 120,
+                height = 12,
+                color = RgbaColor(0, 0, 0),
+                textSizePx = 12f,
+                typefaceName = "sans-serif",
+                bold = false
+            )
+        }
+        val layout = B5LayoutResult(
+            viewport = viewport,
+            root = root,
+            textLines = textLines,
+            contentHeight = 512
+        )
+
+        val frame = B5PageRenderer().render(layout)
+        val pixels = frame.copyPixels()
+
+        fun hasDarkPixelInRows(startY: Int, endY: Int): Boolean {
+            for (y in startY until endY) {
+                for (x in 0 until frame.width) {
+                    val offset = y * frame.strideBytes + x * CpuSoftwareRasterizer.BYTES_PER_PIXEL
+                    if ((pixels[offset].toInt() and 0xFF) < 220) return true
+                }
+            }
+            return false
+        }
+
+        assertTrue("Text was not painted in the upper tile", hasDarkPixelInRows(0, 256))
+        assertTrue("Text was not painted in the lower tile", hasDarkPixelInRows(256, 512))
+    }
+
+
 }

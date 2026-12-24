@@ -15,8 +15,8 @@ import kotlin.math.floor
  *
  * Box backgrounds and borders use RAIN's deterministic software rasterizer. Text is shaped and
  * painted by Android's system text stack, including platform font fallback for Thai and Unicode.
- * The transparent text overlay is restricted to the union of visible glyph bounds to avoid
- * allocating and clearing a second full-viewport bitmap.
+ * The transparent text overlay is restricted to visible glyph bounds and composited in bounded
+ * horizontal tiles, keeping temporary bitmap and pixel-buffer memory independent of page height.
  */
 class B5PageRenderer(
     private val rasterizer: SingtoRasterizer = CpuSoftwareRasterizer()
@@ -72,6 +72,7 @@ class B5PageRenderer(
                 paintText = line.text,
                 originX = originX,
                 baseline = baseline,
+                glyphBounds = Rect(bounds),
                 clipRect = clipRect
             )
             val currentRegion = textRegion
@@ -85,52 +86,79 @@ class B5PageRenderer(
         val region = textRegion
         if (region == null || region.isEmpty) return baseFrame
 
-        val bitmap = Bitmap.createBitmap(region.width(), region.height(), Bitmap.Config.ARGB_8888)
+        val tileBufferHeight = minOf(TEXT_TILE_HEIGHT_PX, region.height())
+        val bitmap = Bitmap.createBitmap(
+            region.width(),
+            tileBufferHeight,
+            Bitmap.Config.ARGB_8888
+        )
+        val overlayPixels = IntArray(region.width() * tileBufferHeight)
         try {
-            bitmap.eraseColor(Color.TRANSPARENT)
             val canvas = Canvas(bitmap)
-            preparedLines.forEach { prepared ->
-                val saveCount = canvas.save()
+            var tileTop = region.top
+            while (tileTop < region.bottom) {
+                val tileHeight = minOf(tileBufferHeight, region.bottom - tileTop)
+                val tileBottom = tileTop + tileHeight
+                bitmap.eraseColor(Color.TRANSPARENT)
+
+                val tileSaveCount = canvas.save()
                 try {
-                    prepared.clipRect?.let { clip ->
-                        canvas.clipRect(
-                            clip.left - region.left,
-                            clip.top - region.top,
-                            clip.right - region.left,
-                            clip.bottom - region.top
-                        )
-                    }
-                    canvas.drawText(
-                        prepared.paintText,
-                        prepared.originX - region.left,
-                        prepared.baseline - region.top,
-                        prepared.paint
+                    canvas.clipRect(
+                        0f,
+                        0f,
+                        region.width().toFloat(),
+                        tileHeight.toFloat()
                     )
+                    preparedLines.forEach { prepared ->
+                        if (
+                            prepared.glyphBounds.bottom <= tileTop ||
+                            prepared.glyphBounds.top >= tileBottom
+                        ) {
+                            return@forEach
+                        }
+
+                        val saveCount = canvas.save()
+                        try {
+                            prepared.clipRect?.let { clip ->
+                                canvas.clipRect(
+                                    clip.left - region.left,
+                                    clip.top - tileTop,
+                                    clip.right - region.left,
+                                    clip.bottom - tileTop
+                                )
+                            }
+                            canvas.drawText(
+                                prepared.paintText,
+                                prepared.originX - region.left,
+                                prepared.baseline - tileTop,
+                                prepared.paint
+                            )
+                        } finally {
+                            canvas.restoreToCount(saveCount)
+                        }
+                    }
                 } finally {
-                    canvas.restoreToCount(saveCount)
+                    canvas.restoreToCount(tileSaveCount)
                 }
+
+                bitmap.getPixels(
+                    overlayPixels,
+                    0,
+                    region.width(),
+                    0,
+                    0,
+                    region.width(),
+                    tileHeight
+                )
+                baseFrame.compositeArgbOverlay(
+                    left = region.left,
+                    top = tileTop,
+                    overlayWidth = region.width(),
+                    overlayHeight = tileHeight,
+                    overlayPixels = overlayPixels
+                )
+                tileTop = tileBottom
             }
-
-            val overlayPixels = IntArray(region.width() * region.height())
-            bitmap.getPixels(
-                overlayPixels,
-                0,
-                region.width(),
-                0,
-                0,
-                region.width(),
-                region.height()
-            )
-
-            // The frame is still private to this render call; compose before publication.
-            // This avoids a second full-viewport framebuffer allocation.
-            baseFrame.compositeArgbOverlay(
-                left = region.left,
-                top = region.top,
-                overlayWidth = region.width(),
-                overlayHeight = region.height(),
-                overlayPixels = overlayPixels,
-            )
             return baseFrame
         } finally {
             bitmap.recycle()
@@ -162,10 +190,12 @@ class B5PageRenderer(
         val paintText: String,
         val originX: Float,
         val baseline: Float,
+        val glyphBounds: Rect,
         val clipRect: RectF?
     )
 
     companion object {
         private const val ANTIALIAS_MARGIN_PX = 1
+        private const val TEXT_TILE_HEIGHT_PX = 256
     }
 }

@@ -210,4 +210,30 @@ class CpuSoftwareRasterizerTest {
     }
 
 
+
+    @Test
+    fun argbOverlayAcceptsAReusableBufferWithUnusedTrailingPixels() {
+        val frame = rasterizer.rasterize(
+            width = 2,
+            height = 1,
+            displayList = DisplayList.Builder().build()
+        )
+
+        frame.compositeArgbOverlay(
+            left = 0,
+            top = 0,
+            overlayWidth = 2,
+            overlayHeight = 1,
+            overlayPixels = intArrayOf(
+                0xFFFF0000.toInt(),
+                0xFF00FF00.toInt(),
+                0xFF0000FF.toInt()
+            )
+        )
+
+        assertArrayEquals(intArrayOf(255, 0, 0, 255), frame.pixelAt(0, 0))
+        assertArrayEquals(intArrayOf(0, 255, 0, 255), frame.pixelAt(1, 0))
+    }
+
+
 }
