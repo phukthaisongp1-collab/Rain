@@ -1,5 +1,10 @@
 package com.rain.browser.core.capability
 
+import com.rain.browser.core.serialization.ModulePayloadCodec
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -66,6 +71,10 @@ class CapabilityRegistryTest {
             override val contractVersion = contract.contractVersion
             override val requestType: KClass<Int> = Int::class
             override val responseType: KClass<String> = String::class
+            override val requestCodec = IntCodec
+            override val responseCodec = StringCodec
+            override val maxRequestPayloadBytes = 1024
+            override val maxResponsePayloadBytes = 1024
             override val supportedOperations = setOf("inspect")
         }
         val call = CapabilityCall(
@@ -100,6 +109,10 @@ class CapabilityRegistryTest {
             override val contractVersion = contract.contractVersion
             override val requestType: KClass<String> = String::class
             override val responseType: KClass<Int> = Int::class
+            override val requestCodec = StringCodec
+            override val responseCodec = IntCodec
+            override val maxRequestPayloadBytes = 1024
+            override val maxResponsePayloadBytes = 1024
             override val supportedOperations = setOf("inspect")
         }
 
@@ -124,6 +137,10 @@ class CapabilityRegistryTest {
             override val contractVersion = contract.contractVersion
             override val requestType: KClass<String> = String::class
             override val responseType: KClass<String> = String::class
+            override val requestCodec = StringCodec
+            override val responseCodec = StringCodec
+            override val maxRequestPayloadBytes = 1024
+            override val maxResponsePayloadBytes = 1024
             override val supportedOperations = setOf("different-operation")
         }
 
@@ -186,6 +203,10 @@ class CapabilityRegistryTest {
                 override val contractVersion = this@CapabilityRegistryTest.contract.contractVersion
                 override val requestType: KClass<Int> = Int::class
                 override val responseType: KClass<String> = String::class
+                override val requestCodec = IntCodec
+                override val responseCodec = StringCodec
+                override val maxRequestPayloadBytes = 1024
+                override val maxResponsePayloadBytes = 1024
                 override val supportedOperations = setOf("inspect")
             }
             override fun authorizeCaller(callerModuleId: String): Boolean = callerModuleId == "test-owner"
@@ -360,11 +381,33 @@ class CapabilityRegistryTest {
 
     private class TestContract(
         override val contractVersion: Int = 1,
+        override val maxRequestPayloadBytes: Int = 1024,
+        override val maxResponsePayloadBytes: Int = 1024,
     ) : CapabilityContract<String, String> {
         override val contractId = "rain.test.echo"
         override val requestType: KClass<String> = String::class
         override val responseType: KClass<String> = String::class
+        override val requestCodec = StringCodec
+        override val responseCodec = StringCodec
         override val supportedOperations = setOf("inspect")
+    }
+
+    private object StringCodec : ModulePayloadCodec<String> {
+        override val payloadType = String::class
+        override fun encode(value: String, output: OutputStream) {
+            output.write(value.toByteArray(Charsets.UTF_8))
+        }
+        override fun decode(input: ByteArrayInputStream): String =
+            input.readBytes().toString(Charsets.UTF_8)
+    }
+
+    private object IntCodec : ModulePayloadCodec<Int> {
+        override val payloadType = Int::class
+        override fun encode(value: Int, output: OutputStream) {
+            DataOutputStream(output).writeInt(value)
+        }
+        override fun decode(input: ByteArrayInputStream): Int =
+            DataInputStream(input).readInt()
     }
 
     private class TestProvider(
