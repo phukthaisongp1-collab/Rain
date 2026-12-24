@@ -477,7 +477,8 @@ class ModuleMessageBusTest {
     @Test
     fun rejectsSubscriptionForUndeclaredIncomingType() {
         val registry = ModuleRegistry(emptySet())
-        registry.register(TestFeatureModule("receiver"))
+        registry.register(TestFeatureModule("receiver-a"))
+        assertTrue(registry.start("receiver-a"))
         val bus = ModuleMessageBus(registry)
         assertThrows(IllegalArgumentException::class.java) {
             bus.forModule(registry.requireCurrentEndpoint("receiver-a")).subscribe(TestMessage::class)
