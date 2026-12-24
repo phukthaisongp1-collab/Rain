@@ -25,6 +25,7 @@ sealed interface ModuleRegistrationResult {
     data object Registered : ModuleRegistrationResult
     data object InvalidId : ModuleRegistrationResult
     data object DuplicateId : ModuleRegistrationResult
+    data object InvalidMessageContract : ModuleRegistrationResult
     data class Failed(val failureType: String) : ModuleRegistrationResult
 }
 
@@ -48,6 +49,17 @@ class ModuleRegistry @Inject constructor(
     fun register(module: FeatureModule): ModuleRegistrationResult {
         if (module.id.isBlank()) return ModuleRegistrationResult.InvalidId
         if (registrations.containsKey(module.id)) return ModuleRegistrationResult.DuplicateId
+
+        val declaredMessageTypes = module.outgoingMessageTypes + module.incomingMessageTypes
+        if (declaredMessageTypes != module.messageContracts.keys) {
+            return ModuleRegistrationResult.InvalidMessageContract
+        }
+        if (module.messageContracts.values.any { contract ->
+                contract.contractId.isBlank() || contract.contractVersion <= 0
+            }
+        ) {
+            return ModuleRegistrationResult.InvalidMessageContract
+        }
 
         registrations[module.id] = ModuleRegistration(
             module = module,
