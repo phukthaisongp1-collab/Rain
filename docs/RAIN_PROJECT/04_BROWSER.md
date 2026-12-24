@@ -1558,3 +1558,272 @@ B1 was previously recorded as Owner-accepted on 2026-12-13 under its then-approv
 | Unresolved items and prior B1 acceptance status explicit | PASS | §§26.2–26.7 |
 
 **B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** This is a B0 product-direction and baseline acceptance only. It does not mean B1's full coverage matrix is complete, the Browser is production-ready, CI is green, B6 is accepted, or any physical-device gate has passed. No application source, tests, Gradle, manifest, Core, dependencies, native toolchain, CI workflow, signing, keystore, updater, APK or release file was changed. No PR/branch action was taken.
+
+
+## 27. B1 Reverse Engineering dual-reference coverage reconciliation (2026-12-24)
+
+**Status: B1 REVERSE ENGINEERING STATIC STUDY — PASS / CLOSED.** This section supplements, and does not erase, the historical B1 static-research acceptance in §14 (2026-12-13). The new §25 method is now applied across the complete required B1 coverage matrix. “PASS / CLOSED” means the two supplied archives were inventoried and the available static evidence was traced, compared and dispositioned. It does **not** mean native engine internals were recovered, the sample apps were runtime-tested, source provenance is cleared for reuse, or RAIN Browser features are implemented.
+
+### 27.1 Scope, evidence inputs and reproducibility
+
+**RAIN source snapshot:** repository `phukthaisongp1-collab/Rain`, branch `main`, HEAD `cfae01085fe933e93b6f375f62f78a35360a720e`. The source code baseline remains `e3d057628b55db1bf0999dc06eb07c578c803318`; the intervening commits are documentation-only. No RAIN application source was changed during B1 research.
+
+**Reference archive identity:** the exact Library originals were materialized read-only to the research workspace. ZIP CRC verification and SHA-256 were recomputed.
+
+| Archive | Package / version | ZIP size / entries | Decompiled Java inventory | CRC | Archive SHA-256 |
+|---|---|---:|---:|---|---|
+| `Firefox-Research-Full.zip` | `org.mozilla.firefox` 161.0.1 / versionCode 2016199487 | 179,759,155 bytes / 30,447 | 24,268 Java files | PASS | `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1` |
+| `RAIN-Research-Full.zip` | `videoplayer.videodownloader.downloader` 2.0.1 / versionCode 101 | 113,644,054 bytes / 69,944 | 30,639 Java files in each of two extraction views; 74 app-package Java files | PASS | `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0` |
+
+RAIN's `Decompiled/sources/` and `Browser-Report/sources/` are alternate/duplicate extraction views of the same application package. They are not independent source corroboration. The 74 app-package Java files are the app-owned inventory reported by `Research-Reports/README.md`; the remaining decompiled files include Android, Google, advertising, media and other SDK/library packages.
+
+**Nested APK inventory:** the ZIPs contain the actual base and split APKs. The native libraries were therefore inspected from the nested APKs, not inferred from the decompiled Java tree.
+
+| Archive / APK | APK SHA-256 | DEX | ARM64 native libraries |
+|---|---|---:|---:|
+| Firefox `APK/base.apk` | `17f942d036e7f71a4c5c8275ff1994bdfa83600576a6df371c6d194b901f9aff` | 3 | 0 |
+| Firefox `APK/split_config.arm64_v8a.apk` | `cd22a60bc428678e7e18bac214bc831d4d200d083fa9722e5a485d45d5ab7b07` | 0 | 20 |
+| Firefox `APK/split_config.xxhdpi.apk` | `0d2cf4e10c7980a003a2d9f68215528e188f310f0ec7b05a1eb8b00070e51490` | 0 | 0 |
+| RAIN `base.apk` | `7e2650c0850f2e0d754ade4e376cd89eecb1433e20d42ff2ab22fa7a8457b1aa` | 4 | 0 |
+| RAIN `split_config.arm64_v8a.apk` | `71863c4f770e5662c7b6ae4bb49a4c734740726c63a4836fcc2d845c81457d11` | 0 | 24 |
+| RAIN `split_config.xxhdpi.apk` | `81a25f7b5d562e742d4b84bbb8a3d713c8f5993fa29a75f4a1b2aa05f636286e` | 0 | 0 |
+
+**Manifest/package inventory**
+- Firefox manifest: 23 Activity declarations, 26 Activity aliases, 110 Service declarations, 19 Receiver declarations and 10 Provider declarations. Components span `org.mozilla.fenix`, `mozilla.components`, `org.mozilla.gecko` and SDK packages; the manifest is not a list of app-owned classes only. The Service declarations include `org.mozilla.fenix.downloads.DownloadService`, `org.mozilla.fenix.media.MediaSessionService`, Gecko media/crash services and many process-specific `GeckoChildProcessServices.*` entries with named Android processes.
+- RAIN manifest: 113 Activity declarations, of which 38 use the app package prefix; 20 Service declarations, of which 2 use the app package prefix. App Activities include Browser, download/history/bookmark and Player screens. App-package Services are `NotifyService` and `FCMService`. The manifest also declares third-party FileDownloader services (`com.liulishuo.filedownloader.services.*`) and `industries.deepthought.core.service.DownloadService`; the latter's vendor/dependency provenance is **NOT VERIFIED** from the archive.
+- RAIN's ARM64 split includes Flutter, FFmpeg/codec, player and decoder libraries. Their presence is not evidence of a RAIN-owned Browser rendering engine.
+
+**Research artifacts and integrity limits**
+- Firefox archive includes `Class-Inventory.txt`, `Mozilla-Class-Inventory.txt`, `Mozilla-Package-Inventory.txt`, `RAIN-Relevant-Class-Inventory.txt`, `RAIN-Feature-Class-Inventory.txt`, APK metadata/permission/content inventories and `Resource-Inventory.txt`.
+- RAIN archive includes `Class-Inventory.txt`, `Core-Class-List.txt`, `Media-Class-Candidates.txt`, `BrowserActivity-Report.txt`, `ThemableBrowserActivity-Report.txt`, `Research-Reports/Media-References.txt` and `Research-Reports/Resource-Inventory.txt`. Its report README records 74 app Java files, 94 media-reference matches and 2,224 resource files.
+- Neither archive contains the original source repository, Gradle build project, full dependency lock/build closure or complete application test suite. No test source directory or app-owned test suite was found in either extracted source inventory. This means tests are **NOT AVAILABLE IN THESE ARCHIVES**, not that the original projects had no tests.
+- Firefox's earlier “358 JADX errors” figure remains **REPORTED / NOT INDEPENDENTLY VERIFIED** because the corresponding JADX log was not found in the supplied ZIP.
+- Firefox contains third-party license metadata, `third_party_licenses` resources and individual `META-INF/*/LICENSE.txt` files. RAIN contains a smaller set of third-party license/notice files (including AndroidX and a Fyber third-party notice). Neither archive provides sufficient complete source/build provenance to approve importing app code or native libraries.
+
+### 27.2 Required B1 coverage matrix
+
+Legend: **STATIC TRACED** = exact archive paths/classes were inspected; **PARTIAL / NATIVE LIMIT** = wrapper or binary metadata is visible but internal behavior is not reconstructable from this APK; **NOT VERIFIED** = no adequate evidence in the archive or runtime evidence is absent. The matrix is a coverage record, not a claim that the reference implementation is fully understood.
+
+| Required area | Firefox evidence and status | RAIN-Research evidence and status | RAIN design consequence |
+|---|---|---|---|
+| Browser UI / app host | `org/mozilla/fenix/HomeActivity.java`, `browser/BrowserFragment.java`, `browser/toolbar/BrowserToolbar.java`; **STATIC TRACED** | `activity/BrowserActivity.java`, `activity/ThemableBrowserActivity.java`, `defpackage/qg3.java`; **STATIC TRACED** | Reimplement a RAIN-owned host and UI; no Firefox/Fenix UI or branding import. |
+| Browser state / tabs | `BrowserStore.java`, `BrowserState.java`, `TabSessionState.java`, reducers and tab actions; **STATIC TRACED** | `defpackage/y70.java` tab collection/pool, `qg3.java` per-tab view state; **STATIC TRACED** | Keep tab/session state Browser-owned; do not move it into Core. |
+| Session persistence | `SessionStorage.java`, `FileEngineSessionStateStorage.java`, `AutoSave.java`, `BrowserStateReader/Writer.java`; **STATIC TRACED** | WebView/tab state and activity saved-state references; persistent full browser-session model **PARTIAL / NOT VERIFIED** | Define RAIN's explicit regular/private session persistence and restore rules independently. |
+| Engine adapter / runtime | `GeckoEngine.java`, `GeckoEngineSession.java`, `GeckoRuntime.java`, `GeckoSession.java`; **STATIC TRACED at Java adapter/API layer** | `te5.java` is a subclass of Android `WebView`; `qg3.java` configures/hosts it; **STATIC TRACED** | Firefox adapter and WebView host are study-only patterns; neither is RAIN's final Engine. |
+| Process / IPC | Firefox manifest Gecko child-process Services and process names; `GeckoRuntime` / `GeckoSession` lifecycle APIs; **PARTIAL / NATIVE LIMIT** | WebView renderer process callback in `ug3.java`; Android WebView process internals are platform-owned; **PARTIAL** | Keep RAIN's explicit Host/Renderer/Engine ownership; do not copy Gecko process topology or assume WebView callbacks are equivalent to RAIN IPC. |
+| Networking / navigation | `RequestInterceptor.java`, `GeckoEngineSession.java` navigation delegates, `GeckoWebExecutor.java`; **STATIC TRACED at adapter layer** | `ug3.java` WebViewClient callbacks and request interception; `k70.java` ServiceWorkerClient; **STATIC TRACED with decompilation gaps** | Browser Host retains network authority. RAIN's observed header/cookie flow is rejected as a security model. |
+| HTML / DOM / CSS / layout | Native engine payload is in `libxul.so` and associated native libraries; Java wrapper does not expose full parser/DOM/CSS implementation; **PARTIAL / NATIVE LIMIT** | WebView delegates web platform implementation to Android System WebView; **NOT RAIN-owned engine internals** | No engine internals can be reconstructed from these Java decompilations; use RAIN's declared B4/B5 support profile and independent tests. |
+| JavaScript / Web APIs | GeckoView Java APIs and native `libxul.so` visible; SpiderMonkey internals and full Web API implementation are not present as source; **PARTIAL / NATIVE LIMIT** | WebView settings and JavaScript bridges are visible; JavaScript engine implementation is platform-owned; **PARTIAL** | No claim of JS/Web API parity; no global bridge pattern copied into RAIN. |
+| Rendering / compositor | `GeckoDisplay.java`, `GeckoSession.java` compositor/surface APIs and ARM64 `libxul.so`, `libEGL_angle.so`, `libGLESv2_angle.so`; **PARTIAL / NATIVE LIMIT** | WebView rendering surface; native Flutter/FFmpeg/player libraries; no app-owned browser renderer identified; **PARTIAL** | RAIN SINGTO remains independent; reference binary/backend reuse is rejected. |
+| Storage / site permissions | `SessionStorage.java`, `FileEngineSessionStateStorage.java`, `GeckoSitePermissionsStorage.java`, `GeckoRuntime.getStorageController()`; **STATIC TRACED at integration layer** | WebView storage settings, MMKV/SQLite/FileDownloader references and file screens; full data schema/recovery **PARTIAL** | Define RAIN storage/privacy lifecycle separately; do not copy legacy storage or cookie behavior. |
+| Security / origin / credentials | Gecko permission delegates, tracking-protection state and site-permission storage visible; full native enforcement not source-verifiable; **PARTIAL** | `ug3.java`, `k70.java`, `c69.java`, `ht6.java` show request headers/Cookie entering candidate and request paths; **STATIC TRACED** | Reject raw Cookie/header propagation. No secrets in Core events, logs or Downloader payloads. |
+| Media observation / playback | `GeckoMediaSessionDelegate.java`, `MediaSessionFeature.java`, `GeckoMediaDelegate.java`; playback/session and recording permission only; general resource extraction **NOT VERIFIED** | `ug3.java`, `k70.java`, `kg3.java`, `ht6.java`, `c69.java`; candidate discovery and metadata path **STATIC TRACED** | Separate playback control from media resource observation; Browser only observes/provides safe provenance. |
+| Candidate selection | No evidence in Firefox archive of RAIN's exact candidate-panel workflow; **NOT VERIFIED / NOT APPLICABLE** | Browser download FAB/drawer and candidate event paths in `BrowserActivity.java`; **STATIC TRACED**, complete UI state machine not runtime-verified | Preserve explicit user review/confirmation; no enqueue merely because a candidate is detected. |
+| Download queue / transfer | `DownloadsFeature.java`, `DownloadMiddleware.java`, `DownloadState.java`, `DownloadEntity.java`, `FetchDownloadManager.java`, `AbstractFetchDownloadService.java`; **STATIC TRACED** | `p64.java`, `el1.java`, `lk1.java`, FileDownloader model/service classes; **STATIC TRACED**, third-party ownership boundary identified | Downloader owns queue/transfer. Study state transitions, validators and recovery; do not import the sample's implementation. |
+| Background work / service recovery | Firefox DownloadService, MediaSessionService and process-specific services in manifest; service methods visible; complete OS-level runtime behavior **NOT VERIFIED** | FileDownloader services and WorkManager/SDK declarations; app's two own services are Notify/FCM; full restart/reboot behavior **NOT VERIFIED** | RAIN needs independent process-death, foreground-service, cancellation and recovery tests. |
+| Player / Offline | Firefox media-session playback control visible; offline web-page capture **NOT VERIFIED** | `BasePlayerActivity.java`, `AcePlayerActivity.java`, `VideoPlayerActivity.java`, `XVideoView` references and FFmpeg libraries; Offline web-page capture **NOT VERIFIED** | Player and Offline remain separate RAIN owners; FFmpeg/player native libraries are not approved for reuse. |
+| Android packaging / native | Manifest, base APK, ARM64 and density splits, 3 DEX files, 20 ARM64 libraries; **STATIC INVENTORY VERIFIED** | Manifest, base APK, ARM64 and density splits, 4 DEX files, 24 ARM64 libraries; **STATIC INVENTORY VERIFIED** | Use as packaging inventory only; no native binary/dependency import. |
+| Accessibility / tests / notices | GeckoSession accessibility API and third-party notices visible; no test sources; full Mozilla source license/provenance not included; **PARTIAL** | Android accessibility/UI components and partial SDK notices; no test sources or app-level source license/build closure; **PARTIAL** | RAIN accessibility and test acceptance must be RAIN-owned; no license approval inferred from bundled notices. |
+
+### 27.3 Traceable Firefox findings
+
+**FX-B1-01 — Browser state and tab ownership**
+- **Archive:** Firefox-Research-Full.zip; `org.mozilla.firefox` 161.0.1; SHA-256 in §27.1.
+- **Paths:** `Decompiled/sources/mozilla/components/browser/state/store/BrowserStore.java`, `.../state/state/BrowserState.java`, `.../state/state/TabSessionState.java`, `.../state/reducer/BrowserStateReducer.java`, `.../browser/toolbar/BrowserToolbar.java`.
+- **Observed facts:** `BrowserStore` extends the shared Store abstraction for `BrowserState` and `BrowserAction`; `TabSessionState` contains tab identity/content/engine/media/tracking-protection/translation state; reducers map actions to immutable state updates. Toolbar exposes display/edit state and navigation-related callbacks.
+- **Inference:** the reference separates UI presentation, tab/session data and state transitions rather than making the Activity the state owner.
+- **Lifecycle / errors / security:** state and reducer shape are visible; complete concurrency, persistence transaction and native session recovery are not proven by these classes alone.
+- **RAIN comparison:** current RAIN `MainActivity.kt` is a module-home host, not Browser state. RAIN has not yet shipped a production Browser tab/session store.
+- **Decision:** STUDY ONLY / REIMPLEMENT the ownership separation using RAIN-owned state and tests. Do not copy decompiled reducer code.
+
+**FX-B1-02 — Engine adapter, navigation and error surface**
+- **Paths:** `.../browser/engine/gecko/GeckoEngine.java`, `.../browser/engine/gecko/GeckoEngineSession.java`, `.../concept/engine/request/RequestInterceptor.java`, `.../org/mozilla/geckoview/GeckoRuntime.java`, `.../org/mozilla/geckoview/GeckoSession.java`.
+- **Observed facts:** `GeckoEngine.createSession` asserts UI-thread use; `GeckoEngineSession` installs navigation/content/permission delegates. The navigation delegate handles `onLoadRequest`, `onLocationChange` and `onLoadError`; content delegate handles `onCrash`; permission delegate handles content and media permission requests. Session exposes load/stop/close operations. `GeckoRuntime` exposes initialization, lifecycle and shutdown APIs.
+- **Inference:** Fenix's Java layer is an adapter between browser concepts and a separately implemented Gecko runtime/session.
+- **Lifecycle / error / security:** crash and load-error callbacks are visible, but native restart policy and full process recovery are not reconstructable from the Java APK output. Interception decisions are delegated through an explicit request-interceptor interface.
+- **RAIN comparison:** RAIN currently has an isolated Renderer service and IPC protocol, but no production Browser Host/network stack or production INSEE runtime on `main`.
+- **Decision:** STUDY ONLY for adapter and callback boundaries; REIMPLEMENT within RAIN's approved Host/Renderer/INSEE/SINGTO boundaries. No GeckoView or Gecko binary adoption.
+
+**FX-B1-03 — Process and native engine boundary**
+- **Paths:** `Decompiled/resources/AndroidManifest.xml`, nested `APK/split_config.arm64_v8a.apk`, `org/mozilla/geckoview/GeckoRuntime.java`, `GeckoSession.java`.
+- **Observed facts:** manifest declares multiple process-specific Gecko child services (tab, isolated tab, GPU, RDD, utility and plugin-related processes). ARM64 split contains 20 native libraries including `libxul.so` (154,849,240 bytes), `libmozglue.so`, `libmegazord.so`, `libplugin-container.so`, `libnss3.so`, `libgkcodecs.so`, ANGLE and media codec libraries. ELF inspection confirms AArch64 shared objects and dynamic dependencies.
+- **Inference:** the Java APK layer is only a small host/adapter surface over a large native runtime and multi-process service topology.
+- **Evidence limits:** binary metadata and exported symbols do not reconstruct Gecko's internal IPC protocol, HTML/DOM/CSS parser, SpiderMonkey execution, network stack, compositor algorithms or crash-recovery guarantees.
+- **RAIN comparison:** RAIN's `RendererService` is an explicit isolated process, but it is not equivalent to Firefox's multiple Gecko process classes.
+- **Decision:** STUDY ONLY for process decomposition; REJECTED for importing `libxul`, Gecko process services, or other Firefox binaries.
+
+**FX-B1-04 — Session persistence and site permissions**
+- **Paths:** `.../browser/session/storage/SessionStorage.java`, `FileEngineSessionStateStorage.java`, `AutoSave.java`, `BrowserStateReader.java`, `BrowserStateWriter.java`, `.../browser/engine/gecko/permission/GeckoSitePermissionsStorage.java`.
+- **Observed facts:** session storage serializes browser state and delegates engine-session state storage; autosave has a synchronized save-job path; site permission storage supports find/save/update/remove and temporary permission operations.
+- **Inference:** browser session restore and site permission persistence are separate concerns, not a single Activity bundle.
+- **Limits:** full serialization compatibility, corruption recovery and database/native storage internals are not fully established from this decompiled view.
+- **RAIN comparison:** no production Browser session or permission store is present on current `main`.
+- **Decision:** STUDY ONLY / REIMPLEMENT with explicit regular/private profile rules and corruption/recovery tests.
+
+**FX-B1-05 — Download lifecycle and resumability**
+- **Paths:** `.../feature/downloads/DownloadsFeature.java`, `DownloadMiddleware.java`, `manager/FetchDownloadManager.java`, `AbstractFetchDownloadService.java`, `.../feature/downloads/db/DownloadEntity.java`, `.../browser/state/state/content/DownloadState.java`.
+- **Observed facts:** the feature starts/stops its integration and handles permission results; middleware restores/saves/updates/removes download state; manager registers for `ACTION_DOWNLOAD_COMPLETE`; service owns start-command handling, per-job work, cancellation and verification. Service defines `ResumeResponseAction.CONTINUE`, `RESTART_FROM_BEGINNING` and `FAIL`, and its response logic references HTTP Range, Content-Range and ETag.
+- **Inference:** the reference distinguishes UI/state middleware, manager and transfer service, with explicit resume-response outcomes.
+- **Limits:** no original tests or runtime traces in the archive; the decompiled method contains JADX control-flow warnings, so exact edge-case semantics require original source/tests for full confirmation.
+- **RAIN comparison:** RAIN-Research delegates transfer to FileDownloader; RAIN's new Downloader is not yet implemented on current `main`.
+- **Decision:** STUDY ONLY / ADAPT AS DESIGN for state separation, validators and resume outcomes; independently implement and test RAIN's own transfer engine.
+
+**FX-B1-06 — Media session versus resource extraction**
+- **Paths:** `.../browser/engine/gecko/mediasession/GeckoMediaSessionDelegate.java`, `.../feature/media/MediaSessionFeature.java`, `.../browser/engine/gecko/media/GeckoMediaDelegate.java`.
+- **Observed facts:** delegate methods include activation/deactivation, metadata, play/pause/stop, position state and fullscreen; recording status is handled separately by GeckoMediaDelegate.
+- **Inference:** media-session control and recording permission are distinct browser integrations.
+- **Limits:** these APIs do not prove general discovery/extraction of arbitrary media URLs or downloadable stream manifests.
+- **RAIN comparison:** RAIN's Browser resource-observation workflow must remain distinct from Player playback control.
+- **Decision:** STUDY ONLY; do not treat media-session callbacks as media extraction.
+
+**FX-B1-07 — Networking, Web APIs, rendering and accessibility visibility**
+- **Paths:** `.../concept/engine/request/RequestInterceptor.java`, `.../org/mozilla/geckoview/GeckoWebExecutor.java`, `GeckoDisplay.java`, `GeckoSession.java`, ARM64 `libxul.so` and ANGLE libraries.
+- **Observed facts:** Java exposes request-interceptor and web-executor entry points, session navigation/permission delegates, display surface lifecycle and capture APIs, and accessibility accessors.
+- **Inference:** networking, Web API execution and rendering are bridged through Java APIs to native Gecko code.
+- **Limits:** the archive does not contain Gecko source, WebIDL implementation, full DOM/CSS/layout code, JS engine source, compositor source or original tests. Native binaries alone do not establish conformance.
+- **RAIN comparison:** RAIN's B4/B5 profile is a limited independent implementation; no parity claim is supported by this reference APK.
+- **Decision:** STUDY ONLY for exposed contracts; mark hidden internals NOT VERIFIED. No native backend selection or source reuse is authorized.
+
+### 27.4 Traceable RAIN-Research findings
+
+**RN-B1-01 — WebView host, configuration and JavaScript bridge surface**
+- **Archive:** RAIN-Research-Full.zip; `videoplayer.videodownloader.downloader` 2.0.1; SHA-256 in §27.1.
+- **Paths:** `Decompiled/sources/defpackage/te5.java`, `qg3.java`, `Browser-Report/sources/videoplayer/videodownloader/downloader/activity/BrowserActivity.java`.
+- **Observed facts:** `te5` extends Android `WebView`; `qg3` constructs a tab view and attaches WebChromeClient, WebViewClient and DownloadListener. Main Browser settings enable JavaScript, DOM storage and database storage; set mixed-content mode to compatibility mode; allow content access while disabling file access; accept third-party cookies; and add three JavaScript interfaces. `BrowserActivity` owns the Activity lifecycle and tab host.
+- **Inference:** this sample is an application built around Android WebView, not an independently implemented browser engine.
+- **Lifecycle / security:** the configuration and global bridges expose a broad legacy trust surface. Static inspection does not prove every bridge method's reachable origin or exploitability, but it is not a safe baseline for RAIN.
+- **RAIN comparison:** RAIN's B4 primitives and SINGTO prototype are RAIN-owned and should not inherit WebView as the final engine.
+- **Decision:** STUDY ONLY for Android host integration; REJECTED for its WebView configuration and global bridge model.
+
+**RN-B1-02 — Tabs, navigation and renderer failure**
+- **Paths:** `Decompiled/sources/defpackage/y70.java`, `qg3.java`, `ug3.java`; `Browser-Report/sources/.../BrowserActivity.java`.
+- **Observed facts:** `y70` maintains a tab collection and bounded WebView pool; its eviction path selects the oldest `qg3.K` timestamp, removes the tab and calls stop/pause/clear-history/remove-views/destroy on its WebView. `ug3` contains page-start/page-finish, navigation override, request interception, resource, load-error, HTTP-error and render-process-gone callbacks. `onRenderProcessGone` may report the event and return handled depending on a setting.
+- **Inference:** the sample's tabs are app-managed wrappers around WebView instances with an LRU-like eviction strategy.
+- **Limits:** `ug3.q` has a 530-instruction method body that JADX did not decompile; exact navigation-policy behavior is **NOT VERIFIED**. A handled renderer-gone callback does not prove the affected tab is correctly recreated or restored.
+- **RAIN comparison:** RAIN has Renderer IPC generation/session guards and PFD transport; these are different from WebView's internal renderer process.
+- **Decision:** STUDY ONLY for tab lifecycle/eviction concepts; REIMPLEMENT under RAIN's own session and renderer contracts.
+
+**RN-B1-03 — Resource observation and candidate metadata**
+- **Paths:** `Decompiled/sources/defpackage/ug3.java`, `k70.java`, `kg3.java`, `ht6.java`, `c69.java`, `i70.java`, `j93.java`.
+- **Observed facts:** WebViewClient callbacks inspect resource URLs and playlist-like response text; ServiceWorkerClient also observes requests; DownloadListener receives URL/user-agent/content-disposition/MIME/length. Candidate records are represented by `ht6`; call sites populate resource/page metadata, type/quality/size and timestamp-like fields. `c69` groups candidate lists by a page-associated key and compares source identifiers when updating existing candidates. Candidate registration is routed to BrowserActivity/UI event paths.
+- **Inferences:** detection combines WebView resource callbacks, service-worker requests, direct download callbacks and site-specific parser/bridge paths. The candidate manager is grouped by page context, but the full deduplication policy cannot be reduced to a single exact rule from the obfuscated class.
+- **Security:** `CookieManager.getCookie()` values are assigned into candidate records in observed paths; ServiceWorkerClient passes request-header values into candidate update code. These are direct observations, not an approved data model.
+- **Limits:** obfuscated identifiers, string decoding and missing method bodies limit semantic certainty. Runtime false-positive/false-negative rates and cross-origin/stale-candidate behavior are **NOT VERIFIED**.
+- **RAIN comparison:** the approved RAIN model binds candidates to origin/tab/page/session and forbids Cookie/Authorization/Token/Referer in Core.
+- **Decision:** STUDY ONLY for detection stages and candidate lifecycle; REIMPLEMENT with strict provenance, secret isolation, stale invalidation and explicit user selection. Reject cookie/header propagation.
+
+**RN-B1-04 — WebView request interception and ServiceWorker path**
+- **Paths:** `Decompiled/sources/defpackage/ug3.java` (`shouldInterceptRequest`, `shouldOverrideUrlLoading`, `onReceivedError`, `onReceivedHttpError`, `onRenderProcessGone`), `k70.java` (`ServiceWorkerClient.shouldInterceptRequest`).
+- **Observed facts:** `ug3.shouldInterceptRequest` inspects WebResourceRequest headers and, for a matching path, copies non-empty headers into a request builder, executes a custom client request and wraps the response body/headers in `WebResourceResponse`. `k70` inspects service-worker request URLs and passes selected request headers to UI-side candidate update callbacks. Some error callbacks and HTTP-auth handling exist.
+- **Inference:** the sample combines WebView callbacks with a second request client for selected resources and service-worker observations.
+- **Security:** forwarding request headers into custom fetch/candidate paths can carry cookies or authorization-like values. RAIN must not copy this pattern across Core or Downloader boundaries.
+- **Limits:** obfuscated header names and missing code prevent a complete per-header/redirect/origin policy reconstruction. The full security policy is **NOT VERIFIED**.
+- **Decision:** REJECTED as a security architecture; STUDY ONLY for callback coverage. RAIN network authority remains Browser-owned.
+
+**RN-B1-05 — Candidate grouping, user selection and Download entry point**
+- **Paths:** `c69.java` methods `d`, `A`, `B`, `D`; `BrowserActivity.java` download FAB/drawer and candidate event handlers; `ht6.java`.
+- **Observed facts:** `c69.d` maintains a map of candidate lists keyed by the candidate's page-associated field and compares candidate source identifiers; `c69.A` creates a download candidate from a WebView DownloadListener callback and reads the Cookie for the source URL. BrowserActivity has download FAB/count UI and manual/automatic drawer layouts, and receives candidate events.
+- **Inference:** the sample has a distinct candidate review/download UI rather than treating every resource observation as a transfer task.
+- **Limits:** complete selection state transitions, whether every path requires confirmation, and no-enqueue-before-confirmation are not proven by static code alone. The previous B1 note that the panel is not automatically opened on every candidate remains a static observation, not runtime acceptance.
+- **RAIN comparison:** RAIN requires explicit user action and confirmation before enqueue; candidate detection must not create Downloader tasks.
+- **Decision:** STUDY ONLY; independently implement and test the explicit confirmation boundary.
+
+**RN-B1-06 — Download queue, transfer, validators and background services**
+- **Paths:** `Decompiled/sources/defpackage/p64.java`, `el1.java`, `lk1.java`; SDK classes under `com/liulishuo/filedownloader/`; manifest Service declarations.
+- **Observed facts:** `el1` holds task identity, file name/path, headers and task/status references; it uses `FileDownloadHeader`. `p64` coordinates task operations. `lk1` is a connection/transfer worker with range-block handling, ETag comparisons, HTTP 416 recovery branches, progress callbacks and retry counters. Manifest declares FileDownloader shared/separate-process and transfer services.
+- **Inference:** the sample relies substantially on the third-party FileDownloader implementation for transfer execution and task state rather than providing a fully app-owned network engine.
+- **Limits:** app-level queue database schema, atomic file publication, process-death/reboot recovery, retry guarantees and complete pause/resume/cancel state machine are not fully proven. No tests are supplied.
+- **RAIN comparison:** RAIN Downloader must own its queue and transfer logic behind Browser's authorized-source boundary; no task may be enqueued before confirmation.
+- **Decision:** STUDY ONLY / ADAPT AS DESIGN for HTTP range/validator and task lifecycle questions; reject importing FileDownloader code or binaries.
+
+**RN-B1-07 — Player, codecs and Offline**
+- **Paths:** `Browser-Report/sources/.../activity/BasePlayerActivity.java`, `AcePlayerActivity.java`, `twelve/activity/VideoPlayerActivity.java`; nested ARM64 split libraries.
+- **Observed facts:** app Player Activities use a shared base and an `XVideoView`/player integration. ARM64 libraries include `libavcodec.so`, `libavformat.so`, `libavutil.so`, `libavfilter.so`, `libswscale.so`, `libswresample.so`, `libffmpegkit.so` and `libfanplayer.so`. `libfanplayer.so` depends on FFmpeg libraries and exposes native player/audio-related symbols.
+- **Inference:** the sample includes a substantial native media playback stack, separate from its WebView Browser.
+- **Limits:** the archive does not establish a complete app-owned HLS segment downloader or a verified offline webpage capture/save/restore path. Licensing/build configuration for all FFmpeg/player binaries is not closed.
+- **RAIN comparison:** RAIN Player and Offline remain separate modules; Browser/Downloader must hand off validated opaque assets.
+- **Decision:** STUDY ONLY for ownership/handoff concepts; REJECTED for importing Player/FFmpeg binaries or code.
+
+### 27.5 Current RAIN implementation comparison
+
+The comparison below is against current `main` HEAD `cfae01085fe933e93b6f375f62f78a35360a720e`. Blob SHAs identify the exact source files inspected.
+
+| RAIN path | Blob SHA | Observed current role | B1 disposition |
+|---|---|---|---|
+| `app/src/main/AndroidManifest.xml` | `0001c38c90e24111bff1fe5d63d3758bd3181109` | Launcher is `UpdateGateActivity`; declares non-exported isolated `RendererService` in `:renderer`; `MainActivity` is non-exported. No production Browser Activity or Downloader Service is declared. | Current host/Renderer baseline; not production Browser. |
+| `settings.gradle.kts` | `3402255fa11f03a95bbf9ca0e26d85ffcd294312` | Only `:app` is included. | Feature boundaries remain package-level in this snapshot; no Gradle module split is inferred. |
+| `app/src/main/java/com/rain/browser/MainActivity.kt` | `cf6db67959ca5e9fb7280be29799d8ef9e9da593` | Compose module-home and module entry-point host. | Not a Browser product host. |
+| `app/src/main/java/com/rain/browser/engine/webplatform/B4WebPlatform.kt` | `63b46e963018e4de89ef9aa49a88aa2c4157b967` | Bounded HTML tokenizer/Web Platform primitives; file explicitly separates these primitives from layout and I/O. | RAIN-owned prototype; limited profile, not full HTML/DOM/Web APIs. |
+| `app/src/main/java/com/rain/browser/engine/renderer/RendererProtocol.kt` | `c372ab230525e4c8d4d046d2a6050166617e7714` | Versioned Renderer message types, bounded envelope validation and protocol errors. | RAIN-owned Renderer contract; retain existing acceptance. |
+| `app/src/main/java/com/rain/browser/engine/renderer/RendererService.kt` | `f1a025bc4280c326fbdac98152938e4c6b644530` | Isolated Renderer endpoint, bounded control plane and out-of-band PFD pixel transport. | RAIN-owned Renderer prototype; not Browser network authority. |
+| `app/src/main/java/com/rain/browser/engine/renderer/singto/B5LayoutEngine.kt` | `b440d3a04479baba171e93927b58cfe451a24e4e` | B5 layout over RAIN DOM/CSS primitives and viewport constraints. | Prototype; not production SINGTO. |
+| `app/src/main/java/com/rain/browser/engine/renderer/singto/B5PageRenderer.kt` | `02c0f0f8d7b7d7a71291b8f53e146118fdae7343` | CPU frame generation, rasterizer and bounded text overlay. | Prototype; not production SINGTO. |
+
+**Current implementation gaps confirmed by this comparison**
+- No production Browser Host, navigation controller, origin policy, HTTP/network stack or Browser tab/session store is present in the inspected current-main baseline.
+- No production INSEE JavaScript runtime is established by the inspected current-main baseline.
+- B4/B5 are bounded prototypes; the Firefox native platform and the RAIN sample's Android WebView are not substitutes for RAIN's own engine.
+- No Greenfield Downloader, Player or Offline feature Gradle modules are present in `settings.gradle.kts`; this is consistent with the current package-level module strategy.
+- B1 has not changed Core, feature contracts, dependencies, source, tests or build configuration.
+
+### 27.6 Source, license, security and reuse disposition
+
+| Candidate/reference | Provenance and license evidence | Disposition |
+|---|---|---|
+| Firefox/Fenix Java and Kotlin decompilation | APK-derived; original Mozilla source revision/build graph not included in archive; partial third-party notices only | STUDY ONLY; no source import |
+| Firefox native Gecko libraries (`libxul`, `libmozglue`, `libmegazord`, ANGLE, NSS, codecs) | ARM64 binaries inventoried; complete source/build/license closure not established by this archive | REJECTED for import under current direction |
+| RAIN sample app Java/decompiled classes | APK-derived, obfuscated; original app source/build graph and app-level license absent | STUDY ONLY; no source import |
+| RAIN sample FileDownloader/FFmpeg/player/Flutter/decoder libraries | Mixed third-party native and Java dependencies; complete dependency/license/build closure not established | REJECTED for import |
+| RAIN Browser B4/B5/Renderer prototypes | RAIN-owned current-main source; exact paths and blob SHAs in §27.5 | REUSE / MODIFY only under their existing RAIN specs and acceptance gates; not production acceptance |
+
+**Security findings that must remain rejected**
+- No Cookie, Authorization, Token, Referer, signed URL or raw request header may be placed in Core messages, Downloader candidate payloads, logs or crash metadata.
+- Do not copy RAIN-Research's global JavaScript bridge model, permissive third-party-cookie configuration or request-header forwarding.
+- Do not bypass DRM, paywalls, authentication, origin isolation, website permissions or user consent.
+- Do not equate media-session playback control with permission to extract arbitrary media resources.
+- Candidate metadata must retain page/tab/origin provenance and expire or be invalidated on navigation/session changes.
+
+### 27.7 Unknowns, limitations and validation plan
+
+| Unknown / risk | Current evidence | Required later validation |
+|---|---|---|
+| Firefox native HTML/DOM/CSS/layout/JS internals | Native libraries are present; Java wrappers expose APIs only | Do not infer implementation. Use independent RAIN parser/DOM/CSS/JS differential fixtures in B4/B5 and later compatibility phases. |
+| Gecko internal IPC and crash recovery | Manifest process declarations and Java lifecycle callbacks | No protocol reconstruction from APK alone; validate RAIN Renderer process death/reconnect independently. |
+| RAIN sample's obfuscated navigation method `ug3.q` | JADX explicitly skipped a 530-instruction method | Keep NOT VERIFIED; do not infer navigation policy. |
+| RAIN sample candidate dedup and user confirmation | Candidate grouping and UI paths are visible; runtime traces absent | RAIN must test duplicates, stale candidate invalidation, panel close and no-enqueue-before-confirmation. |
+| RAIN sample transfer persistence/recovery | FileDownloader worker/service references and Range/ETag paths visible | Do not claim reliable reboot/process-death recovery; implement RAIN queue recovery tests in its approved phase. |
+| HLS full-segment transfer | Playlist parsing/candidate paths and player libraries are visible | Complete app-owned HLS downloader path remains NOT VERIFIED; B2/B10 decisions remain conditional. |
+| Offline webpage capture | No complete app-owned save/restore flow found in archive | NOT FOUND in inspected app-owned class/report coverage; do not claim Offline feature. |
+| Third-party/native license closure | Partial notices and binaries only | No reuse candidate is approved. Reopen only with exact provenance, license, dependency closure and Owner approval. |
+| Reference runtime behavior | No original test project or runtime fixture suite supplied | Static findings are not runtime proof; use lawful RAIN-owned fixtures in implementation/validation phases. |
+
+### 27.8 B2 handoff — existing architecture review only
+
+B1 does not create a new architecture or alter Core. The existing B2 design in §§15–16 remains the review baseline. The following evidence must be explicitly considered during B2 architecture review:
+
+1. Browser owns tabs, session, navigation, origin policy, network authority and resource provenance; Core remains a thin opaque contract/event boundary.
+2. Downloader owns candidate aggregation, user confirmation, durable queue, transfer, retry/resume/cancel and final-file validation. Candidate discovery must not enqueue work.
+3. Browser-to-Downloader access must use opaque, expiring, origin/tab/page-bound capabilities. Credentials remain inside Browser; Core never receives raw headers or source secrets.
+4. Player receives validated opaque assets; Offline owns explicit save/retention. Media-session events are not media extraction.
+5. RAIN Renderer IPC/PFD process topology must be reasoned from RAIN's exact implementation and tests, not copied from Gecko's process declarations or WebView renderer callbacks.
+6. HLS remains conditional until source authorization, child-resource policy, transfer feasibility, license and end-to-end tests are closed.
+7. Any B2 change to contracts, process topology, security invariants, dependencies or source reuse follows the existing Owner/change-control gate. No such change is approved by this B1 report.
+
+### 27.9 B1 exit criteria against `10_QUALITY.md §4` and `04_BROWSER.md §25.3–25.6`
+
+| B1 requirement | Result | Evidence |
+|---|---|---|
+| Archive filename, package/version, checksum and extraction inventory | PASS | §27.1 |
+| Nested APK/DEX/native/manifest inventory | PASS | §27.1 |
+| Firefox module/directory/subsystem map and required coverage | PASS with explicit native limits | §§27.2–27.3 |
+| RAIN-Research app/subsystem map and required coverage | PASS with explicit obfuscation/runtime limits | §§27.2, 27.4 |
+| Exact paths/classes/methods/native symbols for material findings | PASS | §§27.3–27.4 |
+| Facts separated from inferences and hypotheses | PASS | §§27.3–27.4 |
+| Inputs/outputs, state/control flow, lifecycle, error and security observations | PASS to static evidence limits | §§27.3–27.4 |
+| Comparison with current RAIN Spec and source paths | PASS | §27.5 |
+| STUDY ONLY / REIMPLEMENT / ADAPT / REJECTED dispositions | PASS | §§27.3–27.6 |
+| License, notices, native and dependency provenance limits | PASS; no reuse approved | §§27.1, 27.6 |
+| Unknowns, NOT FOUND / NOT VERIFIED and test implications | PASS | §27.7 |
+| B2 handoff and change-control boundary | PASS | §27.8 |
+
+**B1 REVERSE ENGINEERING STATIC STUDY — PASS / CLOSED.** This acceptance closes the required dual-reference static study and its evidence reconciliation. It does not certify native implementation internals, runtime behavior of either sample, RAIN feature implementation, CI status, production Browser readiness or source/dependency reuse. B2 remains the next architecture-review phase; no B2 implementation or architecture change is started by this closeout. No source, test, Gradle, manifest, dependency, Core, CI workflow, signing, keystore, APK or release file was changed by B1 research.
