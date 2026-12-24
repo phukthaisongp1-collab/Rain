@@ -64,6 +64,51 @@ class ModuleRegistryTest {
     }
 
     @Test
+    fun stopCancelsProvidersAndMarksModuleStoppingBeforeCallback() {
+        val capabilityRegistry = CapabilityRegistry()
+        lateinit var registry: ModuleRegistry
+        var observedStopBoundary = false
+        val module = object : FeatureModule {
+            override val id = "stop-order"
+            override val nameResId = 0
+            override val iconResId = 0
+            override val entryPoints = emptyList<ModuleEntryPoint>()
+            override val outgoingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val incomingMessageTypes = emptySet<KClass<out ModuleMessage>>()
+            override val requirements = ModuleRequirements()
+
+            override fun onStart(context: ModuleRuntimeContext) {
+                context.capabilities.register(object : CapabilityProvider<String, String> {
+                    override val contract = object : CapabilityContract<String, String> {
+                        override val contractId = "rain.test.stop-order"
+                        override val contractVersion = 1
+                        override val requestType: KClass<String> = String::class
+                        override val responseType: KClass<String> = String::class
+                        override val supportedOperations = setOf("inspect")
+                    }
+                    override suspend fun invoke(
+                        callerModuleId: String,
+                        call: CapabilityCall<String>,
+                    ): String = call.payload
+                })
+            }
+
+            override fun onStop() {
+                assertEquals(ModuleLifecycleState.STOPPING, registry.get(id)?.state)
+                assertEquals(null, capabilityRegistry.resolve("rain.test.stop-order", 1))
+                observedStopBoundary = true
+            }
+        }
+        registry = ModuleRegistry(emptySet(), capabilityRegistry)
+        registry.register(module)
+
+        assertTrue(registry.start(module.id))
+        assertTrue(registry.stop(module.id))
+        assertTrue(observedStopBoundary)
+        assertEquals(ModuleLifecycleState.REGISTERED, registry.get(module.id)?.state)
+    }
+
+    @Test
     fun startFailureIsIsolatedFromOtherModules() {
         val failingModule = TestFeatureModule(
             id = "failing",
