@@ -8,7 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.core.module.ModuleRegistry
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
