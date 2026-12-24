@@ -6,9 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.rain.browser.core.message.MessagePublishResult
 import com.rain.browser.core.message.ModuleMessageBus
-import com.rain.browser.core.module.ModuleDataStore
+import com.rain.browser.services.storage.database.ModuleDataStore
 import com.rain.browser.core.module.ModuleRegistry
-import com.rain.browser.core.module.ModuleSettingsStore
+import com.rain.browser.services.storage.settings.ModuleSettingsStore
 import com.rain.browser.core.module.ModuleUiContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
