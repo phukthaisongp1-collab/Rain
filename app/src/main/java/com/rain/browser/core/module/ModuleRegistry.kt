@@ -122,22 +122,33 @@ class ModuleRegistry @Inject constructor(
         }
     }
 
-    @Synchronized
     fun setEnabled(moduleId: String, enabled: Boolean): Boolean {
-        val current = registrations[moduleId] ?: return false
-        if (current.state == ModuleLifecycleState.FAILED || current.state == ModuleLifecycleState.STOPPING) return false
-        if (current.isEnabled == enabled) return true
+        val current = synchronized(this) {
+            val registration = registrations[moduleId] ?: return false
+            if (
+                registration.state == ModuleLifecycleState.FAILED ||
+                registration.state == ModuleLifecycleState.STOPPING
+            ) return false
+            if (registration.isEnabled == enabled) return true
+            registration
+        }
 
         if (!enabled && current.state == ModuleLifecycleState.RUNNING && !stop(moduleId)) {
             return false
         }
 
-        val refreshed = registrations[moduleId] ?: return false
-        registrations[moduleId] = refreshed.copy(
-            isEnabled = enabled,
-            state = if (enabled) ModuleLifecycleState.REGISTERED else ModuleLifecycleState.DISABLED,
-        )
-        return true
+        return synchronized(this) {
+            val refreshed = registrations[moduleId] ?: return@synchronized false
+            if (
+                refreshed.state == ModuleLifecycleState.STOPPING ||
+                refreshed.state == ModuleLifecycleState.FAILED
+            ) return@synchronized false
+            registrations[moduleId] = refreshed.copy(
+                isEnabled = enabled,
+                state = if (enabled) ModuleLifecycleState.REGISTERED else ModuleLifecycleState.DISABLED,
+            )
+            true
+        }
     }
 
     @Synchronized
@@ -162,24 +173,31 @@ class ModuleRegistry @Inject constructor(
         }
     }
 
-    @Synchronized
     fun stop(moduleId: String): Boolean {
-        val current = registrations[moduleId] ?: return false
-        if (current.state != ModuleLifecycleState.RUNNING) return true
+        val stopContext = synchronized(this) {
+            val current = registrations[moduleId] ?: return false
+            if (current.state != ModuleLifecycleState.RUNNING) return true
 
-        registrations[moduleId] = current.copy(state = ModuleLifecycleState.STOPPING)
-        capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
-        moduleStopListeners.toList().forEach { listener ->
+            registrations[moduleId] = current.copy(state = ModuleLifecycleState.STOPPING)
+            capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
+            current to moduleStopListeners.toList()
+        }
+        val (current, listeners) = stopContext
+
+        listeners.forEach { listener ->
             runCatching { listener(moduleId) }
         }
 
         return try {
             current.module.onStop()
-            val latest = registrations[moduleId] ?: return false
-            registrations[moduleId] = latest.copy(state = ModuleLifecycleState.REGISTERED)
+            synchronized(this) {
+                val latest = registrations[moduleId] ?: return false
+                if (latest.state != ModuleLifecycleState.STOPPING) return false
+                registrations[moduleId] = latest.copy(state = ModuleLifecycleState.REGISTERED)
+            }
             true
         } catch (exception: Exception) {
-            markFailed(moduleId, exception)
+            synchronized(this) { markFailed(moduleId, exception) }
             false
         }
     }
