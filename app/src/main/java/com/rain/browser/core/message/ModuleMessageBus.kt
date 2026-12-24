@@ -122,7 +122,6 @@ class ModuleMessageBus @Inject constructor(
                     MessagePublishResult.InvalidContract
                 }
         }
-        val payloadSizeBytes = serializedPayload.sizeBytes
         val policyMatchesType = pendingLock.withLock {
             val registeredPolicy = deliveryPoliciesByType[message::class]
             if (registeredPolicy == null) {
@@ -517,7 +516,10 @@ class ModuleMessageBus @Inject constructor(
     }
 
     private fun isAvailable(isEnabled: Boolean, state: ModuleLifecycleState): Boolean =
-        isEnabled && state != ModuleLifecycleState.DISABLED && state != ModuleLifecycleState.FAILED
+        isEnabled &&
+            state != ModuleLifecycleState.STOPPING &&
+            state != ModuleLifecycleState.DISABLED &&
+            state != ModuleLifecycleState.FAILED
 
     private fun signalPendingChange() {
         pendingRevision.value += 1L
