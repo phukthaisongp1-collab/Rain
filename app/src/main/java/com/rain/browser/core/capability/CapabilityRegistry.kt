@@ -394,6 +394,16 @@ class CapabilityRegistry @Inject constructor(
             )
         }
         val providerCall = call.copy(payload = providerRequest)
+        val operationTimeoutMillis = call.deadlineAtElapsedRealtimeMs - clockMillis()
+        if (operationTimeoutMillis <= 0L) {
+            return failure(
+                call,
+                registration.generation,
+                CapabilityErrorCode.TIMEOUT,
+                CapabilityRetryDisposition.AFTER_CONDITION,
+                "core.capability.timeout",
+            )
+        }
         val operation: Deferred<Response> = CoroutineScope(registration.ownerJob).async {
             provider.invoke(callerModuleId, providerCall)
         }
@@ -405,7 +415,7 @@ class CapabilityRegistry @Inject constructor(
         }
 
         return try {
-            val response = withTimeout(remainingMillis) { operation.await() }
+            val response = withTimeout(operationTimeoutMillis) { operation.await() }
             val currentGeneration = synchronized(lock) { registrations[key]?.generation }
             when {
                 !callerLifecycleJob.isActive -> failure(
