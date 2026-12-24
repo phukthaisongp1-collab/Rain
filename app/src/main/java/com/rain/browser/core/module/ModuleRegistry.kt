@@ -50,6 +50,7 @@ class ModuleRegistry @Inject constructor(
 ) {
     private val registrations = linkedMapOf<String, ModuleRegistration>()
     private val capabilityEndpoints = mutableMapOf<String, ModuleCapabilityEndpoint>()
+    private val moduleStopListeners = mutableSetOf<(String) -> Unit>()
     private val messageContractTypes = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
     private val messageTypeContracts = mutableMapOf<KClass<out ModuleMessage>, MessageContractKey>()
 
@@ -169,6 +170,9 @@ class ModuleRegistry @Inject constructor(
 
         registrations[moduleId] = current.copy(state = ModuleLifecycleState.STOPPING)
         capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
+        moduleStopListeners.toList().forEach { listener ->
+            runCatching { listener(moduleId) }
+        }
 
         return try {
             current.module.onStop()
@@ -184,6 +188,11 @@ class ModuleRegistry @Inject constructor(
     @Synchronized
     internal fun lifecycleJob(moduleId: String): Job? =
         capabilityEndpoints[moduleId]?.ownerJob?.takeIf { it.isActive }
+
+    @Synchronized
+    internal fun addModuleStopListener(listener: (String) -> Unit) {
+        moduleStopListeners += listener
+    }
 
     @Synchronized
     internal fun requireCurrentEndpoint(moduleId: String): ModuleCapabilityEndpoint {
