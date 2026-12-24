@@ -472,10 +472,14 @@ class ModuleMessageBus @Inject constructor(
     internal suspend fun onModuleStopped(moduleId: String) {
         pendingLock.withLock {
             val updated = pendingMessages.value.mapNotNull { item ->
-                val remaining = item.awaitingReceiverIds - moduleId
-                if (remaining.isEmpty()) null
-                else if (remaining == item.awaitingReceiverIds) item
-                else item.copy(awaitingReceiverIds = remaining)
+                if (item.envelope.originModuleId == moduleId) {
+                    null
+                } else {
+                    val remaining = item.awaitingReceiverIds - moduleId
+                    if (remaining.isEmpty()) null
+                    else if (remaining == item.awaitingReceiverIds) item
+                    else item.copy(awaitingReceiverIds = remaining)
+                }
             }
             if (updated != pendingMessages.value) {
                 pendingMessages.value = updated
