@@ -73,23 +73,17 @@ class ModuleMessageBusTest {
 
     @Test
     fun returnsBackpressureWhenReliableQueueIsFull() = runBlocking {
-        val bus = ModuleMessageBus(
-            registryWithReceivers(
-                includeSecondReceiver = false,
-                senderPolicy = reliablePolicy(maxPendingMessages = 1),
-            ),
-        )
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first")))
-        assertEquals(MessagePublishResult.Backpressure, bus.publish("sender", TestMessage("second")))
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        val policy = reliablePolicy(maxPendingMessages = 1)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first", policy)))
+        assertEquals(MessagePublishResult.Backpressure, bus.publish("sender", TestMessage("second", policy)))
         assertEquals(1, pendingMessages(bus).size)
     }
 
     @Test
     fun latestOnlyPolicyReplacesOlderPendingState() = runBlocking {
         val policy = latestPolicy()
-        val bus = ModuleMessageBus(
-            registryWithReceivers(includeSecondReceiver = false, senderPolicy = policy),
-        )
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
         val first = TestMessage("old", policy)
         val latest = TestMessage("new", policy)
         assertEquals(MessagePublishResult.Published, bus.publish("sender", first))
@@ -126,9 +120,7 @@ class ModuleMessageBusTest {
     @Test
     fun rejectsPayloadAboveMessageTypeLimit() = runBlocking {
         val policy = reliablePolicy(maxPayloadBytes = 4, maxPendingBytes = 8)
-        val bus = ModuleMessageBus(
-            registryWithReceivers(includeSecondReceiver = false, senderPolicy = policy),
-        )
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
         assertEquals(
             MessagePublishResult.PayloadTooLarge,
             bus.publish("sender", TestMessage("too large", policy)),
@@ -203,7 +195,6 @@ class ModuleMessageBusTest {
 
     private fun registryWithReceivers(
         includeSecondReceiver: Boolean = true,
-        senderPolicy: MessageDeliveryPolicy = reliablePolicy(),
     ): ModuleRegistry {
         val registry = ModuleRegistry(emptySet())
         registry.register(
