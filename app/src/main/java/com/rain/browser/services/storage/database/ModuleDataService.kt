@@ -28,7 +28,7 @@ class ModuleDataService @Inject constructor(
     private val moduleRegistry: ModuleRegistry,
 ) {
     internal fun forModule(endpoint: ModuleCapabilityEndpoint): ModuleDataStore {
-        val moduleId = moduleRegistry.requireCurrentModuleId(endpoint)
+        moduleRegistry.requireCurrentModuleId(endpoint)
         return ScopedModuleDataStore(endpoint, database.moduleDataDao())
     }
 
