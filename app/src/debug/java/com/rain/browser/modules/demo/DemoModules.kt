@@ -160,6 +160,7 @@ internal class DemoModuleB : FeatureModule {
     override val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = mapOf(
         DemoMessage::class to ModuleMessageContract("rain.debug.demo-message", 1),
     )
+    override val messageCodecs = mapOf(DemoMessage::class to DemoMessageCodec)
     override val requirements = ModuleRequirements()
 
     @Composable
