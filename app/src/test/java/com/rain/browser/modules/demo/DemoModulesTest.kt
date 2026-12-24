@@ -36,8 +36,8 @@ class DemoModulesTest {
         assertEquals(true, registry.start(moduleB.id))
 
         val bus = ModuleMessageBus(registry)
-        val senderEndpoint = bus.forModule(moduleA.id)
-        val receiverEndpoint = bus.forModule(moduleB.id)
+        val senderEndpoint = bus.forModule(registry.requireCurrentEndpoint(moduleA.id))
+        val receiverEndpoint = bus.forModule(registry.requireCurrentEndpoint(moduleB.id))
         val message = DemoMessage("queued before B opened")
 
         kotlinx.coroutines.runBlocking {
