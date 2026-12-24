@@ -134,3 +134,10 @@ CI Pass เพียงอย่างเดียวไม่ถือเป็
 - นโยบาย Refresh/Session ที่สอดคล้องกับ Security
 - ขอบเขตการเชื่อมต่อกับ Player และ Downloader
 - Acceptance Matrix และอุปกรณ์ทดสอบ
+
+ 
+## 11. Reverse Engineering study requirement for Media Extractor
+
+Before each Media Extractor design or implementation task, inspect the relevant media/resource observation, metadata, manifest, source validation, lifecycle and platform integration paths in both required archives. Compare Firefox media-session and playback-control interfaces separately from resource extraction; they are different capabilities and must not be conflated. Inspect RAIN-Research detection/extraction paths and record exact classes/methods, observed behavior, obfuscation/decompilation limitations and unverified cases.
+
+Every finding must state whether it supports background observation, candidate creation, source revalidation, authorized transfer or playback control; identify origin/tab/page association and lifecycle implications; and map to the RAIN-owned Browser/Downloader contract boundaries. Use `04_BROWSER.md §25` for the phase matrix and finding template. Do not bypass DRM, authentication, paywalls or access controls, and do not copy decompiled implementation or binaries.
