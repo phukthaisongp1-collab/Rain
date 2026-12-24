@@ -222,7 +222,6 @@ class CapabilityRegistry @Inject constructor() {
                 return CapabilityRegistrationResult.OwnerUnavailable
             }
             val current = registrations[key] ?: return CapabilityRegistrationResult.NotFound
-            if (!current.contract.matches(contract)) return CapabilityRegistrationResult.InvalidContract
             if (
                 current.ownerModuleId != ownerModuleId ||
                 current.ownerLifecycleJob !== ownerLifecycleJob ||
@@ -230,6 +229,7 @@ class CapabilityRegistry @Inject constructor() {
             ) {
                 return CapabilityRegistrationResult.GenerationMismatch
             }
+            if (!current.contract.matches(contract)) return CapabilityRegistrationResult.InvalidContract
             registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider, contract)
             current
         }
