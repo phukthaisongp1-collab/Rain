@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.flow.collect
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -61,15 +62,24 @@ class ModuleSettingsServiceTest {
     }
 
     @Test
-    fun rejectsSettingsAccessAfterOwningModuleStops() {
+    fun rejectsExistingAndNewSettingsAccessAfterOwningModuleStops() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val registry = ModuleRegistry(emptySet())
         val service = ModuleSettingsService(context, registry)
         val endpoint = startModule(registry, "stopped-settings-module")
+        val store = service.forModule(endpoint)
         assertTrue(registry.stop("stopped-settings-module"))
 
         assertThrows(IllegalStateException::class.java) {
             service.forModule(endpoint)
+        }
+        kotlinx.coroutines.runBlocking {
+            assertThrows(IllegalStateException::class.java) {
+                kotlinx.coroutines.runBlocking { store.getString("homepage") }
+            }
+            assertThrows(IllegalStateException::class.java) {
+                kotlinx.coroutines.runBlocking { store.observeString("homepage").collect { } }
+            }
         }
     }
 
