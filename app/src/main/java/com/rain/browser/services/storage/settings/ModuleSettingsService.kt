@@ -40,7 +40,7 @@ interface ModuleSettingsStore {
 }
 
 @Singleton
-internal class ModuleSettingsService @Inject constructor(
+class ModuleSettingsService @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

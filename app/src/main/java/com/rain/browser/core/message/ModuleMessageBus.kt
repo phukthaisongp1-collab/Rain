@@ -61,7 +61,7 @@ class ModuleMessageBus @Inject constructor(
     internal var clockMillis: () -> Long = { System.nanoTime() / 1_000_000L }
 
     /** Creates a capability scoped to one registered module identity. */
-    fun forModule(moduleId: String): ModuleMessageEndpoint {
+    internal fun forModule(moduleId: String): ModuleMessageEndpoint {
         require(moduleRegistry.get(moduleId) != null) { "Module is not registered: " + moduleId }
         return ModuleMessageEndpoint(this, moduleId)
     }

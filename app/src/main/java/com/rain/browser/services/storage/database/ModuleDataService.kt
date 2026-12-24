@@ -17,7 +17,7 @@ interface ModuleDataStore {
 }
 
 @Singleton
-internal class ModuleDataService @Inject constructor(
+class ModuleDataService @Inject constructor(
     private val database: RainDatabase,
 ) {
     internal fun forModule(moduleId: String): ModuleDataStore {
