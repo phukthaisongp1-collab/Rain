@@ -56,7 +56,13 @@ class ModuleMessageBus @Inject constructor(
     /** Monotonic time source; internal visibility permits deterministic expiry tests. */
     internal var clockMillis: () -> Long = { System.nanoTime() / 1_000_000L }
 
-    suspend fun publish(
+    /** Creates a capability scoped to one registered module identity. */
+    fun forModule(moduleId: String): ModuleMessageEndpoint {
+        require(moduleRegistry.get(moduleId) != null) { "Module is not registered: " + moduleId }
+        return ModuleMessageEndpoint(this, moduleId)
+    }
+
+    internal suspend fun publish(
         senderModuleId: String,
         message: ModuleMessage,
     ): MessagePublishResult {
@@ -171,7 +177,7 @@ class ModuleMessageBus @Inject constructor(
         }
     }
 
-    fun <T : ModuleMessage> subscribe(
+    internal fun <T : ModuleMessage> subscribe(
         receiverModuleId: String,
         messageType: KClass<T>,
     ): Flow<T> {
@@ -200,7 +206,11 @@ class ModuleMessageBus @Inject constructor(
                 pendingMessages.collect { pending ->
                     if (!isReceiverAvailable(receiverModuleId)) return@collect
                     pending.forEach { item ->
-                        if (
+                        if (item.expiresAtMillis <= clockMillis()) {
+                            withContext(NonCancellable) {
+                                pendingLock.withLock { pruneExpiredAndUnavailableReceivers(clockMillis()) }
+                            }
+                        } else if (
                             item.id > lastDeliveredId &&
                             receiverModuleId in item.awaitingReceiverIds &&
                             item.envelope.message::class == messageType
@@ -251,8 +261,12 @@ class ModuleMessageBus @Inject constructor(
                     PublishAttempt.NO_RECEIVERS
                 } else {
                     replacePendingForReceivers(message::class, eligible)
-                    enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
-                    PublishAttempt.PUBLISHED
+                    if (hasCapacity(message::class, eligible, payloadSizeBytes, message.deliveryPolicy)) {
+                        enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                        PublishAttempt.PUBLISHED
+                    } else {
+                        PublishAttempt.QUEUE_FULL
+                    }
                 }
             }
         }
@@ -290,17 +304,46 @@ class ModuleMessageBus @Inject constructor(
         receiverIds: Set<String>,
         payloadSizeBytes: Int,
         policy: MessageDeliveryPolicy,
-    ): Boolean = receiverIds.all { receiverId ->
-        var count = 0
-        var bytes = 0L
-        pendingMessages.value.forEach { item ->
-            if (item.envelope.message::class == messageType && receiverId in item.awaitingReceiverIds) {
-                count += 1
-                bytes += item.payloadSizeBytes.toLong()
+    ): Boolean {
+        val receiverCapacity = receiverIds.all { receiverId ->
+            var count = 0
+            var bytes = 0L
+            pendingMessages.value.forEach { item ->
+                if (item.envelope.message::class == messageType && receiverId in item.awaitingReceiverIds) {
+                    count += 1
+                    bytes += item.payloadSizeBytes.toLong()
+                }
+            }
+            count < policy.maxPendingMessagesPerReceiver &&
+                bytes + payloadSizeBytes <= policy.maxPendingBytesPerReceiver.toLong()
+        }
+        if (!receiverCapacity) return false
+
+        // Derive aggregate limits from the declared per-type/per-receiver contracts.
+        // This prevents queue growth from scaling without a corresponding declared bound.
+        val activeRegistrations = moduleRegistry.all().filter { registration ->
+            isAvailable(registration.isEnabled, registration.state)
+        }
+        val globalMessageLimit = activeRegistrations.sumOf { registration ->
+            registration.module.incomingMessageTypes.sumOf { type ->
+                (if (type == messageType) policy else deliveryPoliciesByType[type])
+                    ?.maxPendingMessagesPerReceiver?.toLong() ?: 0L
             }
         }
-        count < policy.maxPendingMessagesPerReceiver &&
-            bytes + payloadSizeBytes <= policy.maxPendingBytesPerReceiver.toLong()
+        val globalByteLimit = activeRegistrations.sumOf { registration ->
+            registration.module.incomingMessageTypes.sumOf { type ->
+                (if (type == messageType) policy else deliveryPoliciesByType[type])
+                    ?.maxPendingBytesPerReceiver?.toLong() ?: 0L
+            }
+        }
+        val pendingSlots = pendingMessages.value.sumOf { it.awaitingReceiverIds.size.toLong() }
+        val pendingBytes = pendingMessages.value.sumOf { item ->
+            item.payloadSizeBytes.toLong() * item.awaitingReceiverIds.size.toLong()
+        }
+        val addedSlots = receiverIds.size.toLong()
+        val addedBytes = payloadSizeBytes.toLong() * receiverIds.size.toLong()
+        return pendingSlots + addedSlots <= globalMessageLimit &&
+            pendingBytes + addedBytes <= globalByteLimit
     }
 
     private fun enqueue(
@@ -411,4 +454,20 @@ class ModuleMessageBus @Inject constructor(
         val senderModuleId: String,
         val message: ModuleMessage,
     )
+}
+
+
+/**
+ * Module-facing message API. Sender and receiver identities are captured by Core and
+ * cannot be supplied or overridden by the calling module.
+ */
+class ModuleMessageEndpoint internal constructor(
+    private val bus: ModuleMessageBus,
+    private val moduleId: String,
+) {
+    suspend fun publish(message: ModuleMessage): MessagePublishResult =
+        bus.publish(moduleId, message)
+
+    fun <T : ModuleMessage> subscribe(messageType: KClass<T>): Flow<T> =
+        bus.subscribe(moduleId, messageType)
 }

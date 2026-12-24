@@ -97,7 +97,6 @@ internal class DemoModuleA : FeatureModule {
                     scope.launch {
                         status = when (
                             context.messageBus.publish(
-                                senderModuleId = context.moduleId,
                                 message = DemoMessage(messageText),
                             )
                         ) {
@@ -145,7 +144,7 @@ internal class DemoModuleB : FeatureModule {
         context: ModuleUiContext,
     ) {
         val messageFlow = remember(context.moduleId) {
-            context.messageBus.subscribe(context.moduleId, DemoMessage::class)
+            context.messageBus.subscribe(DemoMessage::class)
         }
         val message by messageFlow.collectAsState(initial = null)
 

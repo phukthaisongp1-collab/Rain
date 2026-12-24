@@ -159,7 +159,7 @@ fun ModuleEntryPointHost(
             entryPoint = entryPoint,
             context = ModuleUiContext(
                 moduleId = registration.module.id,
-                messageBus = messageBus,
+                messageBus = messageBus.forModule(registration.module.id),
             ),
         )
         Spacer(modifier = Modifier.height(4.dp))

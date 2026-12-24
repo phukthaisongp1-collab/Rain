@@ -42,6 +42,21 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun scopedEndpointsBindSenderAndReceiverIdentity() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        val sender = bus.forModule("sender")
+        val receiver = bus.forModule("receiver-a")
+        val message = TestMessage("scoped")
+
+        val pending = async(start = CoroutineStart.UNDISPATCHED) {
+            receiver.subscribe(TestMessage::class).first()
+        }
+        assertEquals(MessagePublishResult.Published, sender.publish(message))
+        assertEquals(message, pending.await())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
     fun retainsMessageUntilReceiverSubscribesAndConsumesIt() = runBlocking {
         val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
         val message = TestMessage("wait for receiver")

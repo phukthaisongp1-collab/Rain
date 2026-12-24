@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import com.rain.browser.core.message.MessageDeliveryPolicy
-import com.rain.browser.core.message.ModuleMessageBus
+import com.rain.browser.core.message.ModuleMessageEndpoint
 import kotlin.reflect.KClass
 
 /**
@@ -45,7 +45,7 @@ interface ModuleMessage {
  */
 data class ModuleUiContext(
     val moduleId: String,
-    val messageBus: ModuleMessageBus,
+    val messageBus: ModuleMessageEndpoint,
 )
 
 /**
