@@ -90,3 +90,10 @@ No artifact was uploaded, no source was checked out on the phone, and no APK/app
 B3 CI compiled the pinned SpiderMonkey source for ARM64 and x86_64, compiled the RAIN-owned JNI runtime and executed the standalone harness only inside an ephemeral Android 16 Emulator. The workflow uploaded non-binary logs and provenance evidence; it did not package an INSEE APK, upload native libraries, transfer binaries to the Owner's phone, or integrate SpiderMonkey into the RAIN application.
 
 The License/Provenance audit remains BLOCKED for app integration, APK packaging, transfer or redistribution. A successful build/runtime test is not a license grant. The tooling SBOM still contains 9 components without a license declaration requiring review. No Release workflow, signing configuration or Keystore was changed.
+
+ 
+## 9. Reverse Engineering does not waive Security, License or Release gates
+
+Reference-app study may inform threat modeling, process isolation, permission boundaries, origin handling, storage separation, update safety and recovery. Every applicable Phase must inspect relevant security and lifecycle paths in both archives and compare them with RAIN's current threat model. Record exact paths and evidence limitations; decompiled static inspection is not proof that a control is effective at runtime.
+
+Reference findings cannot weaken RAIN security invariants or authorize credentials in Core payloads, trust-all TLS, permission bypass, DRM/paywall/access-control bypass, unsafe storage, or unreviewed native code. Source, dependency, binary and asset reuse remains prohibited unless exact provenance, license/notices, dependency closure, security/ABI review and separate Owner approval are complete. Signing, keystore, release workflow and distribution boundaries remain unchanged. See `04_BROWSER.md §25` and `10_QUALITY.md §21`.
