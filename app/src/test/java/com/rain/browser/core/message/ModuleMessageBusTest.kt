@@ -74,7 +74,8 @@ class ModuleMessageBusTest {
         assertTrue(collector.isActive)
         assertEquals(MessagePublishResult.Published, sender.publish(TestMessage("before-stop")))
         registry.stop("receiver-a")
-        collector.cancelAndJoin()
+        kotlinx.coroutines.withTimeout(250L) { collector.join() }
+        assertTrue(collector.isCancelled)
         assertEquals(
             MessagePublishResult.SenderUnavailable,
             receiver.publish(TestMessage("after-stop")),

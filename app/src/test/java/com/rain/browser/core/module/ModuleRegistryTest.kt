@@ -101,7 +101,7 @@ class ModuleRegistryTest {
                     override val responseType: KClass<String> = String::class
                     override val supportedOperations = setOf("execute")
                 }
-                override suspend fun invoke(call: CapabilityCall<String>): String = call.payload
+                override suspend fun invoke(callerModuleId: String, call: CapabilityCall<String>): String = call.payload
             })
         }
     }
