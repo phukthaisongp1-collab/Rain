@@ -59,14 +59,14 @@ class ModuleMessageBusTest {
 
         assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
         val failure = runCatching {
-            bus.subscribe("receiver", TestMessage::class).collect {
+            bus.subscribe("receiver-a", TestMessage::class).collect {
                 throw IllegalStateException("consumer failed")
             }
         }.exceptionOrNull()
 
         assertTrue(failure is IllegalStateException)
         assertEquals(1, pendingMessages(bus).size)
-        assertEquals(message, bus.subscribe("receiver", TestMessage::class).first())
+        assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
         assertTrue(pendingMessages(bus).isEmpty())
     }
 
@@ -79,7 +79,7 @@ class ModuleMessageBusTest {
 
         assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
         val collector = async(start = CoroutineStart.UNDISPATCHED) {
-            bus.subscribe("receiver", TestMessage::class).collect { delivered ->
+            bus.subscribe("receiver-a", TestMessage::class).collect { delivered ->
                 received.complete(delivered)
                 awaitCancellation()
             }
@@ -88,7 +88,7 @@ class ModuleMessageBusTest {
         assertEquals(message, received.await())
         collector.cancelAndJoin()
         assertEquals(1, pendingMessages(bus).size)
-        assertEquals(message, bus.subscribe("receiver", TestMessage::class).first())
+        assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
         assertTrue(pendingMessages(bus).isEmpty())
     }
 
@@ -307,7 +307,7 @@ class ModuleMessageBusTest {
         registry.register(TestFeatureModule("receiver"))
         val bus = ModuleMessageBus(registry)
         assertThrows(IllegalArgumentException::class.java) {
-            bus.subscribe("receiver", TestMessage::class)
+            bus.subscribe("receiver-a", TestMessage::class)
         }
     }
 
