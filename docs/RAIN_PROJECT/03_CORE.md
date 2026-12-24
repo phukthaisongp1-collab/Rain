@@ -117,3 +117,12 @@ Accepted invariants:
 - Browser Host and Downloader initially share the app process; the Renderer remains isolated; bounded same-process ByteSourceLease bytes do not pass through Core events.
 
 Implementation status remains **NOT STARTED**. Exact payload/read/time limits, timeout budgets and provider cardinality are measured engineering parameters for later implementation and tests; they do not reopen the accepted B2 architecture. No Core source implementation, build change, dependency change or runtime PASS is claimed here.
+
+ 
+## 14. Reverse Engineering boundary for Core and module contracts
+
+Reference study may inform how RAIN structures capability boundaries, event delivery, process supervision, lifecycle, backpressure and failure isolation. It must not cause Core to learn Browser/Downloader/Player module internals or maintain a module list. Core remains a thin, typed contract/event hub; feature modules retain their own state and implementation.
+
+For every Phase that changes or consumes a Core contract, inspect the corresponding reference IPC/event/capability paths in both required archives and compare them with the current RAIN contract and threat model. Record exact reference paths and limitations, then design a RAIN-specific contract. Do not copy reference payloads or transport assumptions blindly. Existing bans on credentials and sensitive request headers in Core payloads, direct feature-to-feature dependencies, and unbounded data remain unchanged.
+
+The governing phase matrix and evidence record are in `04_BROWSER.md §25`; contract acceptance is in `10_QUALITY.md §21`. Study does not authorize contract changes or source/dependency reuse without the applicable Owner approval.
