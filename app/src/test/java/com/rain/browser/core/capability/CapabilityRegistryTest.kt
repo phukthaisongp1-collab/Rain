@@ -61,7 +61,7 @@ class CapabilityRegistryTest {
             invoked = true
             "unexpected"
         })
-        val result = registry.invoke(
+        val result = owner.invoke(
             contract,
             call("request").copy(deadlineAtElapsedRealtimeMs = 0L),
         )
