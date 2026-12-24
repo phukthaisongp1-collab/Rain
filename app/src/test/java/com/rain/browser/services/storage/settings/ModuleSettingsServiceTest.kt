@@ -3,7 +3,7 @@ package com.rain.browser.services.storage.settings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.rain.browser.core.module.FeatureModule
-import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
