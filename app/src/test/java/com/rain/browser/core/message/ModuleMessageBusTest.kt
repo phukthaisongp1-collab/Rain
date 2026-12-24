@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -110,6 +111,22 @@ class ModuleMessageBusTest {
             MessagePublishResult.SenderUnavailable,
             receiver.publish(TestMessage("after-stop")),
         )
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun stoppingReceiverClearsPendingQueueWithoutAnActiveSubscription() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        assertTrue(registry.start("receiver-a"))
+        val bus = ModuleMessageBus(registry)
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("queued")))
+        assertEquals(1, pendingMessages(bus).size)
+
+        assertTrue(registry.stop("receiver-a"))
+        kotlinx.coroutines.withTimeout(1_000L) {
+            while (pendingMessages(bus).isNotEmpty()) delay(5L)
+        }
         assertTrue(pendingMessages(bus).isEmpty())
     }
 
