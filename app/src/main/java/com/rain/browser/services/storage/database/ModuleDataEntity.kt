@@ -7,7 +7,7 @@ import androidx.room.Entity
     tableName = "module_data",
     primaryKeys = ["moduleId", "recordKey"],
 )
-data class ModuleDataEntity(
+internal data class ModuleDataEntity(
     val moduleId: String,
     val recordKey: String,
     val value: String,
