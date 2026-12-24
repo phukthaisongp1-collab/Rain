@@ -77,7 +77,8 @@ class ModuleMessageBus @Inject constructor(
 
     init {
         moduleRegistry.addModuleStopListener { moduleId ->
-            cleanupScope.launch { onModuleStopped(moduleId) }
+            val cutoffMessageId = nextMessageId.get()
+            cleanupScope.launch { onModuleStopped(moduleId, cutoffMessageId) }
         }
     }
 
@@ -506,10 +507,12 @@ class ModuleMessageBus @Inject constructor(
         }
     }
 
-    internal suspend fun onModuleStopped(moduleId: String) {
+    internal suspend fun onModuleStopped(moduleId: String, cutoffMessageId: Long) {
         pendingLock.withLock {
             val updated = pendingMessages.value.mapNotNull { item ->
-                if (item.envelope.originModuleId == moduleId) {
+                if (item.id > cutoffMessageId) {
+                    item
+                } else if (item.envelope.originModuleId == moduleId) {
                     null
                 } else {
                     val remaining = item.awaitingReceiverIds - moduleId
@@ -634,7 +637,6 @@ class ModuleMessageEndpoint internal constructor(
         coroutineScope {
             val lifecycleWatcher = launch {
                 lifecycleJob.join()
-                bus.onModuleStopped(moduleId)
                 this@coroutineScope.cancel()
             }
             try {
