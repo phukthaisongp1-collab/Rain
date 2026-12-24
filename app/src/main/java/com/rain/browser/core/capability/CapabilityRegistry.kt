@@ -450,6 +450,10 @@ class CapabilityRegistry @Inject constructor(
     private fun isValid(contract: CapabilityContract<*, *>): Boolean =
         contract.contractId.isNotBlank() &&
             contract.contractVersion > 0 &&
+            contract.requestCodec.payloadType == contract.requestType &&
+            contract.responseCodec.payloadType == contract.responseType &&
+            contract.maxRequestPayloadBytes > 0 &&
+            contract.maxResponsePayloadBytes > 0 &&
             contract.supportedOperations.isNotEmpty() &&
             contract.supportedOperations.none(String::isBlank)
 
@@ -467,6 +471,10 @@ class CapabilityRegistry @Inject constructor(
             contractVersion = contract.contractVersion,
             requestType = contract.requestType,
             responseType = contract.responseType,
+            requestCodec = contract.requestCodec,
+            responseCodec = contract.responseCodec,
+            maxRequestPayloadBytes = contract.maxRequestPayloadBytes,
+            maxResponsePayloadBytes = contract.maxResponsePayloadBytes,
             supportedOperations = Collections.unmodifiableSet(LinkedHashSet(contract.supportedOperations)),
         ),
         generation = nextGeneration.incrementAndGet(),
@@ -498,6 +506,10 @@ class CapabilityRegistry @Inject constructor(
         val contractVersion: Int,
         val requestType: KClass<*>,
         val responseType: KClass<*>,
+        val requestCodec: ModulePayloadCodec<*>,
+        val responseCodec: ModulePayloadCodec<*>,
+        val maxRequestPayloadBytes: Int,
+        val maxResponsePayloadBytes: Int,
         val supportedOperations: Set<String>,
     ) {
         fun matches(contract: CapabilityContract<*, *>): Boolean =
@@ -505,6 +517,10 @@ class CapabilityRegistry @Inject constructor(
                 contractVersion == contract.contractVersion &&
                 requestType == contract.requestType &&
                 responseType == contract.responseType &&
+                requestCodec.payloadType == contract.requestCodec.payloadType &&
+                responseCodec.payloadType == contract.responseCodec.payloadType &&
+                maxRequestPayloadBytes == contract.maxRequestPayloadBytes &&
+                maxResponsePayloadBytes == contract.maxResponsePayloadBytes &&
                 supportedOperations == contract.supportedOperations
     }
 
