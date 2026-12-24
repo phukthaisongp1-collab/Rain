@@ -629,8 +629,6 @@ class ModuleMessageEndpoint internal constructor(
     private val bus: ModuleMessageBus,
     private val runtimeEndpoint: ModuleCapabilityEndpoint,
 ) {
-    private val moduleId: String
-        get() = runtimeEndpoint.ownerModuleId
     private val lifecycleJob: Job
         get() = runtimeEndpoint.ownerJob
 
