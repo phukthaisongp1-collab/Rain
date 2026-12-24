@@ -563,7 +563,7 @@ class ModuleMessageBusTest {
             override val entryPoints = emptyList<ModuleEntryPoint>()
             override val outgoingMessageTypes = setOf(TestMessage::class)
             override val incomingMessageTypes = emptySet<KClass<out ModuleMessage>>()
-            override val messageContracts = mapOf(
+            override val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = mapOf(
                 TestMessage::class to ModuleMessageContract("rain.test.message", 1),
             )
             override val messageCodecs: Map<KClass<out ModuleMessage>, ModulePayloadCodec<out ModuleMessage>> =
