@@ -97,38 +97,38 @@ class ModuleMessageBus @Inject constructor(
         }
 
         if (policy.mode == MessageDeliveryMode.LATEST_ONLY) {
-            pendingLock.withLock {
-                val now = clockMillis()
-                pruneExpiredAndUnavailableReceivers(now)
-                val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
-                if (eligible.isNotEmpty()) {
-                    replacePendingForReceivers(message::class, eligible)
-                    enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
-                }
+            return when (
+                attemptLatestPublish(
+                    senderModuleId,
+                    message,
+                    receiverIds,
+                    payloadSizeBytes,
+                )
+            ) {
+                PublishAttempt.PUBLISHED,
+                PublishAttempt.NO_RECEIVERS -> MessagePublishResult.Published
+                PublishAttempt.SENDER_NOT_REGISTERED -> MessagePublishResult.SenderNotRegistered
+                PublishAttempt.SENDER_UNAVAILABLE -> MessagePublishResult.SenderUnavailable
+                PublishAttempt.QUEUE_FULL -> MessagePublishResult.Backpressure
             }
-            return MessagePublishResult.Published
         }
 
         val deadline = safeAdd(clockMillis(), policy.publishTimeoutMillis)
         while (true) {
             val observedRevision = pendingRevision.value
-            val attempt = pendingLock.withLock {
-                val now = clockMillis()
-                pruneExpiredAndUnavailableReceivers(now)
-                val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
-                when {
-                    eligible.isEmpty() -> PublishAttempt.NO_RECEIVERS
-                    hasCapacity(message::class, eligible, payloadSizeBytes, policy) -> {
-                        enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
-                        PublishAttempt.PUBLISHED
-                    }
-                    else -> PublishAttempt.QUEUE_FULL
-                }
-            }
+            val attempt = attemptReliablePublish(
+                senderModuleId,
+                message,
+                receiverIds,
+                payloadSizeBytes,
+                policy,
+            )
 
             when (attempt) {
                 PublishAttempt.PUBLISHED,
                 PublishAttempt.NO_RECEIVERS -> return MessagePublishResult.Published
+                PublishAttempt.SENDER_NOT_REGISTERED -> return MessagePublishResult.SenderNotRegistered
+                PublishAttempt.SENDER_UNAVAILABLE -> return MessagePublishResult.SenderUnavailable
                 PublishAttempt.QUEUE_FULL -> Unit
             }
 
@@ -149,7 +149,21 @@ class ModuleMessageBus @Inject constructor(
                 pendingRevision.first { revision -> revision != observedRevision }
             }
             if (changed == null && waitMillis >= remaining) {
-                return MessagePublishResult.Backpressure
+                return when (
+                    attemptReliablePublish(
+                        senderModuleId,
+                        message,
+                        receiverIds,
+                        payloadSizeBytes,
+                        policy,
+                    )
+                ) {
+                    PublishAttempt.PUBLISHED,
+                    PublishAttempt.NO_RECEIVERS -> MessagePublishResult.Published
+                    PublishAttempt.SENDER_NOT_REGISTERED -> MessagePublishResult.SenderNotRegistered
+                    PublishAttempt.SENDER_UNAVAILABLE -> MessagePublishResult.SenderUnavailable
+                    PublishAttempt.QUEUE_FULL -> MessagePublishResult.Backpressure
+                }
             }
         }
     }
@@ -203,6 +217,58 @@ class ModuleMessageBus @Inject constructor(
             } finally {
                 withContext(NonCancellable) {
                     pendingLock.withLock { activeSubscriptions.remove(key) }
+                }
+            }
+        }
+    }
+
+    private suspend fun attemptLatestPublish(
+        senderModuleId: String,
+        message: ModuleMessage,
+        receiverIds: Set<String>,
+        payloadSizeBytes: Int,
+    ): PublishAttempt = pendingLock.withLock {
+        val sender = moduleRegistry.get(senderModuleId)
+        when {
+            sender == null -> PublishAttempt.SENDER_NOT_REGISTERED
+            !isAvailable(sender.isEnabled, sender.state) -> PublishAttempt.SENDER_UNAVAILABLE
+            else -> {
+                val now = clockMillis()
+                pruneExpiredAndUnavailableReceivers(now)
+                val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
+                if (eligible.isEmpty()) {
+                    PublishAttempt.NO_RECEIVERS
+                } else {
+                    replacePendingForReceivers(message::class, eligible)
+                    enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                    PublishAttempt.PUBLISHED
+                }
+            }
+        }
+    }
+
+    private suspend fun attemptReliablePublish(
+        senderModuleId: String,
+        message: ModuleMessage,
+        receiverIds: Set<String>,
+        payloadSizeBytes: Int,
+        policy: MessageDeliveryPolicy,
+    ): PublishAttempt = pendingLock.withLock {
+        val sender = moduleRegistry.get(senderModuleId)
+        when {
+            sender == null -> PublishAttempt.SENDER_NOT_REGISTERED
+            !isAvailable(sender.isEnabled, sender.state) -> PublishAttempt.SENDER_UNAVAILABLE
+            else -> {
+                val now = clockMillis()
+                pruneExpiredAndUnavailableReceivers(now)
+                val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
+                when {
+                    eligible.isEmpty() -> PublishAttempt.NO_RECEIVERS
+                    hasCapacity(message::class, eligible, payloadSizeBytes, policy) -> {
+                        enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                        PublishAttempt.PUBLISHED
+                    }
+                    else -> PublishAttempt.QUEUE_FULL
                 }
             }
         }
@@ -315,7 +381,7 @@ class ModuleMessageBus @Inject constructor(
         return if (increment > 0L && result < value) Long.MAX_VALUE else result
     }
 
-    private enum class PublishAttempt { PUBLISHED, NO_RECEIVERS, QUEUE_FULL }
+    private enum class PublishAttempt { PUBLISHED, NO_RECEIVERS, SENDER_NOT_REGISTERED, SENDER_UNAVAILABLE, QUEUE_FULL }
 
     private data class SubscriptionKey(
         val receiverModuleId: String,

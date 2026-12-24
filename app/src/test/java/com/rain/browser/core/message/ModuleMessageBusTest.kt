@@ -154,6 +154,36 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun disabledSenderWhileBackpressuredReturnsSenderUnavailable() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        val bus = ModuleMessageBus(registry)
+        val policy = reliablePolicy(maxPendingMessages = 1, publishTimeoutMillis = 20L)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first", policy)))
+
+        val waitingPublish = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.publish("sender", TestMessage("second", policy))
+        }
+        assertTrue(registry.setEnabled("sender", false))
+        assertEquals(MessagePublishResult.SenderUnavailable, waitingPublish.await())
+        assertEquals(1, pendingMessages(bus).size)
+    }
+
+    @Test
+    fun disabledReceiverWhileBackpressuredIsPrunedBeforeReturning() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        val bus = ModuleMessageBus(registry)
+        val policy = reliablePolicy(maxPendingMessages = 1, publishTimeoutMillis = 20L)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first", policy)))
+
+        val waitingPublish = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.publish("sender", TestMessage("second", policy))
+        }
+        assertTrue(registry.setEnabled("receiver-a", false))
+        assertEquals(MessagePublishResult.Published, waitingPublish.await())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
     fun rejectsDifferentDeliveryPoliciesForTheSameMessageType() = runBlocking {
         val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
         assertEquals(
