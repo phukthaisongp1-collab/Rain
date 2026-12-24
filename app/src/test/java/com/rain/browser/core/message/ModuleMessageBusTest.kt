@@ -93,7 +93,7 @@ class ModuleMessageBusTest {
         registry.start("sender")
         registry.start("receiver-a")
         val bus = ModuleMessageBus(registry)
-        val sender = bus.forModule("sender")
+        val sender = bus.forModule(registry.requireCurrentEndpoint("sender"))
 
         assertEquals(MessagePublishResult.Published, sender.publish(TestMessage("origin-check")))
 
@@ -114,8 +114,8 @@ class ModuleMessageBusTest {
         registry.start("sender")
         registry.start("receiver-a")
         val bus = ModuleMessageBus(registry)
-        val sender = bus.forModule("sender")
-        val receiver = bus.forModule("receiver-a")
+        val sender = bus.forModule(registry.requireCurrentEndpoint("sender"))
+        val receiver = bus.forModule(registry.requireCurrentEndpoint("receiver-a"))
         val collector = async(start = CoroutineStart.UNDISPATCHED) {
             receiver.subscribe(TestMessage::class).collect { }
         }
@@ -129,6 +129,9 @@ class ModuleMessageBusTest {
             MessagePublishResult.SenderUnavailable,
             receiver.publish(TestMessage("after-stop")),
         )
+        kotlinx.coroutines.withTimeout(1_000L) {
+            while (pendingMessages(bus).isNotEmpty()) delay(5L)
+        }
         assertTrue(pendingMessages(bus).isEmpty())
     }
 
