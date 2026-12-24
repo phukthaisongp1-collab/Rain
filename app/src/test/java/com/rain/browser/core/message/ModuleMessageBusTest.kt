@@ -450,6 +450,25 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun rejectsMessageTypeChangingContractIdentityAcrossModules() {
+        val registry = ModuleRegistry(emptySet())
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.Registered,
+            registry.register(TestFeatureModule("first", outgoing = setOf(TestMessage::class))),
+        )
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.ContractConflict,
+            registry.register(
+                TestFeatureModule(
+                    id = "second",
+                    incoming = setOf(TestMessage::class),
+                    contractId = "rain.other.message",
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun snapshotsMessageDeclarationsAndCodecsAtRegistration() = runBlocking {
         val registry = ModuleRegistry(emptySet())
         val outgoing = mutableSetOf<KClass<out ModuleMessage>>(TestMessage::class)
@@ -577,6 +596,7 @@ class ModuleMessageBusTest {
         override val id: String,
         private val outgoing: Set<KClass<out ModuleMessage>> = emptySet(),
         private val incoming: Set<KClass<out ModuleMessage>> = emptySet(),
+        private val contractId: String = "rain.test.message",
     ) : FeatureModule {
         override val nameResId: Int = 0
         override val iconResId: Int = 0
@@ -584,7 +604,7 @@ class ModuleMessageBusTest {
         override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = outgoing
         override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = incoming
         override val messageContracts = (outgoing + incoming).associateWith {
-            ModuleMessageContract("rain.test.message", 1)
+            ModuleMessageContract(contractId, 1)
         }
         override val messageCodecs: Map<KClass<out ModuleMessage>, ModulePayloadCodec<out ModuleMessage>> =
             buildMap {
