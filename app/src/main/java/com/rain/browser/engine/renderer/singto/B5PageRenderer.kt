@@ -22,9 +22,26 @@ class B5PageRenderer(
     private val rasterizer: SingtoRasterizer = CpuSoftwareRasterizer()
 ) {
     fun render(layout: B5LayoutResult): RasterFrame {
-        val width = layout.viewport.width
-        val height = layout.viewport.height
-        val baseFrame = rasterizer.rasterize(width, height, layout.toDisplayList())
+        val baseFrame = rasterizer.rasterize(
+            layout.viewport.width,
+            layout.viewport.height,
+            layout.toDisplayList()
+        )
+        return compositeTextOverlay(layout, baseFrame)
+    }
+
+    internal fun compositeTextOverlay(
+        layout: B5LayoutResult,
+        baseFrame: RasterFrame
+    ): RasterFrame {
+        require(
+            baseFrame.width == layout.viewport.width &&
+                baseFrame.height == layout.viewport.height
+        ) {
+            "Base frame dimensions must match the B5 viewport"
+        }
+        val width = baseFrame.width
+        val height = baseFrame.height
         if (layout.textLines.isEmpty()) return baseFrame
 
         val scale = layout.viewport.deviceScaleFactor

@@ -8,6 +8,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
+import com.rain.browser.engine.renderer.singto.B5Box
+import com.rain.browser.engine.renderer.singto.B5LayoutResult
+import com.rain.browser.engine.renderer.singto.B5PageRenderer
+import com.rain.browser.engine.renderer.singto.B5TextLine
+import com.rain.browser.engine.renderer.singto.B5Viewport
+import com.rain.browser.engine.renderer.singto.RasterFrame
 import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.RasterRect
 import com.rain.browser.engine.renderer.singto.RgbaColor
@@ -95,6 +101,119 @@ class RendererFrameIpcInstrumentationTest {
             }
         }
     }
+
+    @Test
+    fun isolatedNativeGeometryFrameAcceptsAndroidTextOverlayAfterPfdTransfer() {
+        assertTrue("Native SINGTO must be enabled for this IPC test", BuildConfig.RAIN_SINGTO_NATIVE_ENABLED)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val ready = CountDownLatch(1)
+        val frameReady = CountDownLatch(1)
+        val frames = LinkedBlockingQueue<RasterFrame>()
+        val failures = LinkedBlockingQueue<String>()
+        val displayList = DisplayList.Builder()
+            .fillRect(RasterRect(0, 0, 320, 512), RgbaColor(255, 255, 255))
+            .build()
+        val supervisor = RendererSupervisor(
+            context,
+            object : RendererListener {
+                override fun onReady(generation: Long) {
+                    ready.countDown()
+                }
+
+                override fun onPong(generation: Long) = Unit
+
+                override fun onUnavailable(generation: Long, reason: String) {
+                    failures.offer(reason)
+                }
+
+                override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
+                    Thread({
+                        try {
+                            val bytes = frame.openInputStream().use { input -> input.readBytes() }
+                            check(bytes.size.toLong() == frame.byteLength) {
+                                "PFD frame length mismatch: expected=${frame.byteLength} actual=${bytes.size}"
+                            }
+                            frames.offer(
+                                RasterFrame(
+                                    width = frame.width,
+                                    height = frame.height,
+                                    pixels = bytes,
+                                    copyPixelData = false
+                                )
+                            )
+                        } catch (error: Exception) {
+                            failures.offer(error.javaClass.simpleName + ":" + error.message)
+                        } finally {
+                            frame.close()
+                            frameReady.countDown()
+                        }
+                    }, "singto-b5-text-overlay-ipc-test").apply {
+                        isDaemon = true
+                        start()
+                    }
+                }
+            }
+        )
+
+        instrumentation.runOnMainSync {
+            assertTrue(supervisor.bind())
+        }
+        try {
+            assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertTrue(supervisor.renderFrame(320, 512, displayList))
+            }
+            assertTrue("Renderer frame response timed out", frameReady.await(15, TimeUnit.SECONDS))
+            val baseFrame = frames.poll(1, TimeUnit.SECONDS)
+                ?: throw AssertionError("Missing native frame after PFD transfer")
+            assertTrue("Unexpected Renderer failure: ${failures.peek()}", failures.isEmpty())
+
+            val viewport = B5Viewport(width = 320, height = 512)
+            val root = B5Box(
+                tagName = "body",
+                rect = RasterRect(0, 0, 320, 512),
+                contentRect = RasterRect(0, 0, 320, 512),
+                backgroundColor = null,
+                borderColor = null,
+                borderWidth = 0
+            )
+            val layout = B5LayoutResult(
+                viewport = viewport,
+                root = root,
+                textLines = listOf(
+                    B5TextLine(
+                        text = "RAIN",
+                        left = 8,
+                        baseline = 40,
+                        width = 120,
+                        height = 24,
+                        color = RgbaColor(0, 0, 0),
+                        textSizePx = 24f,
+                        typefaceName = "sans-serif",
+                        bold = false
+                    )
+                ),
+                contentHeight = 512
+            )
+
+            val composed = B5PageRenderer().compositeTextOverlay(layout, baseFrame)
+            assertArrayEquals(intArrayOf(255, 255, 255, 255), composed.pixelAt(300, 500))
+            val pixels = composed.copyPixels()
+            val hasDarkTextPixel = (10 until 50).any { y ->
+                (0 until 120).any { x ->
+                    val offset = y * composed.strideBytes + x * CpuSoftwareRasterizer.BYTES_PER_PIXEL
+                    (pixels[offset].toInt() and 0xFF) < 128
+                }
+            }
+            assertTrue("Android text overlay was not applied to the PFD frame", hasDarkTextPixel)
+        } finally {
+            instrumentation.runOnMainSync {
+                supervisor.close()
+            }
+        }
+    }
+
     @Test
     fun isolatedRendererReturnsNative512FrameThroughMessengerAndPfd() {
         assertTrue("Native SINGTO must be enabled for this IPC test", BuildConfig.RAIN_SINGTO_NATIVE_ENABLED)

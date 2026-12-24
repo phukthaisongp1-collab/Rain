@@ -444,4 +444,34 @@ class B5LayoutEngineTest {
     }
 
 
+
+    @Test
+    fun pageRendererRejectsBaseFramesWithMismatchedViewportDimensions() {
+        val viewport = B5Viewport(width = 320, height = 512)
+        val root = B5Box(
+            tagName = "body",
+            rect = RasterRect(0, 0, 320, 512),
+            contentRect = RasterRect(0, 0, 320, 512),
+            backgroundColor = null,
+            borderColor = null,
+            borderWidth = 0
+        )
+        val layout = B5LayoutResult(
+            viewport = viewport,
+            root = root,
+            textLines = emptyList(),
+            contentHeight = 512
+        )
+        val wrongFrame = CpuSoftwareRasterizer().rasterize(
+            width = 16,
+            height = 16,
+            displayList = DisplayList.Builder().build()
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            B5PageRenderer().compositeTextOverlay(layout, wrongFrame)
+        }
+    }
+
+
 }
