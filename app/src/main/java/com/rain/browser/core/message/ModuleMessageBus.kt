@@ -115,6 +115,8 @@ class ModuleMessageBus @Inject constructor(
             return MessagePublishResult.MessageTypeNotDeclared
         }
 
+        val messageId = nextMessageId.incrementAndGet()
+
         val declaredContract = sender.messageContracts[message::class]
             ?: return MessagePublishResult.InvalidContract
         if (
@@ -188,6 +190,7 @@ class ModuleMessageBus @Inject constructor(
                     serializedPayload,
                     policy,
                     receiverIds,
+                    messageId,
                     expectedEndpoint,
                 )
             ) {
@@ -208,6 +211,7 @@ class ModuleMessageBus @Inject constructor(
                 serializedPayload,
                 receiverIds,
                 policy,
+                messageId,
                 expectedEndpoint,
             )
 
@@ -358,6 +362,7 @@ class ModuleMessageBus @Inject constructor(
         payload: SerializedModulePayload,
         policy: MessageDeliveryPolicy,
         receiverIds: Set<String>,
+        messageId: Long,
         expectedEndpoint: ModuleCapabilityEndpoint?,
     ): PublishAttempt = pendingLock.withLock {
         if (expectedEndpoint != null && !isCurrentEndpoint(expectedEndpoint)) {
@@ -376,7 +381,7 @@ class ModuleMessageBus @Inject constructor(
                 } else {
                     replacePendingForReceivers(messageType, eligible)
                     if (hasCapacity(messageType, eligible, payload.sizeBytes, policy)) {
-                        enqueue(messageType, payload, senderModuleId, eligible, policy, now)
+                        enqueue(messageId, messageType, payload, senderModuleId, eligible, policy, now)
                         PublishAttempt.PUBLISHED
                     } else {
                         PublishAttempt.QUEUE_FULL
@@ -392,6 +397,7 @@ class ModuleMessageBus @Inject constructor(
         payload: SerializedModulePayload,
         receiverIds: Set<String>,
         policy: MessageDeliveryPolicy,
+        messageId: Long,
         expectedEndpoint: ModuleCapabilityEndpoint?,
     ): PublishAttempt = pendingLock.withLock {
         if (expectedEndpoint != null && !isCurrentEndpoint(expectedEndpoint)) {
@@ -465,6 +471,7 @@ class ModuleMessageBus @Inject constructor(
     }
 
     private fun enqueue(
+        messageId: Long,
         messageType: KClass<out ModuleMessage>,
         payload: SerializedModulePayload,
         senderModuleId: String,
@@ -473,7 +480,7 @@ class ModuleMessageBus @Inject constructor(
         nowMillis: Long,
     ) {
         pendingMessages.value = pendingMessages.value + PendingMessage(
-            id = nextMessageId.incrementAndGet(),
+            id = messageId,
             envelope = MessageEnvelope(
                 originModuleId = senderModuleId,
                 contractId = payload.contractId,
