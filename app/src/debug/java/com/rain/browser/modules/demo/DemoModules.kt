@@ -50,9 +50,6 @@ internal data class DemoMessage(
     override val contractId: String = "rain.debug.demo-message"
     override val contractVersion: Int = 1
 
-    override val payloadSizeBytes: Int
-        get() = text.toByteArray(Charsets.UTF_8).size
-
     override val deliveryPolicy = MessageDeliveryPolicy(
         mode = MessageDeliveryMode.LATEST_ONLY,
         maxPendingMessagesPerReceiver = 1,
