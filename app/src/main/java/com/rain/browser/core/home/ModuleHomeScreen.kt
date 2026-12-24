@@ -78,6 +78,7 @@ private fun ModuleCard(
 ) {
     val module = registration.module
     val canOpen = registration.isEnabled &&
+        registration.state != ModuleLifecycleState.STOPPING &&
         registration.state != ModuleLifecycleState.DISABLED &&
         registration.state != ModuleLifecycleState.FAILED
 
