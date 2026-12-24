@@ -1302,7 +1302,7 @@ This checkpoint does not authorize a backend switch, source/dependency import, b
 
 ## 40. B0 Reverse Engineering reassessment — final audit record (2026-12-24)
 
-**Decision: B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** The audit was performed against main source baseline `e3d057628b55db1bf0999dc06eb07c578c803318`. Detailed product/reference/source dispositions and the B1 reconciliation plan are recorded in `04_BROWSER.md §26`. This section refreshes B0 evidence only; unrelated sections above remain dated snapshots and are not represented as a complete repository-wide re-audit.
+**Decision: B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** The source baseline audited was `e3d057628b55db1bf0999dc06eb07c578c803318`; current main head before this evidence update was `6f5c85e3d996c27ed30796a8a6925e4f15782562`. The compare showed two documentation-only commits and no source changes. Detailed B0 reference findings, exact CI scope and B1 reconciliation plan are recorded in `04_BROWSER.md §26`. This section refreshes B0 evidence only; unrelated sections above remain dated snapshots.
 
 ### 40.1 Repository and application baseline
 
@@ -1310,7 +1310,8 @@ This checkpoint does not authorize a backend switch, source/dependency import, b
 |---|---|
 | Repository | `phukthaisongp1-collab/Rain` |
 | Default branch | `main` |
-| Audited main SHA | `e3d057628b55db1bf0999dc06eb07c578c803318` |
+| Audited source baseline SHA | `e3d057628b55db1bf0999dc06eb07c578c803318` |
+| Current main head before this evidence update | `6f5c85e3d996c27ed30796a8a6925e4f15782562` (2 commits ahead, 0 behind; docs-only changes) |
 | Application ID | `com.rain.browser` |
 | versionName / versionCode | `0.1.9` / `10` |
 | Gradle modules | `:app` only |
@@ -1324,7 +1325,7 @@ The source baseline does not represent a production browser. Existing prototypes
 
 - `Firefox-Research-Full.zip`: 179,759,155 bytes; 30,447 ZIP entries; 24,268 Java source outputs; package `org.mozilla.firefox` 161.0.1; CRC PASS; SHA-256 `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`.
 - `RAIN-Research-Full.zip`: 113,644,054 bytes; 69,944 ZIP entries; two alternate extraction trees with 30,639 Java files each; package `videoplayer.videodownloader.downloader` 2.0.1; CRC PASS; SHA-256 `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`.
-- Firefox decompilation reports 358 JADX errors. The RAIN archive's `Decompiled/` and `Browser-Report/` trees are duplicate/alternate extraction views, not independent source corroboration.
+- Firefox decompilation was previously reported as 358 JADX errors; the ZIP inventory contains no corresponding JADX log/report, so this count is REPORTED / NOT INDEPENDENTLY VERIFIED. The RAIN archive's `Decompiled/` and `Browser-Report/` trees are duplicate/alternate extraction views, not independent source corroboration.
 - Exact reference paths, class findings, facts and evidence limitations are recorded in `04_BROWSER.md §26.3–§26.4`.
 
 ### 40.3 Relevant branch inventory and comparison against main
@@ -1362,19 +1363,23 @@ Branches with source, tests, Gradle/manifest or workflow changes are mixed techn
 
 Open PR count at audit time: **0**. No PR state was changed. No branch was deleted or merged.
 
-### 40.5 Current CI evidence on audited main SHA
+### 40.5 Current CI evidence on audited source SHA
 
-| Workflow | Run ID | Result | Scope |
+All four runs below were triggered against source SHA `e3d057628b55db1bf0999dc06eb07c578c803318`. Job logs were inspected, not just workflow summaries.
+
+| Workflow | Run ID | Job ID / result | Exact scope and evidence |
 |---|---:|---|---|
-| Android Build | `51522646746` | FAILURE | Android build/lint/test workflow; not product acceptance |
-| Renderer B3 IPC Tests | `51522646704` | FAILURE | Renderer IPC regression checks |
-| SINGTO Native and CPU Rasterizer Tests | `51522646736` | SUCCESS | SINGTO/CPU rasterizer test workflow only |
-| Android Signed Release Verification | `51522646777` | FAILURE | Existing signed-release verification workflow; no release change authorized |
+| Android Build | `51522646746` | `159229981475` / FAILURE | `Run unit tests (maximum two retries)`; 159 tests completed, 2 failed: `retainsReliableMessageWhenSubscriberIsCancelledDuringDelivery` (`ModuleMessageBusTest.kt:74`) and `retainsReliableMessageWhenSubscriberThrowsDuringDelivery` (`ModuleMessageBusTest.kt:55`). Debug assemble/lint passed; Emulator/instrumentation steps were skipped after unit-test failure. |
+| Renderer B3 IPC Tests | `51522646704` | `159229849425` / FAILURE | `Run Renderer protocol unit tests and assemble debug test target`; the same two `ModuleMessageBusTest` failures appear in the job output. Renderer instrumentation did not run in this job. |
+| SINGTO Native and CPU Rasterizer Tests | `51522646736` | `159229892539` / SUCCESS | SINGTO native host tests, unit tests, ABI/dependency audit and PFD Android instrumentation steps passed. This is SINGTO workflow scope only. |
+| Android Signed Release Verification | `51522646777` | `159229849477` / FAILURE | `Build signed release APK`; Gradle `:app:testDebugUnitTest` reported the same two failing `ModuleMessageBusTest` cases. Signing-secret and keystore validation passed; signature/identity verification and release asset steps were skipped. No signed APK verification completed and no release was published. |
 
-CI results are reported exactly as observed and are not B0 product acceptance. B6 remains ACTIVE / NOT ACCEPTED; the recorded text-rendering P95 gate failure remains open. No CI failure was hidden or converted to PASS.
+The two failing tests are in `ModuleMessageBusTest`, outside Browser implementation scope. Their root cause remains **NOT VERIFIED** by this B0 audit. This record does not authorize a Core change, test suppression, signing change or Release Workflow change. The successful SINGTO run is not production Browser acceptance.
 
 ### 40.6 B0 closeout and scope boundary
 
-All B0 criteria in `10_QUALITY.md §3A` and the B0 reference-study matrix in `04_BROWSER.md §25.3` are evidenced by `04_BROWSER.md §26` and this audit record. The B1 detailed evidence-reconciliation plan is included in `04_BROWSER.md §26.7`; B1's prior Owner acceptance is preserved and is not silently reopened.
+The B0 reassessment criteria in `10_QUALITY.md §3A` and the B0 reference-study matrix in `04_BROWSER.md §25.3` are mapped to the expanded findings and evidence in `04_BROWSER.md §26`. B0 is accepted for product direction and baseline only; it does not claim completion of B1's full dual-reference coverage matrix or any production Browser feature.
 
-**B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** No application source, tests, Gradle, manifest, Core, dependency, native toolchain, CI workflow, signing, keystore, updater, APK or release file was changed. No PR/branch action was taken. B1/B2 historical acceptance, B3–B5 validation and B6 active status remain unchanged.
+**B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** The Firefox and RAIN-Research findings separate observed facts, inference, evidence limits, RAIN comparison and disposition. Exact CI job/step evidence and unresolved root causes are explicit. Historical B0/B1 closeouts remain preserved; B1's additional Reverse Engineering reconciliation remains a distinct follow-up. B3–B5 validation and B6 active status remain unchanged.
+
+No application source, tests, Gradle, manifest, Core, dependencies, native toolchain, CI workflow, signing, keystore, updater, APK or release file was changed. No PR/branch action was taken.
