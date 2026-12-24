@@ -17,4 +17,7 @@
     <string name="demo_c_entry_start">C: ทดสอบการเริ่มต้นที่ล้มเหลว</string>
     <string name="demo_d_name">โมดูลทดลอง D</string>
     <string name="demo_d_entry_overview">D: ภาพรวม</string>
+    <string name="demo_sender_unavailable">โมดูลผู้ส่งไม่พร้อมใช้งาน</string>
+    <string name="demo_message_too_large">ข้อความมีขนาดเกินขีดจำกัด</string>
+    <string name="demo_message_backpressure">คิวข้อความเต็ม กรุณาลองอีกครั้ง</string>
 </resources>

@@ -17,4 +17,7 @@
     <string name="demo_c_entry_start">C: Trigger startup failure</string>
     <string name="demo_d_name">Demo Module D</string>
     <string name="demo_d_entry_overview">D: Overview</string>
+    <string name="demo_sender_unavailable">Sender module is unavailable</string>
+    <string name="demo_message_too_large">Message exceeds its size limit</string>
+    <string name="demo_message_backpressure">Message queue is busy; try again</string>
 </resources>
