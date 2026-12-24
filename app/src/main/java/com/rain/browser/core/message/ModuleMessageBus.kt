@@ -247,6 +247,7 @@ class ModuleMessageBus @Inject constructor(
                         serializedPayload,
                         receiverIds,
                         policy,
+                        messageId,
                         expectedEndpoint,
                     )
                 ) {
