@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.module.ModuleRegistry
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,12 +44,13 @@ interface ModuleSettingsStore {
 @Singleton
 class ModuleSettingsService @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val moduleRegistry: ModuleRegistry,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val stores = ConcurrentHashMap<String, DataStore<Preferences>>()
 
-    internal fun forModule(moduleId: String): ModuleSettingsStore {
-        require(moduleId.isNotBlank()) { "Module ID must not be blank." }
+    internal fun forModule(endpoint: ModuleCapabilityEndpoint): ModuleSettingsStore {
+        val moduleId = moduleRegistry.requireCurrentModuleId(endpoint)
         val dataStore = stores.computeIfAbsent(moduleId, ::createDataStore)
         return PreferencesModuleSettingsStore(dataStore)
     }
