@@ -60,8 +60,10 @@ sealed interface MessagePublishResult {
 @Singleton
 class ModuleMessageBus @Inject constructor(
     private val moduleRegistry: ModuleRegistry,
-    private val serializer: CorePayloadSerializer = CorePayloadSerializer(),
+    private val serializer: CorePayloadSerializer,
 ) {
+    constructor(moduleRegistry: ModuleRegistry) : this(moduleRegistry, CorePayloadSerializer())
+
     private val pendingMessages = MutableStateFlow<List<PendingMessage>>(emptyList())
     private val pendingRevision = MutableStateFlow(0L)
     private val pendingLock = Mutex()
