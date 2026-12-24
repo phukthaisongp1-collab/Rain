@@ -70,3 +70,10 @@ Offline capture must acquire the complete authorized source/package, not merely 
 ## 9. Source lineage
 
 Legacy Player/Offline specifications and implementation reports include PR #83, #87 and #93, plus the eight-method pipeline and HLS package work. These are legacy app references and do not establish Greenfield Core module integration.
+
+ 
+## 11. Reverse Engineering study requirement for Player and Offline
+
+For every Player/Offline task, inspect the corresponding media-session, playback, file handoff, saved-content, persistence and lifecycle paths in both required reference archives before choosing an implementation. Firefox's Android media-session controls must not be mistaken for a general-purpose media extraction or local-library implementation. RAIN-Research findings must be traced to exact classes/methods and classified by what the archive actually demonstrates.
+
+Compare playback state ownership, validated asset handoff, file identity/integrity, foreground/background lifecycle, recovery, offline retention and cleanup behavior with this document and the approved Core contracts. Record unavailable or unprovable behavior as NOT FOUND / NOT VERIFIED. The output must include a RAIN-owned state/lifecycle model and tests for invalid/stale assets, process recreation, playback failure, storage cleanup and cross-module isolation. Follow `04_BROWSER.md §25`; no decompiled code, assets or binaries may be reused.
