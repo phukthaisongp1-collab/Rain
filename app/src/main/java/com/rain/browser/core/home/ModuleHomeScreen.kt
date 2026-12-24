@@ -134,6 +134,7 @@ private fun ModuleCard(
 private fun statusLabel(state: ModuleLifecycleState): Int = when (state) {
     ModuleLifecycleState.REGISTERED -> R.string.module_status_available
     ModuleLifecycleState.RUNNING -> R.string.module_status_running
+    ModuleLifecycleState.STOPPING -> R.string.module_status_stopping
     ModuleLifecycleState.DISABLED -> R.string.module_status_disabled
     ModuleLifecycleState.FAILED -> R.string.module_status_failed
 }
