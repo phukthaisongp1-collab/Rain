@@ -29,6 +29,17 @@ data class ModuleRequirements(
 )
 
 /**
+ * Immutable identity declared by a module for one message type.
+ *
+ * The declaration is the authority for the supported contract version; message instances
+ * cannot negotiate or override it at publish time.
+ */
+data class ModuleMessageContract(
+    val contractId: String,
+    val contractVersion: Int,
+)
+
+/**
  * Marker for message types declared by modules. Each type supplies a conservative payload size
  * and its own delivery policy so Core can enforce bounded retention without knowing module types.
  */
