@@ -1383,3 +1383,19 @@ The B0 reassessment criteria in `10_QUALITY.md §3A` and the B0 reference-study 
 **B0 REVERSE ENGINEERING REASSESSMENT PASS / CLOSED.** The Firefox and RAIN-Research findings separate observed facts, inference, evidence limits, RAIN comparison and disposition. Exact CI job/step evidence and unresolved root causes are explicit. Historical B0/B1 closeouts remain preserved; B1's additional Reverse Engineering reconciliation remains a distinct follow-up. B3–B5 validation and B6 active status remain unchanged.
 
 No application source, tests, Gradle, manifest, Core, dependencies, native toolchain, CI workflow, signing, keystore, updater, APK or release file was changed. No PR/branch action was taken.
+
+
+## 41. B1 Reverse Engineering dual-reference study — status (2026-12-24)
+
+**Status: B1 REVERSE ENGINEERING STATIC STUDY — PASS / CLOSED.**
+
+B1's historical static-research acceptance in `04_BROWSER.md §14` is preserved. The additional Reverse Engineering coverage reconciliation is documented in `04_BROWSER.md §27`, including archive and nested APK hashes, DEX/native/manifest inventories, the Firefox and RAIN-Research coverage matrix, traceable findings, facts versus inferences, current RAIN source comparison, reuse/license disposition, unresolved evidence and B2 handoff.
+
+- Research source snapshot: `main` source baseline `e3d057628b55db1bf0999dc06eb07c578c803318`; main documentation head before B1 report update was `cfae01085fe933e93b6f375f62f78a35360a720e`. The B1 report update is documentation-only.
+- Both supplied archives passed ZIP CRC and SHA-256 verification. The nested base/ARM64/density APKs were also inventoried; Firefox contains 3 DEX files and 20 ARM64 native libraries, RAIN-Research contains 4 DEX files and 24 ARM64 native libraries.
+- Required B1 coverage is recorded for Firefox Browser UI/state, tabs/session, engine/process/IPC, networking, Web platform visibility, storage/permissions, rendering, media/accessibility, Android packaging, tests and notices; and for RAIN-Research Browser/WebView, navigation/tabs, resource/media candidates, selection, transfer/queue, background services, storage, Player/Offline, native libraries and cross-component integration.
+- Native engine internals, obfuscated code paths, original test suites, runtime behavior and complete source/license/build provenance remain explicitly PARTIAL / NOT VERIFIED where the archives cannot establish them. No source or dependency reuse is approved.
+- Current RAIN implementation comparison confirms the module-home, B4 Web Platform primitives and B3/B5 Renderer prototypes; it does not claim production Browser Host, production INSEE, Downloader, Player or Offline completion.
+- B2 handoff is limited to review of the existing architecture in `04_BROWSER.md §§15–16`. No B2 implementation, Core change, contract change, dependency change or architecture change was made by B1.
+
+**B1 REVERSE ENGINEERING STATIC STUDY — PASS / CLOSED.** This is static reference-study acceptance only. It is not runtime validation or production Browser acceptance. No application source, tests, Gradle, manifest, Core, dependencies, CI workflow, signing, keystore, APK or release file was changed. No PR/branch action was taken.
