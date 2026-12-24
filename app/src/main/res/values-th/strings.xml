@@ -5,6 +5,7 @@
     <string name="module_no_entry_points">ไม่มีจุดเข้าใช้งาน</string>
     <string name="module_status_available">พร้อมใช้งาน</string>
     <string name="module_status_running">กำลังทำงาน</string>
+    <string name="module_status_stopping">กำลังหยุด</string>
     <string name="module_status_disabled">ปิดใช้งาน</string>
     <string name="module_status_failed">ไม่พร้อมใช้งาน</string>
     <string name="module_entry_point_title">จุดเข้าโมดูล</string>
