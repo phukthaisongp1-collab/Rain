@@ -479,7 +479,7 @@ class ModuleMessageBus @Inject constructor(
         policy: MessageDeliveryPolicy,
         nowMillis: Long,
     ) {
-        pendingMessages.value = pendingMessages.value + PendingMessage(
+        val pendingMessage = PendingMessage(
             id = messageId,
             envelope = MessageEnvelope(
                 originModuleId = senderModuleId,
@@ -493,6 +493,7 @@ class ModuleMessageBus @Inject constructor(
             maxPayloadBytes = policy.maxPayloadBytes,
             expiresAtMillis = safeAdd(nowMillis, policy.ttlMillis),
         )
+        pendingMessages.value = (pendingMessages.value + pendingMessage).sortedBy(PendingMessage::id)
         signalPendingChange()
     }
 
