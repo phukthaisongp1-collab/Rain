@@ -3,6 +3,10 @@ package com.rain.browser.core.message
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
+import com.rain.browser.core.serialization.CorePayloadSerializer
+import com.rain.browser.core.serialization.ModulePayloadCodec
+import com.rain.browser.core.serialization.PayloadSerializationResult
+import com.rain.browser.core.serialization.SerializedModulePayload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
@@ -11,7 +15,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -52,14 +55,13 @@ sealed interface MessagePublishResult {
 @Singleton
 class ModuleMessageBus @Inject constructor(
     private val moduleRegistry: ModuleRegistry,
+    private val serializer: CorePayloadSerializer = CorePayloadSerializer(),
 ) {
     private val pendingMessages = MutableStateFlow<List<PendingMessage>>(emptyList())
     private val pendingRevision = MutableStateFlow(0L)
     private val pendingLock = Mutex()
     private val activeSubscriptions = mutableSetOf<SubscriptionKey>()
     private val deliveryPoliciesByType = mutableMapOf<KClass<out ModuleMessage>, MessageDeliveryPolicy>()
-    private val contractByType = mutableMapOf<KClass<out ModuleMessage>, MessageContractKey>()
-    private val typeByContract = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
     private val nextMessageId = AtomicLong(0L)
 
     /** Monotonic time source; internal visibility permits deterministic expiry tests. */
@@ -86,7 +88,7 @@ class ModuleMessageBus @Inject constructor(
             return MessagePublishResult.MessageTypeNotDeclared
         }
 
-        val declaredContract = sender.module.messageContracts[message::class]
+        val declaredContract = sender.messageContracts[message::class]
             ?: return MessagePublishResult.InvalidContract
         if (
             declaredContract.contractId != message.contractId ||
@@ -96,28 +98,30 @@ class ModuleMessageBus @Inject constructor(
         ) {
             return MessagePublishResult.InvalidContract
         }
-        val contractKey = MessageContractKey(message.contractId, message.contractVersion)
-        val contractMatchesType = pendingLock.withLock {
-            val existingContract = contractByType[message::class]
-            val existingType = typeByContract[contractKey]
-            if (
-                (existingContract != null && existingContract != contractKey) ||
-                (existingType != null && existingType != message::class)
-            ) {
-                false
-            } else {
-                contractByType[message::class] = contractKey
-                typeByContract[contractKey] = message::class
-                true
-            }
-        }
-        if (!contractMatchesType) return MessagePublishResult.ContractConflict
+        val codec = sender.messageCodecs[message::class]
+            ?: return MessagePublishResult.InvalidContract
+        if (codec.payloadType != message::class) return MessagePublishResult.InvalidContract
 
         val policy = message.deliveryPolicy
-        val payloadSizeBytes = message.payloadSizeBytes
-        if (payloadSizeBytes < 0 || payloadSizeBytes > policy.maxPayloadBytes) {
-            return MessagePublishResult.PayloadTooLarge
+        @Suppress("UNCHECKED_CAST")
+        val typedCodec = codec as ModulePayloadCodec<ModuleMessage>
+        val serialization = serializer.serialize(
+            contractId = declaredContract.contractId,
+            contractVersion = declaredContract.contractVersion,
+            value = message,
+            codec = typedCodec,
+            maxPayloadBytes = policy.maxPayloadBytes,
+        )
+        val serializedPayload = when (serialization) {
+            is PayloadSerializationResult.Success -> serialization.value
+            is PayloadSerializationResult.Failure ->
+                return if (serialization.error.name == "PAYLOAD_TOO_LARGE") {
+                    MessagePublishResult.PayloadTooLarge
+                } else {
+                    MessagePublishResult.InvalidContract
+                }
         }
+        val payloadSizeBytes = serializedPayload.sizeBytes
         val policyMatchesType = pendingLock.withLock {
             val registeredPolicy = deliveryPoliciesByType[message::class]
             if (registeredPolicy == null) {
@@ -133,8 +137,8 @@ class ModuleMessageBus @Inject constructor(
             .asSequence()
             .filter { registration ->
                 isAvailable(registration.isEnabled, registration.state) &&
-                    message::class in registration.module.incomingMessageTypes &&
-                    registration.module.messageContracts[message::class]?.let { contract ->
+                    message::class in registration.incomingMessageTypes &&
+                    registration.messageContracts[message::class]?.let { contract ->
                         contract.contractId == message.contractId &&
                             contract.contractVersion == message.contractVersion
                     } == true
@@ -151,9 +155,10 @@ class ModuleMessageBus @Inject constructor(
             return when (
                 attemptLatestPublish(
                     senderModuleId,
-                    message,
+                    message::class,
+                    serializedPayload,
+                    policy,
                     receiverIds,
-                    payloadSizeBytes,
                 )
             ) {
                 PublishAttempt.PUBLISHED,
@@ -169,9 +174,9 @@ class ModuleMessageBus @Inject constructor(
             val observedRevision = pendingRevision.value
             val attempt = attemptReliablePublish(
                 senderModuleId,
-                message,
+                message::class,
+                serializedPayload,
                 receiverIds,
-                payloadSizeBytes,
                 policy,
             )
 
@@ -203,9 +208,9 @@ class ModuleMessageBus @Inject constructor(
                 return when (
                     attemptReliablePublish(
                         senderModuleId,
-                        message,
+                        message::class,
+                        serializedPayload,
                         receiverIds,
-                        payloadSizeBytes,
                         policy,
                     )
                 ) {
@@ -255,11 +260,29 @@ class ModuleMessageBus @Inject constructor(
                         } else if (
                             item.id > lastDeliveredId &&
                             receiverModuleId in item.awaitingReceiverIds &&
-                            item.envelope.message::class == messageType
+                            item.envelope.messageType == messageType
                         ) {
                             var shouldAcknowledge = false
                             try {
-                                emit(messageType.java.cast(item.envelope.message))
+                                val receiver = moduleRegistry.get(receiverModuleId)
+                                    ?: return@collect
+                                val codec = receiver.messageCodecs[messageType]
+                                    ?: throw IllegalStateException("Receiver message codec is unavailable.")
+                                @Suppress("UNCHECKED_CAST")
+                                val receiverCodec = codec as ModulePayloadCodec<ModuleMessage>
+                                val decoded = serializer.deserialize(
+                                    payload = item.envelope.payload,
+                                    expectedContractId = item.envelope.contractId,
+                                    expectedContractVersion = item.envelope.contractVersion,
+                                    codec = receiverCodec,
+                                    maxPayloadBytes = item.maxPayloadBytes,
+                                )
+                                val decodedMessage = when (decoded) {
+                                    is PayloadSerializationResult.Success -> messageType.java.cast(decoded.value)
+                                    is PayloadSerializationResult.Failure ->
+                                        throw IllegalStateException("Message payload decoding failed.")
+                                }
+                                emit(decodedMessage)
                                 shouldAcknowledge = true
                             } catch (cancellation: CancellationException) {
                                 // first()/take() use an internal cancellation after receiving the item.
@@ -290,9 +313,10 @@ class ModuleMessageBus @Inject constructor(
 
     private suspend fun attemptLatestPublish(
         senderModuleId: String,
-        message: ModuleMessage,
+        messageType: KClass<out ModuleMessage>,
+        payload: SerializedModulePayload,
+        policy: MessageDeliveryPolicy,
         receiverIds: Set<String>,
-        payloadSizeBytes: Int,
     ): PublishAttempt = pendingLock.withLock {
         val sender = moduleRegistry.get(senderModuleId)
         when {
@@ -305,9 +329,9 @@ class ModuleMessageBus @Inject constructor(
                 if (eligible.isEmpty()) {
                     PublishAttempt.NO_RECEIVERS
                 } else {
-                    replacePendingForReceivers(message::class, eligible)
-                    if (hasCapacity(message::class, eligible, payloadSizeBytes, message.deliveryPolicy)) {
-                        enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                    replacePendingForReceivers(messageType, eligible)
+                    if (hasCapacity(messageType, eligible, payload.sizeBytes, policy)) {
+                        enqueue(messageType, payload, senderModuleId, eligible, policy, now)
                         PublishAttempt.PUBLISHED
                     } else {
                         PublishAttempt.QUEUE_FULL
@@ -319,9 +343,9 @@ class ModuleMessageBus @Inject constructor(
 
     private suspend fun attemptReliablePublish(
         senderModuleId: String,
-        message: ModuleMessage,
+        messageType: KClass<out ModuleMessage>,
+        payload: SerializedModulePayload,
         receiverIds: Set<String>,
-        payloadSizeBytes: Int,
         policy: MessageDeliveryPolicy,
     ): PublishAttempt = pendingLock.withLock {
         val sender = moduleRegistry.get(senderModuleId)
@@ -334,8 +358,8 @@ class ModuleMessageBus @Inject constructor(
                 val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
                 when {
                     eligible.isEmpty() -> PublishAttempt.NO_RECEIVERS
-                    hasCapacity(message::class, eligible, payloadSizeBytes, policy) -> {
-                        enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                    hasCapacity(messageType, eligible, payload.sizeBytes, policy) -> {
+                        enqueue(messageType, payload, senderModuleId, eligible, policy, now)
                         PublishAttempt.PUBLISHED
                     }
                     else -> PublishAttempt.QUEUE_FULL
@@ -354,7 +378,7 @@ class ModuleMessageBus @Inject constructor(
             var count = 0
             var bytes = 0L
             pendingMessages.value.forEach { item ->
-                if (item.envelope.message::class == messageType && receiverId in item.awaitingReceiverIds) {
+                if (item.envelope.messageType == messageType && receiverId in item.awaitingReceiverIds) {
                     count += 1
                     bytes += item.payloadSizeBytes.toLong()
                 }
@@ -392,23 +416,26 @@ class ModuleMessageBus @Inject constructor(
     }
 
     private fun enqueue(
-        message: ModuleMessage,
+        messageType: KClass<out ModuleMessage>,
+        payload: SerializedModulePayload,
         senderModuleId: String,
         receiverIds: Set<String>,
-        payloadSizeBytes: Int,
+        policy: MessageDeliveryPolicy,
         nowMillis: Long,
     ) {
         pendingMessages.value = pendingMessages.value + PendingMessage(
             id = nextMessageId.incrementAndGet(),
             envelope = MessageEnvelope(
                 originModuleId = senderModuleId,
-                contractId = message.contractId,
-                contractVersion = message.contractVersion,
-                message = message,
+                contractId = payload.contractId,
+                contractVersion = payload.contractVersion,
+                messageType = messageType,
+                payload = payload,
             ),
             awaitingReceiverIds = receiverIds,
-            payloadSizeBytes = payloadSizeBytes,
-            expiresAtMillis = safeAdd(nowMillis, message.deliveryPolicy.ttlMillis),
+            payloadSizeBytes = payload.sizeBytes,
+            maxPayloadBytes = policy.maxPayloadBytes,
+            expiresAtMillis = safeAdd(nowMillis, policy.ttlMillis),
         )
         signalPendingChange()
     }
@@ -419,7 +446,7 @@ class ModuleMessageBus @Inject constructor(
     ) {
         val current = pendingMessages.value
         val updated = current.mapNotNull { item ->
-            if (item.envelope.message::class != messageType) item
+            if (item.envelope.messageType != messageType) item
             else {
                 val remaining = item.awaitingReceiverIds - receiverIds
                 if (remaining.isEmpty()) null else item.copy(awaitingReceiverIds = remaining)
@@ -512,19 +539,16 @@ class ModuleMessageBus @Inject constructor(
         val envelope: MessageEnvelope,
         val awaitingReceiverIds: Set<String>,
         val payloadSizeBytes: Int,
+        val maxPayloadBytes: Int,
         val expiresAtMillis: Long,
-    )
-
-    private data class MessageContractKey(
-        val contractId: String,
-        val contractVersion: Int,
     )
 
     private data class MessageEnvelope(
         val originModuleId: String,
         val contractId: String,
         val contractVersion: Int,
-        val message: ModuleMessage,
+        val messageType: KClass<out ModuleMessage>,
+        val payload: SerializedModulePayload,
     )
 }
 
