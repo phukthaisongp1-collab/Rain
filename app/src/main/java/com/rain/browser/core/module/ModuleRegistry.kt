@@ -12,6 +12,7 @@ import kotlin.reflect.KClass
 enum class ModuleLifecycleState {
     REGISTERED,
     RUNNING,
+    STOPPING,
     DISABLED,
     FAILED,
 }
@@ -160,15 +161,17 @@ class ModuleRegistry @Inject constructor(
         val current = registrations[moduleId] ?: return false
         if (current.state != ModuleLifecycleState.RUNNING) return true
 
+        registrations[moduleId] = current.copy(state = ModuleLifecycleState.STOPPING)
+        capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
+
         return try {
             current.module.onStop()
-            registrations[moduleId] = current.copy(state = ModuleLifecycleState.REGISTERED)
+            val latest = registrations[moduleId] ?: return false
+            registrations[moduleId] = latest.copy(state = ModuleLifecycleState.REGISTERED)
             true
         } catch (exception: Exception) {
             markFailed(moduleId, exception)
             false
-        } finally {
-            capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
         }
     }
 
