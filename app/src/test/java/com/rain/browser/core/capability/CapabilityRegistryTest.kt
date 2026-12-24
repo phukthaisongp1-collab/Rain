@@ -175,6 +175,35 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun rejectsIncompatibleProviderReplacementForExistingContractVersion() = runBlocking {
+        val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        owner.register(TestProvider(contract) { "original" })
+        val generation = registry.resolve(contract.contractId, contract.contractVersion)!!.providerGeneration
+        val incompatible = object : CapabilityProvider<Int, String> {
+            override val contract = object : CapabilityContract<Int, String> {
+                override val contractId = this@CapabilityRegistryTest.contract.contractId
+                override val contractVersion = this@CapabilityRegistryTest.contract.contractVersion
+                override val requestType: KClass<Int> = Int::class
+                override val responseType: KClass<String> = String::class
+                override val supportedOperations = setOf("inspect")
+            }
+            override fun authorizeCaller(callerModuleId: String): Boolean = callerModuleId == "test-owner"
+            override suspend fun invoke(
+                callerModuleId: String,
+                call: CapabilityCall<Int>,
+            ): String = "incompatible"
+        }
+
+        assertEquals(
+            CapabilityRegistrationResult.InvalidContract,
+            owner.replace(incompatible, generation),
+        )
+        assertEquals(generation, registry.resolve(contract.contractId, contract.contractVersion)!!.providerGeneration)
+        assertEquals("original", (owner.invoke(contract, call("request")) as CapabilityResult.Success).payload)
+    }
+
+    @Test
     fun providerReplacementCancelsOldGeneration() = runBlocking {
         val registry = CapabilityRegistry()
         val owner = registry.beginOwnerLifecycle("test-owner")
