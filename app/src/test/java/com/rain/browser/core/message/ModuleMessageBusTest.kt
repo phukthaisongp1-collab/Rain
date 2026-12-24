@@ -445,7 +445,7 @@ class ModuleMessageBusTest {
             .map { it.name }
             .toSet()
         assertEquals(
-            setOf("originModuleId", "contractId", "contractVersion", "message"),
+            setOf("originModuleId", "contractId", "contractVersion", "messageType", "payload"),
             fields,
         )
         assertFalse(fields.any { it in FORBIDDEN_HEADER_FIELDS })
@@ -511,7 +511,7 @@ class ModuleMessageBusTest {
         override val contractVersion: Int = 1,
     ) : ModuleMessage {
         override val payloadSizeBytes: Int
-            get() = value.toByteArray(Charsets.UTF_8).size
+            get() = Int.MAX_VALUE
     }
 
     private data class AlternateTestMessage(
