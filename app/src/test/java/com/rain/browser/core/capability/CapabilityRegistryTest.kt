@@ -152,6 +152,37 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun rejectsOversizedSerializedRequestBeforeProviderInvocation() = runBlocking {
+        val registry = CapabilityRegistry()
+        val boundedContract = TestContract(maxRequestPayloadBytes = 2)
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        var invoked = false
+        owner.register(TestProvider(boundedContract) {
+            invoked = true
+            "unexpected"
+        })
+
+        val result = owner.invoke(boundedContract, call("request-too-large"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INVALID_REQUEST, result.error.code)
+        assertFalse(invoked)
+    }
+
+    @Test
+    fun rejectsOversizedSerializedProviderResponse() = runBlocking {
+        val registry = CapabilityRegistry()
+        val boundedContract = TestContract(maxResponsePayloadBytes = 2)
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        owner.register(TestProvider(boundedContract) { "response-too-large" })
+
+        val result = owner.invoke(boundedContract, call("request"))
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.INTERNAL_FAILURE, result.error.code)
+    }
+
+    @Test
     fun rejectsExpiredDeadlineWithoutInvokingProvider() = runBlocking {
         val registry = CapabilityRegistry()
         val owner = registry.beginOwnerLifecycle("test-owner")
