@@ -279,7 +279,10 @@ class ModuleMessageBus @Inject constructor(
                 }
             } finally {
                 withContext(NonCancellable) {
-                    pendingLock.withLock { activeSubscriptions.remove(key) }
+                    pendingLock.withLock {
+                        activeSubscriptions.remove(key)
+                        pruneExpiredAndUnavailableReceivers(clockMillis())
+                    }
                 }
             }
         }
