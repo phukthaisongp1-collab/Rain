@@ -156,8 +156,10 @@ sealed interface CapabilityRegistrationResult {
  */
 @Singleton
 class CapabilityRegistry @Inject constructor(
-    private val serializer: CorePayloadSerializer = CorePayloadSerializer(),
+    private val serializer: CorePayloadSerializer,
 ) {
+    constructor() : this(CorePayloadSerializer())
+
     private val lock = Any()
     private val registrations = mutableMapOf<ContractKey, RegisteredCapability>()
     private val ownerLifecycleJobs = mutableMapOf<String, Job>()
