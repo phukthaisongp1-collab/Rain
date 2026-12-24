@@ -217,6 +217,33 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun callerLifecycleCancellationStopsInFlightProvider() = runBlocking {
+        val registry = CapabilityRegistry()
+        val providerOwner = registry.beginOwnerLifecycle("test-owner")
+        val callerOwner = registry.beginOwnerLifecycle("caller")
+        val started = CompletableDeferred<Unit>()
+        providerOwner.register(object : CapabilityProvider<String, String> {
+            override val contract = this@CapabilityRegistryTest.contract
+            override fun authorizeCaller(callerModuleId: String): Boolean = callerModuleId == "caller"
+            override suspend fun invoke(
+                callerModuleId: String,
+                call: CapabilityCall<String>,
+            ): String {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+        })
+        val invocation = async { callerOwner.invoke(contract, call("request")) }
+        started.await()
+        registry.endOwnerLifecycle(callerOwner)
+
+        val result = invocation.await()
+        assertTrue(result is CapabilityResult.Failure)
+        result as CapabilityResult.Failure
+        assertEquals(CapabilityErrorCode.PROVIDER_UNAVAILABLE, result.error.code)
+    }
+
+    @Test
     fun providerExceptionsAreSanitized() = runBlocking {
         val registry = CapabilityRegistry()
         val owner = registry.beginOwnerLifecycle("test-owner")
