@@ -48,6 +48,7 @@ class ModuleRegistry @Inject constructor(
     private val registrations = linkedMapOf<String, ModuleRegistration>()
     private val capabilityEndpoints = mutableMapOf<String, ModuleCapabilityEndpoint>()
     private val messageContractTypes = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
+    private val messageTypeContracts = mutableMapOf<KClass<out ModuleMessage>, MessageContractKey>()
 
     init {
         modules.sortedBy { it.id }.forEach(::register)
@@ -77,12 +78,18 @@ class ModuleRegistry @Inject constructor(
         }
 
         val localContractTypes = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
+        val localTypeContracts = mutableMapOf<KClass<out ModuleMessage>, MessageContractKey>()
         contracts.forEach { (type, contract) ->
             val key = MessageContractKey(contract.contractId, contract.contractVersion)
             val localType = localContractTypes.putIfAbsent(key, type)
             val registeredType = messageContractTypes[key]
-            if ((localType != null && localType != type) ||
-                (registeredType != null && registeredType != type)
+            val localKey = localTypeContracts.putIfAbsent(type, key)
+            val registeredKey = messageTypeContracts[type]
+            if (
+                (localType != null && localType != type) ||
+                (registeredType != null && registeredType != type) ||
+                (localKey != null && localKey != key) ||
+                (registeredKey != null && registeredKey != key)
             ) {
                 return ModuleRegistrationResult.ContractConflict
             }
@@ -98,6 +105,7 @@ class ModuleRegistry @Inject constructor(
             messageCodecs = codecs,
         )
         messageContractTypes.putAll(localContractTypes)
+        messageTypeContracts.putAll(localTypeContracts)
 
         return try {
             module.onRegister()
