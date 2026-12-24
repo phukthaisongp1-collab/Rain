@@ -1247,7 +1247,7 @@ B5 closure does not certify Production SINGTO, full browser/CSS compatibility, F
 
 ### 24.9 B6 Production Rendering & Native Readiness — detailed entry plan
 
-**Status: READY TO PLAN / NOT STARTED.** B6 implementation must not start until B5 is closed and the B6 entry decisions below are reviewed and approved.
+**Status: ACTIVE / NOT ACCEPTED (2026-12-24).** B5 is historically closed; B6 implementation and validation work is underway. This plan remains the governing scope. The current SINGTO CI failure and required follow-up are recorded in `09_STATUS.md §39`. Reverse Engineering findings must be added to the B6 decision record before changing the approved backend direction. Any architecture/backend/dependency/source-reuse change remains subject to its existing Owner approval gate.
 
 #### Objective
 
