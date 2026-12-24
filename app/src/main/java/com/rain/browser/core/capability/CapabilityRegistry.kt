@@ -1,5 +1,8 @@
 package com.rain.browser.core.capability
 
+import com.rain.browser.core.serialization.CorePayloadSerializer
+import com.rain.browser.core.serialization.ModulePayloadCodec
+import com.rain.browser.core.serialization.PayloadSerializationResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -27,6 +30,10 @@ interface CapabilityContract<Request : Any, Response : Any> {
     val contractVersion: Int
     val requestType: KClass<Request>
     val responseType: KClass<Response>
+    val requestCodec: ModulePayloadCodec<Request>
+    val responseCodec: ModulePayloadCodec<Response>
+    val maxRequestPayloadBytes: Int
+    val maxResponsePayloadBytes: Int
     val supportedOperations: Set<String>
 }
 
@@ -148,7 +155,9 @@ sealed interface CapabilityRegistrationResult {
  * Core contains no feature-name routing, business logic, storage ownership or byte-stream handling.
  */
 @Singleton
-class CapabilityRegistry @Inject constructor() {
+class CapabilityRegistry @Inject constructor(
+    private val serializer: CorePayloadSerializer = CorePayloadSerializer(),
+) {
     private val lock = Any()
     private val registrations = mutableMapOf<ContractKey, RegisteredCapability>()
     private val ownerLifecycleJobs = mutableMapOf<String, Job>()
