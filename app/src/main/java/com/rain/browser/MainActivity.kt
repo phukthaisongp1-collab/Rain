@@ -54,10 +54,10 @@ class MainActivity : ComponentActivity() {
                         ModuleHomeScreen(
                             registrations = registrations,
                             onOpenEntryPoint = { registration, entryPoint ->
-                                if (moduleRegistry.start(registration.module.id)) {
+                                if (moduleRegistry.start(registration.moduleId)) {
                                     registrations = moduleRegistry.all()
                                     destination = ModuleDestination(
-                                        moduleId = registration.module.id,
+                                        moduleId = registration.moduleId,
                                         entryPoint = entryPoint,
                                     )
                                 } else {
@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
                                 registration = registration,
                                 entryPoint = selectedDestination.entryPoint,
                                 messageBus = moduleMessageBus,
+                                moduleRegistry = moduleRegistry,
                                 moduleDataService = moduleDataService,
                                 moduleSettingsService = moduleSettingsService,
                                 onBack = {
