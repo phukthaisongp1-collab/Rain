@@ -84,7 +84,7 @@ class ModuleMessageBus @Inject constructor(
     /** Creates a message endpoint from the module's active Core-issued runtime capability. */
     internal fun forModule(endpoint: ModuleCapabilityEndpoint): ModuleMessageEndpoint {
         val moduleId = moduleRegistry.requireCurrentModuleId(endpoint)
-        return ModuleMessageEndpoint(this, moduleId, endpoint.ownerJob)
+        return ModuleMessageEndpoint(this, endpoint)
     }
 
     internal suspend fun publish(
@@ -236,9 +236,10 @@ class ModuleMessageBus @Inject constructor(
     }
 
     internal fun <T : ModuleMessage> subscribe(
-        receiverModuleId: String,
+        endpoint: ModuleCapabilityEndpoint,
         messageType: KClass<T>,
     ): Flow<T> {
+        val receiverModuleId = moduleRegistry.requireCurrentModuleId(endpoint)
         val registration = moduleRegistry.get(receiverModuleId)
             ?: throw IllegalArgumentException("Receiver module is not registered: " + receiverModuleId)
         require(messageType in registration.incomingMessageTypes) {
@@ -246,7 +247,7 @@ class ModuleMessageBus @Inject constructor(
         }
 
         return flow {
-            val key = SubscriptionKey(receiverModuleId, messageType)
+            val key = SubscriptionKey(endpoint, messageType)
             pendingLock.withLock {
                 val current = moduleRegistry.get(receiverModuleId)
                     ?: throw IllegalArgumentException("Receiver module is not registered: " + receiverModuleId)
@@ -262,7 +263,7 @@ class ModuleMessageBus @Inject constructor(
             var lastDeliveredId = 0L
             try {
                 pendingMessages.collect { pending ->
-                    if (!isReceiverAvailable(receiverModuleId)) return@collect
+                    if (!isCurrentEndpoint(endpoint) || !isReceiverAvailable(receiverModuleId)) return@collect
                     pending.forEach { item ->
                         if (item.expiresAtMillis <= clockMillis()) {
                             withContext(NonCancellable) {
@@ -294,7 +295,7 @@ class ModuleMessageBus @Inject constructor(
                                         throw IllegalStateException("Message payload decoding failed.")
                                 }
                                 currentCoroutineContext().ensureActive()
-                                if (!isReceiverAvailable(receiverModuleId)) return@collect
+                                if (!isCurrentEndpoint(endpoint) || !isReceiverAvailable(receiverModuleId)) return@collect
                                 if (item.expiresAtMillis <= clockMillis()) {
                                     withContext(NonCancellable) {
                                         pendingLock.withLock { pruneExpiredAndUnavailableReceivers(clockMillis()) }
@@ -533,6 +534,9 @@ class ModuleMessageBus @Inject constructor(
         }
     }
 
+    private fun isCurrentEndpoint(endpoint: ModuleCapabilityEndpoint): Boolean =
+        runCatching { moduleRegistry.requireCurrentModuleId(endpoint) }.isSuccess
+
     private fun isReceiverAvailable(receiverModuleId: String): Boolean {
         val registration = moduleRegistry.get(receiverModuleId) ?: return false
         return isAvailable(registration.isEnabled, registration.state)
@@ -556,7 +560,7 @@ class ModuleMessageBus @Inject constructor(
     private enum class PublishAttempt { PUBLISHED, NO_RECEIVERS, SENDER_NOT_REGISTERED, SENDER_UNAVAILABLE, QUEUE_FULL }
 
     private data class SubscriptionKey(
-        val receiverModuleId: String,
+        val endpoint: ModuleCapabilityEndpoint,
         val messageType: KClass<out ModuleMessage>,
     )
 
@@ -585,9 +589,13 @@ class ModuleMessageBus @Inject constructor(
  */
 class ModuleMessageEndpoint internal constructor(
     private val bus: ModuleMessageBus,
-    private val moduleId: String,
-    internal val lifecycleJob: Job,
+    private val runtimeEndpoint: ModuleCapabilityEndpoint,
 ) {
+    private val moduleId: String
+        get() = runtimeEndpoint.ownerModuleId
+    private val lifecycleJob: Job
+        get() = runtimeEndpoint.ownerJob
+
     suspend fun publish(message: ModuleMessage): MessagePublishResult {
         if (!lifecycleJob.isActive) return MessagePublishResult.SenderUnavailable
         return bus.publish(moduleId, message)
@@ -602,7 +610,7 @@ class ModuleMessageEndpoint internal constructor(
                 this@coroutineScope.cancel()
             }
             try {
-                bus.subscribe(moduleId, messageType).collect { message -> emit(message) }
+                bus.subscribe(runtimeEndpoint, messageType).collect { message -> emit(message) }
             } finally {
                 lifecycleWatcher.cancel()
             }
