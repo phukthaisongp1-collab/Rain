@@ -57,8 +57,8 @@ class ModuleMessageBusTest {
         registry.start("sender")
         registry.start("receiver-a")
         val bus = ModuleMessageBus(registry)
-        val sender = bus.forModule("sender")
-        val receiver = bus.forModule("receiver-a")
+        val sender = bus.forModule(registry.requireCurrentEndpoint("sender"))
+        val receiver = bus.forModule(registry.requireCurrentEndpoint("receiver-a"))
         val message = TestMessage("scoped")
 
         val pending = async(start = CoroutineStart.UNDISPATCHED) {
