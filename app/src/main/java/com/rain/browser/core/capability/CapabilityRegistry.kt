@@ -355,8 +355,47 @@ class CapabilityRegistry @Inject constructor(
             return failure(call, registration.generation, CapabilityErrorCode.PERMISSION_DENIED,
                 CapabilityRetryDisposition.NEVER, "core.capability.permission_denied")
         }
+        val serializedRequest = when (
+            val encoded = serializer.serialize(
+                contractId = contract.contractId,
+                contractVersion = contract.contractVersion,
+                value = call.payload,
+                codec = contract.requestCodec,
+                maxPayloadBytes = contract.maxRequestPayloadBytes,
+            )
+        ) {
+            is PayloadSerializationResult.Success -> encoded.value
+            is PayloadSerializationResult.Failure -> return failure(
+                call,
+                registration.generation,
+                CapabilityErrorCode.INVALID_REQUEST,
+                CapabilityRetryDisposition.NEVER,
+                "core.capability.invalid_request",
+            )
+        }
+        @Suppress("UNCHECKED_CAST")
+        val providerRequestCodec = registration.contract.requestCodec as ModulePayloadCodec<Request>
+        val providerRequest = when (
+            val decoded = serializer.deserialize(
+                payload = serializedRequest,
+                expectedContractId = registration.contract.contractId,
+                expectedContractVersion = registration.contract.contractVersion,
+                codec = providerRequestCodec,
+                maxPayloadBytes = registration.contract.maxRequestPayloadBytes,
+            )
+        ) {
+            is PayloadSerializationResult.Success -> decoded.value
+            is PayloadSerializationResult.Failure -> return failure(
+                call,
+                registration.generation,
+                CapabilityErrorCode.INVALID_REQUEST,
+                CapabilityRetryDisposition.NEVER,
+                "core.capability.invalid_request",
+            )
+        }
+        val providerCall = call.copy(payload = providerRequest)
         val operation: Deferred<Response> = CoroutineScope(registration.ownerJob).async {
-            provider.invoke(callerModuleId, call)
+            provider.invoke(callerModuleId, providerCall)
         }
         val cancellationRegistration = call.cancellation.invokeOnCancel {
             operation.cancel(CancellationException("Capability call canceled"))
@@ -397,11 +436,50 @@ class CapabilityRegistry @Inject constructor(
                     CapabilityRetryDisposition.NEVER,
                     "core.capability.invalid_provider_response",
                 )
-                else -> CapabilityResult.Success(
-                    correlationId = call.correlationId,
-                    providerGeneration = registration.generation,
-                    payload = contract.responseType.java.cast(response),
-                )
+                else -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val providerResponseCodec =
+                        registration.contract.responseCodec as ModulePayloadCodec<Response>
+                    when (
+                        val encodedResponse = serializer.serialize(
+                            contractId = registration.contract.contractId,
+                            contractVersion = registration.contract.contractVersion,
+                            value = response,
+                            codec = providerResponseCodec,
+                            maxPayloadBytes = registration.contract.maxResponsePayloadBytes,
+                        )
+                    ) {
+                        is PayloadSerializationResult.Failure -> failure(
+                            call,
+                            registration.generation,
+                            CapabilityErrorCode.INTERNAL_FAILURE,
+                            CapabilityRetryDisposition.NEVER,
+                            "core.capability.invalid_provider_response",
+                        )
+                        is PayloadSerializationResult.Success -> when (
+                            val decodedResponse = serializer.deserialize(
+                                payload = encodedResponse.value,
+                                expectedContractId = contract.contractId,
+                                expectedContractVersion = contract.contractVersion,
+                                codec = contract.responseCodec,
+                                maxPayloadBytes = contract.maxResponsePayloadBytes,
+                            )
+                        ) {
+                            is PayloadSerializationResult.Failure -> failure(
+                                call,
+                                registration.generation,
+                                CapabilityErrorCode.INTERNAL_FAILURE,
+                                CapabilityRetryDisposition.NEVER,
+                                "core.capability.invalid_provider_response",
+                            )
+                            is PayloadSerializationResult.Success -> CapabilityResult.Success(
+                                correlationId = call.correlationId,
+                                providerGeneration = registration.generation,
+                                payload = decodedResponse.value,
+                            )
+                        }
+                    }
+                }
             }
         } catch (timeout: TimeoutCancellationException) {
             operation.cancel()
