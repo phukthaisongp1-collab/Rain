@@ -641,17 +641,21 @@ class ModuleMessageEndpoint internal constructor(
         return bus.publish(runtimeEndpoint, message)
     }
 
-    fun <T : ModuleMessage> subscribe(messageType: KClass<T>): Flow<T> = flow {
-        if (!lifecycleJob.isActive) return@flow
-        coroutineScope {
-            val lifecycleWatcher = launch {
-                lifecycleJob.join()
-                this@coroutineScope.cancel()
-            }
-            try {
-                bus.subscribe(runtimeEndpoint, messageType).collect { message -> emit(message) }
-            } finally {
-                lifecycleWatcher.cancel()
+    fun <T : ModuleMessage> subscribe(messageType: KClass<T>): Flow<T> {
+        // Validate the receiver contract at subscription creation, not only when collected.
+        val source = bus.subscribe(runtimeEndpoint, messageType)
+        return flow {
+            if (!lifecycleJob.isActive) return@flow
+            coroutineScope {
+                val lifecycleWatcher = launch {
+                    lifecycleJob.join()
+                    this@coroutineScope.cancel()
+                }
+                try {
+                    source.collect { message -> emit(message) }
+                } finally {
+                    lifecycleWatcher.cancel()
+                }
             }
         }
     }
