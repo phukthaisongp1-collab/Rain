@@ -24,6 +24,7 @@ import com.rain.browser.core.message.MessagePublishResult
 import com.rain.browser.core.module.FeatureModule
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
+import com.rain.browser.core.module.ModuleMessageContract
 import com.rain.browser.core.module.ModuleRequirements
 import com.rain.browser.core.module.ModuleUiContext
 import kotlinx.coroutines.launch
@@ -66,6 +67,9 @@ internal class DemoModuleA : FeatureModule {
     )
     override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = setOf(DemoMessage::class)
     override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
+    override val messageContracts = mapOf(
+        DemoMessage::class to ModuleMessageContract("rain.debug.demo-message", 1),
+    )
     override val requirements = ModuleRequirements()
 
     @Composable
@@ -141,6 +145,9 @@ internal class DemoModuleB : FeatureModule {
     )
     override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
     override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = setOf(DemoMessage::class)
+    override val messageContracts = mapOf(
+        DemoMessage::class to ModuleMessageContract("rain.debug.demo-message", 1),
+    )
     override val requirements = ModuleRequirements()
 
     @Composable
