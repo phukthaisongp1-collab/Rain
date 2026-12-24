@@ -555,8 +555,6 @@ class ModuleMessageBusTest {
         override val contractId: String = "rain.test.message",
         override val contractVersion: Int = 1,
     ) : ModuleMessage {
-        override val payloadSizeBytes: Int
-            get() = Int.MAX_VALUE
     }
 
     private data class AlternateTestMessage(
@@ -564,8 +562,6 @@ class ModuleMessageBusTest {
     ) : ModuleMessage {
         override val contractId: String = "rain.test.message"
         override val contractVersion: Int = 1
-        override val payloadSizeBytes: Int
-            get() = value.toByteArray(Charsets.UTF_8).size
         override val deliveryPolicy: MessageDeliveryPolicy = reliablePolicy()
     }
 
