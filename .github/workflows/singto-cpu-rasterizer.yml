@@ -8,6 +8,8 @@ on:
       - app/build.gradle.kts
       - app/src/main/AndroidManifest.xml
       - app/src/main/cpp/**
+      - app/src/main/cpp/host_tests/**
+      - .github/scripts/run-singto-native-host-tests.sh
       - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
       - app/src/androidTest/java/com/rain/browser/engine/renderer/**
@@ -29,6 +31,8 @@ on:
     paths:
       - app/build.gradle.kts
       - app/src/main/cpp/**
+      - app/src/main/cpp/host_tests/**
+      - .github/scripts/run-singto-native-host-tests.sh
       - app/src/main/java/com/rain/browser/engine/renderer/**
       - app/src/main/java/com/rain/browser/engine/renderer/singto/**
       - app/src/test/java/com/rain/browser/engine/renderer/**
@@ -67,6 +71,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+
+      - name: Run SINGTO native C++ host tests
+        run: bash .github/scripts/run-singto-native-host-tests.sh
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

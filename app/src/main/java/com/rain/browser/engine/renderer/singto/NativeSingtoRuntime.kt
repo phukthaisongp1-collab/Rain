@@ -1,5 +1,7 @@
 package com.rain.browser.engine.renderer.singto
 
+import com.rain.browser.BuildConfig
+
 /**
  * Thin JNI boundary for the RAIN-owned SINGTO native renderer.
  *
@@ -15,6 +17,9 @@ class NativeSingtoRuntime private constructor() {
 
         @Synchronized
         fun create(): NativeSingtoRuntime {
+            check(BuildConfig.RAIN_SINGTO_NATIVE_ENABLED) {
+                "SINGTO native runtime is disabled in this build"
+            }
             if (!libraryLoaded) {
                 try {
                     System.loadLibrary("singto_native")

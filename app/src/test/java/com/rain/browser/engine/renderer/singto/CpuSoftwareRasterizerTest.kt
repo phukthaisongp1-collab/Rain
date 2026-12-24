@@ -158,4 +158,56 @@ class CpuSoftwareRasterizerTest {
         assertEquals(first.hashCode(), second.hashCode())
         assertNotEquals(first, rasterizer.rasterize(1, 1, DisplayList.Builder().build()))
     }
+
+    @Test
+    fun argbOverlayCompositesIntoThePrivateFrameAndPreservesPixelsOutsideItsRegion() {
+        val frame = rasterizer.rasterize(
+            width = 2,
+            height = 1,
+            displayList = DisplayList.Builder()
+                .fillRect(RasterRect(0, 0, 2, 1), RgbaColor(0, 0, 255))
+                .build()
+        )
+
+        frame.compositeArgbOverlay(
+            left = 1,
+            top = 0,
+            overlayWidth = 1,
+            overlayHeight = 1,
+            overlayPixels = intArrayOf(0x80FF0000.toInt())
+        )
+
+        assertArrayEquals(intArrayOf(0, 0, 255, 255), frame.pixelAt(0, 0))
+        assertArrayEquals(intArrayOf(128, 0, 127, 255), frame.pixelAt(1, 0))
+    }
+
+    @Test
+    fun argbOverlayRejectsInvalidBoundsAndPixelCounts() {
+        val frame = rasterizer.rasterize(
+            width = 2,
+            height = 1,
+            displayList = DisplayList.Builder().build()
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            frame.compositeArgbOverlay(
+                left = 1,
+                top = 0,
+                overlayWidth = 2,
+                overlayHeight = 1,
+                overlayPixels = intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            frame.compositeArgbOverlay(
+                left = 0,
+                top = 0,
+                overlayWidth = 2,
+                overlayHeight = 1,
+                overlayPixels = intArrayOf(0xFFFFFFFF.toInt())
+            )
+        }
+    }
+
+
 }
