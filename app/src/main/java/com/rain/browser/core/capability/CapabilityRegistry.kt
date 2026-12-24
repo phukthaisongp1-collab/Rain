@@ -222,6 +222,7 @@ class CapabilityRegistry @Inject constructor() {
                 return CapabilityRegistrationResult.OwnerUnavailable
             }
             val current = registrations[key] ?: return CapabilityRegistrationResult.NotFound
+            if (!current.contract.matches(contract)) return CapabilityRegistrationResult.InvalidContract
             if (
                 current.ownerModuleId != ownerModuleId ||
                 current.ownerLifecycleJob !== ownerLifecycleJob ||
