@@ -2,11 +2,12 @@ package com.rain.browser.core.module
 
 import com.rain.browser.core.capability.CapabilityRegistry
 import com.rain.browser.core.capability.ModuleCapabilityEndpoint
+import com.rain.browser.core.serialization.ModulePayloadCodec
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
-import java.util.Collections
 import kotlin.reflect.KClass
 
 enum class ModuleLifecycleState {
@@ -26,7 +27,7 @@ data class ModuleRegistration(
     internal val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet(),
     internal val incomingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet(),
     internal val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = emptyMap(),
-    internal val messageCodecs: Map<KClass<out ModuleMessage>, com.rain.browser.core.serialization.ModulePayloadCodec<out ModuleMessage>> = emptyMap(),
+    internal val messageCodecs: Map<KClass<out ModuleMessage>, ModulePayloadCodec<out ModuleMessage>> = emptyMap(),
 )
 
 sealed interface ModuleRegistrationResult {
