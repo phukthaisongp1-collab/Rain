@@ -503,6 +503,20 @@ class CapabilityRegistry @Inject constructor(
                             is PayloadSerializationResult.Success -> {
                                 val finalGeneration = synchronized(lock) { registrations[key]?.generation }
                                 when {
+                                    call.cancellation.isCancelled -> failure(
+                                        call,
+                                        registration.generation,
+                                        CapabilityErrorCode.CANCELED,
+                                        CapabilityRetryDisposition.NEVER,
+                                        "core.capability.canceled",
+                                    )
+                                    call.deadlineAtElapsedRealtimeMs - clockMillis() <= 0L -> failure(
+                                        call,
+                                        registration.generation,
+                                        CapabilityErrorCode.TIMEOUT,
+                                        CapabilityRetryDisposition.AFTER_CONDITION,
+                                        "core.capability.timeout",
+                                    )
                                     !callerLifecycleJob.isActive -> failure(
                                         call,
                                         registration.generation,
