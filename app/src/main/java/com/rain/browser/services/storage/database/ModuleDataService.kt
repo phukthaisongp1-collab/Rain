@@ -17,10 +17,10 @@ interface ModuleDataStore {
 }
 
 @Singleton
-class ModuleDataService @Inject constructor(
+internal class ModuleDataService @Inject constructor(
     private val database: RainDatabase,
 ) {
-    fun forModule(moduleId: String): ModuleDataStore {
+    internal fun forModule(moduleId: String): ModuleDataStore {
         require(moduleId.isNotBlank()) { "Module ID must not be blank." }
         return ScopedModuleDataStore(moduleId, database.moduleDataDao())
     }

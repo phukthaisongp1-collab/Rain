@@ -17,6 +17,8 @@ import com.rain.browser.core.home.ModuleEntryPointScreen
 import com.rain.browser.core.home.ModuleHomeScreen
 import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.ModuleRegistry
+import com.rain.browser.services.storage.database.ModuleDataService
+import com.rain.browser.services.storage.settings.ModuleSettingsService
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -30,6 +32,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var moduleMessageBus: ModuleMessageBus
+
+    @Inject
+    lateinit var moduleDataService: ModuleDataService
+
+    @Inject
+    lateinit var moduleSettingsService: ModuleSettingsService
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +81,8 @@ class MainActivity : ComponentActivity() {
                                 registration = registration,
                                 entryPoint = selectedDestination.entryPoint,
                                 messageBus = moduleMessageBus,
+                                moduleDataService = moduleDataService,
+                                moduleSettingsService = moduleSettingsService,
                                 onBack = {
                                     moduleRegistry.stop(selectedDestination.moduleId)
                                     registrations = moduleRegistry.all()

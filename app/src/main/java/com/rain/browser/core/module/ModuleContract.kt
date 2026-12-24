@@ -5,6 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import com.rain.browser.core.message.MessageDeliveryPolicy
 import com.rain.browser.core.message.ModuleMessageEndpoint
+import com.rain.browser.services.storage.database.ModuleDataStore
+import com.rain.browser.services.storage.settings.ModuleSettingsStore
 import kotlin.reflect.KClass
 
 /**
@@ -52,6 +54,8 @@ interface ModuleMessage {
 data class ModuleUiContext(
     val moduleId: String,
     val messageBus: ModuleMessageEndpoint,
+    val dataStore: ModuleDataStore,
+    val settingsStore: ModuleSettingsStore,
 )
 
 /**

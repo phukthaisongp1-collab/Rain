@@ -40,13 +40,13 @@ interface ModuleSettingsStore {
 }
 
 @Singleton
-class ModuleSettingsService @Inject constructor(
+internal class ModuleSettingsService @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val stores = ConcurrentHashMap<String, DataStore<Preferences>>()
 
-    fun forModule(moduleId: String): ModuleSettingsStore {
+    internal fun forModule(moduleId: String): ModuleSettingsStore {
         require(moduleId.isNotBlank()) { "Module ID must not be blank." }
         val dataStore = stores.computeIfAbsent(moduleId, ::createDataStore)
         return PreferencesModuleSettingsStore(dataStore)

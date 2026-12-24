@@ -30,6 +30,8 @@ import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleRegistration
 import com.rain.browser.core.module.ModuleUiContext
+import com.rain.browser.services.storage.database.ModuleDataService
+import com.rain.browser.services.storage.settings.ModuleSettingsService
 
 @Composable
 fun ModuleHomeScreen(
@@ -146,6 +148,8 @@ fun ModuleEntryPointHost(
     registration: ModuleRegistration,
     entryPoint: ModuleEntryPoint,
     messageBus: ModuleMessageBus,
+    moduleDataService: ModuleDataService,
+    moduleSettingsService: ModuleSettingsService,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -160,6 +164,8 @@ fun ModuleEntryPointHost(
             context = ModuleUiContext(
                 moduleId = registration.module.id,
                 messageBus = messageBus.forModule(registration.module.id),
+                dataStore = moduleDataService.forModule(registration.module.id),
+                settingsStore = moduleSettingsService.forModule(registration.module.id),
             ),
         )
         Spacer(modifier = Modifier.height(4.dp))
