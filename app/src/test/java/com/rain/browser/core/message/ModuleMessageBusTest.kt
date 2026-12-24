@@ -22,6 +22,189 @@ import kotlin.reflect.KClass
 class ModuleMessageBusTest {
     @Test
     fun publishesToEveryReceiverThatDeclaredTheMessageType() = runBlocking {
+        val registry = registryWithReceivers()
+        val bus = ModuleMessageBus(registry)
+        val message = TestMessage("hello")
+        val receiverA = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.subscribe("receiver-a", TestMessage::class).first()
+        }
+        val receiverB = async(start = CoroutineStart.UNDISPATCHED) {
+            bus.subscribe("receiver-b", TestMessage::class).first()
+        }
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        assertEquals(message, receiverA.await())
+        assertEquals(message, receiverB.await())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun retainsMessageUntilReceiverSubscribesAndConsumesIt() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        val message = TestMessage("wait for receiver")
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun retainsBroadcastForEveryEligibleReceiverIndependently() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers())
+        val message = TestMessage("broadcast")
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
+        assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertEquals(1, pendingMessages(bus).size)
+        assertEquals(message, bus.subscribe("receiver-b", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun queuesMultipleReliableMessagesInOrderForLateReceiver() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        val first = TestMessage("first")
+        val second = TestMessage("second")
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", first))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", second))
+        assertEquals(
+            listOf(first, second),
+            bus.subscribe("receiver-a", TestMessage::class).take(2).toList(),
+        )
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun returnsBackpressureWhenReliableQueueIsFull() = runBlocking {
+        val bus = ModuleMessageBus(
+            registryWithReceivers(
+                includeSecondReceiver = false,
+                senderPolicy = reliablePolicy(maxPendingMessages = 1),
+            ),
+        )
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first")))
+        assertEquals(MessagePublishResult.Backpressure, bus.publish("sender", TestMessage("second")))
+        assertEquals(1, pendingMessages(bus).size)
+    }
+
+    @Test
+    fun latestOnlyPolicyReplacesOlderPendingState() = runBlocking {
+        val policy = latestPolicy()
+        val bus = ModuleMessageBus(
+            registryWithReceivers(includeSecondReceiver = false, senderPolicy = policy),
+        )
+        val first = TestMessage("old", policy)
+        val latest = TestMessage("new", policy)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", first))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", latest))
+        assertEquals(1, pendingMessages(bus).size)
+        assertEquals(latest, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun expiresMessagesBeforeDelivery() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        var now = 10L
+        bus.clockMillis = { now }
+        val expired = TestMessage("expired", reliablePolicy(ttlMillis = 10L))
+        val current = TestMessage("current", reliablePolicy(ttlMillis = 100L))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", expired))
+        now = 21L
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", current))
+        assertEquals(current, bus.subscribe("receiver-a", TestMessage::class).first())
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun disabledReceiverIsRemovedFromPendingBroadcast() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        val bus = ModuleMessageBus(registry)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("queued")))
+        assertTrue(registry.setEnabled("receiver-a", false))
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("new")))
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun rejectsPayloadAboveMessageTypeLimit() = runBlocking {
+        val policy = reliablePolicy(maxPayloadBytes = 4, maxPendingBytes = 8)
+        val bus = ModuleMessageBus(
+            registryWithReceivers(includeSecondReceiver = false, senderPolicy = policy),
+        )
+        assertEquals(
+            MessagePublishResult.PayloadTooLarge,
+            bus.publish("sender", TestMessage("too large", policy)),
+        )
+    }
+
+    @Test
+    fun rejectsPublishingFromDisabledSender() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        val bus = ModuleMessageBus(registry)
+        assertTrue(registry.setEnabled("sender", false))
+        assertEquals(
+            MessagePublishResult.SenderUnavailable,
+            bus.publish("sender", TestMessage("disabled")),
+        )
+    }
+
+    @Test
+    fun publishingWithoutEligibleReceiversDoesNotFail() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(TestFeatureModule("sender", outgoing = setOf(TestMessage::class)))
+        val bus = ModuleMessageBus(registry)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("no receiver")))
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
+    fun rejectsMessageTypeNotDeclaredBySender() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(TestFeatureModule("sender"))
+        val bus = ModuleMessageBus(registry)
+        assertEquals(
+            MessagePublishResult.MessageTypeNotDeclared,
+            bus.publish("sender", TestMessage("not declared")),
+        )
+    }
+
+    @Test
+    fun rejectsUnknownSender() = runBlocking {
+        val bus = ModuleMessageBus(ModuleRegistry(emptySet()))
+        assertEquals(
+            MessagePublishResult.SenderNotRegistered,
+            bus.publish("missing", TestMessage("unknown sender")),
+        )
+    }
+
+    @Test
+    fun rejectsSubscriptionForUndeclaredIncomingType() {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(TestFeatureModule("receiver"))
+        val bus = ModuleMessageBus(registry)
+        assertThrows(IllegalArgumentException::class.java) {
+            bus.subscribe("receiver", TestMessage::class)
+        }
+    }
+
+    @Test
+    fun messageEnvelopeContainsNoRequestHeaderFields() {
+        val envelopeClass = Class.forName(
+            "com.rain.browser.core.message.ModuleMessageBus\$MessageEnvelope",
+        )
+        val fields = envelopeClass.declaredFields
+            .filterNot { it.isSynthetic }
+            .map { it.name }
+            .toSet()
+        assertEquals(setOf("senderModuleId", "message"), fields)
+        assertFalse(fields.any { it in FORBIDDEN_HEADER_FIELDS })
+        assertTrue(TestMessage::class.java.declaredFields.none {
+            it.name.lowercase() in FORBIDDEN_HEADER_FIELDS
+        })
+    }
+
+    private fun registryWithReceivers(
+        includeSecondReceiver: Boolean = true,
+        senderPolicy: MessageDeliveryPolicy = reliablePolicy(),
+    ): ModuleRegistry {
         val registry = ModuleRegistry(emptySet())
         registry.register(
             TestFeatureModule(
@@ -35,160 +218,25 @@ class ModuleMessageBusTest {
                 incoming = setOf(TestMessage::class),
             ),
         )
-        registry.register(
-            TestFeatureModule(
-                id = "receiver-b",
-                incoming = setOf(TestMessage::class),
-            ),
-        )
-        val bus = ModuleMessageBus(registry)
-        val message = TestMessage("hello")
-
-        val receiverA = async(start = CoroutineStart.UNDISPATCHED) {
-            bus.subscribe("receiver-a", TestMessage::class).first()
+        if (includeSecondReceiver) {
+            registry.register(TestFeatureModule("receiver-b", incoming = setOf(TestMessage::class)))
         }
-        val receiverB = async(start = CoroutineStart.UNDISPATCHED) {
-            bus.subscribe("receiver-b", TestMessage::class).first()
-        }
-
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
-        assertEquals(message, receiverA.await())
-        assertEquals(message, receiverB.await())
-        assertTrue(pendingMessages(bus).isEmpty())
-    }
-
-    @Test
-    fun retainsMessageUntilReceiverSubscribesAndConsumesIt() = runBlocking {
-        val registry = ModuleRegistry(emptySet())
-        registry.register(
-            TestFeatureModule(
-                id = "sender",
-                outgoing = setOf(TestMessage::class),
-            ),
-        )
-        registry.register(
-            TestFeatureModule(
-                id = "receiver",
-                incoming = setOf(TestMessage::class),
-            ),
-        )
-        val bus = ModuleMessageBus(registry)
-        val message = TestMessage("wait for receiver")
-
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
-        assertEquals(message, bus.subscribe("receiver", TestMessage::class).first())
-        assertTrue(pendingMessages(bus).isEmpty())
-    }
-
-    @Test
-    fun retainsBroadcastForEveryEligibleReceiverIndependently() = runBlocking {
-        val registry = ModuleRegistry(emptySet())
-        registry.register(TestFeatureModule("sender", outgoing = setOf(TestMessage::class)))
-        registry.register(TestFeatureModule("receiver-a", incoming = setOf(TestMessage::class)))
-        registry.register(TestFeatureModule("receiver-b", incoming = setOf(TestMessage::class)))
-        val bus = ModuleMessageBus(registry)
-        val message = TestMessage("broadcast")
-
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", message))
-        assertEquals(message, bus.subscribe("receiver-a", TestMessage::class).first())
-        assertEquals(1, pendingMessages(bus).size)
-        assertEquals(message, bus.subscribe("receiver-b", TestMessage::class).first())
-        assertTrue(pendingMessages(bus).isEmpty())
-    }
-
-    @Test
-    fun queuesMultipleMessagesInOrderForLateReceiver() = runBlocking {
-        val registry = ModuleRegistry(emptySet())
-        registry.register(TestFeatureModule("sender", outgoing = setOf(TestMessage::class)))
-        registry.register(TestFeatureModule("receiver", incoming = setOf(TestMessage::class)))
-        val bus = ModuleMessageBus(registry)
-        val first = TestMessage("first")
-        val second = TestMessage("second")
-
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", first))
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", second))
-
-        val received = bus.subscribe("receiver", TestMessage::class).take(2).toList()
-        assertEquals(listOf(first, second), received)
-        assertTrue(pendingMessages(bus).isEmpty())
-    }
-
-    @Test
-    fun publishingWithoutEligibleReceiversDoesNotFail() = runBlocking {
-        val registry = ModuleRegistry(emptySet())
-        registry.register(
-            TestFeatureModule(
-                id = "sender",
-                outgoing = setOf(TestMessage::class),
-            ),
-        )
-        val bus = ModuleMessageBus(registry)
-
-        assertEquals(
-            MessagePublishResult.Published,
-            bus.publish("sender", TestMessage("no receiver")),
-        )
-        assertTrue(pendingMessages(bus).isEmpty())
-    }
-
-    @Test
-    fun rejectsMessageTypeNotDeclaredBySender() = runBlocking {
-        val registry = ModuleRegistry(emptySet())
-        registry.register(TestFeatureModule(id = "sender"))
-        val bus = ModuleMessageBus(registry)
-
-        assertEquals(
-            MessagePublishResult.MessageTypeNotDeclared,
-            bus.publish("sender", TestMessage("not declared")),
-        )
-    }
-
-    @Test
-    fun rejectsUnknownSender() = runBlocking {
-        val bus = ModuleMessageBus(ModuleRegistry(emptySet()))
-
-        assertEquals(
-            MessagePublishResult.SenderNotRegistered,
-            bus.publish("missing", TestMessage("unknown sender")),
-        )
-    }
-
-    @Test
-    fun rejectsSubscriptionForUndeclaredIncomingType() {
-        val registry = ModuleRegistry(emptySet())
-        registry.register(TestFeatureModule(id = "receiver"))
-        val bus = ModuleMessageBus(registry)
-
-        assertThrows(IllegalArgumentException::class.java) {
-            bus.subscribe("receiver", TestMessage::class)
-        }
-    }
-
-    @Test
-    fun messageEnvelopeContainsNoRequestHeaderFields() {
-        val envelopeClass = Class.forName(
-            "com.rain.browser.core.message.ModuleMessageBus\$MessageEnvelope",
-        )
-        val fieldNames = envelopeClass.declaredFields
-            .filterNot { it.isSynthetic }
-            .map { it.name }
-            .toSet()
-
-        assertEquals(setOf("senderModuleId", "message"), fieldNames)
-        assertFalse(fieldNames.any { it in FORBIDDEN_HEADER_FIELDS })
-        assertTrue(TestMessage::class.java.declaredFields.none {
-            it.name.lowercase() in FORBIDDEN_HEADER_FIELDS
-        })
+        return registry
     }
 
     private fun pendingMessages(bus: ModuleMessageBus): List<*> {
         val field = ModuleMessageBus::class.java.getDeclaredField("pendingMessages")
         field.isAccessible = true
-        val state = field.get(bus) as StateFlow<*>
-        return state.value as List<*>
+        return (field.get(bus) as StateFlow<*>).value as List<*>
     }
 
-    private data class TestMessage(val value: String) : ModuleMessage
+    private data class TestMessage(
+        val value: String,
+        override val deliveryPolicy: MessageDeliveryPolicy = reliablePolicy(),
+    ) : ModuleMessage {
+        override val payloadSizeBytes: Int
+            get() = value.toByteArray(Charsets.UTF_8).size
+    }
 
     private class TestFeatureModule(
         override val id: String,
@@ -204,12 +252,29 @@ class ModuleMessageBusTest {
     }
 
     private companion object {
-        val FORBIDDEN_HEADER_FIELDS = setOf(
-            "cookie",
-            "authorization",
-            "token",
-            "referer",
-            "headers",
+        val FORBIDDEN_HEADER_FIELDS = setOf("cookie", "authorization", "token", "referer", "headers")
+
+        fun reliablePolicy(
+            maxPendingMessages: Int = 2,
+            maxPayloadBytes: Int = 64,
+            maxPendingBytes: Int = 128,
+            ttlMillis: Long = 1_000L,
+        ) = MessageDeliveryPolicy(
+            mode = MessageDeliveryMode.RELIABLE,
+            maxPendingMessagesPerReceiver = maxPendingMessages,
+            maxPendingBytesPerReceiver = maxPendingBytes,
+            maxPayloadBytes = maxPayloadBytes,
+            ttlMillis = ttlMillis,
+            publishTimeoutMillis = 0L,
+        )
+
+        fun latestPolicy() = MessageDeliveryPolicy(
+            mode = MessageDeliveryMode.LATEST_ONLY,
+            maxPendingMessagesPerReceiver = 1,
+            maxPendingBytesPerReceiver = 128,
+            maxPayloadBytes = 64,
+            ttlMillis = 1_000L,
+            publishTimeoutMillis = 0L,
         )
     }
 }

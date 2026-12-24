@@ -1,152 +1,321 @@
 package com.rain.browser.core.message
 
+import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
-import com.rain.browser.core.module.ModuleLifecycleState
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.reflect.KClass
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.reflect.KClass
 
-/**
- * Result of validating and publishing a message against the sender's module contract.
- */
 sealed interface MessagePublishResult {
     data object Published : MessagePublishResult
     data object SenderNotRegistered : MessagePublishResult
+    data object SenderUnavailable : MessagePublishResult
     data object MessageTypeNotDeclared : MessagePublishResult
+    data object PayloadTooLarge : MessagePublishResult
+    data object Backpressure : MessagePublishResult
 }
 
 /**
- * Broadcasts declared module messages without exposing receiver identities to senders.
+ * Broadcasts declared messages with per-type queue, payload, expiry and overflow policies.
  *
- * Messages are queued in memory for every enabled registered module that declares the
- * matching incoming type. Each receiver consumes its own pending copy when it subscribes.
- * A pending message is removed after every eligible receiver has consumed it.
+ * Reliable messages remain pending until acknowledged or expired. Latest-only messages replace
+ * older pending state for the same receivers. Full reliable queues wait only for the configured
+ * timeout and then return BACKPRESSURE rather than silently dropping an event.
  *
- * The queue is process-local and intentionally is not persisted. The envelope carries only
- * the sender module ID and typed payload; payloads must not contain credentials or request
- * headers such as Cookie, Authorization, Token, or Referer.
+ * The queue is process-local and intentionally not persisted. A module owning durable work must
+ * persist its authoritative state before publishing a notification and reconcile that state
+ * when it starts. Core messages must not contain credentials, request headers or large payloads.
  */
 @Singleton
 class ModuleMessageBus @Inject constructor(
     private val moduleRegistry: ModuleRegistry,
 ) {
     private val pendingMessages = MutableStateFlow<List<PendingMessage>>(emptyList())
+    private val pendingRevision = MutableStateFlow(0L)
     private val pendingLock = Mutex()
+    private val activeSubscriptions = mutableSetOf<SubscriptionKey>()
     private val nextMessageId = AtomicLong(0L)
 
-    /**
-     * Publishes a message only when its runtime type is declared by the sender.
-     * Every enabled receiver that declared the matching input type gets a pending copy.
-     */
+    /** Monotonic time source; internal visibility permits deterministic expiry tests. */
+    internal var clockMillis: () -> Long = { System.nanoTime() / 1_000_000L }
+
     suspend fun publish(
         senderModuleId: String,
         message: ModuleMessage,
     ): MessagePublishResult {
         val sender = moduleRegistry.get(senderModuleId)
             ?: return MessagePublishResult.SenderNotRegistered
-
+        if (!isAvailable(sender.isEnabled, sender.state)) {
+            return MessagePublishResult.SenderUnavailable
+        }
         if (message::class !in sender.module.outgoingMessageTypes) {
             return MessagePublishResult.MessageTypeNotDeclared
+        }
+
+        val policy = message.deliveryPolicy
+        val payloadSizeBytes = message.payloadSizeBytes
+        if (payloadSizeBytes < 0 || payloadSizeBytes > policy.maxPayloadBytes) {
+            return MessagePublishResult.PayloadTooLarge
         }
 
         val receiverIds = moduleRegistry.all()
             .asSequence()
             .filter { registration ->
-                registration.isEnabled &&
-                    registration.state != ModuleLifecycleState.DISABLED &&
-                    registration.state != ModuleLifecycleState.FAILED &&
+                isAvailable(registration.isEnabled, registration.state) &&
                     message::class in registration.module.incomingMessageTypes
             }
             .map { registration -> registration.module.id }
             .toSet()
 
-        if (receiverIds.isNotEmpty()) {
-            pendingLock.withLock {
-                pendingMessages.value = pendingMessages.value + PendingMessage(
-                    id = nextMessageId.incrementAndGet(),
-                    envelope = MessageEnvelope(
-                        senderModuleId = senderModuleId,
-                        message = message,
-                    ),
-                    awaitingReceiverIds = receiverIds,
-                )
-            }
+        if (receiverIds.isEmpty()) {
+            pendingLock.withLock { pruneExpiredAndUnavailableReceivers(clockMillis()) }
+            return MessagePublishResult.Published
         }
 
-        return MessagePublishResult.Published
+        if (policy.mode == MessageDeliveryMode.LATEST_ONLY) {
+            pendingLock.withLock {
+                val now = clockMillis()
+                pruneExpiredAndUnavailableReceivers(now)
+                val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
+                if (eligible.isNotEmpty()) {
+                    replacePendingForReceivers(message::class, eligible)
+                    enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                }
+            }
+            return MessagePublishResult.Published
+        }
+
+        val deadline = safeAdd(clockMillis(), policy.publishTimeoutMillis)
+        while (true) {
+            val observedRevision = pendingRevision.value
+            val attempt = pendingLock.withLock {
+                val now = clockMillis()
+                pruneExpiredAndUnavailableReceivers(now)
+                val eligible = receiverIds.filter(::isReceiverAvailable).toSet()
+                when {
+                    eligible.isEmpty() -> PublishAttempt.NO_RECEIVERS
+                    hasCapacity(message::class, eligible, payloadSizeBytes, policy) -> {
+                        enqueue(message, senderModuleId, eligible, payloadSizeBytes, now)
+                        PublishAttempt.PUBLISHED
+                    }
+                    else -> PublishAttempt.QUEUE_FULL
+                }
+            }
+
+            when (attempt) {
+                PublishAttempt.PUBLISHED,
+                PublishAttempt.NO_RECEIVERS -> return MessagePublishResult.Published
+                PublishAttempt.QUEUE_FULL -> Unit
+            }
+
+            val now = clockMillis()
+            val remaining = deadline - now
+            if (remaining <= 0L) return MessagePublishResult.Backpressure
+
+            val nextExpiry = pendingMessages.value
+                .asSequence()
+                .filter { item ->
+                    item.envelope.message::class == message::class &&
+                        item.awaitingReceiverIds.any(receiverIds::contains)
+                }
+                .minOfOrNull { item -> item.expiresAtMillis }
+            val expiryWait = nextExpiry?.let { (it - now).coerceAtLeast(1L) } ?: remaining
+            val waitMillis = minOf(remaining, expiryWait)
+            val changed = withTimeoutOrNull(waitMillis) {
+                pendingRevision.first { revision -> revision != observedRevision }
+            }
+            if (changed == null && waitMillis >= remaining) {
+                return MessagePublishResult.Backpressure
+            }
+        }
     }
 
-    /**
-     * Returns a cold Flow for a registered receiver that declares [messageType].
-     * Pending messages remain queued until this receiver collects them.
-     */
     fun <T : ModuleMessage> subscribe(
         receiverModuleId: String,
         messageType: KClass<T>,
     ): Flow<T> {
         val registration = moduleRegistry.get(receiverModuleId)
-            ?: throw IllegalArgumentException("Receiver module is not registered: $receiverModuleId")
-
+            ?: throw IllegalArgumentException("Receiver module is not registered: " + receiverModuleId)
         require(messageType in registration.module.incomingMessageTypes) {
-            "Receiver module '$receiverModuleId' has not declared ${messageType.qualifiedName}"
+            "Receiver module '" + receiverModuleId + "' has not declared " + messageType.qualifiedName
         }
 
         return flow {
-            val deliveredMessageIds = mutableSetOf<Long>()
-            pendingMessages.collect { pending ->
-                pending.forEach { item ->
-                    val matchesReceiver = receiverModuleId in item.awaitingReceiverIds
-                    val matchesType = item.envelope.message::class == messageType
-                    if (matchesReceiver && matchesType && deliveredMessageIds.add(item.id)) {
-                        try {
-                            emit(messageType.java.cast(item.envelope.message))
-                        } finally {
-                            // Terminal Flow operators may cancel upstream immediately after
-                            // receiving a value. Complete the acknowledgement before leaving.
-                            withContext(NonCancellable) {
-                                acknowledge(item.id, receiverModuleId)
+            val key = SubscriptionKey(receiverModuleId, messageType)
+            pendingLock.withLock {
+                val current = moduleRegistry.get(receiverModuleId)
+                    ?: throw IllegalArgumentException("Receiver module is not registered: " + receiverModuleId)
+                check(isAvailable(current.isEnabled, current.state)) {
+                    "Receiver module is not enabled: " + receiverModuleId
+                }
+                check(activeSubscriptions.add(key)) {
+                    "A subscription is already active for receiver/type: " + receiverModuleId
+                }
+                pruneExpiredAndUnavailableReceivers(clockMillis())
+            }
+
+            var lastDeliveredId = 0L
+            try {
+                pendingMessages.collect { pending ->
+                    if (!isReceiverAvailable(receiverModuleId)) return@collect
+                    pending.forEach { item ->
+                        if (
+                            item.id > lastDeliveredId &&
+                            receiverModuleId in item.awaitingReceiverIds &&
+                            item.envelope.message::class == messageType
+                        ) {
+                            try {
+                                emit(messageType.java.cast(item.envelope.message))
+                            } finally {
+                                // Preserve take(1)/first() acknowledgement semantics.
+                                lastDeliveredId = item.id
+                                withContext(NonCancellable) {
+                                    acknowledge(item.id, receiverModuleId)
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-
-    private suspend fun acknowledge(
-        messageId: Long,
-        receiverModuleId: String,
-    ) {
-        pendingLock.withLock {
-            pendingMessages.value = pendingMessages.value.mapNotNull { item ->
-                if (item.id != messageId) {
-                    item
-                } else {
-                    val remainingReceivers = item.awaitingReceiverIds - receiverModuleId
-                    if (remainingReceivers.isEmpty()) {
-                        null
-                    } else {
-                        item.copy(awaitingReceiverIds = remainingReceivers)
-                    }
+            } finally {
+                withContext(NonCancellable) {
+                    pendingLock.withLock { activeSubscriptions.remove(key) }
                 }
             }
         }
     }
+
+    private fun hasCapacity(
+        messageType: KClass<out ModuleMessage>,
+        receiverIds: Set<String>,
+        payloadSizeBytes: Int,
+        policy: MessageDeliveryPolicy,
+    ): Boolean = receiverIds.all { receiverId ->
+        var count = 0
+        var bytes = 0L
+        pendingMessages.value.forEach { item ->
+            if (item.envelope.message::class == messageType && receiverId in item.awaitingReceiverIds) {
+                count += 1
+                bytes += item.payloadSizeBytes.toLong()
+            }
+        }
+        count < policy.maxPendingMessagesPerReceiver &&
+            bytes + payloadSizeBytes <= policy.maxPendingBytesPerReceiver.toLong()
+    }
+
+    private fun enqueue(
+        message: ModuleMessage,
+        senderModuleId: String,
+        receiverIds: Set<String>,
+        payloadSizeBytes: Int,
+        nowMillis: Long,
+    ) {
+        pendingMessages.value = pendingMessages.value + PendingMessage(
+            id = nextMessageId.incrementAndGet(),
+            envelope = MessageEnvelope(senderModuleId, message),
+            awaitingReceiverIds = receiverIds,
+            payloadSizeBytes = payloadSizeBytes,
+            expiresAtMillis = safeAdd(nowMillis, message.deliveryPolicy.ttlMillis),
+        )
+        signalPendingChange()
+    }
+
+    private fun replacePendingForReceivers(
+        messageType: KClass<out ModuleMessage>,
+        receiverIds: Set<String>,
+    ) {
+        val current = pendingMessages.value
+        val updated = current.mapNotNull { item ->
+            if (item.envelope.message::class != messageType) item
+            else {
+                val remaining = item.awaitingReceiverIds - receiverIds
+                if (remaining.isEmpty()) null else item.copy(awaitingReceiverIds = remaining)
+            }
+        }
+        if (updated != current) {
+            pendingMessages.value = updated
+            signalPendingChange()
+        }
+    }
+
+    private suspend fun acknowledge(messageId: Long, receiverModuleId: String) {
+        pendingLock.withLock {
+            val current = pendingMessages.value
+            val updated = current.mapNotNull { item ->
+                if (item.id != messageId) item
+                else {
+                    val remaining = item.awaitingReceiverIds - receiverModuleId
+                    if (remaining.isEmpty()) null else item.copy(awaitingReceiverIds = remaining)
+                }
+            }
+            if (updated != current) {
+                pendingMessages.value = updated
+                signalPendingChange()
+            }
+        }
+    }
+
+    /** Must be called while pendingLock is held. */
+    private fun pruneExpiredAndUnavailableReceivers(nowMillis: Long) {
+        val current = pendingMessages.value
+        val updated = current.mapNotNull { item ->
+            if (item.expiresAtMillis <= nowMillis) null
+            else {
+                val remaining = item.awaitingReceiverIds.filter(::isReceiverAvailable).toSet()
+                when {
+                    remaining.isEmpty() -> null
+                    remaining == item.awaitingReceiverIds -> item
+                    else -> item.copy(awaitingReceiverIds = remaining)
+                }
+            }
+        }
+        if (updated != current) {
+            pendingMessages.value = updated
+            signalPendingChange()
+        }
+    }
+
+    private fun isReceiverAvailable(receiverModuleId: String): Boolean {
+        val registration = moduleRegistry.get(receiverModuleId) ?: return false
+        return isAvailable(registration.isEnabled, registration.state)
+    }
+
+    private fun isAvailable(isEnabled: Boolean, state: ModuleLifecycleState): Boolean =
+        isEnabled && state != ModuleLifecycleState.DISABLED && state != ModuleLifecycleState.FAILED
+
+    private fun signalPendingChange() {
+        pendingRevision.value += 1L
+    }
+
+    private fun safeAdd(value: Long, increment: Long): Long {
+        val result = value + increment
+        return if (increment > 0L && result < value) Long.MAX_VALUE else result
+    }
+
+    private enum class PublishAttempt { PUBLISHED, NO_RECEIVERS, QUEUE_FULL }
+
+    private data class SubscriptionKey(
+        val receiverModuleId: String,
+        val messageType: KClass<out ModuleMessage>,
+    )
 
     private data class PendingMessage(
         val id: Long,
         val envelope: MessageEnvelope,
         val awaitingReceiverIds: Set<String>,
+        val payloadSizeBytes: Int,
+        val expiresAtMillis: Long,
     )
 
     private data class MessageEnvelope(

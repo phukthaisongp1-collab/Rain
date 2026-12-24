@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rain.browser.R
+import com.rain.browser.core.message.MessageDeliveryMode
+import com.rain.browser.core.message.MessageDeliveryPolicy
 import com.rain.browser.core.message.MessagePublishResult
 import com.rain.browser.core.module.FeatureModule
 import com.rain.browser.core.module.ModuleEntryPoint
@@ -29,7 +31,19 @@ import kotlin.reflect.KClass
 
 internal data class DemoMessage(
     val text: String,
-) : ModuleMessage
+) : ModuleMessage {
+    override val payloadSizeBytes: Int
+        get() = text.toByteArray(Charsets.UTF_8).size
+
+    override val deliveryPolicy = MessageDeliveryPolicy(
+        mode = MessageDeliveryMode.LATEST_ONLY,
+        maxPendingMessagesPerReceiver = 1,
+        maxPendingBytesPerReceiver = 1024,
+        maxPayloadBytes = 512,
+        ttlMillis = 30_000L,
+        publishTimeoutMillis = 0L,
+    )
+}
 
 internal class DemoModuleA : FeatureModule {
     override val id: String = "demo-a"
@@ -61,6 +75,9 @@ internal class DemoModuleA : FeatureModule {
         val sentStatusText = stringResource(R.string.demo_message_sent)
         val senderMissingText = stringResource(R.string.demo_sender_missing)
         val messageTypeMissingText = stringResource(R.string.demo_message_type_missing)
+        val senderUnavailableText = stringResource(R.string.demo_sender_unavailable)
+        val messageTooLargeText = stringResource(R.string.demo_message_too_large)
+        val messageBackpressureText = stringResource(R.string.demo_message_backpressure)
         val messageText = when (entryPoint.id) {
             "send-first" -> "Message from A entry point 1"
             else -> "Message from A entry point 2"
@@ -87,6 +104,9 @@ internal class DemoModuleA : FeatureModule {
                             MessagePublishResult.Published -> sentStatusText
                             MessagePublishResult.SenderNotRegistered -> senderMissingText
                             MessagePublishResult.MessageTypeNotDeclared -> messageTypeMissingText
+                            MessagePublishResult.SenderUnavailable -> senderUnavailableText
+                            MessagePublishResult.PayloadTooLarge -> messageTooLargeText
+                            MessagePublishResult.Backpressure -> messageBackpressureText
                         }
                     }
                 },

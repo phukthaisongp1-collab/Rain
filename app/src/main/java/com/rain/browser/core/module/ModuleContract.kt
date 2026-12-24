@@ -3,6 +3,7 @@ package com.rain.browser.core.module
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import com.rain.browser.core.message.MessageDeliveryPolicy
 import com.rain.browser.core.message.ModuleMessageBus
 import kotlin.reflect.KClass
 
@@ -25,9 +26,13 @@ data class ModuleRequirements(
 )
 
 /**
- * Marker for message types declared by modules. Payload and transport are defined by Core.
+ * Marker for message types declared by modules. Each type supplies a conservative payload size
+ * and its own delivery policy so Core can enforce bounded retention without knowing module types.
  */
-interface ModuleMessage
+interface ModuleMessage {
+    val payloadSizeBytes: Int
+    val deliveryPolicy: MessageDeliveryPolicy
+}
 
 /**
  * Core services exposed to a module while its own entry-point UI is rendered.
