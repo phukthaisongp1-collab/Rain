@@ -4,6 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import com.rain.browser.core.capability.CapabilityContract
+import com.rain.browser.core.capability.CapabilityProvider
+import com.rain.browser.core.capability.CapabilityRegistry
+import com.rain.browser.core.capability.CapabilityCall
+import kotlin.reflect.KClass
 import org.junit.Test
 
 class ModuleRegistryTest {
@@ -46,6 +51,19 @@ class ModuleRegistryTest {
     }
 
     @Test
+    fun stoppingModuleRemovesItsCapabilityProviders() {
+        val capabilityRegistry = CapabilityRegistry()
+        val module = CapabilityTestModule()
+        val registry = ModuleRegistry(emptySet(), capabilityRegistry)
+        registry.register(module)
+
+        assertTrue(registry.start(module.id))
+        assertNotNull(capabilityRegistry.resolve("rain.test.module-owned", 1))
+        assertTrue(registry.stop(module.id))
+        assertEquals(null, capabilityRegistry.resolve("rain.test.module-owned", 1))
+    }
+
+    @Test
     fun startFailureIsIsolatedFromOtherModules() {
         val failingModule = TestFeatureModule(
             id = "failing",
@@ -63,6 +81,29 @@ class ModuleRegistryTest {
 
         assertTrue(registry.start("healthy"))
         assertEquals(ModuleLifecycleState.RUNNING, registry.get("healthy")?.state)
+    }
+
+    private class CapabilityTestModule : FeatureModule {
+        override val id = "capability-module"
+        override val nameResId = 0
+        override val iconResId = 0
+        override val entryPoints = emptyList<ModuleEntryPoint>()
+        override val outgoingMessageTypes = emptySet<kotlin.reflect.KClass<out ModuleMessage>>()
+        override val incomingMessageTypes = emptySet<kotlin.reflect.KClass<out ModuleMessage>>()
+        override val requirements = ModuleRequirements()
+
+        override fun onStart(context: ModuleRuntimeContext) {
+            context.capabilities.register(object : CapabilityProvider<String, String> {
+                override val contract = object : CapabilityContract<String, String> {
+                    override val contractId = "rain.test.module-owned"
+                    override val contractVersion = 1
+                    override val requestType: KClass<String> = String::class
+                    override val responseType: KClass<String> = String::class
+                    override val supportedOperations = setOf("execute")
+                }
+                override suspend fun invoke(call: CapabilityCall<String>): String = call.payload
+            })
+        }
     }
 
     private class TestFeatureModule(

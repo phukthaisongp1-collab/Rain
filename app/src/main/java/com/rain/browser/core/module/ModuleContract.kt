@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import com.rain.browser.core.message.MessageDeliveryPolicy
 import com.rain.browser.core.message.ModuleMessageEndpoint
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.services.storage.database.ModuleDataStore
 import com.rain.browser.services.storage.settings.ModuleSettingsStore
 import kotlin.reflect.KClass
@@ -51,6 +52,10 @@ interface ModuleMessage {
  *
  * The context identifies only the current module. It does not expose receiver identities.
  */
+data class ModuleRuntimeContext(
+    val capabilities: ModuleCapabilityEndpoint,
+)
+
 data class ModuleUiContext(
     val moduleId: String,
     val messageBus: ModuleMessageEndpoint,
@@ -88,6 +93,11 @@ interface FeatureModule {
     fun onRegister() = Unit
 
     fun onStart() = Unit
+
+    /** Starts this module with a capability endpoint bound to its lifecycle. */
+    fun onStart(context: ModuleRuntimeContext) {
+        onStart()
+    }
 
     fun onStop() = Unit
 }

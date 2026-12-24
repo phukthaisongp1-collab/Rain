@@ -1,5 +1,7 @@
 package com.rain.browser.core.module
 
+import com.rain.browser.core.capability.CapabilityRegistry
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,14 +27,16 @@ sealed interface ModuleRegistrationResult {
 }
 
 /**
- * Owns module registration and lifecycle isolation. A failed module is retained as FAILED
- * for visibility but cannot prevent other modules from being started.
+ * Owns module registration and lifecycle isolation. Capability providers are scoped to one
+ * module lifecycle and are canceled/removed when that lifecycle stops or fails.
  */
 @Singleton
 class ModuleRegistry @Inject constructor(
     modules: Set<@JvmSuppressWildcards FeatureModule>,
+    private val capabilityRegistry: CapabilityRegistry = CapabilityRegistry(),
 ) {
     private val registrations = linkedMapOf<String, ModuleRegistration>()
+    private val capabilityEndpoints = mutableMapOf<String, ModuleCapabilityEndpoint>()
 
     init {
         modules.sortedBy { it.id }.forEach(::register)
@@ -53,13 +57,9 @@ class ModuleRegistry @Inject constructor(
             module.onRegister()
             ModuleRegistrationResult.Registered
         } catch (exception: Exception) {
-            val failureType = exception::class.qualifiedName ?: exception::class.simpleName.orEmpty()
-            registrations[module.id] = registrations.getValue(module.id).copy(
-                isEnabled = false,
-                state = ModuleLifecycleState.FAILED,
-                failureType = failureType,
-            )
-            ModuleRegistrationResult.Failed(failureType)
+            val cleanupFailure = runCatching { module.onStop() }.exceptionOrNull() as? Exception
+            markFailed(module.id, exception, cleanupFailure)
+            ModuleRegistrationResult.Failed(registrations.getValue(module.id).failureType.orEmpty())
         }
     }
 
@@ -69,16 +69,12 @@ class ModuleRegistry @Inject constructor(
         if (current.state == ModuleLifecycleState.FAILED) return false
         if (current.isEnabled == enabled) return true
 
-        if (!enabled && current.state == ModuleLifecycleState.RUNNING) {
-            try {
-                current.module.onStop()
-            } catch (exception: Exception) {
-                markFailed(moduleId, exception)
-                return false
-            }
+        if (!enabled && current.state == ModuleLifecycleState.RUNNING && !stop(moduleId)) {
+            return false
         }
 
-        registrations[moduleId] = current.copy(
+        val refreshed = registrations[moduleId] ?: return false
+        registrations[moduleId] = refreshed.copy(
             isEnabled = enabled,
             state = if (enabled) ModuleLifecycleState.REGISTERED else ModuleLifecycleState.DISABLED,
         )
@@ -91,12 +87,16 @@ class ModuleRegistry @Inject constructor(
         if (!current.isEnabled || current.state == ModuleLifecycleState.FAILED) return false
         if (current.state == ModuleLifecycleState.RUNNING) return true
 
+        val endpoint = capabilityRegistry.beginOwnerLifecycle(moduleId)
         return try {
-            current.module.onStart()
+            current.module.onStart(ModuleRuntimeContext(endpoint))
+            capabilityEndpoints[moduleId] = endpoint
             registrations[moduleId] = current.copy(state = ModuleLifecycleState.RUNNING)
             true
         } catch (exception: Exception) {
-            markFailed(moduleId, exception)
+            val cleanupFailure = runCatching { current.module.onStop() }.exceptionOrNull() as? Exception
+            capabilityRegistry.endOwnerLifecycle(endpoint)
+            markFailed(moduleId, exception, cleanupFailure)
             false
         }
     }
@@ -113,6 +113,8 @@ class ModuleRegistry @Inject constructor(
         } catch (exception: Exception) {
             markFailed(moduleId, exception)
             false
+        } finally {
+            capabilityEndpoints.remove(moduleId)?.let(capabilityRegistry::endOwnerLifecycle)
         }
     }
 
@@ -122,9 +124,17 @@ class ModuleRegistry @Inject constructor(
     @Synchronized
     fun all(): List<ModuleRegistration> = registrations.values.toList()
 
-    private fun markFailed(moduleId: String, exception: Exception) {
+    private fun markFailed(
+        moduleId: String,
+        exception: Exception,
+        cleanupFailure: Exception? = null,
+    ) {
         val current = registrations[moduleId] ?: return
-        val failureType = exception::class.qualifiedName ?: exception::class.simpleName.orEmpty()
+        val primaryFailure = exception::class.qualifiedName ?: exception::class.simpleName.orEmpty()
+        val cleanupType = cleanupFailure?.let {
+            it::class.qualifiedName ?: it::class.simpleName.orEmpty()
+        }
+        val failureType = if (cleanupType == null) primaryFailure else "$primaryFailure|cleanup:$cleanupType"
         registrations[moduleId] = current.copy(
             isEnabled = false,
             state = ModuleLifecycleState.FAILED,

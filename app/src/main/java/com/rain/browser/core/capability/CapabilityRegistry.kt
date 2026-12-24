@@ -131,6 +131,7 @@ sealed interface CapabilityRegistrationResult {
     data object Duplicate : CapabilityRegistrationResult
     data object NotFound : CapabilityRegistrationResult
     data object GenerationMismatch : CapabilityRegistrationResult
+    data object OwnerUnavailable : CapabilityRegistrationResult
 }
 
 /**
@@ -141,23 +142,57 @@ sealed interface CapabilityRegistrationResult {
 class CapabilityRegistry @Inject constructor() {
     private val lock = Any()
     private val registrations = mutableMapOf<ContractKey, RegisteredCapability>()
+    private val ownerLifecycleJobs = mutableMapOf<String, Job>()
     private val nextGeneration = AtomicLong(0L)
 
     /** Monotonic process clock; internal visibility supports deterministic deadline tests. */
     internal var clockMillis: () -> Long = { System.nanoTime() / 1_000_000L }
 
-    fun register(provider: CapabilityProvider<*, *>): CapabilityRegistrationResult {
+    internal fun beginOwnerLifecycle(ownerModuleId: String): ModuleCapabilityEndpoint {
+        require(ownerModuleId.isNotBlank()) { "Owner module ID must not be blank." }
+        val ownerJob = SupervisorJob()
+        val previous = synchronized(lock) {
+            ownerLifecycleJobs.put(ownerModuleId, ownerJob)
+        }
+        previous?.cancel()
+        return ModuleCapabilityEndpoint(this, ownerModuleId, ownerJob)
+    }
+
+    internal fun endOwnerLifecycle(endpoint: ModuleCapabilityEndpoint) {
+        val removed = synchronized(lock) {
+            if (ownerLifecycleJobs[endpoint.ownerModuleId] !== endpoint.ownerJob) return
+            ownerLifecycleJobs.remove(endpoint.ownerModuleId)
+            val keys = registrations.filterValues {
+                it.ownerModuleId == endpoint.ownerModuleId &&
+                    it.ownerLifecycleJob === endpoint.ownerJob
+            }.keys.toList()
+            keys.mapNotNull(registrations::remove)
+        }
+        endpoint.ownerJob.cancel()
+        removed.forEach { it.ownerJob.cancel() }
+    }
+
+    internal fun register(
+        ownerModuleId: String,
+        ownerLifecycleJob: Job,
+        provider: CapabilityProvider<*, *>,
+    ): CapabilityRegistrationResult {
         val contract = provider.contract
         if (!isValid(contract)) return CapabilityRegistrationResult.InvalidContract
         val key = ContractKey(contract.contractId, contract.contractVersion)
         synchronized(lock) {
+            if (ownerLifecycleJobs[ownerModuleId] !== ownerLifecycleJob) {
+                return CapabilityRegistrationResult.OwnerUnavailable
+            }
             if (registrations.containsKey(key)) return CapabilityRegistrationResult.Duplicate
-            registrations[key] = newRegistration(provider)
+            registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider)
         }
         return CapabilityRegistrationResult.Registered
     }
 
-    fun replace(
+    internal fun replace(
+        ownerModuleId: String,
+        ownerLifecycleJob: Job,
         provider: CapabilityProvider<*, *>,
         expectedGeneration: Long,
     ): CapabilityRegistrationResult {
@@ -165,26 +200,42 @@ class CapabilityRegistry @Inject constructor() {
         if (!isValid(contract)) return CapabilityRegistrationResult.InvalidContract
         val key = ContractKey(contract.contractId, contract.contractVersion)
         val previous = synchronized(lock) {
+            if (ownerLifecycleJobs[ownerModuleId] !== ownerLifecycleJob) {
+                return CapabilityRegistrationResult.OwnerUnavailable
+            }
             val current = registrations[key] ?: return CapabilityRegistrationResult.NotFound
-            if (current.generation != expectedGeneration) {
+            if (
+                current.ownerModuleId != ownerModuleId ||
+                current.ownerLifecycleJob !== ownerLifecycleJob ||
+                current.generation != expectedGeneration
+            ) {
                 return CapabilityRegistrationResult.GenerationMismatch
             }
-            registrations[key] = newRegistration(provider)
+            registrations[key] = newRegistration(ownerModuleId, ownerLifecycleJob, provider)
             current
         }
         previous.ownerJob.cancel()
         return CapabilityRegistrationResult.Replaced
     }
 
-    fun unregister(
+    internal fun unregister(
+        ownerModuleId: String,
+        ownerLifecycleJob: Job,
         contractId: String,
         contractVersion: Int,
         expectedGeneration: Long,
     ): CapabilityRegistrationResult {
         val key = ContractKey(contractId, contractVersion)
         val removed = synchronized(lock) {
+            if (ownerLifecycleJobs[ownerModuleId] !== ownerLifecycleJob) {
+                return CapabilityRegistrationResult.OwnerUnavailable
+            }
             val current = registrations[key] ?: return CapabilityRegistrationResult.NotFound
-            if (current.generation != expectedGeneration) {
+            if (
+                current.ownerModuleId != ownerModuleId ||
+                current.ownerLifecycleJob !== ownerLifecycleJob ||
+                current.generation != expectedGeneration
+            ) {
                 return CapabilityRegistrationResult.GenerationMismatch
             }
             registrations.remove(key)
@@ -309,10 +360,16 @@ class CapabilityRegistry @Inject constructor() {
             contract.supportedOperations.isNotEmpty() &&
             contract.supportedOperations.none(String::isBlank)
 
-    private fun newRegistration(provider: CapabilityProvider<*, *>) = RegisteredCapability(
+    private fun newRegistration(
+        ownerModuleId: String,
+        ownerLifecycleJob: Job,
+        provider: CapabilityProvider<*, *>,
+    ) = RegisteredCapability(
         provider = provider,
+        ownerModuleId = ownerModuleId,
+        ownerLifecycleJob = ownerLifecycleJob,
         generation = nextGeneration.incrementAndGet(),
-        ownerJob = SupervisorJob(),
+        ownerJob = SupervisorJob(ownerLifecycleJob),
     )
 
     private fun <Request : Any> failure(
@@ -337,7 +394,38 @@ class CapabilityRegistry @Inject constructor() {
 
     private data class RegisteredCapability(
         val provider: CapabilityProvider<*, *>,
+        val ownerModuleId: String,
+        val ownerLifecycleJob: Job,
         val generation: Long,
         val ownerJob: Job,
     )
+}
+
+/** Provider-registration surface bound to one module identity and lifecycle job. */
+class ModuleCapabilityEndpoint internal constructor(
+    private val registry: CapabilityRegistry,
+    internal val ownerModuleId: String,
+    internal val ownerJob: Job,
+) {
+    fun register(provider: CapabilityProvider<*, *>): CapabilityRegistrationResult =
+        registry.register(ownerModuleId, ownerJob, provider)
+
+    fun replace(
+        provider: CapabilityProvider<*, *>,
+        expectedProviderGeneration: Long,
+    ): CapabilityRegistrationResult =
+        registry.replace(ownerModuleId, ownerJob, provider, expectedProviderGeneration)
+
+    fun unregister(
+        contractId: String,
+        contractVersion: Int,
+        expectedProviderGeneration: Long,
+    ): CapabilityRegistrationResult =
+        registry.unregister(
+            ownerModuleId,
+            ownerJob,
+            contractId,
+            contractVersion,
+            expectedProviderGeneration,
+        )
 }

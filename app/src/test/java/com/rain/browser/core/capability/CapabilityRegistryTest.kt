@@ -17,9 +17,10 @@ class CapabilityRegistryTest {
     @Test
     fun resolvesAndInvokesProviderWithCorrelationAndGeneration() = runBlocking {
         val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
         val provider = TestProvider(contract) { call -> "response:" + call.payload }
 
-        assertEquals(CapabilityRegistrationResult.Registered, registry.register(provider))
+        assertEquals(CapabilityRegistrationResult.Registered, owner.register(provider))
         val descriptor = registry.resolve(contract.contractId, contract.contractVersion)
         assertNotNull(descriptor)
 
@@ -34,8 +35,9 @@ class CapabilityRegistryTest {
     @Test
     fun rejectsUnsupportedContractVersionBeforeProviderInvocation() = runBlocking {
         val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
         var invoked = false
-        registry.register(TestProvider(contract) {
+        owner.register(TestProvider(contract) {
             invoked = true
             "unexpected"
         })
@@ -49,8 +51,9 @@ class CapabilityRegistryTest {
     @Test
     fun rejectsExpiredDeadlineWithoutInvokingProvider() = runBlocking {
         val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
         var invoked = false
-        registry.register(TestProvider(contract) {
+        owner.register(TestProvider(contract) {
             invoked = true
             "unexpected"
         })
@@ -67,9 +70,10 @@ class CapabilityRegistryTest {
     @Test
     fun explicitCancellationStopsInFlightProvider() = runBlocking {
         val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
         val started = CompletableDeferred<Unit>()
         val cancellation = CapabilityCancellation()
-        registry.register(TestProvider(contract) {
+        owner.register(TestProvider(contract) {
             started.complete(Unit)
             awaitCancellation()
         })
@@ -87,8 +91,9 @@ class CapabilityRegistryTest {
     @Test
     fun providerReplacementCancelsOldGeneration() = runBlocking {
         val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
         val oldStarted = CompletableDeferred<Unit>()
-        registry.register(TestProvider(contract) {
+        owner.register(TestProvider(contract) {
             oldStarted.complete(Unit)
             awaitCancellation()
         })
@@ -97,7 +102,7 @@ class CapabilityRegistryTest {
         oldStarted.await()
         assertEquals(
             CapabilityRegistrationResult.Replaced,
-            registry.replace(TestProvider(contract) { "new-response" }, generation),
+            owner.replace(TestProvider(contract) { "new-response" }, generation),
         )
         val result = invocation.await()
         assertTrue(result is CapabilityResult.Failure)
@@ -106,9 +111,30 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun endingOwnerLifecycleRemovesProvidersAndRejectsStaleEndpoint() = runBlocking {
+        val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        owner.register(TestProvider(contract) { "ready" })
+        val generation = registry.resolve(contract.contractId, contract.contractVersion)!!.providerGeneration
+
+        registry.endOwnerLifecycle(owner)
+
+        assertEquals(null, registry.resolve(contract.contractId, contract.contractVersion))
+        assertEquals(
+            CapabilityRegistrationResult.OwnerUnavailable,
+            owner.register(TestProvider(contract) { "stale" }),
+        )
+        assertEquals(
+            CapabilityRegistrationResult.OwnerUnavailable,
+            owner.unregister(contract.contractId, contract.contractVersion, generation),
+        )
+    }
+
+    @Test
     fun providerExceptionsAreSanitized() = runBlocking {
         val registry = CapabilityRegistry()
-        registry.register(TestProvider(contract) {
+        val owner = registry.beginOwnerLifecycle("test-owner")
+        owner.register(TestProvider(contract) {
             throw IllegalStateException("secret server response")
         })
         val result = registry.invoke(contract, call("request"))
@@ -121,8 +147,9 @@ class CapabilityRegistryTest {
     @Test
     fun rejectsUnsupportedOperation() = runBlocking {
         val registry = CapabilityRegistry()
+        val owner = registry.beginOwnerLifecycle("test-owner")
         var invoked = false
-        registry.register(TestProvider(contract) {
+        owner.register(TestProvider(contract) {
             invoked = true
             "unexpected"
         })
