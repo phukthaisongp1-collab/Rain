@@ -5,6 +5,9 @@ import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleMessageContract
 import com.rain.browser.core.module.ModuleRegistry
+import com.rain.browser.core.serialization.ModulePayloadCodec
+import java.io.ByteArrayInputStream
+import java.io.OutputStream
 import com.rain.browser.core.module.ModuleRequirements
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -418,26 +421,18 @@ class ModuleMessageBusTest {
     }
 
     @Test
-    fun rejectsTwoMessageTypesClaimingTheSameContractIdentity() = runBlocking {
+    fun rejectsTwoMessageTypesClaimingTheSameContractIdentityAtRegistration() {
         val registry = ModuleRegistry(emptySet())
-        registry.register(
-            TestFeatureModule(
-                id = "sender",
-                outgoing = setOf(TestMessage::class, AlternateTestMessage::class),
-            ),
-        )
-        registry.register(
-            TestFeatureModule(
-                id = "receiver",
-                incoming = setOf(TestMessage::class, AlternateTestMessage::class),
-            ),
-        )
-        val bus = ModuleMessageBus(registry)
-        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first")))
         assertEquals(
-            MessagePublishResult.ContractConflict,
-            bus.publish("sender", AlternateTestMessage("second")),
+            com.rain.browser.core.module.ModuleRegistrationResult.ContractConflict,
+            registry.register(
+                TestFeatureModule(
+                    id = "sender",
+                    outgoing = setOf(TestMessage::class, AlternateTestMessage::class),
+                ),
+            ),
         )
+        assertEquals(null, registry.get("sender"))
     }
 
     @Test
@@ -487,6 +482,28 @@ class ModuleMessageBusTest {
         return (field.get(bus) as StateFlow<*>).value as List<*>
     }
 
+    private object TestMessageCodec : ModulePayloadCodec<TestMessage> {
+        override val payloadType = TestMessage::class
+
+        override fun encode(value: TestMessage, output: OutputStream) {
+            output.write(value.value.toByteArray(Charsets.UTF_8))
+        }
+
+        override fun decode(input: ByteArrayInputStream): TestMessage =
+            TestMessage(input.readBytes().toString(Charsets.UTF_8))
+    }
+
+    private object AlternateTestMessageCodec : ModulePayloadCodec<AlternateTestMessage> {
+        override val payloadType = AlternateTestMessage::class
+
+        override fun encode(value: AlternateTestMessage, output: OutputStream) {
+            output.write(value.value.toByteArray(Charsets.UTF_8))
+        }
+
+        override fun decode(input: ByteArrayInputStream): AlternateTestMessage =
+            AlternateTestMessage(input.readBytes().toString(Charsets.UTF_8))
+    }
+
     private data class TestMessage(
         val value: String,
         override val deliveryPolicy: MessageDeliveryPolicy = reliablePolicy(),
@@ -520,6 +537,13 @@ class ModuleMessageBusTest {
         override val messageContracts = (outgoing + incoming).associateWith {
             ModuleMessageContract("rain.test.message", 1)
         }
+        override val messageCodecs: Map<KClass<out ModuleMessage>, ModulePayloadCodec<out ModuleMessage>> =
+            buildMap {
+                if (TestMessage::class in outgoing + incoming) put(TestMessage::class, TestMessageCodec)
+                if (AlternateTestMessage::class in outgoing + incoming) {
+                    put(AlternateTestMessage::class, AlternateTestMessageCodec)
+                }
+            }
         override val requirements = ModuleRequirements()
     }
 
