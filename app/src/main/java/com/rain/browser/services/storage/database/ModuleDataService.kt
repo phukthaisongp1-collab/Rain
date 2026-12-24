@@ -23,7 +23,7 @@ interface ModuleDataStore {
 }
 
 @Singleton
-internal class ModuleDataService @Inject constructor(
+class ModuleDataService @Inject internal constructor(
     private val database: RainDatabase,
     private val moduleRegistry: ModuleRegistry,
 ) {
