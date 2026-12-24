@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -155,6 +156,7 @@ class ModuleSettingsService @Inject constructor(
             endpoint.ownerJob.join()
             this@coroutineScope.cancel()
         }
+        endpoint.ownerJob.ensureActive()
         try {
             block()
         } finally {
