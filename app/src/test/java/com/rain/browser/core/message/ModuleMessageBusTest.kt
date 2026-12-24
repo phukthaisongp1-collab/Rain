@@ -115,6 +115,23 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun stoppingSenderDiscardsItsPendingNotifications() = runBlocking {
+        val registry = registryWithReceivers(includeSecondReceiver = false)
+        assertTrue(registry.start("sender"))
+        assertTrue(registry.start("receiver-a"))
+        val bus = ModuleMessageBus(registry)
+
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("sender-pending")))
+        assertEquals(1, pendingMessages(bus).size)
+
+        assertTrue(registry.stop("sender"))
+        kotlinx.coroutines.withTimeout(1_000L) {
+            while (pendingMessages(bus).isNotEmpty()) delay(5L)
+        }
+        assertTrue(pendingMessages(bus).isEmpty())
+    }
+
+    @Test
     fun stoppingReceiverClearsPendingQueueWithoutAnActiveSubscription() = runBlocking {
         val registry = registryWithReceivers(includeSecondReceiver = false)
         assertTrue(registry.start("receiver-a"))
