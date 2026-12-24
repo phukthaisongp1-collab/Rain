@@ -27,8 +27,22 @@ import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleMessageContract
 import com.rain.browser.core.module.ModuleRequirements
 import com.rain.browser.core.module.ModuleUiContext
+import com.rain.browser.core.serialization.ModulePayloadCodec
+import java.io.ByteArrayInputStream
+import java.io.OutputStream
 import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
+
+internal object DemoMessageCodec : ModulePayloadCodec<DemoMessage> {
+    override val payloadType = DemoMessage::class
+
+    override fun encode(value: DemoMessage, output: OutputStream) {
+        output.write(value.text.toByteArray(Charsets.UTF_8))
+    }
+
+    override fun decode(input: ByteArrayInputStream): DemoMessage =
+        DemoMessage(input.readBytes().toString(Charsets.UTF_8))
+}
 
 internal data class DemoMessage(
     val text: String,
@@ -70,6 +84,7 @@ internal class DemoModuleA : FeatureModule {
     override val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = mapOf(
         DemoMessage::class to ModuleMessageContract("rain.debug.demo-message", 1),
     )
+    override val messageCodecs = mapOf(DemoMessage::class to DemoMessageCodec)
     override val requirements = ModuleRequirements()
 
     @Composable
