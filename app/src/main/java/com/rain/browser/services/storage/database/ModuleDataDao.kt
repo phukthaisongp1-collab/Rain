@@ -7,7 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface ModuleDataDao {
+internal interface ModuleDataDao {
     @Query(
         """
         SELECT value
