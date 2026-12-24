@@ -1,6 +1,6 @@
 package com.rain.browser.services.storage.database
 
-import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.core.module.ModuleRegistry
 import javax.inject.Inject
 import javax.inject.Singleton
