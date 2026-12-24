@@ -67,7 +67,7 @@ internal class DemoModuleA : FeatureModule {
     )
     override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = setOf(DemoMessage::class)
     override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
-    override val messageContracts = mapOf(
+    override val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = mapOf(
         DemoMessage::class to ModuleMessageContract("rain.debug.demo-message", 1),
     )
     override val requirements = ModuleRequirements()
@@ -145,7 +145,7 @@ internal class DemoModuleB : FeatureModule {
     )
     override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
     override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = setOf(DemoMessage::class)
-    override val messageContracts = mapOf(
+    override val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = mapOf(
         DemoMessage::class to ModuleMessageContract("rain.debug.demo-message", 1),
     )
     override val requirements = ModuleRequirements()
