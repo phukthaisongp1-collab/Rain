@@ -70,9 +70,11 @@ class ModuleMessageBusTest {
 
         assertEquals(MessagePublishResult.Published, sender.publish(TestMessage("origin-check")))
 
-        val pending = pendingMessages(bus).single()
-        val envelopeField = pending.javaClass.getDeclaredField("envelope").apply { isAccessible = true }
-        val envelope = envelopeField.get(pending)
+        val pendingMessage = requireNotNull(pendingMessages(bus).single())
+        val envelopeField = pendingMessage.javaClass.getDeclaredField("envelope").apply {
+            isAccessible = true
+        }
+        val envelope = requireNotNull(envelopeField.get(pendingMessage))
         val originField = envelope.javaClass.getDeclaredField("originModuleId").apply {
             isAccessible = true
         }
