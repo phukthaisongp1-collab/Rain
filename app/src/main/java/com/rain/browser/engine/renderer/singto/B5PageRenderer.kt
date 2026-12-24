@@ -92,8 +92,8 @@ class B5PageRenderer(
             tileBufferHeight,
             Bitmap.Config.ARGB_8888
         )
-        val overlayPixels = IntArray(region.width() * tileBufferHeight)
         try {
+            val overlayPixels = IntArray(region.width() * tileBufferHeight)
             val canvas = Canvas(bitmap)
             var tileTop = region.top
             while (tileTop < region.bottom) {
