@@ -6,6 +6,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.util.Collections
+import kotlin.reflect.KClass
 
 enum class ModuleLifecycleState {
     REGISTERED,
@@ -19,6 +21,10 @@ data class ModuleRegistration(
     val isEnabled: Boolean,
     val state: ModuleLifecycleState,
     val failureType: String? = null,
+    internal val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet(),
+    internal val incomingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet(),
+    internal val messageContracts: Map<KClass<out ModuleMessage>, ModuleMessageContract> = emptyMap(),
+    internal val messageCodecs: Map<KClass<out ModuleMessage>, com.rain.browser.core.serialization.ModulePayloadCodec<out ModuleMessage>> = emptyMap(),
 )
 
 sealed interface ModuleRegistrationResult {
@@ -26,6 +32,7 @@ sealed interface ModuleRegistrationResult {
     data object InvalidId : ModuleRegistrationResult
     data object DuplicateId : ModuleRegistrationResult
     data object InvalidMessageContract : ModuleRegistrationResult
+    data object ContractConflict : ModuleRegistrationResult
     data class Failed(val failureType: String) : ModuleRegistrationResult
 }
 
@@ -40,6 +47,7 @@ class ModuleRegistry @Inject constructor(
 ) {
     private val registrations = linkedMapOf<String, ModuleRegistration>()
     private val capabilityEndpoints = mutableMapOf<String, ModuleCapabilityEndpoint>()
+    private val messageContractTypes = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
 
     init {
         modules.sortedBy { it.id }.forEach(::register)
@@ -50,22 +58,46 @@ class ModuleRegistry @Inject constructor(
         if (module.id.isBlank()) return ModuleRegistrationResult.InvalidId
         if (registrations.containsKey(module.id)) return ModuleRegistrationResult.DuplicateId
 
-        val declaredMessageTypes = module.outgoingMessageTypes + module.incomingMessageTypes
-        if (declaredMessageTypes != module.messageContracts.keys) {
+        val outgoingTypes = immutableSet(module.outgoingMessageTypes)
+        val incomingTypes = immutableSet(module.incomingMessageTypes)
+        val declaredMessageTypes = outgoingTypes + incomingTypes
+        val contracts = immutableMap(module.messageContracts)
+        val codecs = immutableMap(module.messageCodecs)
+        if (declaredMessageTypes != contracts.keys || declaredMessageTypes != codecs.keys) {
             return ModuleRegistrationResult.InvalidMessageContract
         }
-        if (module.messageContracts.values.any { contract ->
+        if (contracts.values.any { contract ->
                 contract.contractId.isBlank() || contract.contractVersion <= 0
             }
         ) {
             return ModuleRegistrationResult.InvalidMessageContract
+        }
+        if (codecs.any { (type, codec) -> codec.payloadType != type }) {
+            return ModuleRegistrationResult.InvalidMessageContract
+        }
+
+        val localContractTypes = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
+        contracts.forEach { (type, contract) ->
+            val key = MessageContractKey(contract.contractId, contract.contractVersion)
+            val localType = localContractTypes.putIfAbsent(key, type)
+            val registeredType = messageContractTypes[key]
+            if ((localType != null && localType != type) ||
+                (registeredType != null && registeredType != type)
+            ) {
+                return ModuleRegistrationResult.ContractConflict
+            }
         }
 
         registrations[module.id] = ModuleRegistration(
             module = module,
             isEnabled = true,
             state = ModuleLifecycleState.REGISTERED,
+            outgoingMessageTypes = outgoingTypes,
+            incomingMessageTypes = incomingTypes,
+            messageContracts = contracts,
+            messageCodecs = codecs,
         )
+        messageContractTypes.putAll(localContractTypes)
 
         return try {
             module.onRegister()
@@ -141,6 +173,17 @@ class ModuleRegistry @Inject constructor(
 
     @Synchronized
     fun all(): List<ModuleRegistration> = registrations.values.toList()
+
+    private fun <T> immutableSet(values: Set<T>): Set<T> =
+        Collections.unmodifiableSet(LinkedHashSet(values))
+
+    private fun <K, V> immutableMap(values: Map<K, V>): Map<K, V> =
+        Collections.unmodifiableMap(LinkedHashMap(values))
+
+    private data class MessageContractKey(
+        val contractId: String,
+        val contractVersion: Int,
+    )
 
     private fun markFailed(
         moduleId: String,
