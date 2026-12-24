@@ -168,7 +168,7 @@ fun ModuleEntryPointHost(
             entryPoint = entryPoint,
             context = ModuleUiContext(
                 moduleId = registration.moduleId,
-                messageBus = messageBus.forModule(registration.moduleId),
+                messageBus = messageBus.forModule(endpoint),
                 dataStore = moduleDataService.forModule(endpoint),
                 settingsStore = moduleSettingsService.forModule(endpoint),
             ),
