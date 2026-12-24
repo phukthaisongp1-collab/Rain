@@ -186,6 +186,14 @@ class ModuleRegistry @Inject constructor(
         capabilityEndpoints[moduleId]?.ownerJob?.takeIf { it.isActive }
 
     @Synchronized
+    internal fun requireCurrentEndpoint(moduleId: String): ModuleCapabilityEndpoint {
+        val endpoint = capabilityEndpoints[moduleId]
+            ?: throw IllegalStateException("Module runtime capability is not active.")
+        requireCurrentModuleId(endpoint)
+        return endpoint
+    }
+
+    @Synchronized
     internal fun requireCurrentModuleId(endpoint: ModuleCapabilityEndpoint): String {
         val moduleId = endpoint.ownerModuleId
         val registration = registrations[moduleId]
