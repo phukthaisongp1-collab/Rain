@@ -431,6 +431,21 @@ class ModuleMessageBus @Inject constructor(
         }
     }
 
+    internal suspend fun onModuleStopped(moduleId: String) {
+        pendingLock.withLock {
+            val updated = pendingMessages.value.mapNotNull { item ->
+                val remaining = item.awaitingReceiverIds - moduleId
+                if (remaining.isEmpty()) null
+                else if (remaining == item.awaitingReceiverIds) item
+                else item.copy(awaitingReceiverIds = remaining)
+            }
+            if (updated != pendingMessages.value) {
+                pendingMessages.value = updated
+                signalPendingChange()
+            }
+        }
+    }
+
     private suspend fun acknowledge(messageId: Long, receiverModuleId: String) {
         pendingLock.withLock {
             val current = pendingMessages.value
@@ -533,6 +548,7 @@ class ModuleMessageEndpoint internal constructor(
         coroutineScope {
             val lifecycleWatcher = launch {
                 lifecycleJob.join()
+                bus.onModuleStopped(moduleId)
                 this@coroutineScope.cancel()
             }
             try {
