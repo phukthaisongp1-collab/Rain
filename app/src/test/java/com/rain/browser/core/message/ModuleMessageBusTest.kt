@@ -53,7 +53,7 @@ class ModuleMessageBusTest {
 
     @Test
     fun retainsReliableMessageWhenSubscriberThrowsDuringDelivery() = runBlocking {
-        val registry = registryWithReceivers()
+        val registry = registryWithReceivers(includeSecondReceiver = false)
         val bus = ModuleMessageBus(registry)
         val message = TestMessage("retry-after-failure")
 
@@ -72,7 +72,7 @@ class ModuleMessageBusTest {
 
     @Test
     fun retainsReliableMessageWhenSubscriberIsCancelledDuringDelivery() = runBlocking {
-        val registry = registryWithReceivers()
+        val registry = registryWithReceivers(includeSecondReceiver = false)
         val bus = ModuleMessageBus(registry)
         val message = TestMessage("retry-after-cancellation")
         val received = CompletableDeferred<TestMessage>()
