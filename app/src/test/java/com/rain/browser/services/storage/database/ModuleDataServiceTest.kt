@@ -1,22 +1,33 @@
 package com.rain.browser.services.storage.database
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import android.content.Context
+import com.rain.browser.core.module.FeatureModule
+import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.module.ModuleEntryPoint
+import com.rain.browser.core.module.ModuleMessage
+import com.rain.browser.core.module.ModuleRegistry
+import com.rain.browser.core.module.ModuleRequirements
+import com.rain.browser.core.module.ModuleRuntimeContext
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.reflect.KClass
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ModuleDataServiceTest {
     private lateinit var database: RainDatabase
+    private lateinit var registry: ModuleRegistry
     private lateinit var service: ModuleDataService
 
     @Before
@@ -25,7 +36,8 @@ class ModuleDataServiceTest {
         database = Room.inMemoryDatabaseBuilder(context, RainDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        service = ModuleDataService(database)
+        registry = ModuleRegistry(emptySet())
+        service = ModuleDataService(database, registry)
     }
 
     @After
@@ -35,8 +47,8 @@ class ModuleDataServiceTest {
 
     @Test
     fun recordsAreIsolatedByModuleId() = runBlocking {
-        val browser = service.forModule("browser")
-        val downloads = service.forModule("downloads")
+        val browser = service.forModule(startModule("browser"))
+        val downloads = service.forModule(startModule("downloads"))
 
         browser.put("theme", "dark")
 
@@ -46,8 +58,8 @@ class ModuleDataServiceTest {
 
     @Test
     fun removingRecordOnlyAffectsOwningModule() = runBlocking {
-        val browser = service.forModule("browser")
-        val downloads = service.forModule("downloads")
+        val browser = service.forModule(startModule("browser-remove"))
+        val downloads = service.forModule(startModule("downloads-remove"))
         browser.put("state", "active")
         downloads.put("state", "queued")
 
@@ -55,5 +67,43 @@ class ModuleDataServiceTest {
 
         assertNull(browser.get("state"))
         assertEquals("queued", downloads.get("state"))
+    }
+
+    @Test
+    fun rejectsDataAccessAfterOwningModuleStops() {
+        val endpoint = startModule("stopped-module")
+        assertTrue(registry.stop("stopped-module"))
+
+        assertThrows(IllegalStateException::class.java) {
+            service.forModule(endpoint)
+        }
+    }
+
+    private fun startModule(moduleId: String): ModuleCapabilityEndpoint {
+        val module = EndpointCapturingModule(moduleId)
+        assertEquals(
+            com.rain.browser.core.module.ModuleRegistrationResult.Registered,
+            registry.register(module),
+        )
+        assertTrue(registry.start(moduleId))
+        return requireNotNull(module.endpoint)
+    }
+
+    private class EndpointCapturingModule(
+        override val id: String,
+    ) : FeatureModule {
+        var endpoint: ModuleCapabilityEndpoint? = null
+            private set
+
+        override val nameResId = 0
+        override val iconResId = 0
+        override val entryPoints = emptyList<ModuleEntryPoint>()
+        override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
+        override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
+        override val requirements = ModuleRequirements()
+
+        override fun onStart(context: ModuleRuntimeContext) {
+            endpoint = context.capabilities
+        }
     }
 }
