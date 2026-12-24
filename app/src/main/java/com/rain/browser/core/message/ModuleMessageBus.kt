@@ -242,6 +242,7 @@ class ModuleMessageBus @Inject constructor(
                         serializedPayload,
                         receiverIds,
                         policy,
+                        expectedEndpoint,
                     )
                 ) {
                     PublishAttempt.PUBLISHED,
