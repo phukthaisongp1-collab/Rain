@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly ndk_version="27.2.12479018"
+readonly ndk_version="30.0.16248370"
 readonly ndk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?ANDROID_SDK_ROOT or ANDROID_HOME is required}}/ndk/${ndk_version}"
 readonly readelf="${ndk_root}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 readonly report="app/build/n6-device-test/singto-native-abi.txt"
