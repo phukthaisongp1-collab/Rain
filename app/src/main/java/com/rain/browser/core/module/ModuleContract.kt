@@ -41,8 +41,8 @@ data class ModuleMessageContract(
 )
 
 /**
- * Marker for message types declared by modules. Each type supplies a conservative payload size
- * and its own delivery policy so Core can enforce bounded retention without knowing module types.
+ * Marker for message types declared by modules. Feature-owned codecs define the payload schema;
+ * Core serializes the payload and derives its actual size before applying bounded delivery policy.
  */
 interface ModuleMessage {
     /** Stable message contract identity; never derived from a feature/module name. */
