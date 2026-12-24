@@ -32,6 +32,9 @@ import kotlin.reflect.KClass
 internal data class DemoMessage(
     val text: String,
 ) : ModuleMessage {
+    override val contractId: String = "rain.debug.demo-message"
+    override val contractVersion: Int = 1
+
     override val payloadSizeBytes: Int
         get() = text.toByteArray(Charsets.UTF_8).size
 
@@ -107,6 +110,8 @@ internal class DemoModuleA : FeatureModule {
                             MessagePublishResult.SenderUnavailable -> senderUnavailableText
                             MessagePublishResult.PayloadTooLarge -> messageTooLargeText
                             MessagePublishResult.Backpressure -> messageBackpressureText
+                            MessagePublishResult.InvalidContract,
+                            MessagePublishResult.ContractConflict -> messageContractInvalidText
                         }
                     }
                 },

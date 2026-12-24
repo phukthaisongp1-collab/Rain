@@ -29,6 +29,8 @@ sealed interface MessagePublishResult {
     data object PayloadTooLarge : MessagePublishResult
     data object PolicyMismatch : MessagePublishResult
     data object Backpressure : MessagePublishResult
+    data object InvalidContract : MessagePublishResult
+    data object ContractConflict : MessagePublishResult
 }
 
 /**
@@ -51,6 +53,8 @@ class ModuleMessageBus @Inject constructor(
     private val pendingLock = Mutex()
     private val activeSubscriptions = mutableSetOf<SubscriptionKey>()
     private val deliveryPoliciesByType = mutableMapOf<KClass<out ModuleMessage>, MessageDeliveryPolicy>()
+    private val contractByType = mutableMapOf<KClass<out ModuleMessage>, MessageContractKey>()
+    private val typeByContract = mutableMapOf<MessageContractKey, KClass<out ModuleMessage>>()
     private val nextMessageId = AtomicLong(0L)
 
     /** Monotonic time source; internal visibility permits deterministic expiry tests. */
@@ -74,6 +78,26 @@ class ModuleMessageBus @Inject constructor(
         if (message::class !in sender.module.outgoingMessageTypes) {
             return MessagePublishResult.MessageTypeNotDeclared
         }
+
+        if (message.contractId.isBlank() || message.contractVersion <= 0) {
+            return MessagePublishResult.InvalidContract
+        }
+        val contractKey = MessageContractKey(message.contractId, message.contractVersion)
+        val contractMatchesType = pendingLock.withLock {
+            val existingContract = contractByType[message::class]
+            val existingType = typeByContract[contractKey]
+            if (
+                (existingContract != null && existingContract != contractKey) ||
+                (existingType != null && existingType != message::class)
+            ) {
+                false
+            } else {
+                contractByType[message::class] = contractKey
+                typeByContract[contractKey] = message::class
+                true
+            }
+        }
+        if (!contractMatchesType) return MessagePublishResult.ContractConflict
 
         val policy = message.deliveryPolicy
         val payloadSizeBytes = message.payloadSizeBytes
@@ -355,7 +379,12 @@ class ModuleMessageBus @Inject constructor(
     ) {
         pendingMessages.value = pendingMessages.value + PendingMessage(
             id = nextMessageId.incrementAndGet(),
-            envelope = MessageEnvelope(senderModuleId, message),
+            envelope = MessageEnvelope(
+                originModuleId = senderModuleId,
+                contractId = message.contractId,
+                contractVersion = message.contractVersion,
+                message = message,
+            ),
             awaitingReceiverIds = receiverIds,
             payloadSizeBytes = payloadSizeBytes,
             expiresAtMillis = safeAdd(nowMillis, message.deliveryPolicy.ttlMillis),
@@ -450,8 +479,15 @@ class ModuleMessageBus @Inject constructor(
         val expiresAtMillis: Long,
     )
 
+    private data class MessageContractKey(
+        val contractId: String,
+        val contractVersion: Int,
+    )
+
     private data class MessageEnvelope(
-        val senderModuleId: String,
+        val originModuleId: String,
+        val contractId: String,
+        val contractVersion: Int,
         val message: ModuleMessage,
     )
 }

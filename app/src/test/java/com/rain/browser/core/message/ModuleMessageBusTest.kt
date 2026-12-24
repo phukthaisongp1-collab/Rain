@@ -327,6 +327,42 @@ class ModuleMessageBusTest {
     }
 
     @Test
+    fun rejectsBlankOrInvalidMessageContractIdentity() = runBlocking {
+        val bus = ModuleMessageBus(registryWithReceivers(includeSecondReceiver = false))
+        assertEquals(
+            MessagePublishResult.InvalidContract,
+            bus.publish("sender", TestMessage("invalid", contractId = "")),
+        )
+        assertEquals(
+            MessagePublishResult.InvalidContract,
+            bus.publish("sender", TestMessage("invalid", contractVersion = 0)),
+        )
+    }
+
+    @Test
+    fun rejectsTwoMessageTypesClaimingTheSameContractIdentity() = runBlocking {
+        val registry = ModuleRegistry(emptySet())
+        registry.register(
+            TestFeatureModule(
+                id = "sender",
+                outgoing = setOf(TestMessage::class, AlternateTestMessage::class),
+            ),
+        )
+        registry.register(
+            TestFeatureModule(
+                id = "receiver",
+                incoming = setOf(TestMessage::class, AlternateTestMessage::class),
+            ),
+        )
+        val bus = ModuleMessageBus(registry)
+        assertEquals(MessagePublishResult.Published, bus.publish("sender", TestMessage("first")))
+        assertEquals(
+            MessagePublishResult.ContractConflict,
+            bus.publish("sender", AlternateTestMessage("second")),
+        )
+    }
+
+    @Test
     fun messageEnvelopeContainsNoRequestHeaderFields() {
         val envelopeClass = Class.forName(
             "com.rain.browser.core.message.ModuleMessageBus\$MessageEnvelope",
@@ -335,7 +371,10 @@ class ModuleMessageBusTest {
             .filterNot { it.isSynthetic }
             .map { it.name }
             .toSet()
-        assertEquals(setOf("senderModuleId", "message"), fields)
+        assertEquals(
+            setOf("originModuleId", "contractId", "contractVersion", "message"),
+            fields,
+        )
         assertFalse(fields.any { it in FORBIDDEN_HEADER_FIELDS })
         assertTrue(TestMessage::class.java.declaredFields.none {
             it.name.lowercase() in FORBIDDEN_HEADER_FIELDS
@@ -373,9 +412,21 @@ class ModuleMessageBusTest {
     private data class TestMessage(
         val value: String,
         override val deliveryPolicy: MessageDeliveryPolicy = reliablePolicy(),
+        override val contractId: String = "rain.test.message",
+        override val contractVersion: Int = 1,
     ) : ModuleMessage {
         override val payloadSizeBytes: Int
             get() = value.toByteArray(Charsets.UTF_8).size
+    }
+
+    private data class AlternateTestMessage(
+        val value: String,
+    ) : ModuleMessage {
+        override val contractId: String = "rain.test.message"
+        override val contractVersion: Int = 1
+        override val payloadSizeBytes: Int
+            get() = value.toByteArray(Charsets.UTF_8).size
+        override val deliveryPolicy: MessageDeliveryPolicy = reliablePolicy()
     }
 
     private class TestFeatureModule(

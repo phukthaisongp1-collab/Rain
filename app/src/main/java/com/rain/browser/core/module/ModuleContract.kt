@@ -30,6 +30,12 @@ data class ModuleRequirements(
  * and its own delivery policy so Core can enforce bounded retention without knowing module types.
  */
 interface ModuleMessage {
+    /** Stable message contract identity; never derived from a feature/module name. */
+    val contractId: String
+
+    /** Positive contract version; incompatible changes require a new major contract version. */
+    val contractVersion: Int
+
     val payloadSizeBytes: Int
 
     /**
