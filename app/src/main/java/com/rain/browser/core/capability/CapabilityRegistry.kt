@@ -366,6 +366,13 @@ class CapabilityRegistry @Inject constructor() {
                     CapabilityRetryDisposition.AFTER_CONDITION,
                     "core.capability.caller_unavailable",
                 )
+                currentGeneration == null -> failure(
+                    call,
+                    registration.generation,
+                    CapabilityErrorCode.PROVIDER_UNAVAILABLE,
+                    CapabilityRetryDisposition.AFTER_CONDITION,
+                    "core.capability.provider_unavailable",
+                )
                 currentGeneration != registration.generation -> failure(
                     call,
                     registration.generation,
@@ -401,12 +408,16 @@ class CapabilityRegistry @Inject constructor() {
                     CapabilityRetryDisposition.NEVER,
                     "core.capability.canceled",
                 )
-                !callerLifecycleJob.isActive -> failure(
+                !callerLifecycleJob.isActive || !registration.ownerLifecycleJob.isActive -> failure(
                     call,
                     registration.generation,
                     CapabilityErrorCode.PROVIDER_UNAVAILABLE,
                     CapabilityRetryDisposition.AFTER_CONDITION,
-                    "core.capability.caller_unavailable",
+                    if (!callerLifecycleJob.isActive) {
+                        "core.capability.caller_unavailable"
+                    } else {
+                        "core.capability.provider_unavailable"
+                    },
                 )
                 else -> failure(
                     call,
