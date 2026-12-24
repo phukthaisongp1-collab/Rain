@@ -47,8 +47,8 @@ class CoreModuleBoundaryInstrumentationTest {
         assertTrue(registry.start(receiverModule.id))
 
         val bus = ModuleMessageBus(registry)
-        val sender = bus.forModule(senderModule.id)
-        val receiver = bus.forModule(receiverModule.id)
+        val sender = bus.forModule(registry.requireCurrentEndpoint(senderModule.id))
+        val receiver = bus.forModule(registry.requireCurrentEndpoint(receiverModule.id))
         val original = TestMessage("android-instrumentation")
         val received = async(start = CoroutineStart.UNDISPATCHED) {
             receiver.subscribe(TestMessage::class).first()
