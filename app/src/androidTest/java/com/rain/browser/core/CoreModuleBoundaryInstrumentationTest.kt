@@ -9,7 +9,7 @@ import com.rain.browser.core.message.MessageDeliveryPolicy
 import com.rain.browser.core.message.MessagePublishResult
 import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.FeatureModule
-import com.rain.browser.core.module.ModuleCapabilityEndpoint
+import com.rain.browser.core.capability.ModuleCapabilityEndpoint
 import com.rain.browser.core.module.ModuleEntryPoint
 import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleMessageContract
