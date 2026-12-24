@@ -88,9 +88,23 @@ class ModuleMessageBus @Inject constructor(
     }
 
     internal suspend fun publish(
-        senderModuleId: String,
+        endpoint: ModuleCapabilityEndpoint,
         message: ModuleMessage,
     ): MessagePublishResult {
+        val senderModuleId = runCatching {
+            moduleRegistry.requireCurrentModuleId(endpoint)
+        }.getOrElse { return MessagePublishResult.SenderUnavailable }
+        return publish(senderModuleId, message, endpoint)
+    }
+
+    internal suspend fun publish(
+        senderModuleId: String,
+        message: ModuleMessage,
+        expectedEndpoint: ModuleCapabilityEndpoint? = null,
+    ): MessagePublishResult {
+        if (expectedEndpoint != null && !isCurrentEndpoint(expectedEndpoint)) {
+            return MessagePublishResult.SenderUnavailable
+        }
         val sender = moduleRegistry.get(senderModuleId)
             ?: return MessagePublishResult.SenderNotRegistered
         if (!isAvailable(sender.isEnabled, sender.state)) {
@@ -158,6 +172,9 @@ class ModuleMessageBus @Inject constructor(
             .toSet()
 
         if (receiverIds.isEmpty()) {
+            if (expectedEndpoint != null && !isCurrentEndpoint(expectedEndpoint)) {
+                return MessagePublishResult.SenderUnavailable
+            }
             pendingLock.withLock { pruneExpiredAndUnavailableReceivers(clockMillis()) }
             return MessagePublishResult.Published
         }
@@ -170,6 +187,7 @@ class ModuleMessageBus @Inject constructor(
                     serializedPayload,
                     policy,
                     receiverIds,
+                    expectedEndpoint,
                 )
             ) {
                 PublishAttempt.PUBLISHED,
@@ -189,6 +207,7 @@ class ModuleMessageBus @Inject constructor(
                 serializedPayload,
                 receiverIds,
                 policy,
+                expectedEndpoint,
             )
 
             when (attempt) {
@@ -337,7 +356,11 @@ class ModuleMessageBus @Inject constructor(
         payload: SerializedModulePayload,
         policy: MessageDeliveryPolicy,
         receiverIds: Set<String>,
+        expectedEndpoint: ModuleCapabilityEndpoint?,
     ): PublishAttempt = pendingLock.withLock {
+        if (expectedEndpoint != null && !isCurrentEndpoint(expectedEndpoint)) {
+            return@withLock PublishAttempt.SENDER_UNAVAILABLE
+        }
         val sender = moduleRegistry.get(senderModuleId)
         when {
             sender == null -> PublishAttempt.SENDER_NOT_REGISTERED
@@ -367,7 +390,11 @@ class ModuleMessageBus @Inject constructor(
         payload: SerializedModulePayload,
         receiverIds: Set<String>,
         policy: MessageDeliveryPolicy,
+        expectedEndpoint: ModuleCapabilityEndpoint?,
     ): PublishAttempt = pendingLock.withLock {
+        if (expectedEndpoint != null && !isCurrentEndpoint(expectedEndpoint)) {
+            return@withLock PublishAttempt.SENDER_UNAVAILABLE
+        }
         val sender = moduleRegistry.get(senderModuleId)
         when {
             sender == null -> PublishAttempt.SENDER_NOT_REGISTERED
@@ -598,7 +625,7 @@ class ModuleMessageEndpoint internal constructor(
 
     suspend fun publish(message: ModuleMessage): MessagePublishResult {
         if (!lifecycleJob.isActive) return MessagePublishResult.SenderUnavailable
-        return bus.publish(moduleId, message)
+        return bus.publish(runtimeEndpoint, message)
     }
 
     fun <T : ModuleMessage> subscribe(messageType: KClass<T>): Flow<T> = flow {
