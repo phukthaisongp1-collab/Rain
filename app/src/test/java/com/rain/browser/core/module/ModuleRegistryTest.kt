@@ -110,6 +110,10 @@ class ModuleRegistryTest {
                         override val contractVersion = 1
                         override val requestType: KClass<String> = String::class
                         override val responseType: KClass<String> = String::class
+                        override val requestCodec = StringCodec
+                        override val responseCodec = StringCodec
+                        override val maxRequestPayloadBytes = 1024
+                        override val maxResponsePayloadBytes = 1024
                         override val supportedOperations = setOf("inspect")
                     }
                     override suspend fun invoke(
