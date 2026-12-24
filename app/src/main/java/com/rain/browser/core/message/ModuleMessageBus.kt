@@ -5,8 +5,8 @@ import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.core.serialization.CorePayloadSerializer
 import com.rain.browser.core.serialization.ModulePayloadCodec
-import com.rain.browser.core.serialization.PayloadSerializationResult
 import com.rain.browser.core.serialization.PayloadSerializationError
+import com.rain.browser.core.serialization.PayloadSerializationResult
 import com.rain.browser.core.serialization.SerializedModulePayload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
