@@ -266,3 +266,12 @@ B2 deliverables accepted:
 - HLS/manifest child enumeration is deferred and excluded from initial scope.
 
 **Implementation/runtime status: NOT STARTED / NOT PASSED.** This closeout does not authorize or claim Downloader source implementation, Browser-to-Downloader transport implementation, Android runtime tests, transfer/queue acceptance, or HLS support. Those activities belong to their mapped roadmap phases and must retain all existing quality/security gates. Numeric resource bounds remain engineering measurements, not unresolved Owner architecture decisions.
+
+ 
+## 12. Reverse Engineering study requirement for Downloader
+
+Downloader work must use the continuous comparative study method in `04_BROWSER.md §25`. For each Downloader Phase, inspect the relevant Firefox download architecture and the RAIN-Research implementation before design or changes. Required topics include download manager/service boundaries, queue/state persistence, candidate metadata, user confirmation, HTTP Range/ETag/resume behavior, pause/resume/retry/cancel, background lifecycle, staging, integrity validation, file ownership and failure recovery.
+
+RAIN-Research is the primary application-level reference for candidate detection/selection and its Downloader workflow; Firefox is a comparative reference for download service/manager lifecycle and platform integration. A feature absent from either archive must be recorded NOT FOUND / NOT VERIFIED. Do not infer that Firefox playback-session delegates perform general media-resource extraction.
+
+Every finding must include exact archive paths/classes/methods, observed behavior, limitations, comparison to this document, RAIN-specific decision, and test/acceptance impact. RAIN retains Downloader ownership of candidate aggregation, selection state, queue and transfer; Browser remains the source-observation provider; Core remains a thin contract hub. Do not copy decompiled code or weaken user confirmation, origin/security, file validation or protocol limits.
