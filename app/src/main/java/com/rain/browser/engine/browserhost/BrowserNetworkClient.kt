@@ -347,21 +347,27 @@ class BrowserNetworkClient private constructor(
 
         private val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)
 
-        private fun createSecureClient(): OkHttpClient {
-            val safeDns = object : Dns {
-                override fun lookup(hostname: String): List<InetAddress> {
-                    val addresses = try {
-                        InetAddress.getAllByName(hostname).toList()
-                    } catch (_: Exception) {
-                        throw UnknownHostException("Host resolution failed")
-                    }
-                    if (addresses.isEmpty() ||
-                        addresses.any { !BrowserNetworkPolicy.isPubliclyRoutable(it) }
-                    ) {
-                        throw UnknownHostException("Destination address is not permitted")
-                    }
-                    return addresses
+        internal fun createSafeDns(
+            resolver: (String) -> List<InetAddress>
+        ): Dns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val addresses = try {
+                    resolver(hostname)
+                } catch (_: Exception) {
+                    throw UnknownHostException("Host resolution failed")
                 }
+                if (addresses.isEmpty() ||
+                    addresses.any { !BrowserNetworkPolicy.isPubliclyRoutable(it) }
+                ) {
+                    throw UnknownHostException("Destination address is not permitted")
+                }
+                return addresses
+            }
+        }
+
+        private fun createSecureClient(): OkHttpClient {
+            val safeDns = createSafeDns { hostname ->
+                InetAddress.getAllByName(hostname).toList()
             }
 
             return OkHttpClient.Builder()
