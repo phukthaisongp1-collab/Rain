@@ -1,5 +1,6 @@
 package com.rain.browser.engine.browserhost
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -17,6 +18,7 @@ import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.net.InetAddress
 import java.net.UnknownHostException
 
@@ -255,6 +257,41 @@ class BrowserNetworkClientTest {
         val failure = withTimeout(2_000) { pending.await() }
         assertTrue(failure is BrowserNetworkException)
         assertEquals(BrowserNetworkFailure.CANCELLED, (failure as BrowserNetworkException).failure)
+    }
+
+    @Test
+    fun coroutineCancellationIsPropagatedAndCancelsUnderlyingNetworkCall() = runBlocking {
+        val requestEntered = CountDownLatch(1)
+        val releaseInterceptor = CountDownLatch(1)
+        val underlyingCallCancelled = AtomicBoolean(false)
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestEntered.countDown()
+                if (!releaseInterceptor.await(3, TimeUnit.SECONDS)) {
+                    throw IOException("test interceptor timed out")
+                }
+                if (chain.call().isCanceled()) {
+                    underlyingCallCancelled.set(true)
+                    throw IOException("call cancelled")
+                }
+                response(chain.request(), 200, "OK", null, "unexpected response")
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
+        val pending = async(Dispatchers.IO) {
+            broker.fetch(documentRequest("https://example.com/coroutine-cancel"))
+        }
+
+        assertTrue(requestEntered.await(2, TimeUnit.SECONDS))
+        pending.cancel()
+        releaseInterceptor.countDown()
+
+        val failure = withTimeout(2_000) {
+            runCatching { pending.await() }.exceptionOrNull()
+        }
+        assertTrue("Coroutine cancellation must remain cancellation", failure is CancellationException)
+        assertTrue("The underlying OkHttp call must be cancelled", underlyingCallCancelled.get())
     }
 
     @Test
