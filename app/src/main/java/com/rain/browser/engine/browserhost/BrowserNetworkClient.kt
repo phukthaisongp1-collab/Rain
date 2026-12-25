@@ -151,6 +151,12 @@ class BrowserNetworkClient(
             }
     }
 
+    fun cancelAll() {
+        activeCalls.entries.toList().forEach { entry ->
+            if (activeCalls.remove(entry.key, entry.value)) entry.value.cancel()
+        }
+    }
+
     private suspend fun executeHop(
         request: BrowserNetworkRequest,
         url: HttpUrl
