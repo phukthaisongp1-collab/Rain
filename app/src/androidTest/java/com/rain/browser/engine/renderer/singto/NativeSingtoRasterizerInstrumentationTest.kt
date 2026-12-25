@@ -192,10 +192,15 @@ class NativeSingtoRasterizerInstrumentationTest {
         val startedAt = SystemClock.elapsedRealtimeNanos()
         val cpuStartedAt = SystemClock.currentThreadTimeMillis()
         val memory = samplePeakMemory {
+            val fullFrameRect = RasterRect(0, 0, 4096, 2048)
+            val fullFrameDisplayList = DisplayList.Builder()
+                .fillRect(fullFrameRect, RgbaColor(20, 40, 60, 255))
+                .fillRect(fullFrameRect, RgbaColor(100, 120, 140, 128))
+                .build()
             frame = nativeRasterizer.rasterize(
                 width = 4096,
                 height = 2048,
-                displayList = DisplayList.Builder().build()
+                displayList = fullFrameDisplayList
             )
         }
         val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startedAt
@@ -203,7 +208,10 @@ class NativeSingtoRasterizerInstrumentationTest {
         val renderedFrame = frame ?: throw AssertionError("SINGTO did not return the maximum frame")
 
         assertEquals(32L * 1024L * 1024L, renderedFrame.byteLength)
-        assertArrayEquals(intArrayOf(0, 0, 0, 0), renderedFrame.pixelAt(4095, 2047))
+        val expectedPixel = intArrayOf(60, 80, 100, 255)
+        assertArrayEquals(expectedPixel, renderedFrame.pixelAt(0, 0))
+        assertArrayEquals(expectedPixel, renderedFrame.pixelAt(2048, 1024))
+        assertArrayEquals(expectedPixel, renderedFrame.pixelAt(4095, 2047))
         Log.i(
             "SingtoNativePerf",
             "size=4096x2048;path=native-max-frame;bytes=${renderedFrame.byteLength};elapsed_ns=$elapsedNanos;cpu_ms=$cpuMillis;java_heap_before_bytes=${memory.javaHeapBeforeBytes};sampled_peak_java_heap_bytes=${memory.sampledPeakJavaHeapBytes};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};sampled_peak_native_heap_bytes=${memory.sampledPeakNativeHeapBytes}"
