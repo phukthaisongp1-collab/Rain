@@ -1,0 +1,111 @@
+package com.rain.browser.engine.browserhost
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BrowserHostTest {
+    @Test
+    fun loadsDocumentAndSameOriginStylesheetWithoutRequestingScripts() = runBlocking {
+        val requestedPaths = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                requestedPaths += request.url.encodedPath
+                when (request.url.encodedPath) {
+                    "/index.html" -> response(
+                        request,
+                        200,
+                        "text/html; charset=utf-8",
+                        """
+                            <!doctype html>
+                            <html>
+                              <head>
+                                <link rel="stylesheet" href="/site.css">
+                                <script src="/app.js"></script>
+                              </head>
+                              <body><h1>RAIN B7</h1></body>
+                            </html>
+                        """.trimIndent()
+                    )
+                    "/site.css" -> response(
+                        request,
+                        200,
+                        "text/css; charset=utf-8",
+                        "body { color: #123456; }"
+                    )
+                    else -> response(request, 404, "text/plain", "not found")
+                }
+            }
+            .build()
+        val network = BrowserNetworkClient(client, allowTestTransport = true)
+        val host = BrowserHost(networkClient = network)
+        host.createTab("b7-host-test")
+
+        try {
+            val result = host.navigate("b7-host-test", "https://example.com/index.html")
+
+            assertTrue("Expected loaded document, got $result", result is BrowserHostNavigationResult.Loaded)
+            val loaded = result as BrowserHostNavigationResult.Loaded
+            assertEquals(BrowserNavigationPhase.COMMITTED, loaded.snapshot.phase)
+            assertTrue(loaded.document.getElementsByTagName("h1").isNotEmpty())
+            assertEquals(listOf("/index.html", "/site.css"), requestedPaths)
+            assertEquals(1, host.loadStylesheets("b7-host-test"))
+            assertEquals(listOf("/index.html", "/site.css", "/site.css"), requestedPaths)
+        } finally {
+            host.close()
+        }
+    }
+
+    @Test
+    fun rejectsCrossOriginStylesheetAndKeepsDocumentCommitted() = runBlocking {
+        val requestedUrls = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                requestedUrls += request.url.toString()
+                response(
+                    request,
+                    200,
+                    if (request.url.encodedPath.endsWith(".css")) "text/css" else "text/html",
+                    if (request.url.encodedPath.endsWith(".css")) "body { color: red; }"
+                    else """<html><head><link rel="stylesheet" href="https://cdn.example.net/site.css"></head><body><p>safe</p></body></html>"""
+                )
+            }
+            .build()
+        val host = BrowserHost(
+            networkClient = BrowserNetworkClient(client, allowTestTransport = true)
+        )
+        host.createTab("b7-origin-test")
+
+        try {
+            val result = host.navigate("b7-origin-test", "https://example.com/page")
+            assertTrue(result is BrowserHostNavigationResult.Loaded)
+            assertEquals(BrowserNavigationPhase.COMMITTED, host.navigationState("b7-origin-test")?.phase)
+            assertEquals(1, requestedUrls.size)
+            assertEquals("https://example.com/page", requestedUrls.single())
+        } finally {
+            host.close()
+        }
+    }
+
+    private fun response(
+        request: okhttp3.Request,
+        code: Int,
+        mimeType: String,
+        body: String
+    ): Response = Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(code)
+        .message(if (code in 200..299) "OK" else "Not Found")
+        .header("Content-Type", mimeType)
+        .body(body.toResponseBody(mimeType.toMediaType()))
+        .build()
+}
