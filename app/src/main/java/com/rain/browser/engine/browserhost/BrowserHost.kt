@@ -1,7 +1,6 @@
 package com.rain.browser.engine.browserhost
 
 import android.content.Context
-import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.B5LayoutEngine
 import com.rain.browser.engine.renderer.singto.B5LayoutResult
 import com.rain.browser.engine.renderer.singto.B5PageRenderer
