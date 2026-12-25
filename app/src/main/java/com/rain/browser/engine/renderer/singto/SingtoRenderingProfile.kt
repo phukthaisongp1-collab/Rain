@@ -1,6 +1,8 @@
 package com.rain.browser.engine.renderer.singto
 
 import com.rain.browser.BuildConfig
+import com.rain.browser.engine.renderer.RendererFrameEnvelope
+import com.rain.browser.engine.renderer.RendererProtocol
 
 /**
  * Versioned contract for the first production SINGTO rendering profile.
@@ -19,10 +21,10 @@ object SingtoRenderingProfile {
     const val COLOR_SPACE = "sRGB"
     const val COMPOSITING = "source-over"
 
-    const val MAX_FRAME_DIMENSION = 4096
-    const val MAX_FRAME_BYTES = 32L * 1024L * 1024L
+    const val MAX_FRAME_DIMENSION = RendererFrameEnvelope.MAX_FRAME_DIMENSION
+    const val MAX_FRAME_BYTES = RendererFrameEnvelope.MAX_FRAME_BYTES
     const val MAX_DISPLAY_LIST_COMMANDS = DisplayList.MAX_COMMANDS
-    const val MAX_DISPLAY_LIST_PAYLOAD_BYTES = 64 * 1024
+    const val MAX_DISPLAY_LIST_PAYLOAD_BYTES = RendererProtocol.MAX_PAYLOAD_BYTES
 
     val supportedGeometryOperations: Set<String> = setOf(
         "solid-rectangle",
