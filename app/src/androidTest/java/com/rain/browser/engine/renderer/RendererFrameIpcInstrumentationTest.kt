@@ -40,6 +40,7 @@ class RendererFrameIpcInstrumentationTest {
         val ready = CountDownLatch(1)
         val frameReady = CountDownLatch(1)
         val frameBytes = LinkedBlockingQueue<ByteArray>()
+        val readTimings = LinkedBlockingQueue<PfdReadTiming>()
         val failures = LinkedBlockingQueue<String>()
 
         val displayList = DisplayList.Builder()
@@ -263,23 +264,11 @@ class RendererFrameIpcInstrumentationTest {
 
                 override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
                     val callbackAt = SystemClock.elapsedRealtimeNanos()
-                    if (BuildConfig.RAIN_IPC_DIAGNOSTICS) {
-                        Log.d(
-                            DIAGNOSTIC_TAG,
-                            "client_frame_callback requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${frame.byteLength}"
-                        )
-                    }
                     readerExecutor.execute {
                         val readStartedAt = SystemClock.elapsedRealtimeNanos()
                         var readCompletedAt = readStartedAt
                         var readCalls = 0
                         var payload: ByteArray? = null
-                        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) {
-                            Log.d(
-                                DIAGNOSTIC_TAG,
-                                "client_pfd_read_start requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} callback_delay_ns=${readStartedAt - callbackAt}"
-                            )
-                        }
                         try {
                             val bytes = ByteArray(frame.byteLength.toInt())
                             frame.openInputStream().use { input ->
@@ -310,23 +299,25 @@ class RendererFrameIpcInstrumentationTest {
                         } finally {
                             frame.close()
                         }
-                        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) {
-                            Log.d(
-                                DIAGNOSTIC_TAG,
-                                "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} callback_delay_ns=${readStartedAt - callbackAt} read_elapsed_ns=${readCompletedAt - readStartedAt} read_calls=$readCalls byteLength=${frame.byteLength}"
+                        readTimings.offer(
+                            PfdReadTiming(
+                                callbackDelayNanos = readStartedAt - callbackAt,
+                                readElapsedNanos = readCompletedAt - readStartedAt,
+                                readCalls = readCalls
                             )
-                        }
+                        )
                         payload?.let(frameBytes::offer)
                     }
                 }
             }
         )
 
-        instrumentation.runOnMainSync {
-            assertTrue(supervisor.bind())
-        }
         try {
+            instrumentation.runOnMainSync {
+                assertTrue(supervisor.bind())
+            }
             assertTrue("Renderer handshake timed out", ready.await(10, TimeUnit.SECONDS))
+            val timingSamples = ArrayList<PfdReadTiming>(PFD_BENCHMARK_ITERATIONS)
             val samples = LongArray(PFD_BENCHMARK_ITERATIONS) {
                 val startedAt = SystemClock.elapsedRealtimeNanos()
                 instrumentation.runOnMainSync {
@@ -335,6 +326,9 @@ class RendererFrameIpcInstrumentationTest {
                 val actual = frameBytes.poll(15, TimeUnit.SECONDS)
                     ?: throw AssertionError("Native 512x512 PFD frame timed out")
                 val elapsedNanos = SystemClock.elapsedRealtimeNanos() - startedAt
+                val readTiming = readTimings.poll(5, TimeUnit.SECONDS)
+                    ?: throw AssertionError("PFD reader timing was not recorded")
+                timingSamples += readTiming
                 assertArrayEquals(expected, actual)
                 elapsedNanos
             }.sorted()
@@ -346,6 +340,15 @@ class RendererFrameIpcInstrumentationTest {
             Log.i(
                 "SingtoNativePerf",
                 "size=512x512;path=messenger-pfd;commands=5;iterations=${samples.size};p50_ns=${samples[24]};p95_ns=${samples[47]};throughput_fps=$throughputLabel;read_buffer_bytes=$PFD_READ_BUFFER_BYTES"
+            )
+            val callbackDelaySamples = timingSamples.map { it.callbackDelayNanos }.sorted()
+            val readElapsedSamples = timingSamples.map { it.readElapsedNanos }.sorted()
+            val readCallSamples = timingSamples.map { it.readCalls }.sorted()
+            val p50Index = PFD_BENCHMARK_ITERATIONS / 2 - 1
+            val p95Index = PFD_BENCHMARK_ITERATIONS * 95 / 100 - 1
+            Log.i(
+                "SingtoNativePerf",
+                "size=512x512;path=messenger-pfd-reader;iterations=${timingSamples.size};callback_delay_p50_ns=${callbackDelaySamples[p50Index]};callback_delay_p95_ns=${callbackDelaySamples[p95Index]};read_elapsed_p50_ns=${readElapsedSamples[p50Index]};read_elapsed_p95_ns=${readElapsedSamples[p95Index]};read_calls_p50=${readCallSamples[p50Index]};read_calls_p95=${readCallSamples[p95Index]}"
             )
         } finally {
             instrumentation.runOnMainSync {
@@ -530,6 +533,12 @@ class RendererFrameIpcInstrumentationTest {
         }
         return frames.poll()
     }
+
+    private data class PfdReadTiming(
+        val callbackDelayNanos: Long,
+        val readElapsedNanos: Long,
+        val readCalls: Int
+    )
 
     private data class FrameSnapshot(
         val width: Int,

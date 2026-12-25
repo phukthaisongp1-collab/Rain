@@ -2,20 +2,39 @@
 set -uo pipefail
 
 mkdir -p app/build/n6-device-test/diagnostic-results
-adb logcat -c
+performance_gate_status=0
+baseline_instrumentation_status=0
 
+# Keep Log.d IPC diagnostics out of the performance measurement path.
+adb logcat -c
+./gradlew --no-daemon --stacktrace \
+  -PrainTestBuildType=n6Diagnostic \
+  -PrainIpcDiagnostics=false \
+  -PrainIpcReleaseDelayMs=0 \
+  :app:connectedN6DiagnosticAndroidTest \
+  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsNative512FrameThroughMessengerAndPfd,com.rain.browser.engine.renderer.singto.NativeSingtoRasterizerInstrumentationTest"
+performance_instrumentation_status=$?
+cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
+  app/build/n6-device-test/diagnostic-results/performance-suite
+if [[ "$performance_instrumentation_status" -ne 0 ]]; then
+  baseline_instrumentation_status=1
+fi
+adb logcat -d -s SingtoNativePerf:I > app/build/n6-device-test/singto-native-perf.log
+
+# Run lifecycle, descriptor and IPC diagnostics separately with logging enabled.
+adb logcat -c
 ./gradlew --no-daemon --stacktrace \
   -PrainTestBuildType=n6Diagnostic \
   -PrainIpcDiagnostics=true \
   -PrainIpcReleaseDelayMs=0 \
   :app:connectedN6DiagnosticAndroidTest \
-  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsNativeRasterizedPixelsThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsNative512FrameThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererCancellationInstrumentationTest,com.rain.browser.engine.renderer.RendererProcessDeathInstrumentationTest,com.rain.browser.engine.renderer.RendererDescriptorLeakInstrumentationTest,com.rain.browser.engine.renderer.singto.NativeSingtoRasterizerInstrumentationTest"
-baseline_instrumentation_status=$?
-performance_gate_status=0
+  "-Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.engine.renderer.RasterFramePfdTransportInstrumentationTest,com.rain.browser.engine.renderer.RendererFrameIpcInstrumentationTest#isolatedRendererReturnsNativeRasterizedPixelsThroughMessengerAndPfd,com.rain.browser.engine.renderer.RendererCancellationInstrumentationTest,com.rain.browser.engine.renderer.RendererProcessDeathInstrumentationTest,com.rain.browser.engine.renderer.RendererDescriptorLeakInstrumentationTest"
+diagnostic_instrumentation_status=$?
 cp -R app/build/outputs/androidTest-results/connected/n6Diagnostic \
   app/build/n6-device-test/diagnostic-results/baseline-suite
-
-adb logcat -d -s SingtoNativePerf:I > app/build/n6-device-test/singto-native-perf.log
+if [[ "$diagnostic_instrumentation_status" -ne 0 ]]; then
+  baseline_instrumentation_status=1
+fi
 
 native_perf_line=$(grep -E 'size=512x512;commands=5;iterations=50;p50_ns=[0-9]+;p95_ns=[0-9]+;.*budget_p95_ns=50000000' app/build/n6-device-test/singto-native-perf.log | tail -n 1 || true)
 native_perf_p50_ns=$(sed -n 's/.*;p50_ns=\([0-9][0-9]*\);p95_ns=.*/\1/p' <<< "$native_perf_line")
@@ -123,8 +142,8 @@ if [[ "$delay_frame_busy" -ne 30 || "$delay_releases" -ne 30 ]]; then
   delay_experiment_status=1
 fi
 
-printf 'baseline_instrumentation_exit=%s\nperformance_gate_exit=%s\nbaseline_resize_30_cycles_exit=%s\nbaseline_client_sends=%s\nbaseline_pfd_reads=%s\nbaseline_frame_busy=%s\nbaseline_render_releases=%s\ndelay_experiment_30_runs_exit=%s\ndelay_frame_busy=%s\ndelay_render_releases=%s\n' \
-  "$baseline_instrumentation_status" "$performance_gate_status" "$baseline_resize_status" "$baseline_client_sends" \
+printf 'baseline_instrumentation_exit=%s\nperformance_instrumentation_exit=%s\ndiagnostic_instrumentation_exit=%s\nperformance_gate_exit=%s\nbaseline_resize_30_cycles_exit=%s\nbaseline_client_sends=%s\nbaseline_pfd_reads=%s\nbaseline_frame_busy=%s\nbaseline_render_releases=%s\ndelay_experiment_30_runs_exit=%s\ndelay_frame_busy=%s\ndelay_render_releases=%s\n' \
+  "$baseline_instrumentation_status" "$performance_instrumentation_status" "$diagnostic_instrumentation_status" "$performance_gate_status" "$baseline_resize_status" "$baseline_client_sends" \
   "$baseline_frame_reads" "$baseline_frame_busy" "$baseline_releases" \
   "$delay_experiment_status" "$delay_frame_busy" "$delay_releases" \
   > app/build/n6-device-test/rain-ipc-diag-status.txt
