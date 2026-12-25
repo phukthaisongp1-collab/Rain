@@ -312,6 +312,47 @@ class NativeSingtoRasterizerInstrumentationTest {
             "SingtoNativePerf",
             "size=1080x1920;path=b5-android-text;commands=1;text_lines=16;iterations=50;p50_ns=${samples[24]};p95_ns=${samples[47]};throughput_fps=$throughputLabel;cpu_total_ms=$cpuTotalMillis;java_heap_before_bytes=${memory.javaHeapBeforeBytes};sampled_peak_java_heap_bytes=${memory.sampledPeakJavaHeapBytes};native_heap_before_bytes=${memory.nativeHeapBeforeBytes};sampled_peak_native_heap_bytes=${memory.sampledPeakNativeHeapBytes}"
         )
+
+        // Diagnostic-only stage timings isolate display-list creation, native geometry and text composition.
+        val displayListSamples = LongArray(50) {
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            layout.toDisplayList()
+            SystemClock.elapsedRealtimeNanos() - startedAt
+        }.sorted()
+        val displayListP95 = displayListSamples[47]
+
+        val displayList = layout.toDisplayList()
+        repeat(5) {
+            nativeRasterizer.rasterize(viewport.width, viewport.height, displayList)
+        }
+        val geometrySamples = LongArray(20) {
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            nativeRasterizer.rasterize(viewport.width, viewport.height, displayList)
+            SystemClock.elapsedRealtimeNanos() - startedAt
+        }.sorted()
+
+        val overlayBaseFrame = nativeRasterizer.rasterize(viewport.width, viewport.height, displayList)
+        repeat(5) {
+            pageRenderer.compositeTextOverlay(layout, overlayBaseFrame)
+        }
+        val overlaySamples = LongArray(20) {
+            val startedAt = SystemClock.elapsedRealtimeNanos()
+            pageRenderer.compositeTextOverlay(layout, overlayBaseFrame)
+            SystemClock.elapsedRealtimeNanos() - startedAt
+        }.sorted()
+
+        Log.i(
+            "SingtoNativePerf",
+            "size=1080x1920;path=b5-stage-display-list;iterations=50;p50_ns=${displayListSamples[24]};p95_ns=$displayListP95"
+        )
+        Log.i(
+            "SingtoNativePerf",
+            "size=1080x1920;path=b5-stage-native-geometry;iterations=20;p50_ns=${geometrySamples[10]};p95_ns=${geometrySamples[18]}"
+        )
+        Log.i(
+            "SingtoNativePerf",
+            "size=1080x1920;path=b5-stage-text-overlay;iterations=20;p50_ns=${overlaySamples[10]};p95_ns=${overlaySamples[18]}"
+        )
     }
 
 
