@@ -39,6 +39,9 @@ class RendererProcessException(message: String) : IOException(message)
 class RendererProcessClient(context: Context) : AutoCloseable {
     companion object {
         private const val CANCEL_ACK_TIMEOUT_MS = 10_000L
+        private const val CONNECT_TIMEOUT_MS = 10_000L
+        private const val FRAME_RESPONSE_TIMEOUT_MS = 20_000L
+        private const val FRAME_READ_TIMEOUT_MS = 15_000L
     }
     private val appContext = context.applicationContext
     private val lock = Any()
@@ -103,15 +106,23 @@ class RendererProcessClient(context: Context) : AutoCloseable {
         height: Int,
         displayList: DisplayList
     ): RasterFrame = renderMutex.withLock {
-        ensureConnected()
-        awaitPendingCancellation()
-        val correlationId = UUID.randomUUID().toString()
-        val payload = RendererDisplayListCodec.encode(width, height, displayList)
-        val frame = requestFrame(correlationId, payload)
         try {
-            withContext(Dispatchers.IO) { readFrame(frame) }
-        } finally {
-            frame.close()
+            withTimeout(CONNECT_TIMEOUT_MS) { ensureConnected() }
+            awaitPendingCancellation()
+            val correlationId = UUID.randomUUID().toString()
+            val payload = RendererDisplayListCodec.encode(width, height, displayList)
+            val frame = withTimeout(FRAME_RESPONSE_TIMEOUT_MS) {
+                requestFrame(correlationId, payload)
+            }
+            try {
+                withTimeout(FRAME_READ_TIMEOUT_MS) {
+                    withContext(Dispatchers.IO) { readFrame(frame) }
+                }
+            } finally {
+                frame.close()
+            }
+        } catch (_: TimeoutCancellationException) {
+            throw RendererProcessException("Renderer operation timed out")
         }
     }
 
