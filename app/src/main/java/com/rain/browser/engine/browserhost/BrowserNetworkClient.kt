@@ -213,11 +213,11 @@ class BrowserNetworkClient private constructor(
                 continuation.invokeOnCancellation {
                     call.cancel()
                     responseRef.getAndSet(null)?.close()
-                    activeCalls.remove(key, call)
+                    removeActiveCall(key, call)
                 }
                 call.enqueue(object : Callback {
                     override fun onFailure(call: Call, error: IOException) {
-                        activeCalls.remove(key, call)
+                        removeActiveCall(key, call)
                         if (continuation.isActive) {
                             continuation.resumeWithException(
                                 BrowserNetworkException(
@@ -244,10 +244,10 @@ class BrowserNetworkClient private constructor(
             }
             ActiveResponse(response, call, key)
         } catch (error: BrowserNetworkException) {
-            activeCalls.remove(key, call)
+            removeActiveCall(key, call)
             throw error
         } catch (_: Exception) {
-            activeCalls.remove(key, call)
+            removeActiveCall(key, call)
             throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
         }
     }
