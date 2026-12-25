@@ -40,7 +40,6 @@ class RendererFrameIpcInstrumentationTest {
         val ready = CountDownLatch(1)
         val frameReady = CountDownLatch(1)
         val frameBytes = LinkedBlockingQueue<ByteArray>()
-        val readTimings = LinkedBlockingQueue<PfdReadTiming>()
         val failures = LinkedBlockingQueue<String>()
 
         val displayList = DisplayList.Builder()
@@ -227,6 +226,7 @@ class RendererFrameIpcInstrumentationTest {
         val context = instrumentation.targetContext
         val ready = CountDownLatch(1)
         val frameBytes = LinkedBlockingQueue<ByteArray>()
+        val readTimings = LinkedBlockingQueue<PfdReadTiming>()
         val failures = LinkedBlockingQueue<String>()
         val readerExecutor = ThreadPoolExecutor(
             1,
