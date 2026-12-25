@@ -10,6 +10,28 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrowserHostNetworkAcceptanceTest {
+
+    @Test
+    fun opensPlainHttpDocumentWithHostNetworkPolicy() = runBlocking {
+        val host = BrowserHost()
+        host.createTab("b7-http-acceptance")
+        try {
+            val result = host.navigate(
+                "b7-http-acceptance",
+                "http://http.badssl.com/"
+            )
+            assertTrue(
+                "Expected an HTTP document, received $result",
+                result is BrowserHostNavigationResult.Loaded
+            )
+            val loaded = result as BrowserHostNavigationResult.Loaded
+            assertEquals(BrowserNavigationPhase.COMMITTED, loaded.snapshot.phase)
+            assertTrue(loaded.response.statusCode in 200..299)
+        } finally {
+            host.close()
+        }
+    }
+
     @Test
     fun opensHttpsDocumentAndBuildsB5LayoutWithoutJavaScript() = runBlocking {
         val host = BrowserHost()
