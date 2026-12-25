@@ -180,8 +180,8 @@ class BrowserHost(
         val documentUrl = snapshot.currentUrl?.toHttpUrlOrNull()
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) return 0
-        val sessionEntry = synchronized(lock) { platformSessions[tabId] }
-        if (sessionEntry?.documentGeneration != snapshot.documentGeneration) return 0
+        val sessionEntry = synchronized(lock) { platformSessions[tabId] } ?: return 0
+        if (sessionEntry.documentGeneration != snapshot.documentGeneration) return 0
         val document = sessionEntry.session.document
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
 
@@ -397,8 +397,8 @@ class BrowserHost(
             } else {
                 val installed = synchronized(lock) {
                     val current = navigationController.get(command.tabId)
-                    if (closed ||
-                        current?.documentGeneration != command.documentGeneration ||
+                    if (closed || current == null ||
+                        current.documentGeneration != command.documentGeneration ||
                         current.phase != BrowserNavigationPhase.COMMITTED
                     ) {
                         false
