@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.Locale
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -226,6 +227,19 @@ class RendererFrameIpcInstrumentationTest {
         val ready = CountDownLatch(1)
         val frameBytes = LinkedBlockingQueue<ByteArray>()
         val failures = LinkedBlockingQueue<String>()
+        val readerExecutor = ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.MILLISECONDS,
+            LinkedBlockingQueue<Runnable>()
+        ) { task ->
+            Thread(task, "singto-native-512-pfd-reader").apply {
+                isDaemon = true
+            }
+        }.apply {
+            prestartCoreThread()
+        }
         val displayList = DisplayList.Builder()
             .fillRect(RasterRect(0, 0, 512, 512), RgbaColor(20, 40, 60))
             .fillRect(RasterRect(32, 32, 480, 480), RgbaColor(90, 100, 110, 128))
@@ -248,8 +262,24 @@ class RendererFrameIpcInstrumentationTest {
                 }
 
                 override fun onFrame(requestId: String, frame: RendererFrameEnvelope) {
-                    Thread({
+                    val callbackAt = SystemClock.elapsedRealtimeNanos()
+                    if (BuildConfig.RAIN_IPC_DIAGNOSTICS) {
+                        Log.d(
+                            DIAGNOSTIC_TAG,
+                            "client_frame_callback requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} byteLength=${frame.byteLength}"
+                        )
+                    }
+                    readerExecutor.execute {
+                        val readStartedAt = SystemClock.elapsedRealtimeNanos()
+                        var readCompletedAt = readStartedAt
+                        var readCalls = 0
                         var payload: ByteArray? = null
+                        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) {
+                            Log.d(
+                                DIAGNOSTIC_TAG,
+                                "client_pfd_read_start requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} callback_delay_ns=${readStartedAt - callbackAt}"
+                            )
+                        }
                         try {
                             val bytes = ByteArray(frame.byteLength.toInt())
                             frame.openInputStream().use { input ->
@@ -260,6 +290,7 @@ class RendererFrameIpcInstrumentationTest {
                                         offset,
                                         minOf(PFD_READ_BUFFER_BYTES, bytes.size - offset)
                                     )
+                                    readCalls += 1
                                     if (count < 0) break
                                     offset += count
                                 }
@@ -269,17 +300,23 @@ class RendererFrameIpcInstrumentationTest {
                                 check(input.read() == -1) {
                                     "PFD frame exceeded its declared byte length"
                                 }
+                                readCalls += 1
                             }
+                            readCompletedAt = SystemClock.elapsedRealtimeNanos()
                             payload = bytes
                         } catch (error: Exception) {
+                            readCompletedAt = SystemClock.elapsedRealtimeNanos()
                             failures.offer(error.javaClass.simpleName + ":" + error.message)
                         } finally {
                             frame.close()
                         }
+                        if (BuildConfig.RAIN_IPC_DIAGNOSTICS) {
+                            Log.d(
+                                DIAGNOSTIC_TAG,
+                                "client_pfd_read_complete requestId=$requestId sequence=${frame.sequence} generation=${frame.rendererGeneration} callback_delay_ns=${readStartedAt - callbackAt} read_elapsed_ns=${readCompletedAt - readStartedAt} read_calls=$readCalls byteLength=${frame.byteLength}"
+                            )
+                        }
                         payload?.let(frameBytes::offer)
-                    }, "singto-native-512-pfd-reader").apply {
-                        isDaemon = true
-                        start()
                     }
                 }
             }
@@ -313,6 +350,12 @@ class RendererFrameIpcInstrumentationTest {
         } finally {
             instrumentation.runOnMainSync {
                 supervisor.close()
+            }
+            readerExecutor.shutdownNow()
+            try {
+                readerExecutor.awaitTermination(5, TimeUnit.SECONDS)
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
             }
         }
     }
