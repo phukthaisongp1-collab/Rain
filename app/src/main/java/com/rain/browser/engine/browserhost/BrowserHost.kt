@@ -243,5 +243,6 @@ class BrowserHost(
             platformSessions.values.toList().also { platformSessions.clear() }
         }
         sessions.forEach { it.close() }
+        networkClient.cancelAll()
     }
 }
