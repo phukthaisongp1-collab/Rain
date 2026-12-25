@@ -83,10 +83,15 @@ class BrowserHost(
 
     fun stop(tabId: String): Boolean {
         checkOpen()
-        val cancelledGeneration = navigationController.stop(tabId) ?: return false
-        networkClient.cancelDocument(tabId, cancelledGeneration)
-        closePlatformSession(tabId)
-        return true
+        val current = navigationController.get(tabId) ?: return false
+        val cancelledGeneration = navigationController.stop(tabId)
+        if (cancelledGeneration != null) {
+            networkClient.cancelDocument(tabId, cancelledGeneration)
+            closePlatformSession(tabId)
+            return true
+        }
+        // A committed document may still be loading permitted subresources.
+        return networkClient.cancelDocument(tabId, current.documentGeneration)
     }
 
     suspend fun loadSubresource(
