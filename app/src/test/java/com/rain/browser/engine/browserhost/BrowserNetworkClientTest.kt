@@ -28,6 +28,7 @@ class BrowserNetworkClientTest {
             }
             .build()
         val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
 
         val result = broker.fetch(documentRequest("https://example.com/start"))
 
@@ -59,6 +60,7 @@ class BrowserNetworkClientTest {
             }
             .build()
         val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
 
         val failure = try {
             broker.fetch(documentRequest("https://example.com/start"))
@@ -81,6 +83,7 @@ class BrowserNetworkClientTest {
             }
             .build()
         val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
 
         val crossOriginFailure = try {
             broker.fetch(
@@ -132,6 +135,7 @@ class BrowserNetworkClientTest {
             }
             .build()
         val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
 
         val failure = try {
             broker.fetch(documentRequest("https://example.com/large"))
@@ -153,6 +157,7 @@ class BrowserNetworkClientTest {
             }
             .build()
         val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
         broker.cancelDocument("tab-1", 1)
 
         val failure = try {
@@ -179,6 +184,7 @@ class BrowserNetworkClientTest {
             }
             .build()
         val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
         val request = documentRequest("https://example.com/page")
 
         val result = broker.fetch(request)
