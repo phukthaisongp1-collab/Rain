@@ -1,6 +1,7 @@
 #include <jni.h>
 
 #include <stddef.h>
+#include <string.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -209,9 +210,73 @@ void fillRect(
     }
 }
 
+bool renderFullFrameFillSequence(
+    const uint8_t* payload,
+    size_t payload_length,
+    int32_t width,
+    int32_t height,
+    int32_t command_count,
+    uint8_t* pixels
+) {
+    if (command_count <= 0) return false;
+
+    Reader reader(payload, payload_length);
+    int32_t payload_width = 0;
+    int32_t payload_height = 0;
+    int32_t payload_command_count = 0;
+    if (!readHeader(&reader, &payload_width, &payload_height, &payload_command_count) ||
+        payload_width != width || payload_height != height ||
+        payload_command_count != command_count) {
+        return false;
+    }
+
+    const Rect full_frame{0, 0, width, height};
+    uint8_t final_pixel[kBytesPerPixel] = {0U, 0U, 0U, 0U};
+    for (int32_t index = 0; index < command_count; ++index) {
+        int32_t command_type = 0;
+        Rect rect{};
+        int32_t red = 0;
+        int32_t green = 0;
+        int32_t blue = 0;
+        int32_t alpha = 0;
+        if (!reader.readInt32(&command_type) || command_type != kCommandFillRect ||
+            !reader.readRect(&rect) ||
+            rect.left != full_frame.left || rect.top != full_frame.top ||
+            rect.right != full_frame.right || rect.bottom != full_frame.bottom ||
+            !readColor(&reader, &red, &green, &blue, &alpha)) {
+            return false;
+        }
+
+        const int32_t inverse_alpha = 255 - alpha;
+        final_pixel[0] = composite(premultiply(red, alpha), final_pixel[0], inverse_alpha);
+        final_pixel[1] = composite(premultiply(green, alpha), final_pixel[1], inverse_alpha);
+        final_pixel[2] = composite(premultiply(blue, alpha), final_pixel[2], inverse_alpha);
+        final_pixel[3] = composite(static_cast<uint8_t>(alpha), final_pixel[3], inverse_alpha);
+    }
+    if (reader.hasRemaining()) return false;
+
+    // Build one bounded scanline and replicate it with the platform's optimized memcpy.
+    // This preserves the exact per-pixel source-over result while avoiding a full-frame
+    // read/modify/write pass for every full-frame fill command.
+    uint8_t row[static_cast<size_t>(kMaxDimension) * kBytesPerPixel];
+    const size_t stride = static_cast<size_t>(width) * kBytesPerPixel;
+    for (int32_t x = 0; x < width; ++x) {
+        memcpy(row + static_cast<size_t>(x) * kBytesPerPixel, final_pixel, kBytesPerPixel);
+    }
+    for (int32_t y = 0; y < height; ++y) {
+        memcpy(pixels + static_cast<size_t>(y) * stride, row, stride);
+    }
+    return true;
+}
+
 bool renderCommands(const uint8_t* payload, size_t payload_length,
                     int32_t width, int32_t height, int32_t command_count,
                     uint8_t* pixels) {
+    if (renderFullFrameFillSequence(
+            payload, payload_length, width, height, command_count, pixels)) {
+        return true;
+    }
+
     Reader reader(payload, payload_length);
     int32_t ignored_width = 0;
     int32_t ignored_height = 0;
