@@ -12,6 +12,7 @@ import com.rain.browser.engine.webplatform.ResourceRequest
 import com.rain.browser.engine.webplatform.ResourceRequestValidator
 import com.rain.browser.engine.webplatform.ResourceResponse
 import com.rain.browser.engine.webplatform.ResourceResponseValidator
+import com.rain.browser.engine.webplatform.ResourceValidationError
 import com.rain.browser.engine.webplatform.WebPlatformSession
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -41,7 +42,7 @@ sealed class BrowserHostNavigationResult {
  * receives bounded response text and never receives a socket, request headers, or credentials.
  * JavaScript and active resource execution remain disabled.
  */
-class BrowserHost(
+class BrowserHost internal constructor(
     private val networkClient: BrowserNetworkClient = BrowserNetworkClient(),
     private val navigationController: BrowserNavigationController = BrowserNavigationController(),
     private val rendererClient: BrowserRendererBridge? = null
@@ -148,7 +149,46 @@ class BrowserHost(
         if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) {
             throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
         }
-        return networkClient.fetch(
+        if (kind == BrowserResourceKind.DOCUMENT ||
+            kind == BrowserResourceKind.SCRIPT ||
+            kind == BrowserResourceKind.OTHER
+        ) {
+            throw BrowserNetworkException(BrowserNetworkFailure.UNSUPPORTED_RESOURCE)
+        }
+
+        val (contractKind, accept) = when (kind) {
+            BrowserResourceKind.STYLESHEET -> WebResourceKind.STYLESHEET to "text/css"
+            BrowserResourceKind.IMAGE ->
+                WebResourceKind.IMAGE to "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8"
+            BrowserResourceKind.FONT ->
+                WebResourceKind.FONT to "font/woff2,font/woff,font/ttf,application/font-woff;q=0.9"
+            BrowserResourceKind.MEDIA -> WebResourceKind.MEDIA to "audio/*,video/*;q=0.8"
+            else -> throw BrowserNetworkException(BrowserNetworkFailure.UNSUPPORTED_RESOURCE)
+        }
+        val contractRequest = ResourceRequest(
+            requestId = requestId,
+            documentGeneration = snapshot.documentGeneration,
+            destination = url,
+            kind = contractKind,
+            accept = accept
+        )
+        val requestError = ResourceRequestValidator.validate(
+            contractRequest,
+            snapshot.documentGeneration
+        )
+        if (requestError != null) {
+            val failure = when (requestError) {
+                ResourceValidationError.INVALID_URL,
+                ResourceValidationError.UNSAFE_SCHEME,
+                ResourceValidationError.URL_TOO_LONG,
+                ResourceValidationError.CREDENTIALS_FORBIDDEN ->
+                    BrowserNetworkFailure.INVALID_URL
+                else -> BrowserNetworkFailure.INVALID_PROVENANCE
+            }
+            throw BrowserNetworkException(failure)
+        }
+
+        val response = networkClient.fetch(
             BrowserNetworkRequest(
                 provenance = BrowserRequestProvenance(
                     tabId = tabId,
@@ -160,6 +200,34 @@ class BrowserHost(
                 documentUrl = snapshot.currentUrl
             )
         )
+        val contractResponse = ResourceResponse(
+            requestId = requestId,
+            documentGeneration = snapshot.documentGeneration,
+            statusCode = response.statusCode,
+            mimeType = normalizeMimeType(response.mimeType),
+            contentLength = response.body.size.toLong()
+        )
+        if (ResourceResponseValidator.validate(
+                contractRequest,
+                contractResponse,
+                snapshot.documentGeneration
+            ) != null
+        ) {
+            throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
+        }
+        if (!isSupportedSubresourceMimeType(kind, contractResponse.mimeType)) {
+            throw BrowserNetworkException(BrowserNetworkFailure.UNSUPPORTED_RESOURCE)
+        }
+
+        val latest = navigationController.get(tabId)
+        if (latest == null ||
+            latest.phase != BrowserNavigationPhase.COMMITTED ||
+            latest.documentGeneration != snapshot.documentGeneration ||
+            isResourceGenerationStopped(tabId, snapshot.documentGeneration)
+        ) {
+            throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
+        }
+        return response
     }
 
     fun navigationState(tabId: String): BrowserNavigationSnapshot? =
@@ -474,6 +542,25 @@ class BrowserHost(
         if (previousGeneration > 0L) {
             networkClient.cancelDocument(command.tabId, previousGeneration)
         }
+    }
+
+    private fun isSupportedSubresourceMimeType(
+        kind: BrowserResourceKind,
+        mimeType: String
+    ): Boolean = when (kind) {
+        BrowserResourceKind.STYLESHEET -> mimeType.equals("text/css", ignoreCase = true)
+        BrowserResourceKind.IMAGE -> mimeType.startsWith("image/", ignoreCase = true)
+        BrowserResourceKind.FONT ->
+            mimeType.startsWith("font/", ignoreCase = true) ||
+                mimeType.equals("application/font-woff", ignoreCase = true) ||
+                mimeType.equals("application/x-font-ttf", ignoreCase = true) ||
+                mimeType.equals("application/vnd.ms-fontobject", ignoreCase = true)
+        BrowserResourceKind.MEDIA ->
+            mimeType.startsWith("audio/", ignoreCase = true) ||
+                mimeType.startsWith("video/", ignoreCase = true)
+        BrowserResourceKind.DOCUMENT,
+        BrowserResourceKind.SCRIPT,
+        BrowserResourceKind.OTHER -> false
     }
 
     private fun normalizeMimeType(contentType: String): String {

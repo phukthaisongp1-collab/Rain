@@ -66,7 +66,7 @@ class BrowserNetworkException(
  * Redirects are handled manually so every hop is revalidated. No page-controlled headers,
  * cookies, authorization, or referrer values are forwarded.
  */
-class BrowserNetworkClient private constructor(
+internal class BrowserNetworkClient private constructor(
     private val client: OkHttpClient
 ) {
     constructor() : this(createSecureClient())
@@ -118,6 +118,8 @@ class BrowserNetworkClient private constructor(
                     }
                 )
             }
+        } else if (request.documentUrl != null) {
+            throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         }
 
         var currentUrl = initialUrl

@@ -1,7 +1,6 @@
 #include <jni.h>
 
 #include <stddef.h>
-#include <string.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

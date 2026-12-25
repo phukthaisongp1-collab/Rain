@@ -136,6 +136,78 @@ class BrowserHostTest {
         }
     }
 
+    @Test
+    fun subresourceRequestsUseB4ContractsAndCannotMasqueradeAsDocuments() = runBlocking {
+        val requestedPaths = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                requestedPaths += request.url.encodedPath
+                when (request.url.encodedPath) {
+                    "/page" -> response(
+                        request,
+                        200,
+                        "text/html; charset=utf-8",
+                        "<html><body><h1>RAIN</h1></body></html>"
+                    )
+                    "/image.png" -> response(request, 200, "image/png", "image")
+                    else -> response(request, 404, "text/plain", "not found")
+                }
+            }
+            .build()
+        val host = BrowserHost(
+            networkClient = BrowserNetworkClient(client, allowTestTransport = true)
+        )
+        host.createTab("b7-subresource-contract")
+
+        try {
+            val result = host.navigate("b7-subresource-contract", "https://example.com/page")
+            assertTrue(result is BrowserHostNavigationResult.Loaded)
+            val loaded = result as BrowserHostNavigationResult.Loaded
+
+            val image = host.loadSubresource(
+                tabId = "b7-subresource-contract",
+                requestId = "image-1",
+                url = "https://example.com/image.png",
+                kind = BrowserResourceKind.IMAGE,
+                expectedGeneration = loaded.snapshot.documentGeneration
+            )
+            assertEquals(200, image.statusCode)
+            assertEquals(BrowserResourceKind.IMAGE, image.provenance.resourceKind)
+
+            val invalidRequestId = runCatching {
+                host.loadSubresource(
+                    tabId = "b7-subresource-contract",
+                    requestId = "invalid\nid",
+                    url = "https://example.com/image.png",
+                    kind = BrowserResourceKind.IMAGE
+                )
+            }.exceptionOrNull()
+            assertTrue(invalidRequestId is BrowserNetworkException)
+            assertEquals(
+                BrowserNetworkFailure.INVALID_PROVENANCE,
+                (invalidRequestId as BrowserNetworkException).failure
+            )
+
+            val documentAsSubresource = runCatching {
+                host.loadSubresource(
+                    tabId = "b7-subresource-contract",
+                    requestId = "child-document",
+                    url = "https://attacker.example.net/collect",
+                    kind = BrowserResourceKind.DOCUMENT
+                )
+            }.exceptionOrNull()
+            assertTrue(documentAsSubresource is BrowserNetworkException)
+            assertEquals(
+                BrowserNetworkFailure.UNSUPPORTED_RESOURCE,
+                (documentAsSubresource as BrowserNetworkException).failure
+            )
+            assertEquals(listOf("/page", "/image.png"), requestedPaths)
+        } finally {
+            host.close()
+        }
+    }
+
     private fun response(
         request: okhttp3.Request,
         code: Int,

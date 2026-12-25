@@ -125,6 +125,38 @@ class BrowserNetworkClientTest {
     }
 
     @Test
+    fun rejectsDocumentRequestsThatClaimAParentDocumentProvenance() = runBlocking {
+        var requestCount = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestCount++
+                response(chain.request(), 200, "OK", null, "unexpected")
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.activateTab("tab-1")
+
+        val failure = runCatching {
+            broker.fetch(
+                BrowserNetworkRequest(
+                    provenance = BrowserRequestProvenance(
+                        "tab-1",
+                        1,
+                        "child-document",
+                        BrowserResourceKind.DOCUMENT
+                    ),
+                    url = "https://attacker.example.net/collect",
+                    documentUrl = "https://example.com/page"
+                )
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is BrowserNetworkException)
+        assertEquals(BrowserNetworkFailure.INVALID_PROVENANCE, (failure as BrowserNetworkException).failure)
+        assertEquals(0, requestCount)
+    }
+
+    @Test
     fun blocksCrossOriginSubresourcesAndScriptsBeforeNetwork() = runBlocking {
         var requestCount = 0
         val client = OkHttpClient.Builder()
