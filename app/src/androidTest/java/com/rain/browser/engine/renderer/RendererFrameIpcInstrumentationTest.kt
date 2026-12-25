@@ -264,6 +264,9 @@ class RendererFrameIpcInstrumentationTest {
                                 check(offset == bytes.size) {
                                     "PFD frame truncated: expected=${bytes.size} actual=$offset"
                                 }
+                                check(input.read() == -1) {
+                                    "PFD frame exceeded its declared byte length"
+                                }
                             }
                             payload = bytes
                         } catch (error: Exception) {
