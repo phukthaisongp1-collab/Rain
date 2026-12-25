@@ -55,6 +55,7 @@ class BrowserRendererBridge(context: Context) : AutoCloseable {
         object : RendererListener {
             override fun onReady(generation: Long) {
                 val continuation = synchronized(lock) {
+                    if (closed) return@synchronized null
                     ready = true
                     bindRequested = true
                     terminalFailure = null
@@ -99,7 +100,7 @@ class BrowserRendererBridge(context: Context) : AutoCloseable {
                     frameContinuation.also { frameContinuation = null }
                 }
                 if (continuation?.isActive == true) {
-                    continuation.resume(frame)
+                    continuation.resume(frame) { _, value, _ -> value.close() }
                 } else {
                     frame.close()
                 }
@@ -152,7 +153,9 @@ class BrowserRendererBridge(context: Context) : AutoCloseable {
             }
         }
         if (shouldBind) {
-            val accepted = withContext(Dispatchers.Main.immediate) { supervisor.bind() }
+            val accepted = withContext(Dispatchers.Main.immediate) {
+                if (synchronized(lock) { closed }) false else supervisor.bind()
+            }
             if (!accepted) {
                 synchronized(lock) { bindRequested = false }
                 throw BrowserRendererException("Renderer binding could not be started")
@@ -234,13 +237,24 @@ class BrowserRendererBridge(context: Context) : AutoCloseable {
 
         mainHandler.post {
             if (!continuation.isActive) return@post
-            if (!supervisor.renderFrame(width, height, displayList)) {
+            try {
+                if (!supervisor.renderFrame(width, height, displayList)) {
+                    synchronized(lock) {
+                        if (frameContinuation === continuation) frameContinuation = null
+                    }
+                    if (continuation.isActive) {
+                        continuation.resumeWithException(
+                            BrowserRendererException("Renderer rejected the frame request")
+                        )
+                    }
+                }
+            } catch (_: Exception) {
                 synchronized(lock) {
                     if (frameContinuation === continuation) frameContinuation = null
                 }
                 if (continuation.isActive) {
                     continuation.resumeWithException(
-                        BrowserRendererException("Renderer rejected the frame request")
+                        BrowserRendererException("Renderer frame request failed")
                     )
                 }
             }
