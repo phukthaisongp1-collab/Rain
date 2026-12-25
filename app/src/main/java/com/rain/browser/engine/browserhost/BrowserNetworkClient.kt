@@ -79,6 +79,12 @@ class BrowserNetworkClient private constructor(
         val requestId: String
     )
 
+    private data class ActiveResponse(
+        val response: Response,
+        val call: Call,
+        val key: CallKey
+    )
+
     private val activeCalls = ConcurrentHashMap<CallKey, Call>()
 
     suspend fun fetch(request: BrowserNetworkRequest): BrowserNetworkResponse {
@@ -109,46 +115,65 @@ class BrowserNetworkClient private constructor(
         var currentUrl = initialUrl
         val redirectChain = mutableListOf<String>()
         repeat(MAX_REDIRECTS + 1) { hop ->
-            val response = executeHop(request, currentUrl)
-            response.use { received ->
-                val location = received.header("Location")
-                if (received.code in REDIRECT_CODES && !location.isNullOrBlank()) {
-                    if (hop >= MAX_REDIRECTS) {
-                        throw BrowserNetworkException(BrowserNetworkFailure.REDIRECT_LIMIT)
+            val exchange = executeHop(request, currentUrl)
+            try {
+                exchange.response.use { received ->
+                    val location = received.header("Location")
+                    if (received.code in REDIRECT_CODES && !location.isNullOrBlank()) {
+                        if (hop >= MAX_REDIRECTS) {
+                            throw BrowserNetworkException(BrowserNetworkFailure.REDIRECT_LIMIT)
+                        }
+                        val nextUrl = currentUrl.resolve(location)
+                            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_URL)
+                        if (BrowserNetworkPolicy.validateRedirect(currentUrl, nextUrl) != null) {
+                            throw BrowserNetworkException(BrowserNetworkFailure.ORIGIN_POLICY)
+                        }
+                        redirectChain += currentUrl.toString()
+                        currentUrl = nextUrl
+                        return@use
                     }
-                    val nextUrl = currentUrl.resolve(location)
-                        ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_URL)
-                    if (BrowserNetworkPolicy.validateRedirect(currentUrl, nextUrl) != null) {
-                        throw BrowserNetworkException(BrowserNetworkFailure.ORIGIN_POLICY)
-                    }
-                    redirectChain += currentUrl.toString()
-                    currentUrl = nextUrl
-                    return@use
-                }
 
-                val body = received.body?.let { readBounded(it, maximumBytes(request.provenance.resourceKind)) }
-                    ?: byteArrayOf()
-                return BrowserNetworkResponse(
-                    provenance = request.provenance,
-                    requestedUrl = initialUrl.toString(),
-                    finalUrl = currentUrl.toString(),
-                    statusCode = received.code,
-                    mimeType = received.body?.contentType()?.toString().orEmpty(),
-                    body = body,
-                    redirectChain = redirectChain.toList()
-                )
+                    val body = received.body?.let { responseBody ->
+                        try {
+                            readBounded(responseBody, maximumBytes(request.provenance.resourceKind))
+                        } catch (error: BrowserNetworkException) {
+                            throw error
+                        } catch (_: IOException) {
+                            throw BrowserNetworkException(
+                                if (exchange.call.isCanceled()) BrowserNetworkFailure.CANCELLED
+                                else BrowserNetworkFailure.NETWORK_FAILURE
+                            )
+                        }
+                    } ?: byteArrayOf()
+                    return BrowserNetworkResponse(
+                        provenance = request.provenance,
+                        requestedUrl = initialUrl.toString(),
+                        finalUrl = currentUrl.toString(),
+                        statusCode = received.code,
+                        mimeType = received.body?.contentType()?.toString().orEmpty(),
+                        body = body,
+                        redirectChain = redirectChain.toList()
+                    )
+                }
+            } finally {
+                // Keep the call registered until the response body has been consumed or closed.
+                activeCalls.remove(exchange.key, exchange.call)
             }
-            // A redirect response was closed by use{} before the next loop iteration.
         }
         throw BrowserNetworkException(BrowserNetworkFailure.REDIRECT_LIMIT)
     }
 
-    fun cancelDocument(tabId: String, documentGeneration: Long) {
+    fun cancelDocument(tabId: String, documentGeneration: Long): Boolean {
+        var cancelled = false
         activeCalls.entries
             .filter { it.key.tabId == tabId && it.key.generation == documentGeneration }
             .forEach { entry ->
-                if (activeCalls.remove(entry.key, entry.value)) entry.value.cancel()
+                if (activeCalls.remove(entry.key, entry.value)) {
+                    entry.value.cancel()
+                    cancelled = true
+                }
             }
+        return cancelled
     }
 
     fun cancelTab(tabId: String) {
@@ -168,7 +193,7 @@ class BrowserNetworkClient private constructor(
     private suspend fun executeHop(
         request: BrowserNetworkRequest,
         url: HttpUrl
-    ): Response {
+    ): ActiveResponse {
         val provenance = request.provenance
         val key = CallKey(provenance.tabId, provenance.documentGeneration, provenance.requestId)
         val call = client.newCall(
@@ -183,7 +208,7 @@ class BrowserNetworkClient private constructor(
         }
 
         return try {
-            suspendCancellableCoroutine { continuation ->
+            val response = suspendCancellableCoroutine { continuation ->
                 val responseRef = AtomicReference<Response?>()
                 continuation.invokeOnCancellation {
                     call.cancel()
@@ -204,7 +229,6 @@ class BrowserNetworkClient private constructor(
                     }
 
                     override fun onResponse(call: Call, response: Response) {
-                        activeCalls.remove(key, call)
                         responseRef.set(response)
                         if (continuation.isActive) {
                             try {
@@ -218,12 +242,13 @@ class BrowserNetworkClient private constructor(
                     }
                 })
             }
+            ActiveResponse(response, call, key)
         } catch (error: BrowserNetworkException) {
+            activeCalls.remove(key, call)
             throw error
         } catch (_: Exception) {
-            throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
-        } finally {
             activeCalls.remove(key, call)
+            throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
         }
     }
 
