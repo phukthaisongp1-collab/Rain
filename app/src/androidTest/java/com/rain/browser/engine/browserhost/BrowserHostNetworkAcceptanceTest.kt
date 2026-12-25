@@ -2,7 +2,6 @@ package com.rain.browser.engine.browserhost
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.platform.app.InstrumentationRegistry
 import com.rain.browser.engine.renderer.singto.B5Viewport
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -59,14 +58,6 @@ class BrowserHostNetworkAcceptanceTest {
             )
             assertTrue(layout.root.rect.right > layout.root.rect.left)
             assertTrue(layout.textLines.isNotEmpty())
-
-            val frame = host.renderDocument(
-                "b7-emulator-acceptance",
-                B5Viewport(width = 360, height = 640)
-            )
-            assertEquals(360, frame.width)
-            assertEquals(640, frame.height)
-            assertEquals(360L * 640L * 4L, frame.byteLength)
 
             val frame = host.renderDocument(
                 "b7-emulator-acceptance",
