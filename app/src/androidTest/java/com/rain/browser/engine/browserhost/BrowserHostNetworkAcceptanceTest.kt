@@ -47,7 +47,7 @@ class BrowserHostNetworkAcceptanceTest {
                 result is BrowserHostNavigationResult.Failed
             )
             val failed = result as BrowserHostNavigationResult.Failed
-            assertEquals(BrowserNetworkFailure.NETWORK_FAILURE, failed.failure)
+            assertEquals(BrowserNetworkFailure.TLS_FAILURE, failed.failure)
         } finally {
             host.close()
         }
