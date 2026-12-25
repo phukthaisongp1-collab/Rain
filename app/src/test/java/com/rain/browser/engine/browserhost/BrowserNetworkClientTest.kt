@@ -144,6 +144,34 @@ class BrowserNetworkClientTest {
     }
 
     @Test
+    fun cancelledDocumentGenerationRejectsLateCallRegistration() = runBlocking {
+        var requestCount = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestCount++
+                response(chain.request(), 200, "OK", null, "unused")
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        broker.cancelDocument("tab-1", 1)
+
+        val failure = try {
+            broker.fetch(documentRequest("https://example.com/late"))
+            null
+        } catch (error: BrowserNetworkException) {
+            error.failure
+        }
+
+        assertEquals(BrowserNetworkFailure.CANCELLED, failure)
+        assertEquals(0, requestCount)
+
+        broker.activateTab("tab-1")
+        val response = broker.fetch(documentRequest("https://example.com/reopened"))
+        assertEquals(200, response.statusCode)
+        assertEquals(1, requestCount)
+    }
+
+    @Test
     fun responseProvenanceIsPreserved() = runBlocking {
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
