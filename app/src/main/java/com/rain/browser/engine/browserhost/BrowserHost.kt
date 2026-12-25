@@ -55,8 +55,9 @@ class BrowserHost(
 
     fun createTab(tabId: String): BrowserNavigationSnapshot = synchronized(lock) {
         check(!closed) { "Browser Host is closed" }
+        val snapshot = navigationController.createTab(tabId)
         networkClient.activateTab(tabId)
-        navigationController.createTab(tabId)
+        snapshot
     }
 
     suspend fun navigate(tabId: String, url: String): BrowserHostNavigationResult {
