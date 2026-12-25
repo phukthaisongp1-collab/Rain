@@ -163,7 +163,7 @@ class BrowserNetworkClient private constructor(
                 }
             } finally {
                 // Keep the call registered until the response body has been consumed or closed.
-                activeCalls.remove(exchange.key, exchange.call)
+                removeActiveCall(exchange.key, exchange.call)
             }
         }
         throw BrowserNetworkException(BrowserNetworkFailure.REDIRECT_LIMIT)
