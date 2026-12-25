@@ -79,8 +79,6 @@ class BrowserNetworkClient private constructor(
         val requestId: String
     )
 
-    private data class DocumentKey(val tabId: String, val generation: Long)
-
     private data class ActiveResponse(
         val response: Response,
         val call: Call,
@@ -89,8 +87,8 @@ class BrowserNetworkClient private constructor(
 
     private val activeLock = Any()
     private val activeCalls = ConcurrentHashMap<CallKey, Call>()
-    private val cancelledDocuments = mutableSetOf<DocumentKey>()
-    private val cancelledTabs = mutableSetOf<String>()
+    private val cancelledThroughGeneration = mutableMapOf<String, Long>()
+    private val activeTabs = mutableSetOf<String>()
     private var closed = false
 
     suspend fun fetch(request: BrowserNetworkRequest): BrowserNetworkResponse {
@@ -173,14 +171,17 @@ class BrowserNetworkClient private constructor(
         require(tabId.isNotBlank() && tabId.length <= 128)
         synchronized(activeLock) {
             check(!closed) { "Browser network client is closed" }
-            cancelledTabs.remove(tabId)
-            cancelledDocuments.removeAll { it.tabId == tabId }
+            activeTabs += tabId
+            cancelledThroughGeneration.remove(tabId)
         }
     }
 
     fun cancelDocument(tabId: String, documentGeneration: Long): Boolean {
         val calls = synchronized(activeLock) {
-            cancelledDocuments += DocumentKey(tabId, documentGeneration)
+            cancelledThroughGeneration[tabId] = maxOf(
+                cancelledThroughGeneration[tabId] ?: 0L,
+                documentGeneration
+            )
             activeCalls.entries
                 .filter { it.key.tabId == tabId && it.key.generation == documentGeneration }
                 .mapNotNull { entry ->
@@ -193,7 +194,8 @@ class BrowserNetworkClient private constructor(
 
     fun cancelTab(tabId: String) {
         val calls = synchronized(activeLock) {
-            cancelledTabs += tabId
+            activeTabs.remove(tabId)
+            cancelledThroughGeneration.remove(tabId)
             activeCalls.entries
                 .filter { it.key.tabId == tabId }
                 .mapNotNull { entry ->
@@ -208,8 +210,8 @@ class BrowserNetworkClient private constructor(
             closed = true
             activeCalls.values.toList().also {
                 activeCalls.clear()
-                cancelledTabs.clear()
-                cancelledDocuments.clear()
+                activeTabs.clear()
+                cancelledThroughGeneration.clear()
             }
         }
         calls.forEach { it.cancel() }
@@ -229,8 +231,10 @@ class BrowserNetworkClient private constructor(
                 .build()
         )
         synchronized(activeLock) {
-            val documentKey = DocumentKey(provenance.tabId, provenance.documentGeneration)
-            if (closed || provenance.tabId in cancelledTabs || documentKey in cancelledDocuments) {
+            val cancelledThrough = cancelledThroughGeneration[provenance.tabId] ?: 0L
+            if (closed || provenance.tabId !in activeTabs ||
+                provenance.documentGeneration <= cancelledThrough
+            ) {
                 throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
             }
             if (activeCalls.putIfAbsent(key, call) != null) {
