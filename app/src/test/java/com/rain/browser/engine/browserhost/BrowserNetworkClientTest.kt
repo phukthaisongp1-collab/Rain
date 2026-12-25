@@ -11,8 +11,51 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
+import java.net.UnknownHostException
 
 class BrowserNetworkClientTest {
+    @Test
+    fun dnsPolicyRejectsAnyMixedPublicAndPrivateAnswerSet() {
+        val dns = BrowserNetworkClient.createSafeDns {
+            listOf(
+                InetAddress.getByName("8.8.8.8"),
+                InetAddress.getByName("192.168.1.10")
+            )
+        }
+
+        val failure = try {
+            dns.lookup("rebind.example")
+            null
+        } catch (error: UnknownHostException) {
+            error
+        }
+
+        assertTrue(failure != null)
+    }
+
+    @Test
+    fun dnsPolicyReturnsOnlyValidatedPublicAddresses() {
+        val expected = listOf(
+            InetAddress.getByName("8.8.8.8"),
+            InetAddress.getByName("1.1.1.1")
+        )
+        val dns = BrowserNetworkClient.createSafeDns { expected }
+
+        assertEquals(expected, dns.lookup("public.example"))
+    }
+
+    @Test
+    fun dnsPolicyRejectsEmptyAndFailedResolutions() {
+        val emptyDns = BrowserNetworkClient.createSafeDns { emptyList() }
+        val failedDns = BrowserNetworkClient.createSafeDns {
+            throw IllegalStateException("resolver failure")
+        }
+
+        assertTrue(runCatching { emptyDns.lookup("empty.example") }.exceptionOrNull() is UnknownHostException)
+        assertTrue(runCatching { failedDns.lookup("failed.example") }.exceptionOrNull() is UnknownHostException)
+    }
+
     @Test
     fun followsOnlySameOriginRedirectsAndDoesNotForwardCredentials() = runBlocking {
         val observedRequests = mutableListOf<okhttp3.Request>()
