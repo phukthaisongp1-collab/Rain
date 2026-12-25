@@ -121,10 +121,12 @@ class BrowserHost(
             return true
         }
         // A committed document may still be loading permitted subresources.
+        if (current.phase != BrowserNavigationPhase.COMMITTED) return false
         synchronized(lock) {
             stoppedResourceGenerations += tabId to current.documentGeneration
         }
-        return networkClient.cancelDocument(tabId, current.documentGeneration)
+        networkClient.cancelDocument(tabId, current.documentGeneration)
+        return true
     }
 
     suspend fun loadSubresource(
