@@ -155,9 +155,10 @@ object BrowserNetworkPolicy {
         if (first == 0x20 && second == 0x01) {
             val third = bytes[2].toInt() and 0xff
             val fourth = bytes[3].toInt() and 0xff
-            if (third == 0x0d && fourth == 0xb8) return false // 2001:db8::/32
-            if (third == 0x00 && fourth == 0x10) return false // 2001:10::/28
-            if (third == 0x00 && fourth == 0x20) return false // 2001:20::/28
+            if (third == 0x00 && fourth in 0x00..0x01) return false // 2001:0000::/23 special-purpose
+            if (third == 0x0d && fourth == 0xb8) return false // 2001:db8::/32 documentation
+            if (third == 0x00 && fourth == 0x10) return false // 2001:10::/28 ORCHID
+            if (third == 0x00 && fourth == 0x20) return false // 2001:20::/28 ORCHIDv2
         }
         if (first == 0x20 && second == 0x02) return false // 2002::/16
         if (first == 0x3f && second == 0xff) return false // 3fff::/20 documentation
