@@ -251,12 +251,14 @@ class BrowserRendererBridge(context: Context) : AutoCloseable {
         val pending = synchronized(lock) { pendingCancellation } ?: return
         try {
             withTimeout(CANCEL_ACK_TIMEOUT_MS) { pending.await() }
-        } catch (_: TimeoutCancellationException) {
-            throw BrowserRendererException("Renderer cancellation acknowledgement timed out")
-        } finally {
             synchronized(lock) {
                 if (pendingCancellation === pending) pendingCancellation = null
             }
+        } catch (_: TimeoutCancellationException) {
+            synchronized(lock) {
+                if (pendingCancellation === pending) pendingCancellation = null
+            }
+            throw BrowserRendererException("Renderer cancellation acknowledgement timed out")
         }
     }
 
