@@ -1,0 +1,189 @@
+package com.rain.browser.engine.browserhost
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BrowserNetworkClientTest {
+    @Test
+    fun followsOnlySameOriginRedirectsAndDoesNotForwardCredentials() = runBlocking {
+        val observedRequests = mutableListOf<okhttp3.Request>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                observedRequests += request
+                if (request.url.encodedPath == "/start") {
+                    response(request, 302, "Found", "/final", "")
+                } else {
+                    response(request, 200, "OK", null, "<html>ready</html>")
+                }
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+
+        val result = broker.fetch(documentRequest("https://example.com/start"))
+
+        assertEquals(200, result.statusCode)
+        assertEquals("https://example.com/final", result.finalUrl)
+        assertEquals(listOf("https://example.com/start"), result.redirectChain)
+        assertEquals(2, observedRequests.size)
+        observedRequests.forEach { request ->
+            assertNull(request.header("Cookie"))
+            assertNull(request.header("Authorization"))
+            assertNull(request.header("Referer"))
+            assertTrue(request.header("Accept")!!.contains("text/html"))
+        }
+    }
+
+    @Test
+    fun blocksCrossOriginRedirectBeforeSecondRequest() = runBlocking {
+        var requestCount = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestCount++
+                response(
+                    chain.request(),
+                    302,
+                    "Found",
+                    "https://attacker.example.net/collect",
+                    ""
+                )
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+
+        val failure = try {
+            broker.fetch(documentRequest("https://example.com/start"))
+            null
+        } catch (error: BrowserNetworkException) {
+            error.failure
+        }
+
+        assertEquals(BrowserNetworkFailure.ORIGIN_POLICY, failure)
+        assertEquals(1, requestCount)
+    }
+
+    @Test
+    fun blocksCrossOriginSubresourcesAndScriptsBeforeNetwork() = runBlocking {
+        var requestCount = 0
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestCount++
+                response(chain.request(), 200, "OK", null, "unused")
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+
+        val crossOriginFailure = try {
+            broker.fetch(
+                BrowserNetworkRequest(
+                    provenance = BrowserRequestProvenance(
+                        "tab-1",
+                        1,
+                        "resource-1",
+                        BrowserResourceKind.STYLESHEET
+                    ),
+                    url = "https://cdn.example.net/site.css",
+                    documentUrl = "https://example.com/index.html"
+                )
+            )
+            null
+        } catch (error: BrowserNetworkException) {
+            error.failure
+        }
+
+        val scriptFailure = try {
+            broker.fetch(
+                BrowserNetworkRequest(
+                    provenance = BrowserRequestProvenance(
+                        "tab-1",
+                        1,
+                        "resource-2",
+                        BrowserResourceKind.SCRIPT
+                    ),
+                    url = "https://example.com/app.js",
+                    documentUrl = "https://example.com/index.html"
+                )
+            )
+            null
+        } catch (error: BrowserNetworkException) {
+            error.failure
+        }
+
+        assertEquals(BrowserNetworkFailure.ORIGIN_POLICY, crossOriginFailure)
+        assertEquals(BrowserNetworkFailure.UNSUPPORTED_RESOURCE, scriptFailure)
+        assertEquals(0, requestCount)
+    }
+
+    @Test
+    fun rejectsResponsesLargerThanDeclaredResourceLimit() = runBlocking {
+        val oversizedBody = "x".repeat(BrowserNetworkClient.MAX_DOCUMENT_BYTES + 1)
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                response(chain.request(), 200, "OK", null, oversizedBody)
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+
+        val failure = try {
+            broker.fetch(documentRequest("https://example.com/large"))
+            null
+        } catch (error: BrowserNetworkException) {
+            error.failure
+        }
+
+        assertEquals(BrowserNetworkFailure.RESPONSE_TOO_LARGE, failure)
+    }
+
+    @Test
+    fun responseProvenanceIsPreserved() = runBlocking {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                response(chain.request(), 200, "OK", null, "page")
+            }
+            .build()
+        val broker = BrowserNetworkClient(client, allowTestTransport = true)
+        val request = documentRequest("https://example.com/page")
+
+        val result = broker.fetch(request)
+
+        assertEquals(request.provenance, result.provenance)
+        assertFalse(result.body.isEmpty())
+    }
+
+    private fun documentRequest(url: String) = BrowserNetworkRequest(
+        provenance = BrowserRequestProvenance(
+            tabId = "tab-1",
+            documentGeneration = 1,
+            requestId = "document-1",
+            resourceKind = BrowserResourceKind.DOCUMENT
+        ),
+        url = url
+    )
+
+    private fun response(
+        request: okhttp3.Request,
+        code: Int,
+        message: String,
+        location: String?,
+        body: String
+    ): Response {
+        val builder = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(code)
+            .message(message)
+            .header("Content-Type", "text/html; charset=utf-8")
+            .body(body.toResponseBody("text/html; charset=utf-8".toMediaType()))
+        if (location != null) builder.header("Location", location)
+        return builder.build()
+    }
+}
