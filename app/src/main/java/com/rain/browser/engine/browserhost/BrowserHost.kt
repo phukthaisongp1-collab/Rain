@@ -50,9 +50,14 @@ class BrowserHost(
         rendererClient = BrowserRendererBridge(context.applicationContext)
     )
 
+    private data class PlatformSessionEntry(
+        val documentGeneration: Long,
+        val session: WebPlatformSession
+    )
+
     private val pageRenderer = B5PageRenderer()
     private val lock = Any()
-    private val platformSessions = mutableMapOf<String, WebPlatformSession>()
+    private val platformSessions = mutableMapOf<String, PlatformSessionEntry>()
     private val externalStylesheets = mutableMapOf<String, MutableList<String>>()
     private val stoppedResourceGenerations = mutableSetOf<Pair<String, Long>>()
     private val usedTabIds = mutableSetOf<String>()
@@ -162,14 +167,22 @@ class BrowserHost(
      * Fetches same-origin linked stylesheets through the Host broker. Failed or disallowed
      * stylesheets are omitted; script resources are never requested in this profile.
      */
-    suspend fun loadStylesheets(tabId: String): Int {
+    suspend fun loadStylesheets(
+        tabId: String,
+        expectedGeneration: Long? = null
+    ): Int {
         checkOpen()
         val snapshot = navigationController.get(tabId)
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        if (snapshot.phase != BrowserNavigationPhase.COMMITTED ||
+            (expectedGeneration != null && snapshot.documentGeneration != expectedGeneration)
+        ) return 0
         val documentUrl = snapshot.currentUrl?.toHttpUrlOrNull()
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) return 0
-        val document = synchronized(lock) { platformSessions[tabId]?.document }
+        val sessionEntry = synchronized(lock) { platformSessions[tabId] }
+        if (sessionEntry?.documentGeneration != snapshot.documentGeneration) return 0
+        val document = sessionEntry.session.document
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
 
         val links = document.getElementsByTagName("link")
@@ -236,7 +249,10 @@ class BrowserHost(
                     if (closed || navigationController.get(tabId)?.documentGeneration != snapshot.documentGeneration) {
                         return@forEachIndexed
                     }
-                    platformSessions[tabId]?.parseStylesheet(source) ?: return@forEachIndexed
+                    platformSessions[tabId]
+                        ?.takeIf { it.documentGeneration == snapshot.documentGeneration }
+                        ?.session
+                        ?.parseStylesheet(source) ?: return@forEachIndexed
                     loaded += source
                     externalStylesheets[tabId] = loaded.toMutableList()
                 }
@@ -249,9 +265,15 @@ class BrowserHost(
 
     fun layoutDocument(tabId: String, viewport: B5Viewport): B5LayoutResult {
         checkOpen()
-        val session = synchronized(lock) { platformSessions[tabId] }
+        val snapshot = navigationController.get(tabId)
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
-        val document = session.document
+        if (snapshot.phase != BrowserNavigationPhase.COMMITTED) {
+            throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        }
+        val sessionEntry = synchronized(lock) { platformSessions[tabId] }
+            ?.takeIf { it.documentGeneration == snapshot.documentGeneration }
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        val document = sessionEntry.session.document
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         val inlineStyles = document.getElementsByTagName("style")
             .joinToString("\\n") { it.textContent }
@@ -275,12 +297,24 @@ class BrowserHost(
         checkOpen()
         val renderer = rendererClient
             ?: throw IllegalStateException("Browser Host requires a BrowserRendererBridge to render frames")
+        val initial = navigationController.get(tabId)
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        if (initial.phase != BrowserNavigationPhase.COMMITTED) {
+            throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        }
         val layout = layoutDocument(tabId, viewport)
         val baseFrame = renderer.render(
             width = viewport.width,
             height = viewport.height,
             displayList = layout.toDisplayList()
         )
+        val latest = navigationController.get(tabId)
+        if (latest == null ||
+            latest.documentGeneration != initial.documentGeneration ||
+            latest.phase != BrowserNavigationPhase.COMMITTED
+        ) {
+            throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
+        }
         return pageRenderer.compositeTextOverlay(layout, baseFrame)
     }
 
@@ -317,16 +351,7 @@ class BrowserHost(
             accept = "text/html,application/xhtml+xml;q=0.9"
         )
         if (ResourceRequestValidator.validate(contractRequest, command.documentGeneration) != null) {
-            navigationController.fail(
-                command.tabId,
-                command.documentGeneration,
-                BrowserNetworkFailure.INVALID_URL
-            )
-            return BrowserHostNavigationResult.Failed(
-                snapshot = navigationController.get(command.tabId)
-                    ?: return BrowserHostNavigationResult.Stale(command.tabId, command.documentGeneration),
-                failure = BrowserNetworkFailure.INVALID_URL
-            )
+            return failOrStale(command, BrowserNetworkFailure.INVALID_URL)
         }
 
         return try {
@@ -370,59 +395,76 @@ class BrowserHost(
                     command.documentGeneration
                 )
             } else {
-                synchronized(lock) {
-                    if (closed) {
-                        session.close()
-                        return BrowserHostNavigationResult.Stale(
+                val installed = synchronized(lock) {
+                    val current = navigationController.get(command.tabId)
+                    if (closed ||
+                        current?.documentGeneration != command.documentGeneration ||
+                        current.phase != BrowserNavigationPhase.COMMITTED
+                    ) {
+                        false
+                    } else {
+                        platformSessions.put(
+                            command.tabId,
+                            PlatformSessionEntry(command.documentGeneration, session)
+                        )?.session?.close()
+                        externalStylesheets.remove(command.tabId)
+                        true
+                    }
+                }
+                if (!installed) {
+                    session.close()
+                    BrowserHostNavigationResult.Stale(
+                        command.tabId,
+                        command.documentGeneration
+                    )
+                } else {
+                    loadStylesheets(command.tabId, command.documentGeneration)
+                    val current = navigationController.get(command.tabId)
+                    if (current == null ||
+                        current.documentGeneration != command.documentGeneration ||
+                        current.phase != BrowserNavigationPhase.COMMITTED
+                    ) {
+                        BrowserHostNavigationResult.Stale(
                             command.tabId,
                             command.documentGeneration
                         )
+                    } else {
+                        BrowserHostNavigationResult.Loaded(
+                            snapshot = current,
+                            response = response,
+                            document = document
+                        )
                     }
-                    platformSessions.put(command.tabId, session)?.close()
-                    externalStylesheets.remove(command.tabId)
                 }
-                loadStylesheets(command.tabId)
-                BrowserHostNavigationResult.Loaded(
-                    snapshot = navigationController.get(command.tabId)
-                        ?: return BrowserHostNavigationResult.Stale(
-                            command.tabId,
-                            command.documentGeneration
-                        ),
-                    response = response,
-                    document = document
-                )
             }
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: BrowserNetworkException) {
-            navigationController.fail(
-                command.tabId,
-                command.documentGeneration,
-                error.failure
-            )
-            BrowserHostNavigationResult.Failed(
-                snapshot = navigationController.get(command.tabId)
-                    ?: return BrowserHostNavigationResult.Stale(
-                        command.tabId,
-                        command.documentGeneration
-                    ),
-                failure = error.failure
-            )
+            failOrStale(command, error.failure)
         } catch (_: Exception) {
-            navigationController.fail(
+            failOrStale(command, BrowserNetworkFailure.NETWORK_FAILURE)
+        }
+    }
+
+    private fun failOrStale(
+        command: BrowserNavigationCommand,
+        failure: BrowserNetworkFailure
+    ): BrowserHostNavigationResult {
+        val failed = navigationController.fail(
+            command.tabId,
+            command.documentGeneration,
+            failure
+        )
+        val snapshot = navigationController.get(command.tabId)
+        if (!failed || snapshot == null ||
+            snapshot.documentGeneration != command.documentGeneration
+        ) {
+            return BrowserHostNavigationResult.Stale(
                 command.tabId,
-                command.documentGeneration,
-                BrowserNetworkFailure.NETWORK_FAILURE
-            )
-            BrowserHostNavigationResult.Failed(
-                snapshot = navigationController.get(command.tabId)
-                    ?: return BrowserHostNavigationResult.Stale(
-                        command.tabId,
-                        command.documentGeneration
-                    ),
-                failure = BrowserNetworkFailure.NETWORK_FAILURE
+                command.documentGeneration
             )
         }
+        return BrowserHostNavigationResult.Failed(snapshot, failure)
     }
 
     private fun cancelPreviousDocument(command: BrowserNavigationCommand) {
@@ -467,7 +509,7 @@ class BrowserHost(
 
     private fun closePlatformSession(tabId: String) {
         synchronized(lock) {
-            platformSessions.remove(tabId)?.close()
+            platformSessions.remove(tabId)?.session?.close()
             externalStylesheets.remove(tabId)
         }
     }
@@ -482,7 +524,7 @@ class BrowserHost(
         val sessions = synchronized(lock) {
             if (closed) return
             closed = true
-            platformSessions.values.toList().also {
+            platformSessions.values.map { it.session }.also {
                 platformSessions.clear()
                 externalStylesheets.clear()
                 stoppedResourceGenerations.clear()
