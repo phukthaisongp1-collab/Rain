@@ -112,10 +112,11 @@ class BrowserHost(
         checkOpen()
         val snapshot = navigationController.get(tabId)
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
-        if (snapshot.phase != BrowserNavigationPhase.COMMITTED || snapshot.currentUrl == null ||
-            isResourceGenerationStopped(tabId, snapshot.documentGeneration)
-        ) {
+        if (snapshot.phase != BrowserNavigationPhase.COMMITTED || snapshot.currentUrl == null) {
             throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        }
+        if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) {
+            throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
         }
         return networkClient.fetch(
             BrowserNetworkRequest(
