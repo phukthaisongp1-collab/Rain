@@ -1,6 +1,7 @@
 package com.rain.browser.engine.renderer
 
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import com.rain.browser.BuildConfig
 import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
@@ -148,14 +149,20 @@ class FrameTransfer internal constructor(
     }
 
     private val writer = Thread({
-        diag("writer_start requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
+        val writerStartedAt = SystemClock.elapsedRealtimeNanos()
+        var writeCompletedAt = writerStartedAt
+        var closeStartedAt = writerStartedAt
+        diag("writer_start requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} bytes=${frame.byteLength}")
         var output: ParcelFileDescriptor.AutoCloseOutputStream? = null
         try {
             val writerOutput = ParcelFileDescriptor.AutoCloseOutputStream(writeDescriptor)
             output = writerOutput
             frame.writePixelsTo(writerOutput)
             writerOutput.flush()
+            writeCompletedAt = SystemClock.elapsedRealtimeNanos()
+            diag("writer_write_complete requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} elapsed_ns=${writeCompletedAt - writerStartedAt} bytes=${frame.byteLength}")
         } catch (error: Exception) {
+            writeCompletedAt = SystemClock.elapsedRealtimeNanos()
             val ioError = error as? IOException ?: IOException("Frame writer failed", error)
             failure.compareAndSet(null, ioError)
             diag("writer_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}:${error.message}")
@@ -167,6 +174,7 @@ class FrameTransfer internal constructor(
             } catch (error: Exception) {
                 diag("writer_release_callback_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}")
             } finally {
+                closeStartedAt = SystemClock.elapsedRealtimeNanos()
                 try {
                     if (output != null) {
                         output.close()
@@ -178,7 +186,9 @@ class FrameTransfer internal constructor(
                     failure.compareAndSet(null, ioError)
                     diag("writer_close_error requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} error=${error.javaClass.simpleName}:${error.message}")
                 }
-                diag("writer_pipe_closed requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration}")
+                val writerFinishedAt = SystemClock.elapsedRealtimeNanos()
+                diag("writer_close_complete requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} elapsed_ns=${writerFinishedAt - closeStartedAt}")
+                diag("writer_pipe_closed requestId=$requestId sequence=${envelope.sequence} generation=${envelope.rendererGeneration} total_ns=${writerFinishedAt - writerStartedAt} write_ns=${writeCompletedAt - writerStartedAt} bytes=${frame.byteLength}")
                 finished.countDown()
             }
         }
