@@ -169,7 +169,14 @@ void testMaximumCommandCountIsAccepted() {
 }
 
 void testMaximumFrameSizeIsAcceptedWithoutOutOfBoundsWrites() {
-    const std::vector<uint8_t> payload = header(4096, 2048, 0);
+    std::vector<uint8_t> payload = header(4096, 2048, 2);
+    appendInt32(payload, 1);
+    appendRect(payload, 0, 0, 4096, 2048);
+    appendColor(payload, 20, 40, 60, 255);
+    appendInt32(payload, 1);
+    appendRect(payload, 0, 0, 4096, 2048);
+    appendColor(payload, 100, 120, 140, 128);
+
     int32_t width = 0;
     int32_t height = 0;
     int32_t commandCount = 0;
@@ -188,8 +195,9 @@ void testMaximumFrameSizeIsAcceptedWithoutOutOfBoundsWrites() {
         commandCount,
         pixels.data()
     ));
-    assert(pixels.front() == 0U);
-    assert(pixels.back() == 0U);
+    const std::vector<uint8_t> expected = {60U, 80U, 100U, 255U};
+    assert(std::equal(expected.begin(), expected.end(), pixels.begin()));
+    assert(std::equal(expected.begin(), expected.end(), pixels.end() - 4));
 }
 
 }  // namespace
