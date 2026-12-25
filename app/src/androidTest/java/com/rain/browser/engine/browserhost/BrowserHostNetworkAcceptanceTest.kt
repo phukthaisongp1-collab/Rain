@@ -34,6 +34,26 @@ class BrowserHostNetworkAcceptanceTest {
     }
 
     @Test
+    fun rejectsInvalidTlsCertificateUsingPlatformTrustValidation() = runBlocking {
+        val host = BrowserHost()
+        host.createTab("b7-invalid-tls")
+        try {
+            val result = host.navigate(
+                "b7-invalid-tls",
+                "https://self-signed.badssl.com/"
+            )
+            assertTrue(
+                "An untrusted TLS certificate must not load: $result",
+                result is BrowserHostNavigationResult.Failed
+            )
+            val failed = result as BrowserHostNavigationResult.Failed
+            assertEquals(BrowserNetworkFailure.NETWORK_FAILURE, failed.failure)
+        } finally {
+            host.close()
+        }
+    }
+
+    @Test
     fun opensHttpsDocumentAndBuildsB5LayoutWithoutJavaScript() = runBlocking {
         val host = BrowserHost(InstrumentationRegistry.getInstrumentation().targetContext)
         host.createTab("b7-emulator-acceptance")
