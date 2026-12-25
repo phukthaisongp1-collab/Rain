@@ -1,7 +1,11 @@
 package com.rain.browser.engine.browserhost
 
+import com.rain.browser.engine.renderer.singto.B5LayoutEngine
+import com.rain.browser.engine.renderer.singto.B5LayoutResult
+import com.rain.browser.engine.renderer.singto.B5Viewport
 import com.rain.browser.engine.webplatform.DomDocument
 import com.rain.browser.engine.webplatform.WebPlatformSession
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
@@ -34,6 +38,7 @@ class BrowserHost(
 ) : AutoCloseable {
     private val lock = Any()
     private val platformSessions = mutableMapOf<String, WebPlatformSession>()
+    private val externalStylesheets = mutableMapOf<String, MutableList<String>>()
     private var closed = false
 
     fun createTab(tabId: String): BrowserNavigationSnapshot = synchronized(lock) {
@@ -113,6 +118,89 @@ class BrowserHost(
     fun navigationState(tabId: String): BrowserNavigationSnapshot? =
         navigationController.get(tabId)
 
+    /**
+     * Fetches same-origin linked stylesheets through the Host broker. Failed or disallowed
+     * stylesheets are omitted; script resources are never requested in this profile.
+     */
+    suspend fun loadStylesheets(tabId: String): Int {
+        checkOpen()
+        val snapshot = navigationController.get(tabId)
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        val documentUrl = snapshot.currentUrl?.toHttpUrlOrNull()
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        val document = synchronized(lock) { platformSessions[tabId]?.document }
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+
+        val links = document.getElementsByTagName("link")
+            .filter { element ->
+                element.getAttribute("rel").orEmpty()
+                    .split(Regex("\\s+"))
+                    .any { it.equals("stylesheet", ignoreCase = true) }
+            }
+            .take(MAX_STYLESHEETS_PER_DOCUMENT)
+
+        val loaded = mutableListOf<String>()
+        links.forEachIndexed { index, element ->
+            val href = element.getAttribute("href") ?: return@forEachIndexed
+            val resolved = documentUrl.resolve(href) ?: return@forEachIndexed
+            val response = try {
+                loadSubresource(
+                    tabId = tabId,
+                    requestId = "css-" + snapshot.documentGeneration + "-" + index,
+                    url = resolved.toString(),
+                    kind = BrowserResourceKind.STYLESHEET
+                )
+            } catch (_: BrowserNetworkException) {
+                return@forEachIndexed
+            }
+            if (!response.mimeType.startsWith("text/css", ignoreCase = true)) {
+                return@forEachIndexed
+            }
+            val source = try {
+                decodeUtf8(response.body)
+            } catch (_: BrowserNetworkException) {
+                return@forEachIndexed
+            }
+            try {
+                synchronized(lock) {
+                    if (closed || navigationController.get(tabId)?.documentGeneration != snapshot.documentGeneration) {
+                        return@forEachIndexed
+                    }
+                    platformSessions[tabId]?.parseStylesheet(source) ?: return@forEachIndexed
+                    loaded += source
+                    externalStylesheets[tabId] = loaded.toMutableList()
+                }
+            } catch (_: Exception) {
+                // Invalid stylesheet is ignored; it cannot prevent the document from loading.
+            }
+        }
+        return loaded.size
+    }
+
+    fun layoutDocument(tabId: String, viewport: B5Viewport): B5LayoutResult {
+        checkOpen()
+        val session = synchronized(lock) { platformSessions[tabId] }
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        val document = session.document
+            ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        val inlineStyles = document.getElementsByTagName("style")
+            .joinToString("\\n") { it.textContent }
+        val linkedStyles = synchronized(lock) {
+            externalStylesheets[tabId].orEmpty().joinToString("\\n")
+        }
+        return B5LayoutEngine().layout(
+            document = document,
+            stylesheet = listOf(inlineStyles, linkedStyles)
+                .filter(String::isNotBlank)
+                .joinToString("\\n"),
+            viewport = viewport
+        )
+    }
+
+    companion object {
+        const val MAX_STYLESHEETS_PER_DOCUMENT = 32
+    }
+
     fun closeTab(tabId: String): Boolean {
         checkOpen()
         networkClient.cancelTab(tabId)
@@ -165,6 +253,7 @@ class BrowserHost(
                         )
                     }
                     platformSessions.put(command.tabId, session)?.close()
+            externalStylesheets.remove(command.tabId)
                 }
                 BrowserHostNavigationResult.Loaded(
                     snapshot = navigationController.get(command.tabId)
@@ -229,6 +318,7 @@ class BrowserHost(
     private fun closePlatformSession(tabId: String) {
         synchronized(lock) {
             platformSessions.remove(tabId)?.close()
+            externalStylesheets.remove(tabId)
         }
     }
 
@@ -242,7 +332,10 @@ class BrowserHost(
         val sessions = synchronized(lock) {
             if (closed) return
             closed = true
-            platformSessions.values.toList().also { platformSessions.clear() }
+            platformSessions.values.toList().also {
+                platformSessions.clear()
+                externalStylesheets.clear()
+            }
         }
         sessions.forEach { it.close() }
         networkClient.cancelAll()
