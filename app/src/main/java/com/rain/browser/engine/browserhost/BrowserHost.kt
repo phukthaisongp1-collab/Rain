@@ -8,6 +8,11 @@ import com.rain.browser.engine.renderer.singto.B5PageRenderer
 import com.rain.browser.engine.renderer.singto.B5Viewport
 import com.rain.browser.engine.renderer.singto.RasterFrame
 import com.rain.browser.engine.webplatform.DomDocument
+import com.rain.browser.engine.webplatform.ResourceKind as WebResourceKind
+import com.rain.browser.engine.webplatform.ResourceRequest
+import com.rain.browser.engine.webplatform.ResourceRequestValidator
+import com.rain.browser.engine.webplatform.ResourceResponse
+import com.rain.browser.engine.webplatform.ResourceResponseValidator
 import com.rain.browser.engine.webplatform.WebPlatformSession
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -178,10 +183,21 @@ class BrowserHost(
             if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) return loaded.size
             val href = element.getAttribute("href") ?: return@forEachIndexed
             val resolved = documentUrl.resolve(href) ?: return@forEachIndexed
+            val requestId = "css-" + snapshot.documentGeneration + "-" + index
+            val contractRequest = ResourceRequest(
+                requestId = requestId,
+                documentGeneration = snapshot.documentGeneration,
+                destination = resolved.toString(),
+                kind = WebResourceKind.STYLESHEET,
+                accept = "text/css"
+            )
+            if (ResourceRequestValidator.validate(contractRequest, snapshot.documentGeneration) != null) {
+                return@forEachIndexed
+            }
             val response = try {
                 loadSubresource(
                     tabId = tabId,
-                    requestId = "css-" + snapshot.documentGeneration + "-" + index,
+                    requestId = requestId,
                     url = resolved.toString(),
                     kind = BrowserResourceKind.STYLESHEET,
                     expectedGeneration = snapshot.documentGeneration
@@ -192,7 +208,20 @@ class BrowserHost(
                 ) return loaded.size
                 return@forEachIndexed
             }
-            if (!response.mimeType.startsWith("text/css", ignoreCase = true)) {
+            val contractResponse = ResourceResponse(
+                requestId = requestId,
+                documentGeneration = snapshot.documentGeneration,
+                statusCode = response.statusCode,
+                mimeType = normalizeMimeType(response.mimeType),
+                contentLength = response.body.size.toLong()
+            )
+            if (ResourceResponseValidator.validate(
+                    contractRequest,
+                    contractResponse,
+                    snapshot.documentGeneration
+                ) != null ||
+                !response.mimeType.startsWith("text/css", ignoreCase = true)
+            ) {
                 return@forEachIndexed
             }
             val source = try {
@@ -278,8 +307,38 @@ class BrowserHost(
             url = command.url
         )
 
+        val contractRequest = ResourceRequest(
+            requestId = request.provenance.requestId,
+            documentGeneration = command.documentGeneration,
+            destination = command.url,
+            kind = WebResourceKind.DOCUMENT,
+            accept = "text/html,application/xhtml+xml;q=0.9"
+        )
+        if (ResourceRequestValidator.validate(contractRequest, command.documentGeneration) != null) {
+            return BrowserHostNavigationResult.Failed(
+                snapshot = navigationController.get(command.tabId)
+                    ?: return BrowserHostNavigationResult.Stale(command.tabId, command.documentGeneration),
+                failure = BrowserNetworkFailure.INVALID_URL
+            )
+        }
+
         return try {
             val response = networkClient.fetch(request)
+            val contractResponse = ResourceResponse(
+                requestId = request.provenance.requestId,
+                documentGeneration = command.documentGeneration,
+                statusCode = response.statusCode,
+                mimeType = normalizeMimeType(response.mimeType),
+                contentLength = response.body.size.toLong()
+            )
+            if (ResourceResponseValidator.validate(
+                    contractRequest,
+                    contractResponse,
+                    command.documentGeneration
+                ) != null
+            ) {
+                throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
+            }
             if (!isSupportedHtmlMimeType(response.mimeType)) {
                 throw BrowserNetworkException(BrowserNetworkFailure.UNSUPPORTED_RESOURCE)
             }
@@ -364,6 +423,11 @@ class BrowserHost(
         if (previousGeneration > 0L) {
             networkClient.cancelDocument(command.tabId, previousGeneration)
         }
+    }
+
+    private fun normalizeMimeType(contentType: String): String {
+        val mediaType = contentType.toMediaTypeOrNull() ?: return ""
+        return mediaType.type + "/" + mediaType.subtype
     }
 
     private fun isSupportedHtmlMimeType(value: String): Boolean {
