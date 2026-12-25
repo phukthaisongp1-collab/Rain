@@ -253,8 +253,9 @@ class BrowserHost(
                         )
                     }
                     platformSessions.put(command.tabId, session)?.close()
-            externalStylesheets.remove(command.tabId)
+                    externalStylesheets.remove(command.tabId)
                 }
+                loadStylesheets(command.tabId)
                 BrowserHostNavigationResult.Loaded(
                     snapshot = navigationController.get(command.tabId)
                         ?: return BrowserHostNavigationResult.Stale(
