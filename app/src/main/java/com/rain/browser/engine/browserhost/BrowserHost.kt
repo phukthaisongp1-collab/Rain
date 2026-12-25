@@ -1,7 +1,7 @@
 package com.rain.browser.engine.browserhost
 
 import android.content.Context
-import com.rain.browser.engine.renderer.RendererProcessClient
+import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.B5LayoutEngine
 import com.rain.browser.engine.renderer.singto.B5LayoutResult
 import com.rain.browser.engine.renderer.singto.B5PageRenderer
@@ -45,10 +45,10 @@ sealed class BrowserHostNavigationResult {
 class BrowserHost(
     private val networkClient: BrowserNetworkClient = BrowserNetworkClient(),
     private val navigationController: BrowserNavigationController = BrowserNavigationController(),
-    private val rendererClient: RendererProcessClient? = null
+    private val rendererClient: BrowserRendererBridge? = null
 ) : AutoCloseable {
     constructor(context: Context) : this(
-        rendererClient = RendererProcessClient(context.applicationContext)
+        rendererClient = BrowserRendererBridge(context.applicationContext)
     )
 
     private val pageRenderer = B5PageRenderer()
