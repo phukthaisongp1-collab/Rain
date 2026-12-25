@@ -6,6 +6,7 @@ import com.rain.browser.engine.renderer.singto.B5Viewport
 import com.rain.browser.engine.webplatform.DomDocument
 import com.rain.browser.engine.webplatform.WebPlatformSession
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
@@ -39,6 +40,7 @@ class BrowserHost(
     private val lock = Any()
     private val platformSessions = mutableMapOf<String, WebPlatformSession>()
     private val externalStylesheets = mutableMapOf<String, MutableList<String>>()
+    private val stoppedResourceGenerations = mutableSetOf<Pair<String, Long>>()
     private var closed = false
 
     fun createTab(tabId: String): BrowserNavigationSnapshot = synchronized(lock) {
@@ -50,6 +52,7 @@ class BrowserHost(
         checkOpen()
         val previous = navigationController.get(tabId)
         val command = navigationController.beginNavigation(tabId, url)
+        clearOldResourceStops(tabId, command.documentGeneration)
         if (previous != null && previous.documentGeneration > 0L) {
             networkClient.cancelDocument(tabId, previous.documentGeneration)
         }
@@ -60,6 +63,7 @@ class BrowserHost(
     suspend fun goBack(tabId: String): BrowserHostNavigationResult? {
         checkOpen()
         val command = navigationController.beginBack(tabId) ?: return null
+        clearOldResourceStops(tabId, command.documentGeneration)
         cancelPreviousDocument(command)
         closePlatformSession(tabId)
         return loadDocument(command)
@@ -68,6 +72,7 @@ class BrowserHost(
     suspend fun goForward(tabId: String): BrowserHostNavigationResult? {
         checkOpen()
         val command = navigationController.beginForward(tabId) ?: return null
+        clearOldResourceStops(tabId, command.documentGeneration)
         cancelPreviousDocument(command)
         closePlatformSession(tabId)
         return loadDocument(command)
@@ -76,6 +81,7 @@ class BrowserHost(
     suspend fun reload(tabId: String): BrowserHostNavigationResult? {
         checkOpen()
         val command = navigationController.beginReload(tabId) ?: return null
+        clearOldResourceStops(tabId, command.documentGeneration)
         cancelPreviousDocument(command)
         closePlatformSession(tabId)
         return loadDocument(command)
@@ -91,6 +97,9 @@ class BrowserHost(
             return true
         }
         // A committed document may still be loading permitted subresources.
+        synchronized(lock) {
+            stoppedResourceGenerations += tabId to current.documentGeneration
+        }
         return networkClient.cancelDocument(tabId, current.documentGeneration)
     }
 
@@ -103,7 +112,9 @@ class BrowserHost(
         checkOpen()
         val snapshot = navigationController.get(tabId)
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
-        if (snapshot.phase != BrowserNavigationPhase.COMMITTED || snapshot.currentUrl == null) {
+        if (snapshot.phase != BrowserNavigationPhase.COMMITTED || snapshot.currentUrl == null ||
+            isResourceGenerationStopped(tabId, snapshot.documentGeneration)
+        ) {
             throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         }
         return networkClient.fetch(
@@ -133,6 +144,7 @@ class BrowserHost(
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         val documentUrl = snapshot.currentUrl?.toHttpUrlOrNull()
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) return 0
         val document = synchronized(lock) { platformSessions[tabId]?.document }
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
 
@@ -146,6 +158,7 @@ class BrowserHost(
 
         val loaded = mutableListOf<String>()
         links.forEachIndexed { index, element ->
+            if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) return loaded.size
             val href = element.getAttribute("href") ?: return@forEachIndexed
             val resolved = documentUrl.resolve(href) ?: return@forEachIndexed
             val response = try {
@@ -155,14 +168,17 @@ class BrowserHost(
                     url = resolved.toString(),
                     kind = BrowserResourceKind.STYLESHEET
                 )
-            } catch (_: BrowserNetworkException) {
+            } catch (error: BrowserNetworkException) {
+                if (error.failure == BrowserNetworkFailure.CANCELLED ||
+                    isResourceGenerationStopped(tabId, snapshot.documentGeneration)
+                ) return loaded.size
                 return@forEachIndexed
             }
             if (!response.mimeType.startsWith("text/css", ignoreCase = true)) {
                 return@forEachIndexed
             }
             val source = try {
-                decodeUtf8(response.body)
+                decodeText(response.body, response.mimeType)
             } catch (_: BrowserNetworkException) {
                 return@forEachIndexed
             }
@@ -210,6 +226,7 @@ class BrowserHost(
         checkOpen()
         networkClient.cancelTab(tabId)
         closePlatformSession(tabId)
+        synchronized(lock) { stoppedResourceGenerations.removeAll { it.first == tabId } }
         return navigationController.closeTab(tabId)
     }
 
@@ -228,7 +245,10 @@ class BrowserHost(
 
         return try {
             val response = networkClient.fetch(request)
-            val html = decodeUtf8(response.body)
+            if (!isSupportedHtmlMimeType(response.mimeType)) {
+                throw BrowserNetworkException(BrowserNetworkFailure.UNSUPPORTED_RESOURCE)
+            }
+            val html = decodeText(response.body, response.mimeType)
             val session = WebPlatformSession(command.documentGeneration)
             val document = try {
                 session.parseDocument(html)
@@ -311,14 +331,32 @@ class BrowserHost(
         }
     }
 
-    private fun decodeUtf8(bytes: ByteArray): String = try {
-        Charsets.UTF_8.newDecoder()
+    private fun isSupportedHtmlMimeType(value: String): Boolean {
+        val mediaType = value.toMediaTypeOrNull() ?: return false
+        return (mediaType.type.equals("text", ignoreCase = true) &&
+            mediaType.subtype.equals("html", ignoreCase = true)) ||
+            (mediaType.type.equals("application", ignoreCase = true) &&
+                mediaType.subtype.equals("xhtml+xml", ignoreCase = true))
+    }
+
+    private fun decodeText(bytes: ByteArray, contentType: String): String = try {
+        val charset = contentType.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+        charset.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(ByteBuffer.wrap(bytes))
             .toString()
     } catch (_: Exception) {
         throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
+    }
+
+    private fun isResourceGenerationStopped(tabId: String, generation: Long): Boolean =
+        synchronized(lock) { (tabId to generation) in stoppedResourceGenerations }
+
+    private fun clearOldResourceStops(tabId: String, activeGeneration: Long) {
+        synchronized(lock) {
+            stoppedResourceGenerations.removeAll { it.first == tabId && it.second != activeGeneration }
+        }
     }
 
     private fun closePlatformSession(tabId: String) {
@@ -341,6 +379,7 @@ class BrowserHost(
             platformSessions.values.toList().also {
                 platformSessions.clear()
                 externalStylesheets.clear()
+                stoppedResourceGenerations.clear()
             }
         }
         sessions.forEach { it.close() }
