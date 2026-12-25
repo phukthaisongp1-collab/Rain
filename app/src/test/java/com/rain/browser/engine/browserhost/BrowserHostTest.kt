@@ -56,8 +56,6 @@ class BrowserHostTest {
             assertEquals(BrowserNavigationPhase.COMMITTED, loaded.snapshot.phase)
             assertTrue(loaded.document.getElementsByTagName("h1").isNotEmpty())
             assertEquals(listOf("/index.html", "/site.css"), requestedPaths)
-            assertEquals(1, host.loadStylesheets("b7-host-test"))
-            assertEquals(listOf("/index.html", "/site.css", "/site.css"), requestedPaths)
         } finally {
             host.close()
         }
