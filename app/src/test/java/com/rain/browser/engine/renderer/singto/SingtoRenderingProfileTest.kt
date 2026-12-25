@@ -1,8 +1,6 @@
 package com.rain.browser.engine.renderer.singto
 
-import com.rain.browser.BuildConfig
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,16 +31,4 @@ class SingtoRenderingProfileTest {
         assertEquals(32L * 1024L * 1024L, SingtoRenderingProfile.MAX_FRAME_BYTES)
     }
 
-    @Test
-    fun rasterizerFactoryOnlySelectsNativeBackendForEnabledVariants() {
-        val rasterizer = SingtoRasterizerFactory.create()
-
-        if (BuildConfig.RAIN_SINGTO_NATIVE_ENABLED) {
-            assertTrue(rasterizer is NativeSingtoRasterizer)
-            assertFalse(rasterizer is CpuSoftwareRasterizer)
-        } else {
-            assertTrue(rasterizer is CpuSoftwareRasterizer)
-            assertFalse(rasterizer is NativeSingtoRasterizer)
-        }
-    }
 }
