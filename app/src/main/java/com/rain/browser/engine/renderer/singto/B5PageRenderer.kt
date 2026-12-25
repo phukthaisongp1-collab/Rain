@@ -4,9 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import java.io.Closeable
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -17,11 +19,23 @@ import kotlin.math.floor
  * painted by Android's system text stack, including platform font fallback for Thai and Unicode.
  * The transparent text overlay is restricted to visible glyph bounds and composited in bounded
  * horizontal tiles, keeping temporary bitmap and pixel-buffer memory independent of page height.
+ *
+ * The renderer retains one bounded scratch bitmap and pixel array between frames. Call close()
+ * when the renderer is no longer needed to release the native bitmap allocation.
  */
 class B5PageRenderer(
     private val rasterizer: SingtoRasterizer = CpuSoftwareRasterizer()
-) {
+) : Closeable {
+    private var scratchBitmap: Bitmap? = null
+    private var scratchCanvas: Canvas? = null
+    private var scratchPixels = IntArray(0)
+    private var scratchWidth = 0
+    private var scratchHeight = 0
+    private var closed = false
+
+    @Synchronized
     fun render(layout: B5LayoutResult): RasterFrame {
+        check(!closed) { "B5 page renderer is closed" }
         val baseFrame = rasterizer.rasterize(
             layout.viewport.width,
             layout.viewport.height,
@@ -30,10 +44,12 @@ class B5PageRenderer(
         return compositeTextOverlay(layout, baseFrame)
     }
 
+    @Synchronized
     internal fun compositeTextOverlay(
         layout: B5LayoutResult,
         baseFrame: RasterFrame
     ): RasterFrame {
+        check(!closed) { "B5 page renderer is closed" }
         require(
             baseFrame.width == layout.viewport.width &&
                 baseFrame.height == layout.viewport.height
@@ -104,81 +120,96 @@ class B5PageRenderer(
         if (region == null || region.isEmpty) return baseFrame
 
         val tileBufferHeight = minOf(TEXT_TILE_HEIGHT_PX, region.height())
-        val bitmap = Bitmap.createBitmap(
-            region.width(),
-            tileBufferHeight,
-            Bitmap.Config.ARGB_8888
-        )
-        try {
-            val overlayPixels = IntArray(region.width() * tileBufferHeight)
-            val canvas = Canvas(bitmap)
-            var tileTop = region.top
-            while (tileTop < region.bottom) {
-                val tileHeight = minOf(tileBufferHeight, region.bottom - tileTop)
-                val tileBottom = tileTop + tileHeight
-                bitmap.eraseColor(Color.TRANSPARENT)
+        ensureScratchWorkspace(region.width(), tileBufferHeight)
+        val bitmap = checkNotNull(scratchBitmap)
+        val canvas = checkNotNull(scratchCanvas)
+        val overlayPixels = scratchPixels
+        var tileTop = region.top
+        while (tileTop < region.bottom) {
+            val tileHeight = minOf(tileBufferHeight, region.bottom - tileTop)
+            val tileBottom = tileTop + tileHeight
 
-                val tileSaveCount = canvas.save()
-                try {
-                    canvas.clipRect(
-                        0f,
-                        0f,
-                        region.width().toFloat(),
-                        tileHeight.toFloat()
-                    )
-                    preparedLines.forEach { prepared ->
-                        if (
-                            prepared.glyphBounds.bottom <= tileTop ||
-                            prepared.glyphBounds.top >= tileBottom
-                        ) {
-                            return@forEach
-                        }
-
-                        val saveCount = canvas.save()
-                        try {
-                            prepared.clipRect?.let { clip ->
-                                canvas.clipRect(
-                                    clip.left - region.left,
-                                    clip.top - tileTop,
-                                    clip.right - region.left,
-                                    clip.bottom - tileTop
-                                )
-                            }
-                            canvas.drawText(
-                                prepared.paintText,
-                                prepared.originX - region.left,
-                                prepared.baseline - tileTop,
-                                prepared.paint
-                            )
-                        } finally {
-                            canvas.restoreToCount(saveCount)
-                        }
+            val tileSaveCount = canvas.save()
+            try {
+                canvas.clipRect(
+                    0f,
+                    0f,
+                    region.width().toFloat(),
+                    tileHeight.toFloat()
+                )
+                canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                preparedLines.forEach { prepared ->
+                    if (
+                        prepared.glyphBounds.bottom <= tileTop ||
+                        prepared.glyphBounds.top >= tileBottom
+                    ) {
+                        return@forEach
                     }
-                } finally {
-                    canvas.restoreToCount(tileSaveCount)
-                }
 
-                bitmap.getPixels(
-                    overlayPixels,
-                    0,
-                    region.width(),
-                    0,
-                    0,
-                    region.width(),
-                    tileHeight
-                )
-                baseFrame.compositeArgbOverlay(
-                    left = region.left,
-                    top = tileTop,
-                    overlayWidth = region.width(),
-                    overlayHeight = tileHeight,
-                    overlayPixels = overlayPixels
-                )
-                tileTop = tileBottom
+                    val saveCount = canvas.save()
+                    try {
+                        prepared.clipRect?.let { clip ->
+                            canvas.clipRect(
+                                clip.left - region.left,
+                                clip.top - tileTop,
+                                clip.right - region.left,
+                                clip.bottom - tileTop
+                            )
+                        }
+                        canvas.drawText(
+                            prepared.paintText,
+                            prepared.originX - region.left,
+                            prepared.baseline - tileTop,
+                            prepared.paint
+                        )
+                    } finally {
+                        canvas.restoreToCount(saveCount)
+                    }
+                }
+            } finally {
+                canvas.restoreToCount(tileSaveCount)
             }
-            return baseFrame
-        } finally {
-            bitmap.recycle()
+
+            bitmap.getPixels(
+                overlayPixels,
+                0,
+                region.width(),
+                0,
+                0,
+                region.width(),
+                tileHeight
+            )
+            baseFrame.compositeArgbOverlay(
+                left = region.left,
+                top = tileTop,
+                overlayWidth = region.width(),
+                overlayHeight = tileHeight,
+                overlayPixels = overlayPixels
+            )
+            tileTop = tileBottom
+        }
+        return baseFrame
+    }
+
+    private fun ensureScratchWorkspace(requiredWidth: Int, requiredHeight: Int) {
+        if (requiredWidth > scratchWidth || requiredHeight > scratchHeight) {
+            val nextWidth = maxOf(requiredWidth, scratchWidth)
+            val nextHeight = maxOf(requiredHeight, scratchHeight)
+            val replacement = Bitmap.createBitmap(
+                nextWidth,
+                nextHeight,
+                Bitmap.Config.ARGB_8888
+            )
+            scratchBitmap?.recycle()
+            scratchBitmap = replacement
+            scratchCanvas = Canvas(replacement)
+            scratchWidth = nextWidth
+            scratchHeight = nextHeight
+        }
+
+        val requiredPixels = Math.multiplyExact(requiredWidth, requiredHeight)
+        if (scratchPixels.size < requiredPixels) {
+            scratchPixels = IntArray(requiredPixels)
         }
     }
 
@@ -201,6 +232,19 @@ class B5PageRenderer(
                 Typeface.create(family, typefaceStyle)
             }
         }
+
+    @Synchronized
+    override fun close() {
+        if (closed) return
+        closed = true
+        val bitmap = scratchBitmap
+        scratchBitmap = null
+        scratchCanvas = null
+        scratchPixels = IntArray(0)
+        scratchWidth = 0
+        scratchHeight = 0
+        bitmap?.recycle()
+    }
 
     private data class PreparedTextLine(
         val paint: Paint,

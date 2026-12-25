@@ -199,7 +199,9 @@ class RendererFrameIpcInstrumentationTest {
                 contentHeight = 512
             )
 
-            val composed = B5PageRenderer().compositeTextOverlay(layout, baseFrame)
+            val composed = B5PageRenderer().use { renderer ->
+                renderer.compositeTextOverlay(layout, baseFrame)
+            }
             assertArrayEquals(intArrayOf(255, 255, 255, 255), composed.pixelAt(300, 500))
             val pixels = composed.copyPixels()
             val hasDarkTextPixel = (10 until 50).any { y ->

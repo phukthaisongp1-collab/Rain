@@ -68,7 +68,7 @@ class NativeSingtoRasterizerInstrumentationTest {
             contentHeight = 32
         )
 
-        val frame = B5PageRenderer(nativeRasterizer).render(layout)
+        val frame = B5PageRenderer(nativeRasterizer).use { it.render(layout) }
         assertArrayEquals(intArrayOf(255, 255, 255, 255), frame.pixelAt(47, 31))
         val hasTextPixels = (0 until frame.height).any { y ->
             (0 until frame.width).any { x ->
@@ -121,7 +121,7 @@ class NativeSingtoRasterizerInstrumentationTest {
             contentHeight = 96
         )
 
-        val frame = B5PageRenderer(nativeRasterizer).render(layout)
+        val frame = B5PageRenderer(nativeRasterizer).use { it.render(layout) }
         val followingLineIsVisible = (50 until 82).any { y ->
             (8 until 100).any { x ->
                 val pixel = frame.pixelAt(x, y)
@@ -278,7 +278,8 @@ class NativeSingtoRasterizerInstrumentationTest {
             contentHeight = 1920
         )
         val pageRenderer = B5PageRenderer(nativeRasterizer)
-        var firstFrame: RasterFrame? = null
+        try {
+            var firstFrame: RasterFrame? = null
         val memory = samplePeakMemory {
             firstFrame = pageRenderer.render(layout)
         }
@@ -353,6 +354,9 @@ class NativeSingtoRasterizerInstrumentationTest {
             "SingtoNativePerf",
             "size=1080x1920;path=b5-stage-text-overlay;iterations=20;p50_ns=${overlaySamples[10]};p95_ns=${overlaySamples[18]}"
         )
+        } finally {
+            pageRenderer.close()
+        }
     }
 
 
@@ -388,7 +392,7 @@ class NativeSingtoRasterizerInstrumentationTest {
             contentHeight = 512
         )
 
-        val frame = B5PageRenderer(nativeRasterizer).render(layout)
+        val frame = B5PageRenderer(nativeRasterizer).use { it.render(layout) }
         val pixels = frame.copyPixels()
 
         fun hasDarkPixelInRows(startY: Int, endY: Int): Boolean {
@@ -438,7 +442,7 @@ class NativeSingtoRasterizerInstrumentationTest {
         )
         var firstFrame: RasterFrame? = null
         val memory = samplePeakMemory {
-            firstFrame = B5PageRenderer(nativeRasterizer).render(layout)
+            firstFrame = B5PageRenderer(nativeRasterizer).use { it.render(layout) }
         }
         val frame = firstFrame ?: throw AssertionError("Maximum-size B5 render returned no frame")
         val javaHeapDeltaBytes =

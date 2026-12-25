@@ -21,8 +21,9 @@ class B5LayoutEngineInstrumentationTest {
         val wide = engine.layout(document, viewport = B5Viewport(180, 480))
         val narrow = engine.layout(document, viewport = B5Viewport(96, 480))
 
-        val wideFrame = B5PageRenderer().render(wide)
-        val narrowFrame = B5PageRenderer().render(narrow)
+        val (wideFrame, narrowFrame) = B5PageRenderer().use { renderer ->
+            renderer.render(wide) to renderer.render(narrow)
+        }
         val expectedText = text.filterNot(Char::isWhitespace)
 
         assertTrue("Narrow viewport should produce more lines", narrow.textLines.size > wide.textLines.size)
@@ -45,8 +46,9 @@ class B5LayoutEngineInstrumentationTest {
         val initial = engine.layout(document, stylesheet, B5Viewport(160, 120))
         val scrolled = engine.layout(document, stylesheet, B5Viewport(160, 120, scrollY = 12))
 
-        val initialFrame = B5PageRenderer().render(initial)
-        val scrolledFrame = B5PageRenderer().render(scrolled)
+        val (initialFrame, scrolledFrame) = B5PageRenderer().use { renderer ->
+            renderer.render(initial) to renderer.render(scrolled)
+        }
         val initialRect = (initial.toDisplayList().commands.first() as com.rain.browser.engine.renderer.singto.RasterCommand.FillRect).rect
         val scrolledRect = (scrolled.toDisplayList().commands.first() as com.rain.browser.engine.renderer.singto.RasterCommand.FillRect).rect
 
@@ -63,7 +65,7 @@ class B5LayoutEngineInstrumentationTest {
             stylesheet = "p { width: 40px; height: 10px; background-color: #ff0000; }",
             viewport = B5Viewport(200, 100, deviceScaleFactor = 2.0f)
         )
-        val frame = B5PageRenderer().render(layout)
+        val frame = B5PageRenderer().use { it.render(layout) }
 
         assertEquals(200, frame.width)
         assertEquals(100, frame.height)
@@ -82,7 +84,7 @@ class B5LayoutEngineInstrumentationTest {
             stylesheet = "div { width: 50px; height: 10px; overflow: hidden; } p { height: 40px; background-color: #ff0000; }",
             viewport = B5Viewport(100, 80)
         )
-        val frame = B5PageRenderer().render(layout)
+        val frame = B5PageRenderer().use { it.render(layout) }
 
         assertTrue(frame.pixelAt(5, 9).contentEquals(intArrayOf(255, 0, 0, 255)))
         assertTrue(frame.pixelAt(5, 10).contentEquals(intArrayOf(0, 0, 0, 0)))
@@ -95,7 +97,7 @@ class B5LayoutEngineInstrumentationTest {
         val text = "Cafe\u0301 😀 𐐷 ภาษาไทย"
         val document = HtmlParser().parse("<html><body><p>$text</p></body></html>")
         val layout = B5LayoutEngine().layout(document, viewport = B5Viewport(320, 120))
-        val frame = B5PageRenderer().render(layout)
+        val frame = B5PageRenderer().use { it.render(layout) }
 
         assertEquals(text, layout.textLines.joinToString("") { it.text }.trimEnd())
         assertEquals(320, frame.width)
@@ -114,7 +116,7 @@ class B5LayoutEngineInstrumentationTest {
             viewport = B5Viewport(120, 480)
         )
 
-        val frame = B5PageRenderer().render(layout)
+        val frame = B5PageRenderer().use { it.render(layout) }
         val laidOutText = layout.textLines.joinToString("") { it.text }
             .filterNot(Char::isWhitespace)
         val expectedText = text.filterNot(Char::isWhitespace)
