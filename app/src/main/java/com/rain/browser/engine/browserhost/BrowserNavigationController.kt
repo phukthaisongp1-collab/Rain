@@ -1,0 +1,204 @@
+package com.rain.browser.engine.browserhost
+
+enum class BrowserNavigationPhase {
+    IDLE,
+    LOADING,
+    COMMITTED,
+    FAILED,
+    STOPPED
+}
+
+data class BrowserNavigationSnapshot(
+    val tabId: String,
+    val documentGeneration: Long,
+    val currentUrl: String?,
+    val pendingUrl: String?,
+    val history: List<String>,
+    val historyIndex: Int,
+    val phase: BrowserNavigationPhase,
+    val error: BrowserNetworkFailure?
+) {
+    val canGoBack: Boolean get() = historyIndex > 0
+    val canGoForward: Boolean get() = historyIndex in 0 until history.lastIndex
+}
+
+data class BrowserNavigationCommand(
+    val tabId: String,
+    val documentGeneration: Long,
+    val url: String,
+    internal val historyIndexOnCommit: Int? = null,
+    internal val replaceCurrentOnCommit: Boolean = false
+)
+
+/**
+ * Per-tab navigation state. Generation changes invalidate every callback and resource request
+ * belonging to the previous document. Persistence and product UI are intentionally B8 concerns.
+ */
+class BrowserNavigationController {
+    private data class MutableTab(
+        val tabId: String,
+        var generation: Long = 0L,
+        var currentUrl: String? = null,
+        var pendingUrl: String? = null,
+        val history: MutableList<String> = mutableListOf(),
+        var historyIndex: Int = -1,
+        var phase: BrowserNavigationPhase = BrowserNavigationPhase.IDLE,
+        var error: BrowserNetworkFailure? = null,
+        var pendingHistoryIndex: Int? = null,
+        var replaceCurrentOnCommit: Boolean = false
+    )
+
+    private val tabs = linkedMapOf<String, MutableTab>()
+
+    @Synchronized
+    fun createTab(tabId: String): BrowserNavigationSnapshot {
+        require(tabId.isNotBlank() && tabId.length <= MAX_TAB_ID_LENGTH)
+        check(tabId !in tabs) { "Tab already exists" }
+        return snapshot(MutableTab(tabId).also { tabs[tabId] = it })
+    }
+
+    @Synchronized
+    fun beginNavigation(tabId: String, url: String): BrowserNavigationCommand =
+        begin(tab(tabId), url, historyIndex = null, replaceCurrent = false)
+
+    @Synchronized
+    fun beginBack(tabId: String): BrowserNavigationCommand? {
+        val tab = tab(tabId)
+        if (tab.historyIndex <= 0) return null
+        val targetIndex = tab.historyIndex - 1
+        return begin(tab, tab.history[targetIndex], targetIndex, replaceCurrent = false)
+    }
+
+    @Synchronized
+    fun beginForward(tabId: String): BrowserNavigationCommand? {
+        val tab = tab(tabId)
+        if (tab.historyIndex !in 0 until tab.history.lastIndex) return null
+        val targetIndex = tab.historyIndex + 1
+        return begin(tab, tab.history[targetIndex], targetIndex, replaceCurrent = false)
+    }
+
+    @Synchronized
+    fun beginReload(tabId: String): BrowserNavigationCommand? {
+        val tab = tab(tabId)
+        val url = tab.currentUrl ?: return null
+        return begin(tab, url, historyIndex = null, replaceCurrent = true)
+    }
+
+    @Synchronized
+    fun commit(
+        tabId: String,
+        documentGeneration: Long,
+        finalUrl: String
+    ): Boolean {
+        val tab = tabs[tabId] ?: return false
+        if (tab.generation != documentGeneration ||
+            tab.phase != BrowserNavigationPhase.LOADING ||
+            tab.pendingUrl == null
+        ) return false
+
+        when {
+            tab.pendingHistoryIndex != null -> {
+                tab.historyIndex = tab.pendingHistoryIndex!!
+                tab.history[tab.historyIndex] = finalUrl
+            }
+            tab.replaceCurrentOnCommit && tab.historyIndex >= 0 -> {
+                tab.history[tab.historyIndex] = finalUrl
+            }
+            else -> {
+                while (tab.history.lastIndex > tab.historyIndex) {
+                    tab.history.removeAt(tab.history.lastIndex)
+                }
+                tab.history += finalUrl
+                tab.historyIndex = tab.history.lastIndex
+            }
+        }
+
+        tab.currentUrl = finalUrl
+        tab.pendingUrl = null
+        tab.pendingHistoryIndex = null
+        tab.replaceCurrentOnCommit = false
+        tab.phase = BrowserNavigationPhase.COMMITTED
+        tab.error = null
+        return true
+    }
+
+    @Synchronized
+    fun fail(
+        tabId: String,
+        documentGeneration: Long,
+        failure: BrowserNetworkFailure
+    ): Boolean {
+        val tab = tabs[tabId] ?: return false
+        if (tab.generation != documentGeneration ||
+            tab.phase != BrowserNavigationPhase.LOADING
+        ) return false
+        tab.pendingUrl = null
+        tab.pendingHistoryIndex = null
+        tab.replaceCurrentOnCommit = false
+        tab.phase = BrowserNavigationPhase.FAILED
+        tab.error = failure
+        return true
+    }
+
+    @Synchronized
+    fun stop(tabId: String): Long? {
+        val tab = tabs[tabId] ?: return null
+        if (tab.phase != BrowserNavigationPhase.LOADING) return null
+        val cancelledGeneration = tab.generation
+        tab.generation = Math.addExact(tab.generation, 1L)
+        tab.pendingUrl = null
+        tab.pendingHistoryIndex = null
+        tab.replaceCurrentOnCommit = false
+        tab.phase = BrowserNavigationPhase.STOPPED
+        tab.error = null
+        return cancelledGeneration
+    }
+
+    @Synchronized
+    fun get(tabId: String): BrowserNavigationSnapshot? =
+        tabs[tabId]?.let(::snapshot)
+
+    @Synchronized
+    fun closeTab(tabId: String): Boolean = tabs.remove(tabId) != null
+
+    private fun begin(
+        tab: MutableTab,
+        url: String,
+        historyIndex: Int?,
+        replaceCurrent: Boolean
+    ): BrowserNavigationCommand {
+        require(url.isNotBlank() && url.length <= BrowserNetworkPolicy.MAX_URL_LENGTH)
+        tab.generation = Math.addExact(tab.generation, 1L)
+        tab.pendingUrl = url
+        tab.pendingHistoryIndex = historyIndex
+        tab.replaceCurrentOnCommit = replaceCurrent
+        tab.phase = BrowserNavigationPhase.LOADING
+        tab.error = null
+        return BrowserNavigationCommand(
+            tabId = tab.tabId,
+            documentGeneration = tab.generation,
+            url = url,
+            historyIndexOnCommit = historyIndex,
+            replaceCurrentOnCommit = replaceCurrent
+        )
+    }
+
+    private fun tab(tabId: String): MutableTab =
+        tabs[tabId] ?: throw IllegalArgumentException("Unknown browser tab")
+
+    private fun snapshot(tab: MutableTab): BrowserNavigationSnapshot =
+        BrowserNavigationSnapshot(
+            tabId = tab.tabId,
+            documentGeneration = tab.generation,
+            currentUrl = tab.currentUrl,
+            pendingUrl = tab.pendingUrl,
+            history = tab.history.toList(),
+            historyIndex = tab.historyIndex,
+            phase = tab.phase,
+            error = tab.error
+        )
+
+    companion object {
+        const val MAX_TAB_ID_LENGTH = 128
+    }
+}
