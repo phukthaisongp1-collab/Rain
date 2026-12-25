@@ -1,5 +1,6 @@
 package com.rain.browser.engine.browserhost
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -277,6 +278,9 @@ class BrowserNetworkClient private constructor(
                 })
             }
             ActiveResponse(response, call, key)
+        } catch (error: CancellationException) {
+            removeActiveCall(key, call)
+            throw error
         } catch (error: BrowserNetworkException) {
             removeActiveCall(key, call)
             throw error
