@@ -55,6 +55,7 @@ class BrowserHost(
 
     fun createTab(tabId: String): BrowserNavigationSnapshot = synchronized(lock) {
         check(!closed) { "Browser Host is closed" }
+        networkClient.activateTab(tabId)
         navigationController.createTab(tabId)
     }
 
@@ -117,13 +118,17 @@ class BrowserHost(
         tabId: String,
         requestId: String,
         url: String,
-        kind: BrowserResourceKind
+        kind: BrowserResourceKind,
+        expectedGeneration: Long? = null
     ): BrowserNetworkResponse {
         checkOpen()
         val snapshot = navigationController.get(tabId)
             ?: throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
         if (snapshot.phase != BrowserNavigationPhase.COMMITTED || snapshot.currentUrl == null) {
             throw BrowserNetworkException(BrowserNetworkFailure.INVALID_PROVENANCE)
+        }
+        if (expectedGeneration != null && snapshot.documentGeneration != expectedGeneration) {
+            throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
         }
         if (isResourceGenerationStopped(tabId, snapshot.documentGeneration)) {
             throw BrowserNetworkException(BrowserNetworkFailure.CANCELLED)
@@ -177,7 +182,8 @@ class BrowserHost(
                     tabId = tabId,
                     requestId = "css-" + snapshot.documentGeneration + "-" + index,
                     url = resolved.toString(),
-                    kind = BrowserResourceKind.STYLESHEET
+                    kind = BrowserResourceKind.STYLESHEET,
+                    expectedGeneration = snapshot.documentGeneration
                 )
             } catch (error: BrowserNetworkException) {
                 if (error.failure == BrowserNetworkFailure.CANCELLED ||
