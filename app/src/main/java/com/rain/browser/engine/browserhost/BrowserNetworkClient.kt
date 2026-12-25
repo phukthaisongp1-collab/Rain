@@ -15,6 +15,8 @@ import java.net.Proxy
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -49,6 +51,7 @@ enum class BrowserNetworkFailure {
     UNSUPPORTED_RESOURCE,
     REDIRECT_LIMIT,
     RESPONSE_TOO_LARGE,
+    TLS_FAILURE,
     NETWORK_FAILURE,
     CANCELLED
 }
@@ -144,8 +147,7 @@ class BrowserNetworkClient private constructor(
                             throw error
                         } catch (_: IOException) {
                             throw BrowserNetworkException(
-                                if (exchange.call.isCanceled()) BrowserNetworkFailure.CANCELLED
-                                else BrowserNetworkFailure.NETWORK_FAILURE
+                                classifyFailure(error, exchange.call)
                             )
                         }
                     } ?: byteArrayOf()
@@ -255,10 +257,7 @@ class BrowserNetworkClient private constructor(
                         removeActiveCall(key, call)
                         if (continuation.isActive) {
                             continuation.resumeWithException(
-                                BrowserNetworkException(
-                                    if (call.isCanceled()) BrowserNetworkFailure.CANCELLED
-                                    else BrowserNetworkFailure.NETWORK_FAILURE
-                                )
+                                BrowserNetworkException(classifyFailure(error, call))
                             )
                         }
                     }
@@ -285,6 +284,18 @@ class BrowserNetworkClient private constructor(
             removeActiveCall(key, call)
             throw BrowserNetworkException(BrowserNetworkFailure.NETWORK_FAILURE)
         }
+    }
+
+    private fun classifyFailure(error: IOException, call: Call): BrowserNetworkFailure {
+        if (call.isCanceled()) return BrowserNetworkFailure.CANCELLED
+        var cause: Throwable? = error
+        while (cause != null) {
+            if (cause is SSLHandshakeException || cause is SSLPeerUnverifiedException) {
+                return BrowserNetworkFailure.TLS_FAILURE
+            }
+            cause = cause.cause
+        }
+        return BrowserNetworkFailure.NETWORK_FAILURE
     }
 
     private fun removeActiveCall(key: CallKey, call: Call) {
