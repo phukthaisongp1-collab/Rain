@@ -434,6 +434,7 @@ class RendererProcessClient(context: Context) : AutoCloseable {
             )
             true
         } catch (_: RemoteException) {
+            failService(RendererProcessException("Renderer Binder transaction failed"))
             false
         }
     }
