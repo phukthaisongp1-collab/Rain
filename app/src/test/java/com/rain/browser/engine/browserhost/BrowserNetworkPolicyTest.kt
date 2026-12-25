@@ -159,5 +159,16 @@ class BrowserNetworkPolicyTest {
         )
     }
 
+    @Test
+    fun rejectsOversizedRedirectTargets() {
+        val document = "https://example.com/page".toHttpUrl()
+        val oversizedTarget = ("https://example.com/" + "a".repeat(4_100)).toHttpUrl()
+
+        assertEquals(
+            BrowserUrlError.INVALID_URL,
+            BrowserNetworkPolicy.validateRedirect(document, oversizedTarget)
+        )
+    }
+
     private fun ip(value: String): InetAddress = InetAddress.getByName(value)
 }
