@@ -58,6 +58,7 @@ object BrowserNetworkPolicy {
     }
 
     fun validateUrl(url: HttpUrl): BrowserUrlError? {
+        if (url.toString().length > MAX_URL_LENGTH) return BrowserUrlError.INVALID_URL
         if (url.scheme != "http" && url.scheme != "https") {
             return BrowserUrlError.UNSUPPORTED_SCHEME
         }
