@@ -45,7 +45,7 @@ class BrowserHost(
         checkOpen()
         val previous = navigationController.get(tabId)
         val command = navigationController.beginNavigation(tabId, url)
-        if (previous?.phase == BrowserNavigationPhase.LOADING) {
+        if (previous != null && previous.documentGeneration > 0L) {
             networkClient.cancelDocument(tabId, previous.documentGeneration)
         }
         closePlatformSession(tabId)
@@ -176,6 +176,8 @@ class BrowserHost(
                     document = document
                 )
             }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
         } catch (error: BrowserNetworkException) {
             navigationController.fail(
                 command.tabId,
