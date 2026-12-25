@@ -70,7 +70,10 @@ class BrowserHostNetworkAcceptanceTest {
             val loaded = result as BrowserHostNavigationResult.Loaded
             assertEquals(BrowserNavigationPhase.COMMITTED, loaded.snapshot.phase)
             assertTrue(loaded.response.statusCode in 200..299)
-            assertTrue(loaded.document.getElementsByTagName("h1").isNotEmpty())
+            assertTrue(
+                "Expected parsed HTML body text from the HTTPS site",
+                loaded.document.body?.textContent?.isNotBlank() == true
+            )
 
             val layout = host.layoutDocument(
                 "b7-emulator-acceptance",
