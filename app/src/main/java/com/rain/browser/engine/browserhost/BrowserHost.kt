@@ -1,8 +1,12 @@
 package com.rain.browser.engine.browserhost
 
+import android.content.Context
+import com.rain.browser.engine.renderer.RendererProcessClient
 import com.rain.browser.engine.renderer.singto.B5LayoutEngine
 import com.rain.browser.engine.renderer.singto.B5LayoutResult
+import com.rain.browser.engine.renderer.singto.B5PageRenderer
 import com.rain.browser.engine.renderer.singto.B5Viewport
+import com.rain.browser.engine.renderer.singto.RasterFrame
 import com.rain.browser.engine.webplatform.DomDocument
 import com.rain.browser.engine.webplatform.WebPlatformSession
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -35,8 +39,14 @@ sealed class BrowserHostNavigationResult {
  */
 class BrowserHost(
     private val networkClient: BrowserNetworkClient = BrowserNetworkClient(),
-    private val navigationController: BrowserNavigationController = BrowserNavigationController()
+    private val navigationController: BrowserNavigationController = BrowserNavigationController(),
+    private val rendererClient: RendererProcessClient? = null
 ) : AutoCloseable {
+    constructor(context: Context) : this(
+        rendererClient = RendererProcessClient(context.applicationContext)
+    )
+
+    private val pageRenderer = B5PageRenderer()
     private val lock = Any()
     private val platformSessions = mutableMapOf<String, WebPlatformSession>()
     private val externalStylesheets = mutableMapOf<String, MutableList<String>>()
@@ -219,6 +229,23 @@ class BrowserHost(
         )
     }
 
+    /**
+     * Sends the B5 display list to the isolated SINGTO Renderer and composites the Android text
+     * overlay only after the validated RGBA frame has returned through the PFD transport.
+     */
+    suspend fun renderDocument(tabId: String, viewport: B5Viewport): RasterFrame {
+        checkOpen()
+        val renderer = rendererClient
+            ?: throw IllegalStateException("Browser Host requires a RendererProcessClient to render frames")
+        val layout = layoutDocument(tabId, viewport)
+        val baseFrame = renderer.render(
+            width = viewport.width,
+            height = viewport.height,
+            displayList = layout.toDisplayList()
+        )
+        return pageRenderer.compositeTextOverlay(layout, baseFrame)
+    }
+
     companion object {
         const val MAX_STYLESHEETS_PER_DOCUMENT = 32
     }
@@ -385,5 +412,7 @@ class BrowserHost(
         }
         sessions.forEach { it.close() }
         networkClient.cancelAll()
+        rendererClient?.close()
+        pageRenderer.close()
     }
 }
