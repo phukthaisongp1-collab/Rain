@@ -274,7 +274,7 @@ class BrowserHost(
     suspend fun renderDocument(tabId: String, viewport: B5Viewport): RasterFrame {
         checkOpen()
         val renderer = rendererClient
-            ?: throw IllegalStateException("Browser Host requires a RendererProcessClient to render frames")
+            ?: throw IllegalStateException("Browser Host requires a BrowserRendererBridge to render frames")
         val layout = layoutDocument(tabId, viewport)
         val baseFrame = renderer.render(
             width = viewport.width,
