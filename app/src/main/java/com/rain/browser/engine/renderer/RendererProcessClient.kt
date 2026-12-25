@@ -15,11 +15,14 @@ import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
 import com.rain.browser.engine.renderer.singto.DisplayList
 import com.rain.browser.engine.renderer.singto.RasterFrame
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -34,6 +37,9 @@ class RendererProcessException(message: String) : IOException(message)
  * PFD frame envelope. The Renderer receives no URL, HTML, request metadata, or network authority.
  */
 class RendererProcessClient(context: Context) : AutoCloseable {
+    companion object {
+        private const val CANCEL_ACK_TIMEOUT_MS = 10_000L
+    }
     private val appContext = context.applicationContext
     private val lock = Any()
     private val renderMutex = Mutex()
@@ -53,6 +59,11 @@ class RendererProcessClient(context: Context) : AutoCloseable {
     private var bindContinuation: CancellableContinuation<Unit>? = null
     private var frameContinuation: CancellableContinuation<RendererFrameEnvelope>? = null
     private var activeCorrelationId: String? = null
+    private data class PendingCancellation(
+        val correlationId: String,
+        val acknowledgement: CompletableDeferred<Unit>
+    )
+    private var pendingCancellation: PendingCancellation? = null
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -93,6 +104,7 @@ class RendererProcessClient(context: Context) : AutoCloseable {
         displayList: DisplayList
     ): RasterFrame = renderMutex.withLock {
         ensureConnected()
+        awaitPendingCancellation()
         val correlationId = UUID.randomUUID().toString()
         val payload = RendererDisplayListCodec.encode(width, height, displayList)
         val frame = requestFrame(correlationId, payload)
@@ -184,11 +196,24 @@ class RendererProcessClient(context: Context) : AutoCloseable {
                 }
             }
             if (shouldCancel) {
+                val acknowledgement = CompletableDeferred<Unit>()
+                synchronized(lock) {
+                    pendingCancellation = PendingCancellation(correlationId, acknowledgement)
+                }
                 val cancel = createEnvelope(
                     type = RendererMessageType.CANCEL,
                     correlationId = correlationId
                 )
-                sendEnvelope(cancel)
+                if (!sendEnvelope(cancel)) {
+                    synchronized(lock) {
+                        if (pendingCancellation?.correlationId == correlationId) {
+                            pendingCancellation = null
+                        }
+                    }
+                    acknowledgement.completeExceptionally(
+                        RendererProcessException("Renderer cancellation could not be sent")
+                    )
+                }
             }
         }
 
@@ -244,14 +269,7 @@ class RendererProcessClient(context: Context) : AutoCloseable {
         }
 
         if (type == RendererMessageType.ERROR && !synchronized(lock) { ready }) {
-            val continuation = synchronized(lock) {
-                bindContinuation.also { bindContinuation = null }
-            }
-            continuation?.let {
-                if (it.isActive) it.resumeWithException(
-                    RendererProcessException("Renderer rejected the handshake")
-                )
-            }
+            failService(RendererProcessException("Renderer rejected the handshake"))
             return true
         }
 
@@ -313,7 +331,17 @@ class RendererProcessClient(context: Context) : AutoCloseable {
                 }
             }
 
-            RendererMessageType.CANCEL_ACK,
+            RendererMessageType.CANCEL_ACK -> {
+                val pending = synchronized(lock) {
+                    if (pendingCancellation?.correlationId == envelope.correlationId) {
+                        pendingCancellation.also { pendingCancellation = null }
+                    } else {
+                        null
+                    }
+                }
+                pending?.acknowledgement?.complete(Unit)
+            }
+
             RendererMessageType.PONG,
             RendererMessageType.SHUTDOWN_ACK -> Unit
 
@@ -344,6 +372,18 @@ class RendererProcessClient(context: Context) : AutoCloseable {
             }
         }
         if (continuation?.isActive == true) continuation.resumeWithException(error)
+    }
+
+    private suspend fun awaitPendingCancellation() {
+        val pending = synchronized(lock) { pendingCancellation } ?: return
+        try {
+            withTimeout(CANCEL_ACK_TIMEOUT_MS) {
+                pending.acknowledgement.await()
+            }
+        } catch (_: TimeoutCancellationException) {
+            failService(RendererProcessException("Renderer cancellation acknowledgement timed out"))
+            throw RendererProcessException("Renderer did not release the cancelled frame")
+        }
     }
 
     private fun createEnvelope(
@@ -416,14 +456,17 @@ class RendererProcessClient(context: Context) : AutoCloseable {
             incomingGuard.reset()
             val pendingBind = bindContinuation
             val pendingFrame = frameContinuation
+            val pendingCancel = pendingCancellation
             bindContinuation = null
             frameContinuation = null
+            pendingCancellation = null
             activeCorrelationId = null
-            listOfNotNull(pendingBind, pendingFrame)
+            listOfNotNull(pendingBind, pendingFrame) to pendingCancel
         }
-        continuations.forEach { continuation ->
+        continuations.first.forEach { continuation ->
             if (continuation.isActive) continuation.resumeWithException(error)
         }
+        continuations.second?.acknowledgement?.completeExceptionally(error)
         unbindService()
     }
 
@@ -465,16 +508,18 @@ class RendererProcessClient(context: Context) : AutoCloseable {
             incomingGuard.reset()
             val pendingBind = bindContinuation
             val pendingFrame = frameContinuation
+            val pendingCancel = pendingCancellation
             bindContinuation = null
             frameContinuation = null
+            pendingCancellation = null
             activeCorrelationId = null
-            listOfNotNull(pendingBind, pendingFrame)
+            listOfNotNull(pendingBind, pendingFrame) to pendingCancel
         }
-        continuations.forEach { continuation ->
-            if (continuation.isActive) {
-                continuation.resumeWithException(RendererProcessException("Renderer client closed"))
-            }
+        val closeError = RendererProcessException("Renderer client closed")
+        continuations.first.forEach { continuation ->
+            if (continuation.isActive) continuation.resumeWithException(closeError)
         }
+        continuations.second?.acknowledgement?.completeExceptionally(closeError)
         unbindService()
     }
 }
