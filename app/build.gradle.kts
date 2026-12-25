@@ -137,6 +137,16 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+/*
+ * Room exports the same schema version for every Android variant into one
+ * schemaLocation directory. The signed-release workflow runs debug unit tests
+ * and release packaging in the same Gradle invocation; serialize KSP variant
+ * tasks so they cannot concurrently truncate/read the shared schema JSON.
+ */
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin")
+}
+
 
 tasks.withType<Test>().configureEach {
     javaLauncher = javaToolchains.launcherFor {
