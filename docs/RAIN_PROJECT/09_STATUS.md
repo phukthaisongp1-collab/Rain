@@ -1457,3 +1457,106 @@ The following remain separate, explicitly retained gates and are not silently ma
 - No Firefox or RAIN-Research decompiled code, assets, branding, binaries or dependencies were copied or approved for reuse.
 
 No roadmap, plan, support profile, architecture decision, quality threshold, Core production implementation, dependency, manifest, workflow, signing, keystore, APK release or PR/branch state was changed by this audit.
+
+## 43. B6 Production Rendering & Native Readiness — Reverse Engineering and Phase Validation closeout (2026-12-25)
+
+**Status: PASS / CLOSED** on exact implementation/test SHA `e19a37bd6d82feefa715de49bb0410a01c809dcf`. This evidence record supersedes the B6 status and diagnostic follow-up recorded in §39 and the B6 scope notes in §42.4; historical entries are retained. The Browser plan/specification and quality documents were not modified.
+
+### 43.1 Required reference archive identity and integrity
+
+| Archive | Package/version | Inventory | Integrity | SHA-256 |
+|---|---|---:|---|---|
+| `Firefox-Research-Full.zip` | `org.mozilla.firefox` 161.0.1 (versionCode 2016199487) | 30,447 entries; 24,268 decompiled Java files | ZIP CRC PASS | `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1` |
+| `RAIN-Research-Full.zip` | `videoplayer.videodownloader.downloader` 2.0.1 (versionCode 101) | 69,944 entries; 30,639 decompiled Java files | ZIP CRC PASS | `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0` |
+
+The decompiled Firefox APK does not expose the complete Rust/C++ WebRender implementation. The study therefore also inspected the official `mozilla-firefox/firefox` source snapshot at commit `5ddebe9946aa42ec527680071d0f8b16f335bbdf` (2026-12-25): `gfx/wr/webrender/src/renderer/mod.rs`, `render_backend.rs`, `render_backend_pool.rs`, `scene_builder_thread.rs`, `scene_building.rs`, `texture_cache.rs`, `glyph_cache.rs`, `gfx/wr/swgl/src/swgl_fns.rs`, `texture.h`, `swgl_ext.h`, and `gfx/wr/LICENSE`. This is an architecture reference snapshot, not a claim that every source line is identical to the archived APK build.
+
+### 43.2 Reverse Engineering findings and disposition
+
+| Area | Firefox evidence | RAIN-Research evidence | RAIN decision |
+|---|---|---|---|
+| Render pipeline | WebRender separates scene building, RenderBackend work and the render/GPU thread; texture and glyph resources have explicit cache lifetimes. | `te5.java` is an Android `WebView` subclass; the application delegates actual rendering to the Android WebView provider. | REIMPLEMENT explicit ownership and stage boundaries appropriate to RAIN. STUDY ONLY for Firefox cache/thread details; do not import WebRender. |
+| GPU/software | WebRender has a GPU backend and SWGL, a software implementation of a GL-facing API subset; SWGL is not equivalent to a small direct CPU geometry rasterizer. | No independent rendering backend or software rasterizer was found in the decompiled RAIN app. | REJECT WebRender/SWGL as a B6 dependency; retain the approved bounded CPU profile and defer GPU/OpenGL ES. |
+| Surface/process lifecycle | `SurfaceAllocator.java`, `RemoteSurfaceAllocator.java`, `CompositorSurfaceManager.java`, `GeckoSurface.java`, `GeckoSurfaceTexture.java`, `AndroidVsync.java` and process classes show allocator ownership, Binder/process boundaries, use counts and cleanup paths. | `BrowserActivity.java`, `te5.java`, `ug3.java` and `qg3.java` show WebView host callbacks and pause/resume integration. `onRenderProcessGone` logs and returns handled, but no WebView replacement/recovery path is visible in the inspected method. | REIMPLEMENT explicit RAIN process, descriptor and lifecycle ownership. RAIN-Research is STUDY ONLY for host callback patterns; WebView is REJECTED as the RAIN final renderer. |
+| Provenance | Firefox source is licensed under MPL-2.0; decompiled/native binaries are not approved for reuse. | The archive is a decompiled application, not its original source/build/test repository. | No reference source, asset, binary or dependency was copied. Both references remain STUDY ONLY / REJECTED for direct reuse. |
+
+Static decompilation is not runtime proof. The RAIN-Research WebView provider internals and the archived Firefox APK's exact native source/build correspondence remain NOT VERIFIED; neither limitation is used as evidence of RAIN runtime behavior.
+
+### 43.3 RAIN implementation audit and approved rendering profile
+
+Audited the current RAIN implementation and its B5 entry boundary, including:
+
+- `RendererService.kt`, `RendererSupervisor.kt`, `RendererProtocol.kt`, `RendererDisplayListCodec.kt`;
+- `RasterFramePfdTransport.kt`, `RendererFrameEnvelope.kt`, `RendererDescriptorLease.kt`;
+- `B5LayoutEngine.kt`, `B5PageRenderer.kt`, `RasterPrimitives.kt`;
+- `SingtoRenderingProfile.kt`, `NativeSingtoRasterizer.kt`, `NativeSingtoRuntime.kt`;
+- `app/src/main/cpp/singto_native.cpp`, `CMakeLists.txt`, `AndroidManifest.xml` and `app/build.gradle.kts`.
+
+The current path retains the isolated Renderer service (`isolatedProcess=true`, `exported=false`), Messenger control plane, bounded display-list payload and PFD pixel transport. Descriptor duplication/closure is explicit; the transport allows one concurrent transfer, and its writer owns the write end independently of the receiving read stream. The renderer instance is created lazily per service, not per frame. The single in-flight limit and writer-completion barrier preserve bounded backpressure.
+
+The Owner-approved SINGTO Profile v1 remains unchanged: C++17 CPU geometry plus Android Canvas/Paint text; premultiplied RGBA8888 in sRGB; source-over compositing; solid rectangles and rectangular clipping. Images, gradients, shadows, arbitrary paths and GPU acceleration remain explicitly unsupported. Existing limits remain 256 display-list commands, 64 KiB payload, 4096 pixels per frame dimension and 32 MiB per frame. B5's bounded layout/text path is not represented as full CSS or Firefox parity.
+
+### 43.4 Native ABI, dependency, license and packaging audit
+
+- C++17 build uses the pinned Android NDK 30.0.16248370 and CMake 3.22.1.
+- Debug/N6 diagnostic native builds and ABI inspection passed for `arm64-v8a` and `x86_64`.
+- The inspected `libsingto_native.so` dynamic dependencies are limited to Android system libraries `libm.so`, `libdl.so` and `libc.so`; no third-party native dependency was introduced.
+- The RAIN-owned C++ implementation is maintained in `app/src/main/cpp`; no Firefox or RAIN-Research source/binary was copied.
+- Release configuration continues to exclude `libsingto_native.so`. The signed Release APK from run `51762796322` was inspected: no `libsingto_native.so` exists in its `lib/` entries. The existing Release artifact remains an Actions verification artifact only; no GitHub Release, tag or public APK distribution was created.
+
+### 43.5 Exact validation evidence on one source SHA
+
+Source/test SHA: `e19a37bd6d82feefa715de49bb0410a01c809dcf`.
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| SINGTO Native and CPU Rasterizer Tests | `51762796402` | SUCCESS |
+| Renderer B3 IPC Tests | `51762796287` | SUCCESS |
+| Android Build | `51762796316` | SUCCESS |
+| Android Signed Release Verification | `51762796322` | SUCCESS |
+
+SINGTO artifact: `17840062058`, SHA-256 `e2a9ee0c2829a031f59f78a43c5e620e303cbbc437cd2cfa161a788decdc5c21`.
+
+B6-specific validation results:
+
+- Native C++ host tests: 5/5 passed.
+- Android 16 Emulator performance/profile suite: 13/13 passed.
+- PFD/IPC/lifecycle baseline suite: 10/10 passed.
+- Resize stress: 30 cycles passed.
+- Delayed-release experiment: 30/30 expected `FRAME_BUSY` responses and 30/30 render releases.
+- Baseline, performance, diagnostic, resize and delayed-release script exit codes: all 0.
+- Native malformed/oversized-input, deterministic pixel, clipping/alpha, process-death/rebind, cancellation, descriptor ownership/leak and text-overlay tests passed in their respective suites.
+
+### 43.6 Performance and memory budgets — unchanged
+
+| Metric | Measured | Existing budget | Result |
+|---|---:|---:|---|
+| Native geometry 512×512 P95 | 10.536 ms | 50 ms | PASS |
+| Messenger/PFD 512×512 end-to-end P95 | 54.349 ms | 175 ms | PASS |
+| B5 Android text 1080×1920 P95 | 29.795 ms | 100 ms | PASS |
+| 4096×2048 full-frame two-layer alpha render | 52.965 ms | 150 ms | PASS |
+| B5 text 1080×1920 Java heap delta | 8,753,200 bytes | 33,554,432 bytes | PASS |
+| B5 text 1080×1920 native heap delta | 632,304 bytes | 16,777,216 bytes | PASS |
+| 4096×2048 full-frame Java heap delta | 33,591,344 bytes | 41,943,040 bytes | PASS |
+| 4096×2048 full-frame native heap delta | 8,736 bytes | 16,777,216 bytes | PASS |
+
+The maximum-frame test now draws two full-surface rectangles, including alpha compositing, and checks pixels at the first, middle and final positions. It no longer measures only empty-frame allocation. No performance threshold or sample count was reduced. CPU time was recorded; GPU is not used by this profile. Physical thermal behavior is not meaningfully measurable on the CI emulator and remains part of B14 device acceptance.
+
+### 43.7 IPC diagnostic reconciliation
+
+The baseline diagnostic recorded 122 client sends, 122 service receives, 118 `FRAME_READY` deliveries, 118 writer-finishing releases and 4 cancellation releases. The 64 completed PFD reads are not expected to equal delivered envelopes: the 50-cycle descriptor-leak test deliberately closes received envelopes without opening/reading the stream, and process-death/cleanup tests also exercise early descriptor disposal. Normal baseline reported zero `FRAME_BUSY`. Two unique `EBADF` writer events occurred in local transport-close tests that intentionally close outstanding descriptors; the corresponding close/error behavior is asserted by the transport tests. The delayed-release experiment separately produced the expected 30 `FRAME_BUSY` outcomes and 30 releases. These are distinct test paths, not hidden production PFD failures.
+
+The PFD end-to-end timing includes request scheduling, service/render work, writer transfer and client read completion. Callback/read substage timings are not interchangeable with the end-to-end P95 and are not used to claim an unmeasured root cause.
+
+### 43.8 B6 exit-gate disposition and boundaries
+
+All B6 exit gates in `04_BROWSER.md §24.9` and the applicable Reverse Engineering acceptance requirements in `04_BROWSER.md §25` / `10_QUALITY.md §21` are satisfied. B6 is **PASS / CLOSED** on the exact source/test SHA above.
+
+The following remain separate and are not silently closed by B6:
+
+- INSEE License/Provenance remains an independent BLOCKED gate; JavaScript execution stays disabled.
+- Full physical-device N4/N6/N9 and final integrated rendering acceptance remain OPEN / NOT RUN until B14, as required by the plan.
+- Native SINGTO packaging into Release APK, APK distribution, signing/keystore/workflow changes and official release remain unauthorized and were not performed.
+- B5 CPU remains the Release reference backend; this B6 result certifies the tested native-readiness path, not a shipped native Release renderer or full Browser parity.
+
+B7 was not started before B6 closure. It is now the next Phase under the existing roadmap; its focused study must cover Firefox navigation/session, request interception, redirects, TLS/origin security, resource loading/cancellation and RAIN-Research WebView navigation/error callbacks before any B7 code changes.
