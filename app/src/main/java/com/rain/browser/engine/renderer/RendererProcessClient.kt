@@ -114,6 +114,10 @@ class RendererProcessClient(context: Context) : AutoCloseable {
             val frame = withTimeout(FRAME_RESPONSE_TIMEOUT_MS) {
                 requestFrame(correlationId, payload)
             }
+            if (frame.width != width || frame.height != height) {
+                frame.close()
+                throw RendererProcessException("Renderer frame dimensions do not match the request")
+            }
             try {
                 withTimeout(FRAME_READ_TIMEOUT_MS) {
                     withContext(Dispatchers.IO) { readFrame(frame) }
@@ -264,6 +268,7 @@ class RendererProcessClient(context: Context) : AutoCloseable {
             val valid = RendererProtocol.validate(envelope) == null &&
                 envelope.sessionId == sessionId &&
                 envelope.rendererGeneration == rendererGeneration &&
+                envelope.correlationId == "hello-" + sessionId &&
                 incomingGuard.begin(sessionId, rendererGeneration) &&
                 incomingGuard.validate(envelope) == null
             if (!valid) {
