@@ -56,12 +56,15 @@ class BrowserHost(
     private val platformSessions = mutableMapOf<String, WebPlatformSession>()
     private val externalStylesheets = mutableMapOf<String, MutableList<String>>()
     private val stoppedResourceGenerations = mutableSetOf<Pair<String, Long>>()
+    private val usedTabIds = mutableSetOf<String>()
     private var closed = false
 
     fun createTab(tabId: String): BrowserNavigationSnapshot = synchronized(lock) {
         check(!closed) { "Browser Host is closed" }
+        require(tabId !in usedTabIds) { "Tab ids must be unique for the Browser Host lifetime" }
         val snapshot = navigationController.createTab(tabId)
         networkClient.activateTab(tabId)
+        usedTabIds += tabId
         snapshot
     }
 
@@ -315,6 +318,11 @@ class BrowserHost(
             accept = "text/html,application/xhtml+xml;q=0.9"
         )
         if (ResourceRequestValidator.validate(contractRequest, command.documentGeneration) != null) {
+            navigationController.fail(
+                command.tabId,
+                command.documentGeneration,
+                BrowserNetworkFailure.INVALID_URL
+            )
             return BrowserHostNavigationResult.Failed(
                 snapshot = navigationController.get(command.tabId)
                     ?: return BrowserHostNavigationResult.Stale(command.tabId, command.documentGeneration),
