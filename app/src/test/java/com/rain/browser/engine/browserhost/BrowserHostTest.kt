@@ -93,6 +93,49 @@ class BrowserHostTest {
         }
     }
 
+    @Test
+    fun stopCommittedDocumentReturnsTrueAndPreventsNewSubresources() = runBlocking {
+        val requestedPaths = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                requestedPaths += chain.request().url.encodedPath
+                response(
+                    chain.request(),
+                    200,
+                    "text/html; charset=utf-8",
+                    "<html><body><h1>RAIN</h1></body></html>"
+                )
+            }
+            .build()
+        val host = BrowserHost(
+            networkClient = BrowserNetworkClient(client, allowTestTransport = true)
+        )
+        host.createTab("b7-stop-test")
+
+        try {
+            val result = host.navigate("b7-stop-test", "https://example.com/page")
+            assertTrue(result is BrowserHostNavigationResult.Loaded)
+            val loaded = result as BrowserHostNavigationResult.Loaded
+
+            assertTrue("Stopping a committed page must report success", host.stop("b7-stop-test"))
+            val failure = runCatching {
+                host.loadSubresource(
+                    tabId = "b7-stop-test",
+                    requestId = "after-stop",
+                    url = "https://example.com/image.png",
+                    kind = BrowserResourceKind.IMAGE,
+                    expectedGeneration = loaded.snapshot.documentGeneration
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is BrowserNetworkException)
+            assertEquals(BrowserNetworkFailure.CANCELLED, (failure as BrowserNetworkException).failure)
+            assertEquals(listOf("/page"), requestedPaths)
+        } finally {
+            host.close()
+        }
+    }
+
     private fun response(
         request: okhttp3.Request,
         code: Int,
