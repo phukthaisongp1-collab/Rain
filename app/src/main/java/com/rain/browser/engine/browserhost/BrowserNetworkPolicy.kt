@@ -71,6 +71,17 @@ object BrowserNetworkPolicy {
             host.endsWith(".local") || host.endsWith(".internal") ||
             host.endsWith(".home.arpa")
         ) return BrowserUrlError.LOCAL_HOST_FORBIDDEN
+
+        // IP literals bypass DNS lookup in OkHttp, so enforce the same address policy here.
+        val ipv4Literal = host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))
+        if (ipv4Literal || host.contains(':')) {
+            val address = try {
+                InetAddress.getByName(host)
+            } catch (_: Exception) {
+                return BrowserUrlError.INVALID_URL
+            }
+            if (!isPubliclyRoutable(address)) return BrowserUrlError.LOCAL_HOST_FORBIDDEN
+        }
         return null
     }
 
