@@ -62,9 +62,17 @@ class BrowserNetworkException(
  * Redirects are handled manually so every hop is revalidated. No page-controlled headers,
  * cookies, authorization, or referrer values are forwarded.
  */
-class BrowserNetworkClient(
-    private val client: OkHttpClient = createSecureClient()
+class BrowserNetworkClient private constructor(
+    private val client: OkHttpClient
 ) {
+    constructor() : this(createSecureClient())
+
+    internal constructor(
+        client: OkHttpClient,
+        allowTestTransport: Boolean
+    ) : this(client) {
+        require(allowTestTransport) { "Injected transports are test-only" }
+    }
     private data class CallKey(
         val tabId: String,
         val generation: Long,
