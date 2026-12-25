@@ -19,7 +19,7 @@ import kotlin.math.floor
  * horizontal tiles, keeping temporary bitmap and pixel-buffer memory independent of page height.
  */
 class B5PageRenderer(
-    private val rasterizer: SingtoRasterizer = CpuSoftwareRasterizer()
+    private val rasterizer: SingtoRasterizer = SingtoRasterizerFactory.create()
 ) {
     fun render(layout: B5LayoutResult): RasterFrame {
         val baseFrame = rasterizer.rasterize(
