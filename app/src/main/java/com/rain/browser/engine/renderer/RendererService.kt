@@ -12,9 +12,8 @@ import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
 import com.rain.browser.BuildConfig
-import com.rain.browser.engine.renderer.singto.CpuSoftwareRasterizer
 import com.rain.browser.engine.renderer.singto.DisplayList
-import com.rain.browser.engine.renderer.singto.NativeSingtoRasterizer
+import com.rain.browser.engine.renderer.singto.SingtoRasterizerFactory
 import java.io.IOException
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
@@ -33,7 +32,7 @@ class RendererService : Service() {
         Thread(task, "rain-singto-renderer").apply { isDaemon = true }
     }
     private val frameTransport = RasterFramePfdTransport()
-    private val nativeRasterizer by lazy(LazyThreadSafetyMode.NONE) { NativeSingtoRasterizer() }
+    private val singtoRasterizer by lazy(LazyThreadSafetyMode.NONE) { SingtoRasterizerFactory.create() }
     private val renderInFlight = AtomicBoolean(false)
     private val cancelledRenderRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val pendingCancellationAcks = java.util.concurrent.ConcurrentHashMap<String, PendingCancellationAck>()
@@ -91,7 +90,7 @@ class RendererService : Service() {
                             val warmupStartedAt = SystemClock.elapsedRealtimeNanos()
                             try {
                                 // Resolve the JNI entry point before advertising the renderer as ready.
-                                nativeRasterizer.rasterize(
+                                singtoRasterizer.rasterize(
                                     width = 1,
                                     height = 1,
                                     displayList = DisplayList.Builder().build()
@@ -232,21 +231,13 @@ class RendererService : Service() {
         try {
             renderExecutor.execute {
                 try {
-                    val frame = if (BuildConfig.RAIN_SINGTO_NATIVE_ENABLED) {
-                        nativeRasterizer.rasterize(
-                            width = renderRequest.width,
-                            height = renderRequest.height,
-                            displayList = renderRequest.displayList
-                        )
-                    } else {
-                        // Release remains on the explicitly non-production B5 reference backend
-                        // until native packaging receives its separate Owner approval.
-                        CpuSoftwareRasterizer().rasterize(
-                            width = renderRequest.width,
-                            height = renderRequest.height,
-                            displayList = renderRequest.displayList
-                        )
-                    }
+                    // The factory selects native C++17 for enabled variants and retains the
+                    // B5 reference backend for release until native packaging is separately approved.
+                    val frame = singtoRasterizer.rasterize(
+                        width = renderRequest.width,
+                        height = renderRequest.height,
+                        displayList = renderRequest.displayList
+                    )
                     mainHandler.post {
                         if (cancelledRenderRequests.remove(source.correlationId)) {
                             releaseRenderInFlight(source, "render_cancelled") {
