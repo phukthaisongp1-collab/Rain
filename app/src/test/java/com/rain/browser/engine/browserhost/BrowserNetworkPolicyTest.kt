@@ -16,6 +16,27 @@ class BrowserNetworkPolicyTest {
     }
 
     @Test
+    fun rejectsPrivateIpLiteralsBeforeAnyDnsLookup() {
+        val blockedUrls = listOf(
+            "http://127.0.0.1/",
+            "http://10.0.0.5/",
+            "http://192.168.1.1/",
+            "http://[::1]/",
+            "http://[fc00::1]/",
+            "http://[fe80::1]/"
+        )
+        blockedUrls.forEach { value ->
+            val result = BrowserNetworkPolicy.parseAndValidateUrl(value)
+            assertTrue("$value must be rejected", result.isFailure)
+            assertEquals(
+                BrowserUrlError.LOCAL_HOST_FORBIDDEN,
+                (result.exceptionOrNull() as PolicyException).policyError
+            )
+        }
+        assertTrue(BrowserNetworkPolicy.parseAndValidateUrl("http://8.8.8.8/").isSuccess)
+    }
+
+    @Test
     fun rejectsEmbeddedCredentialsAndLocalHostnames() {
         assertEquals(
             BrowserUrlError.CREDENTIALS_FORBIDDEN,
