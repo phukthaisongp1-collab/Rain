@@ -145,7 +145,7 @@ class BrowserNetworkClient private constructor(
                             readBounded(responseBody, maximumBytes(request.provenance.resourceKind))
                         } catch (error: BrowserNetworkException) {
                             throw error
-                        } catch (_: IOException) {
+                        } catch (error: IOException) {
                             throw BrowserNetworkException(
                                 classifyFailure(error, exchange.call)
                             )
