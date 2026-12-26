@@ -4,7 +4,7 @@
 > **สถานะการเปลี่ยนผ่าน:** B0–B14 และสถานะ PASS/CLOSED/IN PROGRESS ที่บันทึกไว้เป็นหลักฐานของแผนและสถาปัตยกรรมเดิม ไม่ใช่แผนเริ่มต้นของ Reboot โดยอัตโนมัติ ต้องทำ Reboot audit เพื่อ map งานเดิมและหลักฐานแต่ละส่วนเข้ากับ Browser-Centric Architecture ใหม่ก่อนกำหนด phase/สถานะปัจจุบัน ห้ามลบหรือยกระดับ/ลดระดับผลเดิมโดยไม่มีหลักฐาน
 
 
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
+
 
 
 **ตรวจสอบล่าสุด:** 2026-12-26 (B0–B8 source, documentation and CI reconciliation)  
@@ -27,11 +27,10 @@
 | PR #109 | MERGED | Main commit `e7b52aeec26a75fa71d400a8c9fc36aeec05b912` |
 | Source/build/release files | UNCHANGED BY DOCS PR #109 | PR #109 เป็นเอกสารเท่านั้น |
 
-ไฟล์ canonical 12 ไฟล์:
+ไฟล์ canonical ปัจจุบัน 11 ไฟล์:
 - `00_MASTER_INDEX.md`
 - `01_PROJECT.md`
 - `02_DECISIONS.md`
-- `03_CORE.md`
 - `04_BROWSER.md`
 - `05_DOWNLOADER.md`
 - `06_PLAYER_OFFLINE.md`
