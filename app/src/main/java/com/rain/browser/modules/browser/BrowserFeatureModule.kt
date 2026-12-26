@@ -574,8 +574,8 @@ private fun BrowserScreen(
                 text = when {
                     committedUrl == null -> stringResource(R.string.browser_origin_none)
                     Uri.parse(committedUrl).scheme.equals("https", true) ->
-                        stringResource(R.string.browser_origin_secure, committedHost)
-                    else -> stringResource(R.string.browser_origin_insecure, committedHost)
+                        stringResource(R.string.browser_origin_secure, committedHost.orEmpty())
+                    else -> stringResource(R.string.browser_origin_insecure, committedHost.orEmpty())
                 },
                 color = if (committedUrl != null && Uri.parse(committedUrl).scheme.equals("https", true)) {
                     MaterialTheme.colorScheme.primary
