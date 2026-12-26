@@ -293,12 +293,19 @@ private fun BrowserScreen(
         val navigationJob = scope.launch {
             try {
                 navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
+                    BrowserFeatureModule.navigationDiagnosticForTests?.invoke(
+                        "uiResultCallback=invoked,activeTabMatches=" + (activeTabId == tabId) +
+                            ",resultUrl=" + result + ",error=" + error
+                    )
                     if (activeTabId == tabId) {
                         currentUrl = result
                         pageText = text
                         status = error
                         address = result ?: address
                         loading = false
+                        BrowserFeatureModule.navigationDiagnosticForTests?.invoke(
+                            "uiStateApplied=currentUrl=" + currentUrl + ",status=" + status
+                        )
                     }
                 }
                 persistCurrentTabNavigation(tabId)
