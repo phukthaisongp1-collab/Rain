@@ -42,4 +42,5 @@
     <string name="browser_close">Close</string>
     <string name="browser_close_tab">Close tab</string>
         <string name="browser_page_content_description">Web page rendered by RAIN</string>
+    <string name="browser_permissions_site">Site: %1$s</string>
 </resources>
