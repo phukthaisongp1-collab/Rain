@@ -261,6 +261,7 @@ private fun BrowserScreen(
                         if (loading) host.stop(tabId) else scope.launch {
                             val result = host.reload(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
+                            persistSession()
                         }
                         loading = false
                     },
@@ -273,6 +274,8 @@ private fun BrowserScreen(
                             val result = host.goBack(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
                             currentUrl?.let { address = it }
+                            persistNavigation(moduleContext, history, (result as? BrowserHostNavigationResult.Loaded)?.snapshot?.currentUrl)
+                            persistSession()
                         }
                     },
                     enabled = activeSnapshot?.canGoBack == true,
