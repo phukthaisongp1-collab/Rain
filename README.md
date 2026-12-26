@@ -1,11 +1,13 @@
 # RAIN
 
+> **Document status — current:** เอกสารโครงการฉบับปัจจุบันอ้างอิง Browser-Centric Reboot ตาม `docs/RAIN_PROJECT/02_DECISIONS.md` §9.1; เอกสารสถาปัตยกรรมและแผนก่อน Reboot ใช้เป็นหลักฐานย้อนหลังเท่านั้น จนกว่า Reboot Architecture/Work Plan จะได้รับอนุมัติ.
+
 ## เอกสารโครงการ
 
 [เปิด RAIN Project Master Index](docs/RAIN_PROJECT/00_MASTER_INDEX.md)  
 [ดูสถานะงานและผลตรวจ Branch/PR ล่าสุด](docs/RAIN_PROJECT/09_STATUS.md)
 
-เอกสารโครงการฉบับปัจจุบันจัดไว้ใน `docs/RAIN_PROJECT/` จำนวน 11 ไฟล์ ครอบคลุมภาพรวม, Owner Decisions, Core, Browser Engine, Downloader, Player/Offline, UI/UX, Release/Security, สถานะงาน และเกณฑ์ตรวจรับ
+เอกสารโครงการหลักจัดไว้ใน `docs/RAIN_PROJECT/` โดยใช้ Browser-Centric Reboot เป็นทิศทางปัจจุบัน; ไม่มี Core Hub & Spoke เป็นสถาปัตยกรรมเป้าหมาย
 
 **กฎเอกสาร MAIN ONLY:** เอกสารโครงการฉบับจริงต้องอยู่บน Branch `main` เท่านั้น ห้ามสร้างชุดเอกสารซ้ำบน feature/documentation branches; Branch สำหรับพัฒนาโค้ดต้องลิงก์มายังเอกสารบน `main` ดูกฎฉบับเต็มใน [Owner Decisions](docs/RAIN_PROJECT/02_DECISIONS.md)
 
