@@ -76,4 +76,5 @@
     <string name="browser_origin_insecure">Not secure · %1$s</string>
     <string name="browser_permission_prompt_title">Website permission request</string>
     <string name="browser_permission_prompt">Allow %1$s for %2$s?</string>
+    <string name="browser_max_tabs">You can open up to 10 tabs</string>
 </resources>
