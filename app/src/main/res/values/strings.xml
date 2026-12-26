@@ -41,4 +41,5 @@
     <string name="browser_close">ปิด</string>
     <string name="browser_close_tab">ปิดแท็บ</string>
         <string name="browser_page_content_description">เนื้อหาหน้าเว็บที่แสดงผลโดย RAIN</string>
+    <string name="browser_permissions_site">เว็บไซต์: %1$s</string>
 </resources>
