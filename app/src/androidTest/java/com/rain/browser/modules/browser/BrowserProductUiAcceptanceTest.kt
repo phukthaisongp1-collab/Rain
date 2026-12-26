@@ -36,16 +36,20 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CopyOnWriteArrayList
 
 @RunWith(AndroidJUnit4::class)
 class BrowserProductUiAcceptanceTest {
     private val hermeticFactoryInvocations = AtomicInteger(0)
     private val hermeticTransportRequests = AtomicInteger(0)
+    private val navigationDiagnostics = CopyOnWriteArrayList<String>()
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Before
     fun installHermeticBrowserHost() {
+        navigationDiagnostics.clear()
+        BrowserFeatureModule.navigationDiagnosticForTests = { navigationDiagnostics.add(it) }
         BrowserFeatureModule.clearPersistedDataForNextTest = true
         BrowserFeatureModule.hostFactoryForTests = { context ->
             hermeticFactoryInvocations.incrementAndGet()
@@ -71,6 +75,7 @@ class BrowserProductUiAcceptanceTest {
 
     @After
     fun removeHermeticBrowserHost() {
+        BrowserFeatureModule.navigationDiagnosticForTests = null
         BrowserFeatureModule.clearPersistedDataForNextTest = false
         BrowserFeatureModule.hostFactoryForTests = null
     }
@@ -431,7 +436,8 @@ class BrowserProductUiAcceptanceTest {
             }.getOrDefault("<absent>")
             throw AssertionError(
                 "Navigation diagnostic: factoryInvocations=${hermeticFactoryInvocations.get()}, " +
-                    "transportRequests=${hermeticTransportRequests.get()}, loading=$loading, status=$status",
+                    "transportRequests=${hermeticTransportRequests.get()}, loading=$loading, status=$status, " +
+                    "events=${navigationDiagnostics.joinToString()}",
                 timeout,
             )
         }
