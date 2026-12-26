@@ -43,4 +43,14 @@
     <string name="browser_close_tab">ปิดแท็บ</string>
         <string name="browser_page_content_description">เนื้อหาหน้าเว็บที่แสดงผลโดย RAIN</string>
     <string name="browser_permissions_site">เว็บไซต์: %1$s</string>
+    <string name="browser_history_search">ค้นหาประวัติ</string>
+    <string name="browser_clear_history">ล้างประวัติทั้งหมด</string>
+    <string name="browser_remove">ลบ</string>
+    <string name="browser_edit">แก้ไข</string>
+    <string name="browser_no_history">ไม่มีประวัติการเข้าชม</string>
+    <string name="browser_no_bookmarks">ยังไม่มีบุ๊กมาร์ก</string>
+    <string name="browser_edit_bookmark">แก้ไขบุ๊กมาร์ก</string>
+    <string name="browser_save">บันทึก</string>
+    <string name="browser_cancel">ยกเลิก</string>
+    <string name="browser_invalid_bookmark">ที่อยู่บุ๊กมาร์กต้องเป็น URL แบบ HTTP หรือ HTTPS ที่ถูกต้อง</string>
 </resources>
