@@ -1,6 +1,6 @@
 # RAIN — เอกสารโครงการฉบับหลัก
 
-> **Product direction:** RAIN เป็น Android Web Browser แบบ Browser-Centric โดยใช้ Firefox เป็นแหล่ง Reverse Engineering หลัก ดูคำตัดสินล่าสุดที่ 02_DECISIONS.md §9.1
+> **Document status — current:** สถานะเอกสารอ้างอิง ณ 26 ธันวาคม 2026; ทิศทางปัจจุบันคือ Browser-Centric Reboot ตาม `02_DECISIONS.md` §9.1. B0–B14 และสถานะเดิมเป็น historical evidence ไม่ใช่แผนเริ่มงาน Reboot.
 
 **สถานะเอกสาร:** ฉบับหลักสำหรับใช้งานบน `main`  
 **ข้อมูลอ้างอิง ณ:** 22 ธันวาคม 2026  
