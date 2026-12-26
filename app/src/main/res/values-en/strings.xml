@@ -53,4 +53,14 @@
     <string name="browser_save">Save</string>
     <string name="browser_cancel">Cancel</string>
     <string name="browser_invalid_bookmark">Bookmark address must be a valid HTTP or HTTPS URL.</string>
+    <string name="browser_address_hint">Google is the default search provider. Change it to DuckDuckGo in Settings.</string>
+    <string name="browser_new_private_tab">New private tab</string>
+    <string name="browser_private_mode">Private browsing</string>
+    <string name="browser_homepage_brand">RAIN</string>
+    <string name="browser_home_search">Search the web with Google</string>
+    <string name="browser_permission_location">Location</string>
+    <string name="browser_permission_camera">Camera</string>
+    <string name="browser_permission_microphone">Microphone</string>
+    <string name="browser_permission_notifications">Notifications</string>
+    <string name="browser_permission_unavailable">Not supported — blocked</string>
 </resources>
