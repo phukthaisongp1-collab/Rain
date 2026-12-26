@@ -1,5 +1,7 @@
 # RAIN — เอกสารโครงการฉบับหลัก
 
+> **Product direction:** RAIN เป็น Android Web Browser แบบ Browser-Centric โดยใช้ Firefox เป็นแหล่ง Reverse Engineering หลัก ดูคำตัดสินล่าสุดที่ 02_DECISIONS.md §9.1
+
 **สถานะเอกสาร:** ฉบับหลักสำหรับใช้งานบน `main`  
 **ข้อมูลอ้างอิง ณ:** 22 ธันวาคม 2026  
 **Repository:** phukthaisongp1-collab/Rain  
@@ -18,7 +20,7 @@
 ก่อนเริ่มงานใหม่ รับช่วงจากผู้อื่น หรือกลับมาทำงานหลังเว้นช่วง ผู้รับช่วงทุกคนต้อง:
 
 1. ตรวจสอบ `main` และอ่านเอกสาร canonical ทั้ง 12 ไฟล์ (Master Index 1 ไฟล์และเอกสารเจ้าของเรื่อง 11 ไฟล์) ตามลำดับด้านล่างให้ครบ ไม่อ่านเฉพาะไฟล์ของงานที่ได้รับ
-2. ทำความเข้าใจ Product Goal, Owner Decisions, Core/Module boundaries, Roadmap, Security, Release constraints, Quality Gates และสถานะ/จุด resume ล่าสุด
+2. ทำความเข้าใจ Product Goal, Owner Decisions, Browser-centric architecture and subsystem boundaries, Roadmap, Security, Release constraints, Quality Gates และสถานะ/จุด resume ล่าสุด
 3. ตรวจชื่อไฟล์ package identity และ inventory/ขอบเขตโดยรวมของ archive ทั้งสองตาม [04_BROWSER.md §4](04_BROWSER.md); การอ่านโค้ดเชิงลึกให้เลือกเฉพาะ archive หลักของ subsystem ที่รับผิดชอบ
 4. เมื่อวิเคราะห์ปัญหาหรือออกแบบ/แก้ไขส่วนใด ให้ตรวจ archive หลักตาม ownership ของ subsystem ใน [04_BROWSER.md §4](04_BROWSER.md): Firefox สำหรับ Browser/Engine/Web Platform และ RAIN-Research สำหรับ Video/Media Detection, Downloader และ Player; ตรวจอีก archive เฉพาะเมื่อมีคำถาม cross-module/platform ที่เกี่ยวข้องโดยตรง พร้อมบันทึกเหตุผลและข้อจำกัด
 5. ตรวจสอบผลการศึกษาเทียบกับเอกสารและสถาปัตยกรรม RAIN ปัจจุบัน ห้ามนำแนวทางหรือโค้ดจากแอปตัวอย่างมาใช้โดยอัตโนมัติ
@@ -39,15 +41,14 @@
 
 1. [ภาพรวมโครงการและขอบเขตผลิตภัณฑ์](01_PROJECT.md)
 2. [คำตัดสิน Owner และข้อกำหนดห้ามเปลี่ยน](02_DECISIONS.md)
-3. [RAIN Core และสัญญาโมดูล](03_CORE.md)
-4. [Browser Engine — INSEE / SINGTO](04_BROWSER.md)
-5. [Downloader](05_DOWNLOADER.md)
-6. [Player และ Offline](06_PLAYER_OFFLINE.md)
-7. [Homepage และ UI/UX](07_UI_UX.md)
-8. [Release, Update และ Security](08_RELEASE_SECURITY.md)
-9. [สถานะงานปัจจุบัน](09_STATUS.md)
-10. [การทดสอบ เกณฑ์ตรวจรับ และหลักฐาน](10_QUALITY.md)
-11. [Media Extractor — แผนงานโมดูลในอนาคต](11_MEDIA_EXTRACTOR.md)
+3. [Browser Engine — INSEE / SINGTO](04_BROWSER.md)
+4. [Downloader](05_DOWNLOADER.md)
+5. [Player และ Offline](06_PLAYER_OFFLINE.md)
+6. [Homepage และ UI/UX](07_UI_UX.md)
+7. [Release, Update และ Security](08_RELEASE_SECURITY.md)
+8. [สถานะงานปัจจุบัน](09_STATUS.md)
+9. [การทดสอบ เกณฑ์ตรวจรับ และหลักฐาน](10_QUALITY.md)
+10. [Media Extractor — แผนงานโมดูลในอนาคต](11_MEDIA_EXTRACTOR.md)
 
 ## วิธีอ่านเอกสาร
 
