@@ -37,7 +37,7 @@
     <string name="browser_site_permissions">สิทธิ์ของเว็บไซต์</string>
     <string name="browser_search_provider">เครื่องมือค้นหาเริ่มต้น</string>
     <string name="browser_google_default">Google (ค่าเริ่มต้น)</string>
-    <string name="browser_permissions_denied">สิทธิ์ตำแหน่งที่ตั้ง กล้อง และไมโครโฟนถูกปฏิเสธในโปรไฟล์ปัจจุบัน ความสามารถเหล่านี้ยังไม่เปิดให้เว็บไซต์ใช้งาน</string>
+    <string name="browser_permissions_denied">ค่าการอนุญาตจะถูกบันทึกแยกตามเว็บไซต์ แต่ API เหล่านี้ยังไม่รองรับและยังถูกปิดกั้น</string>
     <string name="browser_download_unavailable">จุดเชื่อมต่อ Downloader จะแสดงเมื่อโมดูล Downloader พร้อมใช้งาน การกดปุ่มนี้ยังไม่เริ่มการดาวน์โหลด</string>
     <string name="browser_close">ปิด</string>
     <string name="browser_close_tab">ปิดแท็บ</string>
@@ -63,4 +63,12 @@
     <string name="browser_permission_microphone">ไมโครโฟน</string>
     <string name="browser_permission_notifications">การแจ้งเตือน</string>
     <string name="browser_permission_unavailable">ยังไม่รองรับ — ถูกปิดกั้น</string>
+    <string name="browser_permission_preference_only">การตั้งค่านี้เป็นความต้องการของผู้ใช้เท่านั้น ความสามารถของเว็บไซต์ยังไม่เปิดใช้งานใน Browser รุ่นปัจจุบัน</string>
+    <string name="browser_permission_decision_ask">ถามทุกครั้ง</string>
+    <string name="browser_permission_decision_allow">อนุญาตตามการตั้งค่า</string>
+    <string name="browser_permission_decision_block">ปฏิเสธ</string>
+    <string name="browser_permission_allow">อนุญาต</string>
+    <string name="browser_permission_block">ปฏิเสธ</string>
+    <string name="browser_permission_reset">รีเซ็ต</string>
+    <string name="browser_permission_no_site">ไม่มีเว็บไซต์ที่เปิดอยู่</string>
 </resources>
