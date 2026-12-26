@@ -44,7 +44,6 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu-bookmarks").assertExists()
         composeRule.onNodeWithTag("browser-menu-settings").assertExists()
         composeRule.onNodeWithTag("browser-menu-permissions").assertExists()
-        composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
         composeRule.onNodeWithTag("browser-settings-duckduckgo").performClick()
 
