@@ -1,10 +1,6 @@
 # RAIN Player และ Offline — ข้อกำหนดกลาง
 
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
-
-
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
-
+> **Document status — historical-spec:** ข้อกำหนดและ Phase mapping ในไฟล์นี้จัดทำภายใต้สถาปัตยกรรมก่อน Reboot. ใช้เป็นข้อมูลอ้างอิงเพื่อจัดทำ Reboot Architecture/Work Plan เท่านั้น; การเชื่อมต่อปัจจุบันต้องไม่ขัดกับ Browser-Centric Decision ใน `02_DECISIONS.md` §9.1.
 
 ## 1. เป้าหมาย
 
