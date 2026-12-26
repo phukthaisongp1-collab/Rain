@@ -1114,9 +1114,9 @@ The final unit suite includes the tokenizer slash/self-closing regression and th
 
 ### 23.4 Reference-study disposition
 
-The B4 work was checked against both required reference archives:
+B4 reference-study disposition is based on the archive assigned to Browser/Engine/Web Platform work:
 - Firefox archive SHA-256: `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`. The decompiled Java archive exposes GeckoView/session/runtime wrappers but not the complete native HTML parser/DOM implementation. Official Firefox source review provides comparative subsystem context; no Firefox implementation code or binary was copied.
-- RAIN-Research archive SHA-256: `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`. Its browser is Android WebView-based; it does not provide an independent HTML parser/DOM engine. It is not adopted as RAIN's engine implementation.
+- RAIN-Research archive SHA-256: `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`. Its Android WebView observation is retained only as a negative/incidental cross-check: it does not provide an independent HTML parser/DOM engine and is not Browser architecture evidence or an implementation reference.
 - Both archives are decompiled APK research material, not original Kotlin/Gradle source projects or complete original test suites. Static inspection does not prove runtime behavior. No decompiled code, assets, binaries or dependencies were copied.
 
 ### 23.5 Deferred gates and closeout decision
@@ -1149,8 +1149,8 @@ Also locate and inspect the current renderer codec, service, transport, frame pr
 ### 24.3 Required reference study for B5
 
 - **Firefox:** inspect the relevant official source and available archive paths for layout tree construction, style-to-layout inputs, block/inline flow, text/font shaping, display-list/paint and WebRender/software fallback boundaries. Record exact source paths/classes/functions and distinguish source-level findings from the decompiled archive's limited visibility. Do not claim that the decompiled Java archive contains the native layout implementation.
-- **RAIN-Research:** inspect its WebView host integration, text/font configuration, viewport/scroll handling and renderer lifecycle only where exposed. It uses Android WebView and does not provide a custom layout engine or renderer; record absent subsystems as `NOT FOUND`, not as implementation evidence.
-- Compare both references with the current RAIN SINGTO code and the B4 Support Profile. The result must justify the RAIN-specific design; copying decompiled code, assets, binaries or dependencies is prohibited.
+- **RAIN-Research:** no Browser layout/rendering reference role. Inspect its Player/media frame integration only if a concrete B5 dependency requires it; otherwise mark `NOT APPLICABLE`. Its WebView host does not provide a custom layout engine or renderer.
+- Compare the Firefox Browser reference with the current RAIN SINGTO code and B4 Support Profile. Use RAIN-Research only for a documented, directly relevant Player/media integration question, never as a second Browser renderer reference. The result must justify the RAIN-specific design; copying decompiled code, assets, binaries or dependencies is prohibited.
 
 ### 24.4 In-scope work packages
 
@@ -1259,7 +1259,7 @@ Establish and validate the production SINGTO rendering architecture and native-r
 #### Work packages
 
 1. **B6 entry audit:** inspect the exact B5-accepted tree, renderer contracts, frame transport, display-list codec, B5 text and clipping limitations, memory bounds and all B5 evidence. Preserve B3/B5 accepted contracts unless an explicit change is approved.
-2. **Reference study:** examine the official Firefox/WebRender and SWGL source boundaries for scene/display-list processing, software/GPU backend separation, texture/resource lifetime, text/glyph handling and renderer process ownership. Compare the RAIN-Research WebView host integration. Record exact source paths, classes/functions, lifecycle, error handling, security properties and evidence limitations. No decompiled code/assets/binaries/dependencies may be copied.
+2. **Reference study:** examine the official Firefox/WebRender and SWGL source boundaries for scene/display-list processing, software/GPU backend separation, texture/resource lifetime, text/glyph handling and renderer process ownership. Firefox is the Browser rendering reference. Do not compare RAIN-Research WebView as a Browser renderer; inspect its Player/media frame integration only if a concrete B6 dependency requires it, otherwise mark it NOT APPLICABLE. Record exact source paths, classes/functions, lifecycle, error handling, security properties and evidence limitations. No decompiled code/assets/binaries/dependencies may be copied.
 3. **Native backend decision:** evaluate viable native implementation approaches, Android ABI/NDK/JNI/IPC boundaries, build reproducibility, license/provenance, maintenance, memory footprint and fallback behavior. Do not choose a language, add dependencies or introduce native binaries until the technical and provenance assessment is documented and approved.
 4. **Production rendering profile:** specify the exact supported primitives and semantics for geometry, clipping, text shaping/glyph rasterization, opacity/compositing, resource lifetime, resize, cancellation, frame format and failure behavior. Any unsupported feature must fail safely or be explicitly marked unsupported; do not claim full browser parity.
 5. **Process and memory safety:** define bounded allocations, frame dimensions/bytes, descriptor ownership, generation/session validation, renderer process death/rebind, cancellation, cleanup and denial-of-service behavior. Preserve the rule that sensitive request headers, cookies, authorization tokens and referers never cross Core contracts.
@@ -1531,7 +1531,7 @@ B1 was previously recorded as Owner-accepted on 2026-12-13 under its then-approv
 
 **Work packages**
 1. **Archive identity and inventory:** retain names, package/version, byte sizes, entry counts, CRC and SHA-256; record duplicate extraction views, obfuscation and decompilation evidence limits.
-2. **Coverage matrix:** map both archives across Browser UI/state, tabs/navigation/session, engine/Android boundary, networking/resource loading, HTML/DOM/CSS/JS visibility, storage/permissions/security, rendering, media observation, Downloader candidate/queue/transfer, Player/Offline, manifest/packaging and available tests/notices.
+2. **Coverage matrix:** map each archive only across its assigned responsibilities: Firefox across Browser UI/state, tabs/navigation/session, engine/Android boundary, networking/resource loading, HTML/DOM/CSS/JS visibility, storage/permissions/security and rendering; RAIN-Research across media observation, Downloader candidate/queue/transfer, Player/Offline, Android app integration, manifest/packaging and available tests/notices. Record incidental RAIN WebView/Browser host material separately and exclude it from Browser coverage.
 3. **Targeted semantic tracing:** for each material architecture question, record exact path/class/method, observed state/data/control flow, lifecycle, error/recovery and security behavior. Mark inaccessible, obfuscated or native behavior NOT VERIFIED.
 4. **RAIN comparison:** compare each finding with the current canonical RAIN specification and exact main source paths; classify STUDY ONLY, REIMPLEMENT, CANDIDATE FOR REVIEW or REJECTED.
 5. **Source/license disposition:** maintain a separate candidate register. No source, generated code, assets, native binaries or dependency may be imported without pinned provenance, applicable license/notices, dependency/build closure, security/ABI review and separate Owner approval.
