@@ -565,7 +565,13 @@ private fun BrowserScreen(
                 }
             }
             if (loading) Text(stringResource(R.string.browser_loading))
-            if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+            if (status.isNotBlank()) {
+                Text(
+                    status,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("browser-status"),
+                )
+            }
             val committedUrl = activeSnapshot
                 ?.takeIf { it.phase == BrowserNavigationPhase.COMMITTED }
                 ?.currentUrl
