@@ -60,7 +60,9 @@ class BrowserProductUiAcceptanceTest {
             composeRule.activity.moduleRegistry.stop(BrowserFeatureModule.MODULE_ID),
         )
         composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().isNotEmpty()
+        }
         val registration = composeRule.activity.moduleRegistry.get(BrowserFeatureModule.MODULE_ID)
         assertEquals(
             "Browser module must be RUNNING after activity recreation; state=${registration?.state}, failure=${registration?.failureType}",
@@ -221,7 +223,9 @@ class BrowserProductUiAcceptanceTest {
         )
 
         composeRule.activityRule.scenario.recreate()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size == expectedTabCount
+        }
 
         assertEquals(
             expectedTabCount,
