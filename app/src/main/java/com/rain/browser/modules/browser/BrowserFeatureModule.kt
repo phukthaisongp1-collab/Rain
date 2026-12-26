@@ -702,6 +702,9 @@ private fun ItemDialog(
                         text = stringResource(
                             if (searchLabel != null) R.string.browser_no_history else R.string.browser_no_bookmarks,
                         ),
+                        modifier = Modifier.testTag(
+                            if (searchLabel != null) "browser-no-history" else "browser-no-bookmarks",
+                        ),
                     )
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
@@ -740,7 +743,10 @@ private fun ItemDialog(
                         Text(stringResource(R.string.browser_clear_history))
                     }
                 }
-                TextButton(onClick = onClose) { Text(stringResource(R.string.browser_close)) }
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag("browser-close"),
+                ) { Text(stringResource(R.string.browser_close)) }
             }
         },
     )
