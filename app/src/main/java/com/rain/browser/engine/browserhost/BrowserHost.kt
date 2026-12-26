@@ -45,6 +45,7 @@ sealed class BrowserHostNavigationResult {
 class BrowserHost internal constructor(
     private val networkClient: BrowserNetworkClient = BrowserNetworkClient(),
     private val navigationController: BrowserNavigationController = BrowserNavigationController(),
+    private val sitePermissionController: BrowserSitePermissionController = BrowserSitePermissionController(),
     private val rendererClient: BrowserRendererBridge? = null
 ) : AutoCloseable {
     constructor(context: Context) : this(
@@ -86,6 +87,7 @@ class BrowserHost internal constructor(
         checkOpen()
         val previous = navigationController.get(tabId)
         val command = navigationController.beginNavigation(tabId, url)
+        sitePermissionController.cancelPendingForTab(tabId)
         clearOldResourceStops(tabId, command.documentGeneration)
         if (previous != null && previous.documentGeneration > 0L) {
             networkClient.cancelDocument(tabId, previous.documentGeneration)
@@ -97,6 +99,7 @@ class BrowserHost internal constructor(
     suspend fun goBack(tabId: String): BrowserHostNavigationResult? {
         checkOpen()
         val command = navigationController.beginBack(tabId) ?: return null
+        sitePermissionController.cancelPendingForTab(tabId)
         clearOldResourceStops(tabId, command.documentGeneration)
         cancelPreviousDocument(command)
         closePlatformSession(tabId)
@@ -106,6 +109,7 @@ class BrowserHost internal constructor(
     suspend fun goForward(tabId: String): BrowserHostNavigationResult? {
         checkOpen()
         val command = navigationController.beginForward(tabId) ?: return null
+        sitePermissionController.cancelPendingForTab(tabId)
         clearOldResourceStops(tabId, command.documentGeneration)
         cancelPreviousDocument(command)
         closePlatformSession(tabId)
@@ -115,6 +119,7 @@ class BrowserHost internal constructor(
     suspend fun reload(tabId: String): BrowserHostNavigationResult? {
         checkOpen()
         val command = navigationController.beginReload(tabId) ?: return null
+        sitePermissionController.cancelPendingForTab(tabId)
         clearOldResourceStops(tabId, command.documentGeneration)
         cancelPreviousDocument(command)
         closePlatformSession(tabId)
@@ -126,6 +131,7 @@ class BrowserHost internal constructor(
         val current = navigationController.get(tabId) ?: return false
         val cancelledGeneration = navigationController.stop(tabId)
         if (cancelledGeneration != null) {
+            sitePermissionController.cancelPendingForTab(tabId)
             networkClient.cancelDocument(tabId, cancelledGeneration)
             closePlatformSession(tabId)
             return true
@@ -241,6 +247,64 @@ class BrowserHost internal constructor(
 
     fun navigationState(tabId: String): BrowserNavigationSnapshot? =
         navigationController.get(tabId)
+
+    fun requestSitePermission(
+        tabId: String,
+        documentGeneration: Long,
+        capability: BrowserSiteCapability
+    ): BrowserSitePermissionResult {
+        checkOpen()
+        val snapshot = navigationController.get(tabId)
+            ?: throw IllegalArgumentException("Unknown browser tab")
+        require(snapshot.phase == BrowserNavigationPhase.COMMITTED)
+        require(snapshot.documentGeneration == documentGeneration)
+        val documentUrl = snapshot.currentUrl
+            ?: throw IllegalStateException("Committed document has no URL")
+        return sitePermissionController.request(
+            tabId, documentGeneration, documentUrl, capability
+        )
+    }
+
+    fun decideSitePermission(
+        requestId: String,
+        decision: BrowserSitePermissionDecision
+    ): BrowserSitePermissionRequest? {
+        checkOpen()
+        return sitePermissionController.decide(requestId, decision)?.also { request ->
+            val current = navigationController.get(request.tabId)
+            if (current == null || current.documentGeneration != request.documentGeneration) {
+                sitePermissionController.revoke(request.origin, request.capability)
+                return null
+            }
+        }
+    }
+
+    fun setSitePermissionDecision(
+        originOrUrl: String,
+        capability: BrowserSiteCapability,
+        decision: BrowserSitePermissionDecision
+    ) {
+        checkOpen()
+        sitePermissionController.setDecision(originOrUrl, capability, decision)
+    }
+
+    fun sitePermissionDecision(
+        originOrUrl: String,
+        capability: BrowserSiteCapability
+    ): BrowserSitePermissionDecision {
+        checkOpen()
+        return sitePermissionController.decision(originOrUrl, capability)
+    }
+
+    fun revokeSitePermission(originOrUrl: String, capability: BrowserSiteCapability): Boolean {
+        checkOpen()
+        return sitePermissionController.revoke(originOrUrl, capability)
+    }
+
+    fun clearSitePermissions(originOrUrl: String) {
+        checkOpen()
+        sitePermissionController.clearOrigin(originOrUrl)
+    }
 
     /**
      * Fetches same-origin linked stylesheets through the Host broker. Failed or disallowed
@@ -403,6 +467,7 @@ class BrowserHost internal constructor(
 
     fun closeTab(tabId: String): Boolean {
         checkOpen()
+        sitePermissionController.cancelPendingForTab(tabId)
         networkClient.cancelTab(tabId)
         closePlatformSession(tabId)
         synchronized(lock) { stoppedResourceGenerations.removeAll { it.first == tabId } }
