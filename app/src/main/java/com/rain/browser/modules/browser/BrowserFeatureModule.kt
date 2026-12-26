@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -150,6 +151,7 @@ private fun BrowserScreen(
     moduleContext: ModuleUiContext,
 ) {
     val scope = rememberCoroutineScope()
+    val pendingPermissionRequests by host.pendingSitePermissionRequests.collectAsState()
     val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
     val tabs = remember { mutableStateListOf<String>() }
     val privateTabIds = remember { mutableStateListOf<String>() }
@@ -798,6 +800,71 @@ private fun BrowserScreen(
             },
         )
         null -> Unit
+    }
+
+    val pendingPermission = pendingPermissionRequests.firstOrNull()
+    if (pendingPermission != null) {
+        val capabilityLabel = stringResource(
+            when (pendingPermission.capability) {
+                BrowserSiteCapability.LOCATION -> R.string.browser_permission_location
+                BrowserSiteCapability.CAMERA -> R.string.browser_permission_camera
+                BrowserSiteCapability.MICROPHONE -> R.string.browser_permission_microphone
+                BrowserSiteCapability.NOTIFICATIONS -> R.string.browser_permission_notifications
+            },
+        )
+        AlertDialog(
+            onDismissRequest = {
+                host.decideSitePermission(
+                    pendingPermission.requestId,
+                    BrowserSitePermissionDecision.BLOCK,
+                )?.let {
+                    updateSitePermission(
+                        it.origin, it.capability, BrowserSitePermissionDecision.BLOCK
+                    )
+                }
+            },
+            title = { Text(stringResource(R.string.browser_permission_prompt_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.browser_permission_prompt,
+                        capabilityLabel,
+                        pendingPermission.origin,
+                    ),
+                    modifier = Modifier.testTag("browser-permission-prompt"),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        host.decideSitePermission(
+                            pendingPermission.requestId,
+                            BrowserSitePermissionDecision.ALLOW,
+                        )?.let {
+                            updateSitePermission(
+                                it.origin, it.capability, BrowserSitePermissionDecision.ALLOW
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("browser-permission-prompt-allow"),
+                ) { Text(stringResource(R.string.browser_permission_allow)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        host.decideSitePermission(
+                            pendingPermission.requestId,
+                            BrowserSitePermissionDecision.BLOCK,
+                        )?.let {
+                            updateSitePermission(
+                                it.origin, it.capability, BrowserSitePermissionDecision.BLOCK
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("browser-permission-prompt-block"),
+                ) { Text(stringResource(R.string.browser_permission_block)) }
+            },
+        )
     }
 
     val bookmarkBeingEdited = editingBookmark
