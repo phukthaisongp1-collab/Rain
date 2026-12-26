@@ -289,18 +289,28 @@ private fun BrowserScreen(
         if (address.isBlank() || loading) return
         loading = true
         status = ""
-        scope.launch {
-            navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
-                if (activeTabId == tabId) {
-                    currentUrl = result
-                    pageText = text
-                    status = error
-                    address = result ?: address
+        val navigationJob = scope.launch {
+            try {
+                navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
+                    if (activeTabId == tabId) {
+                        currentUrl = result
+                        pageText = text
+                        status = error
+                        address = result ?: address
+                        loading = false
+                    }
+                }
+                persistCurrentTabNavigation(tabId)
+                persistSession()
+            } finally {
+                if (lifecycleJob.isActive && activeTabId == tabId) {
                     loading = false
                 }
             }
-            persistCurrentTabNavigation(tabId)
-            persistSession()
+        }
+        if (navigationJob.isCancelled && lifecycleJob.isActive && activeTabId == tabId) {
+            loading = false
+            status = "Unable to start browser navigation"
         }
     }
 
