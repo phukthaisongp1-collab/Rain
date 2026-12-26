@@ -3,7 +3,7 @@
 > **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
 
 
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
+
 
 
 ## 1. เป้าหมาย
