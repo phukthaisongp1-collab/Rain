@@ -173,15 +173,17 @@ private fun BrowserScreen(
                 currentUrl = null
                 persistSession()
                 if (!initialUrl.isNullOrBlank()) {
-                    scope.launch { navigateInTab(host, tabId, initialUrl, searchProvider) { result, text, error ->
-                        currentUrl = result
-                        pageText = text
-                        status = error
-                        address = result ?: initialUrl
-                        loading = false
-                        persistNavigation(moduleContext, history, result)
+                    scope.launch {
+                        navigateInTab(host, tabId, initialUrl, searchProvider) { result, text, error ->
+                            currentUrl = result
+                            pageText = text
+                            status = error
+                            address = result ?: initialUrl
+                            loading = false
+                        }
+                        persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
                         persistSession()
-                    }.also { loading = false } }
+                    }
                 }
             }
             .onFailure { status = it.message ?: "Unable to create tab" }
@@ -209,8 +211,9 @@ private fun BrowserScreen(
                                 pageText = text
                                 status = error
                             }
-                            persistNavigation(moduleContext, history, result)
                         }
+                        persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
+                        persistSession()
                     }
                 }
             }
@@ -247,9 +250,9 @@ private fun BrowserScreen(
                                 status = error
                                 address = result ?: address
                                 loading = false
-                                persistNavigation(moduleContext, history, result)
-                                persistSession()
                             }
+                            persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
+                            persistSession()
                         }
                     },
                     enabled = !loading && address.isNotBlank(),
