@@ -76,6 +76,28 @@ class BrowserSitePermissionControllerTest {
         assertNull(controller.decide(next.requestId, BrowserSitePermissionDecision.BLOCK))
     }
 
+
+    @Test
+    fun repeatedRequestsSharePromptAndSavedDecisionInvalidatesPendingPrompt() {
+        val controller = BrowserSitePermissionController()
+        val first = controller.request(
+            "tab-1", 3L, "https://example.com/", BrowserSiteCapability.NOTIFICATIONS
+        ).request!!
+        val duplicate = controller.request(
+            "tab-1", 3L, "https://example.com/other", BrowserSiteCapability.NOTIFICATIONS
+        ).request!!
+        assertEquals(first.requestId, duplicate.requestId)
+        assertEquals(1, controller.pending.value.size)
+
+        controller.setDecision(
+            "https://example.com/",
+            BrowserSiteCapability.NOTIFICATIONS,
+            BrowserSitePermissionDecision.BLOCK
+        )
+        assertTrue(controller.pending.value.isEmpty())
+        assertNull(controller.decide(first.requestId, BrowserSitePermissionDecision.ALLOW))
+    }
+
     @Test
     fun rejectsUnsafeOrigins() {
         val controller = BrowserSitePermissionController()
