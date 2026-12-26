@@ -1458,3 +1458,101 @@ The following remain separate, explicitly retained gates and are not silently ma
 
 No roadmap, plan, support profile, architecture decision, quality threshold, Core production implementation, dependency, manifest, workflow, signing, keystore, APK release or PR/branch state was changed by this audit.
 
+
+
+## 43. B6 Production Rendering and B7 Browser Host — formal phase closeout (2026-12-26)
+
+**Decision: B6 PHASE VALIDATION PASS / CLOSED; B7 PHASE VALIDATION PASS / CLOSED. B8 entry dependency is satisfied.** This record supersedes the earlier B6 ACTIVE / NOT ACCEPTED and B7 NOT STARTED status snapshots in §§39–42. Historical evidence and their original dates remain preserved.
+
+### 43.1 Exact source and workflow evidence
+
+| Evidence | Exact source SHA | Run / artifact | Result |
+|---|---|---|---|
+| SINGTO Native and CPU Rasterizer Tests | `d323ccc4571a791419f320f4e7825241b4dbb88e` | Run `51819374740`; artifact `17860359767` (`singto-cpu-rasterizer-test-reports`, 289,615 bytes) | SUCCESS |
+| Android Build | `cbfd8b08e10867351f9ebc5f5ed29357844faa57` | Run `51820452198` | SUCCESS |
+| Android Signed Release Verification | `cbfd8b08e10867351f9ebc5f5ed29357844faa57` | Run `51820452193` | SUCCESS |
+
+The compare from the SINGTO-tested SHA to the final Android-tested source SHA is one commit ahead / zero behind. The only intervening change is the B7 Android acceptance assertion in `BrowserHostNetworkAcceptanceTest.kt`; no SINGTO native source, renderer implementation, Gradle, manifest, Core or dependency file changed. The final Android Build and Signed Release workflows both passed on the exact current application source/test SHA. The SINGTO workflow is therefore reused only for the unchanged SINGTO implementation and its directly tested paths; this is not represented as a SINGTO workflow run on the later test-only SHA.
+
+### 43.2 B6 — Production Rendering & Native Readiness
+
+The SINGTO artifact records:
+
+| Metric | Measured P95 / value | Existing limit | Result |
+|---|---:|---:|---|
+| Native geometry, 512×512 | 3.122 ms | 50 ms | PASS |
+| Messenger/PFD, 512×512 | 69.434 ms | 175 ms | PASS |
+| B5 Android text | 27.589 ms | 100 ms | PASS |
+| Maximum 32 MiB frame | 32.378 ms | 150 ms | PASS |
+| B5 Java heap delta | 8,720,432 bytes | 33,554,432 bytes | PASS |
+| B5 native heap delta | 632,304 bytes | 16,777,216 bytes | PASS |
+| Maximum-frame Java heap delta | 33,591,344 bytes | 41,943,040 bytes | PASS |
+| Maximum-frame native heap delta | 8,880 bytes | 16,777,216 bytes | PASS |
+
+Additional artifact evidence:
+- Native/CPU performance instrumentation: 13/13 passed; zero failures, errors or skips.
+- PFD/IPC/lifecycle baseline: 10/10 passed; process death/rebind, cancellation, descriptor ownership and transfer lifecycle included.
+- 30-cycle viewport resize test passed.
+- Delayed-render experiment: 30/30 FRAME_BUSY observations and 30/30 renderer releases; all diagnostic exit codes were zero.
+- ARM64 and x86_64 SINGTO libraries built and passed the recorded ABI/dependency audit; dynamic dependencies were limited to Android system libraries `libm.so`, `libdl.so` and `libc.so`.
+- SINGTO workflow completed successfully, including its native host/build and test stages.
+
+**B6 decision: PHASE VALIDATION PASS / CLOSED** for the Owner-approved SINGTO Profile v1 readiness scope and its CI/host/Emulator validation. No performance threshold was reduced.
+
+B6 does not waive or close independent gates:
+- N4/N6/N9 physical-device acceptance remains OPEN / NOT RUN and is retained for B14.
+- INSEE License/Provenance remains BLOCKED; JavaScript execution remains disabled.
+- The Release APK was not changed to package or transfer `libsingto_native.so`; native packaging/transfer remains subject to its separate approval.
+- No official APK or release was published.
+
+### 43.3 B7 — Browser Host, Navigation & Network
+
+**Reverse Engineering references and provenance**
+
+Both required reference archives were identified against the previously verified B1 archive inventory:
+- `Firefox-Research-Full.zip`, Firefox 161.0.1, SHA-256 `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`.
+- `RAIN-Research-Full.zip`, package `videoplayer.videodownloader.downloader` 2.0.1, SHA-256 `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`.
+
+Relevant inspected paths/classes:
+- Firefox: `GeckoEngineSession.java`, `RequestInterceptor.java`, `GeckoWebExecutor.java`, `GeckoRuntime.java`, `GeckoSession.java`; the Java adapter exposes navigation/session callbacks and request interception while the underlying engine/network implementation is native and not reconstructable from the decompiled Java layer.
+- RAIN-Research: `Decompiled/sources/defpackage/ug3.java`, `k70.java`, `qg3.java`, `te5.java`, and BrowserActivity. The inspected WebViewClient and ServiceWorkerClient paths expose navigation, resource, error and renderer-failure callbacks. Observed Cookie/request-header forwarding is explicitly rejected as a RAIN security pattern.
+
+Disposition: STUDY ONLY for reference behavior; REIMPLEMENT RAIN-owned host/network contracts. No decompiled code, assets, binaries or dependencies were copied.
+
+**RAIN implementation mapping**
+
+- `BrowserHost.kt`: composition root for tabs, navigation, bounded document loading, B4 validation, B5 layout and renderer handoff; includes close-tab and host shutdown lifecycle.
+- `BrowserNavigationController.kt`: navigation state, history, reload, stop, generation invalidation and tab close.
+- `BrowserNetworkClient.kt`: bounded HTTP(S) requests, DNS filtering, redirects, response limits, request provenance and underlying-call cancellation.
+- `BrowserNetworkPolicy.kt`: URL/origin validation, public-address policy, same-origin redirect/resource policy and non-scripted resource restrictions.
+- `BrowserRendererBridge.kt`: suspend bridge to the existing B3 RendererSupervisor; RendererSupervisor retains IPC protocol, process lifecycle, correlation, cancellation and PFD ownership.
+
+**Security and lifecycle verification**
+
+- HTTP and HTTPS are supported; platform TLS certificate verification remains enabled. The Android acceptance test rejects an untrusted self-signed TLS endpoint as TLS_FAILURE.
+- Direct private/local IP literals and private, reserved or non-global DNS answers are rejected. Mixed public/private DNS answer sets fail closed.
+- Redirects are followed manually and accepted only within the same origin; cross-origin redirect attempts are rejected before a second request.
+- Cross-origin subresources, scripts and unknown resource kinds are rejected in the non-scripted profile.
+- CookieJar is disabled; credentials and unsafe request metadata are not forwarded. Response sizes, URL lengths, request duration and resource classes are bounded.
+- Tab/document generations prevent stale request registration and stale navigation commit; cancellation propagates to the underlying OkHttp call.
+- Host close-tab/stop/close paths cancel work and release the corresponding document/renderer resources.
+- `AndroidManifest.xml` has `INTERNET` and the Owner-approved `usesCleartextTraffic="true"`; the Browser Host policy remains responsible for URL, origin, redirect and destination-IP checks. TLS verification is not disabled. A source scan found no other first-party active HTTP client in the app main source tree at this baseline.
+
+**Test and Emulator evidence**
+
+Relevant B7 tests include:
+- `BrowserHostTest.kt`: document + same-origin stylesheet loading without script execution, cross-origin stylesheet rejection, committed-document stop behavior and B4 resource-contract/provenance checks.
+- `BrowserNetworkClientTest.kt`: public/private DNS answer handling, same-origin and cross-origin redirects, credential non-forwarding, request provenance, subresource/script blocking, response-size bounds and cancellation races.
+- `BrowserNetworkPolicyTest.kt`: HTTP(S), embedded credentials, private/reserved IPv4, non-global/mapped IPv6, origin rules and oversized URL/redirect rejection.
+- `BrowserNavigationControllerTest.kt`: history, forward-history truncation, stale generations, stop, reload and tab close.
+- `BrowserHostNetworkAcceptanceTest.kt` on Android 16 Emulator: plain HTTP load, invalid TLS certificate rejection, and HTTPS website load followed by B5 layout and actual BrowserHost → BrowserRendererBridge → isolated Renderer/PFD frame render. The test asserts the returned frame dimensions and exact RGBA byte length.
+
+On final source/test SHA `cbfd8b08e10867351f9ebc5f5ed29357844faa57`, Android Build passed with 235/235 unit tests and 29/29 Android instrumentation tests; Android Signed Release Verification also passed. The Android Emulator integration test exercised the real Renderer bridge rather than only the layout prototype.
+
+**B7 decision: PHASE VALIDATION PASS / CLOSED** for the declared non-scripted Browser Host, navigation and network profile. B7 does not claim JavaScript execution, full browser compatibility, Browser product UI, media observation or real-device N4/N6/N9 acceptance.
+
+### 43.4 B8 handoff and retained boundaries
+
+B7 satisfies the prerequisite in `04_BROWSER.md §7` for B8. **B8 — Browser Product UI & Controls is READY TO START / NOT STARTED.** B8 must connect its UI actions to the accepted Browser Host; it must not reimplement networking or bypass the Host's origin/security policy.
+
+No Browser plan scope, phase exit criteria, quality threshold, Core contract, dependency, signing, keystore, Release workflow or package identity was changed. No PR was merged, no branch was deleted, no force update/reset was performed, and no official APK/release was published.
