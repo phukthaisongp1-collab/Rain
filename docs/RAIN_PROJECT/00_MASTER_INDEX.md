@@ -74,7 +74,7 @@
 
 ## การจัดระเบียบและการลบ
 
-ชุดเอกสาร canonical ประกอบด้วย 12 ไฟล์ในโฟลเดอร์นี้: Master Index 1 ไฟล์ และเอกสารเจ้าของเรื่อง 11 ไฟล์ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จำนวน 158 ไฟล์ถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญแล้ว ตรวจ local links ของเอกสาร canonical ทั้ง 12 ไฟล์ ไม่พบลิงก์เสีย
+ชุดเอกสาร canonical ปัจจุบันประกอบด้วย 11 ไฟล์ในโฟลเดอร์นี้: Master Index 1 ไฟล์ และเอกสารเจ้าของเรื่อง 10 ไฟล์ เอกสารเก่าที่ซ้ำ, snapshots, daily logs, duplicate plans และ archive copies จำนวน 158 ไฟล์ถูกนำออกจาก Hub หลังจากย้ายสาระสำคัญแล้ว ตรวจ local links ของเอกสาร canonical ทั้ง 11 ไฟล์ ไม่พบลิงก์เสีย
 
 ตัวเลขการตรวจ Branch 131 รายการ, diff ของ Branch prefix `docs/` 33 รายการ และ Open PR 7 รายการ เป็น snapshot จาก audit วันที่ 2026-12-12 เพื่อเก็บประวัติเท่านั้น ไม่ใช่สถานะปัจจุบัน; ให้ตรวจ GitHub และใช้ checkpoint ล่าสุดใน [09_STATUS.md](09_STATUS.md) §24 ก่อนรายงานสถานะทุกครั้ง
 
@@ -82,7 +82,7 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 
 ## สถานะการส่งมอบ
 
-- เอกสาร canonical 12 ไฟล์ (Master Index + เอกสารเจ้าของเรื่อง 11 ไฟล์): จัดระเบียบและตรวจลิงก์แล้ว
+- เอกสาร canonical 11 ไฟล์ (Master Index + เอกสารเจ้าของเรื่อง 10 ไฟล์): จัดระเบียบและตรวจลิงก์แล้ว
 - กฎ MAIN ONLY สำหรับเอกสาร และคำตัดสิน Owner เรื่องพัฒนา `main` โดยตรง: บันทึกใน Master Index และ Owner Decisions
 - การอัปเดตเอกสารรอบ 22 ธันวาคม 2026 ได้รับอนุมัติให้ Commit ลง `main` โดยตรง; รายละเอียดอยู่ใน Git history และ `09_STATUS.md` §26
 - B3 source/diagnostic foundation was integrated into `main` on 2026-12-22; Core contracts, Keystore, Signing and Release workflow were not changed.
