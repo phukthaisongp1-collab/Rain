@@ -132,8 +132,41 @@ record "Android API level verified: $api_level"
   adb shell getprop sys.boot_completed
 } | tee "$devices_file"
 
-record "Running Android 16 instrumentation tests, including WebView Provider verification."
-./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest,com.rain.browser.player.Media3FfmpegDecoderInstrumentedTest,com.rain.browser.engine.webplatform.B4WebPlatformInstrumentationTest,com.rain.browser.engine.renderer.B5LayoutEngineInstrumentationTest,com.rain.browser.engine.browserhost.BrowserHostNetworkAcceptanceTest,com.rain.browser.modules.browser.BrowserProductUiAcceptanceTest
+instrumentation_filter=""
+if [[ -n "${GITHUB_EVENT_PATH:-}" && -f "$GITHUB_EVENT_PATH" ]]; then
+  instrumentation_filter="$(python3 - "$GITHUB_EVENT_PATH" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as event_file:
+    event = json.load(event_file)
+
+head_commit = event.get("head_commit") or {}
+message = head_commit.get("message", "")
+if "[B8_SINGLE_TEST]" in message:
+    print(
+        "com.rain.browser.modules.browser.BrowserProductUiAcceptanceTest"
+        "#bookmarksCanBeAddedEditedAndRemovedThroughBrowserUi"
+    )
+PY
+  )"
+fi
+
+if [[ -n "$instrumentation_filter" ]]; then
+  record "Running targeted Android 16 instrumentation test: $instrumentation_filter"
+  ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$instrumentation_filter"
+else
+  record "Running Android 16 instrumentation tests, including WebView Provider verification."
+  ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.rain.browser.browser.Html5VideoDetectionProbeTest,com.rain.browser.player.Media3FfmpegDecoderInstrumentedTest,com.rain.browser.engine.webplatform.B4WebPlatformInstrumentationTest,com.rain.browser.engine.renderer.B5LayoutEngineInstrumentationTest,com.rain.browser.engine.browserhost.BrowserHostNetworkAcceptanceTest,com.rain.browser.modules.browser.BrowserProductUiAcceptanceTest
+fi
+
+b8_log_file="${diagnostic_dir}/rain-b8-diagnostics.txt"
+adb logcat -b all -d -v threadtime | grep -E ' [VDIWEF] B8[[:space:]]*:' | tee "$b8_log_file" || true
+if [[ -s "$b8_log_file" ]]; then
+  record "B8 diagnostic log captured: $b8_log_file"
+else
+  record "No B8 log entries were emitted by the targeted instrumentation test."
+fi
 
 record "Capturing selected WebView Provider diagnostics."
 adb shell dumpsys webviewupdate > "$provider_file" 2>&1 || fail "WEBVIEW_PROVIDER_QUERY_FAILED" "Unable to capture Android WebView update service diagnostics."
