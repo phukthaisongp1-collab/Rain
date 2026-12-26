@@ -284,6 +284,8 @@ private fun BrowserScreen(
                             val result = host.goForward(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
                             currentUrl?.let { address = it }
+                            persistNavigation(moduleContext, history, (result as? BrowserHostNavigationResult.Loaded)?.snapshot?.currentUrl)
+                            persistSession()
                         }
                     },
                     enabled = activeSnapshot?.canGoForward == true,
