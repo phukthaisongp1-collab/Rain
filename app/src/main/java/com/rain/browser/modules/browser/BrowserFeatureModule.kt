@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rain.browser.R
@@ -148,6 +153,9 @@ private fun BrowserScreen(
     var status by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf<BrowserDialog?>(null) }
     var searchProvider by remember { mutableStateOf("google") }
+    var historyQuery by remember { mutableStateOf("") }
+    var editingBookmark by remember { mutableStateOf<String?>(null) }
+    var bookmarkEditValue by remember { mutableStateOf("") }
 
     fun persistSession() {
         scope.launch {
@@ -191,6 +199,14 @@ private fun BrowserScreen(
                 }
             }
             .onFailure { status = it.message ?: "Unable to create tab" }
+    }
+
+    DisposableEffect(host) {
+        onDispose {
+            tabs.toList().forEach { tabId ->
+                runCatching { host.closeTab(tabId) }
+            }
+        }
     }
 
     LaunchedEffect(moduleContext.moduleId) {
@@ -278,6 +294,7 @@ private fun BrowserScreen(
                         loading = false
                     },
                     enabled = activeTabId != null,
+                    modifier = Modifier.testTag("browser-reload"),
                 ) { Text(if (loading) stringResource(R.string.browser_stop) else stringResource(R.string.browser_reload)) }
                 Button(
                     onClick = {
@@ -291,6 +308,7 @@ private fun BrowserScreen(
                         }
                     },
                     enabled = activeSnapshot?.canGoBack == true,
+                    modifier = Modifier.testTag("browser-back"),
                 ) { Text(stringResource(R.string.browser_back)) }
                 Button(
                     onClick = {
@@ -304,6 +322,7 @@ private fun BrowserScreen(
                         }
                     },
                     enabled = activeSnapshot?.canGoForward == true,
+                    modifier = Modifier.testTag("browser-forward"),
                 ) { Text(stringResource(R.string.browser_forward)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -351,22 +370,50 @@ private fun BrowserScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 tabs.forEachIndexed { index, tabId ->
-                    Text(
-                        text = stringResource(R.string.browser_tab_label, index + 1),
-                        modifier = Modifier
-                            .clickable {
-                                activeTabId = tabId
-                                val snapshot = host.navigationState(tabId)
-                                currentUrl = snapshot?.currentUrl
-                                address = snapshot?.currentUrl.orEmpty()
-                                status = ""
-                                persistSession()
-                            }
-                            .padding(8.dp)
-                            .testTag("browser-tab-$index"),
-                        color = if (tabId == activeTabId) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                if (index > 0) {
+                                    tabs.removeAt(index)
+                                    tabs.add(index - 1, tabId)
+                                    persistSession()
+                                }
+                            },
+                            enabled = index > 0,
+                            modifier = Modifier.testTag("browser-tab-move-left-$index"),
+                        ) { Text("←") }
+                        Text(
+                            text = stringResource(R.string.browser_tab_label, index + 1),
+                            modifier = Modifier
+                                .clickable {
+                                    activeTabId = tabId
+                                    val snapshot = host.navigationState(tabId)
+                                    currentUrl = snapshot?.currentUrl
+                                    address = snapshot?.currentUrl.orEmpty()
+                                    status = ""
+                                    persistSession()
+                                }
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = tabId == activeTabId
+                                }
+                                .padding(8.dp)
+                                .testTag("browser-tab-$index"),
+                            color = if (tabId == activeTabId) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                        )
+                        TextButton(
+                            onClick = {
+                                if (index < tabs.lastIndex) {
+                                    tabs.removeAt(index)
+                                    tabs.add(index + 1, tabId)
+                                    persistSession()
+                                }
+                            },
+                            enabled = index < tabs.lastIndex,
+                            modifier = Modifier.testTag("browser-tab-move-right-$index"),
+                        ) { Text("→") }
+                    }
                 }
             }
             if (loading) Text(stringResource(R.string.browser_loading))
@@ -395,7 +442,10 @@ private fun BrowserScreen(
             title = { Text(stringResource(R.string.browser_menu)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { dialog = BrowserDialog.HISTORY }, modifier = Modifier.testTag("browser-menu-history")) { Text(stringResource(R.string.browser_history)) }
+                    TextButton(
+                        onClick = { historyQuery = ""; dialog = BrowserDialog.HISTORY },
+                        modifier = Modifier.testTag("browser-menu-history"),
+                    ) { Text(stringResource(R.string.browser_history)) }
                     TextButton(onClick = { dialog = BrowserDialog.BOOKMARKS }, modifier = Modifier.testTag("browser-menu-bookmarks")) { Text(stringResource(R.string.browser_bookmarks)) }
                     TextButton(onClick = { dialog = BrowserDialog.SETTINGS }, modifier = Modifier.testTag("browser-menu-settings")) { Text(stringResource(R.string.browser_settings)) }
                     TextButton(onClick = { dialog = BrowserDialog.PERMISSIONS }, modifier = Modifier.testTag("browser-menu-permissions")) { Text(stringResource(R.string.browser_site_permissions)) }
@@ -405,7 +455,10 @@ private fun BrowserScreen(
         )
         BrowserDialog.HISTORY -> ItemDialog(
             title = stringResource(R.string.browser_history),
-            values = history,
+            values = history.filter { it.contains(historyQuery, ignoreCase = true) },
+            searchLabel = stringResource(R.string.browser_history_search),
+            searchValue = historyQuery,
+            onSearchChange = { historyQuery = it },
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
                 scope.launch {
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
@@ -415,6 +468,15 @@ private fun BrowserScreen(
                     persistSession()
                 }
             } },
+            onRemove = { url ->
+                history.remove(url)
+                scope.launch { moduleContext.dataStore.put(HISTORY_KEY, encodeItems(history)) }
+            },
+            onClear = {
+                history.clear()
+                scope.launch { moduleContext.dataStore.put(HISTORY_KEY, "") }
+                dialog = null
+            },
             onClose = { dialog = null },
         )
         BrowserDialog.BOOKMARKS -> ItemDialog(
@@ -429,6 +491,14 @@ private fun BrowserScreen(
                     persistSession()
                 }
             } },
+            onRemove = { url ->
+                bookmarks.remove(url)
+                scope.launch { moduleContext.dataStore.put(BOOKMARKS_KEY, encodeItems(bookmarks)) }
+            },
+            onEdit = { url ->
+                editingBookmark = url
+                bookmarkEditValue = url
+            },
             onClose = { dialog = null },
         )
         BrowserDialog.SETTINGS -> AlertDialog(
@@ -478,6 +548,49 @@ private fun BrowserScreen(
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
         )
         null -> Unit
+    }
+
+    val bookmarkBeingEdited = editingBookmark
+    if (bookmarkBeingEdited != null) {
+        AlertDialog(
+            onDismissRequest = { editingBookmark = null },
+            title = { Text(stringResource(R.string.browser_edit_bookmark)) },
+            text = {
+                OutlinedTextField(
+                    value = bookmarkEditValue,
+                    onValueChange = { bookmarkEditValue = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.browser_address_search)) },
+                    modifier = Modifier.testTag("browser-bookmark-edit-address"),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val value = bookmarkEditValue.trim()
+                        val uri = Uri.parse(value)
+                        if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+                            !uri.host.isNullOrBlank()
+                        ) {
+                            val index = bookmarks.indexOf(bookmarkBeingEdited)
+                            if (index >= 0 && value !in bookmarks) bookmarks[index] = value
+                            scope.launch {
+                                moduleContext.dataStore.put(BOOKMARKS_KEY, encodeItems(bookmarks))
+                            }
+                            editingBookmark = null
+                        } else {
+                            status = moduleContext.appContext.getString(R.string.browser_invalid_bookmark)
+                        }
+                    },
+                    modifier = Modifier.testTag("browser-bookmark-edit-save"),
+                ) { Text(stringResource(R.string.browser_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingBookmark = null }) {
+                    Text(stringResource(R.string.browser_cancel))
+                }
+            },
+        )
     }
 }
 
@@ -562,21 +675,73 @@ private fun ItemDialog(
     values: List<String>,
     onSelect: (String) -> Unit,
     onClose: () -> Unit,
+    searchLabel: String? = null,
+    searchValue: String = "",
+    onSearchChange: (String) -> Unit = {},
+    onRemove: ((String) -> Unit)? = null,
+    onEdit: ((String) -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
         text = {
-            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                items(values.take(MAX_DIALOG_ITEMS)) { value ->
-                    Text(
-                        text = value,
-                        modifier = Modifier.fillMaxWidth().clickable { onSelect(value) }.padding(8.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (searchLabel != null) {
+                    OutlinedTextField(
+                        value = searchValue,
+                        onValueChange = onSearchChange,
+                        singleLine = true,
+                        label = { Text(searchLabel) },
+                        modifier = Modifier.fillMaxWidth().testTag("browser-history-search"),
                     )
+                }
+                if (values.isEmpty()) {
+                    Text(
+                        text = stringResource(
+                            if (searchLabel != null) R.string.browser_no_history else R.string.browser_no_bookmarks,
+                        ),
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        itemsIndexed(values.take(MAX_DIALOG_ITEMS)) { index, value ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                TextButton(
+                                    onClick = { onSelect(value) },
+                                    modifier = Modifier.weight(1f).testTag("browser-item-open-$index"),
+                                ) { Text(value, maxLines = 2) }
+                                if (onEdit != null) {
+                                    TextButton(
+                                        onClick = { onEdit(value) },
+                                        modifier = Modifier.testTag("browser-item-edit-$index"),
+                                    ) { Text(stringResource(R.string.browser_edit)) }
+                                }
+                                if (onRemove != null) {
+                                    TextButton(
+                                        onClick = { onRemove(value) },
+                                        modifier = Modifier.testTag("browser-item-remove-$index"),
+                                    ) { Text(stringResource(R.string.browser_remove)) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.browser_close)) } },
+        confirmButton = {
+            Row {
+                if (onClear != null) {
+                    TextButton(onClick = onClear, modifier = Modifier.testTag("browser-history-clear")) {
+                        Text(stringResource(R.string.browser_clear_history))
+                    }
+                }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.browser_close)) }
+            }
+        },
     )
 }
 
