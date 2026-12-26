@@ -332,6 +332,10 @@ private fun BrowserScreen(
     }
 
     val activeSnapshot = activeTabId?.let(host::navigationState)
+    val pendingPermission = pendingPermissionRequests.firstOrNull { it.tabId == activeTabId }
+    LaunchedEffect(pendingPermission) {
+        if (pendingPermission != null) dialog = null
+    }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(12.dp),
@@ -802,7 +806,6 @@ private fun BrowserScreen(
         null -> Unit
     }
 
-    val pendingPermission = pendingPermissionRequests.firstOrNull()
     if (pendingPermission != null) {
         val capabilityLabel = stringResource(
             when (pendingPermission.capability) {
