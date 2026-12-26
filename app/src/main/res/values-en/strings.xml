@@ -40,4 +40,6 @@
     <string name="browser_permissions_denied">Location, camera and microphone permissions are denied in the current profile. These capabilities are not exposed to websites.</string>
     <string name="browser_download_unavailable">The Downloader entry point will appear when the Downloader module is available. This action does not start a download.</string>
     <string name="browser_close">Close</string>
+    <string name="browser_close_tab">Close tab</string>
+        <string name="browser_page_content_description">Web page rendered by RAIN</string>
 </resources>
