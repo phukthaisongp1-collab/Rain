@@ -129,9 +129,9 @@ class BrowserHost internal constructor(
     fun stop(tabId: String): Boolean {
         checkOpen()
         val current = navigationController.get(tabId) ?: return false
+        sitePermissionController.cancelPendingForTab(tabId)
         val cancelledGeneration = navigationController.stop(tabId)
         if (cancelledGeneration != null) {
-            sitePermissionController.cancelPendingForTab(tabId)
             networkClient.cancelDocument(tabId, cancelledGeneration)
             closePlatformSession(tabId)
             return true
@@ -694,6 +694,7 @@ class BrowserHost internal constructor(
             }
         }
         sessions.forEach { it.close() }
+        sitePermissionController.clearAll()
         networkClient.cancelAll()
         rendererClient?.close()
         pageRenderer.close()
