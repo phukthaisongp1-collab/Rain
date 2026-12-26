@@ -51,7 +51,7 @@
 
 **มีผลกับผู้รับช่วงงานทุกคน ทุก task และทุก workstream** รวมถึง Developer, reviewer และผู้ช่วยที่เข้ามารับช่วงต่อ
 
-1. ก่อนเริ่มงาน ต้องอ่านเอกสาร canonical ทั้ง 12 ไฟล์ใน `docs/RAIN_PROJECT/` (Master Index และเอกสารเจ้าของเรื่อง 11 ไฟล์) จาก `main` ให้ครบถ้วนและเข้าใจ ห้ามเลือกอ่านเฉพาะเอกสารที่เกี่ยวข้องกับ task ตามความเข้าใจของตนเอง
+1. ก่อนเริ่มงาน ต้องอ่านเอกสาร canonical ทั้ง 11 ไฟล์ใน `docs/RAIN_PROJECT/` (Master Index และเอกสารเจ้าของเรื่อง 10 ไฟล์) จาก `main` ให้ครบถ้วนและเข้าใจ ห้ามเลือกอ่านเฉพาะเอกสารที่เกี่ยวข้องกับ task ตามความเข้าใจของตนเอง
 2. ต้องตรวจสอบ `main` และอ่าน current status/resume point จาก `09_STATUS.md` ก่อนใช้ข้อมูลจากแชต, branch หรือ handoff เก่า
 3. ต้องศึกษาแอปอ้างอิงทั้งสองชุดที่กำหนดใน `04_BROWSER.md §4`: `Firefox-Research-Full.zip` และ `RAIN-Research-Full.zip` ก่อนเริ่มงาน
 4. เมื่อพบปัญหา หรือจะออกแบบ/แก้ไข subsystem ใด ต้องตรวจโค้ด/ผล decompilation ของแอปอ้างอิงทั้งสองในส่วนที่เกี่ยวข้อง เปรียบเทียบ implementation, lifecycle, error handling, security และ tests เท่าที่หลักฐานมี ก่อนสรุปแนวทางแก้
@@ -175,7 +175,16 @@ This decision supersedes earlier routine per-Phase physical-device execution tim
 This approval closes the B2 architecture decision gate. It does not claim that contracts, stream transport, Browser runtime or Downloader have been implemented or passed tests. Numeric resource limits and retry/concurrency values remain measurable implementation parameters, not unresolved Owner architecture decisions.
 
  
-## 9. Owner direction — Reverse Engineering as the governing engineering method
+## 9. Reverse Engineering as the governing engineering method
+
+
+RAIN Browser and its dependent product modules shall use evidence-led Reverse Engineering of the Owner-provided Firefox and RAIN reference archives as the required development method. The objective is to understand and compare architecture, behavior, interfaces, lifecycle, failure handling, security and test strategy, then independently design and implement RAIN-owned systems.
+
+This direction requires reference-file study in every applicable Phase, not only B1. The phase-by-phase matrix and evidence requirements are canonical in `04_BROWSER.md §25`; acceptance enforcement is in `10_QUALITY.md §21`. Findings must be traceable to archive paths/classes/methods/native symbols and must distinguish observed facts from hypotheses and NOT VERIFIED items.
+
+This direction does not authorize copying decompiled code, assets, branding, binaries or dependencies; does not select GeckoView, Gecko/libxul, WebRender, SWGL, SpiderMonkey or another candidate automatically; and does not change Core contracts, technology stack, security invariants, performance budgets, release/signing workflow or physical-device gates. Any source/dependency/backend selection requiring separate approval remains subject to its existing gate.
+
+Completed Phase records remain historical evidence. If the new comparative study exposes a material gap, record the affected acceptance criteria, evidence, impact and smallest necessary rework proposal. Reopen or revise a Phase only through the existing Owner decision/change-control process; do not erase or silently downgrade a valid historical closeout.
 
 ## 9.1 Owner Decision — Browser-Centric RAIN Reboot (2026-12-26)
 
@@ -194,12 +203,3 @@ This approval closes the B2 architecture decision gate. It does not claim that c
 11. ข้อกำหนดด้าน security/privacy, license/provenance, test quality, app identity, data-preserving update, signing/keystore และ release safety ยังคงมีผล เว้นแต่ Owner อนุมัติเปลี่ยนแปลงแยกต่างหาก
 
 คำตัดสินนี้เปลี่ยนทิศทางเอกสารและสถาปัตยกรรมเป้าหมายเท่านั้น ไม่ได้อนุมัติการลบ source code, การเปลี่ยน dependency/engine backend, การ merge/ปิด PR, การสร้าง APK, การเปลี่ยน signing/release workflow หรือการเผยแพร่ release
-
-
-RAIN Browser and its dependent product modules shall use evidence-led Reverse Engineering of the Owner-provided Firefox and RAIN reference archives as the required development method. The objective is to understand and compare architecture, behavior, interfaces, lifecycle, failure handling, security and test strategy, then independently design and implement RAIN-owned systems.
-
-This direction requires reference-file study in every applicable Phase, not only B1. The phase-by-phase matrix and evidence requirements are canonical in `04_BROWSER.md §25`; acceptance enforcement is in `10_QUALITY.md §21`. Findings must be traceable to archive paths/classes/methods/native symbols and must distinguish observed facts from hypotheses and NOT VERIFIED items.
-
-This direction does not authorize copying decompiled code, assets, branding, binaries or dependencies; does not select GeckoView, Gecko/libxul, WebRender, SWGL, SpiderMonkey or another candidate automatically; and does not change Core contracts, technology stack, security invariants, performance budgets, release/signing workflow or physical-device gates. Any source/dependency/backend selection requiring separate approval remains subject to its existing gate.
-
-Completed Phase records remain historical evidence. If the new comparative study exposes a material gap, record the affected acceptance criteria, evidence, impact and smallest necessary rework proposal. Reopen or revise a Phase only through the existing Owner decision/change-control process; do not erase or silently downgrade a valid historical closeout.
