@@ -58,5 +58,11 @@ class BrowserAddressResolverTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             BrowserAddressResolver.resolve("ftp://example.com/file", BrowserSearchProvider.GOOGLE)
         }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BrowserAddressResolver.resolve("about:blank", BrowserSearchProvider.GOOGLE)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            BrowserAddressResolver.resolve("example.com:bad-port", BrowserSearchProvider.GOOGLE)
+        }
     }
 }
