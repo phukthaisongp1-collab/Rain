@@ -39,4 +39,6 @@
     <string name="browser_permissions_denied">สิทธิ์ตำแหน่งที่ตั้ง กล้อง และไมโครโฟนถูกปฏิเสธในโปรไฟล์ปัจจุบัน ความสามารถเหล่านี้ยังไม่เปิดให้เว็บไซต์ใช้งาน</string>
     <string name="browser_download_unavailable">จุดเชื่อมต่อ Downloader จะแสดงเมื่อโมดูล Downloader พร้อมใช้งาน การกดปุ่มนี้ยังไม่เริ่มการดาวน์โหลด</string>
     <string name="browser_close">ปิด</string>
+    <string name="browser_close_tab">ปิดแท็บ</string>
+        <string name="browser_page_content_description">เนื้อหาหน้าเว็บที่แสดงผลโดย RAIN</string>
 </resources>
