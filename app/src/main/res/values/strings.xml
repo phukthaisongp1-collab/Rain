@@ -52,4 +52,14 @@
     <string name="browser_save">บันทึก</string>
     <string name="browser_cancel">ยกเลิก</string>
     <string name="browser_invalid_bookmark">ที่อยู่บุ๊กมาร์กต้องเป็น URL แบบ HTTP หรือ HTTPS ที่ถูกต้อง</string>
+    <string name="browser_address_hint">Google เป็นเครื่องมือค้นหาเริ่มต้น คุณสามารถเปลี่ยนเป็น DuckDuckGo ได้ในการตั้งค่า</string>
+    <string name="browser_new_private_tab">แท็บส่วนตัวใหม่</string>
+    <string name="browser_private_mode">โหมดส่วนตัว</string>
+    <string name="browser_homepage_brand">RAIN</string>
+    <string name="browser_home_search">ค้นหาเว็บด้วย Google</string>
+    <string name="browser_permission_location">ตำแหน่งที่ตั้ง</string>
+    <string name="browser_permission_camera">กล้อง</string>
+    <string name="browser_permission_microphone">ไมโครโฟน</string>
+    <string name="browser_permission_notifications">การแจ้งเตือน</string>
+    <string name="browser_permission_unavailable">ยังไม่รองรับ — ถูกปิดกั้น</string>
 </resources>
