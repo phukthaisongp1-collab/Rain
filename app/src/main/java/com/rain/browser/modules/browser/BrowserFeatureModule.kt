@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
-import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -295,12 +293,6 @@ private fun BrowserScreen(
         val navigationJob = scope.launch {
             try {
                 navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
-                    val callbackSnapshot = host.navigationState(tabId)
-                    Log.d(
-                        "B8",
-                        "callback host=${System.identityHashCode(host)} tab=$tabId " +
-                            "phase=${callbackSnapshot?.phase} url=${callbackSnapshot?.currentUrl}",
-                    )
                     BrowserFeatureModule.navigationDiagnosticForTests?.invoke(
                         "uiResultCallback=invoked,activeTabMatches=" + (activeTabId == tabId) +
                             ",resultUrl=" + result + ",error=" + error
@@ -434,14 +426,6 @@ private fun BrowserScreen(
     }
 
     val activeSnapshot = activeTabId?.let(host::navigationState)
-    SideEffect {
-        val renderedSnapshot = activeSnapshot
-        Log.d(
-            "B8",
-            "render host=${System.identityHashCode(host)} tab=$activeTabId " +
-                "phase=${renderedSnapshot?.phase} url=${renderedSnapshot?.currentUrl}",
-        )
-    }
     val pendingPermission = pendingPermissionRequests.firstOrNull { it.tabId == activeTabId }
     LaunchedEffect(pendingPermission) {
         if (pendingPermission != null) dialog = null
