@@ -6,6 +6,10 @@ import android.net.Uri
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -44,6 +48,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.ImeAction
 import com.rain.browser.R
 import com.rain.browser.core.module.FeatureModule
 import com.rain.browser.core.module.ModuleEntryPoint
@@ -240,6 +245,26 @@ private fun BrowserScreen(
             .onFailure { status = it.message ?: "Unable to create tab" }
     }
 
+    fun navigateCurrentTab() {
+        val tabId = activeTabId ?: return
+        if (address.isBlank() || loading) return
+        loading = true
+        status = ""
+        scope.launch {
+            navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
+                if (activeTabId == tabId) {
+                    currentUrl = result
+                    pageText = text
+                    status = error
+                    address = result ?: address
+                    loading = false
+                }
+            }
+            persistCurrentTabNavigation(tabId)
+            persistSession()
+        }
+    }
+
     DisposableEffect(host) {
         onDispose {
             tabs.toList().forEach { tabId ->
@@ -310,37 +335,34 @@ private fun BrowserScreen(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.browser_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.browser_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                if (activeTabId?.let { it in privateTabIds } == true) {
+                    Text(
+                        stringResource(R.string.browser_private_mode),
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.testTag("browser-private-indicator"),
+                    )
+                }
+            }
             OutlinedTextField(
                 value = address,
                 onValueChange = { address = it },
                 modifier = Modifier.fillMaxWidth().testTag("browser-address"),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { navigateCurrentTab() }),
                 label = { Text(stringResource(R.string.browser_address_search)) },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
-                    onClick = {
-                        val tabId = activeTabId ?: return@Button
-                        loading = true
-                        status = ""
-                        scope.launch {
-                            navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
-                                if (activeTabId == tabId) {
-                                    currentUrl = result
-                                    pageText = text
-                                    status = error
-                                    address = result ?: address
-                                    loading = false
-                                }
-                            }
-                            persistCurrentTabNavigation(tabId)
-                            persistSession()
-                        }
-                    },
+                    onClick = { navigateCurrentTab() },
                     enabled = !loading && address.isNotBlank(),
                     modifier = Modifier.testTag("browser-go"),
                 ) { Text(stringResource(R.string.browser_go)) }
@@ -415,12 +437,15 @@ private fun BrowserScreen(
                             val snapshot = host.navigationState(activeTabId!!)
                             currentUrl = snapshot?.currentUrl
                             address = currentUrl.orEmpty()
+                            loading = snapshot?.phase == BrowserNavigationPhase.LOADING
                         }
                         persistSession()
                     },
                     enabled = activeTabId != null,
                     modifier = Modifier.testTag("browser-close-tab"),
                 ) { Text(stringResource(R.string.browser_close_tab)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
                     onClick = {
                         val url = currentUrl ?: return@Button
@@ -433,18 +458,15 @@ private fun BrowserScreen(
                     enabled = currentUrl != null && activeTabId?.let { it !in privateTabIds } == true,
                     modifier = Modifier.testTag("browser-bookmark"),
                 ) { Text(stringResource(R.string.browser_bookmark)) }
-                Button(onClick = { dialog = BrowserDialog.MENU }, modifier = Modifier.testTag("browser-menu")) { Text(stringResource(R.string.browser_menu)) }
-                if (activeTabId?.let { it in privateTabIds } == true) {
-                    Text(
-                        stringResource(R.string.browser_private_mode),
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.testTag("browser-private-indicator"),
-                    )
+                Button(onClick = { dialog = BrowserDialog.MENU }, modifier = Modifier.testTag("browser-menu")) {
+                    Text(stringResource(R.string.browser_menu))
                 }
-                Button(onClick = { dialog = BrowserDialog.DOWNLOAD }, modifier = Modifier.testTag("browser-download")) { Text(stringResource(R.string.browser_download)) }
+                Button(onClick = { dialog = BrowserDialog.DOWNLOAD }, modifier = Modifier.testTag("browser-download")) {
+                    Text(stringResource(R.string.browser_download))
+                }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 tabs.forEachIndexed { index, tabId ->
@@ -539,27 +561,13 @@ private fun BrowserScreen(
                         value = address,
                         onValueChange = { address = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { navigateCurrentTab() }),
                         label = { Text(stringResource(R.string.browser_home_search)) },
                         modifier = Modifier.fillMaxWidth().testTag("browser-home-search"),
                     )
                     Button(
-                        onClick = {
-                            val tabId = activeTabId ?: return@Button
-                            loading = true
-                            scope.launch {
-                                navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
-                                    if (activeTabId == tabId) {
-                                        currentUrl = result
-                                        pageText = text
-                                        status = error
-                                        address = result ?: address
-                                        loading = false
-                                    }
-                                }
-                                persistCurrentTabNavigation(tabId)
-                                persistSession()
-                            }
-                        },
+                        onClick = { navigateCurrentTab() },
                         enabled = address.isNotBlank() && !loading && activeTabId != null,
                         modifier = Modifier.testTag("browser-home-search-submit"),
                     ) {
