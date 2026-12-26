@@ -1,5 +1,8 @@
 package com.rain.browser.engine.browserhost
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
 enum class BrowserNavigationPhase {
     IDLE,
     LOADING,
@@ -49,17 +52,29 @@ class BrowserNavigationController {
     )
 
     private val tabs = linkedMapOf<String, MutableTab>()
+    private val mutableStates = MutableStateFlow<Map<String, BrowserNavigationSnapshot>>(emptyMap())
+
+    val states: StateFlow<Map<String, BrowserNavigationSnapshot>> = mutableStates
+
+    private fun publishStates() {
+        mutableStates.value = tabs.mapValues { (_, tab) -> snapshot(tab) }
+    }
 
     @Synchronized
     fun createTab(tabId: String): BrowserNavigationSnapshot {
         require(tabId.isNotBlank() && tabId.length <= MAX_TAB_ID_LENGTH)
         check(tabId !in tabs) { "Tab already exists" }
-        return snapshot(MutableTab(tabId).also { tabs[tabId] = it })
+        val created = snapshot(MutableTab(tabId).also { tabs[tabId] = it })
+        publishStates()
+        return created
     }
 
     @Synchronized
-    fun beginNavigation(tabId: String, url: String): BrowserNavigationCommand =
-        begin(tab(tabId), url, historyIndex = null, replaceCurrent = false)
+    fun beginNavigation(tabId: String, url: String): BrowserNavigationCommand {
+        val command = begin(tab(tabId), url, historyIndex = null, replaceCurrent = false)
+        publishStates()
+        return command
+    }
 
     @Synchronized
     fun restoreHistory(tabId: String, history: List<String>, historyIndex: Int): BrowserNavigationSnapshot {
@@ -80,7 +95,9 @@ class BrowserNavigationController {
         tab.replaceCurrentOnCommit = false
         tab.phase = BrowserNavigationPhase.IDLE
         tab.error = null
-        return snapshot(tab)
+        val restored = snapshot(tab)
+        publishStates()
+        return restored
     }
 
 
@@ -89,7 +106,7 @@ class BrowserNavigationController {
         val tab = tab(tabId)
         if (tab.historyIndex <= 0) return null
         val targetIndex = tab.historyIndex - 1
-        return begin(tab, tab.history[targetIndex], targetIndex, replaceCurrent = false)
+        return begin(tab, tab.history[targetIndex], targetIndex, replaceCurrent = false).also { publishStates() }
     }
 
     @Synchronized
@@ -97,14 +114,14 @@ class BrowserNavigationController {
         val tab = tab(tabId)
         if (tab.historyIndex !in 0 until tab.history.lastIndex) return null
         val targetIndex = tab.historyIndex + 1
-        return begin(tab, tab.history[targetIndex], targetIndex, replaceCurrent = false)
+        return begin(tab, tab.history[targetIndex], targetIndex, replaceCurrent = false).also { publishStates() }
     }
 
     @Synchronized
     fun beginReload(tabId: String): BrowserNavigationCommand? {
         val tab = tab(tabId)
         val url = tab.currentUrl ?: return null
-        return begin(tab, url, historyIndex = null, replaceCurrent = true)
+        return begin(tab, url, historyIndex = null, replaceCurrent = true).also { publishStates() }
     }
 
     @Synchronized
@@ -147,6 +164,7 @@ class BrowserNavigationController {
         tab.replaceCurrentOnCommit = false
         tab.phase = BrowserNavigationPhase.COMMITTED
         tab.error = null
+        publishStates()
         return true
     }
 
@@ -165,6 +183,7 @@ class BrowserNavigationController {
         tab.replaceCurrentOnCommit = false
         tab.phase = BrowserNavigationPhase.FAILED
         tab.error = failure
+        publishStates()
         return true
     }
 
@@ -179,6 +198,7 @@ class BrowserNavigationController {
         tab.replaceCurrentOnCommit = false
         tab.phase = BrowserNavigationPhase.STOPPED
         tab.error = null
+        publishStates()
         return cancelledGeneration
     }
 
@@ -187,7 +207,11 @@ class BrowserNavigationController {
         tabs[tabId]?.let(::snapshot)
 
     @Synchronized
-    fun closeTab(tabId: String): Boolean = tabs.remove(tabId) != null
+    fun closeTab(tabId: String): Boolean {
+        val removed = tabs.remove(tabId) != null
+        if (removed) publishStates()
+        return removed
+    }
 
     private fun begin(
         tab: MutableTab,
