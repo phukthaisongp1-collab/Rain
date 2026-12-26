@@ -77,6 +77,18 @@ class BrowserProductUiAcceptanceTest {
     }
 
     @Test
+    fun sitePermissionsAndDownloadEntryPointShowExplicitUnavailableStates() {
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-permissions").performClick()
+        composeRule.onNodeWithTag("browser-permissions-origin").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permissions-blocked").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("browser-close").performClick()
+        composeRule.onNodeWithTag("browser-download").performClick()
+        composeRule.onNodeWithTag("browser-download-unavailable").assertIsDisplayed()
+    }
+
+    @Test
     fun browserMenuExposesHistoryBookmarksSettingsAndSitePermissions() {
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-history").assertIsDisplayed()
