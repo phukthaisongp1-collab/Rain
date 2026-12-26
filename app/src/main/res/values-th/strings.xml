@@ -74,4 +74,6 @@
     <string name="browser_origin_none">ไม่มีหน้าเว็บที่เปิดอยู่</string>
     <string name="browser_origin_secure">การเชื่อมต่อปลอดภัย · %1$s</string>
     <string name="browser_origin_insecure">ไม่ปลอดภัย · %1$s</string>
+    <string name="browser_permission_prompt_title">คำขอสิทธิ์จากเว็บไซต์</string>
+    <string name="browser_permission_prompt">อนุญาตให้ใช้ %1$s สำหรับ %2$s หรือไม่</string>
 </resources>
