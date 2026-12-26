@@ -102,7 +102,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-tab-move-left-1").performClick()
         composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-1").assertIsSelected()
+        composeRule.onNodeWithTag("browser-tab-0").assertIsSelected()
         composeRule.onNodeWithTag("browser-origin-indicator").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-back").assertHasClickAction()
         composeRule.onNodeWithTag("browser-forward").assertHasClickAction()
