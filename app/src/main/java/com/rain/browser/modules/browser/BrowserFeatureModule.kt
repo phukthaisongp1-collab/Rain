@@ -527,9 +527,9 @@ private fun BrowserScreen(
             }
             if (loading) Text(stringResource(R.string.browser_loading))
             if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
-            val committedUrl = currentUrl.takeIf {
-                activeSnapshot?.phase == BrowserNavigationPhase.COMMITTED
-            }
+            val committedUrl = activeSnapshot
+                ?.takeIf { it.phase == BrowserNavigationPhase.COMMITTED }
+                ?.currentUrl
             val committedHost = committedUrl?.let { Uri.parse(it).host.orEmpty() }
             Text(
                 text = when {
@@ -714,8 +714,9 @@ private fun BrowserScreen(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.browser_site_permissions)) },
             text = {
-                val permissionOrigin = currentUrl
-                    .takeIf { activeSnapshot?.phase == BrowserNavigationPhase.COMMITTED }
+                val permissionOrigin = activeSnapshot
+                    ?.takeIf { it.phase == BrowserNavigationPhase.COMMITTED }
+                    ?.currentUrl
                     ?.let {
                         runCatching { BrowserSitePermissionController.normalizeOrigin(it) }.getOrNull()
                     }
