@@ -5,12 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.rain.browser.core.home.ModuleDestination
 import com.rain.browser.core.home.ModuleEntryPointHost
 import com.rain.browser.core.home.ModuleEntryPointScreen
@@ -59,7 +61,7 @@ class MainActivity : ComponentActivity() {
             ?.let { ModuleDestination(it.moduleId, it.module.entryPoints.first()) }
 
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = RainColorScheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var registrations by remember { mutableStateOf(moduleRegistry.all()) }
                     var destination by remember { mutableStateOf(initialDestination) }
@@ -112,3 +114,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private val RainColorScheme = darkColorScheme(
+    primary = Color(0xFF49F2FF),
+    onPrimary = Color(0xFF00151A),
+    secondary = Color(0xFFFF4FD8),
+    onSecondary = Color(0xFF250018),
+    background = Color(0xFF070B20),
+    onBackground = Color(0xFFECF7FF),
+    surface = Color(0xFF101A36),
+    onSurface = Color(0xFFECF7FF),
+    error = Color(0xFFFF6B8A),
+    onError = Color(0xFF26000B),
+)
