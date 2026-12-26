@@ -155,6 +155,7 @@ private fun BrowserScreen(
     val scope = rememberCoroutineScope()
     val pendingPermissionRequests by host.pendingSitePermissionRequests.collectAsState()
     val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
+    val maxTabsMessage = stringResource(R.string.browser_max_tabs)
     val tabs = remember { mutableStateListOf<String>() }
     val privateTabIds = remember { mutableStateListOf<String>() }
     val history = remember { mutableStateListOf<String>() }
@@ -217,7 +218,7 @@ private fun BrowserScreen(
 
     fun createTab(initialUrl: String? = null, privateMode: Boolean = false) {
         if (tabs.size >= MAX_SESSION_TABS) {
-            status = "Maximum number of tabs reached"
+            status = maxTabsMessage
             return
         }
         val tabId = UUID.randomUUID().toString()
