@@ -71,4 +71,7 @@
     <string name="browser_permission_block">Block</string>
     <string name="browser_permission_reset">Reset</string>
     <string name="browser_permission_no_site">No active website</string>
+    <string name="browser_origin_none">No active website</string>
+    <string name="browser_origin_secure">Secure connection · %1$s</string>
+    <string name="browser_origin_insecure">Not secure · %1$s</string>
 </resources>
