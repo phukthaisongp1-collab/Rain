@@ -1,7 +1,6 @@
 # RAIN Media Extractor — แผนงานและข้อกำหนดเบื้องต้น
 
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; ข้อกำหนด Core Hub & Spoke ในเอกสารเดิมเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด โดย security, license/provenance และ quality gates ยังคงมีผล
-
+> **Document status — proposal:** เอกสารนี้เป็นข้อเสนอ/ข้อมูลอ้างอิงเดิม ไม่ใช่การอนุมัติเริ่ม implementation. ขอบเขตและการเชื่อมต่อใหม่ต้องกำหนดใน Reboot Architecture/Work Plan และไม่ขัดกับ `02_DECISIONS.md` §9.1.
 
 **สถานะ:** PROPOSED / ยังไม่อนุมัติเริ่ม Implementation  
 **ประเภทเอกสาร:** แผนงานโมดูลในอนาคต  
