@@ -157,6 +157,9 @@ class BrowserFeatureModule @Inject constructor(
 
         @Volatile
         internal var clearPersistedDataForNextTest: Boolean = false
+
+        @Volatile
+        internal var navigationDiagnosticForTests: ((String) -> Unit)? = null
     }
 }
 
@@ -305,6 +308,11 @@ private fun BrowserScreen(
                     loading = false
                 }
             }
+        }
+        navigationJob.invokeOnCompletion { cause ->
+            BrowserFeatureModule.navigationDiagnosticForTests?.invoke(
+                "navigationJobCompleted=" + (cause?.javaClass?.name ?: "success")
+            )
         }
         if (navigationJob.isCancelled && lifecycleJob.isActive && activeTabId == tabId) {
             loading = false
@@ -1260,7 +1268,11 @@ private suspend fun navigateInTab(
     }
 
     try {
-        when (val result = host.navigate(tabId, target)) {
+        when (val result = host.navigate(tabId, target).also { navigationResult ->
+            BrowserFeatureModule.navigationDiagnosticForTests?.invoke(
+                "hostResult=" + navigationResult::class.simpleName
+            )
+        }) {
             is BrowserHostNavigationResult.Loaded -> onResult(
                 result.snapshot.currentUrl,
                 result.document.body?.textContent.orEmpty(),
@@ -1276,6 +1288,9 @@ private suspend fun navigateInTab(
             )
         }
     } catch (cancelled: CancellationException) {
+        BrowserFeatureModule.navigationDiagnosticForTests?.invoke(
+            "hostNavigationCancelled=" + cancelled::class.qualifiedName + ":" + cancelled.message
+        )
         throw cancelled
     } catch (error: Exception) {
         onResult(null, "", error.message ?: "Navigation failed")
