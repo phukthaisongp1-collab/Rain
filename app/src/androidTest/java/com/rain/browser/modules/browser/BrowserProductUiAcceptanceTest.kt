@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.rain.browser.MainActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +23,36 @@ class BrowserProductUiAcceptanceTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+
+
+    @Test
+    fun androidAccessibilityTreeExposesBrowserTextAndInteractiveControls() {
+        composeRule.waitForIdle()
+        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+            ?: throw AssertionError("Accessibility root is unavailable")
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.add(root)
+        var visibleTextNodes = 0
+        var clickableNodes = 0
+        var focusableNodes = 0
+
+        while (pending.isNotEmpty()) {
+            val node = pending.removeFirst()
+            if (!node.text.isNullOrBlank() || !node.contentDescription.isNullOrBlank()) {
+                visibleTextNodes++
+            }
+            if (node.isClickable && node.isEnabled) clickableNodes++
+            if (node.isFocusable) focusableNodes++
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(pending::addLast)
+            }
+            node.recycle()
+        }
+
+        assertTrue("Browser text must be exposed to Android accessibility", visibleTextNodes >= 3)
+        assertTrue("Browser controls must be clickable through accessibility", clickableNodes >= 3)
+        assertTrue("Browser controls must participate in focus navigation", focusableNodes >= 1)
+    }
 
     @Test
     fun homepageProvidesARealSearchEntryWithoutShortcutTiles() {
