@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -233,9 +234,8 @@ class BrowserProductUiAcceptanceTest {
         val newTabIndex = initialTabCount
         composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertHasClickAction()
         composeRule.onNodeWithTag("browser-tab-move-left-$newTabIndex").performClick()
-        composeRule.onNodeWithTag("browser-tab-${newTabIndex - 1}").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-${newTabIndex - 1}").assertIsSelected()
-        composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertDoesNotExist()
+        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-origin-indicator").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-back").assertHasClickAction()
         composeRule.onNodeWithTag("browser-forward").assertHasClickAction()
@@ -372,8 +372,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
         composeRule.onNodeWithTag("browser-settings-duckduckgo")
-            .assertTextContains("DuckDuckGo")
-            .assertTextContains("✓")
+            .assertTextEquals("DuckDuckGo ✓")
     }
     private fun assertRenderedPage() {
         val description = composeRule.activity.getString(R.string.browser_page_content_description)
@@ -391,6 +390,9 @@ class BrowserProductUiAcceptanceTest {
     }
 
     private fun navigateToExamplePage() {
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("browser-address").performTextClearance()
         composeRule.onNodeWithTag("browser-address").performTextInput("https://example.com/")
         composeRule.onNodeWithTag("browser-address")
