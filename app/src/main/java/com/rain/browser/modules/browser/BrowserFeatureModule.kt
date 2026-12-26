@@ -181,7 +181,6 @@ private fun BrowserScreen(
 ) {
     val scope = rememberCoroutineScope()
     val pendingPermissionRequests by host.pendingSitePermissionRequests.collectAsState()
-    val navigationStates by host.navigationStates.collectAsState()
     val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
     val maxTabsMessage = stringResource(R.string.browser_max_tabs)
     val tabs = remember { mutableStateListOf<String>() }
@@ -429,7 +428,9 @@ private fun BrowserScreen(
         }
     }
 
-    val activeSnapshot = activeTabId?.let(navigationStates::get)
+    // The Host is the authoritative navigation-state owner. Navigation callbacks update
+    // currentUrl, which triggers recomposition after the Host has committed the document.
+    val activeSnapshot = activeTabId?.let(host::navigationState)
     val pendingPermission = pendingPermissionRequests.firstOrNull { it.tabId == activeTabId }
     LaunchedEffect(pendingPermission) {
         if (pendingPermission != null) dialog = null

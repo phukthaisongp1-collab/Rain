@@ -1,6 +1,6 @@
 # RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
-**ตรวจสอบล่าสุด:** 2026-12-24 (B0 Reverse Engineering reassessment only; other dated snapshots remain historical)  
+**ตรวจสอบล่าสุด:** 2026-12-26 (B0–B8 source, documentation and CI reconciliation)  
 **B0 audit baseline main SHA:** `e3d057628b55db1bf0999dc06eb07c578c803318` (source baseline audited before this documentation-only closeout)  
 **Repository:** `phukthaisongp1-collab/Rain`
 
@@ -1556,3 +1556,44 @@ On final source/test SHA `cbfd8b08e10867351f9ebc5f5ed29357844faa57`, Android Bui
 B7 satisfies the prerequisite in `04_BROWSER.md §7` for B8. **B8 — Browser Product UI & Controls is READY TO START / NOT STARTED.** B8 must connect its UI actions to the accepted Browser Host; it must not reimplement networking or bypass the Host's origin/security policy.
 
 No Browser plan scope, phase exit criteria, quality threshold, Core contract, dependency, signing, keystore, Release workflow or package identity was changed. No PR was merged, no branch was deleted, no force update/reset was performed, and no official APK/release was published.
+
+
+## 44. B8 implementation audit and targeted UI-state correction — 2026-12-26
+
+### 44.1 Audit baseline and phase reconciliation
+
+- Audit baseline: `main` SHA `d949306f42fc92daf15c6ce53a889c9b510d3b0a`; base tree `3e6e1858ba2734456257f6de337cbd1593e262a2`.
+- Compare from the B7 closeout source/test SHA `cbfd8b08e10867351f9ebc5f5ed29357844faa57` to the audit baseline reports 165 commits ahead / 0 behind. The intervening history contains the B8 Browser feature module, product UI, persistence, permissions, accessibility and Android acceptance work; therefore the B8 status in §§43.4 and the older B8–B14 status row in `04_BROWSER.md §9` saying “READY TO START / NOT STARTED” was stale.
+- Correct phase disposition: B0–B7 retain their documented closeouts; B8 is **IN PROGRESS / NOT ACCEPTED**; B9–B14 remain **NOT STARTED**. This audit does not reopen B0–B7 or promote B8 to PASS.
+- Core audit: `CorePayloadSerializer` is integrated in the production `ModuleMessageBus` serialization path and `CapabilityRegistry` capability request/response path. No concrete Core defect or Browser integration dependency was found in this focused reconciliation; no Core source changes are required.
+
+### 44.2 B8 source and acceptance evidence
+
+B8 implementation currently present on `main` includes:
+- Browser homepage and address/search resolver; Google remains the default provider and DuckDuckGo remains optional.
+- Tab lifecycle, tab selection/reordering, navigation controls, history, reload/stop and bounded per-tab session restoration.
+- Bookmark create/edit/remove and persistence.
+- Settings and origin-scoped site-permission preferences/prompts, with unsupported browser permission APIs explicitly blocked.
+- Browser menu and an explicitly unavailable Downloader entry point; this does not claim a Downloader implementation.
+- Thai/English strings, accessibility semantics, keyboard support and Android UI acceptance tests.
+- Browser Host remains responsible for navigation/network/security; B8 does not implement a second network path.
+
+Latest prior validation evidence:
+- Android Build run #2714, run ID `51952151040`, on exact source SHA `d949306f42fc92daf15c6ce53a889c9b510d3b0a`, completed FAILURE.
+- Lint/debug build and unit-test jobs passed; Android 16 instrumentation failed 4/14 cases in `BrowserProductUiAcceptanceTest`.
+- Failing cases: `bookmarksCanBeAddedEditedAndRemovedThroughBrowserUi`, `browserSessionRestoresCommittedPageAfterActivityRecreation`, `sitePermissionPreferenceSurvivesActivityRecreation`, and `historyCanBeSearchedOpenedAndClearedThroughBrowserUi`.
+- Failure diagnostics show the Host returned `Loaded`, the navigation callback ran for the active tab, and the UI callback applied `currentUrl=https://example.com/` with an empty error. The origin indicator did not expose `example.com`; no visible `browser-status` node was present. This narrows the defect to the UI's committed-navigation-state presentation/observation path; it does not prove a Host/network failure.
+
+### 44.3 Targeted correction included in this audit commit
+
+- The prior B8 UI change replaced the synchronous Host snapshot read (`host.navigationState(tabId)`) with a collected map mirror (`navigationStates.collectAsState()`) and derived the active snapshot from that mirror.
+- The failing diagnostics show the Host result and callback state are correct while the origin indicator remains stale. The correction restores the Host snapshot as the authoritative read for the active tab. Existing Compose state updates from the completed navigation callback (`currentUrl`) trigger recomposition after the Host commit; tab selection, restoration and loading transitions already update Compose state at their respective UI boundaries.
+- The navigation-state Flow remains owned by `BrowserNavigationController` for other observers; this correction removes the redundant UI mirror rather than adding another source of truth.
+- This is a targeted, evidence-led correction, not a claim that the regression is fixed. The single consolidated Android validation cycle on the resulting commit must confirm the four previously failing cases and the complete existing suite.
+
+### 44.4 Scope and execution boundary
+
+- No B0–B7 implementation is reopened; no B9–B14 feature is added ahead of its phase.
+- No Core contract, dependency, manifest, application identity/version, signing, keystore, release workflow, PR state or branch state is changed.
+- No tests are run during intermediate edits. The consolidated validation cycle is reserved for after this audit's source and documentation changes are complete.
+- B8 remains **IN PROGRESS / VALIDATION PENDING** until exact-commit Android Build and required Emulator acceptance evidence is available. Physical-device N4/N6/N9 and INSEE License/Provenance remain separate gates and are not waived.
