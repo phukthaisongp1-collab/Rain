@@ -1,8 +1,10 @@
 # RAIN — ภาพรวมโครงการ
 
+> **ทิศทางปัจจุบัน:** Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 มีผลเหนือข้อความ Hub & Spoke/Core เก่าทั้งหมดที่ขัดแย้งกัน
+
 ## 1. เป้าหมาย
 
-RAIN คือ Android browser ที่พัฒนาเป็นระบบ Modular โดยมี RAIN Core เป็นศูนย์กลางสัญญาและการเชื่อมต่อ แต่ละความสามารถแยกเป็น Module เพื่อพัฒนา ทดสอบ และขยายได้โดยไม่ผูกระบบทั้งหมดไว้กับ Browser ตัวเดียว
+RAIN คือ Android Web Browser ที่มี Browser เป็นแกนหลักของแอปและเป็นเจ้าของวงจรชีวิตการท่องเว็บทั้งหมด โดย App เป็น composition root ส่วน Download, Player, Offline, Translate และ TTS เป็นความสามารถที่ทำงานร่วมภายใต้ Browser ด้วยขอบเขตภายในที่ชัดเจน ไม่มี RAIN Core Hub & Spoke เป็นศูนย์กลางบังคับ
 
 เป้าหมายระยะยาวคือ Browser ที่ใช้งานเว็บไซต์จริงได้, ดาวน์โหลดสื่อที่ได้รับอนุญาต, เล่นสื่อผ่าน Player กลาง, เก็บเนื้อหา Offline และเพิ่ม Translate / TTS ในอนาคต
 
@@ -13,10 +15,10 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 - Firefox เป็นแหล่งศึกษา UX, พฤติกรรม, สถาปัตยกรรม, test strategy และแหล่ง candidate source ที่ต้องตรวจแยกเป็นรายส่วน ไม่ใช่การนำ Firefox ทั้งชุดมาเป็น Engine
 - INSEE คือ JavaScript Engine
 - SINGTO คือ Rendering Engine
-- Browser เป็น Feature Module ไม่ใช่ Core
+- Browser เป็นแกนหลักของผลิตภัณฑ์และสถาปัตยกรรม ไม่ใช่ Feature Module ใต้ Core
 - Browser และ Downloader เป็น workstreams ที่ศึกษาและพัฒนาควบคู่กันตาม dependency: Browser เป็นผู้สร้าง page/resource context และ media provenance; Downloader เป็นเจ้าของ candidate selection, transfer queue, download engines และ file validation
 - Media Detection ทำงานเบื้องหลังโดยไม่เปิด UI รบกวน; ผู้ใช้ต้องกดปุ่มดาวน์โหลดเองก่อนจึงเห็นรายการสื่อและยืนยันรายการที่จะ enqueue
-- Player / Offline เชื่อมต่อผ่าน Core contracts/events ตามแผน B12 และ acceptance ที่ผ่านแล้ว
+- Player / Offline เชื่อมต่อกับ Browser ผ่าน interface ภายในที่กำหนด ownership, lifecycle, permissions และ data flow อย่างชัดเจน; ไม่บังคับผ่าน Core contracts/events
 
 ## 3. กลุ่มความสามารถ
 
@@ -53,9 +55,9 @@ RAIN คือ Android browser ที่พัฒนาเป็นระบบ 
 
 ## 6. ขอบเขต MVP และหลักการเติบโต
 
-1. Core ต้องบางและไม่รู้จักรายชื่อ Feature Modules
+1. Browser เป็นเจ้าของ Browser session, tab/page lifecycle, navigation และการประสานความสามารถภายใน
 2. เริ่มแยก module เป็น package ภายใน Gradle module เดียวก่อน แล้วค่อยแยก Gradle module เมื่อขอบเขตนิ่ง
-3. แต่ละ Feature สื่อสารผ่าน Core contracts/events
+3. ความสามารถภายในสื่อสารผ่าน interface ที่กำหนดตาม ownership; ไม่มี mandatory Core hub
 4. ห้าม Feature เรียก Feature อื่นโดยตรง
 5. ไม่เพิ่ม Store ในแผนปัจจุบัน
 6. เพิ่มความสามารถเมื่อมี Spec, acceptance criteria, security review และ owner approval ครบ
