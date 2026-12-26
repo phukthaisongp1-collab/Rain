@@ -166,6 +166,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-settings-duckduckgo").performClick()
 
         composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
