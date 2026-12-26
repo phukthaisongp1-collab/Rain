@@ -304,11 +304,26 @@ class BrowserProductUiAcceptanceTest {
     private fun navigateToExamplePage() {
         composeRule.onNodeWithTag("browser-address").performTextClearance()
         composeRule.onNodeWithTag("browser-address").performTextInput("https://example.com/")
+        composeRule.onNodeWithTag("browser-address")
+            .assertTextContains("https://example.com/")
+        composeRule.onNodeWithTag("browser-go").assertHasClickAction()
         composeRule.onNodeWithTag("browser-go").performClick()
         composeRule.waitUntil(30_000) {
             runCatching {
                 composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
-            }.isSuccess
+            }.isSuccess || composeRule.onAllNodesWithTag("browser-status")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val committed = runCatching {
+            composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
+        }.isSuccess
+        if (!committed) {
+            val failure = composeRule.onNodeWithTag("browser-status")
+                .fetchSemanticsNode().config
+                .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                .orEmpty()
+                .joinToString(" ") { it.text }
+            throw AssertionError("Navigation did not commit. Browser Host reported: $failure")
         }
     }
 
