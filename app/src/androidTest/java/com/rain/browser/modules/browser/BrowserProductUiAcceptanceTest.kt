@@ -4,6 +4,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -398,6 +399,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-address")
             .assertTextContains("https://example.com/")
         composeRule.onNodeWithTag("browser-go").assertHasClickAction()
+        composeRule.onNodeWithTag("browser-go").assertIsEnabled()
         composeRule.onNodeWithTag("browser-go").performClick()
         composeRule.waitUntil(30_000) {
             runCatching {
