@@ -108,7 +108,7 @@ class BrowserFeatureModule @Inject constructor(
 
     override fun onStart(context: ModuleRuntimeContext) {
         check(browserHost == null) { "Browser module is already running" }
-        browserHost = BrowserHost(appContext)
+        browserHost = hostFactoryForTests?.invoke(appContext) ?: BrowserHost(appContext)
     }
 
     override fun onStop() {
@@ -134,6 +134,13 @@ class BrowserFeatureModule @Inject constructor(
         const val MODULE_ID = "browser"
         const val ENTRY_POINT_ID = "browser-home"
         private const val MAX_PERSISTED_ITEMS = 100
+
+        /**
+         * Internal host seam for hermetic Android acceptance tests.
+         * Production uses the real BrowserHost unless a same-process test explicitly installs a factory.
+         */
+        @Volatile
+        internal var hostFactoryForTests: ((Context) -> BrowserHost)? = null
     }
 }
 
