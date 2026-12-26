@@ -7,6 +7,7 @@ import okhttp3.Response
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -203,6 +204,67 @@ class BrowserHostTest {
                 (documentAsSubresource as BrowserNetworkException).failure
             )
             assertEquals(listOf("/page", "/image.png"), requestedPaths)
+        } finally {
+            host.close()
+        }
+    }
+
+
+    @Test
+    fun hostOwnsOriginScopedPermissionDecisionsAndCancelsStalePrompts() = runBlocking {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                response(
+                    chain.request(),
+                    200,
+                    "text/html; charset=utf-8",
+                    "<html><body><p>permission fixture</p></body></html>"
+                )
+            }
+            .build()
+        val host = BrowserHost(
+            networkClient = BrowserNetworkClient(client, allowTestTransport = true)
+        )
+        host.createTab("b8-permission-host")
+        try {
+            val first = host.navigate("b8-permission-host", "https://example.com/one")
+                as BrowserHostNavigationResult.Loaded
+            val prompt = host.requestSitePermission(
+                "b8-permission-host",
+                first.snapshot.documentGeneration,
+                BrowserSiteCapability.LOCATION
+            )
+            assertEquals(BrowserSitePermissionOutcome.PROMPT_REQUIRED, prompt.outcome)
+            assertEquals(
+                "https://example.com:443",
+                host.decideSitePermission(
+                    prompt.request!!.requestId,
+                    BrowserSitePermissionDecision.BLOCK
+                )!!.origin
+            )
+
+            val blocked = host.requestSitePermission(
+                "b8-permission-host",
+                first.snapshot.documentGeneration,
+                BrowserSiteCapability.LOCATION
+            )
+            assertEquals(BrowserSitePermissionOutcome.BLOCKED, blocked.outcome)
+
+            val pending = host.requestSitePermission(
+                "b8-permission-host",
+                first.snapshot.documentGeneration,
+                BrowserSiteCapability.CAMERA
+            ).request!!
+
+            host.navigate("b8-permission-host", "https://example.com/two")
+            assertNull(host.decideSitePermission(pending.requestId, BrowserSitePermissionDecision.ALLOW))
+
+            val restoredDecision = host.requestSitePermission(
+                "b8-permission-host",
+                host.navigationState("b8-permission-host")!!.documentGeneration,
+                BrowserSiteCapability.LOCATION
+            )
+            assertEquals(BrowserSitePermissionOutcome.BLOCKED, restoredDecision.outcome)
         } finally {
             host.close()
         }
