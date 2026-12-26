@@ -1,6 +1,6 @@
 # RAIN Browser — Product & Engine Roadmap
 
-> **Architecture authority:** ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; เนื้อหา Hub & Spoke/Core ในส่วนเก่าของเอกสารนี้เป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด แผน B0–B14 เดิมเป็นหลักฐานของโครงการก่อน Reboot เท่านั้น ไม่ใช่ Roadmap สำหรับเริ่มงานรอบใหม่ ต้องจัดทำ Phase Plan ใหม่หลัง audit งานเดิมและ Firefox reference
+> **Document status — historical-spec:** เอกสารนี้มีข้อกำหนดและ Acceptance Criteria จากแผนก่อน Reboot. ใช้เป็นหลักฐาน/ข้อมูลประกอบการ Audit เท่านั้นในส่วนที่ยังไม่ได้รับการยืนยันใหม่; B0–B14 เดิมไม่ใช่ Roadmap ปัจจุบัน. ห้ามนำข้อกำหนด Core Hub & Spoke หรือ Core contracts เดิมมาใช้ขัดกับ `02_DECISIONS.md` §9.1.
 
 ## 1. เป้าหมายผลิตภัณฑ์
 
