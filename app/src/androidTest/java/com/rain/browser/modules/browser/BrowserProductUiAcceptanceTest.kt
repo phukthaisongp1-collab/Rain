@@ -112,6 +112,10 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu-permissions").performClick()
         composeRule.onNodeWithTag("browser-permissions-origin").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-permissions-blocked").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-capability-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-capability-1").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-capability-2").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-capability-3").assertIsDisplayed()
 
         composeRule.onNodeWithTag("browser-close").performClick()
         composeRule.onNodeWithTag("browser-download").performClick()
