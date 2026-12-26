@@ -144,6 +144,7 @@ private fun BrowserScreen(
     val scope = rememberCoroutineScope()
     val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
     val tabs = remember { mutableStateListOf<String>() }
+    val privateTabIds = remember { mutableStateListOf<String>() }
     val history = remember { mutableStateListOf<String>() }
     val bookmarks = remember { mutableStateListOf<String>() }
     var activeTabId by remember { mutableStateOf<String?>(null) }
@@ -159,19 +160,24 @@ private fun BrowserScreen(
     var bookmarkEditValue by remember { mutableStateOf("") }
 
     fun persistSession() {
+        val regularTabs = tabs.filterNot { it in privateTabIds }
+        val records = regularTabs.mapNotNull { id ->
+            host.navigationState(id)?.let(::encodeSessionRecord)
+        }
+        val activeRegularIndex = regularTabs.indexOf(activeTabId)
         scope.launch {
-            moduleContext.dataStore.put(
-                SESSION_KEY,
-                encodeItems(tabs.map { id -> host.navigationState(id)?.currentUrl.orEmpty() }),
-            )
-            moduleContext.dataStore.put(
-                SESSION_ACTIVE_KEY,
-                tabs.indexOf(activeTabId).toString(),
-            )
+            moduleContext.dataStore.put(SESSION_KEY, encodeItems(records))
+            moduleContext.dataStore.put(SESSION_ACTIVE_KEY, activeRegularIndex.toString())
         }
     }
 
-    fun createTab(initialUrl: String? = null) {
+    suspend fun persistCurrentTabNavigation(tabId: String) {
+        if (tabId !in privateTabIds) {
+            persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
+        }
+    }
+
+    fun createTab(initialUrl: String? = null, privateMode: Boolean = false) {
         if (tabs.size >= MAX_SESSION_TABS) {
             status = "Maximum number of tabs reached"
             return
@@ -180,6 +186,7 @@ private fun BrowserScreen(
         runCatching { host.createTab(tabId) }
             .onSuccess {
                 tabs += tabId
+                if (privateMode) privateTabIds += tabId
                 activeTabId = tabId
                 address = initialUrl.orEmpty()
                 pageText = ""
@@ -194,7 +201,7 @@ private fun BrowserScreen(
                             address = result ?: initialUrl
                             loading = false
                         }
-                        persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
+                        persistCurrentTabNavigation(tabId)
                         persistSession()
                     }
                 }
@@ -215,30 +222,39 @@ private fun BrowserScreen(
             ?.takeIf { it == "google" || it == "duckduckgo" } ?: "google"
         decodeItems(moduleContext.dataStore.get(BOOKMARKS_KEY)).forEach { bookmarks.add(it) }
         decodeItems(moduleContext.dataStore.get(HISTORY_KEY)).forEach { history.add(it) }
-        val restored = decodeItems(moduleContext.dataStore.get(SESSION_KEY)).take(MAX_SESSION_TABS)
+        val restored = decodeItems(moduleContext.dataStore.get(SESSION_KEY))
+            .mapNotNull(::decodeSessionRecord)
+            .take(MAX_SESSION_TABS)
         val restoredActiveIndex = moduleContext.dataStore.get(SESSION_ACTIVE_KEY)?.toIntOrNull() ?: -1
         if (restored.isEmpty()) {
             createTab()
         } else {
-            restored.forEachIndexed { index, url ->
+            restored.forEachIndexed { index, session ->
                 val tabId = UUID.randomUUID().toString()
                 runCatching { host.createTab(tabId) }.onSuccess {
                     tabs += tabId
                     if (index == restoredActiveIndex ||
                         (restoredActiveIndex !in restored.indices && index == restored.lastIndex)
                     ) activeTabId = tabId
-                    if (url.isNotBlank()) {
-                        scope.launch {
-                            navigateInTab(host, tabId, url, searchProvider) { result, text, error ->
-                                if (activeTabId == tabId) {
-                                    currentUrl = result
-                                    address = result ?: url
-                                    pageText = text
-                                    status = error
-                                }
+                    if (session.history.isNotEmpty()) {
+                        runCatching {
+                            host.restoreTabHistory(tabId, session.history, session.historyIndex)
+                        }.onSuccess { snapshot ->
+                            if (activeTabId == tabId) {
+                                currentUrl = snapshot.currentUrl
+                                address = snapshot.currentUrl.orEmpty()
                             }
-                            persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
-                            persistSession()
+                            scope.launch {
+                                val result = host.reload(tabId)
+                                applyNavigationResult(
+                                    result, tabId, activeTabId,
+                                    { currentUrl = it }, { pageText = it }, { status = it },
+                                )
+                                persistCurrentTabNavigation(tabId)
+                                persistSession()
+                            }
+                        }.onFailure {
+                            if (index == restored.lastIndex) status = "Unable to restore saved tab"
                         }
                     }
                 }
@@ -261,6 +277,7 @@ private fun BrowserScreen(
                 onValueChange = { address = it },
                 modifier = Modifier.fillMaxWidth().testTag("browser-address"),
                 singleLine = true,
+                supportingText = { Text(stringResource(R.string.browser_address_hint)) },
                 label = { Text(stringResource(R.string.browser_address_search)) },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -277,7 +294,7 @@ private fun BrowserScreen(
                                 address = result ?: address
                                 loading = false
                             }
-                            persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
+                            persistCurrentTabNavigation(tabId)
                             persistSession()
                         }
                     },
@@ -304,7 +321,7 @@ private fun BrowserScreen(
                             val result = host.goBack(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
                             currentUrl?.let { address = it }
-                            persistNavigation(moduleContext, history, (result as? BrowserHostNavigationResult.Loaded)?.snapshot?.currentUrl)
+                            persistCurrentTabNavigation(tabId)
                             persistSession()
                         }
                     },
@@ -318,7 +335,7 @@ private fun BrowserScreen(
                             val result = host.goForward(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
                             currentUrl?.let { address = it }
-                            persistNavigation(moduleContext, history, (result as? BrowserHostNavigationResult.Loaded)?.snapshot?.currentUrl)
+                            persistCurrentTabNavigation(tabId)
                             persistSession()
                         }
                     },
@@ -329,6 +346,13 @@ private fun BrowserScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { createTab() }, modifier = Modifier.testTag("browser-new-tab"), enabled = tabs.size < MAX_SESSION_TABS) {
                     Text(stringResource(R.string.browser_new_tab))
+                }
+                Button(
+                    onClick = { createTab(privateMode = true) },
+                    modifier = Modifier.testTag("browser-new-private-tab"),
+                    enabled = tabs.size < MAX_SESSION_TABS,
+                ) {
+                    Text(stringResource(R.string.browser_new_private_tab))
                 }
                 Button(
                     onClick = {
@@ -361,9 +385,17 @@ private fun BrowserScreen(
                             scope.launch { moduleContext.dataStore.put(BOOKMARKS_KEY, encodeItems(bookmarks)) }
                         }
                     },
-                    enabled = currentUrl != null,
+                    enabled = currentUrl != null && activeTabId !in privateTabIds,
+                    modifier = Modifier.testTag("browser-bookmark"),
                 ) { Text(stringResource(R.string.browser_bookmark)) }
                 Button(onClick = { dialog = BrowserDialog.MENU }, modifier = Modifier.testTag("browser-menu")) { Text(stringResource(R.string.browser_menu)) }
+                if (activeTabId in privateTabIds) {
+                    Text(
+                        stringResource(R.string.browser_private_mode),
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.testTag("browser-private-indicator"),
+                    )
+                }
                 Button(onClick = { dialog = BrowserDialog.DOWNLOAD }, modifier = Modifier.testTag("browser-download")) { Text(stringResource(R.string.browser_download)) }
             }
             Row(
@@ -424,8 +456,50 @@ private fun BrowserScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
             val selectedTab = activeTabId
-            if (selectedTab == null) {
-                Text(stringResource(R.string.browser_homepage_hint))
+            if (selectedTab == null || activeSnapshot?.currentUrl == null) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.browser_homepage_brand),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.browser_homepage_hint),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.browser_home_search)) },
+                        modifier = Modifier.fillMaxWidth().testTag("browser-home-search"),
+                    )
+                    Button(
+                        onClick = {
+                            val tabId = activeTabId ?: return@Button
+                            loading = true
+                            scope.launch {
+                                navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
+                                    currentUrl = result
+                                    pageText = text
+                                    status = error
+                                    address = result ?: address
+                                    loading = false
+                                }
+                                persistCurrentTabNavigation(tabId)
+                                persistSession()
+                            }
+                        },
+                        enabled = address.isNotBlank() && !loading && activeTabId != null,
+                        modifier = Modifier.testTag("browser-home-search-submit"),
+                    ) {
+                        Text(stringResource(R.string.browser_go))
+                    }
+                }
             } else {
                 BrowserPageSurface(
                     host = host,
@@ -443,6 +517,14 @@ private fun BrowserScreen(
             title = { Text(stringResource(R.string.browser_menu)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = { dialog = null; createTab() },
+                        modifier = Modifier.testTag("browser-menu-new-tab"),
+                    ) { Text(stringResource(R.string.browser_new_tab)) }
+                    TextButton(
+                        onClick = { dialog = null; createTab(privateMode = true) },
+                        modifier = Modifier.testTag("browser-menu-new-private-tab"),
+                    ) { Text(stringResource(R.string.browser_new_private_tab)) }
                     TextButton(
                         onClick = { historyQuery = ""; dialog = BrowserDialog.HISTORY },
                         modifier = Modifier.testTag("browser-menu-history"),
@@ -470,7 +552,7 @@ private fun BrowserScreen(
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
                         currentUrl = result; pageText = text; status = error; address = result ?: url
                     }
-                    persistNavigation(moduleContext, history, host.navigationState(id)?.currentUrl)
+                    persistCurrentTabNavigation(id)
                     persistSession()
                 }
             } },
@@ -493,7 +575,7 @@ private fun BrowserScreen(
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
                         currentUrl = result; pageText = text; status = error; address = result ?: url
                     }
-                    persistNavigation(moduleContext, history, host.navigationState(id)?.currentUrl)
+                    persistCurrentTabNavigation(id)
                     persistSession()
                 }
             } },
@@ -552,6 +634,17 @@ private fun BrowserScreen(
                         stringResource(R.string.browser_permissions_denied),
                         modifier = Modifier.testTag("browser-permissions-blocked"),
                     )
+                    listOf(
+                        R.string.browser_permission_location,
+                        R.string.browser_permission_camera,
+                        R.string.browser_permission_microphone,
+                        R.string.browser_permission_notifications,
+                    ).forEachIndexed { index, labelRes ->
+                        Text(
+                            stringResource(labelRes) + " — " + stringResource(R.string.browser_permission_unavailable),
+                            modifier = Modifier.testTag("browser-permission-capability-$index"),
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -695,6 +788,40 @@ private fun BrowserPageSurface(
             )
         }
     }
+}
+
+
+private data class PersistedTabSession(
+    val history: List<String>,
+    val historyIndex: Int,
+)
+
+private fun encodeSessionRecord(snapshot: BrowserNavigationSnapshot): String {
+    val urls = snapshot.history.joinToString(",") { url ->
+        Base64.encodeToString(url.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+    }
+    return "${snapshot.historyIndex}|$urls"
+}
+
+private fun decodeSessionRecord(value: String): PersistedTabSession? {
+    val separator = value.indexOf('|')
+    if (separator < 0) {
+        val legacyUrl = value.trim()
+        val uri = Uri.parse(legacyUrl)
+        return if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+            !uri.host.isNullOrBlank()
+        ) PersistedTabSession(listOf(legacyUrl), 0) else PersistedTabSession(emptyList(), -1)
+    }
+    val historyIndex = value.substring(0, separator).toIntOrNull() ?: return null
+    val encodedUrls = value.substring(separator + 1)
+    val urls = if (encodedUrls.isBlank()) emptyList() else encodedUrls.split(',').mapNotNull { encoded ->
+        runCatching {
+            String(Base64.decode(encoded, Base64.NO_WRAP), StandardCharsets.UTF_8)
+        }.getOrNull()
+    }
+    if (urls.isEmpty()) return if (historyIndex == -1) PersistedTabSession(emptyList(), -1) else null
+    if (historyIndex !in urls.indices || urls.size > MAX_PERSISTED_ITEMS) return null
+    return PersistedTabSession(urls, historyIndex)
 }
 
 private enum class BrowserDialog { MENU, HISTORY, BOOKMARKS, SETTINGS, PERMISSIONS, DOWNLOAD }
@@ -875,7 +1002,7 @@ private fun decodeItems(value: String?): List<String> =
         }.getOrNull()
     }.toList()
 
-private const val SESSION_KEY = "browser.session.v1"
+private const val SESSION_KEY = "browser.session.v2"
 private const val SESSION_ACTIVE_KEY = "browser.session.active.v1"
 private const val HISTORY_KEY = "browser.history.v1"
 private const val BOOKMARKS_KEY = "browser.bookmarks.v1"
