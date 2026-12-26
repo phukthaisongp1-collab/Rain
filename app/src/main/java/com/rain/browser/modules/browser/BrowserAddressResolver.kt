@@ -23,7 +23,7 @@ object BrowserAddressResolver {
             throw IllegalArgumentException("Unsupported or invalid URL scheme")
         }
 
-        if (!value.any(Char::isWhitespace) && (value.contains('.') || value.startsWith('['))) {
+        if (!value.any { it.isWhitespace() } && (value.contains('.') || value.firstOrNull() == '[')) {
             val candidate = "https://$value".toHttpUrlOrNull()
                 ?: throw IllegalArgumentException("Invalid website address")
             return candidate.toString()
