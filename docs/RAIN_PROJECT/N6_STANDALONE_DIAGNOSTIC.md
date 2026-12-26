@@ -1,5 +1,7 @@
 # N6 Standalone SINGTO Diagnostic
 
+> **Document status — historical-evidence:** เอกสาร diagnostic นี้เป็นหลักฐานเครื่องมือทดสอบของงานเดิม ไม่ใช่ข้อกำหนด production architecture หรือการอนุมัติเปลี่ยน release/build configuration.
+
 ## Purpose
 
 Provide a launcher-startable diagnostic APK for TECNO LK7 when ADB / AndroidJUnitRunner cannot be used. The diagnostic is isolated to the `n6Diagnostic` build type and does not add an entry point to the production manifest.
