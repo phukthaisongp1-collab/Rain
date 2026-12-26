@@ -73,6 +73,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -89,6 +91,8 @@ class BrowserFeatureModule @Inject constructor(
 ) : FeatureModule {
     @Volatile
     private var browserHost: BrowserHost? = null
+    @Volatile
+    private var lifecycleJob: Job? = null
 
     override val id: String = MODULE_ID
     override val nameResId: Int = R.string.browser_module_name
@@ -108,12 +112,14 @@ class BrowserFeatureModule @Inject constructor(
 
     override fun onStart(context: ModuleRuntimeContext) {
         check(browserHost == null) { "Browser module is already running" }
+        lifecycleJob = context.capabilities.ownerJob
         browserHost = hostFactoryForTests?.invoke(appContext) ?: BrowserHost(appContext)
     }
 
     override fun onStop() {
         browserHost?.close()
         browserHost = null
+        lifecycleJob = null
     }
 
     @Composable
@@ -127,7 +133,12 @@ class BrowserFeatureModule @Inject constructor(
             Text(text = stringResource(R.string.browser_host_unavailable))
             return
         }
-        BrowserScreen(host = host, moduleContext = context)
+        val activeLifecycleJob = lifecycleJob
+        if (activeLifecycleJob == null || !activeLifecycleJob.isActive) {
+            Text(text = stringResource(R.string.browser_host_unavailable))
+            return
+        }
+        BrowserScreen(host = host, moduleContext = context, lifecycleJob = activeLifecycleJob)
     }
 
     companion object {
@@ -141,6 +152,9 @@ class BrowserFeatureModule @Inject constructor(
          */
         @Volatile
         internal var hostFactoryForTests: ((Context) -> BrowserHost)? = null
+
+        @Volatile
+        internal var clearPersistedDataForNextTest: Boolean = false
     }
 }
 
@@ -158,6 +172,7 @@ object BrowserFeatureBindings {
 private fun BrowserScreen(
     host: BrowserHost,
     moduleContext: ModuleUiContext,
+    lifecycleJob: Job,
 ) {
     val scope = rememberCoroutineScope()
     val pendingPermissionRequests by host.pendingSitePermissionRequests.collectAsState()
@@ -179,6 +194,14 @@ private fun BrowserScreen(
     var historyQuery by remember { mutableStateOf("") }
     var editingBookmark by remember { mutableStateOf<String?>(null) }
     var bookmarkEditValue by remember { mutableStateOf("") }
+
+    DisposableEffect(host, lifecycleJob) {
+        val scopeJob = scope.coroutineContext[Job]
+        val lifecycleCompletion = lifecycleJob.invokeOnCompletion {
+            scopeJob?.cancel(CancellationException("Browser module lifecycle ended"))
+        }
+        onDispose { lifecycleCompletion.dispose() }
+    }
 
     fun persistSession() {
         val regularTabs = tabs.filterNot { it in privateTabIds }
@@ -285,8 +308,22 @@ private fun BrowserScreen(
         }
     }
 
-    LaunchedEffect(moduleContext.moduleId) {
-        searchProvider = moduleContext.settingsStore.getString(SEARCH_PROVIDER_KEY)
+    LaunchedEffect(moduleContext.moduleId, lifecycleJob) {
+        val effectJob = currentCoroutineContext()[Job]
+        val lifecycleCompletion = lifecycleJob.invokeOnCompletion {
+            effectJob?.cancel(CancellationException("Browser module lifecycle ended"))
+        }
+        try {
+            if (clearPersistedDataForNextTest) {
+                clearPersistedDataForNextTest = false
+                listOf(
+                    SESSION_KEY, LEGACY_SESSION_KEY, SESSION_ACTIVE_KEY, HISTORY_KEY,
+                    BOOKMARKS_KEY, SITE_PERMISSIONS_KEY,
+                ).forEach { moduleContext.dataStore.remove(it) }
+                moduleContext.settingsStore.remove(SEARCH_PROVIDER_KEY)
+            }
+            lifecycleJob.ensureActive()
+            searchProvider = moduleContext.settingsStore.getString(SEARCH_PROVIDER_KEY)
             ?.takeIf { it == "google" || it == "duckduckgo" } ?: "google"
         decodeItems(moduleContext.dataStore.get(BOOKMARKS_KEY)).forEach { bookmarks.add(it) }
         decodeItems(moduleContext.dataStore.get(HISTORY_KEY)).forEach { history.add(it) }
@@ -355,6 +392,9 @@ private fun BrowserScreen(
                     status = "Unable to create restored tab"
                 }
             }
+        }
+        } finally {
+            lifecycleCompletion.dispose()
         }
     }
 
