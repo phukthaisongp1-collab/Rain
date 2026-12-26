@@ -18,6 +18,7 @@ import com.rain.browser.core.home.ModuleHomeScreen
 import com.rain.browser.modules.browser.BrowserFeatureModule
 import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.ModuleRegistry
+import com.rain.browser.core.module.ModuleLifecycleState
 import com.rain.browser.services.storage.database.ModuleDataService
 import com.rain.browser.services.storage.settings.ModuleSettingsService
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,6 +40,16 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var moduleSettingsService: ModuleSettingsService
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            val browser = moduleRegistry.get(BrowserFeatureModule.MODULE_ID)
+            if (browser?.state == ModuleLifecycleState.RUNNING) {
+                moduleRegistry.stop(browser.moduleId)
+            }
+        }
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
