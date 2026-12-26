@@ -452,7 +452,12 @@ private fun BrowserScreen(
                     TextButton(onClick = { dialog = BrowserDialog.PERMISSIONS }, modifier = Modifier.testTag("browser-menu-permissions")) { Text(stringResource(R.string.browser_site_permissions)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { dialog = null },
+                    modifier = Modifier.testTag("browser-close"),
+                ) { Text(stringResource(R.string.browser_close)) }
+            },
         )
         BrowserDialog.HISTORY -> ItemDialog(
             title = stringResource(R.string.browser_history),
@@ -524,7 +529,12 @@ private fun BrowserScreen(
                     ) { Text("DuckDuckGo" + if (searchProvider == "duckduckgo") " ✓" else "") }
                 }
             },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { dialog = null },
+                    modifier = Modifier.testTag("browser-close"),
+                ) { Text(stringResource(R.string.browser_close)) }
+            },
         )
         BrowserDialog.PERMISSIONS -> AlertDialog(
             onDismissRequest = { dialog = null },
@@ -544,7 +554,12 @@ private fun BrowserScreen(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { dialog = null },
+                    modifier = Modifier.testTag("browser-close"),
+                ) { Text(stringResource(R.string.browser_close)) }
+            },
         )
         BrowserDialog.DOWNLOAD -> AlertDialog(
             onDismissRequest = { dialog = null },
@@ -555,7 +570,12 @@ private fun BrowserScreen(
                     modifier = Modifier.testTag("browser-download-unavailable"),
                 )
             },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { dialog = null },
+                    modifier = Modifier.testTag("browser-close"),
+                ) { Text(stringResource(R.string.browser_close)) }
+            },
         )
         null -> Unit
     }
