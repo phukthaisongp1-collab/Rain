@@ -1,5 +1,8 @@
 # RAIN — Test Strategy และ Acceptance Criteria
 
+> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; ข้อกำหนด Core Hub & Spoke ในเอกสารเดิมเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด โดย security, license/provenance และ quality gates ยังคงมีผล
+
+
 ## 1. Evidence rules
 
 - ทุกผลทดสอบต้องระบุ exact commit SHA, workflow/run ID และ URL, test scope/command, result, environment/device และ artifact เมื่อมี
@@ -11,13 +14,13 @@
 - Prototype evidence ใช้ได้เฉพาะ prototype scope; ห้ามนำไปปิด production/product criteria
 - ทุก Phase ต้องมี traceability: requirement → implementation → test case → evidence → acceptance decision
 
-## 2. Core acceptance
+## 2. Browser-Centric architecture acceptance (supersedes legacy Core acceptance)
 
-- เพิ่ม/ถอด module ได้โดยไม่แก้ Core; Core ไม่ hard-code module list
+- Browser owns browser session, tab/page lifecycle, navigation and internal feature orchestration; no mandatory Core hub
 - Feature-to-feature direct dependency ไม่มี
 - Contracts/events มี version/type/provenance และ bounded payload
 - Timeout, cancellation, backpressure และ failure isolation ผ่าน tests
-- Sensitive headers/credentials ไม่อยู่ใน Core payload
+- Sensitive headers/credentials remain inside explicitly authorized Browser/network scopes and never leak to UI, logs, diagnostics or unauthorized components
 - Debug modules ไม่อยู่ใน Release build
 
 ## 3. Progressive Phase planning acceptance — B0–B13
@@ -160,7 +163,7 @@ N-gate PASS ต้องผูก exact source commit และ test environment
 - Touch, keyboard, text selection, forms, focus and viewport behavior
 - Accessibility semantics/tree, focus order, labels, text scaling and Android accessibility service smoke
 - Media metadata and handoff are origin/tab/page-bound and credential-free
-- Player handoff only via Core contract; Browser must not directly depend on Player
+- Player handoff uses a narrow Browser-owned internal interface with explicit lifecycle and authorization; no Core contract requirement
 - Unsupported/protected media fails closed and does not bypass site policy
 
 ## 6. Compatibility, stability & performance — B13
