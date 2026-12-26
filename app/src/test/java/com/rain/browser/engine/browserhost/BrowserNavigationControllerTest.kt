@@ -156,6 +156,25 @@ class BrowserNavigationControllerTest {
         }
     }
 
+
+    @Test
+    fun navigationHistoryIsBoundedWithoutLosingTheCurrentEntry() {
+        val controller = BrowserNavigationController()
+        controller.createTab("bounded-tab")
+
+        repeat(BrowserNavigationController.MAX_HISTORY_ENTRIES + 5) { index ->
+            val url = "https://example.com/page-$index"
+            val command = controller.beginNavigation("bounded-tab", url)
+            assertTrue(controller.commit("bounded-tab", command.documentGeneration, url))
+        }
+
+        val snapshot = controller.get("bounded-tab")!!
+        assertEquals(BrowserNavigationController.MAX_HISTORY_ENTRIES, snapshot.history.size)
+        assertEquals("https://example.com/page-104", snapshot.currentUrl)
+        assertEquals(snapshot.history.lastIndex, snapshot.historyIndex)
+        assertTrue(snapshot.canGoBack)
+    }
+
     @Test
     fun closeTabRemovesItsNavigationState() {
         val controller = BrowserNavigationController()
