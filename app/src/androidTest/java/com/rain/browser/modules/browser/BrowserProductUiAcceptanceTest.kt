@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -264,6 +265,7 @@ class BrowserProductUiAcceptanceTest {
             }.isSuccess
         }
         composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
+        assertRenderedPage()
     }
 
     @Test
@@ -311,6 +313,7 @@ class BrowserProductUiAcceptanceTest {
                 composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
             }.isSuccess
         }
+        assertRenderedPage()
 
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-history").performClick()
@@ -338,6 +341,8 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-permissions").performClick()
         composeRule.onNodeWithTag("browser-permission-capability-0").assertTextContains(allowLabel)
+        composeRule.onNodeWithTag("browser-close").performClick()
+        assertRenderedPage()
     }
 
     @Test
@@ -360,6 +365,21 @@ class BrowserProductUiAcceptanceTest {
             .assertTextContains("DuckDuckGo")
             .assertTextContains("✓")
     }
+    private fun assertRenderedPage() {
+        val description = composeRule.activity.getString(R.string.browser_page_content_description)
+        composeRule.waitUntil(30_000) {
+            runCatching {
+                composeRule.onNodeWithContentDescription(description).assertIsDisplayed()
+            }.isSuccess || composeRule.onAllNodesWithTag("browser-render-error")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(
+            "BrowserRendererBridge must render a page image instead of showing a render error",
+            composeRule.onAllNodesWithTag("browser-render-error").fetchSemanticsNodes().isEmpty(),
+        )
+        composeRule.onNodeWithContentDescription(description).assertIsDisplayed()
+    }
+
     private fun navigateToExamplePage() {
         composeRule.onNodeWithTag("browser-address").performTextClearance()
         composeRule.onNodeWithTag("browser-address").performTextInput("https://example.com/")
@@ -382,6 +402,7 @@ class BrowserProductUiAcceptanceTest {
                 .joinToString(" ") { it.text }
             throw AssertionError("Navigation did not commit. Browser Host reported: $failure")
         }
+        assertRenderedPage()
     }
 
 }
