@@ -70,4 +70,7 @@
     <string name="browser_permission_block">ปฏิเสธ</string>
     <string name="browser_permission_reset">รีเซ็ต</string>
     <string name="browser_permission_no_site">ไม่มีเว็บไซต์ที่เปิดอยู่</string>
+    <string name="browser_origin_none">ไม่มีหน้าเว็บที่เปิดอยู่</string>
+    <string name="browser_origin_secure">การเชื่อมต่อปลอดภัย · %1$s</string>
+    <string name="browser_origin_insecure">ไม่ปลอดภัย · %1$s</string>
 </resources>
