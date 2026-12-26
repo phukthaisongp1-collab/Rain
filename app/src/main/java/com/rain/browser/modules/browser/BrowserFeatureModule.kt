@@ -76,6 +76,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -314,8 +315,8 @@ private fun BrowserScreen(
             effectJob?.cancel(CancellationException("Browser module lifecycle ended"))
         }
         try {
-            if (clearPersistedDataForNextTest) {
-                clearPersistedDataForNextTest = false
+            if (BrowserFeatureModule.clearPersistedDataForNextTest) {
+                BrowserFeatureModule.clearPersistedDataForNextTest = false
                 listOf(
                     SESSION_KEY, LEGACY_SESSION_KEY, SESSION_ACTIVE_KEY, HISTORY_KEY,
                     BOOKMARKS_KEY, SITE_PERMISSIONS_KEY,
