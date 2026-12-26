@@ -222,7 +222,9 @@ private fun BrowserScreen(
             ?.takeIf { it == "google" || it == "duckduckgo" } ?: "google"
         decodeItems(moduleContext.dataStore.get(BOOKMARKS_KEY)).forEach { bookmarks.add(it) }
         decodeItems(moduleContext.dataStore.get(HISTORY_KEY)).forEach { history.add(it) }
-        val restored = decodeItems(moduleContext.dataStore.get(SESSION_KEY))
+        val savedSession = moduleContext.dataStore.get(SESSION_KEY)
+            ?: moduleContext.dataStore.get(LEGACY_SESSION_KEY)
+        val restored = decodeItems(savedSession)
             .mapNotNull(::decodeSessionRecord)
             .take(MAX_SESSION_TABS)
         val restoredActiveIndex = moduleContext.dataStore.get(SESSION_ACTIVE_KEY)?.toIntOrNull() ?: -1
@@ -359,6 +361,7 @@ private fun BrowserScreen(
                         val tabId = activeTabId ?: return@Button
                         host.closeTab(tabId)
                         tabs.remove(tabId)
+                        privateTabIds.remove(tabId)
                         if (tabs.isEmpty()) {
                             activeTabId = null
                             currentUrl = null
@@ -385,11 +388,11 @@ private fun BrowserScreen(
                             scope.launch { moduleContext.dataStore.put(BOOKMARKS_KEY, encodeItems(bookmarks)) }
                         }
                     },
-                    enabled = currentUrl != null && activeTabId !in privateTabIds,
+                    enabled = currentUrl != null && activeTabId?.let { it !in privateTabIds } == true,
                     modifier = Modifier.testTag("browser-bookmark"),
                 ) { Text(stringResource(R.string.browser_bookmark)) }
                 Button(onClick = { dialog = BrowserDialog.MENU }, modifier = Modifier.testTag("browser-menu")) { Text(stringResource(R.string.browser_menu)) }
-                if (activeTabId in privateTabIds) {
+                if (activeTabId?.let { it in privateTabIds } == true) {
                     Text(
                         stringResource(R.string.browser_private_mode),
                         color = MaterialTheme.colorScheme.secondary,
@@ -1003,6 +1006,7 @@ private fun decodeItems(value: String?): List<String> =
     }.toList()
 
 private const val SESSION_KEY = "browser.session.v2"
+private const val LEGACY_SESSION_KEY = "browser.session.v1"
 private const val SESSION_ACTIVE_KEY = "browser.session.active.v1"
 private const val HISTORY_KEY = "browser.history.v1"
 private const val BOOKMARKS_KEY = "browser.bookmarks.v1"
