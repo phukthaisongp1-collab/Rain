@@ -1,6 +1,6 @@
 # RAIN — ภาพรวมโครงการ
 
-> **ทิศทางปัจจุบัน:** Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 มีผลเหนือข้อความ Hub & Spoke/Core เก่าทั้งหมดที่ขัดแย้งกัน
+> **Document status — current:** ภาพรวมนี้อยู่ภายใต้ Browser-Centric Reboot ตาม `02_DECISIONS.md` §9.1. ตาราง แผน และสถานะจากสถาปัตยกรรม Core/Hub & Spoke เดิมเป็นข้อมูลย้อนหลังเมื่อขัดกับคำตัดสินล่าสุด.
 
 ## 1. เป้าหมาย
 
