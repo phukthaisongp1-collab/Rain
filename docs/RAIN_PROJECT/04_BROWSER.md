@@ -1,6 +1,6 @@
 # RAIN Browser — Product & Engine Roadmap
 
-> **Document status — historical-spec:** เอกสารนี้มีข้อกำหนดและ Acceptance Criteria จากแผนก่อน Reboot. ใช้เป็นหลักฐาน/ข้อมูลประกอบการ Audit เท่านั้นในส่วนที่ยังไม่ได้รับการยืนยันใหม่; B0–B14 เดิมไม่ใช่ Roadmap ปัจจุบัน. ห้ามนำข้อกำหนด Core Hub & Spoke หรือ Core contracts เดิมมาใช้ขัดกับ `02_DECISIONS.md` §9.1.
+> **Document status — historical-spec:** ข้อกำหนดและ Acceptance Criteria ในไฟล์นี้มาจากแผนก่อน Reboot. ใช้เป็นหลักฐาน/ข้อมูลประกอบ Audit เท่านั้นในส่วนที่ยังไม่ได้รับการยืนยันใหม่; B0–B14 เดิมไม่ใช่ Roadmap ปัจจุบัน และข้อกำหนด Core Hub & Spoke เดิมไม่อาจ override `02_DECISIONS.md` §9.1.
 
 ## 1. เป้าหมายผลิตภัณฑ์
 
