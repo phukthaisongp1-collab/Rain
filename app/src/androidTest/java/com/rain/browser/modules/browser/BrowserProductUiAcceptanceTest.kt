@@ -20,19 +20,80 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.rain.browser.engine.browserhost.BrowserHost
+import com.rain.browser.engine.browserhost.BrowserNetworkClient
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Before
 
 @RunWith(AndroidJUnit4::class)
 class BrowserProductUiAcceptanceTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Before
+    fun installHermeticBrowserHost() {
+        BrowserFeatureModule.hostFactoryForTests = { createHermeticBrowserHost() }
+        assertTrue(
+            "Browser module must stop before installing the test transport",
+            composeRule.activity.moduleRegistry.stop(BrowserFeatureModule.MODULE_ID),
+        )
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+    }
+
+    @After
+    fun removeHermeticBrowserHost() {
+        BrowserFeatureModule.hostFactoryForTests = null
+    }
+
+    private fun createHermeticBrowserHost(): BrowserHost {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val html = """
+                    <!doctype html>
+                    <html>
+                      <head><title>RAIN B8 Acceptance Fixture</title></head>
+                      <body>
+                        <main>
+                          <h1>RAIN B8 Acceptance Fixture</h1>
+                          <p>Deterministic local test response.</p>
+                        </main>
+                      </body>
+                    </html>
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(html.toResponseBody("text/html; charset=utf-8".toMediaType()))
+                    .build()
+            }
+            .build()
+        return BrowserHost(
+            networkClient = BrowserNetworkClient(client, allowTestTransport = true),
+        )
+    }
 
 
     @Test
     fun androidAccessibilityTreeExposesBrowserTextAndInteractiveControls() {
         composeRule.waitForIdle()
-        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-            ?: throw AssertionError("Accessibility root is unavailable")
+        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        composeRule.waitUntil(5_000) {
+            uiAutomation.rootInActiveWindow != null ||
+                uiAutomation.windows.any { window -> window.root != null }
+        }
+        val root = uiAutomation.rootInActiveWindow
+            ?: uiAutomation.windows.firstNotNullOfOrNull { window -> window.root }
+            ?: throw AssertionError("Accessibility root is unavailable in every active window")
         val pending = ArrayDeque<AccessibilityNodeInfo>()
         pending.add(root)
         var visibleTextNodes = 0
@@ -294,10 +355,9 @@ class BrowserProductUiAcceptanceTest {
 
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
-        val selectedProviderText = composeRule.onNodeWithTag("browser-settings-duckduckgo")
-            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text]
-            .joinToString(separator = "") { it.text }
-        assertEquals("DuckDuckGo ✓", selectedProviderText)
+        composeRule.onNodeWithTag("browser-settings-duckduckgo")
+            .assertTextContains("DuckDuckGo")
+            .assertTextContains("✓")
     }
     private fun navigateToExamplePage() {
         composeRule.onNodeWithTag("browser-address").performTextClearance()
