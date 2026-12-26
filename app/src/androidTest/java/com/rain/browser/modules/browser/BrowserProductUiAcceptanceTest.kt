@@ -61,7 +61,10 @@ class BrowserProductUiAcceptanceTest {
         )
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().isNotEmpty() &&
+                runCatching {
+                    composeRule.onNodeWithTag("browser-new-tab").assertIsEnabled()
+                }.isSuccess
         }
         val registration = composeRule.activity.moduleRegistry.get(BrowserFeatureModule.MODULE_ID)
         assertEquals(
