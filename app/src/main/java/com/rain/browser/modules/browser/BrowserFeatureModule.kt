@@ -279,7 +279,6 @@ private fun BrowserScreen(
                 onValueChange = { address = it },
                 modifier = Modifier.fillMaxWidth().testTag("browser-address"),
                 singleLine = true,
-                supportingText = { Text(stringResource(R.string.browser_address_hint)) },
                 label = { Text(stringResource(R.string.browser_address_search)) },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
