@@ -177,6 +177,25 @@ This approval closes the B2 architecture decision gate. It does not claim that c
  
 ## 9. Owner direction — Reverse Engineering as the governing engineering method
 
+## 9.1 Owner Decision — Browser-Centric RAIN Reboot (2026-12-26)
+
+**สถานะ: APPROVED — เป็นทิศทางสถาปัตยกรรมและผลิตภัณฑ์ปัจจุบัน มีผลเหนือข้อกำหนดเดิมที่ขัดแย้งกัน**
+
+1. RAIN เป็น Android Web Browser โดย Browser เป็นแกนหลักของแอปและเป็นเจ้าของวงจรชีวิตการท่องเว็บทั้งหมด ไม่ใช่ Feature Module ที่อยู่ใต้ RAIN Core
+2. ยกเลิก Hub & Spoke / Core-as-module-hub สำหรับสถาปัตยกรรมเป้าหมายของ Reboot ห้ามออกแบบ Core เป็นศูนย์กลางบังคับของทุกความสามารถ และห้ามเพิ่ม Core contracts/events/registry เพียงเพื่อคงสถาปัตยกรรมเดิม
+3. App เป็น composition root ของแอป และ Browser เป็นแกนผลิตภัณฑ์/สถาปัตยกรรม ความสามารถ Download, Player, Offline, Translate และ TTS เป็นความสามารถที่เชื่อมอยู่ภายใต้ประสบการณ์และ lifecycle ของ Browser ด้วยขอบเขตภายในที่ชัดเจน ไม่ใช่ spokes ที่ต้องผ่าน Core
+4. การแยก package หรือ Gradle module ภายใน Browser ทำได้เมื่อมีเหตุผลด้าน ownership, testability หรือ build boundaries ที่พิสูจน์ได้ แต่ห้ามถือว่าเป็นข้อบังคับให้กลับไปใช้ Hub & Spoke และห้ามเปลี่ยนโครงสร้างจริงจนกว่าจะมี Reboot Architecture Spec ที่อนุมัติ
+5. ใช้ Firefox-Research-Full.zip เป็นแหล่งอ้างอิงหลักสำหรับ Browser UI, navigation, tabs, lifecycle, engine integration, networking, rendering, JavaScript/Web Platform, permissions, storage, security, accessibility และ test strategy โดยใช้ evidence-led Reverse Engineering ทีละ subsystem
+6. Reverse Engineering หมายถึงตรวจไฟล์/คลาส/เมธอด/ทรัพยากร/สัญลักษณ์ที่พบจริง ทำแผนผัง ownership และ data/control flow แยก observed facts ออกจาก hypotheses แล้วออกแบบและเขียน implementation ที่ RAIN เป็นเจ้าของเอง ไม่ใช่คัดลอก decompiled source หรือ embed Firefox ทั้งชุด
+7. RAIN-Research-Full.zip ใช้ศึกษาเฉพาะ Video/Media Detection, Downloader, transfer lifecycle, file handling และ Player workflow เท่านั้น ห้ามใช้ WebView/BrowserActivity ภายใน archive นี้เป็นหลักฐานออกแบบ Browser หรือ Browser Engine
+8. งาน INSEE, SINGTO, Browser Engine, Renderer, Host, IPC และ prototype เดิมให้เก็บรักษาไว้ก่อน ห้ามลบหรือทิ้งโดยอัตโนมัติ ต้องทำ inventory, ตรวจ provenance/license, buildability, test evidence และความสอดคล้องกับสถาปัตยกรรมใหม่ แล้วจัด disposition เป็น REUSE, ADAPT, RESEARCH ONLY, REPLACE หรือ RETIRE ก่อนนำกลับมาใช้
+9. Reboot เริ่มจากเอกสารและ Architecture Spec ก่อน implementation ห้ามเริ่มเขียนโค้ดหรือเปลี่ยน Gradle/module structure จากคำตัดสินนี้เพียงอย่างเดียว ต้องจัดทำ Reboot Architecture/Work Plan ที่ระบุ product scope, Browser subsystem boundaries, engine strategy, recovery plan ของงานเดิม, phase sequence และ acceptance gates แล้วขอ Owner อนุมัติก่อน
+10. ข้อกำหนดเก่าที่ระบุ Browser เป็น Feature Module, Core เป็น mandatory hub, inter-feature communication ผ่าน Core หรือกำหนด Core contracts/registry เป็นสถาปัตยกรรมเป้าหมาย ให้ถือว่า SUPERSEDED สำหรับ Reboot นี้ ส่วนหลักฐานประวัติการทำงาน/ผลทดสอบเดิมยังคงเป็น historical evidence และห้ามแก้สถานะ PASS/CLOSED ย้อนหลังโดยไม่มี audit
+11. ข้อกำหนดด้าน security/privacy, license/provenance, test quality, app identity, data-preserving update, signing/keystore และ release safety ยังคงมีผล เว้นแต่ Owner อนุมัติเปลี่ยนแปลงแยกต่างหาก
+
+คำตัดสินนี้เปลี่ยนทิศทางเอกสารและสถาปัตยกรรมเป้าหมายเท่านั้น ไม่ได้อนุมัติการลบ source code, การเปลี่ยน dependency/engine backend, การ merge/ปิด PR, การสร้าง APK, การเปลี่ยน signing/release workflow หรือการเผยแพร่ release
+
+
 RAIN Browser and its dependent product modules shall use evidence-led Reverse Engineering of the Owner-provided Firefox and RAIN reference archives as the required development method. The objective is to understand and compare architecture, behavior, interfaces, lifecycle, failure handling, security and test strategy, then independently design and implement RAIN-owned systems.
 
 This direction requires reference-file study in every applicable Phase, not only B1. The phase-by-phase matrix and evidence requirements are canonical in `04_BROWSER.md §25`; acceptance enforcement is in `10_QUALITY.md §21`. Findings must be traceable to archive paths/classes/methods/native symbols and must distinguish observed facts from hypotheses and NOT VERIFIED items.
