@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import com.rain.browser.R
 import com.rain.browser.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -186,6 +188,96 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-download-unavailable").assertIsDisplayed()
     }
 
+
+    @Test
+    fun browserSessionRestoresCommittedPageAfterActivityRecreation() {
+        navigateToExamplePage()
+        composeRule.onNodeWithTag("browser-address").assertTextContains("https://example.com/")
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(30_000) {
+            runCatching {
+                composeRule.onNodeWithTag("browser-address")
+                    .assertTextContains("https://example.com/")
+            }.isSuccess
+        }
+        composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
+    }
+
+    @Test
+    fun bookmarksCanBeAddedEditedAndRemovedThroughBrowserUi() {
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-bookmarks").performClick()
+        while (composeRule.onAllNodesWithTag("browser-item-remove-0")
+                .fetchSemanticsNodes().isNotEmpty()
+        ) {
+            composeRule.onNodeWithTag("browser-item-remove-0").performClick()
+        }
+        composeRule.onNodeWithTag("browser-close").performClick()
+
+        navigateToExamplePage()
+        composeRule.onNodeWithTag("browser-bookmark").performClick()
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-bookmarks").performClick()
+        composeRule.onNodeWithTag("browser-item-open-0").assertTextContains("example.com")
+
+        composeRule.onNodeWithTag("browser-item-edit-0").performClick()
+        composeRule.onNodeWithTag("browser-bookmark-edit-address").performTextClearance()
+        composeRule.onNodeWithTag("browser-bookmark-edit-address")
+            .performTextInput("https://example.org/")
+        composeRule.onNodeWithTag("browser-bookmark-edit-save").performClick()
+        composeRule.onNodeWithTag("browser-item-open-0").assertTextContains("example.org")
+
+        composeRule.onNodeWithTag("browser-item-remove-0").performClick()
+        composeRule.onNodeWithTag("browser-no-bookmarks").assertIsDisplayed()
+    }
+
+    @Test
+    fun historyCanBeSearchedOpenedAndClearedThroughBrowserUi() {
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-history").performClick()
+        composeRule.onNodeWithTag("browser-history-clear").performClick()
+
+        navigateToExamplePage()
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-history").performClick()
+        composeRule.onNodeWithTag("browser-history-search").performTextInput("example.com")
+        composeRule.onNodeWithTag("browser-item-open-0").assertTextContains("example.com")
+        composeRule.onNodeWithTag("browser-item-open-0").performClick()
+        composeRule.waitUntil(30_000) {
+            runCatching {
+                composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
+            }.isSuccess
+        }
+
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-history").performClick()
+        composeRule.onNodeWithTag("browser-history-clear").performClick()
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-history").performClick()
+        composeRule.onNodeWithTag("browser-no-history").assertIsDisplayed()
+    }
+
+    @Test
+    fun sitePermissionPreferenceSurvivesActivityRecreation() {
+        navigateToExamplePage()
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-permissions").performClick()
+        composeRule.onNodeWithTag("browser-permission-allow-0").performClick()
+        val allowLabel = composeRule.activity.getString(R.string.browser_permission_decision_allow)
+        composeRule.onNodeWithTag("browser-permission-capability-0").assertTextContains(allowLabel)
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitUntil(30_000) {
+            runCatching {
+                composeRule.onNodeWithTag("browser-address").assertTextContains("https://example.com/")
+            }.isSuccess
+        }
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-permissions").performClick()
+        composeRule.onNodeWithTag("browser-permission-capability-0").assertTextContains(allowLabel)
+    }
+
     @Test
     fun browserMenuExposesHistoryBookmarksSettingsAndSitePermissions() {
         composeRule.onNodeWithTag("browser-menu").performClick()
@@ -204,4 +296,15 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
         composeRule.onNodeWithTag("browser-settings-duckduckgo").assertTextContains("✓")
     }
+    private fun navigateToExamplePage() {
+        composeRule.onNodeWithTag("browser-address").performTextClearance()
+        composeRule.onNodeWithTag("browser-address").performTextInput("https://example.com/")
+        composeRule.onNodeWithTag("browser-go").performClick()
+        composeRule.waitUntil(30_000) {
+            runCatching {
+                composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
+            }.isSuccess
+        }
+    }
+
 }
