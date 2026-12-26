@@ -57,6 +57,7 @@ import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRequirements
 import com.rain.browser.core.module.ModuleRuntimeContext
 import com.rain.browser.core.module.ModuleUiContext
+import com.rain.browser.modules.browser.BrowserSearchProvider
 import com.rain.browser.engine.browserhost.BrowserHost
 import com.rain.browser.engine.browserhost.BrowserHostNavigationResult
 import com.rain.browser.engine.browserhost.BrowserNavigationPhase
@@ -1179,21 +1180,13 @@ private suspend fun applyNavigationResult(
     }
 }
 
-private fun normalizeAddress(input: String, searchProvider: String): String {
-    val value = input.trim()
-    require(value.isNotEmpty()) { "Address cannot be empty" }
-    val uri = Uri.parse(value)
-    if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) return value
-    if (value.contains('.') && !value.contains(' ') && !value.startsWith("about:", true)) {
-        return "https://$value"
-    }
-    val encoded = Uri.encode(value)
-    return if (searchProvider == "duckduckgo") {
-        "https://duckduckgo.com/?q=$encoded"
-    } else {
-        "https://www.google.com/search?q=$encoded"
-    }
-}
+private fun normalizeAddress(input: String, searchProvider: String): String =
+    BrowserAddressResolver.resolve(
+        input,
+        if (searchProvider == "duckduckgo") BrowserSearchProvider.DUCKDUCKGO
+        else BrowserSearchProvider.GOOGLE,
+    )
+
 
 private suspend fun persistNavigation(
     moduleContext: ModuleUiContext,
