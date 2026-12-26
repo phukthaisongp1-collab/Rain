@@ -2,8 +2,6 @@
 
 > **Architecture authority:** ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; เนื้อหา Hub & Spoke/Core ในส่วนเก่าของเอกสารนี้เป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
 
-> **Architecture authority:** ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; เนื้อหา Hub & Spoke/Core ในส่วนเก่าของเอกสารนี้เป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
-
 ## 1. เป้าหมายผลิตภัณฑ์
 
 สร้าง Android Web Browser ที่ Browser เป็นแกนหลักของแอปและเป็นเจ้าของ Browser lifecycle ทั้งหมด โดย RAIN พัฒนาและเป็นเจ้าของ Browser Engine ของตนเอง ไม่ใช่เพียง UI ครอบ WebView หรือการฝัง Firefox ทั้งชุด เป้าหมายระยะยาวคือความสามารถและประสบการณ์ใช้งานใกล้เคียง Firefox ตาม Compatibility Profile ที่วัดผลได้ ห้ามอ้าง parity จนกว่าจะมีผลทดสอบจริงและ acceptance evidence ครบ
