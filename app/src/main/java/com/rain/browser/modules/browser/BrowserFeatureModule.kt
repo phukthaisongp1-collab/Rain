@@ -536,8 +536,12 @@ private fun BrowserScreen(
                             R.string.browser_permissions_site,
                             Uri.parse(currentUrl.orEmpty()).host.orEmpty().ifBlank { "—" },
                         ),
+                        modifier = Modifier.testTag("browser-permissions-origin"),
                     )
-                    Text(stringResource(R.string.browser_permissions_denied))
+                    Text(
+                        stringResource(R.string.browser_permissions_denied),
+                        modifier = Modifier.testTag("browser-permissions-blocked"),
+                    )
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
@@ -545,7 +549,12 @@ private fun BrowserScreen(
         BrowserDialog.DOWNLOAD -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.browser_download)) },
-            text = { Text(stringResource(R.string.browser_download_unavailable)) },
+            text = {
+                Text(
+                    stringResource(R.string.browser_download_unavailable),
+                    modifier = Modifier.testTag("browser-download-unavailable"),
+                )
+            },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
         )
         null -> Unit
