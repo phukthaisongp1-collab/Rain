@@ -646,7 +646,10 @@ private fun BrowserScreen(
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
                 scope.launch {
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
-                        currentUrl = result; pageText = text; status = error; address = result ?: url
+                        if (activeTabId == id) {
+                            currentUrl = result; pageText = text; status = error; address = result ?: url
+                            loading = false
+                        }
                     }
                     persistCurrentTabNavigation(id)
                     persistSession()
