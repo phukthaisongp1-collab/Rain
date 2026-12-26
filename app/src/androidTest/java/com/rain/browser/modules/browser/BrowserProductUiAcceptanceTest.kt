@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rain.browser.engine.browserhost.BrowserHost
 import com.rain.browser.engine.browserhost.BrowserNetworkClient
+import com.rain.browser.engine.browserhost.BrowserRendererBridge
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -78,6 +79,7 @@ class BrowserProductUiAcceptanceTest {
             .build()
         return BrowserHost(
             networkClient = BrowserNetworkClient(client, allowTestTransport = true),
+            rendererClient = BrowserRendererBridge(composeRule.activity.applicationContext),
         )
     }
 
