@@ -52,7 +52,7 @@
     <string name="browser_save">บันทึก</string>
     <string name="browser_cancel">ยกเลิก</string>
     <string name="browser_invalid_bookmark">ที่อยู่บุ๊กมาร์กต้องเป็น URL แบบ HTTP หรือ HTTPS ที่ถูกต้อง</string>
-    <string name="browser_address_hint">Google เป็นเครื่องมือค้นหาเริ่มต้น คุณสามารถเปลี่ยนเป็น DuckDuckGo ได้ในการตั้งค่า</string>
+    <string name="browser_address_hint">เปลี่ยนเครื่องมือค้นหาได้ในการตั้งค่า</string>
     <string name="browser_new_private_tab">แท็บส่วนตัวใหม่</string>
     <string name="browser_private_mode">โหมดส่วนตัว</string>
     <string name="browser_homepage_brand">RAIN</string>
