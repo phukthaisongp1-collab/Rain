@@ -181,6 +181,7 @@ private fun BrowserScreen(
 ) {
     val scope = rememberCoroutineScope()
     val pendingPermissionRequests by host.pendingSitePermissionRequests.collectAsState()
+    val navigationStates by host.navigationStates.collectAsState()
     val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
     val maxTabsMessage = stringResource(R.string.browser_max_tabs)
     val tabs = remember { mutableStateListOf<String>() }
@@ -189,6 +190,7 @@ private fun BrowserScreen(
     val bookmarks = remember { mutableStateListOf<String>() }
     val sitePermissionPreferences = remember { mutableStateListOf<BrowserSitePermissionPreference>() }
     var activeTabId by remember { mutableStateOf<String?>(null) }
+    var sessionRestoring by remember { mutableStateOf(true) }
     var address by remember { mutableStateOf("") }
     var pageText by remember { mutableStateOf("") }
     var currentUrl by remember { mutableStateOf<String?>(null) }
@@ -336,6 +338,7 @@ private fun BrowserScreen(
     }
 
     LaunchedEffect(moduleContext.moduleId, lifecycleJob) {
+        sessionRestoring = true
         val effectJob = currentCoroutineContext()[Job]
         val lifecycleCompletion = lifecycleJob.invokeOnCompletion {
             effectJob?.cancel(CancellationException("Browser module lifecycle ended"))
@@ -422,10 +425,11 @@ private fun BrowserScreen(
         }
         } finally {
             lifecycleCompletion.dispose()
+            sessionRestoring = false
         }
     }
 
-    val activeSnapshot = activeTabId?.let(host::navigationState)
+    val activeSnapshot = activeTabId?.let(navigationStates::get)
     val pendingPermission = pendingPermissionRequests.firstOrNull { it.tabId == activeTabId }
     LaunchedEffect(pendingPermission) {
         if (pendingPermission != null) dialog = null
@@ -526,13 +530,13 @@ private fun BrowserScreen(
                 ) { Text(stringResource(R.string.browser_forward)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { createTab() }, modifier = Modifier.testTag("browser-new-tab"), enabled = tabs.size < MAX_SESSION_TABS) {
+                Button(onClick = { createTab() }, modifier = Modifier.testTag("browser-new-tab"), enabled = !sessionRestoring && tabs.size < MAX_SESSION_TABS) {
                     Text(stringResource(R.string.browser_new_tab))
                 }
                 Button(
                     onClick = { createTab(privateMode = true) },
                     modifier = Modifier.testTag("browser-new-private-tab"),
-                    enabled = tabs.size < MAX_SESSION_TABS,
+                    enabled = !sessionRestoring && tabs.size < MAX_SESSION_TABS,
                 ) {
                     Text(stringResource(R.string.browser_new_private_tab))
                 }
@@ -558,7 +562,7 @@ private fun BrowserScreen(
                         }
                         persistSession()
                     },
-                    enabled = activeTabId != null,
+                    enabled = !sessionRestoring && activeTabId != null,
                     modifier = Modifier.testTag("browser-close-tab"),
                 ) { Text(stringResource(R.string.browser_close_tab)) }
             }
