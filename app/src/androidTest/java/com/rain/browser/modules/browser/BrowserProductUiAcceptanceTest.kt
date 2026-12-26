@@ -296,8 +296,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
         val selectedProviderText = composeRule.onNodeWithTag("browser-settings-duckduckgo")
             .fetchSemanticsNode().config
-            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
-            .orEmpty()
+            [androidx.compose.ui.semantics.SemanticsProperties.Text]
             .joinToString(separator = "") { it.text }
         assertEquals("DuckDuckGo ✓", selectedProviderText)
     }
@@ -320,8 +319,7 @@ class BrowserProductUiAcceptanceTest {
         if (!committed) {
             val failure = composeRule.onNodeWithTag("browser-status")
                 .fetchSemanticsNode().config
-                .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
-                .orEmpty()
+                [androidx.compose.ui.semantics.SemanticsProperties.Text]
                 .joinToString(" ") { it.text }
             throw AssertionError("Navigation did not commit. Browser Host reported: $failure")
         }
