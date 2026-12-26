@@ -1,6 +1,6 @@
 # RAIN Homepage และ UI/UX
 
-> **Document status — current-reference:** เอกสาร UI/UX เป็นข้อมูลผลิตภัณฑ์อ้างอิงภายใต้ Browser-Centric Reboot; รายละเอียดที่ยังไม่ถูกยืนยันใน Reboot Architecture/Work Plan ให้ถือเป็นข้อเสนอ/ข้อมูลเดิม ไม่ใช่คำสั่งเปลี่ยนโครงสร้างหรือเริ่ม implementation.
+> **Document status — current-reference:** เอกสาร UI/UX เป็นข้อมูลผลิตภัณฑ์อ้างอิงภายใต้ Browser-Centric Reboot; รายละเอียดที่ยังไม่ยืนยันใน Reboot Architecture/Work Plan ให้ถือเป็นข้อมูลเดิม ไม่ใช่คำสั่งเปลี่ยนโครงสร้างหรือเริ่ม implementation.
 
 ## 1. Visual identity
 
