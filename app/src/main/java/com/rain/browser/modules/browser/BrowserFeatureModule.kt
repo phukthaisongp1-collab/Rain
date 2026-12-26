@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -72,10 +73,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
@@ -178,9 +176,7 @@ private fun BrowserScreen(
     moduleContext: ModuleUiContext,
     lifecycleJob: Job,
 ) {
-    val scope = remember(lifecycleJob) {
-        CoroutineScope(SupervisorJob(lifecycleJob) + Dispatchers.Main.immediate)
-    }
+    val scope = rememberCoroutineScope()
     val pendingPermissionRequests by host.pendingSitePermissionRequests.collectAsState()
     val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
     val maxTabsMessage = stringResource(R.string.browser_max_tabs)
@@ -201,10 +197,12 @@ private fun BrowserScreen(
     var editingBookmark by remember { mutableStateOf<String?>(null) }
     var bookmarkEditValue by remember { mutableStateOf("") }
 
-    DisposableEffect(scope) {
-        onDispose {
-            scope.cancel(CancellationException("Browser screen disposed"))
+    DisposableEffect(scope, lifecycleJob) {
+        val scopeJob = scope.coroutineContext[Job]
+        val lifecycleCompletion = lifecycleJob.invokeOnCompletion {
+            scopeJob?.cancel(CancellationException("Browser module lifecycle ended"))
         }
+        onDispose { lifecycleCompletion.dispose() }
     }
 
     fun persistSession() {
