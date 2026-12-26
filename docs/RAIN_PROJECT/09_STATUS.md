@@ -1,6 +1,6 @@
 # RAIN — สถานะงานปัจจุบันและผลตรวจ Repository
 
-> **Document status — historical-status:** ไฟล์นี้เป็นคลังสถานะและหลักฐานตามช่วงเวลาที่บันทึกไว้. สถานะก่อน Reboot, B0–B14, Core และ PR/Branch เก่าไม่ใช่สถานะหรือแผนปัจจุบันโดยอัตโนมัติ; ต้องตรวจ exact commit/run ก่อนรายงานสถานะสด.
+> **Document status — historical-status:** ไฟล์นี้เป็นคลังสถานะและหลักฐานตามช่วงเวลาที่บันทึกไว้. สถานะก่อน Reboot, B0–B14, Core และ PR/Branch เก่าไม่ใช่สถานะหรือแผนปัจจุบันโดยอัตโนมัติ; ตรวจ exact commit/run ก่อนรายงานสถานะสด.
 
 **ตรวจสอบล่าสุด:** 2026-12-26 (B0–B8 source, documentation and CI reconciliation)  
 **B0 audit baseline main SHA:** `e3d057628b55db1bf0999dc06eb07c578c803318` (source baseline audited before this documentation-only closeout)  
