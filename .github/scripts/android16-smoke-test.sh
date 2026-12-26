@@ -239,3 +239,5 @@ record "SMOKE_RESULT=PASS"
 record "Continuous process observation completed: 30 seconds; stable PID=$initial_pid."
 record "Evidence files: $logcat_file $devices_file $provider_file $process_file $result_file"
 echo "Android 16 smoke test passed."
+
+# Temporary B8 focused-run marker; removed after acceptance verification.
