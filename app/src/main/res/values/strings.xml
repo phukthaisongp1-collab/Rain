@@ -75,4 +75,5 @@
     <string name="browser_origin_insecure">ไม่ปลอดภัย · %1$s</string>
     <string name="browser_permission_prompt_title">คำขอสิทธิ์จากเว็บไซต์</string>
     <string name="browser_permission_prompt">อนุญาตให้ใช้ %1$s สำหรับ %2$s หรือไม่</string>
+    <string name="browser_max_tabs">เปิดแท็บได้สูงสุด 10 แท็บ</string>
 </resources>
