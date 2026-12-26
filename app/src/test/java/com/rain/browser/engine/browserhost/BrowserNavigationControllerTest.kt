@@ -115,6 +115,47 @@ class BrowserNavigationControllerTest {
         assertEquals(snapshot.currentUrl, snapshot.history[snapshot.historyIndex])
     }
 
+
+    @Test
+    fun restoresPerTabHistoryAndPreservesBackForwardNavigation() {
+        val controller = BrowserNavigationController()
+        controller.createTab("restored-tab")
+
+        val restored = controller.restoreHistory(
+            "restored-tab",
+            listOf(
+                "https://example.com/one",
+                "https://example.com/two",
+                "https://example.com/three"
+            ),
+            historyIndex = 1
+        )
+
+        assertEquals("https://example.com/two", restored.currentUrl)
+        assertEquals(3, restored.history.size)
+        assertTrue(restored.canGoBack)
+        assertTrue(restored.canGoForward)
+
+        val back = controller.beginBack("restored-tab")!!
+        assertEquals("https://example.com/one", back.url)
+        assertTrue(controller.commit("restored-tab", back.documentGeneration, back.url))
+        assertFalse(controller.get("restored-tab")!!.canGoBack)
+        assertTrue(controller.get("restored-tab")!!.canGoForward)
+    }
+
+    @Test
+    fun rejectsUnsafeOrInvalidRestoredHistory() {
+        val controller = BrowserNavigationController()
+        controller.createTab("restored-tab")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            controller.restoreHistory("restored-tab", listOf("file:///etc/passwd"), 0)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            controller.restoreHistory("restored-tab", listOf("https://example.com"), 1)
+        }
+    }
+
     @Test
     fun closeTabRemovesItsNavigationState() {
         val controller = BrowserNavigationController()
