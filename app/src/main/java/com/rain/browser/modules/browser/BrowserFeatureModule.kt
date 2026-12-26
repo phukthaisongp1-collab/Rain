@@ -498,7 +498,8 @@ private fun BrowserScreen(
                             scope.launch { moduleContext.dataStore.put(BOOKMARKS_KEY, encodeItems(bookmarks)) }
                         }
                     },
-                    enabled = currentUrl != null && activeTabId?.let { it !in privateTabIds } == true,
+                    enabled = activeSnapshot?.phase == BrowserNavigationPhase.COMMITTED &&
+                        activeTabId?.let { it !in privateTabIds } == true,
                     modifier = Modifier.testTag("browser-bookmark"),
                 ) { Text(stringResource(R.string.browser_bookmark)) }
                 Button(onClick = { dialog = BrowserDialog.MENU }, modifier = Modifier.testTag("browser-menu")) {
@@ -669,6 +670,7 @@ private fun BrowserScreen(
             searchValue = historyQuery,
             onSearchChange = { historyQuery = it },
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
+                loading = true
                 scope.launch {
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
                         if (activeTabId == id) {
@@ -695,6 +697,7 @@ private fun BrowserScreen(
             title = stringResource(R.string.browser_bookmarks),
             values = bookmarks,
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
+                loading = true
                 scope.launch {
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
                         if (activeTabId == id) {
