@@ -437,7 +437,7 @@ private fun BrowserScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
                     onClick = { navigateCurrentTab() },
-                    enabled = !loading && address.isNotBlank(),
+                    enabled = activeTabId != null && !loading && address.isNotBlank(),
                     modifier = Modifier.testTag("browser-go"),
                 ) { Text(stringResource(R.string.browser_go)) }
                 Button(
