@@ -142,6 +142,7 @@ private fun BrowserScreen(
     moduleContext: ModuleUiContext,
 ) {
     val scope = rememberCoroutineScope()
+    val invalidBookmarkMessage = stringResource(R.string.browser_invalid_bookmark)
     val tabs = remember { mutableStateListOf<String>() }
     val history = remember { mutableStateListOf<String>() }
     val bookmarks = remember { mutableStateListOf<String>() }
@@ -579,7 +580,7 @@ private fun BrowserScreen(
                             }
                             editingBookmark = null
                         } else {
-                            status = moduleContext.appContext.getString(R.string.browser_invalid_bookmark)
+                            status = invalidBookmarkMessage
                         }
                     },
                     modifier = Modifier.testTag("browser-bookmark-edit-save"),
