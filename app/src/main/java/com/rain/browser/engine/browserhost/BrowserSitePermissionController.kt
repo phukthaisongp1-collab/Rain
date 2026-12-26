@@ -1,6 +1,9 @@
 package com.rain.browser.engine.browserhost
 
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class BrowserSiteCapability {
     LOCATION,
@@ -48,6 +51,12 @@ class BrowserSitePermissionController {
     private val lock = Any()
     private val decisions = mutableMapOf<PermissionKey, BrowserSitePermissionDecision>()
     private val pendingRequests = mutableMapOf<String, BrowserSitePermissionRequest>()
+    private val pendingState = MutableStateFlow<List<BrowserSitePermissionRequest>>(emptyList())
+    val pending: StateFlow<List<BrowserSitePermissionRequest>> = pendingState.asStateFlow()
+
+    private fun publishPending() {
+        pendingState.value = pendingRequests.values.toList()
+    }
 
     fun request(
         tabId: String,
@@ -73,6 +82,7 @@ class BrowserSitePermissionController {
                         capability = capability
                     )
                     pendingRequests[request.requestId] = request
+                    publishPending()
                     BrowserSitePermissionResult(
                         BrowserSitePermissionOutcome.PROMPT_REQUIRED,
                         request
@@ -92,6 +102,7 @@ class BrowserSitePermissionController {
         return synchronized(lock) {
             val request = pendingRequests.remove(requestId) ?: return@synchronized null
             decisions[PermissionKey(request.origin, request.capability)] = decision
+            publishPending()
             request
         }
     }
@@ -134,6 +145,7 @@ class BrowserSitePermissionController {
         synchronized(lock) {
             decisions.keys.removeAll { it.origin == origin }
             pendingRequests.entries.removeAll { it.value.origin == origin }
+            publishPending()
         }
     }
 
@@ -141,12 +153,14 @@ class BrowserSitePermissionController {
         synchronized(lock) {
             decisions.clear()
             pendingRequests.clear()
+            publishPending()
         }
     }
 
     fun cancelPendingForTab(tabId: String) {
         synchronized(lock) {
             pendingRequests.entries.removeAll { it.value.tabId == tabId }
+            publishPending()
         }
     }
 
@@ -155,6 +169,7 @@ class BrowserSitePermissionController {
             pendingRequests.entries.removeAll {
                 it.value.tabId == tabId && it.value.documentGeneration != activeGeneration
             }
+            publishPending()
         }
     }
 
