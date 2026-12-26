@@ -35,16 +35,22 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class BrowserProductUiAcceptanceTest {
+    private val hermeticFactoryInvocations = AtomicInteger(0)
+    private val hermeticTransportRequests = AtomicInteger(0)
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Before
     fun installHermeticBrowserHost() {
         BrowserFeatureModule.clearPersistedDataForNextTest = true
-        BrowserFeatureModule.hostFactoryForTests = { context -> createHermeticBrowserHost(context) }
+        BrowserFeatureModule.hostFactoryForTests = { context ->
+            hermeticFactoryInvocations.incrementAndGet()
+            createHermeticBrowserHost(context)
+        }
         assertTrue(
             "Browser module must stop before installing the test transport",
             composeRule.activity.moduleRegistry.stop(BrowserFeatureModule.MODULE_ID),
@@ -57,6 +63,10 @@ class BrowserProductUiAcceptanceTest {
             ModuleLifecycleState.RUNNING,
             registration?.state,
         )
+        assertTrue(
+            "Hermetic BrowserHost factory was not used after module restart; invocations=\${hermeticFactoryInvocations.get()}",
+            hermeticFactoryInvocations.get() > 0,
+        )
     }
 
     @After
@@ -68,6 +78,7 @@ class BrowserProductUiAcceptanceTest {
     private fun createHermeticBrowserHost(context: Context): BrowserHost {
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
+                hermeticTransportRequests.incrementAndGet()
                 val html = """
                     <!doctype html>
                     <html>
@@ -401,11 +412,26 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-go").assertHasClickAction()
         composeRule.onNodeWithTag("browser-go").assertIsEnabled()
         composeRule.onNodeWithTag("browser-go").performClick()
-        composeRule.waitUntil(30_000) {
-            runCatching {
-                composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
-            }.isSuccess || composeRule.onAllNodesWithTag("browser-status")
+        try {
+            composeRule.waitUntil(30_000) {
+                runCatching {
+                    composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
+                }.isSuccess || composeRule.onAllNodesWithTag("browser-status")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            val loading = composeRule.onAllNodesWithTag("browser-loading")
                 .fetchSemanticsNodes().isNotEmpty()
+            val status = runCatching {
+                composeRule.onNodeWithTag("browser-status")
+                    .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+                    .joinToString(" ") { it.text }
+            }.getOrDefault("<absent>")
+            throw AssertionError(
+                "Navigation diagnostic: factoryInvocations=\${hermeticFactoryInvocations.get()}, " +
+                    "transportRequests=\${hermeticTransportRequests.get()}, loading=$loading, status=$status",
+                timeout,
+            )
         }
         val committed = runCatching {
             composeRule.onNodeWithTag("browser-origin-indicator").assertTextContains("example.com")
