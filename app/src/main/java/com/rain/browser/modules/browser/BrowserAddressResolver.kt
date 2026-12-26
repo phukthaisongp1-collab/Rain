@@ -25,7 +25,8 @@ object BrowserAddressResolver {
 
         if (!value.any(Char::isWhitespace) && (value.contains('.') || value.startsWith('['))) {
             val candidate = "https://$value".toHttpUrlOrNull()
-            if (candidate != null) return candidate.toString()
+                ?: throw IllegalArgumentException("Invalid website address")
+            return candidate.toString()
         }
 
         val searchUrl = when (searchProvider) {
@@ -39,7 +40,7 @@ object BrowserAddressResolver {
     }
 
     private val SCHEME_PREFIX = Regex(
-        "^[A-Za-z][A-Za-z0-9+.-]*://|^(?:javascript|data|file|ftp|mailto|intent):",
+        "^[A-Za-z][A-Za-z0-9+.-]*://|^(?:javascript|data|file|ftp|mailto|intent|about|blob|content):",
         RegexOption.IGNORE_CASE,
     )
 }
