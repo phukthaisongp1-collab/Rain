@@ -1,6 +1,6 @@
 # RAIN Player และ Offline — ข้อกำหนดกลาง
 
-> **Document status — historical-spec:** ข้อกำหนดและ Phase mapping ในไฟล์นี้จัดทำภายใต้สถาปัตยกรรมก่อน Reboot. ใช้เป็นข้อมูลอ้างอิงเพื่อจัดทำ Reboot Architecture/Work Plan เท่านั้น; การเชื่อมต่อปัจจุบันต้องไม่ขัดกับ Browser-Centric Decision ใน `02_DECISIONS.md` §9.1.
+> **Document status — historical-spec:** ข้อกำหนดและ Phase mapping ในไฟล์นี้จัดทำภายใต้สถาปัตยกรรมก่อน Reboot. ใช้เป็นข้อมูลอ้างอิงเพื่อจัดทำ Reboot Architecture/Work Plan เท่านั้น; การเชื่อมต่อปัจจุบันต้องไม่ขัดกับ `02_DECISIONS.md` §9.1.
 
 ## 1. เป้าหมาย
 
