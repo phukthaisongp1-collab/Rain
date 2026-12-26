@@ -1,6 +1,7 @@
 package com.rain.browser.modules.browser
 
 import android.view.accessibility.AccessibilityNodeInfo
+import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import com.rain.browser.R
 import com.rain.browser.MainActivity
+import com.rain.browser.core.module.ModuleLifecycleState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,13 +41,19 @@ class BrowserProductUiAcceptanceTest {
 
     @Before
     fun installHermeticBrowserHost() {
-        BrowserFeatureModule.hostFactoryForTests = { createHermeticBrowserHost() }
+        BrowserFeatureModule.hostFactoryForTests = { context -> createHermeticBrowserHost(context) }
         assertTrue(
             "Browser module must stop before installing the test transport",
             composeRule.activity.moduleRegistry.stop(BrowserFeatureModule.MODULE_ID),
         )
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
+        val registration = composeRule.activity.moduleRegistry.get(BrowserFeatureModule.MODULE_ID)
+        assertEquals(
+            "Browser module must be RUNNING after activity recreation; state=${registration?.state}, failure=${registration?.failureType}",
+            ModuleLifecycleState.RUNNING,
+            registration?.state,
+        )
     }
 
     @After
@@ -53,7 +61,7 @@ class BrowserProductUiAcceptanceTest {
         BrowserFeatureModule.hostFactoryForTests = null
     }
 
-    private fun createHermeticBrowserHost(): BrowserHost {
+    private fun createHermeticBrowserHost(context: Context): BrowserHost {
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val html = """
@@ -80,7 +88,7 @@ class BrowserProductUiAcceptanceTest {
             .build()
         return BrowserHost(
             networkClient = BrowserNetworkClient(client, allowTestTransport = true),
-            rendererClient = BrowserRendererBridge(composeRule.activity.applicationContext),
+            rendererClient = BrowserRendererBridge(context),
         )
     }
 
