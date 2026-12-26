@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -191,6 +192,7 @@ private fun BrowserScreen(
     val bookmarks = remember { mutableStateListOf<String>() }
     val sitePermissionPreferences = remember { mutableStateListOf<BrowserSitePermissionPreference>() }
     var activeTabId by remember { mutableStateOf<String?>(null) }
+    var hostRevision by remember { mutableIntStateOf(0) }
     var address by remember { mutableStateOf("") }
     var pageText by remember { mutableStateOf("") }
     var currentUrl by remember { mutableStateOf<String?>(null) }
@@ -306,6 +308,7 @@ private fun BrowserScreen(
                             ",resultUrl=" + result + ",error=" + error
                     )
                     if (activeTabId == tabId) {
+                        hostRevision++
                         currentUrl = result
                         pageText = text
                         status = error
@@ -433,7 +436,7 @@ private fun BrowserScreen(
         }
     }
 
-    val activeSnapshot = activeTabId?.let(host::navigationState)
+    val activeSnapshot = hostRevision.let { activeTabId?.let(host::navigationState) }
     SideEffect {
         val renderedSnapshot = activeSnapshot
         Log.d(
