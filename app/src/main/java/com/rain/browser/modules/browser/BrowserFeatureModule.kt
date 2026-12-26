@@ -1,0 +1,526 @@
+package com.rain.browser.modules.browser
+
+import android.content.Context
+import android.net.Uri
+import android.util.Base64
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.rain.browser.R
+import com.rain.browser.core.module.FeatureModule
+import com.rain.browser.core.module.ModuleEntryPoint
+import com.rain.browser.core.module.ModuleMessage
+import com.rain.browser.core.module.ModuleRequirements
+import com.rain.browser.core.module.ModuleRuntimeContext
+import com.rain.browser.core.module.ModuleUiContext
+import com.rain.browser.engine.browserhost.BrowserHost
+import com.rain.browser.engine.browserhost.BrowserHostNavigationResult
+import com.rain.browser.engine.browserhost.BrowserNavigationPhase
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+import kotlinx.coroutines.launch
+import java.nio.charset.StandardCharsets
+import java.util.UUID
+import javax.inject.Inject
+import kotlin.reflect.KClass
+
+/**
+ * RAIN-owned Browser feature module. Core only registers and hosts this feature entry point.
+ * The Browser Host and its renderer resources are owned by this module lifecycle.
+ */
+class BrowserFeatureModule @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+) : FeatureModule {
+    @Volatile
+    private var browserHost: BrowserHost? = null
+
+    override val id: String = MODULE_ID
+    override val nameResId: Int = R.string.browser_module_name
+    override val iconResId: Int = R.drawable.core_module_test_icon
+    override val entryPoints: List<ModuleEntryPoint> = listOf(
+        ModuleEntryPoint(
+            id = ENTRY_POINT_ID,
+            labelResId = R.string.browser_open,
+            route = "browser/home",
+        ),
+    )
+    override val outgoingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
+    override val incomingMessageTypes: Set<KClass<out ModuleMessage>> = emptySet()
+    override val requirements = ModuleRequirements(
+        services = setOf("browser-host", "module-settings", "module-data"),
+    )
+
+    override fun onStart(context: ModuleRuntimeContext) {
+        check(browserHost == null) { "Browser module is already running" }
+        browserHost = BrowserHost(appContext)
+    }
+
+    override fun onStop() {
+        browserHost?.close()
+        browserHost = null
+    }
+
+    @Composable
+    override fun Content(entryPoint: ModuleEntryPoint, context: ModuleUiContext) {
+        if (entryPoint.id != ENTRY_POINT_ID) {
+            Text(text = stringResource(R.string.browser_unknown_entry))
+            return
+        }
+        val host = browserHost
+        if (host == null) {
+            Text(text = stringResource(R.string.browser_host_unavailable))
+            return
+        }
+        BrowserScreen(host = host, moduleContext = context)
+    }
+
+    companion object {
+        const val MODULE_ID = "browser"
+        const val ENTRY_POINT_ID = "browser-home"
+        private const val MAX_PERSISTED_ITEMS = 100
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object BrowserFeatureBindings {
+    @Provides
+    @IntoSet
+    fun provideBrowserFeatureModule(
+        @ApplicationContext context: Context,
+    ): FeatureModule = BrowserFeatureModule(context)
+}
+
+@Composable
+private fun BrowserScreen(
+    host: BrowserHost,
+    moduleContext: ModuleUiContext,
+) {
+    val scope = rememberCoroutineScope()
+    val tabs = remember { mutableStateListOf<String>() }
+    val history = remember { mutableStateListOf<String>() }
+    val bookmarks = remember { mutableStateListOf<String>() }
+    var activeTabId by remember { mutableStateOf<String?>(null) }
+    var address by remember { mutableStateOf("") }
+    var pageText by remember { mutableStateOf("") }
+    var currentUrl by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var dialog by remember { mutableStateOf<BrowserDialog?>(null) }
+    var searchProvider by remember { mutableStateOf("google") }
+
+    fun persistSession() {
+        scope.launch {
+            moduleContext.dataStore.put(
+                SESSION_KEY,
+                encodeItems(tabs.mapNotNull { id -> host.navigationState(id)?.currentUrl }),
+            )
+        }
+    }
+
+    fun createTab(initialUrl: String? = null) {
+        val tabId = UUID.randomUUID().toString()
+        runCatching { host.createTab(tabId) }
+            .onSuccess {
+                tabs += tabId
+                activeTabId = tabId
+                address = initialUrl.orEmpty()
+                pageText = ""
+                currentUrl = null
+                persistSession()
+                if (!initialUrl.isNullOrBlank()) {
+                    scope.launch { navigateInTab(host, tabId, initialUrl, searchProvider) { result, text, error ->
+                        currentUrl = result
+                        pageText = text
+                        status = error
+                        address = result ?: initialUrl
+                        loading = false
+                        persistNavigation(moduleContext, history, result)
+                        persistSession()
+                    }.also { loading = false } }
+                }
+            }
+            .onFailure { status = it.message ?: "Unable to create tab" }
+    }
+
+    LaunchedEffect(moduleContext.moduleId) {
+        searchProvider = moduleContext.settingsStore.getString(SEARCH_PROVIDER_KEY)
+            ?.takeIf { it == "google" || it == "duckduckgo" } ?: "google"
+        decodeItems(moduleContext.dataStore.get(BOOKMARKS_KEY)).forEach { bookmarks.add(it) }
+        decodeItems(moduleContext.dataStore.get(HISTORY_KEY)).forEach { history.add(it) }
+        val restored = decodeItems(moduleContext.dataStore.get(SESSION_KEY)).take(MAX_SESSION_TABS)
+        if (restored.isEmpty()) {
+            createTab()
+        } else {
+            restored.forEachIndexed { index, url ->
+                val tabId = UUID.randomUUID().toString()
+                runCatching { host.createTab(tabId) }.onSuccess {
+                    tabs += tabId
+                    if (index == restored.lastIndex) activeTabId = tabId
+                    scope.launch {
+                        navigateInTab(host, tabId, url, searchProvider) { result, text, error ->
+                            if (activeTabId == tabId) {
+                                currentUrl = result
+                                address = result ?: url
+                                pageText = text
+                                status = error
+                            }
+                            persistNavigation(moduleContext, history, result)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val activeSnapshot = activeTabId?.let(host::navigationState)
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.browser_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                modifier = Modifier.fillMaxWidth().testTag("browser-address"),
+                singleLine = true,
+                label = { Text(stringResource(R.string.browser_address_search)) },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    onClick = {
+                        val tabId = activeTabId ?: return@Button
+                        loading = true
+                        status = ""
+                        scope.launch {
+                            navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
+                                currentUrl = result
+                                pageText = text
+                                status = error
+                                address = result ?: address
+                                loading = false
+                                persistNavigation(moduleContext, history, result)
+                                persistSession()
+                            }
+                        }
+                    },
+                    enabled = !loading && address.isNotBlank(),
+                    modifier = Modifier.testTag("browser-go"),
+                ) { Text(stringResource(R.string.browser_go)) }
+                Button(
+                    onClick = {
+                        val tabId = activeTabId ?: return@Button
+                        if (loading) host.stop(tabId) else scope.launch {
+                            val result = host.reload(tabId)
+                            applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
+                        }
+                        loading = false
+                    },
+                    enabled = activeTabId != null,
+                ) { Text(if (loading) stringResource(R.string.browser_stop) else stringResource(R.string.browser_reload)) }
+                Button(
+                    onClick = {
+                        val tabId = activeTabId ?: return@Button
+                        scope.launch {
+                            val result = host.goBack(tabId)
+                            applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
+                            currentUrl?.let { address = it }
+                        }
+                    },
+                    enabled = activeSnapshot?.canGoBack == true,
+                ) { Text(stringResource(R.string.browser_back)) }
+                Button(
+                    onClick = {
+                        val tabId = activeTabId ?: return@Button
+                        scope.launch {
+                            val result = host.goForward(tabId)
+                            applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
+                            currentUrl?.let { address = it }
+                        }
+                    },
+                    enabled = activeSnapshot?.canGoForward == true,
+                ) { Text(stringResource(R.string.browser_forward)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { createTab() }, modifier = Modifier.testTag("browser-new-tab")) {
+                    Text(stringResource(R.string.browser_new_tab))
+                }
+                Button(
+                    onClick = {
+                        val url = currentUrl ?: return@Button
+                        if (url !in bookmarks) {
+                            bookmarks.add(0, url)
+                            while (bookmarks.size > MAX_BOOKMARKS) bookmarks.removeAt(bookmarks.lastIndex)
+                            scope.launch { moduleContext.dataStore.put(BOOKMARKS_KEY, encodeItems(bookmarks)) }
+                        }
+                    },
+                    enabled = currentUrl != null,
+                ) { Text(stringResource(R.string.browser_bookmark)) }
+                Button(onClick = { dialog = BrowserDialog.MENU }) { Text(stringResource(R.string.browser_menu)) }
+                Button(onClick = { dialog = BrowserDialog.DOWNLOAD }) { Text(stringResource(R.string.browser_download)) }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                tabs.forEachIndexed { index, tabId ->
+                    Text(
+                        text = stringResource(R.string.browser_tab_label, index + 1),
+                        modifier = Modifier
+                            .clickable {
+                                activeTabId = tabId
+                                val snapshot = host.navigationState(tabId)
+                                currentUrl = snapshot?.currentUrl
+                                address = snapshot?.currentUrl.orEmpty()
+                                status = ""
+                            }
+                            .padding(8.dp)
+                            .testTag("browser-tab-$index"),
+                        color = if (tabId == activeTabId) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            if (loading) Text(stringResource(R.string.browser_loading))
+            if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+            Text(
+                text = currentUrl ?: stringResource(R.string.browser_homepage),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            LazyColumn(modifier = Modifier.fillMaxSize().testTag("browser-page-content")) {
+                if (pageText.isBlank()) {
+                    item { Text(stringResource(R.string.browser_homepage_hint)) }
+                } else {
+                    item { Text(pageText.take(MAX_VISIBLE_PAGE_TEXT)) }
+                }
+            }
+        }
+    }
+
+    when (dialog) {
+        BrowserDialog.MENU -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.browser_menu)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { dialog = BrowserDialog.HISTORY }) { Text(stringResource(R.string.browser_history)) }
+                    TextButton(onClick = { dialog = BrowserDialog.BOOKMARKS }) { Text(stringResource(R.string.browser_bookmarks)) }
+                    TextButton(onClick = { dialog = BrowserDialog.SETTINGS }) { Text(stringResource(R.string.browser_settings)) }
+                    TextButton(onClick = { dialog = BrowserDialog.PERMISSIONS }) { Text(stringResource(R.string.browser_site_permissions)) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+        )
+        BrowserDialog.HISTORY -> ItemDialog(
+            title = stringResource(R.string.browser_history),
+            values = history,
+            onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
+                scope.launch { navigateInTab(host, id, url, searchProvider) { result, text, error ->
+                    currentUrl = result; pageText = text; status = error; address = result ?: url
+                } }
+            } },
+            onClose = { dialog = null },
+        )
+        BrowserDialog.BOOKMARKS -> ItemDialog(
+            title = stringResource(R.string.browser_bookmarks),
+            values = bookmarks,
+            onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
+                scope.launch { navigateInTab(host, id, url, searchProvider) { result, text, error ->
+                    currentUrl = result; pageText = text; status = error; address = result ?: url
+                } }
+            } },
+            onClose = { dialog = null },
+        )
+        BrowserDialog.SETTINGS -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.browser_settings)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.browser_search_provider))
+                    TextButton(onClick = {
+                        searchProvider = "google"
+                        scope.launch { moduleContext.settingsStore.putString(SEARCH_PROVIDER_KEY, searchProvider) }
+                    }) { Text(stringResource(R.string.browser_google_default) + if (searchProvider == "google") " ✓" else "") }
+                    TextButton(onClick = {
+                        searchProvider = "duckduckgo"
+                        scope.launch { moduleContext.settingsStore.putString(SEARCH_PROVIDER_KEY, searchProvider) }
+                    }) { Text("DuckDuckGo" + if (searchProvider == "duckduckgo") " ✓" else "") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+        )
+        BrowserDialog.PERMISSIONS -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.browser_site_permissions)) },
+            text = { Text(stringResource(R.string.browser_permissions_denied)) },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+        )
+        BrowserDialog.DOWNLOAD -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.browser_download)) },
+            text = { Text(stringResource(R.string.browser_download_unavailable)) },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
+        )
+        null -> Unit
+    }
+}
+
+private enum class BrowserDialog { MENU, HISTORY, BOOKMARKS, SETTINGS, PERMISSIONS, DOWNLOAD }
+
+@Composable
+private fun ItemDialog(
+    title: String,
+    values: List<String>,
+    onSelect: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                items(values.take(MAX_DIALOG_ITEMS)) { value ->
+                    Text(
+                        text = value,
+                        modifier = Modifier.fillMaxWidth().clickable { onSelect(value) }.padding(8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.browser_close)) } },
+    )
+}
+
+private suspend fun navigateInTab(
+    host: BrowserHost,
+    tabId: String,
+    input: String,
+    searchProvider: String,
+    onResult: (String?, String, String) -> Unit,
+) {
+    val target = normalizeAddress(input, searchProvider)
+    runCatching { host.navigate(tabId, target) }
+        .onSuccess { result ->
+            when (result) {
+                is BrowserHostNavigationResult.Loaded -> onResult(
+                    result.snapshot.currentUrl,
+                    result.document.body?.textContent.orEmpty(),
+                    "",
+                )
+                is BrowserHostNavigationResult.Failed -> onResult(
+                    result.snapshot.currentUrl,
+                    "",
+                    result.failure.name,
+                )
+                is BrowserHostNavigationResult.Stale -> onResult(null, "", "Navigation was superseded")
+            }
+        }
+        .onFailure { onResult(null, "", it.message ?: "Navigation failed") }
+}
+
+private suspend fun applyNavigationResult(
+    result: BrowserHostNavigationResult?,
+    tabId: String,
+    activeTabId: String?,
+    setUrl: (String?) -> Unit,
+    setText: (String) -> Unit,
+    setStatus: (String) -> Unit,
+) {
+    if (tabId != activeTabId) return
+    when (result) {
+        is BrowserHostNavigationResult.Loaded -> {
+            setUrl(result.snapshot.currentUrl)
+            setText(result.document.body?.textContent.orEmpty())
+            setStatus("")
+        }
+        is BrowserHostNavigationResult.Failed -> {
+            setUrl(result.snapshot.currentUrl)
+            setText("")
+            setStatus(result.failure.name)
+        }
+        is BrowserHostNavigationResult.Stale -> setStatus("Navigation was superseded")
+        null -> Unit
+    }
+}
+
+private fun normalizeAddress(input: String, searchProvider: String): String {
+    val value = input.trim()
+    require(value.isNotEmpty()) { "Address cannot be empty" }
+    val uri = Uri.parse(value)
+    if (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) return value
+    if (value.contains('.') && !value.contains(' ') && !value.startsWith("about:", true)) {
+        return "https://$value"
+    }
+    val encoded = Uri.encode(value)
+    return if (searchProvider == "duckduckgo") {
+        "https://duckduckgo.com/?q=$encoded"
+    } else {
+        "https://www.google.com/search?q=$encoded"
+    }
+}
+
+private suspend fun persistNavigation(
+    moduleContext: ModuleUiContext,
+    history: MutableList<String>,
+    url: String?,
+) {
+    if (url.isNullOrBlank()) return
+    history.remove(url)
+    history.add(0, url)
+    while (history.size > MAX_PERSISTED_ITEMS) history.removeAt(history.lastIndex)
+    moduleContext.dataStore.put(HISTORY_KEY, encodeItems(history))
+}
+
+private fun encodeItems(values: List<String>): String =
+    values.take(MAX_PERSISTED_ITEMS).joinToString("\n") { value ->
+        Base64.encodeToString(value.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+    }
+
+private fun decodeItems(value: String?): List<String> =
+    value.orEmpty().lineSequence().filter(String::isNotBlank).take(MAX_PERSISTED_ITEMS).mapNotNull {
+        runCatching { String(Base64.decode(it, Base64.NO_WRAP), StandardCharsets.UTF_8) }.getOrNull()
+    }.toList()
+
+private const val SESSION_KEY = "browser.session.v1"
+private const val HISTORY_KEY = "browser.history.v1"
+private const val BOOKMARKS_KEY = "browser.bookmarks.v1"
+private const val SEARCH_PROVIDER_KEY = "browser.search-provider"
+private const val MAX_PERSISTED_ITEMS = 100
+private const val MAX_SESSION_TABS = 10
+private const val MAX_BOOKMARKS = 100
+private const val MAX_VISIBLE_PAGE_TEXT = 12000
+private const val MAX_DIALOG_ITEMS = 100
