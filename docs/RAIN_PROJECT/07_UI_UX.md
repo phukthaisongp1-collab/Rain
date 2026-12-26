@@ -1,10 +1,6 @@
 # RAIN Homepage และ UI/UX
 
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
-
-
-> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 ความสามารถในเอกสารนี้เป็นส่วนหนึ่งของประสบการณ์ Browser และเชื่อมผ่าน interface ภายในที่กำหนด ownership/lifecycle ชัดเจน ข้อความ Core Hub & Spoke หรือ mandatory Core contracts ในเนื้อหาเก่าเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
-
+> **Document status — current-reference:** เอกสาร UI/UX เป็นข้อมูลผลิตภัณฑ์อ้างอิงภายใต้ Browser-Centric Reboot; รายละเอียดที่ยังไม่ถูกยืนยันใน Reboot Architecture/Work Plan ให้ถือเป็นข้อเสนอ/ข้อมูลเดิม ไม่ใช่คำสั่งเปลี่ยนโครงสร้างหรือเริ่ม implementation.
 
 ## 1. Visual identity
 
