@@ -48,6 +48,9 @@ Inspected source paths at the pinned tag:
 | `gfx/wr/swgl/src/rasterize.h` | Implements span/depth-buffer rasterization structures; supports a span representation and a flattened representation for cases such as perspective/discard. |
 | `gfx/wr/swgl/src/gl.cc` | Implements the software GL state/resource path, including texture/resource operations and rasterization integration. |
 | `gfx/wr/swgl/Cargo.toml` | Declares MPL-2.0; build dependencies include `cc`, `glsl-to-cxx`, and `webrender_build`; runtime dependency includes workspace `gleam`. |
+| `org/mozilla/geckoview/GeckoView.java` | Owns a `SurfaceViewWrapper` / `MagnifiableSurfaceView`; acquires a `GeckoDisplay` when attached, releases it when detached, and binds/unbinds the session display when sessions change. |
+| `org/mozilla/geckoview/GeckoDisplay.java` | Receives `surfaceChanged` / `surfaceDestroyed` and forwards those events to the current `GeckoSession`; exposes asynchronous screenshot/capture APIs returning `GeckoResult<Bitmap>`. |
+| `org/mozilla/geckoview/GeckoSession.java` | Owns the current display/surface association and renderer/session handlers; the view wrapper does not itself implement page rasterization. |
 
 ### 2.2 RAIN-Research
 
@@ -75,6 +78,10 @@ The reference APK's ARM64 split contains Flutter, video/FFmpeg, telemetry, and S
 **Important boundary:** The RAIN-Research browser delegates page rasterization/compositing to the Android System WebView provider. The inspected app code does not expose the WebView compositor's pixel format, stride, alpha convention, frame buffer ownership, or a page-frame readback API. Those details belong to the platform WebView implementation and cannot be inferred from the wrapper. The EGL pbuffer classes belong to Unity Ads and must not be attributed to the browser engine.
 
 The earlier B7 observations for `ug3.java` and `k70.java` are now separated from this B6 rendering study: they describe WebView navigation/resource interception and ServiceWorker handling, while `te5.java` / `qg3.java` establish the actual renderer boundary used by the reference browser.
+
+Additional lifecycle inspection found `Browser-Report/sources/defpackage/y70.java` owns explicit WebView disposal: its static cleanup removes the WebView from its parent, stops loading, calls `onPause`, clears history, hides it, removes child views, destroys its drawing cache, and calls `WebView.destroy()`. Its tab-manager cleanup iterates retained WebViews and clears tab collections. This is the resource-release path; it is separate from the qg3 tab-controller pause/resume methods.
+
+The Firefox wrapper has a different explicit surface contract: `GeckoView.onAttachedToWindow()` acquires a display from its session; `onDetachedFromWindow()` releases the display back to the session; `GeckoDisplay.surfaceChanged()` and `surfaceDestroyed()` forward surface lifecycle to GeckoSession. This is a strong lifecycle/resource-ownership pattern to study, not code to copy.
 
 ## 3. Reconstructed reference behavior and trade-offs
 
