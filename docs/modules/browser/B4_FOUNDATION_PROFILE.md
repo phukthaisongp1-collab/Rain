@@ -1,5 +1,7 @@
 # B4 Web Platform Foundation — Declared Support Profile v2
 
+> **Document status — historical-evidence:** B4 Foundation Profile เป็น scope ที่อนุมัติในสถาปัตยกรรมก่อน Reboot; เก็บเป็นหลักฐานและ candidate สำหรับ Audit เท่านั้น ไม่ใช่ข้อกำหนด implementation ปัจจุบันโดยอัตโนมัติ.
+
 **Status:** Owner-approved implementation scope (2026-12-22)  
 **Phase:** B4 — Web Platform Foundation  
 **Implementation boundary:** RAIN-owned Kotlin foundation in the existing `:app` Gradle module. This profile is deliberately a bounded subset, not a claim of browser-standard completeness or Firefox parity.
