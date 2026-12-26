@@ -1,5 +1,7 @@
 # B3 Renderer Process and IPC Foundation
 
+> **Document status — historical-evidence:** รายงานนี้เป็นหลักฐาน implementation/test ของ Renderer ในสถาปัตยกรรมก่อน Reboot; ใช้ประกอบ Engine inventory และ selective-recovery audit เท่านั้น ไม่ใช่การอนุมัติ reuse หรือ integration.
+
 **Branch:** `feature/browser-b3-renderer-ipc`  
 **Parent:** `feature/browser-b3-foundation`  
 **Status:** Renderer IPC, SINGTO frame transport, cancellation and OS-level process-death/rebind implementation are CI/Emulator-verified on their recorded exact heads. B3 Phase Validation remains OPEN until the complete B3 implementation (including INSEE runtime) is integrated and the consolidated CI/Emulator gate passes. Physical N4/N6/N9 evidence remains deferred to Final Integrated Acceptance; no device criterion is waived.  
