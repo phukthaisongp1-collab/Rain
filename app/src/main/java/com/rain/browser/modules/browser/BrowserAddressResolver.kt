@@ -38,5 +38,8 @@ object BrowserAddressResolver {
             .toString()
     }
 
-    private val SCHEME_PREFIX = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+    private val SCHEME_PREFIX = Regex(
+        "^[A-Za-z][A-Za-z0-9+.-]*://|^(?:javascript|data|file|ftp|mailto|intent):",
+        RegexOption.IGNORE_CASE,
+    )
 }
