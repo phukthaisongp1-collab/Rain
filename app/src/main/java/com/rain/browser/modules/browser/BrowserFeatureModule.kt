@@ -326,8 +326,8 @@ private fun BrowserScreen(
                     },
                     enabled = currentUrl != null,
                 ) { Text(stringResource(R.string.browser_bookmark)) }
-                Button(onClick = { dialog = BrowserDialog.MENU }) { Text(stringResource(R.string.browser_menu)) }
-                Button(onClick = { dialog = BrowserDialog.DOWNLOAD }) { Text(stringResource(R.string.browser_download)) }
+                Button(onClick = { dialog = BrowserDialog.MENU }, modifier = Modifier.testTag("browser-menu")) { Text(stringResource(R.string.browser_menu)) }
+                Button(onClick = { dialog = BrowserDialog.DOWNLOAD }, modifier = Modifier.testTag("browser-download")) { Text(stringResource(R.string.browser_download)) }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
@@ -377,10 +377,10 @@ private fun BrowserScreen(
             title = { Text(stringResource(R.string.browser_menu)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { dialog = BrowserDialog.HISTORY }) { Text(stringResource(R.string.browser_history)) }
-                    TextButton(onClick = { dialog = BrowserDialog.BOOKMARKS }) { Text(stringResource(R.string.browser_bookmarks)) }
-                    TextButton(onClick = { dialog = BrowserDialog.SETTINGS }) { Text(stringResource(R.string.browser_settings)) }
-                    TextButton(onClick = { dialog = BrowserDialog.PERMISSIONS }) { Text(stringResource(R.string.browser_site_permissions)) }
+                    TextButton(onClick = { dialog = BrowserDialog.HISTORY }, modifier = Modifier.testTag("browser-menu-history")) { Text(stringResource(R.string.browser_history)) }
+                    TextButton(onClick = { dialog = BrowserDialog.BOOKMARKS }, modifier = Modifier.testTag("browser-menu-bookmarks")) { Text(stringResource(R.string.browser_bookmarks)) }
+                    TextButton(onClick = { dialog = BrowserDialog.SETTINGS }, modifier = Modifier.testTag("browser-menu-settings")) { Text(stringResource(R.string.browser_settings)) }
+                    TextButton(onClick = { dialog = BrowserDialog.PERMISSIONS }, modifier = Modifier.testTag("browser-menu-permissions")) { Text(stringResource(R.string.browser_site_permissions)) }
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
