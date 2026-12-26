@@ -224,11 +224,13 @@ private fun BrowserScreen(
                 if (!initialUrl.isNullOrBlank()) {
                     scope.launch {
                         navigateInTab(host, tabId, initialUrl, searchProvider) { result, text, error ->
-                            currentUrl = result
-                            pageText = text
-                            status = error
-                            address = result ?: initialUrl
-                            loading = false
+                            if (activeTabId == tabId) {
+                                currentUrl = result
+                                pageText = text
+                                status = error
+                                address = result ?: initialUrl
+                                loading = false
+                            }
                         }
                         persistCurrentTabNavigation(tabId)
                         persistSession()
@@ -327,11 +329,13 @@ private fun BrowserScreen(
                         status = ""
                         scope.launch {
                             navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
-                                currentUrl = result
-                                pageText = text
-                                status = error
-                                address = result ?: address
-                                loading = false
+                                if (activeTabId == tabId) {
+                                    currentUrl = result
+                                    pageText = text
+                                    status = error
+                                    address = result ?: address
+                                    loading = false
+                                }
                             }
                             persistCurrentTabNavigation(tabId)
                             persistSession()
@@ -399,6 +403,7 @@ private fun BrowserScreen(
                         host.closeTab(tabId)
                         tabs.remove(tabId)
                         privateTabIds.remove(tabId)
+                        loading = false
                         if (tabs.isEmpty()) {
                             activeTabId = null
                             currentUrl = null
@@ -463,6 +468,7 @@ private fun BrowserScreen(
                                     val snapshot = host.navigationState(tabId)
                                     currentUrl = snapshot?.currentUrl
                                     address = snapshot?.currentUrl.orEmpty()
+                                    loading = snapshot?.phase == BrowserNavigationPhase.LOADING
                                     status = ""
                                     persistSession()
                                 }
@@ -491,6 +497,24 @@ private fun BrowserScreen(
             }
             if (loading) Text(stringResource(R.string.browser_loading))
             if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+            val committedUrl = currentUrl.takeIf {
+                activeSnapshot?.phase == BrowserNavigationPhase.COMMITTED
+            }
+            val committedHost = committedUrl?.let { Uri.parse(it).host.orEmpty() }
+            Text(
+                text = when {
+                    committedUrl == null -> stringResource(R.string.browser_origin_none)
+                    Uri.parse(committedUrl).scheme.equals("https", true) ->
+                        stringResource(R.string.browser_origin_secure, committedHost)
+                    else -> stringResource(R.string.browser_origin_insecure, committedHost)
+                },
+                color = if (committedUrl != null && Uri.parse(committedUrl).scheme.equals("https", true)) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+                modifier = Modifier.testTag("browser-origin-indicator"),
+            )
             Text(
                 text = currentUrl ?: stringResource(R.string.browser_homepage),
                 style = MaterialTheme.typography.titleMedium,
@@ -524,11 +548,13 @@ private fun BrowserScreen(
                             loading = true
                             scope.launch {
                                 navigateInTab(host, tabId, address, searchProvider) { result, text, error ->
-                                    currentUrl = result
-                                    pageText = text
-                                    status = error
-                                    address = result ?: address
-                                    loading = false
+                                    if (activeTabId == tabId) {
+                                        currentUrl = result
+                                        pageText = text
+                                        status = error
+                                        address = result ?: address
+                                        loading = false
+                                    }
                                 }
                                 persistCurrentTabNavigation(tabId)
                                 persistSession()
@@ -594,7 +620,10 @@ private fun BrowserScreen(
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
                 scope.launch {
                     navigateInTab(host, id, url, searchProvider) { result, text, error ->
-                        currentUrl = result; pageText = text; status = error; address = result ?: url
+                        if (activeTabId == id) {
+                            currentUrl = result; pageText = text; status = error; address = result ?: url
+                            loading = false
+                        }
                     }
                     persistCurrentTabNavigation(id)
                     persistSession()
