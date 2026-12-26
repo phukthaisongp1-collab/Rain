@@ -1,8 +1,10 @@
 # RAIN Browser Module — Product & Engine Roadmap
 
+> **Architecture authority:** ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; เนื้อหา Hub & Spoke/Core ในส่วนเก่าของเอกสารนี้เป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
+
 ## 1. เป้าหมายผลิตภัณฑ์
 
-สร้าง Browser สำหรับ Android ที่เปิดเว็บไซต์จริงได้ โดย RAIN เป็นเจ้าของ Browser Module และพัฒนา Browser Engine ของตนเอง ไม่ใช่เพียง UI ครอบ WebView หรือการฝัง Firefox ทั้งชุด เป้าหมายระยะยาวคือความสามารถและประสบการณ์ใช้งานใกล้เคียง Firefox ตาม Compatibility Profile ที่วัดผลได้ ห้ามอ้าง parity จนกว่าจะมีผลทดสอบจริงและ acceptance evidence ครบ
+สร้าง Android Web Browser ที่ Browser เป็นแกนหลักของแอปและเป็นเจ้าของ Browser lifecycle ทั้งหมด โดย RAIN พัฒนาและเป็นเจ้าของ Browser Engine ของตนเอง ไม่ใช่เพียง UI ครอบ WebView หรือการฝัง Firefox ทั้งชุด เป้าหมายระยะยาวคือความสามารถและประสบการณ์ใช้งานใกล้เคียง Firefox ตาม Compatibility Profile ที่วัดผลได้ ห้ามอ้าง parity จนกว่าจะมีผลทดสอบจริงและ acceptance evidence ครบ
 
 - ค้นหาและเปิด URL/เว็บไซต์จริงผ่านอินเทอร์เน็ต
 - รองรับหลาย Tabs, Navigation, History, Bookmarks และ Session
@@ -10,7 +12,7 @@
 - รองรับ HTML, DOM, CSS, Layout, JavaScript, Fonts, Rendering และ Web APIs ตาม Compatibility Profile
 - มี Homepage, address/search UI, menus และ settings ที่ใช้งานได้จริง
 - รองรับภาษาไทย, Unicode, scrolling, touch, input และ accessibility
-- พัฒนา Media Detection และ Downloader ควบคู่กับ Browser ตาม dependency; เชื่อม Browser/Downloader/Player/Offline ผ่าน Core contracts/events เท่านั้น
+- พัฒนา Download, Player และ Offline เป็นความสามารถที่เชื่อมกับ Browser ผ่าน interface ภายในที่ระบุ ownership, lifecycle และ security; ไม่ใช้ Core Hub & Spoke
 - Browser ตรวจจับและผูก media/resource observations กับ tab/page/origin ในเบื้องหลัง; Downloader เป็นเจ้าของ candidate aggregation/deduplication, candidate view model และ selection/confirmation state; App UI เป็นผู้ render selection panel; Browser UI มีเพียง download entry point และไม่เป็นเจ้าของ queue/transfer logic
 - RAIN ไม่ต้องมี Web Server ของตนเอง; เว็บไซต์เชื่อมต่อ Origin Server ตามปกติ
 
@@ -21,9 +23,9 @@
 - SINGTO: Rendering Engine; RAIN เป็นเจ้าของ HTML/DOM/CSS/layout/paint pipeline
 - Host: network authority, permission decisions, storage authority, profile policy และ process supervision
 - Renderer: ประมวลผลเนื้อหาเว็บใน process แยกจาก Host และเข้าถึง resource ผ่าน broker เท่านั้น
-- RAIN Core: contracts/events/registry ตามขอบเขต Core; ไม่เป็นเจ้าของ Browser logic และไม่รู้จักรายชื่อ Feature Modules
+- Browser Application: เป็นเจ้าของการประสาน Browser, Download, Player, Offline, Translate และ TTS; ไม่มี Core Hub เป็นตัวกลางบังคับ
 
-Feature Module ห้ามเรียก Feature Module อื่นโดยตรง การ handoff ไป Downloader/Player/Offline ต้องผ่าน Core contracts/events และ payload ต้องไม่มี Cookie, Authorization, Token, Referer, raw credentials หรือ request headers
+การเชื่อมความสามารถภายในต้องผ่าน interface ที่กำหนด ownership และ lifecycle อย่างชัดเจน ห้ามส่ง Cookie, Authorization, Token, Referer, raw credentials หรือ request headers ข้ามขอบเขตที่ไม่ได้รับอนุญาต
 
 ## 3. INSEE / SINGTO
 
