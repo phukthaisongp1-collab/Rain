@@ -6,4 +6,4 @@
 
 เริ่มอ่านจาก [RAIN Project Master Index](RAIN_PROJECT/00_MASTER_INDEX.md) เอกสารนี้เป็น pointer เพื่อรักษาลิงก์เดิม ไม่ใช่แผนแยกหรือการอนุมัติเริ่มพัฒนา
 
-วิธีพัฒนาแบบ Reverse Engineering, ตารางศึกษา B0–B14 และหลักฐานที่ต้องส่งมอบกำหนดไว้ใน [RAIN Browser Engine Specification §25](RAIN_PROJECT/04_BROWSER.md) และ [10_QUALITY.md §21](RAIN_PROJECT/10_QUALITY.md).
+วิธีศึกษา Firefox และการจัดทำ Reboot Architecture/Work Plan ต้องยึดคำตัดสินล่าสุดใน [02_DECISIONS.md §9.1](RAIN_PROJECT/02_DECISIONS.md). ตาราง B0–B14 ในเอกสารเดิมเป็น historical reference ไม่ใช่แผนปัจจุบัน.
