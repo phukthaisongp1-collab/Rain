@@ -15,11 +15,11 @@
 
 ## 1. สถานะเอกสารหลักบน main
 
-**CANONICAL DOCS — MAIN**
+**CANONICAL DOCS — MAIN (11 files after Core-document retirement)**
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
-| เอกสารหลัก | COMPLETE | `docs/RAIN_PROJECT/` มี 12 ไฟล์ (Master Index 1 + เอกสารเจ้าของเรื่อง 11) |
+| เอกสารหลัก | COMPLETE | `docs/RAIN_PROJECT/` มี 11 ไฟล์ (Master Index 1 + เอกสารเจ้าของเรื่อง 10) |
 | README | COMPLETE | ชี้ไป Master Index |
 | Owner Decisions | COMPLETE | บันทึก MAIN ONLY และข้อห้าม |
 | Compatibility pointers | COMPLETE | 5 ไฟล์เดิมชี้กลับเอกสารหลัก |
