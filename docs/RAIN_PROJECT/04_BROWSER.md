@@ -1,6 +1,6 @@
 # RAIN Browser — Product & Engine Roadmap
 
-> **Architecture authority:** ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; เนื้อหา Hub & Spoke/Core ในส่วนเก่าของเอกสารนี้เป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด
+> **Architecture authority:** ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; เนื้อหา Hub & Spoke/Core ในส่วนเก่าของเอกสารนี้เป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด แผน B0–B14 เดิมเป็นหลักฐานของโครงการก่อน Reboot เท่านั้น ไม่ใช่ Roadmap สำหรับเริ่มงานรอบใหม่ ต้องจัดทำ Phase Plan ใหม่หลัง audit งานเดิมและ Firefox reference
 
 ## 1. เป้าหมายผลิตภัณฑ์
 
