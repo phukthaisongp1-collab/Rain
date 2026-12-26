@@ -19,7 +19,7 @@
 
 1. ตรวจสอบ `main` และอ่านเอกสาร canonical ทั้ง 12 ไฟล์ (Master Index 1 ไฟล์และเอกสารเจ้าของเรื่อง 11 ไฟล์) ตามลำดับด้านล่างให้ครบ ไม่อ่านเฉพาะไฟล์ของงานที่ได้รับ
 2. ทำความเข้าใจ Product Goal, Owner Decisions, Core/Module boundaries, Roadmap, Security, Release constraints, Quality Gates และสถานะ/จุด resume ล่าสุด
-3. ศึกษาโค้ดแอปอ้างอิงทั้ง 2 ชุดที่กำหนดใน [04_BROWSER.md §4](04_BROWSER.md) ให้เข้าใจภาพรวมและโครงสร้างก่อนเริ่มงาน
+3. ตรวจชื่อไฟล์ package identity และ inventory/ขอบเขตโดยรวมของ archive ทั้งสองตาม [04_BROWSER.md §4](04_BROWSER.md); การอ่านโค้ดเชิงลึกให้เลือกเฉพาะ archive หลักของ subsystem ที่รับผิดชอบ
 4. เมื่อวิเคราะห์ปัญหาหรือออกแบบ/แก้ไขส่วนใด ให้ตรวจ archive หลักตาม ownership ของ subsystem ใน [04_BROWSER.md §4](04_BROWSER.md): Firefox สำหรับ Browser/Engine/Web Platform และ RAIN-Research สำหรับ Video/Media Detection, Downloader และ Player; ตรวจอีก archive เฉพาะเมื่อมีคำถาม cross-module/platform ที่เกี่ยวข้องโดยตรง พร้อมบันทึกเหตุผลและข้อจำกัด
 5. ตรวจสอบผลการศึกษาเทียบกับเอกสารและสถาปัตยกรรม RAIN ปัจจุบัน ห้ามนำแนวทางหรือโค้ดจากแอปตัวอย่างมาใช้โดยอัตโนมัติ
 
