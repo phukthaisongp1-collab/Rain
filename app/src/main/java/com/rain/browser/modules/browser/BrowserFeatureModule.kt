@@ -1033,7 +1033,7 @@ private fun BrowserPageSurface(
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (renderError.isNotBlank()) {
-            Text(text = renderError, modifier = Modifier.align(Alignment.Center))
+            Text(text = renderError, modifier = Modifier.align(Alignment.Center).testTag("browser-render-error"))
         } else {
             Text(
                 text = stringResource(R.string.browser_homepage_hint),
