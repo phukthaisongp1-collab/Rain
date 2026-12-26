@@ -1,5 +1,7 @@
 # INSEE B3 Runtime Diagnosis — Initial Finding
 
+> **Document status — historical-evidence:** รายงานนี้เป็นหลักฐานวินิจฉัยของงาน B3 ก่อน Reboot; ไม่ใช่ข้อกำหนดสถาปัตยกรรมปัจจุบันหรือการยืนยันว่า Engine ผ่าน Reboot acceptance.
+
 **Date:** 2026-12-13  
 **Status:** API-contract defect identified in the previous harness; runtime confirmation PENDING.  
 **Pinned Mozilla revision:** 931381b1133c7a436c9a9c63fb8d6fd100f65b51  
