@@ -153,7 +153,11 @@ private fun BrowserScreen(
         scope.launch {
             moduleContext.dataStore.put(
                 SESSION_KEY,
-                encodeItems(tabs.mapNotNull { id -> host.navigationState(id)?.currentUrl }),
+                encodeItems(tabs.map { id -> host.navigationState(id)?.currentUrl.orEmpty() }),
+            )
+            moduleContext.dataStore.put(
+                SESSION_ACTIVE_KEY,
+                tabs.indexOf(activeTabId).toString(),
             )
         }
     }
@@ -195,6 +199,7 @@ private fun BrowserScreen(
         decodeItems(moduleContext.dataStore.get(BOOKMARKS_KEY)).forEach { bookmarks.add(it) }
         decodeItems(moduleContext.dataStore.get(HISTORY_KEY)).forEach { history.add(it) }
         val restored = decodeItems(moduleContext.dataStore.get(SESSION_KEY)).take(MAX_SESSION_TABS)
+        val restoredActiveIndex = moduleContext.dataStore.get(SESSION_ACTIVE_KEY)?.toIntOrNull() ?: -1
         if (restored.isEmpty()) {
             createTab()
         } else {
@@ -202,18 +207,22 @@ private fun BrowserScreen(
                 val tabId = UUID.randomUUID().toString()
                 runCatching { host.createTab(tabId) }.onSuccess {
                     tabs += tabId
-                    if (index == restored.lastIndex) activeTabId = tabId
-                    scope.launch {
-                        navigateInTab(host, tabId, url, searchProvider) { result, text, error ->
-                            if (activeTabId == tabId) {
-                                currentUrl = result
-                                address = result ?: url
-                                pageText = text
-                                status = error
+                    if (index == restoredActiveIndex ||
+                        (restoredActiveIndex !in restored.indices && index == restored.lastIndex)
+                    ) activeTabId = tabId
+                    if (url.isNotBlank()) {
+                        scope.launch {
+                            navigateInTab(host, tabId, url, searchProvider) { result, text, error ->
+                                if (activeTabId == tabId) {
+                                    currentUrl = result
+                                    address = result ?: url
+                                    pageText = text
+                                    status = error
+                                }
                             }
+                            persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
+                            persistSession()
                         }
-                        persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
-                        persistSession()
                     }
                 }
             }
@@ -351,6 +360,7 @@ private fun BrowserScreen(
                                 currentUrl = snapshot?.currentUrl
                                 address = snapshot?.currentUrl.orEmpty()
                                 status = ""
+                                persistSession()
                             }
                             .padding(8.dp)
                             .testTag("browser-tab-$index"),
@@ -397,9 +407,13 @@ private fun BrowserScreen(
             title = stringResource(R.string.browser_history),
             values = history,
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
-                scope.launch { navigateInTab(host, id, url, searchProvider) { result, text, error ->
-                    currentUrl = result; pageText = text; status = error; address = result ?: url
-                } }
+                scope.launch {
+                    navigateInTab(host, id, url, searchProvider) { result, text, error ->
+                        currentUrl = result; pageText = text; status = error; address = result ?: url
+                    }
+                    persistNavigation(moduleContext, history, host.navigationState(id)?.currentUrl)
+                    persistSession()
+                }
             } },
             onClose = { dialog = null },
         )
@@ -419,14 +433,20 @@ private fun BrowserScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.browser_search_provider))
-                    TextButton(onClick = {
-                        searchProvider = "google"
-                        scope.launch { moduleContext.settingsStore.putString(SEARCH_PROVIDER_KEY, searchProvider) }
-                    }) { Text(stringResource(R.string.browser_google_default) + if (searchProvider == "google") " ✓" else "") }
-                    TextButton(onClick = {
-                        searchProvider = "duckduckgo"
-                        scope.launch { moduleContext.settingsStore.putString(SEARCH_PROVIDER_KEY, searchProvider) }
-                    }) { Text("DuckDuckGo" + if (searchProvider == "duckduckgo") " ✓" else "") }
+                    TextButton(
+                        onClick = {
+                            searchProvider = "google"
+                            scope.launch { moduleContext.settingsStore.putString(SEARCH_PROVIDER_KEY, searchProvider) }
+                        },
+                        modifier = Modifier.testTag("browser-settings-google"),
+                    ) { Text(stringResource(R.string.browser_google_default) + if (searchProvider == "google") " ✓" else "") }
+                    TextButton(
+                        onClick = {
+                            searchProvider = "duckduckgo"
+                            scope.launch { moduleContext.settingsStore.putString(SEARCH_PROVIDER_KEY, searchProvider) }
+                        },
+                        modifier = Modifier.testTag("browser-settings-duckduckgo"),
+                    ) { Text("DuckDuckGo" + if (searchProvider == "duckduckgo") " ✓" else "") }
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
@@ -434,7 +454,17 @@ private fun BrowserScreen(
         BrowserDialog.PERMISSIONS -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.browser_site_permissions)) },
-            text = { Text(stringResource(R.string.browser_permissions_denied)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.browser_permissions_site,
+                            Uri.parse(currentUrl.orEmpty()).host.orEmpty().ifBlank { "—" },
+                        ),
+                    )
+                    Text(stringResource(R.string.browser_permissions_denied))
+                }
+            },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
         )
         BrowserDialog.DOWNLOAD -> AlertDialog(
@@ -628,20 +658,24 @@ private suspend fun persistNavigation(
 
 private fun encodeItems(values: List<String>): String =
     values.take(MAX_PERSISTED_ITEMS).joinToString("\n") { value ->
-        Base64.encodeToString(value.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+        Base64.encodeToString((if (value.isEmpty()) " " else value).toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
     }
 
 private fun decodeItems(value: String?): List<String> =
     value.orEmpty().lineSequence().filter(String::isNotBlank).take(MAX_PERSISTED_ITEMS).mapNotNull {
-        runCatching { String(Base64.decode(it, Base64.NO_WRAP), StandardCharsets.UTF_8) }.getOrNull()
+        runCatching {
+            String(Base64.decode(it, Base64.NO_WRAP), StandardCharsets.UTF_8).let { decoded ->
+                if (decoded == " ") "" else decoded
+            }
+        }.getOrNull()
     }.toList()
 
 private const val SESSION_KEY = "browser.session.v1"
+private const val SESSION_ACTIVE_KEY = "browser.session.active.v1"
 private const val HISTORY_KEY = "browser.history.v1"
 private const val BOOKMARKS_KEY = "browser.bookmarks.v1"
 private const val SEARCH_PROVIDER_KEY = "browser.search-provider"
 private const val MAX_PERSISTED_ITEMS = 100
 private const val MAX_SESSION_TABS = 10
 private const val MAX_BOOKMARKS = 100
-private const val MAX_VISIBLE_PAGE_TEXT = 12000
 private const val MAX_DIALOG_ITEMS = 100
