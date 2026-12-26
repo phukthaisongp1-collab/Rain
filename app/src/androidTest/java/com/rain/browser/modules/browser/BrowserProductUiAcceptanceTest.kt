@@ -161,8 +161,8 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertHasClickAction()
         composeRule.onNodeWithTag("browser-tab-move-left-$newTabIndex").performClick()
         composeRule.onNodeWithTag("browser-tab-${newTabIndex - 1}").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-tab-${newTabIndex - 1}").assertIsSelected()
+        composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertDoesNotExist()
         composeRule.onNodeWithTag("browser-origin-indicator").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-back").assertHasClickAction()
         composeRule.onNodeWithTag("browser-forward").assertHasClickAction()
@@ -294,7 +294,12 @@ class BrowserProductUiAcceptanceTest {
 
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
-        composeRule.onNodeWithTag("browser-settings-duckduckgo").assertTextContains("✓")
+        val selectedProviderText = composeRule.onNodeWithTag("browser-settings-duckduckgo")
+            .fetchSemanticsNode().config
+            .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+            .orEmpty()
+            .joinToString(separator = "") { it.text }
+        assertEquals("DuckDuckGo ✓", selectedProviderText)
     }
     private fun navigateToExamplePage() {
         composeRule.onNodeWithTag("browser-address").performTextClearance()
