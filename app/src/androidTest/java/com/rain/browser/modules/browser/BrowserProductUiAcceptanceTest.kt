@@ -38,6 +38,45 @@ class BrowserProductUiAcceptanceTest {
     }
 
     @Test
+    fun browserSessionRestoresTabsAfterActivityRecreation() {
+        composeRule.onNodeWithTag("browser-new-tab").performClick()
+        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-address").assertIsDisplayed()
+    }
+
+    @Test
+    fun historyAndBookmarkDialogsExposeTheirManagementControls() {
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-history").performClick()
+        composeRule.onNodeWithTag("browser-history-search").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-history-clear").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-close").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("browser-close").performClick()
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-bookmarks").performClick()
+        composeRule.onNodeWithTag("browser-no-bookmarks").assertIsDisplayed()
+    }
+
+    @Test
+    fun tabControlsExposeAccessibleSelectionAndReordering() {
+        composeRule.onNodeWithTag("browser-new-tab").performClick()
+        composeRule.onNodeWithTag("browser-tab-1").assertHasClickAction()
+        composeRule.onNodeWithTag("browser-tab-move-left-1").performClick()
+        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-back").assertHasClickAction()
+        composeRule.onNodeWithTag("browser-forward").assertHasClickAction()
+        composeRule.onNodeWithTag("browser-reload").assertHasClickAction()
+    }
+
+    @Test
     fun browserMenuExposesHistoryBookmarksSettingsAndSitePermissions() {
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-history").assertIsDisplayed()
