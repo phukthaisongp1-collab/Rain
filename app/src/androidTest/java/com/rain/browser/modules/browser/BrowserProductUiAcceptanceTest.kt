@@ -377,7 +377,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu-download").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
         composeRule.onNodeWithTag("browser-settings-google")
-            .assertTextEquals("Google ✓")
+            .assertTextEquals("Google (default) ✓")
         composeRule.onNodeWithTag("browser-settings-duckduckgo").performClick()
 
         composeRule.activityRule.scenario.recreate()
