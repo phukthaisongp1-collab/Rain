@@ -1,5 +1,8 @@
 # RAIN — Release, Update และ Security
 
+> **Architecture note:** RAIN uses the Browser-Centric direction in 02_DECISIONS.md §9.1. Legacy Core Hub & Spoke references in historical security/release records do not define the current product architecture. Security, privacy, signing, update and release safeguards remain in force.
+
+
 ## 1. App identity และ update compatibility
 
 | รายการ | ข้อกำหนด |
