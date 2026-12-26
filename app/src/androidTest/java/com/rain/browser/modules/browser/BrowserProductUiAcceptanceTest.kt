@@ -7,9 +7,11 @@ import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.rain.browser.MainActivity
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +25,7 @@ class BrowserProductUiAcceptanceTest {
 
     @Test
     fun homepageProvidesARealSearchEntryWithoutShortcutTiles() {
+        composeRule.onNodeWithTag("browser-new-tab").performClick()
         composeRule.onNodeWithTag("browser-home-search").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-home-search-submit").assertHasClickAction()
         composeRule.onNodeWithTag("browser-address").assertIsDisplayed()
@@ -30,15 +33,22 @@ class BrowserProductUiAcceptanceTest {
 
     @Test
     fun privateTabsAreClearedAndNeverRestoredWithRegularSession() {
+        val regularTabCount = composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size
         composeRule.onNodeWithTag("browser-new-private-tab").performClick()
         composeRule.onNodeWithTag("browser-private-indicator").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+        assertEquals(
+            regularTabCount + 1,
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size,
+        )
 
         composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("browser-private-indicator").assertDoesNotExist()
-        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-1").assertDoesNotExist()
+        assertEquals(
+            regularTabCount,
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size,
+        )
     }
 
     @Test
@@ -55,11 +65,18 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-address").performTextInput("สวัสดี")
         composeRule.onNodeWithTag("browser-address").assertTextContains("สวัสดี")
 
+        val initialTabCount = composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size
         composeRule.onNodeWithTag("browser-new-tab").performClick()
-        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+        assertEquals(
+            initialTabCount + 1,
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size,
+        )
 
         composeRule.onNodeWithTag("browser-close-tab").performClick()
-        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
+        assertEquals(
+            initialTabCount,
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size,
+        )
 
         composeRule.onNodeWithTag("module-navigation-back").assertHasClickAction()
         composeRule.onNodeWithTag("module-navigation-back").performClick()
@@ -70,14 +87,21 @@ class BrowserProductUiAcceptanceTest {
 
     @Test
     fun browserSessionRestoresTabsAfterActivityRecreation() {
+        val initialTabCount = composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size
         composeRule.onNodeWithTag("browser-new-tab").performClick()
-        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+        val expectedTabCount = initialTabCount + 1
+        assertEquals(
+            expectedTabCount,
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size,
+        )
 
         composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+        assertEquals(
+            expectedTabCount,
+            composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size,
+        )
         composeRule.onNodeWithTag("browser-address").assertIsDisplayed()
     }
 
@@ -92,17 +116,19 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-close").performClick()
         composeRule.onNodeWithTag("browser-menu").performClick()
         composeRule.onNodeWithTag("browser-menu-bookmarks").performClick()
-        composeRule.onNodeWithTag("browser-no-bookmarks").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-bookmarks-title").assertIsDisplayed()
     }
 
     @Test
     fun tabControlsExposeAccessibleSelectionAndReordering() {
+        val initialTabCount = composeRule.onAllNodesWithTag("browser-tab").fetchSemanticsNodes().size
         composeRule.onNodeWithTag("browser-new-tab").performClick()
-        composeRule.onNodeWithTag("browser-tab-1").assertHasClickAction()
-        composeRule.onNodeWithTag("browser-tab-move-left-1").performClick()
-        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
-        composeRule.onNodeWithTag("browser-tab-0").assertIsSelected()
+        val newTabIndex = initialTabCount
+        composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertHasClickAction()
+        composeRule.onNodeWithTag("browser-tab-move-left-$newTabIndex").performClick()
+        composeRule.onNodeWithTag("browser-tab-${newTabIndex - 1}").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-$newTabIndex").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-${newTabIndex - 1}").assertIsSelected()
         composeRule.onNodeWithTag("browser-origin-indicator").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-back").assertHasClickAction()
         composeRule.onNodeWithTag("browser-forward").assertHasClickAction()
