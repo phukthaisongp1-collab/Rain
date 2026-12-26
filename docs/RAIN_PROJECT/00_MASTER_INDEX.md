@@ -3,7 +3,7 @@
 > **Document status — current:** สถานะเอกสารอ้างอิง ณ 26 ธันวาคม 2026; ทิศทางปัจจุบันคือ Browser-Centric Reboot ตาม `02_DECISIONS.md` §9.1. B0–B14 และสถานะเดิมเป็น historical evidence ไม่ใช่แผนเริ่มงาน Reboot.
 
 **สถานะเอกสาร:** ฉบับหลักสำหรับใช้งานบน `main`  
-**ข้อมูลอ้างอิง ณ:** 22 ธันวาคม 2026  
+**ข้อมูลอ้างอิง ณ:** 26 ธันวาคม 2026  
 **Repository:** phukthaisongp1-collab/Rain  
 **Application ID:** `com.rain.browser`
 
@@ -103,6 +103,6 @@ Branch เก่าที่ยังมี snapshot เอกสารอยู
 
 RAIN adopts evidence-led Reverse Engineering of the two Owner-provided reference archives as the required method for Browser and dependent product modules. This means studying observable architecture, component boundaries, data/control flow, lifecycle, error handling, security and tests, then independently designing and implementing RAIN-owned components. It does **not** mean copying decompiled source, binaries, assets, branding or dependencies.
 
-The canonical method, per-Phase study matrix B0–B14, evidence template and rework decision rules are in [04_BROWSER.md §25](04_BROWSER.md) and the corresponding acceptance rules in [10_QUALITY.md §21](10_QUALITY.md). All module documents must be read together with those rules. The required references remain `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip`, each with a separate purpose: Firefox for Browser/Engine/Web Platform; RAIN-Research for video/media detection, Downloader and Player. Each Phase inspects its assigned primary archive; a secondary archive is inspected only for a directly relevant cross-module/platform question, with the reason recorded. RAIN-Research WebView/Browser host code is incidental video-workflow context, never Browser architecture evidence.
+The per-Phase B0–B14 study matrix and its acceptance mapping belong to the pre-Reboot plan and are retained as historical reference only. The current Reboot research direction is governed by `02_DECISIONS.md` §9.1; a new Reboot Architecture/Work Plan must be prepared and approved before implementation. Firefox-Research-Full.zip is the primary Browser research source; RAIN-Research-Full.zip is limited to media detection, Downloader and Player research. The required references remain `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip`, each with a separate purpose: Firefox for Browser/Engine/Web Platform; RAIN-Research for video/media detection, Downloader and Player. Each Phase inspects its assigned primary archive; a secondary archive is inspected only for a directly relevant cross-module/platform question, with the reason recorded. RAIN-Research WebView/Browser host code is incidental video-workflow context, never Browser architecture evidence.
 
 This methodology does not silently reopen completed Phases or declare existing work accepted under new criteria. A documented gap triggers an impact assessment and a proposed targeted rework/acceptance decision before implementation. Existing Owner constraints, module ownership, license/provenance gates, security rules, performance budgets and release boundaries remain unchanged.
