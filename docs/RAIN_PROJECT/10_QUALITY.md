@@ -37,7 +37,7 @@
 - ระบุ Firefox ZIP และ RAIN-Research-Full.zip filename, checksum, source/version/provenance และ extraction inventory
 - ทำ module/directory/subsystem map และ coverage matrix แยก Firefox กับแอปตัวอย่าง RAIN-Research-Full
 - Firefox coverage: Browser UI, tabs/navigation/session, engine/process/IPC, networking, HTML/DOM/CSS/layout, JS/Web APIs, storage/security, media/accessibility, Android integration และ tests
-- RAIN-Research-Full coverage: APK/DEX/native libraries/manifest, Browser engine/runtime และ Android integration, media detection/extraction, candidate metadata, selection panel, download queue/transfer/progress/pause/resume/retry/cancel, background work, storage/file handling, Player และ cross-component integration
+- RAIN-Research-Full coverage: APK/DEX/native libraries/manifest, media/video detection and resource observation, candidate metadata/grouping/selection, download queue/transfer/progress/pause/resume/retry/cancel, background work, storage/file handling, Player และ cross-component integration. WebView/BrowserActivity ให้ตรวจเฉพาะ incidental host context ที่เชื่อมหน้าเว็บกับ media workflow; ห้ามนับเป็น Browser engine/runtime/architecture coverage
 - ทุก finding ต้องอ้าง path/file/class/method/native symbol, source revision, official documentation หรือ test location ที่ตรวจสอบย้อนกลับได้
 - แยก observed facts, UI observations, interpretation, hypotheses, unknowns, trade-offs และ RAIN design decisions ออกจากกัน
 - ระบุ disposition: REIMPLEMENT, ADAPT AS DESIGN, STUDY ONLY, CANDIDATE FOR REVIEW หรือ REJECT พร้อมเหตุผลและ evidence
@@ -244,7 +244,7 @@ B0 may be marked COMPLETE only when all of the following are evidenced:
 - Review available Browser/Renderer/HTML/CSS/Layout/IPC/PFD prototypes and assign explicit source disposition (RESEARCH / VERIFY, MODIFY / IMPROVE, REUSE CANDIDATE, HISTORICAL / SUPERSEDED or REJECT).
 - Record native feasibility gates separately: build-only, runtime, render/readback and combined readiness must not be conflated.
 - Record reference archive filenames, byte sizes, entry counts, CRC result and SHA-256 when archives are available. CRC validation does not replace content inventory, provenance or license review.
-- Produce a detailed B1 plan for both approved reference archives, with inventory, coverage matrix, traceable findings, source/license disposition, risks, tasks, dependencies, test strategy, acceptance criteria and required evidence.
+- Produce a detailed B1 plan covering both approved reference archives **under their separate responsibilities**: Firefox Browser/Engine/Web Platform coverage and RAIN-Research video/media detection, Downloader and Player coverage, with separate inventory, traceable findings, source/license disposition, risks, tasks, dependencies, test strategy, acceptance criteria and required evidence. Do not use RAIN-Research Browser/WebView code as Browser evidence.
 - Explicitly record unresolved items and state that B1 has not started until B0 is accepted and closed.
 
 B0 closeout is documentation/audit acceptance only. It does not authorize source import, implementation, dependency or native toolchain changes, PR merge/close, branch deletion, APK generation, signing/updater changes or release actions.
@@ -254,7 +254,7 @@ B0 closeout is documentation/audit acceptance only. It does not authorize source
 B1 research evidence is recorded in `04_BROWSER.md`. The following are the verified scope boundaries for acceptance:
 
 - Both supplied ZIP archives passed CRC validation; byte sizes, entry counts and SHA-256 values are recorded in `09_STATUS.md` and `04_BROWSER.md`.
-- Static source tracing identified Firefox browser state/engine adapter/download/permission/media-session paths and RAIN sample WebView/tab/resource/candidate/selection/download/player paths.
+- Static source tracing identified Firefox Browser state/engine adapter/navigation/permission/media-session paths as Browser-reference evidence. RAIN sample WebView/tab/resource paths were inspected only as incidental context for its video-download workflow; candidate/selection/download/player paths are the RAIN video-downloader reference evidence. These RAIN WebView findings are not Browser architecture evidence.
 - Neither ZIP contains the original application's complete Kotlin/Gradle source project or application test suite. Firefox decompilation reported errors; the RAIN archive contains a large obfuscated class set and duplicate/alternate extraction trees.
 - Static inspection is not runtime validation. Media detection, user selection, transfer reliability, playback, permission behavior and security behavior remain NOT VERIFIED at runtime.
 - The supplied RAIN archive does not establish a complete app-owned HLS segment downloader end-to-end. Local HLS playback or parser/SDK references do not satisfy HLS download acceptance.
@@ -601,11 +601,12 @@ This gate applies to every new task, handover, resumed task and contributor befo
 - Identify the governing Owner decisions, relevant module ownership/contracts, roadmap dependencies, security/release constraints and acceptance criteria.
 - Do not treat chat summaries, old branches, old PR descriptions or stale handoff files as substitutes for current canonical documents.
 
-### 19.2 Required study of both reference applications
-- Study both `Firefox-Research-Full.zip` (`org.mozilla.firefox`) and `RAIN-Research-Full.zip` (`videoplayer.videodownloader.downloader`) as defined in `04_BROWSER.md §4`.
-- For a task involving a subsystem, inspect the corresponding code/decompiled paths in **both** archives before recommending or implementing a design/fix.
-- Record archive filename, available checksum/provenance, relevant paths/classes/methods, behavior inferred from static inspection, cross-app comparison, limitations and the resulting RAIN-specific decision.
-- If a reference app does not contain the relevant subsystem or the archive does not expose enough evidence, record that explicitly as `NOT FOUND` / `NOT VERIFIED`; do not infer behavior.
+### 19.2 Required reference study by subsystem
+- Select the primary archive according to ownership in `04_BROWSER.md §4`: `Firefox-Research-Full.zip` (`org.mozilla.firefox`) for Browser/Engine/Web Platform; `RAIN-Research-Full.zip` (`videoplayer.videodownloader.downloader`) for video/media detection, candidate selection, Downloader and Player.
+- Inspect the other archive only when a concrete cross-module, Android/platform or handoff question requires it. State the question and why the additional archive is relevant; do not inspect or compare unrelated subsystems merely to satisfy a both-archives checklist.
+- Never treat RAIN-Research WebView/BrowserActivity code as Browser engine, architecture, navigation, rendering or behavior evidence. It may be used only as incidental context for how the video-downloader app connects page/resource observations to its media workflow.
+- Record the selected archive filename, available checksum/provenance, relevant paths/classes/methods, observed behavior, limitations and RAIN-specific decision. For any optional cross-reference, record its reason and boundary.
+- If the assigned archive does not contain the relevant subsystem or does not expose enough evidence, record `NOT FOUND` / `NOT VERIFIED`; do not infer behavior.
 
 ### 19.3 Evidence limitations and prohibited conclusions
 - The two supplied archives are APK/decompiled inspection material, not original source repositories, complete Kotlin/Gradle projects or complete original test suites.
@@ -617,7 +618,7 @@ This gate applies to every new task, handover, resumed task and contributor befo
 A task may proceed to implementation only after its handoff/report records:
 1. All 11 canonical documents read and understood.
 2. Current `main` SHA and current status/resume point.
-3. Both reference archives inspected, with checksum/provenance where available.
+3. The Phase's assigned primary archive inspected, with checksum/provenance where available; any secondary archive inspection has a documented cross-module/platform reason, or is marked NOT APPLICABLE.
 4. Relevant subsystem paths/classes from each archive and a comparison, or an explicit `NOT FOUND / NOT VERIFIED` explanation.
 5. Applicable RAIN spec, constraints, acceptance criteria and unresolved decisions.
 6. Any blocker that prevents the required inspection.
@@ -631,7 +632,7 @@ This section implements `02_DECISIONS.md §8.4`. It changes execution timing onl
 
 ### 20.1 Required work sequence for every Phase
 
-1. Read canonical project documents and the Phase Spec; inspect the relevant subsystem in both required Android reference archives before implementation.
+1. Read canonical project documents and the Phase Spec; inspect the primary reference archive assigned to the Phase's subsystem in `04_BROWSER.md §4` / §25.3 before implementation. Inspect the other archive only for a documented, directly relevant cross-module/platform question; do not use it as a substitute reference for the assigned subsystem.
 2. Complete the Phase implementation as a coherent work unit. Do not trigger CI for every small edit unless a specific diagnostic, security or correctness need justifies an early run.
 3. Review the complete diff, interfaces, dependency boundaries, error handling, resource lifecycle, security and integration points.
 4. Once implementation is complete, run the required validation set in a consolidated cycle: build, static analysis/lint, unit, integration, instrumentation and all other suites required by the Phase Spec/workflows.
@@ -757,7 +758,7 @@ The detailed B6 Production Rendering & Native Readiness plan is recorded in [04_
 
 ### 21.1 Mandatory per-Phase study
 
-Reference study is not limited to B1. Every applicable Phase B0–B14 must inspect the corresponding subsystem in both `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip` before design decisions, revisit the references during implementation when questions arise, and use available observable fixtures during validation. Follow the per-Phase matrix in `04_BROWSER.md §25.3`.
+Reference study is not limited to B1. Every applicable Phase B0–B14 must inspect the **primary archive assigned to its subsystem** before design decisions, revisit that reference during implementation when questions arise, and use available observable fixtures during validation. The assignment is Firefox for Browser/Engine/Web Platform and RAIN-Research for video/media detection, candidate selection, Downloader and Player. Inspect the other archive only for a documented, directly relevant cross-module/platform dependency; this is not a requirement to compare both apps in every Phase. Follow the per-Phase matrix in `04_BROWSER.md §25.3`.
 
 For each Phase report, require:
 1. archive identity/package/version and SHA-256 where available;
