@@ -1,5 +1,7 @@
 # B3 INSEE Native License & Provenance Audit
 
+> **Document status — historical license/provenance evidence:** รายงานนี้เป็นผล Audit ของ INSEE B3 ตาม revision และ scope ที่ระบุในรายงาน; ไม่ใช่การอนุมัติ reuse, transfer หรือ redistribution. ข้อจำกัดด้าน license/provenance และการอนุมัติที่ระบุในรายงานยังคงต้องปฏิบัติตาม.
+
 **Audit date:** 2026-12-13  
 **Scope:** Static audit of the pinned Mozilla source revision, current INSEE B3 diagnostic workflow, RAIN-owned harness inputs, and publicly documented Android NDK runtime licensing.  
 **Pinned Mozilla revision:** `931381b1133c7a436c9a9c63fb8d6fd100f65b51`  
