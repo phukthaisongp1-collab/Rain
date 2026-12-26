@@ -11,9 +11,11 @@ The reviewer is correct that the B6 closeout record in `09_STATUS.md §43.2` con
 
 The status discrepancy itself needs a more precise interpretation: `09_STATUS.md §43.0` explicitly says that the later §43 closeout supersedes earlier ACTIVE / NOT ACCEPTED snapshots. Therefore §24.9 and §43 are not two equally current status decisions. The substantive acceptance gap is that the later closeout does not demonstrate the mandatory B6 Reverse Engineering outputs in `04_BROWSER.md §25.2–25.4`.
 
-This audit inspected the exact Firefox 161.0.1 upstream source tag and the RAIN SINGTO implementation. The supplied `RAIN-Research-Full.zip` bytes were not available in the repository or the searchable Library during this audit. The B6-specific RAIN-Research rendering/readback/lifecycle study is therefore **NOT VERIFIED**. The prior B7 findings for WebView navigation/request callbacks are not substituted for B6 rendering evidence.
+This audit verified and opened both supplied reference archives, confirmed their SHA-256 values, and checked ZIP integrity. It inspected Firefox's GeckoView wrapper and the WebRender/SWGL source at the pinned Firefox 161.0.1 tag, the RAIN-Research BrowserActivity/WebView call path, the packaged Android manifest/native libraries, and the RAIN SINGTO implementation.
 
-**Conclusion:** B6 implementation validation remains supported by the existing test evidence below. B6 overall phase acceptance cannot be independently certified as 100% complete until the missing RAIN-Research archive is inspected and the required comparison is completed. No source reuse, backend change, dependency addition, or change to the B6 plan is proposed by this audit.
+The RAIN-Research reference is an Android WebView integration, not a custom browser renderer: `te5` subclasses `android.webkit.WebView`; `qg3` attaches it to the browser layout and installs `ug3` / `gg3` clients. It does not provide an application-owned pixel rasterizer or a browser-frame readback contract. The reference does include EGL helpers under Unity Ads, but their package ownership and isolated offscreen surface API show that they are SDK components, not the BrowserActivity's WebView rendering backend.
+
+**Conclusion:** The previously missing RAIN-Research comparative study is now evidenced. The comparison supports the existing choice to implement a narrow, RAIN-owned CPU SINGTO profile rather than copy a platform WebView renderer or import WebRender/SWGL. B6 still requires an Owner acceptance decision against the exact required outputs and any remaining license/provenance gates; this report does not silently rewrite official status or plan documents.
 
 ## 2. Reference provenance and inspection scope
 
@@ -25,7 +27,7 @@ Previously recorded archive identity:
 - Product/version: Firefox for Android 161.0.1
 - Recorded SHA-256: `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`
 
-The archive bytes were not present in the current repository tree or retrievable from the searchable Library. To avoid claiming that the supplied APK/decompilation archive was re-opened, this audit used the corresponding official Firefox source tag as a reproducible source-level reference:
+The archive was materialized from the user's Library, SHA-256 verified as `9f2339b8c1f1b37268faee73266ad8c2890463fe81fd15b72403cc684a3c90c1`, and passed ZIP integrity validation (30,447 entries). The decompiled GeckoView wrapper sources were inspected directly. The corresponding official Firefox source tag was also inspected for WebRender/SWGL internals not exposed in the Android Java wrapper:
 
 - Repository: `mozilla-firefox/firefox`
 - Tag: `FIREFOX_161_0_1_RELEASE`
@@ -56,16 +58,23 @@ Previously recorded archive identity:
 - Version: `2.0.1`
 - Recorded SHA-256: `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`
 
-The archive bytes were not found in the repository tree or the searchable Library during this audit. Consequently, the following B6-specific study items remain **NOT VERIFIED**:
+The archive was materialized from the user's Library, SHA-256 verified as `20171de0cc0b8cb1db3baf3a4ea73084aae4b0ee0b9286bc2a7f2c8ebc6449c0`, and passed ZIP integrity validation (69,944 entries). The B6-specific browser rendering study inspected these exact paths:
 
-- Android rendering surface creation and ownership;
-- frame/readback mechanism and buffer format/stride/alpha semantics;
-- image/texture resource lifetime;
-- renderer lifecycle, resize, cancellation, and failure recovery;
-- Android API/ABI/native dependency and license closure;
-- exact classes, methods, call paths, and test fixtures supporting those behaviors.
+| RAIN-Research path | Observed responsibility / behavior |
+|---|---|
+| `Browser-Report/sources/videoplayer/videodownloader/downloader/activity/BrowserActivity.java` | Owns the browser Activity and delegates browser-tab/view behavior through its tab/controller state; `onPause` and `onResume` iterate tab controllers and invoke their WebView pause/resume paths. |
+| `Browser-Report/sources/defpackage/te5.java` | Subclasses Android `WebView`; its methods issue URL loads and browser-specific URL handling. It is not a custom rendering engine. |
+| `Browser-Report/sources/defpackage/qg3.java` | Creates the browser layout, inserts `te5` into `home_root`, installs `gg3` as WebChromeClient and `ug3` as WebViewClient, attaches download/touch listeners, configures WebSettings, and loads the page. |
+| `Browser-Report/sources/defpackage/ug3.java` | WebViewClient handles page lifecycle, navigation, request interception, HTTP/network errors, and renderer-process-gone callbacks. This overlaps B7 and is not a SINGTO-like pixel renderer. |
+| `Browser-Report/sources/defpackage/k70.java` | ServiceWorkerClient interception path; handles selected downloadable/resource patterns and delegates other requests. |
+| `Browser-Report/resources/AndroidManifest.xml` | Package `videoplayer.videodownloader.downloader`; minSdk 32, targetSdk 36; application hardware acceleration enabled. BrowserActivity is part of the app; ad SDK embedded browser activities are separate. |
+| `Browser-Report/sources/com/unity3d/ads/gl/EglCore.java`, `EglSurfaceBase.java`, `OffscreenSurface.java` | Unity Ads EGL context/pbuffer/offscreen surface helpers. They are SDK-owned and are not wired as the BrowserActivity WebView's rendering or readback path. |
 
-The B7 record in `09_STATUS.md §43.3` names `ug3.java`, `k70.java`, `qg3.java`, `te5.java`, and BrowserActivity for navigation/resource callback study. Those B7 observations are not sufficient evidence for the B6 rendering/readback study and are not represented as such here.
+The reference APK's ARM64 split contains Flutter, video/FFmpeg, telemetry, and SDK native libraries (including `libflutter.so`, `libapp.so`, `libavcodec.so`, `libavformat.so`, and `libunitycoherencenative.so`). No app-owned browser rasterizer library was identified in the inspected native library inventory. The base APK contains no `lib/` native-library entries.
+
+**Important boundary:** The RAIN-Research browser delegates page rasterization/compositing to the Android System WebView provider. The inspected app code does not expose the WebView compositor's pixel format, stride, alpha convention, frame buffer ownership, or a page-frame readback API. Those details belong to the platform WebView implementation and cannot be inferred from the wrapper. The EGL pbuffer classes belong to Unity Ads and must not be attributed to the browser engine.
+
+The earlier B7 observations for `ug3.java` and `k70.java` are now separated from this B6 rendering study: they describe WebView navigation/resource interception and ServiceWorker handling, while `te5.java` / `qg3.java` establish the actual renderer boundary used by the reference browser.
 
 ## 3. Reconstructed reference behavior and trade-offs
 
@@ -133,8 +142,10 @@ No decompiled code, assets, binaries, or dependencies from either reference arch
 ### Reference-side observations / limitations
 
 - The inspected SWGL source declares MPL-2.0 and the dependencies listed in §2.1. This is not a complete feature-filtered transitive dependency/license audit for all of WebRender/SWGL.
-- The exact packaged native libraries and notices inside the supplied Firefox archive were not re-extracted during this audit. The source-tag review must not be presented as a full APK provenance audit.
-- RAIN-Research B6 dependency/license/provenance and packaged ABI closure remain NOT VERIFIED because the archive bytes are unavailable.
+- Both supplied reference archives passed ZIP integrity checks and their recorded hashes matched. The Firefox APK and RAIN Research APK/split inventories were inspected. This is an inventory check, not a complete recursive license/provenance audit of every transitive native library.
+- RAIN-Research manifest and native split were inspected: minSdk 32 / targetSdk 36 / hardwareAccelerated=true; ARM64 split includes Flutter, FFmpeg/video, telemetry, and advertising SDK libraries. These libraries must not be mistaken for a custom browser rendering backend.
+- The RAIN-Research app's WebView wrapper does not reveal the platform provider's internal native dependencies, ABI closure, or license notices. The provider's own supply-chain review is outside the decompiled app wrapper.
+- The inspected Unity Ads EGL helpers are SDK-owned and are not evidence that the browser Activity renders through that EGL path.
 
 ## 6. Existing implementation validation evidence
 
