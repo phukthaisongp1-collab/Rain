@@ -57,7 +57,6 @@ import com.rain.browser.core.module.ModuleMessage
 import com.rain.browser.core.module.ModuleRequirements
 import com.rain.browser.core.module.ModuleRuntimeContext
 import com.rain.browser.core.module.ModuleUiContext
-import com.rain.browser.modules.browser.BrowserSearchProvider
 import com.rain.browser.engine.browserhost.BrowserHost
 import com.rain.browser.engine.browserhost.BrowserHostNavigationResult
 import com.rain.browser.engine.browserhost.BrowserNavigationPhase
