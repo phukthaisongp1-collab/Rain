@@ -74,19 +74,32 @@ class BrowserSitePermissionController {
                 BrowserSitePermissionDecision.BLOCK ->
                     BrowserSitePermissionResult(BrowserSitePermissionOutcome.BLOCKED)
                 BrowserSitePermissionDecision.ASK -> {
-                    val request = BrowserSitePermissionRequest(
-                        requestId = UUID.randomUUID().toString(),
-                        tabId = tabId,
-                        documentGeneration = documentGeneration,
-                        origin = origin,
-                        capability = capability
-                    )
-                    pendingRequests[request.requestId] = request
-                    publishPending()
-                    BrowserSitePermissionResult(
-                        BrowserSitePermissionOutcome.PROMPT_REQUIRED,
-                        request
-                    )
+                    val existing = pendingRequests.values.firstOrNull {
+                        it.tabId == tabId &&
+                            it.documentGeneration == documentGeneration &&
+                            it.origin == origin &&
+                            it.capability == capability
+                    }
+                    if (existing != null) {
+                        BrowserSitePermissionResult(
+                            BrowserSitePermissionOutcome.PROMPT_REQUIRED,
+                            existing
+                        )
+                    } else {
+                        val request = BrowserSitePermissionRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            tabId = tabId,
+                            documentGeneration = documentGeneration,
+                            origin = origin,
+                            capability = capability
+                        )
+                        pendingRequests[request.requestId] = request
+                        publishPending()
+                        BrowserSitePermissionResult(
+                            BrowserSitePermissionOutcome.PROMPT_REQUIRED,
+                            request
+                        )
+                    }
                 }
             }
         }
@@ -119,7 +132,11 @@ class BrowserSitePermissionController {
                 decisions.remove(key)
             } else {
                 decisions[key] = decision
+                pendingRequests.entries.removeAll {
+                    it.value.origin == origin && it.value.capability == capability
+                }
             }
+            publishPending()
         }
     }
 
