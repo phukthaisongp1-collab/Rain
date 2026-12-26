@@ -39,22 +39,30 @@ RAIN เป็นเจ้าของ HTML parsing/document construction, DOM t
 
 CPU Software Rasterizer v0 ใน PR #114 เป็น deterministic prototype/test backend สำหรับพิสูจน์ rasterization และ regression เท่านั้น ยังไม่ได้รับเลือกเป็น production backend. WebRender/SWGL หรือ backend อื่นยังเป็น candidate rendering backend ไม่ใช่สิ่งทดแทน RAIN-owned HTML/DOM/CSS/layout โดยอัตโนมัติ การเลือก production backend ต้องผ่านการวัด Android render/readback, pixel correctness, PFD transport, performance, license และ security พร้อม Owner acceptance ก่อนใช้จริง
 
-## 4. Reference Study Policy — Firefox ZIP + RAIN-Research-Full.zip
+## 4. Reference Study Policy — Firefox Browser + RAIN-Research Video Downloader
 
-แอปอ้างอิง 2 ชุดที่ Owner จัดเตรียมและผู้รับช่วงงานทุกคนต้องศึกษา คือ `Firefox-Research-Full.zip` (แพ็กเกจ `org.mozilla.firefox`) และ `RAIN-Research-Full.zip` (แพ็กเกจ `videoplayer.videodownloader.downloader`). ทั้งสองชุดเป็นแหล่งอ้างอิงหลักสำหรับ static inspection/decompiled-code study ไม่ใช่ original source repositories หรือ complete Kotlin/Gradle projects. Firefox ใช้ศึกษา Browser Engine/Web Platform/Architecture; RAIN-Research ใช้ศึกษาแอปตัวอย่างด้าน Browser, Engine integration, Media Detection, Downloader, Player และการเชื่อมต่อ:
+แหล่งอ้างอิง 2 ชุดที่ Owner จัดเตรียมมี **หน้าที่ศึกษาแยกกันอย่างชัดเจน** ดังนี้:
 
-**ข้อบังคับการรับช่วงงาน:** อ่านเอกสาร canonical ทั้ง 12 ไฟล์จาก `main` (Master Index และเอกสารเจ้าของเรื่อง 11 ไฟล์) และศึกษา archive ทั้งสองก่อนเริ่มงานทุกครั้ง เมื่อพบปัญหาหรือแก้ไข subsystem ต้องตรวจ implementation ของทั้งสองแอปในส่วนที่เกี่ยวข้องและทำ comparative analysis ก่อนเสนอวิธีแก้ หากข้อมูลจาก archive ไม่เพียงพอให้ระบุ `NOT VERIFIED` ห้ามสรุปแทนหลักฐาน
+- **`Firefox-Research-Full.zip` (`org.mozilla.firefox`) — แหล่งอ้างอิงหลักสำหรับ Browser:** ใช้ศึกษาการทำงานและสถาปัตยกรรม Browser เช่น Browser UI/state, address/navigation, tabs/session, page lifecycle, engine integration, process/IPC, networking, permissions, storage, Web Platform, rendering interfaces, security และ Android Browser integration เท่าที่ APK ที่ decompile เปิดเผยได้
+- **`RAIN-Research-Full.zip` (`videoplayer.videodownloader.downloader`) — แหล่งอ้างอิงหลักสำหรับการดาวน์โหลดวิดีโอ:** ใช้ศึกษาการตรวจจับ media/video, resource observation ที่เกี่ยวกับการหาแหล่งวิดีโอ, candidate metadata/grouping, candidate review/selection, download queue/transfer, background download, Player และการส่งต่องานระหว่างส่วนต่าง ๆ ของแอป
 
-1. ZIP inventory, checksum, version/commit provenance และ directory/module map
-2. Browser UI: homepage, address bar, tabs, menus, settings, history, bookmarks, private mode
-3. Navigation/page lifecycle, session restore และ error handling
-4. Architecture: process model, IPC, networking, permissions, storage และ security boundaries
-5. JavaScript runtime, event loop, DOM และ Web APIs
-6. HTML parser, CSS, layout, fonts, text, paint และ rendering pipeline
-7. Resource loading, caching, cookies, service workers และ storage behavior
-8. Media, accessibility, input, localization และ Android integration
-9. Test suites, compatibility strategy, crash/recovery, performance และ security tests
-10. Source/license notices, generated code, dependencies และ reuse disposition
+**ขอบเขตที่ห้ามสับสน:** `RAIN-Research-Full.zip` ไม่ใช่ตัวอย่างหลักสำหรับออกแบบหรือยืนยันการทำงานของ RAIN Browser และไม่ใช่ Browser Engine reference แม้ภายในแอปตัวอย่างจะมีหน้าจอ Browser หรือคลาส Android WebView อยู่ก็ตาม โค้ด WebView/Browser host เหล่านั้นให้ถือเป็นเพียงบริบทประกอบเพื่อเข้าใจว่าแอปดาวน์โหลดวิดีโอเชื่อมการตรวจจับสื่อกับหน้าเว็บอย่างไรเท่านั้น ห้ามใช้เป็นหลักฐานกำหนด Browser architecture, Browser behavior หรือ Engine implementation ของ RAIN; เรื่องเหล่านี้ให้ยึด Firefox archive และเอกสาร/implementation ของ RAIN เป็นหลัก
+
+ทั้งสอง ZIP เป็น APK-derived/decompiled material สำหรับ static inspection ไม่ใช่ original source repositories หรือ complete Kotlin/Gradle projects และไม่ใช่หลักฐาน runtime โดยตัวมันเอง
+
+**ข้อบังคับการรับช่วงงาน:** อ่านเอกสาร canonical ทั้ง 12 ไฟล์จาก `main` (Master Index และเอกสารเจ้าของเรื่อง 11 ไฟล์) ก่อนเริ่มงานทุกครั้ง จากนั้นเลือกศึกษา archive ตาม subsystem ที่กำลังทำ:
+- งาน Browser/Engine/Web Platform ให้ศึกษา Firefox archive เป็นหลัก; ตรวจ RAIN-Research เฉพาะเมื่อมีคำถามเรื่องจุดเชื่อมต่อ media/download ที่เกี่ยวข้องโดยตรง และห้ามนำ WebView ภายใน RAIN-Research มาเป็น Browser reference
+- งาน Media Detection/Video Downloader/Player handoff ให้ศึกษา RAIN-Research archive เป็นหลัก; ใช้ Firefox เฉพาะเมื่อมีประเด็น Android/platform หรือแนวคิดข้ามระบบที่เกี่ยวข้องจริง ไม่ใช่เพื่อแทนหลักฐานการดาวน์โหลดวิดีโอ
+- หากงานมี cross-module boundary ให้ตรวจเฉพาะส่วนที่เกี่ยวข้องของแต่ละ archive ตามหน้าที่ข้างต้น และระบุเหตุผลที่เลือกตรวจ
+
+หากข้อมูลจาก archive ไม่เพียงพอให้ระบุ `NOT VERIFIED` ห้ามสรุปแทนหลักฐาน
+
+1. ZIP inventory, checksum, version/commit provenance และ directory/module map ของ archive ที่เกี่ยวข้อง
+2. Firefox: Browser UI/state, navigation, tabs/session, engine/platform boundary และ Android Browser integration
+3. Firefox: process/IPC, networking, permissions, storage, security และ Web Platform/rendering interfaces
+4. RAIN-Research: media/video detection, resource observation, candidate metadata/grouping และ source lifecycle
+5. RAIN-Research: candidate review/selection, download queue/transfer, background work, Player และ handoff
+6. ทั้งสอง archive ตามความเกี่ยวข้อง: Android integration, error/recovery, performance/security evidence, notices/dependencies และ reuse disposition
 
 แต่ละ finding ต้องระบุ path/file หรือ subsystem, สิ่งที่ยืนยันได้, test/reference, ประโยชน์ต่อ RAIN, ข้อจำกัด และ disposition: STUDY ONLY / REIMPLEMENT / CANDIDATE FOR REVIEW / REJECTED / APPROVED FOR USE
 
@@ -134,7 +142,7 @@ Roadmap B0–B14 เป็นแผนผลิตภัณฑ์ร่วมข
 | Phase | ขอบเขตและผลส่งมอบ | Exit criteria |
 |---|---|---|
 | B0 — Product Direction & Baseline | ยืนยัน Browser + Downloader product goal, invariants, reference inputs, non-goals, dependency map และ detailed plan ของ B1 | Owner-confirmed scope; B1 study plan, inventory method และ evidence template พร้อม |
-| B1 — Dual Reference Study | ศึกษา Firefox ZIP และ RAIN-Research-Full.zip: Browser/Engine, Android integration, media detection, Downloader, Player, storage, tests และ security | Inventory/checksum/provenance, subsystem map, coverage matrix, source findings, unknowns, risks และ reuse disposition ครบทั้งสอง ZIP; B2 plan พร้อม |
+| B1 — Separated Reference Study | ศึกษา Firefox ZIP สำหรับ Browser/Engine/Web Platform และศึกษา RAIN-Research-Full.zip สำหรับ video/media detection, candidate selection, Downloader และ Player ตามหน้าที่แยกกันใน §4 | แยก inventory/checksum/provenance และ coverage matrix ตาม archive; findings, unknowns, risks, reuse disposition และ B2 plan พร้อม โดยไม่ใช้ RAIN-Research เป็น Browser reference |
 | B2 — Integrated System Architecture | ออกแบบ Browser Engine, Media Detection, Candidate model, Selection UI, Downloader queue/engines, Player handoff และ Core contracts/events; กำหนด ownership/security/data flow | Architecture/sequence/state diagrams, contracts, threat model, dependencies และ test strategy ผ่าน review; ไม่มี feature-to-feature direct dependency |
 | B3 — Engine & Android Runtime Foundation | วางรากฐาน INSEE JavaScript Engine, SINGTO Rendering Engine, Android host/renderer boundary, process/IPC และ resource lifecycle | Foundation build/link, host/runtime harness, Renderer process/IPC/PFD/Cancellation/resource-lifecycle tests และ Emulator validation ผ่านบน exact compatible heads; physical N4/N6/N9 cases ถูกบันทึกไว้ B14; unknowns/native risks ระบุชัด |
 | B4 — Web Platform Foundation | HTML tokenization/tree construction, DOM mutation/query/events, CSS parsing/selector/cascade, deterministic JS event-loop/Web API subset และ inert resource interfaces ตาม Declared Support Profile | Support Profile v2 ถูก implement ตามขอบเขต; HTML/DOM/CSS/scheduler/resource regression suites ผ่าน; unsupported behavior fail-closed/inert; B3 regression และ Android 16 Emulator validation ผ่าน |
@@ -217,7 +225,7 @@ Roadmap B0–B14 เป็นกรอบระดับหลักที่ก
 1. **B0 วางแผน B1:** B0 ต้องยืนยัน Product Direction, scope, constraints, non-goals และจัดทำ B1 detailed plan สำหรับการศึกษา Firefox ZIP และ RAIN-Research-Full.zip ก่อนปิด B0
 2. **B1 วางแผน B2:** ระหว่าง B1 ให้ใช้ผลการศึกษาและ comparative findings มาจัดทำ B2 architecture plan ก่อนปิด B1
 3. **B2–B13 ใช้กฎเดียวกัน:** แต่ละ B ต้องจัดทำ detailed plan ของ B ถัดไปเพียงหนึ่ง B โดยอิงผลลัพธ์, evidence, gaps, risks และ decisions ที่ยืนยันได้จากงานปัจจุบัน
-4. **Reference review เป็นขั้นตอนบังคับ:** ก่อนออกแบบหรือแก้ไข subsystem ใน B ปัจจุบัน ต้องตรวจ Firefox และ RAIN-Research ใน subsystem เดียวกัน ควบคู่กับเอกสาร canonical และ implementation ปัจจุบันของ RAIN; บันทึก path/file/class/method, behavior, lifecycle, error handling, security, tests, evidence limits และ disposition ของแต่ละ finding
+4. **Reference review เป็นขั้นตอนบังคับ:** ก่อนออกแบบหรือแก้ไข subsystem ใน B ปัจจุบัน ต้องตรวจ archive ที่ตรงกับหน้าที่ของ subsystem ตาม §4: Firefox สำหรับ Browser/Engine/Web Platform และ RAIN-Research สำหรับ Media Detection/Video Downloader/Player; ตรวจอีก archive เฉพาะเมื่อมี cross-module dependency ที่เกี่ยวข้องโดยตรง ไม่บังคับนำทั้งสองมาเทียบใน subsystem เดียวกัน บันทึก path/file/class/method, behavior, lifecycle, error handling, security, tests, evidence limits และ disposition ของแต่ละ finding
 5. **เลือกแนวทาง RAIN หลัง comparative review:** ต้องอธิบายเหตุผลที่เลือกหรือไม่เลือกแนวทางจาก reference; ห้ามคัดลอก decompiled code, assets, binaries หรือ dependencies และห้ามถือ static trace เป็น runtime proof
 6. **หลักฐานไม่ครบให้หยุดเฉพาะงานที่พึ่งหลักฐานนั้น:** ระบุ BLOCKED / NOT VERIFIED พร้อม archive/path หรือข้อมูลที่ขาด และแจ้ง Owner; ห้ามเดาหรือข้ามขั้นตอน
 7. **ห้ามเริ่ม B ถัดไปก่อนปิด B ปัจจุบัน:** B ปัจจุบันต้องผ่าน scope/acceptance, tests และ evidence พร้อมแผน B ถัดไปที่ตรวจสอบแล้ว จึงปิดได้และเริ่ม Phase ถัดไปได้
@@ -397,8 +405,7 @@ Core's registry should resolve a generic capability contract/provider, not a fea
 - opaque tab/page/navigation-generation references
 - observed timestamp and expiry
 - bounded `mediaKind` / capability classification
-- optional sanitized display metadata (title, MIME/container, duration, dimensions, size) only when actually observed
-- stable fingerprint that does not expose secret query parameters
+- optional sanitized display metadata (title, MIME/container, duration, dimensions, size) only when actually observed- stable fingerprint that does not expose secret query parameters
 
 The event must not contain source URL, Cookie, Authorization, Token, Referer, request headers, credentials, JavaScript objects or arbitrary response headers. Downloader owns the aggregate candidate view and deduplication; Browser retains the private mapping from `sourceHandle` to its authorized source context.
 
@@ -797,8 +804,7 @@ The following is a language-neutral logical schema. It is not Kotlin source and 
 **Closed enums proposed**
 - SourceStatus: ACTIVE, EXPIRED, STALE, REVALIDATION_REQUIRED, DENIED, UNSUPPORTED.
 - SourceOperation: INSPECT, OPEN, ENUMERATE_CHILDREN, REVALIDATE, RELEASE.
-- MediaKind: VIDEO, AUDIO, UNKNOWN. UNKNOWN is display-only and cannot bypass validation.
-- RangeSupport: NONE, SINGLE_RANGE, UNKNOWN.
+- MediaKind: VIDEO, AUDIO, UNKNOWN. UNKNOWN is display-only and cannot bypass validation.- RangeSupport: NONE, SINGLE_RANGE, UNKNOWN.
 - RetryDisposition: NEVER, AFTER_CONDITION, EXPLICIT_RETRY.
 - SourceErrorCode: the stable values in §16.19; unknown values are fatal to the current invocation and must not be coerced into success.
 
@@ -1197,7 +1203,6 @@ B5 implementation and closeout are complete within the profile below. B6 remains
 ### 24.8 B5 implemented profile, traceability and closeout evidence
 
 **Accepted source/test SHA:** `acd5d92d47e05d2359808f357b2b9592e2441b86`.
-
 #### Implemented behavior and explicit limits
 
 - B5 validates the bounded live B4 DOM, then copies the selected document subtree into a detached layout snapshot. Layout output does not retain mutable B4 DOM nodes.
@@ -1282,13 +1287,13 @@ Establish and validate the production SINGTO rendering architecture and native-r
 
 Reverse Engineering is the required engineering method for RAIN Browser and the dependent Browser/Downloader/Player/Offline/Media subsystems. The team studies the supplied reference applications to understand architecture and behavior, reconstructs their relevant design at the level supported by evidence, compares it with RAIN's current specifications and implementation, and then independently designs and implements RAIN-owned components.
 
-The goal is to reduce avoidable trial-and-error and discover proven boundaries, state machines, lifecycle patterns, rendering stages, resource policies, failure recovery and test strategies. It is **not** a directive to copy an application wholesale or to import decompiled implementation. Firefox is the principal Browser/Engine reference; RAIN-Research is the application-level reference for Android integration, media observation, Downloader, Player and cross-module workflows. Neither archive is a complete original source project.
+The goal is to reduce avoidable trial-and-error and discover proven boundaries, state machines, lifecycle patterns, rendering stages, resource policies, failure recovery and test strategies. It is **not** a directive to copy an application wholesale or to import decompiled implementation. Firefox is the principal and authoritative sample for Browser/Engine study. RAIN-Research is the sample for video/media detection, candidate selection, Downloader, background transfer and Player workflow. Any WebView/Browser host code inside RAIN-Research is incidental context for its video-download workflow, not a Browser reference. Neither archive is a complete original source project.
 
 ### 25.2 Mandatory study cycle in every Phase
 
 For each Phase B0–B14, the assigned work must include all applicable steps below:
 1. **Before design:** read the governing RAIN documents, Phase Spec and current implementation; identify the exact subsystem question to investigate.
-2. **Reference inspection:** inspect the corresponding subsystem in both `Firefox-Research-Full.zip` and `RAIN-Research-Full.zip`. Use archive inventory, decompiled paths, classes, methods, resources, manifest entries and native symbols as available. A reference may be marked NOT FOUND only after a documented search.
+2. **Reference inspection:** inspect the archive assigned to the subsystem by §4: Firefox for Browser/Engine/Web Platform; RAIN-Research for video/media detection, candidate selection, Downloader and Player. Inspect the other archive only for a directly relevant cross-module/platform question. Use archive inventory, decompiled paths, classes, methods, resources, manifest entries and native symbols as available. A reference may be marked NOT FOUND only after a documented search.
 3. **Behavior reconstruction:** map component ownership, inputs/outputs, state transitions, control/data flow, threads/processes, resource ownership, lifecycle, cancellation, error/recovery behavior, security checks and relevant tests.
 4. **Comparison:** compare each reference with the approved RAIN architecture and actual RAIN implementation. Record similarities, differences, gaps, risks, performance implications and evidence limitations.
 5. **RAIN design decision:** classify each finding as STUDY ONLY, REIMPLEMENT, CANDIDATE FOR REVIEW, REJECTED or APPROVED FOR USE (the last status requires the existing separate Owner/license gate). Explain why the chosen RAIN approach is appropriate; do not assume the reference is correct for Android or RAIN constraints.
@@ -1302,8 +1307,8 @@ A Phase cannot claim its required reference study is complete if a relevant arch
 
 | Phase | Firefox study focus | RAIN-Research study focus | Required comparative output |
 |---|---|---|---|
-| B0 — Product Direction & Baseline | Product boundaries, Firefox feature/engine decomposition, browser lifecycle and non-goals visible in the archive | App feature inventory, navigation, media/download/player boundaries and Android packaging | Baseline map, scope/non-goals, reference coverage plan and B1 study plan |
-| B1 — Dual Reference Study | Browser UI/state, engine adapter, tabs/session, process/IPC, networking, HTML/DOM/CSS/JS visibility, storage, permissions, rendering, tests and notices | Browser/WebView integration, tabs/navigation, media detection, candidate metadata/selection, queue/transfer, background work, storage and Player | Archive inventory/checksum, module maps, coverage matrix, traceable findings, unknowns, reuse disposition and source/license limits |
+| B0 — Product Direction & Baseline | Product boundaries, Firefox Browser/Engine decomposition, browser lifecycle and non-goals visible in the archive | App feature inventory focused on video/media detection, download and Player workflow; Android packaging | Baseline map, scope/non-goals, archive responsibility map, reference coverage plan and B1 study plan |
+| B1 — Dual Reference Study | Browser UI/state, engine adapter, tabs/session, process/IPC, networking, HTML/DOM/CSS/JS visibility, storage, permissions, rendering, tests and notices | Video/media detection, resource observation, candidate metadata/selection, download queue/transfer, background work, storage and Player; incidental WebView code is not Browser evidence | Separate archive inventories/checksums, Firefox Browser coverage, RAIN video-download coverage, traceable findings, unknowns, reuse disposition and source/license limits |
 | B2 — Integrated System Architecture | GeckoView/engine adapter boundary, browser state/store, process separation, permission/resource interfaces and subsystem ownership | App architecture, service/repository/worker boundaries, media-to-download flow, queue state and Player handoff | RAIN ownership map, component/sequence/state diagrams, contracts, threat model and rejected alternatives |
 | B3 — Engine & Android Runtime Foundation | Runtime/session lifecycle, process model, IPC, service binding, crash/restart, descriptor/resource ownership and Android integration exposed by the archive | Android service/process lifecycle, background execution, resource handling and recovery patterns where present | Host/Renderer/Engine boundary comparison, IPC/PFD lifecycle matrix, runtime harness cases and NOT VERIFIED register |
 | B4 — Web Platform Foundation | Available parser/DOM/CSS/JS adapter interfaces, Web APIs and platform boundaries; native implementation absent from APK must be marked NOT VERIFIED | WebView capabilities and integration boundaries; do not treat WebView behavior as an independent engine implementation | Supported-platform profile, parser/DOM/CSS/scheduler decisions, differential fixtures and explicit unsupported behavior |
@@ -1438,7 +1443,9 @@ Exact archive paths inspected:
 
 The decompiled Java layer exposes host/UI and typed browser-state boundaries, but not the complete native Gecko HTML/DOM/CSS/JavaScript/network implementation. It supports product decomposition and host-boundary study, not a claim that the complete engine has been reconstructed.
 
-### 26.4 RAIN-Research reference findings for B0
+### 26.4 RAIN-Research incidental WebView/app-shell observations for B0 — not Browser reference
+
+**Scope clarification:** The Owner-provided purpose of `RAIN-Research-Full.zip` is to study video downloading. The WebView and BrowserActivity observations below are retained only as incidental context showing how this video-downloader app hosts web content and connects page/resource callbacks to its media/download workflow. They are **not** a reference baseline for RAIN Browser architecture, Browser behavior or Engine implementation. Use `Firefox-Research-Full.zip` for those Browser questions.
 
 Exact archive paths inspected:
 
@@ -1476,7 +1483,7 @@ Exact archive paths inspected:
 - **RAIN comparison:** the approved RAIN plan assigns candidate aggregation/selection and transfer to Downloader, playback to Player and saved-page retention to Offline; Browser is not to own these.
 - **Decision:** STUDY ONLY for app-surface inventory; REIMPLEMENT only according to RAIN's approved ownership. No decompiled code, asset, binary or dependency is approved for reuse.
 
-**B0 conclusion from the two references:** Firefox provides a typed browser-state/host architecture and separate service declarations; RAIN-Research demonstrates a WebView-based application workflow with visible download and Player screens. Neither archive proves a complete production media-download pipeline or a standalone rendering engine. The references inform B0 decomposition and the B1 study plan; they do not replace RAIN's approved architecture.
+**B0 conclusion with separated reference roles:** Firefox provides the Browser/Engine behavior and architecture reference. RAIN-Research provides the video-download application workflow reference, including its incidental WebView host context, media/download surfaces and Player screens. RAIN-Research does not serve as Browser architecture evidence, and neither archive proves a complete production media-download pipeline or a standalone rendering engine. The references inform B0 decomposition and the B1 study plan; they do not replace RAIN's approved architecture.
 
 ### 26.5 Current RAIN main baseline and prototype disposition
 
@@ -1597,25 +1604,24 @@ RAIN's `Decompiled/sources/` and `Browser-Report/sources/` are alternate/duplica
 **Research artifacts and integrity limits**
 - Firefox archive includes `Class-Inventory.txt`, `Mozilla-Class-Inventory.txt`, `Mozilla-Package-Inventory.txt`, `RAIN-Relevant-Class-Inventory.txt`, `RAIN-Feature-Class-Inventory.txt`, APK metadata/permission/content inventories and `Resource-Inventory.txt`.
 - RAIN archive includes `Class-Inventory.txt`, `Core-Class-List.txt`, `Media-Class-Candidates.txt`, `BrowserActivity-Report.txt`, `ThemableBrowserActivity-Report.txt`, `Research-Reports/Media-References.txt` and `Research-Reports/Resource-Inventory.txt`. Its report README records 74 app Java files, 94 media-reference matches and 2,224 resource files.
-- Neither archive contains the original source repository, Gradle build project, full dependency lock/build closure or complete application test suite. No test source directory or app-owned test suite was found in either extracted source inventory. This means tests are **NOT AVAILABLE IN THESE ARCHIVES**, not that the original projects had no tests.
-- Firefox's earlier “358 JADX errors” figure remains **REPORTED / NOT INDEPENDENTLY VERIFIED** because the corresponding JADX log was not found in the supplied ZIP.
+- Neither archive contains the original source repository, Gradle build project, full dependency lock/build closure or complete application test suite. No test source directory or app-owned test suite was found in either extracted source inventory. This means tests are **NOT AVAILABLE IN THESE ARCHIVES**, not that the original projects had no tests.- Firefox's earlier “358 JADX errors” figure remains **REPORTED / NOT INDEPENDENTLY VERIFIED** because the corresponding JADX log was not found in the supplied ZIP.
 - Firefox contains third-party license metadata, `third_party_licenses` resources and individual `META-INF/*/LICENSE.txt` files. RAIN contains a smaller set of third-party license/notice files (including AndroidX and a Fyber third-party notice). Neither archive provides sufficient complete source/build provenance to approve importing app code or native libraries.
 
 ### 27.2 Required B1 coverage matrix
 
 Legend: **STATIC TRACED** = exact archive paths/classes were inspected; **PARTIAL / NATIVE LIMIT** = wrapper or binary metadata is visible but internal behavior is not reconstructable from this APK; **NOT VERIFIED** = no adequate evidence in the archive or runtime evidence is absent. The matrix is a coverage record, not a claim that the reference implementation is fully understood.
 
-| Required area | Firefox evidence and status | RAIN-Research evidence and status | RAIN design consequence |
+| Required area | Firefox Browser reference evidence/status | RAIN-Research video-download evidence/status | RAIN design consequence |
 |---|---|---|---|
-| Browser UI / app host | `org/mozilla/fenix/HomeActivity.java`, `browser/BrowserFragment.java`, `browser/toolbar/BrowserToolbar.java`; **STATIC TRACED** | `activity/BrowserActivity.java`, `activity/ThemableBrowserActivity.java`, `defpackage/qg3.java`; **STATIC TRACED** | Reimplement a RAIN-owned host and UI; no Firefox/Fenix UI or branding import. |
-| Browser state / tabs | `BrowserStore.java`, `BrowserState.java`, `TabSessionState.java`, reducers and tab actions; **STATIC TRACED** | `defpackage/y70.java` tab collection/pool, `qg3.java` per-tab view state; **STATIC TRACED** | Keep tab/session state Browser-owned; do not move it into Core. |
-| Session persistence | `SessionStorage.java`, `FileEngineSessionStateStorage.java`, `AutoSave.java`, `BrowserStateReader/Writer.java`; **STATIC TRACED** | WebView/tab state and activity saved-state references; persistent full browser-session model **PARTIAL / NOT VERIFIED** | Define RAIN's explicit regular/private session persistence and restore rules independently. |
-| Engine adapter / runtime | `GeckoEngine.java`, `GeckoEngineSession.java`, `GeckoRuntime.java`, `GeckoSession.java`; **STATIC TRACED at Java adapter/API layer** | `te5.java` is a subclass of Android `WebView`; `qg3.java` configures/hosts it; **STATIC TRACED** | Firefox adapter and WebView host are study-only patterns; neither is RAIN's final Engine. |
-| Process / IPC | Firefox manifest Gecko child-process Services and process names; `GeckoRuntime` / `GeckoSession` lifecycle APIs; **PARTIAL / NATIVE LIMIT** | WebView renderer process callback in `ug3.java`; Android WebView process internals are platform-owned; **PARTIAL** | Keep RAIN's explicit Host/Renderer/Engine ownership; do not copy Gecko process topology or assume WebView callbacks are equivalent to RAIN IPC. |
-| Networking / navigation | `RequestInterceptor.java`, `GeckoEngineSession.java` navigation delegates, `GeckoWebExecutor.java`; **STATIC TRACED at adapter layer** | `ug3.java` WebViewClient callbacks and request interception; `k70.java` ServiceWorkerClient; **STATIC TRACED with decompilation gaps** | Browser Host retains network authority. RAIN's observed header/cookie flow is rejected as a security model. |
-| HTML / DOM / CSS / layout | Native engine payload is in `libxul.so` and associated native libraries; Java wrapper does not expose full parser/DOM/CSS implementation; **PARTIAL / NATIVE LIMIT** | WebView delegates web platform implementation to Android System WebView; **NOT RAIN-owned engine internals** | No engine internals can be reconstructed from these Java decompilations; use RAIN's declared B4/B5 support profile and independent tests. |
-| JavaScript / Web APIs | GeckoView Java APIs and native `libxul.so` visible; SpiderMonkey internals and full Web API implementation are not present as source; **PARTIAL / NATIVE LIMIT** | WebView settings and JavaScript bridges are visible; JavaScript engine implementation is platform-owned; **PARTIAL** | No claim of JS/Web API parity; no global bridge pattern copied into RAIN. |
-| Rendering / compositor | `GeckoDisplay.java`, `GeckoSession.java` compositor/surface APIs and ARM64 `libxul.so`, `libEGL_angle.so`, `libGLESv2_angle.so`; **PARTIAL / NATIVE LIMIT** | WebView rendering surface; native Flutter/FFmpeg/player libraries; no app-owned browser renderer identified; **PARTIAL** | RAIN SINGTO remains independent; reference binary/backend reuse is rejected. |
+| Browser UI / app host | `org/mozilla/fenix/HomeActivity.java`, `browser/BrowserFragment.java`, `browser/toolbar/BrowserToolbar.java`; **STATIC TRACED — PRIMARY BROWSER REFERENCE** | **NOT A BROWSER REFERENCE.** `BrowserActivity`/WebView classes are incidental app-shell context only; excluded from Browser architecture comparison. | Use Firefox for Browser behavior/architecture study; implement RAIN-owned host/UI without importing Firefox/Fenix UI or branding. |
+| Browser state / tabs | `BrowserStore.java`, `BrowserState.java`, `TabSessionState.java`, reducers and tab actions; **STATIC TRACED — PRIMARY BROWSER REFERENCE** | WebView/tab classes exist but are incidental to the downloader app; **NOT USED AS BROWSER DESIGN EVIDENCE** | Keep tab/session state Browser-owned; use Firefox study plus RAIN's approved contracts/specs, not RAIN-Research tab implementation. |
+| Session persistence | `SessionStorage.java`, `FileEngineSessionStateStorage.java`, `AutoSave.java`, `BrowserStateReader/Writer.java`; **STATIC TRACED** | Persistent browser-session model is outside the archive's assigned video-download study scope; **NOT ASSESSED** | Define RAIN's explicit regular/private session persistence and restore rules independently. |
+| Engine adapter / runtime | `GeckoEngine.java`, `GeckoEngineSession.java`, `GeckoRuntime.java`, `GeckoSession.java`; **STATIC TRACED at Java adapter/API layer** | WebView implementation is incidental host context; **NOT A RAIN ENGINE REFERENCE** | Study Firefox's exposed adapter boundary; RAIN's final Engine remains independently owned. |
+| Process / IPC | Firefox manifest Gecko child-process Services and process names; `GeckoRuntime` / `GeckoSession` lifecycle APIs; **PARTIAL / NATIVE LIMIT** | WebView renderer callback is incidental app-host context; Android WebView internals are platform-owned; **NOT USED AS BROWSER IPC EVIDENCE** | Keep RAIN's explicit Host/Renderer/Engine ownership; do not equate WebView callbacks with RAIN IPC. |
+| Networking / navigation | `RequestInterceptor.java`, `GeckoEngineSession.java` navigation delegates, `GeckoWebExecutor.java`; **STATIC TRACED at adapter layer** | WebView callbacks exist but are not the assigned Browser reference; **NOT USED AS BROWSER NETWORKING EVIDENCE** | Browser Host retains network authority; use Firefox Browser study and RAIN's own security rules. |
+| HTML / DOM / CSS / layout | Native engine payload is in `libxul.so` and associated native libraries; Java wrapper does not expose full parser/DOM/CSS implementation; **PARTIAL / NATIVE LIMIT** | WebView delegates web platform implementation to Android System WebView; **NOT RAIN-owned engine internals; INCIDENTAL ONLY** | No engine internals can be reconstructed from either decompiled Java view; use RAIN's declared B4/B5 support profile and independent tests. |
+| JavaScript / Web APIs | GeckoView Java APIs and native `libxul.so` visible; SpiderMonkey internals and full Web API implementation are not present as source; **PARTIAL / NATIVE LIMIT** | WebView settings/bridges are incidental; JavaScript implementation is platform-owned; **NOT A RAIN JS ENGINE REFERENCE** | No claim of JS/Web API parity; no global bridge pattern copied into RAIN. |
+| Rendering / compositor | `GeckoDisplay.java`, `GeckoSession.java` compositor/surface APIs and ARM64 `libxul.so`, `libEGL_angle.so`, `libGLESv2_angle.so`; **PARTIAL / NATIVE LIMIT** | WebView surface and Flutter/FFmpeg/player libraries are incidental to the downloader app; **NOT BROWSER RENDERER EVIDENCE** | RAIN SINGTO remains independent; Firefox informs Browser study only at exposed API/boundary level; binary reuse is rejected. |
 | Storage / site permissions | `SessionStorage.java`, `FileEngineSessionStateStorage.java`, `GeckoSitePermissionsStorage.java`, `GeckoRuntime.getStorageController()`; **STATIC TRACED at integration layer** | WebView storage settings, MMKV/SQLite/FileDownloader references and file screens; full data schema/recovery **PARTIAL** | Define RAIN storage/privacy lifecycle separately; do not copy legacy storage or cookie behavior. |
 | Security / origin / credentials | Gecko permission delegates, tracking-protection state and site-permission storage visible; full native enforcement not source-verifiable; **PARTIAL** | `ug3.java`, `k70.java`, `c69.java`, `ht6.java` show request headers/Cookie entering candidate and request paths; **STATIC TRACED** | Reject raw Cookie/header propagation. No secrets in Core events, logs or Downloader payloads. |
 | Media observation / playback | `GeckoMediaSessionDelegate.java`, `MediaSessionFeature.java`, `GeckoMediaDelegate.java`; playback/session and recording permission only; general resource extraction **NOT VERIFIED** | `ug3.java`, `k70.java`, `kg3.java`, `ht6.java`, `c69.java`; candidate discovery and metadata path **STATIC TRACED** | Separate playback control from media resource observation; Browser only observes/provides safe provenance. |
@@ -1685,9 +1691,11 @@ Legend: **STATIC TRACED** = exact archive paths/classes were inspected; **PARTIA
 - **RAIN comparison:** RAIN's B4/B5 profile is a limited independent implementation; no parity claim is supported by this reference APK.
 - **Decision:** STUDY ONLY for exposed contracts; mark hidden internals NOT VERIFIED. No native backend selection or source reuse is authorized.
 
-### 27.4 Traceable RAIN-Research findings
+### 27.4 Traceable RAIN-Research video-download findings
 
-**RN-B1-01 — WebView host, configuration and JavaScript bridge surface**
+**Scope note:** This archive is the video-download application reference. The WebView/BrowserActivity observations in RN-B1-01 and RN-B1-02 below are retained as incidental context for understanding how the downloader app observes page resources and exposes download actions. They are not authoritative Browser/Engine findings and must not be used to design or validate RAIN Browser; use Firefox findings in §27.3 for Browser study.
+
+**RN-B1-01 — Incidental WebView host context, configuration and JavaScript bridge surface**
 - **Archive:** RAIN-Research-Full.zip; `videoplayer.videodownloader.downloader` 2.0.1; SHA-256 in §27.1.
 - **Paths:** `Decompiled/sources/defpackage/te5.java`, `qg3.java`, `Browser-Report/sources/videoplayer/videodownloader/downloader/activity/BrowserActivity.java`.
 - **Observed facts:** `te5` extends Android `WebView`; `qg3` constructs a tab view and attaches WebChromeClient, WebViewClient and DownloadListener. Main Browser settings enable JavaScript, DOM storage and database storage; set mixed-content mode to compatibility mode; allow content access while disabling file access; accept third-party cookies; and add three JavaScript interfaces. `BrowserActivity` owns the Activity lifecycle and tab host.
@@ -1696,7 +1704,7 @@ Legend: **STATIC TRACED** = exact archive paths/classes were inspected; **PARTIA
 - **RAIN comparison:** RAIN's B4 primitives and SINGTO prototype are RAIN-owned and should not inherit WebView as the final engine.
 - **Decision:** STUDY ONLY for Android host integration; REJECTED for its WebView configuration and global bridge model.
 
-**RN-B1-02 — Tabs, navigation and renderer failure**
+**RN-B1-02 — Incidental WebView tab/navigation callbacks and renderer-failure context**
 - **Paths:** `Decompiled/sources/defpackage/y70.java`, `qg3.java`, `ug3.java`; `Browser-Report/sources/.../BrowserActivity.java`.
 - **Observed facts:** `y70` maintains a tab collection and bounded WebView pool; its eviction path selects the oldest `qg3.K` timestamp, removes the tab and calls stop/pause/clear-history/remove-views/destroy on its WebView. `ug3` contains page-start/page-finish, navigation override, request interception, resource, load-error, HTTP-error and render-process-gone callbacks. `onRenderProcessGone` may report the event and return handled depending on a setting.
 - **Inference:** the sample's tabs are app-managed wrappers around WebView instances with an LRU-like eviction strategy.
@@ -1817,7 +1825,7 @@ B1 does not create a new architecture or alter Core. The existing B2 design in �
 | Archive filename, package/version, checksum and extraction inventory | PASS | §27.1 |
 | Nested APK/DEX/native/manifest inventory | PASS | §27.1 |
 | Firefox module/directory/subsystem map and required coverage | PASS with explicit native limits | §§27.2–27.3 |
-| RAIN-Research app/subsystem map and required coverage | PASS with explicit obfuscation/runtime limits | §§27.2, 27.4 |
+| RAIN-Research video-download app/subsystem map and required coverage | PASS with explicit obfuscation/runtime limits; incidental WebView context is not Browser acceptance evidence | §§27.2, 27.4 |
 | Exact paths/classes/methods/native symbols for material findings | PASS | §§27.3–27.4 |
 | Facts separated from inferences and hypotheses | PASS | §§27.3–27.4 |
 | Inputs/outputs, state/control flow, lifecycle, error and security observations | PASS to static evidence limits | §§27.3–27.4 |
