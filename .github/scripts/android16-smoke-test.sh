@@ -133,7 +133,7 @@ record "Android API level verified: $api_level"
 } | tee "$devices_file"
 
 instrumentation_filter=""
-if [[ "${GITHUB_HEAD_REF:-}" == "fix/b8-compose-host-revision" ]]; then
+if [[ "${GITHUB_HEAD_REF:-}" == "fix/b8-compose-host-revision" || "${GITHUB_REF_NAME:-}" == "fix/b8-compose-host-revision" ]]; then
   instrumentation_filter="com.rain.browser.modules.browser.BrowserProductUiAcceptanceTest#bookmarksCanBeAddedEditedAndRemovedThroughBrowserUi"
 elif [[ -n "${GITHUB_EVENT_PATH:-}" && -f "$GITHUB_EVENT_PATH" ]]; then
   instrumentation_filter="$(python3 - "$GITHUB_EVENT_PATH" <<'PY'
