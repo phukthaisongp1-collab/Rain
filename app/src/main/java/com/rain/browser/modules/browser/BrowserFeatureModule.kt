@@ -713,9 +713,11 @@ private fun BrowserScreen(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.browser_site_permissions)) },
             text = {
-                val permissionOrigin = currentUrl?.let {
-                    runCatching { BrowserSitePermissionController.normalizeOrigin(it) }.getOrNull()
-                }
+                val permissionOrigin = currentUrl
+                    .takeIf { activeSnapshot?.phase == BrowserNavigationPhase.COMMITTED }
+                    ?.let {
+                        runCatching { BrowserSitePermissionController.normalizeOrigin(it) }.getOrNull()
+                    }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(
