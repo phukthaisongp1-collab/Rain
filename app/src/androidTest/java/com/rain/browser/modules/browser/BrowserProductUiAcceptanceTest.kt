@@ -116,6 +116,9 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-permission-capability-1").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-permission-capability-2").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-permission-capability-3").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-allow-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-block-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-permission-reset-0").assertIsDisplayed()
 
         composeRule.onNodeWithTag("browser-close").performClick()
         composeRule.onNodeWithTag("browser-download").performClick()
@@ -129,6 +132,7 @@ class BrowserProductUiAcceptanceTest {
         composeRule.onNodeWithTag("browser-menu-bookmarks").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-menu-settings").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-menu-permissions").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-menu-download").assertIsDisplayed()
         composeRule.onNodeWithTag("browser-menu-settings").performClick()
         composeRule.onNodeWithTag("browser-settings-duckduckgo").performClick()
 
