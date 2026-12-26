@@ -1,5 +1,8 @@
 # RAIN Media Extractor — แผนงานและข้อกำหนดเบื้องต้น
 
+> **ทิศทางสถาปัตยกรรมปัจจุบัน:** RAIN ใช้ Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1; ข้อกำหนด Core Hub & Spoke ในเอกสารเดิมเป็น historical design และ SUPERSEDED เมื่อขัดแย้งกับคำตัดสินล่าสุด โดย security, license/provenance และ quality gates ยังคงมีผล
+
+
 **สถานะ:** PROPOSED / ยังไม่อนุมัติเริ่ม Implementation  
 **ประเภทเอกสาร:** แผนงานโมดูลในอนาคต  
 **ลำดับงาน:** หลัง B3 ผ่าน Acceptance Gate และได้รับการจัดลำดับงานจาก Owner  
@@ -20,14 +23,14 @@
 - เลือก Extractor/Adapter ที่เหมาะสมกับแหล่งข้อมูล
 - แปลงผลลัพธ์เป็นข้อมูล Media Candidate ในรูปแบบกลาง
 - รายงานชนิดสื่อ รูปแบบสตรีม คุณภาพ และข้อมูล track เฉพาะที่ตรวจพบจริง
-- ส่งผลลัพธ์ผ่าน Core Contract ให้โมดูลที่ได้รับอนุญาตนำไปใช้
+- ส่งผลลัพธ์ผ่าน Browser-owned internal interface ให้ความสามารถที่ได้รับอนุญาตนำไปใช้
 - จัดการข้อผิดพลาด แหล่งข้อมูลที่หมดอายุ และรูปแบบที่ไม่รองรับอย่างชัดเจน
 
 โมดูลนี้ **ไม่** ทำหน้าที่เล่นสื่อ, ดาวน์โหลดไฟล์, จัดเก็บ Offline, แสดง UI ของ Player หรือเป็นเจ้าของ Browser session
 
 ## 3. ความสัมพันธ์กับโมดูลอื่น
 
-- **Core:** เป็นช่องทาง Contract/Event ระหว่างโมดูลเท่านั้น Core ไม่รู้จักรายชื่อ Extractor ภายในและไม่เก็บตรรกะเฉพาะเว็บไซต์
+- **Browser:** เป็นเจ้าของ page/resource context และเป็นจุดประสานการเรียก Media Extractor ผ่าน interface ภายในที่จำกัดสิทธิ์
 - **Browser:** อาจส่งข้อมูลอ้างอิงหน้า/Media Source ที่จำเป็นผ่าน Contract ที่กำหนดและผ่านนโยบายความปลอดภัย
 - **Player:** เป็นเจ้าของ Playback Session และเลือกเริ่มเล่นจาก Candidate ที่ผ่านการตรวจสอบ
 - **Downloader:** เป็นเจ้าของ Transfer Task; รับคำขอเฉพาะเมื่อแหล่งข้อมูลและการกระทำนั้นได้รับอนุญาต
@@ -71,13 +74,13 @@
 
 ### 5.3 Adapter ของ RAIN
 
-ควรออกแบบ Adapter Contract ให้ไม่ผูกกับไลบรารีใด เพื่อให้เปลี่ยนหรือถอด Implementation ได้โดยไม่กระทบ Player และ Core
+ควรออกแบบ Adapter Contract ให้ไม่ผูกกับไลบรารีใด เพื่อให้เปลี่ยนหรือถอด Implementation ได้โดยไม่กระทบ Browser และ Player
 
 ## 6. Security และข้อจำกัด
 
 - ห้าม bypass DRM, Paywall, Authentication หรือ Access Control
 - ห้ามดึงหรือส่งต่อสื่อที่ผู้ใช้ไม่มีสิทธิ์เข้าถึง
-- ห้ามส่ง Cookie, Authorization, Token, Referer หรือ Raw Request Headers ผ่าน Core Events/Contracts
+- ห้ามส่ง Cookie, Authorization, Token, Referer หรือ Raw Request Headers ผ่าน interface ภายในที่ได้รับอนุญาต
 - ข้อมูล Session หรือ Header ที่จำเป็นตามนโยบายต้องถูกจำกัดอยู่ในขอบเขตที่ได้รับอนุญาตและไม่ถูกเขียนลง Log
 - ห้ามบันทึก URL ที่มี Credential/Token ลง UI, Log, Notification หรือชื่อไฟล์
 - Candidate ต้องระบุ Source Provenance และผลการตรวจสอบ
@@ -86,7 +89,7 @@
 
 ## 7. Contract ระหว่างโมดูล (แนวคิด)
 
-Core Contract ในอนาคตอาจมีข้อมูลเชิงโครงสร้าง เช่น:
+Browser-owned internal interface ในอนาคตอาจมีข้อมูลเชิงโครงสร้าง เช่น:
 
 - Request ID และ Source Reference
 - Media Candidate ID
@@ -123,14 +126,14 @@ CI Pass เพียงอย่างเดียวไม่ถือเป็
 5. จัดทำ Detailed Spec ของ Contract, Adapter Lifecycle, Security และ Test Matrix
 6. จึงเริ่ม Implementation หลังได้รับอนุมัติ Spec
 
-**เอกสารนี้ไม่อนุมัติ** การแก้ Core, Player, Downloader, Browser, Dependency, Release Workflow หรือการเพิ่มโค้ดใด ๆ ในทันที และไม่เปลี่ยนลำดับงาน B3/B4 ที่กำลังดำเนินอยู่
+**เอกสารนี้ไม่อนุมัติ** การแก้ Player, Downloader, Browser, Dependency, Release Workflow หรือการเพิ่มโค้ดใด ๆ ในทันที และไม่เปลี่ยนลำดับงาน B3/B4 ที่กำลังดำเนินอยู่
 
 ## 10. การตัดสินใจที่ยังเปิดอยู่
 
 - ชื่อสุดท้ายของโมดูลและ Package
 - แหล่งข้อมูล/เว็บไซต์ที่จะรองรับในรุ่นแรก
 - การเลือกใช้ NewPipe Extractor, yt-dlp หรือ RAIN-owned adapters
-- รูปแบบ Core Contract และการส่ง Source Reference
+- รูปแบบ Browser-owned interface และการส่ง Source Reference
 - นโยบาย Refresh/Session ที่สอดคล้องกับ Security
 - ขอบเขตการเชื่อมต่อกับ Player และ Downloader
 - Acceptance Matrix และอุปกรณ์ทดสอบ
