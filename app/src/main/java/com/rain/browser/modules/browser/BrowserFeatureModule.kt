@@ -571,6 +571,10 @@ private fun BrowserScreen(
                     ) { Text(stringResource(R.string.browser_history)) }
                     TextButton(onClick = { dialog = BrowserDialog.BOOKMARKS }, modifier = Modifier.testTag("browser-menu-bookmarks")) { Text(stringResource(R.string.browser_bookmarks)) }
                     TextButton(onClick = { dialog = BrowserDialog.SETTINGS }, modifier = Modifier.testTag("browser-menu-settings")) { Text(stringResource(R.string.browser_settings)) }
+                    TextButton(
+                        onClick = { dialog = BrowserDialog.DOWNLOAD },
+                        modifier = Modifier.testTag("browser-menu-download"),
+                    ) { Text(stringResource(R.string.browser_download)) }
                     TextButton(onClick = { dialog = BrowserDialog.PERMISSIONS }, modifier = Modifier.testTag("browser-menu-permissions")) { Text(stringResource(R.string.browser_site_permissions)) }
                 }
             },
