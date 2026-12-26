@@ -316,19 +316,36 @@ private fun BrowserScreen(
                                 currentUrl = snapshot.currentUrl
                                 address = snapshot.currentUrl.orEmpty()
                             }
+                            if (activeTabId == tabId) loading = true
                             scope.launch {
                                 val result = host.reload(tabId)
                                 applyNavigationResult(
                                     result, tabId, activeTabId,
                                     { currentUrl = it }, { pageText = it }, { status = it },
                                 )
+                                if (activeTabId == tabId) {
+                                    loading = false
+                                    currentUrl?.let { address = it }
+                                }
                                 persistCurrentTabNavigation(tabId)
                                 persistSession()
                             }
                         }.onFailure {
-                            if (index == restored.lastIndex) status = "Unable to restore saved tab"
+                            host.closeTab(tabId)
+                            tabs.remove(tabId)
+                            if (activeTabId == tabId) {
+                                activeTabId = tabs.lastOrNull()
+                                val snapshot = activeTabId?.let(host::navigationState)
+                                currentUrl = snapshot?.currentUrl
+                                address = currentUrl.orEmpty()
+                            }
+                            status = "Unable to restore saved tab"
+                            if (tabs.isEmpty()) createTab()
+                            persistSession()
                         }
                     }
+                }.onFailure {
+                    status = "Unable to create restored tab"
                 }
             }
         }
@@ -378,12 +395,21 @@ private fun BrowserScreen(
                 Button(
                     onClick = {
                         val tabId = activeTabId ?: return@Button
-                        if (loading) host.stop(tabId) else scope.launch {
-                            val result = host.reload(tabId)
-                            applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
-                            persistSession()
+                        if (loading) {
+                            host.stop(tabId)
+                            loading = false
+                        } else {
+                            loading = true
+                            scope.launch {
+                                val result = host.reload(tabId)
+                                applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
+                                if (activeTabId == tabId) {
+                                    loading = false
+                                    currentUrl?.let { address = it }
+                                }
+                                persistSession()
+                            }
                         }
-                        loading = false
                     },
                     enabled = activeTabId != null,
                     modifier = Modifier.testTag("browser-reload"),
@@ -391,10 +417,14 @@ private fun BrowserScreen(
                 Button(
                     onClick = {
                         val tabId = activeTabId ?: return@Button
+                        loading = true
                         scope.launch {
                             val result = host.goBack(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
-                            currentUrl?.let { address = it }
+                            if (activeTabId == tabId) {
+                                loading = false
+                                currentUrl?.let { address = it }
+                            }
                             persistCurrentTabNavigation(tabId)
                             persistSession()
                         }
@@ -405,10 +435,14 @@ private fun BrowserScreen(
                 Button(
                     onClick = {
                         val tabId = activeTabId ?: return@Button
+                        loading = true
                         scope.launch {
                             val result = host.goForward(tabId)
                             applyNavigationResult(result, tabId, activeTabId, { currentUrl = it }, { pageText = it }, { status = it })
-                            currentUrl?.let { address = it }
+                            if (activeTabId == tabId) {
+                                loading = false
+                                currentUrl?.let { address = it }
+                            }
                             persistCurrentTabNavigation(tabId)
                             persistSession()
                         }
