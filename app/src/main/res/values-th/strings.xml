@@ -11,4 +11,33 @@
     <string name="module_entry_point_title">จุดเข้าโมดูล</string>
     <string name="module_navigation_back">กลับหน้าหลัก</string>
     <string name="permission_rationale_generic">แอปต้องใช้สิทธิ์นี้เพื่อให้บริการความสามารถที่คุณร้องขอ</string>
+
+    <string name="browser_module_name">เบราว์เซอร์</string>
+    <string name="browser_open">เปิดเบราว์เซอร์</string>
+    <string name="browser_unknown_entry">ไม่พบหน้าที่ร้องขอ</string>
+    <string name="browser_host_unavailable">Browser Host ยังไม่พร้อมใช้งาน</string>
+    <string name="browser_title">RAIN Browser</string>
+    <string name="browser_address_search">ค้นหาหรือป้อนที่อยู่เว็บไซต์</string>
+    <string name="browser_go">ไป</string>
+    <string name="browser_reload">โหลดใหม่</string>
+    <string name="browser_stop">หยุด</string>
+    <string name="browser_back">ย้อนกลับ</string>
+    <string name="browser_forward">ถัดไป</string>
+    <string name="browser_new_tab">แท็บใหม่</string>
+    <string name="browser_bookmark">บันทึกบุ๊กมาร์ก</string>
+    <string name="browser_menu">เมนู</string>
+    <string name="browser_download">ดาวน์โหลด</string>
+    <string name="browser_tab_label">แท็บ %1$d</string>
+    <string name="browser_loading">กำลังโหลด…</string>
+    <string name="browser_homepage">หน้าแรก</string>
+    <string name="browser_homepage_hint">ป้อนคำค้นหาหรือที่อยู่เว็บไซต์ด้านบนเพื่อเริ่มต้น</string>
+    <string name="browser_history">ประวัติ</string>
+    <string name="browser_bookmarks">บุ๊กมาร์ก</string>
+    <string name="browser_settings">การตั้งค่า</string>
+    <string name="browser_site_permissions">สิทธิ์ของเว็บไซต์</string>
+    <string name="browser_search_provider">เครื่องมือค้นหาเริ่มต้น</string>
+    <string name="browser_google_default">Google (ค่าเริ่มต้น)</string>
+    <string name="browser_permissions_denied">สิทธิ์ตำแหน่งที่ตั้ง กล้อง และไมโครโฟนถูกปฏิเสธในโปรไฟล์ปัจจุบัน ความสามารถเหล่านี้ยังไม่เปิดให้เว็บไซต์ใช้งาน</string>
+    <string name="browser_download_unavailable">จุดเชื่อมต่อ Downloader จะแสดงเมื่อโมดูล Downloader พร้อมใช้งาน การกดปุ่มนี้ยังไม่เริ่มการดาวน์โหลด</string>
+    <string name="browser_close">ปิด</string>
 </resources>
