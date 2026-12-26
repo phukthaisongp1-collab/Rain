@@ -164,7 +164,7 @@ private fun BrowserScreen(
         val records = regularTabs.mapNotNull { id ->
             host.navigationState(id)?.let(::encodeSessionRecord)
         }
-        val activeRegularIndex = regularTabs.indexOf(activeTabId)
+        val activeRegularIndex = activeTabId?.let(regularTabs::indexOf) ?: -1
         scope.launch {
             moduleContext.dataStore.put(SESSION_KEY, encodeItems(records))
             moduleContext.dataStore.put(SESSION_ACTIVE_KEY, activeRegularIndex.toString())
