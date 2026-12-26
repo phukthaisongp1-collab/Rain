@@ -1,5 +1,7 @@
 # SINGTO v0 — CPU Software Rasterizer
 
+> **Document status — historical-evidence:** รายงานนี้เป็นหลักฐาน implementation/test ของ SINGTO ในสถาปัตยกรรมก่อน Reboot; ใช้ประกอบ Engine inventory และ selective-recovery audit เท่านั้น ไม่ใช่การอนุมัติ reuse หรือ integration.
+
 **Implementation branch:** `feature/browser-b3-singto-cpu-rasterizer`  
 **Base:** `feature/browser-b3-renderer-ipc`  
 **Status:** CPU rasterizer v0, bounded display-list Messenger request/response, and PFD frame readback through the isolated Renderer service are implemented. CI Run `49118478793` passed on tested code SHA `bb6a4e204490d2e31b72e6f61e4c0e2945233c27`: 14 JVM tests and 5 Android 16 emulator instrumentation tests passed with zero failures/errors/skips. Physical-device N6 acceptance remains open.  
