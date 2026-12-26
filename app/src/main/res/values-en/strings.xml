@@ -74,4 +74,6 @@
     <string name="browser_origin_none">No active website</string>
     <string name="browser_origin_secure">Secure connection · %1$s</string>
     <string name="browser_origin_insecure">Not secure · %1$s</string>
+    <string name="browser_permission_prompt_title">Website permission request</string>
+    <string name="browser_permission_prompt">Allow %1$s for %2$s?</string>
 </resources>
