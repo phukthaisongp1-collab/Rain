@@ -295,15 +295,21 @@ class BrowserNetworkClientTest {
     fun coroutineCancellationIsPropagatedAndCancelsUnderlyingNetworkCall() = runBlocking {
         val requestEntered = CountDownLatch(1)
         val releaseInterceptor = CountDownLatch(1)
+        val cancellationObserved = CountDownLatch(1)
         val underlyingCallCancelled = AtomicBoolean(false)
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 requestEntered.countDown()
-                if (!releaseInterceptor.await(3, TimeUnit.SECONDS)) {
-                    throw IOException("test interceptor timed out")
+                while (!releaseInterceptor.await(10, TimeUnit.MILLISECONDS)) {
+                    if (chain.call().isCanceled()) {
+                        underlyingCallCancelled.set(true)
+                        cancellationObserved.countDown()
+                        throw IOException("call cancelled")
+                    }
                 }
                 if (chain.call().isCanceled()) {
                     underlyingCallCancelled.set(true)
+                    cancellationObserved.countDown()
                     throw IOException("call cancelled")
                 }
                 response(chain.request(), 200, "OK", null, "unexpected response")
@@ -317,6 +323,10 @@ class BrowserNetworkClientTest {
 
         assertTrue(requestEntered.await(2, TimeUnit.SECONDS))
         pending.cancel()
+        assertTrue(
+            "Cancelling the coroutine must cancel the in-flight OkHttp call",
+            cancellationObserved.await(2, TimeUnit.SECONDS),
+        )
         releaseInterceptor.countDown()
 
         val failure = withTimeout(2_000) {
