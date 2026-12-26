@@ -2,8 +2,6 @@
 
 > **Product direction:** RAIN เป็น Android Web Browser แบบ Browser-Centric โดยใช้ Firefox เป็นแหล่ง Reverse Engineering หลัก ดูคำตัดสินล่าสุดที่ 02_DECISIONS.md §9.1
 
-> **Product direction:** RAIN เป็น Android Web Browser แบบ Browser-Centric โดยใช้ Firefox เป็นแหล่ง Reverse Engineering หลัก ดูคำตัดสินล่าสุดที่ 02_DECISIONS.md §9.1
-
 **สถานะเอกสาร:** ฉบับหลักสำหรับใช้งานบน `main`  
 **ข้อมูลอ้างอิง ณ:** 22 ธันวาคม 2026  
 **Repository:** phukthaisongp1-collab/Rain  
@@ -56,7 +54,7 @@
 
 - `01_PROJECT.md` อธิบายเป้าหมายและขอบเขตผลิตภัณฑ์
 - `02_DECISIONS.md` เป็น authority ของคำตัดสินและข้อห้าม รวมถึงกฎเอกสาร MAIN ONLY
-- `03_CORE.md` ถึง `08_RELEASE_SECURITY.md` เป็นข้อกำหนดรายระบบ
+- `04_BROWSER.md` ถึง `08_RELEASE_SECURITY.md` เป็นข้อกำหนดรายระบบ
 - `09_STATUS.md` แสดงสถานะล่าสุดที่ตรวจสอบได้
 - `10_QUALITY.md` กำหนด test gates และหลักฐานที่ต้องใช้ปิดงาน
 - กฎการลดจำนวน CI Run โดยไม่ลดมาตรฐานอยู่ใน `10_QUALITY.md` §15.1; ใช้การรวมชุดงาน/Commit และการนำผลตรวจเดิมที่ยังใช้ได้กลับมาอ้างอิง โดยคง Workflow triggers และ Quality Gates เดิม
