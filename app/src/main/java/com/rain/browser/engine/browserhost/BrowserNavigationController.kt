@@ -133,6 +133,11 @@ class BrowserNavigationController {
                 }
                 tab.history += finalUrl
                 tab.historyIndex = tab.history.lastIndex
+                if (tab.history.size > MAX_HISTORY_ENTRIES) {
+                    val overflow = tab.history.size - MAX_HISTORY_ENTRIES
+                    repeat(overflow) { tab.history.removeAt(0) }
+                    tab.historyIndex = (tab.historyIndex - overflow).coerceAtLeast(0)
+                }
             }
         }
 
