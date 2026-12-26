@@ -71,6 +71,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -1134,24 +1135,34 @@ private suspend fun navigateInTab(
     searchProvider: String,
     onResult: (String?, String, String) -> Unit,
 ) {
-    val target = normalizeAddress(input, searchProvider)
-    runCatching { host.navigate(tabId, target) }
-        .onSuccess { result ->
-            when (result) {
-                is BrowserHostNavigationResult.Loaded -> onResult(
-                    result.snapshot.currentUrl,
-                    result.document.body?.textContent.orEmpty(),
-                    "",
-                )
-                is BrowserHostNavigationResult.Failed -> onResult(
-                    result.snapshot.currentUrl,
-                    "",
-                    result.failure.name,
-                )
-                is BrowserHostNavigationResult.Stale -> onResult(null, "", "Navigation was superseded")
-            }
+    val target = try {
+        normalizeAddress(input, searchProvider)
+    } catch (error: IllegalArgumentException) {
+        onResult(null, "", error.message ?: "Invalid address")
+        return
+    }
+
+    try {
+        when (val result = host.navigate(tabId, target)) {
+            is BrowserHostNavigationResult.Loaded -> onResult(
+                result.snapshot.currentUrl,
+                result.document.body?.textContent.orEmpty(),
+                "",
+            )
+            is BrowserHostNavigationResult.Failed -> onResult(
+                result.snapshot.currentUrl,
+                "",
+                result.failure.name,
+            )
+            is BrowserHostNavigationResult.Stale -> onResult(
+                null, "", "Navigation was superseded"
+            )
         }
-        .onFailure { onResult(null, "", it.message ?: "Navigation failed") }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        onResult(null, "", error.message ?: "Navigation failed")
+    }
 }
 
 private suspend fun applyNavigationResult(
