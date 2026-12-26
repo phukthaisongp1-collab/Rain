@@ -15,6 +15,7 @@ import com.rain.browser.core.home.ModuleDestination
 import com.rain.browser.core.home.ModuleEntryPointHost
 import com.rain.browser.core.home.ModuleEntryPointScreen
 import com.rain.browser.core.home.ModuleHomeScreen
+import com.rain.browser.modules.browser.BrowserFeatureModule
 import com.rain.browser.core.message.ModuleMessageBus
 import com.rain.browser.core.module.ModuleRegistry
 import com.rain.browser.services.storage.database.ModuleDataService
@@ -41,13 +42,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val initialRegistrations = moduleRegistry.all()
+        val browserRegistration = moduleRegistry.get(BrowserFeatureModule.MODULE_ID)
+        val initialDestination = browserRegistration
+            ?.takeIf { it.module.entryPoints.isNotEmpty() && moduleRegistry.start(it.moduleId) }
+            ?.let { ModuleDestination(it.moduleId, it.module.entryPoints.first()) }
 
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    var registrations by remember { mutableStateOf(initialRegistrations) }
-                    var destination by remember { mutableStateOf<ModuleDestination?>(null) }
+                    var registrations by remember { mutableStateOf(moduleRegistry.all()) }
+                    var destination by remember { mutableStateOf(initialDestination) }
 
                     val selectedDestination = destination
                     if (selectedDestination == null) {
