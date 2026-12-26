@@ -2,6 +2,8 @@
 
 > **Product direction:** RAIN เป็น Android Web Browser แบบ Browser-Centric โดยใช้ Firefox เป็นแหล่ง Reverse Engineering หลัก ดูคำตัดสินล่าสุดที่ 02_DECISIONS.md §9.1
 
+> **Product direction:** RAIN เป็น Android Web Browser แบบ Browser-Centric โดยใช้ Firefox เป็นแหล่ง Reverse Engineering หลัก ดูคำตัดสินล่าสุดที่ 02_DECISIONS.md §9.1
+
 **สถานะเอกสาร:** ฉบับหลักสำหรับใช้งานบน `main`  
 **ข้อมูลอ้างอิง ณ:** 22 ธันวาคม 2026  
 **Repository:** phukthaisongp1-collab/Rain  
