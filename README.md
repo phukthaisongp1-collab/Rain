@@ -1,6 +1,6 @@
 # RAIN
 
-> **Document status — current:** เอกสารโครงการฉบับปัจจุบันอ้างอิง Browser-Centric Reboot ตาม `docs/RAIN_PROJECT/02_DECISIONS.md` §9.1; เอกสารสถาปัตยกรรมและแผนก่อน Reboot ใช้เป็นหลักฐานย้อนหลังเท่านั้น จนกว่า Reboot Architecture/Work Plan จะได้รับอนุมัติ.
+> **Document status — current:** เอกสารโครงการปัจจุบันอ้างอิง Browser-Centric Reboot ตาม `docs/RAIN_PROJECT/02_DECISIONS.md` §9.1; เอกสารก่อน Reboot เป็นหลักฐานย้อนหลังจนกว่า Reboot Architecture/Work Plan จะได้รับอนุมัติ.
 
 ## เอกสารโครงการ
 
