@@ -270,13 +270,13 @@ class BrowserHost internal constructor(
         decision: BrowserSitePermissionDecision
     ): BrowserSitePermissionRequest? {
         checkOpen()
-        return sitePermissionController.decide(requestId, decision)?.also { request ->
-            val current = navigationController.get(request.tabId)
-            if (current == null || current.documentGeneration != request.documentGeneration) {
-                sitePermissionController.revoke(request.origin, request.capability)
-                return null
-            }
+        val request = sitePermissionController.decide(requestId, decision) ?: return null
+        val current = navigationController.get(request.tabId)
+        if (current == null || current.documentGeneration != request.documentGeneration) {
+            sitePermissionController.revoke(request.origin, request.capability)
+            return null
         }
+        return request
     }
 
     fun setSitePermissionDecision(
