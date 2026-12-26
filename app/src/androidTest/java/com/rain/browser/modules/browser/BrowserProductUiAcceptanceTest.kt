@@ -41,6 +41,7 @@ class BrowserProductUiAcceptanceTest {
 
     @Before
     fun installHermeticBrowserHost() {
+        BrowserFeatureModule.clearPersistedDataForNextTest = true
         BrowserFeatureModule.hostFactoryForTests = { context -> createHermeticBrowserHost(context) }
         assertTrue(
             "Browser module must stop before installing the test transport",
@@ -58,6 +59,7 @@ class BrowserProductUiAcceptanceTest {
 
     @After
     fun removeHermeticBrowserHost() {
+        BrowserFeatureModule.clearPersistedDataForNextTest = false
         BrowserFeatureModule.hostFactoryForTests = null
     }
 
