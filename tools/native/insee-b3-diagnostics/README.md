@@ -1,5 +1,7 @@
 # INSEE B3 Runtime Diagnostics
 
+> **Document status — historical-tool:** README นี้อธิบาย diagnostic harness ของ B3 ก่อน Reboot. ใช้เป็นเอกสารประกอบการตรวจสอบเครื่องมือเดิมเท่านั้น; ไม่ใช่การเลือก JavaScript Engine หรืออนุมัติการนำ binary/source เข้า production.
+
 This is a RAIN-owned diagnostic harness for the pinned Mozilla SpiderMonkey JSAPI. Mozilla source is checked out only into the ephemeral GitHub Actions workspace at revision 931381b1133c7a436c9a9c63fb8d6fd100f65b51; it is never committed to this repository.
 
 ## Diagnostic question
