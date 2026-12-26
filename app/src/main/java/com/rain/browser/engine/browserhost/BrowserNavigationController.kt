@@ -62,6 +62,29 @@ class BrowserNavigationController {
         begin(tab(tabId), url, historyIndex = null, replaceCurrent = false)
 
     @Synchronized
+    fun restoreHistory(tabId: String, history: List<String>, historyIndex: Int): BrowserNavigationSnapshot {
+        val tab = tab(tabId)
+        require(history.size <= MAX_HISTORY_ENTRIES) { "Restored history exceeds the limit" }
+        require(history.isNotEmpty() && historyIndex in history.indices) {
+            "Restored history index is invalid"
+        }
+        val validated = history.map { url ->
+            BrowserNetworkPolicy.parseAndValidateUrl(url).getOrThrow().toString()
+        }
+        tab.history.clear()
+        tab.history.addAll(validated)
+        tab.historyIndex = historyIndex
+        tab.currentUrl = validated[historyIndex]
+        tab.pendingUrl = null
+        tab.pendingHistoryIndex = null
+        tab.replaceCurrentOnCommit = false
+        tab.phase = BrowserNavigationPhase.IDLE
+        tab.error = null
+        return snapshot(tab)
+    }
+
+
+    @Synchronized
     fun beginBack(tabId: String): BrowserNavigationCommand? {
         val tab = tab(tabId)
         if (tab.historyIndex <= 0) return null
@@ -200,5 +223,6 @@ class BrowserNavigationController {
 
     companion object {
         const val MAX_TAB_ID_LENGTH = 128
+        const val MAX_HISTORY_ENTRIES = 100
     }
 }
