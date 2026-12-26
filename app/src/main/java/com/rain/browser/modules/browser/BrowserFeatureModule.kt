@@ -514,7 +514,10 @@ private fun BrowserScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 tabs.forEachIndexed { index, tabId ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.testTag("browser-tab"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         TextButton(
                             onClick = {
                                 if (index > 0) {
@@ -1100,7 +1103,14 @@ private fun ItemDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(title) },
+        title = {
+            Text(
+                title,
+                modifier = Modifier.testTag(
+                    if (searchLabel != null) "browser-history-title" else "browser-bookmarks-title",
+                ),
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (searchLabel != null) {
