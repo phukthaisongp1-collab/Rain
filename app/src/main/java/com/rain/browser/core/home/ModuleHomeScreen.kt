@@ -3,6 +3,7 @@ package com.rain.browser.core.home
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -163,16 +164,20 @@ fun ModuleEntryPointHost(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val endpoint = moduleRegistry.requireCurrentEndpoint(registration.moduleId)
-        registration.module.Content(
-            entryPoint = entryPoint,
-            context = ModuleUiContext(
-                moduleId = registration.moduleId,
-                messageBus = messageBus.forModule(endpoint),
-                dataStore = moduleDataService.forModule(endpoint),
-                settingsStore = moduleSettingsService.forModule(endpoint),
-            ),
-        )
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            val endpoint = moduleRegistry.requireCurrentEndpoint(registration.moduleId)
+            registration.module.Content(
+                entryPoint = entryPoint,
+                context = ModuleUiContext(
+                    moduleId = registration.moduleId,
+                    messageBus = messageBus.forModule(endpoint),
+                    dataStore = moduleDataService.forModule(endpoint),
+                    settingsStore = moduleSettingsService.forModule(endpoint),
+                ),
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Button(
             onClick = onBack,
