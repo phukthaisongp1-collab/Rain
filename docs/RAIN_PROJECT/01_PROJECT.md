@@ -1,6 +1,6 @@
 # RAIN — ภาพรวมโครงการ
 
-> **สถานะปัจจุบัน:** Browser-Centric Reboot ตาม Owner Decision ใน `02_DECISIONS.md` §9.1. เอกสารนี้สรุปทิศทางปัจจุบัน; รายละเอียด Phase 1 อยู่ใน `PHASE_1_FIREFOX_REVERSE_ENGINEERING.md`.
+> **สถานะปัจจุบัน:** Browser-Centric Reboot ตาม Owner Decision ใน `02_DECISIONS.md §9.1` และลำดับ 4 เฟสตาม `02A_OWNER_DECISION_PHASE_GOVERNANCE.md`. ปัจจุบันอยู่ Phase 1; ยังไม่มีการอนุมัติเริ่ม Phase 2, Phase 3 หรือ Phase 4.
 
 ## 1. เป้าหมายผลิตภัณฑ์
 
@@ -68,3 +68,23 @@ Phase 1 เป็น Reverse Engineering / research only:
 - PROTOTYPE ไม่เท่ากับ production-ready
 - BUILD PASS ไม่เท่ากับ runtime PASS
 - Phase 1 completion ไม่เท่ากับ Reboot Architecture approval หรือ implementation authorization
+
+## 9. Phase sequence and execution governance
+
+RAIN ใช้ลำดับ 4 เฟสเท่านั้น:
+1. Phase 1 — Research & Reverse Engineering
+2. Phase 2 — Architecture & Structure Planning (B0–B6 เท่านั้น)
+3. Phase 3 — Legacy Code Cleanup
+4. Phase 4 — Implementation ตาม Blueprint ที่อนุมัติใน Phase 2
+
+รายละเอียด Gate, B0–B6 rules, no-out-of-plan rule, testing cadence, mandatory document/knowledge gate, Task Ledger, Next Action, handover และ emergency recovery อยู่ใน:
+- `02A_OWNER_DECISION_PHASE_GOVERNANCE.md`
+- `03_PHASE_GOVERNANCE.md`
+- `04_EXECUTION_AND_TESTING_RULES.md`
+- `05_DOCUMENT_COMPLIANCE_GATE.md`
+- `06_HANDOVER_AND_RECOVERY.md`
+- `07_TASK_LEDGER_AND_ACCEPTANCE.md`
+
+Phase 2 ต้องสร้าง Architecture & Execution Blueprint ให้ครบก่อน Phase 3. Phase 3 ต้องเสร็จและผ่านการตรวจรับก่อน Phase 4. Testing runs ทำเฉพาะเมื่อจบ B ใน Phase 4 และเมื่อปิด Phase ตามแผนที่อนุมัติ; emergency run ต้องได้รับ Owner approval.
+
+การอนุมัติเอกสาร governance ไม่ได้หมายความว่า Phase 1 ผ่านแล้ว และไม่ได้อนุมัติ architecture, cleanup, implementation, merge, APK หรือ release โดยอัตโนมัติ.
