@@ -2,7 +2,7 @@
 
 > **Document status — pointer:** ไฟล์นี้เป็น pointer เพื่อรักษาลิงก์เดิมเท่านั้น. B0–B14 เดิมเป็น historical plan ไม่ใช่ Roadmap ปัจจุบัน; ทิศทางปัจจุบันยึด `02_DECISIONS.md` §9.1 และ Reboot Architecture/Work Plan ที่รอการอนุมัติ.
 
-ข้อกำหนด Browser, B0–B14 และ native feasibility gates ปัจจุบันอยู่ที่ [RAIN Browser Engine Specification](../RAIN_PROJECT/04_BROWSER.md)
+ข้อกำหนด Browser-Centric ปัจจุบันอยู่ที่ [Owner Decisions](../RAIN_PROJECT/02_DECISIONS.md) §9.1; รายละเอียด Reboot Architecture/Work Plan ยังต้องจัดทำและขออนุมัติ. B0–B14 และ native feasibility gates ใน [เอกสาร Browser เดิม](../RAIN_PROJECT/04_BROWSER.md) เป็น historical evidence เท่านั้น
 
 เริ่มอ่านจาก [RAIN Project Master Index](../RAIN_PROJECT/00_MASTER_INDEX.md) ไฟล์นี้คงไว้เป็น pointer เพื่อรักษาลิงก์เดิมเท่านั้น
 
