@@ -73,6 +73,15 @@ class BrowserHost internal constructor(
         snapshot
     }
 
+    fun restoreTabHistory(
+        tabId: String,
+        history: List<String>,
+        historyIndex: Int
+    ): BrowserNavigationSnapshot {
+        checkOpen()
+        return navigationController.restoreHistory(tabId, history, historyIndex)
+    }
+
     suspend fun navigate(tabId: String, url: String): BrowserHostNavigationResult {
         checkOpen()
         val previous = navigationController.get(tabId)
