@@ -1,5 +1,7 @@
 # B6 Reverse Engineering Audit — Production Rendering & Native Readiness
 
+> **Document status — historical-evidence:** รายงานนี้เป็นผล Audit ตาม scope/architecture ก่อน Reboot; ใช้เป็นหลักฐานประกอบการประเมินงานเดิม ไม่ใช่ Reboot Architecture Spec หรือการอนุมัติ implementation.
+
 **Audit date:** 2026-12-26  
 **Audit disposition:** PARTIAL / BLOCKED — implementation evidence is present; mandatory dual-reference comparison is not complete.  
 **RAIN repository audit baseline:** `main` at `159fda3d5a7bf64765fbbb37b7eddd1bfe610abe` (B8 test-seam work was in progress; no B6 source was changed by that work).  
