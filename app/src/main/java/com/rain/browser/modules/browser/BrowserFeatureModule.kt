@@ -193,6 +193,7 @@ private fun BrowserScreen(
     val sitePermissionPreferences = remember { mutableStateListOf<BrowserSitePermissionPreference>() }
     var activeTabId by remember { mutableStateOf<String?>(null) }
     var hostRevision by remember { mutableIntStateOf(0) }
+    // B8_SINGLE_TEST: temporary CI selector marker; removed after targeted verification.
     var address by remember { mutableStateOf("") }
     var pageText by remember { mutableStateOf("") }
     var currentUrl by remember { mutableStateOf<String?>(null) }
