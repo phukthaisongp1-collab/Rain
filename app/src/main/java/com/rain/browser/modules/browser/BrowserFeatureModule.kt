@@ -55,6 +55,9 @@ import com.rain.browser.engine.browserhost.BrowserHost
 import com.rain.browser.engine.browserhost.BrowserHostNavigationResult
 import com.rain.browser.engine.browserhost.BrowserNavigationPhase
 import com.rain.browser.engine.browserhost.BrowserNavigationSnapshot
+import com.rain.browser.engine.browserhost.BrowserSiteCapability
+import com.rain.browser.engine.browserhost.BrowserSitePermissionController
+import com.rain.browser.engine.browserhost.BrowserSitePermissionDecision
 import com.rain.browser.engine.renderer.singto.B5Viewport
 import dagger.Module
 import dagger.Provides
@@ -147,6 +150,7 @@ private fun BrowserScreen(
     val privateTabIds = remember { mutableStateListOf<String>() }
     val history = remember { mutableStateListOf<String>() }
     val bookmarks = remember { mutableStateListOf<String>() }
+    val sitePermissionPreferences = remember { mutableStateListOf<BrowserSitePermissionPreference>() }
     var activeTabId by remember { mutableStateOf<String?>(null) }
     var address by remember { mutableStateOf("") }
     var pageText by remember { mutableStateOf("") }
@@ -175,6 +179,31 @@ private fun BrowserScreen(
         if (tabId !in privateTabIds) {
             persistNavigation(moduleContext, history, host.navigationState(tabId)?.currentUrl)
         }
+    }
+
+    fun updateSitePermission(
+        origin: String,
+        capability: BrowserSiteCapability,
+        decision: BrowserSitePermissionDecision,
+    ) {
+        runCatching { host.setSitePermissionDecision(origin, capability, decision) }
+            .onSuccess {
+                sitePermissionPreferences.removeAll {
+                    it.origin == origin && it.capability == capability
+                }
+                if (decision != BrowserSitePermissionDecision.ASK) {
+                    sitePermissionPreferences += BrowserSitePermissionPreference(
+                        origin, capability, decision
+                    )
+                }
+                scope.launch {
+                    moduleContext.dataStore.put(
+                        SITE_PERMISSIONS_KEY,
+                        encodeItems(sitePermissionPreferences.map(::encodeSitePermissionPreference)),
+                    )
+                }
+            }
+            .onFailure { status = it.message ?: "Unable to update site permission" }
     }
 
     fun createTab(initialUrl: String? = null, privateMode: Boolean = false) {
@@ -222,6 +251,15 @@ private fun BrowserScreen(
             ?.takeIf { it == "google" || it == "duckduckgo" } ?: "google"
         decodeItems(moduleContext.dataStore.get(BOOKMARKS_KEY)).forEach { bookmarks.add(it) }
         decodeItems(moduleContext.dataStore.get(HISTORY_KEY)).forEach { history.add(it) }
+        decodeItems(moduleContext.dataStore.get(SITE_PERMISSIONS_KEY))
+            .mapNotNull(::decodeSitePermissionPreference)
+            .forEach { preference ->
+                runCatching {
+                    host.setSitePermissionDecision(
+                        preference.origin, preference.capability, preference.decision
+                    )
+                }.onSuccess { sitePermissionPreferences += preference }
+            }
         val savedSession = moduleContext.dataStore.get(SESSION_KEY)
             ?: moduleContext.dataStore.get(LEGACY_SESSION_KEY)
         val restored = decodeItems(savedSession)
@@ -624,28 +662,71 @@ private fun BrowserScreen(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.browser_site_permissions)) },
             text = {
+                val permissionOrigin = currentUrl?.let {
+                    runCatching { BrowserSitePermissionController.normalizeOrigin(it) }.getOrNull()
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(
                             R.string.browser_permissions_site,
-                            Uri.parse(currentUrl.orEmpty()).host.orEmpty().ifBlank { "—" },
+                            permissionOrigin ?: stringResource(R.string.browser_permission_no_site),
                         ),
                         modifier = Modifier.testTag("browser-permissions-origin"),
                     )
                     Text(
-                        stringResource(R.string.browser_permissions_denied),
+                        stringResource(R.string.browser_permission_preference_only),
                         modifier = Modifier.testTag("browser-permissions-blocked"),
                     )
                     listOf(
-                        R.string.browser_permission_location,
-                        R.string.browser_permission_camera,
-                        R.string.browser_permission_microphone,
-                        R.string.browser_permission_notifications,
-                    ).forEachIndexed { index, labelRes ->
-                        Text(
-                            stringResource(labelRes) + " — " + stringResource(R.string.browser_permission_unavailable),
-                            modifier = Modifier.testTag("browser-permission-capability-$index"),
-                        )
+                        BrowserSiteCapability.LOCATION to R.string.browser_permission_location,
+                        BrowserSiteCapability.CAMERA to R.string.browser_permission_camera,
+                        BrowserSiteCapability.MICROPHONE to R.string.browser_permission_microphone,
+                        BrowserSiteCapability.NOTIFICATIONS to R.string.browser_permission_notifications,
+                    ).forEachIndexed { index, (capability, labelRes) ->
+                        val decision = sitePermissionPreferences.firstOrNull {
+                            it.origin == permissionOrigin && it.capability == capability
+                        }?.decision ?: BrowserSitePermissionDecision.ASK
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(labelRes) + " — " + stringResource(
+                                    when (decision) {
+                                        BrowserSitePermissionDecision.ASK -> R.string.browser_permission_decision_ask
+                                        BrowserSitePermissionDecision.ALLOW -> R.string.browser_permission_decision_allow
+                                        BrowserSitePermissionDecision.BLOCK -> R.string.browser_permission_decision_block
+                                    },
+                                ),
+                                modifier = Modifier.testTag("browser-permission-capability-$index"),
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
+                                    onClick = {
+                                        permissionOrigin?.let {
+                                            updateSitePermission(it, capability, BrowserSitePermissionDecision.ALLOW)
+                                        }
+                                    },
+                                    enabled = permissionOrigin != null,
+                                    modifier = Modifier.testTag("browser-permission-allow-$index"),
+                                ) { Text(stringResource(R.string.browser_permission_allow)) }
+                                TextButton(
+                                    onClick = {
+                                        permissionOrigin?.let {
+                                            updateSitePermission(it, capability, BrowserSitePermissionDecision.BLOCK)
+                                        }
+                                    },
+                                    enabled = permissionOrigin != null,
+                                    modifier = Modifier.testTag("browser-permission-block-$index"),
+                                ) { Text(stringResource(R.string.browser_permission_block)) }
+                                TextButton(
+                                    onClick = {
+                                        permissionOrigin?.let {
+                                            updateSitePermission(it, capability, BrowserSitePermissionDecision.ASK)
+                                        }
+                                    },
+                                    enabled = permissionOrigin != null,
+                                    modifier = Modifier.testTag("browser-permission-reset-$index"),
+                                ) { Text(stringResource(R.string.browser_permission_reset)) }
+                            }
+                        }
                     }
                 }
             },
@@ -792,6 +873,28 @@ private fun BrowserPageSurface(
     }
 }
 
+
+private data class BrowserSitePermissionPreference(
+    val origin: String,
+    val capability: BrowserSiteCapability,
+    val decision: BrowserSitePermissionDecision,
+)
+
+private fun encodeSitePermissionPreference(
+    preference: BrowserSitePermissionPreference,
+): String = "${preference.origin}|${preference.capability.name}|${preference.decision.name}"
+
+private fun decodeSitePermissionPreference(value: String): BrowserSitePermissionPreference? {
+    val parts = value.split('|', limit = 3)
+    if (parts.size != 3) return null
+    return runCatching {
+        BrowserSitePermissionPreference(
+            origin = BrowserSitePermissionController.normalizeOrigin(parts[0]),
+            capability = BrowserSiteCapability.valueOf(parts[1]),
+            decision = BrowserSitePermissionDecision.valueOf(parts[2]),
+        ).takeIf { it.decision != BrowserSitePermissionDecision.ASK }
+    }.getOrNull()
+}
 
 private data class PersistedTabSession(
     val history: List<String>,
@@ -1009,6 +1112,7 @@ private const val LEGACY_SESSION_KEY = "browser.session.v1"
 private const val SESSION_ACTIVE_KEY = "browser.session.active.v1"
 private const val HISTORY_KEY = "browser.history.v1"
 private const val BOOKMARKS_KEY = "browser.bookmarks.v1"
+private const val SITE_PERMISSIONS_KEY = "browser.site-permissions.v1"
 private const val SEARCH_PROVIDER_KEY = "browser.search-provider"
 private const val MAX_PERSISTED_ITEMS = 100
 private const val MAX_SESSION_TABS = 10
