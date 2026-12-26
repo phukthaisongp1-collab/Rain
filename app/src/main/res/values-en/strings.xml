@@ -43,4 +43,14 @@
     <string name="browser_close_tab">Close tab</string>
         <string name="browser_page_content_description">Web page rendered by RAIN</string>
     <string name="browser_permissions_site">Site: %1$s</string>
+    <string name="browser_history_search">Search history</string>
+    <string name="browser_clear_history">Clear history</string>
+    <string name="browser_remove">Remove</string>
+    <string name="browser_edit">Edit</string>
+    <string name="browser_no_history">No browsing history</string>
+    <string name="browser_no_bookmarks">No bookmarks yet</string>
+    <string name="browser_edit_bookmark">Edit bookmark</string>
+    <string name="browser_save">Save</string>
+    <string name="browser_cancel">Cancel</string>
+    <string name="browser_invalid_bookmark">Bookmark address must be a valid HTTP or HTTPS URL.</string>
 </resources>
