@@ -248,6 +248,9 @@ class BrowserHost internal constructor(
     fun navigationState(tabId: String): BrowserNavigationSnapshot? =
         navigationController.get(tabId)
 
+    val navigationStates: kotlinx.coroutines.flow.StateFlow<Map<String, BrowserNavigationSnapshot>>
+        get() = navigationController.states
+
     val pendingSitePermissionRequests: kotlinx.coroutines.flow.StateFlow<List<BrowserSitePermissionRequest>>
         get() = sitePermissionController.pending
 
