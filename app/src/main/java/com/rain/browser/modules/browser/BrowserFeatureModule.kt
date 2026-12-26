@@ -61,6 +61,7 @@ import com.rain.browser.engine.browserhost.BrowserHost
 import com.rain.browser.engine.browserhost.BrowserHostNavigationResult
 import com.rain.browser.engine.browserhost.BrowserNavigationPhase
 import com.rain.browser.engine.browserhost.BrowserNavigationSnapshot
+import com.rain.browser.engine.browserhost.BrowserNetworkPolicy
 import com.rain.browser.engine.browserhost.BrowserSiteCapability
 import com.rain.browser.engine.browserhost.BrowserSitePermissionController
 import com.rain.browser.engine.browserhost.BrowserSitePermissionDecision
@@ -891,10 +892,7 @@ private fun BrowserScreen(
                 TextButton(
                     onClick = {
                         val value = bookmarkEditValue.trim()
-                        val uri = Uri.parse(value)
-                        if ((uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
-                            !uri.host.isNullOrBlank()
-                        ) {
+                        if (BrowserNetworkPolicy.parseAndValidateUrl(value).isSuccess) {
                             val index = bookmarks.indexOf(bookmarkBeingEdited)
                             if (index >= 0 && value !in bookmarks) bookmarks[index] = value
                             scope.launch {
