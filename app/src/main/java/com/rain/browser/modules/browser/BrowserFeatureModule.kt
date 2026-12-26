@@ -1,10 +1,13 @@
 package com.rain.browser.modules.browser
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -29,6 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,6 +49,8 @@ import com.rain.browser.core.module.ModuleUiContext
 import com.rain.browser.engine.browserhost.BrowserHost
 import com.rain.browser.engine.browserhost.BrowserHostNavigationResult
 import com.rain.browser.engine.browserhost.BrowserNavigationPhase
+import com.rain.browser.engine.browserhost.BrowserNavigationSnapshot
+import com.rain.browser.engine.renderer.singto.B5Viewport
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -51,6 +60,7 @@ import dagger.multibindings.IntoSet
 import kotlinx.coroutines.launch
 import java.nio.charset.StandardCharsets
 import java.util.UUID
+import kotlin.math.roundToInt
 import javax.inject.Inject
 import kotlin.reflect.KClass
 
@@ -149,6 +159,10 @@ private fun BrowserScreen(
     }
 
     fun createTab(initialUrl: String? = null) {
+        if (tabs.size >= MAX_SESSION_TABS) {
+            status = "Maximum number of tabs reached"
+            return
+        }
         val tabId = UUID.randomUUID().toString()
         runCatching { host.createTab(tabId) }
             .onSuccess {
@@ -276,9 +290,31 @@ private fun BrowserScreen(
                 ) { Text(stringResource(R.string.browser_forward)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { createTab() }, modifier = Modifier.testTag("browser-new-tab")) {
+                Button(onClick = { createTab() }, modifier = Modifier.testTag("browser-new-tab"), enabled = tabs.size < MAX_SESSION_TABS) {
                     Text(stringResource(R.string.browser_new_tab))
                 }
+                Button(
+                    onClick = {
+                        val tabId = activeTabId ?: return@Button
+                        host.closeTab(tabId)
+                        tabs.remove(tabId)
+                        if (tabs.isEmpty()) {
+                            activeTabId = null
+                            currentUrl = null
+                            address = ""
+                            pageText = ""
+                            createTab()
+                        } else {
+                            activeTabId = tabs.last()
+                            val snapshot = host.navigationState(activeTabId!!)
+                            currentUrl = snapshot?.currentUrl
+                            address = currentUrl.orEmpty()
+                        }
+                        persistSession()
+                    },
+                    enabled = activeTabId != null,
+                    modifier = Modifier.testTag("browser-close-tab"),
+                ) { Text(stringResource(R.string.browser_close_tab)) }
                 Button(
                     onClick = {
                         val url = currentUrl ?: return@Button
@@ -321,12 +357,16 @@ private fun BrowserScreen(
                 text = currentUrl ?: stringResource(R.string.browser_homepage),
                 style = MaterialTheme.typography.titleMedium,
             )
-            LazyColumn(modifier = Modifier.fillMaxSize().testTag("browser-page-content")) {
-                if (pageText.isBlank()) {
-                    item { Text(stringResource(R.string.browser_homepage_hint)) }
-                } else {
-                    item { Text(pageText.take(MAX_VISIBLE_PAGE_TEXT)) }
-                }
+            val selectedTab = activeTabId
+            if (selectedTab == null) {
+                Text(stringResource(R.string.browser_homepage_hint))
+            } else {
+                BrowserPageSurface(
+                    host = host,
+                    tabId = selectedTab,
+                    snapshot = activeSnapshot,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
             }
         }
     }
@@ -396,6 +436,79 @@ private fun BrowserScreen(
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.browser_close)) } },
         )
         null -> Unit
+    }
+}
+
+
+@Composable
+private fun BrowserPageSurface(
+    host: BrowserHost,
+    tabId: String,
+    snapshot: BrowserNavigationSnapshot?,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    var bitmap by remember(tabId) { mutableStateOf<Bitmap?>(null) }
+    var renderError by remember(tabId) { mutableStateOf("") }
+
+    BoxWithConstraints(modifier = modifier.testTag("browser-page-content")) {
+        val widthPx = (maxWidth.value * density.density).roundToInt().coerceIn(1, B5Viewport.MAX_DIMENSION)
+        val heightPx = (maxHeight.value * density.density).roundToInt().coerceIn(1, B5Viewport.MAX_DIMENSION)
+        LaunchedEffect(tabId, snapshot?.documentGeneration, snapshot?.phase, widthPx, heightPx) {
+            if (snapshot?.phase != BrowserNavigationPhase.COMMITTED) {
+                bitmap = null
+                return@LaunchedEffect
+            }
+            runCatching {
+                val frame = host.renderDocument(
+                    tabId,
+                    B5Viewport(width = widthPx, height = heightPx, deviceScaleFactor = density.density),
+                )
+                val source = frame.copyPixels()
+                val colors = IntArray(widthPx * heightPx)
+                var offset = 0
+                for (index in colors.indices) {
+                    val red = source[offset].toInt() and 0xff
+                    val green = source[offset + 1].toInt() and 0xff
+                    val blue = source[offset + 2].toInt() and 0xff
+                    val alpha = source[offset + 3].toInt() and 0xff
+                    val straightRed = if (alpha == 0) 0 else (red * 255 + alpha / 2) / alpha
+                    val straightGreen = if (alpha == 0) 0 else (green * 255 + alpha / 2) / alpha
+                    val straightBlue = if (alpha == 0) 0 else (blue * 255 + alpha / 2) / alpha
+                    colors[index] = (alpha shl 24) or
+                        (straightRed.coerceIn(0, 255) shl 16) or
+                        (straightGreen.coerceIn(0, 255) shl 8) or
+                        straightBlue.coerceIn(0, 255)
+                    offset += 4
+                }
+                Bitmap.createBitmap(colors, widthPx, heightPx, Bitmap.Config.ARGB_8888)
+            }.onSuccess {
+                bitmap = it
+                renderError = ""
+            }.onFailure {
+                bitmap = null
+                renderError = it.message ?: "Page rendering failed"
+            }
+        }
+        DisposableEffect(bitmap) {
+            val owned = bitmap
+            onDispose { owned?.recycle() }
+        }
+        val current = bitmap
+        if (current != null && !current.isRecycled) {
+            Image(
+                bitmap = current.asImageBitmap(),
+                contentDescription = stringResource(R.string.browser_page_content_description),
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (renderError.isNotBlank()) {
+            Text(text = renderError, modifier = Modifier.align(Alignment.Center))
+        } else {
+            Text(
+                text = stringResource(R.string.browser_homepage_hint),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
 }
 
