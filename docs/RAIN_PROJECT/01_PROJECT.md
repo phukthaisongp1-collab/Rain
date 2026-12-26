@@ -2,8 +2,6 @@
 
 > **ทิศทางปัจจุบัน:** Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 มีผลเหนือข้อความ Hub & Spoke/Core เก่าทั้งหมดที่ขัดแย้งกัน
 
-> **ทิศทางปัจจุบัน:** Browser-Centric Reboot ตาม 02_DECISIONS.md §9.1 มีผลเหนือข้อความ Hub & Spoke/Core เก่าทั้งหมดที่ขัดแย้งกัน
-
 ## 1. เป้าหมาย
 
 RAIN คือ Android Web Browser ที่มี Browser เป็นแกนหลักของแอปและเป็นเจ้าของวงจรชีวิตการท่องเว็บทั้งหมด โดย App เป็น composition root ส่วน Download, Player, Offline, Translate และ TTS เป็นความสามารถที่ทำงานร่วมภายใต้ Browser ด้วยขอบเขตภายในที่ชัดเจน ไม่มี RAIN Core Hub & Spoke เป็นศูนย์กลางบังคับ
