@@ -64,7 +64,7 @@ class BrowserProductUiAcceptanceTest {
             registration?.state,
         )
         assertTrue(
-            "Hermetic BrowserHost factory was not used after module restart; invocations=\${hermeticFactoryInvocations.get()}",
+            "Hermetic BrowserHost factory was not used after module restart; invocations=${hermeticFactoryInvocations.get()}",
             hermeticFactoryInvocations.get() > 0,
         )
     }
@@ -428,8 +428,8 @@ class BrowserProductUiAcceptanceTest {
                     .joinToString(" ") { it.text }
             }.getOrDefault("<absent>")
             throw AssertionError(
-                "Navigation diagnostic: factoryInvocations=\${hermeticFactoryInvocations.get()}, " +
-                    "transportRequests=\${hermeticTransportRequests.get()}, loading=$loading, status=$status",
+                "Navigation diagnostic: factoryInvocations=${hermeticFactoryInvocations.get()}, " +
+                    "transportRequests=${hermeticTransportRequests.get()}, loading=$loading, status=$status",
                 timeout,
             )
         }
