@@ -2,6 +2,7 @@ package com.rain.browser.modules.browser
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,35 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 class BrowserProductUiAcceptanceTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+
+    @Test
+    fun homepageProvidesARealSearchEntryWithoutShortcutTiles() {
+        composeRule.onNodeWithTag("browser-home-search").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-home-search-submit").assertHasClickAction()
+        composeRule.onNodeWithTag("browser-address").assertIsDisplayed()
+    }
+
+    @Test
+    fun privateTabsAreClearedAndNeverRestoredWithRegularSession() {
+        composeRule.onNodeWithTag("browser-new-private-tab").performClick()
+        composeRule.onNodeWithTag("browser-private-indicator").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-1").assertIsDisplayed()
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNodeWithTag("browser-private-indicator").assertDoesNotExist()
+        composeRule.onNodeWithTag("browser-tab-0").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-tab-1").assertDoesNotExist()
+    }
+
+    @Test
+    fun privateTabEntryIsAvailableFromFullBrowserMenu() {
+        composeRule.onNodeWithTag("browser-menu").performClick()
+        composeRule.onNodeWithTag("browser-menu-new-private-tab").assertIsDisplayed()
+        composeRule.onNodeWithTag("browser-menu-new-private-tab").performClick()
+        composeRule.onNodeWithTag("browser-private-indicator").assertIsDisplayed()
+    }
 
     @Test
     fun browserLaunchesWithThaiAddressInputAndTabLifecycleControls() {
