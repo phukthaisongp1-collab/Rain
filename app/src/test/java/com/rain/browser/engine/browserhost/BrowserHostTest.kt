@@ -235,6 +235,7 @@ class BrowserHostTest {
                 BrowserSiteCapability.LOCATION
             )
             assertEquals(BrowserSitePermissionOutcome.PROMPT_REQUIRED, prompt.outcome)
+            assertEquals(1, host.pendingSitePermissionRequests.value.size)
             assertEquals(
                 "https://example.com:443",
                 host.decideSitePermission(
@@ -242,6 +243,7 @@ class BrowserHostTest {
                     BrowserSitePermissionDecision.BLOCK
                 )!!.origin
             )
+            assertTrue(host.pendingSitePermissionRequests.value.isEmpty())
 
             val blocked = host.requestSitePermission(
                 "b8-permission-host",
