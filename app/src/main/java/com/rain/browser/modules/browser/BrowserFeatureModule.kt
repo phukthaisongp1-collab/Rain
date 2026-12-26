@@ -421,9 +421,13 @@ private fun BrowserScreen(
             title = stringResource(R.string.browser_bookmarks),
             values = bookmarks,
             onSelect = { url -> address = url; dialog = null; activeTabId?.let { id ->
-                scope.launch { navigateInTab(host, id, url, searchProvider) { result, text, error ->
-                    currentUrl = result; pageText = text; status = error; address = result ?: url
-                } }
+                scope.launch {
+                    navigateInTab(host, id, url, searchProvider) { result, text, error ->
+                        currentUrl = result; pageText = text; status = error; address = result ?: url
+                    }
+                    persistNavigation(moduleContext, history, host.navigationState(id)?.currentUrl)
+                    persistSession()
+                }
             } },
             onClose = { dialog = null },
         )
